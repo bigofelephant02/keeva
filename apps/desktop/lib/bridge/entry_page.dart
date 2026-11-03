@@ -51,7 +51,7 @@ class BridgeEntryPage {
       total: page.total.toInt(),
       entries: [
         for (final entry in page.entries)
-          {'id': entry.id, 'title': entry.title, 'username': entry.username, 'iconIndex': entry.iconIndex, 'entryType': entry.entryType},
+          {'id': entry.id, 'title': entry.title, 'username': entry.username, 'iconIndex': entry.iconIndex, 'entryType': entry.entryType, 'createdAt': entry.createdAt?.toInt(), 'modifiedAt': entry.modifiedAt?.toInt()},
       ],
     );
   }

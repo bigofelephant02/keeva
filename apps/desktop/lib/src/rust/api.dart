@@ -1662,6 +1662,8 @@ class BridgeEntrySummary {
   final String? username;
   final int? iconIndex;
   final String? entryType;
+  final PlatformInt64? createdAt;
+  final PlatformInt64? modifiedAt;
 
   const BridgeEntrySummary({
     required this.id,
@@ -1669,6 +1671,8 @@ class BridgeEntrySummary {
     this.username,
     this.iconIndex,
     this.entryType,
+    this.createdAt,
+    this.modifiedAt,
   });
 
   @override
@@ -1677,7 +1681,9 @@ class BridgeEntrySummary {
       title.hashCode ^
       username.hashCode ^
       iconIndex.hashCode ^
-      entryType.hashCode;
+      entryType.hashCode ^
+      createdAt.hashCode ^
+      modifiedAt.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1688,7 +1694,9 @@ class BridgeEntrySummary {
           title == other.title &&
           username == other.username &&
           iconIndex == other.iconIndex &&
-          entryType == other.entryType;
+          entryType == other.entryType &&
+          createdAt == other.createdAt &&
+          modifiedAt == other.modifiedAt;
 }
 
 class BridgeEntryTotp {

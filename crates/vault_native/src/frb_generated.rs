@@ -3694,12 +3694,16 @@ impl SseDecode for crate::api::BridgeEntrySummary {
         let mut var_username = <Option<String>>::sse_decode(deserializer);
         let mut var_iconIndex = <Option<u32>>::sse_decode(deserializer);
         let mut var_entryType = <Option<String>>::sse_decode(deserializer);
+        let mut var_createdAt = <Option<i64>>::sse_decode(deserializer);
+        let mut var_modifiedAt = <Option<i64>>::sse_decode(deserializer);
         return crate::api::BridgeEntrySummary {
             id: var_id,
             title: var_title,
             username: var_username,
             icon_index: var_iconIndex,
             entry_type: var_entryType,
+            created_at: var_createdAt,
+            modified_at: var_modifiedAt,
         };
     }
 }
@@ -6095,6 +6099,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeEntrySummary {
             self.username.into_into_dart().into_dart(),
             self.icon_index.into_into_dart().into_dart(),
             self.entry_type.into_into_dart().into_dart(),
+            self.created_at.into_into_dart().into_dart(),
+            self.modified_at.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8203,6 +8209,8 @@ impl SseEncode for crate::api::BridgeEntrySummary {
         <Option<String>>::sse_encode(self.username, serializer);
         <Option<u32>>::sse_encode(self.icon_index, serializer);
         <Option<String>>::sse_encode(self.entry_type, serializer);
+        <Option<i64>>::sse_encode(self.created_at, serializer);
+        <Option<i64>>::sse_encode(self.modified_at, serializer);
     }
 }
 

@@ -4384,14 +4384,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return BridgeEntrySummary(
       id: dco_decode_String(arr[0]),
       title: dco_decode_opt_String(arr[1]),
       username: dco_decode_opt_String(arr[2]),
       iconIndex: dco_decode_opt_box_autoadd_u_32(arr[3]),
       entryType: dco_decode_opt_String(arr[4]),
+      createdAt: dco_decode_opt_box_autoadd_i_64(arr[5]),
+      modifiedAt: dco_decode_opt_box_autoadd_i_64(arr[6]),
     );
   }
 
@@ -6044,12 +6046,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_username = sse_decode_opt_String(deserializer);
     var var_iconIndex = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_entryType = sse_decode_opt_String(deserializer);
+    var var_createdAt = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_modifiedAt = sse_decode_opt_box_autoadd_i_64(deserializer);
     return BridgeEntrySummary(
       id: var_id,
       title: var_title,
       username: var_username,
       iconIndex: var_iconIndex,
       entryType: var_entryType,
+      createdAt: var_createdAt,
+      modifiedAt: var_modifiedAt,
     );
   }
 
@@ -7943,6 +7949,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.username, serializer);
     sse_encode_opt_box_autoadd_u_32(self.iconIndex, serializer);
     sse_encode_opt_String(self.entryType, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.createdAt, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.modifiedAt, serializer);
   }
 
   @protected

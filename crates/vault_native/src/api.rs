@@ -21,6 +21,8 @@ pub struct BridgeEntrySummary {
     pub username: Option<String>,
     pub icon_index: Option<u32>,
     pub entry_type: Option<String>,
+    pub created_at: Option<i64>,
+    pub modified_at: Option<i64>,
 }
 
 pub struct BridgeEntryPage {
@@ -1197,6 +1199,8 @@ pub fn query_entry_page(
                 username: entry.username,
                 icon_index: entry.icon_index,
                 entry_type: entry.entry_type,
+                created_at: entry.created_at,
+                modified_at: entry.modified_at,
             })
             .collect(),
     })
@@ -1416,7 +1420,7 @@ mod tests {
                     id: "synthetic-entry".into(),
                     title: Some("synthetic-title".into()),
                     username: None,
-                    icon_index: None, entry_type: None,
+                    icon_index: None, entry_type: None, created_at: None, modified_at: None,
                 }],
             ))
         }
@@ -1444,7 +1448,7 @@ mod tests {
                     id: format!("{kind}:{value}"),
                     title: None,
                     username: None,
-                    icon_index: None, entry_type: None,
+                    icon_index: None, entry_type: None, created_at: None, modified_at: None,
                 }],
             ))
         }

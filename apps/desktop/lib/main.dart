@@ -5,6 +5,7 @@ import 'welcome_page.dart';
 import 'entry_theme.dart';
 import 'entry_avatar.dart';
 import 'entry_presentation.dart';
+import 'application/entry_order.dart';
 import 'workspace_header.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
@@ -672,6 +673,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   String? tagFilter;
   List<String> recentEntryIDs = [];
   bool recentOnly = false;
+  EntryOrder entryOrder = EntryOrder.title;
+  bool orderDescending = false;
+  List<String> displayedRecentOrder = [];
   bool loadingFilteredEntries = false;
   String? entryListError;
   bool batchSelecting = false;
@@ -1801,6 +1805,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     favoritesOnly = false;
     tagFilter = null;
     recentEntryIDs = [];
+    displayedRecentOrder = [];
     recentOnly = false;
     loadingFilteredEntries = false;
     entryListError = null;
@@ -4021,20 +4026,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       batchAnchorID = null;
     });
     try {
-      if (favoritesOnly || recentOnly) {
+      {
         final recentOrder = List<String>.of(recentEntryIDs);
-        final wanted = recentOnly ? recentOrder.toSet() : favoriteIDs.toSet();
+        final wanted = recentOnly ? recentOrder.toSet() : favoritesOnly ? favoriteIDs.toSet() : null;
         int? scanRevision, scanTotal;
         final seen = <String>{};
         final matches = <Map<String, dynamic>>[];
         var scanned = 0;
         var sourceTotal = 0;
-        if (wanted.isNotEmpty) {
+        if (wanted == null || wanted.isNotEmpty) {
           do {
             final projection = await readEntryPage(
               session,
               scanned,
               query: query,
+              tag: favoritesOnly || recentOnly ? null : tagFilter,
+              group: favoritesOnly || recentOnly ? null : selectedGroup,
             );
             if (!mounted ||
                 generation != operation ||
@@ -4053,6 +4060,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             scanRevision = projection.revision;
             scanTotal = projection.total;
             sourceTotal = projection.total;
+            if (sourceTotal > 50000) throw PlatformException(code: 'list_limit', message: '条目较多，请先缩小搜索或分组范围');
             for (final entry in projection.entries) {
               if (!seen.add(entry['id'] as String)) {
                 throw PlatformException(
@@ -4060,26 +4068,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   message: '条目列表已改变，请重试加载',
                 );
               }
-              if (wanted.contains(entry['id'])) matches.add(entry);
+              if (wanted == null || wanted.contains(entry['id'])) matches.add(entry);
             }
             if (projection.entries.isEmpty) break;
             scanned += projection.entries.length;
-          } while (scanned < sourceTotal && matches.length < wanted.length);
+          } while (scanned < sourceTotal && (wanted == null || matches.length < wanted.length));
         }
-        if (recentOnly) {
-          final positions = {
-            for (var index = 0; index < recentOrder.length; index++)
-              recentOrder[index]: index,
-          };
-          matches.sort(
-            (a, b) => (positions[a['id']] ?? recentOrder.length).compareTo(
-              positions[b['id']] ?? recentOrder.length,
-            ),
-          );
-        }
+        orderEntries(matches, entryOrder, orderDescending, recentOrder);
         if (!mounted || generation != operation || request != searchRequest)
           return;
         setState(() {
+          displayedRecentOrder = recentOrder;
           entries = matches.skip(next).take(100).toList();
           total = matches.length;
           offset = next;
@@ -4090,30 +4089,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         });
         return;
       }
-      final resolved = await readEntryPage(
-        session,
-        next,
-        query: query,
-        tag: tagFilter,
-        group: selectedGroup,
-      );
-      if (!mounted ||
-          generation != operation ||
-          request != searchRequest ||
-          token?['handle'] != current['handle'] ||
-          token?['epoch'] != current['epoch'] ||
-          resolved.epoch != current['epoch']) {
-        return;
-      }
-      setState(() {
-        entries = resolved.entries;
-        total = resolved.total;
-        offset = next;
-        batchSelecting = false;
-        batchIDs.clear();
-        batchAnchorID = null;
-        clearSelection();
-      });
     } on PlatformException catch (e) {
       if (mounted &&
           generation == operation &&
@@ -10202,6 +10177,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     ),
                                                   ),
                                                   const SizedBox(width: 8),
+                                                  PopupMenuButton<String>(
+                                                    tooltip: '排序：${entryOrder.label}',
+                                                    icon: const Icon(Icons.sort),
+                                                    enabled: !busy && !editing && !loadingFilteredEntries,
+                                                    onSelected: (value) {
+                                                      setState(() {
+                                                        if (value == 'ascending' || value == 'descending') {
+                                                          orderDescending = value == 'descending';
+                                                        } else {
+                                                          entryOrder = EntryOrder.values.byName(value);
+                                                          orderDescending = entryOrder != EntryOrder.title;
+                                                        }
+                                                      });
+                                                      unawaited(page(0));
+                                                    },
+                                                    itemBuilder: (_) => [
+                                                      for (final order in EntryOrder.values)
+                                                        CheckedPopupMenuItem(value: order.name, checked: entryOrder == order, child: Text(order.label)),
+                                                      const PopupMenuDivider(),
+                                                      CheckedPopupMenuItem(value: 'ascending', checked: !orderDescending, child: Text(entryOrder == EntryOrder.title ? '正序 A–Z' : '正序 · 由早到晚')),
+                                                      CheckedPopupMenuItem(value: 'descending', checked: orderDescending, child: Text(entryOrder == EntryOrder.title ? '反序 Z–A' : '反序 · 由晚到早')),
+                                                    ],
+                                                  ),
                                                   if (defaultTargetPlatform ==
                                                           TargetPlatform
                                                               .macOS &&
@@ -10432,7 +10430,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       itemBuilder: (context, index) {
                                                         final entry =
                                                             shown[index];
-                                                        return GestureDetector(
+                                                        final section = entryOrderGroup(entry, entryOrder, displayedRecentOrder);
+                                                        final beginsSection = index == 0 || section != entryOrderGroup(shown[index - 1], entryOrder, displayedRecentOrder);
+                                                        return Column(
+                                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                          children: [
+                                                            if (beginsSection) Padding(
+                                                              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                                                              child: Text(section, style: entryDesign(context).typography.caption.copyWith(color: entryDesign(context).secondary, fontWeight: FontWeight.w500)),
+                                                            ),
+                                                            GestureDetector(
                                                           onSecondaryTapDown:
                                                               (
                                                                 details,
@@ -10469,14 +10476,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                 'entry-$index',
                                                               ),
                                                               dense: false,
-                                                              minTileHeight: widget.listDensity == 'compact' ? 64 : 76,
+                                                              minTileHeight: widget.listDensity == 'compact' ? 56 : 64,
                                                               horizontalTitleGap: 14,
-                                                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                                              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                                                               minVerticalPadding:
                                                                   widget.listDensity ==
                                                                       'compact'
                                                                   ? 4
-                                                                  : 8,
+                                                                  : 6,
                                                               selected:
                                                                   selected ==
                                                                   entry['id'],
@@ -10543,6 +10550,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                     ),
                                                             ),
                                                           ),
+                                                        ),
+                                                          ],
                                                         );
                                                       },
                                                     );
