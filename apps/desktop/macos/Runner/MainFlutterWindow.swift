@@ -43,7 +43,18 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     if title != desiredTitle { title = desiredTitle }
     let dirty = core?.documentEdited ?? false
     if isDocumentEdited != dirty { isDocumentEdited = dirty }
-    toolbar?.validateVisibleItems()
+    // Keep the toolbar/titlebar geometry, but expose vault actions only while
+    // a session exists. Editing/busy states still use ordinary item validation.
+    if let toolbar {
+      let desired = toolbarDefaultItemIdentifiers(toolbar)
+      if toolbar.items.map(\.itemIdentifier) != desired {
+        for index in toolbar.items.indices.reversed() { toolbar.removeItem(at: index) }
+        for (index, identifier) in desired.enumerated() {
+          toolbar.insertItem(withItemIdentifier: identifier, at: index)
+        }
+      }
+      toolbar.validateVisibleItems()
+    }
     platformPresentationChanged?()
   }
   var quickUnlockSnapshot: [String: Any] { core?.quickUnlockSnapshot ?? ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()] }
@@ -74,8 +85,9 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
      VaultToolbarItem.entry, VaultToolbarItem.lock]
   }
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    [VaultToolbarItem.sidebar, .flexibleSpace,
-     VaultToolbarItem.entry, VaultToolbarItem.lock]
+    guard core?.hasActiveSession == true else { return [.flexibleSpace] }
+    return [VaultToolbarItem.sidebar, .flexibleSpace,
+            VaultToolbarItem.entry, VaultToolbarItem.lock]
   }
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
                willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {

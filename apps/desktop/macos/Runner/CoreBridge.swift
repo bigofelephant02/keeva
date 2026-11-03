@@ -531,6 +531,8 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
+    var hasActiveSession: Bool { activeSession != nil }
+
     var representedVaultName: String? {
         guard activeSession != nil else { return nil }
         if let name = displayVaultName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
