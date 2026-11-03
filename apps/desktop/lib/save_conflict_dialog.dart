@@ -35,12 +35,12 @@ class SaveConflictDialog extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    KButton('取消', kind: KButtonKind.quiet, autofocus: true,
+                    KButton('取消', kind: KButtonKind.quiet, autofocus: !d.profile.touch,
                       onPressed: () => Navigator.pop(context, 'cancel')),
                     if (canReload)
-                      KButton('重新载入', kind: KButtonKind.secondary,
+                      KButton('重新载入', kind: KButtonKind.quiet,
                         onPressed: () => Navigator.pop(context, 'reload')),
-                    KButton('另存一份…', kind: KButtonKind.primary,
+                    KButton('另存一份…', kind: KButtonKind.tonal,
                       onPressed: () => Navigator.pop(context, 'copy')),
                   ],
                 ),

@@ -34,6 +34,8 @@ class KButton extends StatelessWidget {
         ? d.onSecondaryContainer
         : kind == KButtonKind.danger
         ? d.danger
+        : kind == KButtonKind.quiet
+        ? d.accent
         : d.text;
     final line =
         MediaQuery.textScalerOf(context).scale(type.control.fontSize!) *
@@ -106,7 +108,7 @@ class KButton extends StatelessWidget {
         ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(KRadius.controlFor(d.profile)),
+            borderRadius: BorderRadius.circular(d.profile.touch ? 24 : KRadius.controlFor(d.profile)),
           ),
         ),
         textStyle: WidgetStatePropertyAll(type.control),
