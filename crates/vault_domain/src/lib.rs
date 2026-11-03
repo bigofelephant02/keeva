@@ -44,6 +44,8 @@ pub struct EntrySummary {
     pub id: String,
     pub title: Option<String>,
     pub username: Option<String>,
+    pub icon_index: Option<u32>,
+    pub entry_type: Option<String>,
 }
 
 #[derive(Clone, Serialize)]

@@ -94,6 +94,8 @@ pub(super) fn entries_by_tag(
                 id: id.uuid().to_string(),
                 title: summary_field(entry.fields.get(fields::TITLE)),
                 username: summary_field(entry.fields.get(fields::USERNAME)),
+                    icon_index: match entry.icon() { Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(), _ => None },
+                    entry_type: summary_field(entry.fields.get("Keeplune.Type")),
             });
         }
         total += 1;
@@ -118,6 +120,8 @@ pub(super) fn page(
                     id: id.uuid().to_string(),
                     title: summary_field(entry.fields.get(fields::TITLE)),
                     username: summary_field(entry.fields.get(fields::USERNAME)),
+                    icon_index: match entry.icon() { Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(), _ => None },
+                    entry_type: summary_field(entry.fields.get("Keeplune.Type")),
                 });
             }
             total += 1;
@@ -808,6 +812,16 @@ fn stage_model_capturing_creation(
             let mut entry = g.add_entry();
             *created = Some(entry.id().uuid().to_string());
             for change in changes {
+            if change.name == "Keeplune.Icon" && !change.remove {
+                let index = change.value.parse::<usize>().map_err(|_| CoreError::InvalidArgument)?;
+                if index > 68 || change.protected == Some(true) { return Err(CoreError::InvalidArgument); }
+                entry.set_icon_builtin(index);
+            }
+            if change.name == "Keeplune.Type" && !change.remove {
+                if !["generic", "login", "secureNote", "bankCard", "identity", "server"].contains(&change.value.as_str()) || change.protected == Some(true) {
+                    return Err(CoreError::InvalidArgument);
+                }
+            }
                 let protected = change.name == fields::PASSWORD
                     || change.protected.unwrap_or(match change.name.as_str() {
                         fields::TITLE => defaults.protect_title,

@@ -1109,6 +1109,7 @@ class SyntheticRustApi implements RustLibApi {
             id: entry['id'] as String,
             title: entry['title'] as String?,
             username: entry['username'] as String?,
+            iconIndex: entry['iconIndex'] as int?, entryType: entry['entryType'] as String?,
           ),
       ],
     );

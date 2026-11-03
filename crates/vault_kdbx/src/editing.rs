@@ -326,6 +326,16 @@ pub(super) fn stage_entry(
         let previous = (*entry).clone();
         entry.history = history;
         for change in changes {
+            if change.name == "Keeplune.Icon" && !change.remove {
+                let index = change.value.parse::<usize>().map_err(|_| CoreError::InvalidArgument)?;
+                if index > 68 || change.protected == Some(true) { return Err(CoreError::InvalidArgument); }
+                entry.set_icon_builtin(index);
+            }
+            if change.name == "Keeplune.Type" && !change.remove {
+                if !["generic", "login", "secureNote", "bankCard", "identity", "server"].contains(&change.value.as_str()) || change.protected == Some(true) {
+                    return Err(CoreError::InvalidArgument);
+                }
+            }
             if change.remove {
                 if entry.fields.remove(&change.name).is_none() {
                     return Err(CoreError::Internal);

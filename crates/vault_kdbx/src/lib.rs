@@ -659,6 +659,8 @@ impl VaultDocument for KdbxDocument {
                         id: id.uuid().to_string(),
                         title: summary_field(entry.fields.get(fields::TITLE)),
                         username: summary_field(entry.fields.get(fields::USERNAME)),
+                    icon_index: match entry.icon() { Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(), _ => None },
+                    entry_type: summary_field(entry.fields.get("Keeplune.Type")),
                     });
                 }
                 total += 1;
@@ -713,6 +715,8 @@ impl VaultDocument for KdbxDocument {
                     id: id.uuid().to_string(),
                     title: summary_field(entry.fields.get(fields::TITLE)),
                     username: summary_field(entry.fields.get(fields::USERNAME)),
+                    icon_index: match entry.icon() { Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(), _ => None },
+                    entry_type: summary_field(entry.fields.get("Keeplune.Type")),
                 })
             })
             .collect::<Result<_, CoreError>>()?;

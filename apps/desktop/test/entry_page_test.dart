@@ -36,6 +36,7 @@ void main() {
             id: 'synthetic-id',
             title: 'Synthetic title',
             username: 'synthetic-user',
+            iconIndex: null, entryType: null,
           ),
         ],
       ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_templates.dart';
+import 'entry_presentation.dart';
 import 'password_generator.dart';
 import 'secure_input.dart';
 
@@ -48,6 +49,8 @@ class EntryWorkspace extends StatefulWidget {
   const EntryWorkspace({
     super.key,
     required this.fields,
+    this.iconIndex,
+    this.onPresentationChanged,
     required this.creating,
     required this.saving,
     required this.staged,
@@ -82,6 +85,8 @@ class EntryWorkspace extends StatefulWidget {
   });
 
   final List<EntryDraftField> fields;
+  final int? iconIndex;
+  final void Function(String, String)? onPresentationChanged;
   final bool creating;
   final bool saving;
   final bool staged;
@@ -495,6 +500,36 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     return '$bytes 字节';
   }
 
+  Widget _presentationPicker(String name, String label) {
+    String? current;
+    for (final field in widget.fields) {
+      if (field.name == name && !field.removed) current = field.controller.text;
+    }
+    final isIcon = name == entryIconField;
+    final choices = isIcon
+        ? {for (final item in entryIconChoices.entries) item.key.toString(): item.value}
+        : entryTypeChoices;
+    current ??= isIcon ? widget.iconIndex?.toString() : 'generic';
+    if (!choices.containsKey(current)) current = null;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(label, style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(width: 12),
+      DropdownButton<String>(
+        value: current,
+        hint: Text(isIcon ? '保留当前图标' : '通用条目'),
+        underline: const SizedBox.shrink(),
+        items: [for (final item in choices.entries)
+          DropdownMenuItem(value: item.key, child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(item.value.$2, size: 18), const SizedBox(width: 8), Text(item.value.$1),
+          ])),
+        ],
+        onChanged: widget.saving || widget.staged || widget.submissionBlocked ? null : (value) {
+          if (value != null) widget.onPresentationChanged?.call(name, value);
+        },
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -506,7 +541,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           (f) => standard.contains(f.name) && f.name != 'Notes',
         );
         final notes = widget.fields.where((f) => f.name == 'Notes');
-        final custom = widget.fields.where((f) => !standard.contains(f.name));
+        final custom = widget.fields.where((f) => !standard.contains(f.name) && !isEntryPresentationField(f.name));
         final hasNotes = notes.any(
           (f) => f.controller.text.isNotEmpty || f.removed,
         );
@@ -653,6 +688,12 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       key: const Key('workspace-scroll'),
                       padding: const EdgeInsets.all(24),
                       children: [
+                        Wrap(spacing: 16, runSpacing: 12, children: [
+                          _presentationPicker(entryIconField, '图标'),
+                          _presentationPicker(entryTypeField, '类型'),
+                        ]),
+                        const SizedBox(height: 24),
+
                         if (wide)
                           Row(
                             children: [

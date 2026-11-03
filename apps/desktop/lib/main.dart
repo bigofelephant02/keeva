@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'welcome_page.dart';
 import 'entry_theme.dart';
 import 'entry_avatar.dart';
+import 'entry_presentation.dart';
 import 'workspace_header.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
@@ -4883,9 +4884,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     draftAttachmentsController.begin(instance);
     setState(() {
       workspaceTemplate = EntryTemplate.login;
-      workspaceFields = workspaceTemplate.fields
-          .map((field) => EntryDraftField(field.name, field.protected, ''))
-          .toList();
+      workspaceFields = [
+        ...workspaceTemplate.fields.map((field) => EntryDraftField(field.name, field.protected, '')),
+        EntryDraftField(entryTypeField, false, workspaceTemplate.name, isNew: true),
+      ];
       workspaceGroup = selectedGroup;
       workspaceInitialGroup = selectedGroup;
       workspaceTags = [];
@@ -4938,9 +4940,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     _pushWorkspaceDraft();
     setState(() {
       workspaceTemplate = choice;
-      workspaceFields = choice.fields
-          .map((field) => EntryDraftField(field.name, field.protected, ''))
-          .toList();
+      workspaceFields = [
+        ...choice.fields.map((field) => EntryDraftField(field.name, field.protected, '')),
+        EntryDraftField(entryTypeField, false, choice.name, isNew: true),
+      ];
     });
     _pushWorkspaceDraft();
     for (final field in retired) {
@@ -8629,19 +8632,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Widget entryIcon() => EntryAvatar(
     title: selectedTitle ?? '',
     bytes: selectedIconBytes,
-    symbol: switch (selectedIcon?['index']) {
-      1 => Icons.public_outlined,
-      2 => Icons.warning_amber_outlined,
-      3 => Icons.dns_outlined,
-      4 => Icons.folder_outlined,
-      5 => Icons.person_outline,
-      6 => Icons.language_outlined,
-      7 => Icons.sticky_note_2_outlined,
-      8 => Icons.code_outlined,
-      9 => Icons.badge_outlined,
-      10 => Icons.alternate_email,
-      _ => null,
-    },
+    symbol: entryIdentitySymbol(selectedIcon?['index'] as int?),
     size: 48,
   );
 
@@ -8654,6 +8645,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ? const Center(child: CircularProgressIndicator())
       : EntryWorkspace(
           fields: workspaceFields,
+          iconIndex: workspaceCreating ? 0 : selectedIcon?['index'] as int?,
+          onPresentationChanged: (name, value) {
+            _pushWorkspaceDraft();
+            setState(() {
+              final existing = workspaceFields.where((field) => field.name == name).firstOrNull;
+              if (existing != null) {
+                existing.controller.text = value;
+                existing.protected = false;
+                existing.removed = false;
+              } else {
+                workspaceFields = [...workspaceFields, EntryDraftField(name, false, value, isNew: true)];
+              }
+            });
+            recordWorkspaceChange(immediate: true);
+          },
           creating: workspaceCreating,
           saving: workspaceSaving,
           staged: workspaceStaged,
@@ -8930,7 +8936,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             if (selectedEntryGroupLabel case final groupLabel?) ...[
               const SizedBox(height: 16),
               Row(children: [
-                Icon(Icons.key_rounded, size: 14, color: entryDesign(context).secondary),
+                Tooltip(message: entryTypeInfo(entries.where((entry) => entry['id'] == selected).firstOrNull?['entryType'] as String?).$1, child: Icon(entryTypeInfo(entries.where((entry) => entry['id'] == selected).firstOrNull?['entryType'] as String?).$2, size: 14, color: entryDesign(context).secondary)),
                 const SizedBox(width: 8),
                 Expanded(child: Text(
                 groupLabel,
@@ -9133,6 +9139,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           (field) =>
               field['empty'] != true &&
               field['name'] != 'otp' &&
+              !isEntryPresentationField(field['name'] as String) &&
               (defaultTargetPlatform != TargetPlatform.macOS ||
                   field['name'] != 'Title'),
         )
@@ -10487,6 +10494,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                     )
                                                                   : EntryAvatar(
                                                                       title: entry['title'] as String? ?? '',
+                                                                      symbol: entryIdentitySymbol(entry['iconIndex'] as int?),
                                                                     ),
                                                               title: Text(
                                                                 entry['title']
