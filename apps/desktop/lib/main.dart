@@ -10150,6 +10150,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 ),
                                               ),
                                             Padding(
+                                              padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
+                                              child: Align(
+                                                alignment: Alignment.centerLeft,
+                                                child: Text(
+                                                  filter.text.isNotEmpty ? '搜索结果' : favoritesOnly ? '收藏' : recentOnly ? '最近使用' : tagFilter != null ? '标签条目' : selectedGroup != null ? '分组条目' : '全部条目',
+                                                  style: entryDesign(context).typography.title,
+                                                ),
+                                              ),
+                                            ),
+                                            Padding(
                                               padding: const EdgeInsets.all(16),
                                               child: Row(
                                                 children: [
@@ -10459,6 +10469,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                 'entry-$index',
                                                               ),
                                                               dense: false,
+                                                              minTileHeight: widget.listDensity == 'compact' ? 64 : 76,
+                                                              horizontalTitleGap: 14,
+                                                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                                               minVerticalPadding:
                                                                   widget.listDensity ==
                                                                       'compact'
@@ -10492,12 +10505,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                     )
                                                                   : EntryAvatar(
                                                                       title: entry['title'] as String? ?? '',
+                                                                      size: 40,
                                                                     ),
                                                               title: Text(
                                                                 entry['title']
                                                                         as String? ??
                                                                     '条目',
-                                                                style: entryDesign(context).typography.body.copyWith(fontWeight: FontWeight.w500),
+                                                                style: entryDesign(context).typography.entryTitle,
                                                                 maxLines: 1,
                                                                 overflow:
                                                                     TextOverflow
@@ -10511,7 +10525,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                   ? Text(
                                                                       entry['username']
                                                                           as String,
-                                                                      style: entryDesign(context).typography.caption.copyWith(color: entryDesign(context).secondary),
+                                                                      style: entryDesign(context).typography.entrySubtitle.copyWith(color: entryDesign(context).secondary),
                                                                       maxLines:
                                                                           1,
                                                                       overflow:
