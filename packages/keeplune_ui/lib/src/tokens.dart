@@ -199,10 +199,10 @@ class KDesign extends ThemeExtension<KDesign> {
       popupMenuTheme: PopupMenuThemeData(
         color: elevated,
         surfaceTintColor: Colors.transparent,
-        elevation: KDepth.popover,
-        shadowColor: shadow,
+        elevation: 2,
+        shadowColor: shadow.withValues(alpha: .12),
         textStyle: typography.control.copyWith(color: text),
-        shape: RoundedSuperellipseBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.popover),
           side: BorderSide(color: separator),
         ),

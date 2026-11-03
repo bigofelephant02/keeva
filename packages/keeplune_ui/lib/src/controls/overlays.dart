@@ -5,38 +5,28 @@ class KMenu<T> extends PopupMenuButton<T> {
   @override PopupMenuButtonState<T> createState() => _KMenuState<T>();
 }
 class _KMenuState<T> extends PopupMenuButtonState<T> {
-  @override Widget build(BuildContext context) => _surface(context, PopupMenuButton<T>(
-    itemBuilder: widget.itemBuilder,
-    initialValue: widget.initialValue,
-    onOpened: widget.onOpened,
-    onSelected: widget.onSelected,
-    onCanceled: widget.onCanceled,
-    tooltip: widget.tooltip,
-    elevation: 4,
-    shadowColor: _design(context).shadow,
-    surfaceTintColor: Colors.transparent,
-    padding: widget.padding,
-    menuPadding: widget.menuPadding,
-    child: widget.child,
-    borderRadius: widget.borderRadius,
-    splashRadius: 18,
-    icon: widget.icon,
-    iconSize: widget.iconSize,
-    offset: widget.offset,
-    enabled: widget.enabled,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(KRadius.popover), side: BorderSide(color: _design(context).separator)),
-    color: _design(context).elevated,
-    iconColor: widget.iconColor,
-    enableFeedback: widget.enableFeedback,
-    constraints: widget.constraints,
-    position: widget.position,
-    clipBehavior: widget.clipBehavior,
-    useRootNavigator: widget.useRootNavigator,
-    popUpAnimationStyle: widget.popUpAnimationStyle,
-    routeSettings: widget.routeSettings,
-    style: kActionStyle(context, 'KIconButton', widget.style),
-    requestFocus: widget.requestFocus,
-  ));
+  // Use the same controlled trigger as every other action. PopupMenuButton's
+  // legacy internal IconButton ignores ButtonStyle and paints a circular hover.
+  @override
+  Widget build(BuildContext context) {
+    final trigger = widget.child == null
+        ? KIconButton(
+            onPressed: widget.enabled ? showButtonMenu : null,
+            icon: widget.icon ?? const Icon(Icons.more_vert),
+            iconSize: widget.iconSize,
+            color: widget.iconColor,
+            padding: widget.padding,
+            style: widget.style,
+          )
+        : KTextAction(
+            onPressed: widget.enabled ? showButtonMenu : null,
+            style: widget.style,
+            child: widget.child!,
+          );
+    return widget.tooltip == null
+        ? trigger
+        : KTooltip(message: widget.tooltip!, child: trigger);
+  }
 }
 
 class KAlertDialog extends AlertDialog {
