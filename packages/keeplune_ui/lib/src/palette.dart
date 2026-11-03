@@ -55,7 +55,7 @@ class KPalette {
   const KPalette._(this.values);
   final Map<KColorRole, Color> values;
   Color operator [](KColorRole role) => values[role]!;
-  static final _cache = <(Brightness, bool, Color), KPalette>{};
+  static final _tonalCache = <(Brightness, bool, Color), KPalette>{};
 
   static KPalette _create(Brightness brightness, bool contrast, Color seed) {
     final dark = brightness == Brightness.dark;
@@ -98,11 +98,11 @@ class KPalette {
         KColorRole.onAccent: button.onPrimary,
         KColorRole.focus: c.primary,
         KColorRole.selection: primaryTone(
-          dark ? (contrast ? 35 : 25) : (contrast ? 88 : 94),
+          dark ? (contrast ? 40 : 30) : (contrast ? 85 : 90),
         ),
         KColorRole.onSelection: primaryTone(dark ? 95 : 20),
         KColorRole.navigationSelection: primaryTone(
-          dark ? (contrast ? 40 : 30) : (contrast ? 85 : 90),
+          dark ? (contrast ? 35 : 25) : (contrast ? 90 : 95),
         ),
         KColorRole.onNavigationSelection: primaryTone(dark ? 95 : 20),
         KColorRole.inactiveSelection: c.secondaryContainer,
@@ -134,10 +134,15 @@ class KPalette {
     final seed = sourceColor ?? colorway.seed;
     final key = (brightness, contrast, seed);
     // Hot reload can retain a palette created before a new role was added.
-    if (_cache[key]?.values.length != KColorRole.values.length) _cache.remove(key);
+    if (_tonalCache[key]?.values.length != KColorRole.values.length)
+      _tonalCache.remove(key);
     // Keep arbitrary preview colors from accumulating without bound.
-    if (_cache.length >= 32 && !_cache.containsKey(key)) _cache.clear();
-    return _cache.putIfAbsent(key, () => _create(brightness, contrast, seed));
+    if (_tonalCache.length >= 32 && !_tonalCache.containsKey(key))
+      _tonalCache.clear();
+    return _tonalCache.putIfAbsent(
+      key,
+      () => _create(brightness, contrast, seed),
+    );
   }
 
   static KPalette lerp(KPalette a, KPalette b, double t) => KPalette._(

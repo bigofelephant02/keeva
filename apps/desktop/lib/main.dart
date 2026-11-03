@@ -9013,96 +9013,128 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   ],
                 ),
               ),
-            for (final field in fields)
-              if (field['empty'] != true &&
-                  field['name'] != 'otp' &&
-                  (defaultTargetPlatform != TargetPlatform.macOS ||
-                      field['name'] != 'Title'))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              fieldLabel(field['name'] as String),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                          if (field['name'] == 'URL')
-                            IconButton(
-                              key: const Key('open-entry-url'),
-                              tooltip: '打开网址',
-                              onPressed:
-                                  busy || editing || leaving || openingURL
-                                  ? null
-                                  : openWebsite,
-                              icon: const Icon(
-                                Icons.open_in_new,
-                                semanticLabel: '打开网址',
-                              ),
-                            ),
-                          if (field['protected'] == true ||
-                              (field['name'] != 'URL' &&
-                                  (defaultTargetPlatform !=
-                                          TargetPlatform.macOS ||
-                                      field['name'] != 'UserName')))
-                            IconButton(
-                              tooltip: revealed.containsKey(field['name'])
-                                  ? '隐藏'
-                                  : '查看',
-                              onPressed: () =>
-                                  fieldAction(field['name'] as String),
-                              icon: Icon(
-                                revealed.containsKey(field['name'])
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                semanticLabel:
-                                    '${revealed.containsKey(field['name']) ? '隐藏' : '查看'}${fieldLabel(field['name'] as String)}',
-                              ),
-                            ),
-                          IconButton(
-                            tooltip: '复制',
-                            onPressed: () => fieldAction(
-                              field['name'] as String,
-                              copy: true,
-                            ),
-                            icon: Icon(
-                              Icons.copy_outlined,
-                              semanticLabel:
-                                  '复制${fieldLabel(field['name'] as String)}',
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (defaultTargetPlatform == TargetPlatform.macOS &&
-                          field['name'] == 'UserName' &&
-                          field['protected'] != true &&
-                          selectedUsername != null)
-                        SelectableText(selectedUsername!)
-                      else if (field['name'] == 'URL' &&
-                          field['protected'] != true &&
-                          selectedURL != null)
-                        SelectableText(selectedURL!)
-                      else if (revealed.containsKey(field['name']))
-                        Text(revealed[field['name']]!)
-                      else
-                        Text(
-                          field['protected'] == true ? '••••••••' : '点击查看',
-                          style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
-                        ),
-                      const Divider(),
-                    ],
-                  ),
-                ),
+            detailFieldGroups(),
           ],
         );
+  Widget detailField(Map<String, dynamic> field) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                fieldLabel(field['name'] as String),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.primary),
+              ),
+            ),
+            if (field['name'] == 'URL')
+              IconButton(
+                key: const Key('open-entry-url'),
+                tooltip: '打开网址',
+                onPressed: busy || editing || leaving || openingURL
+                    ? null
+                    : openWebsite,
+                icon: const Icon(Icons.open_in_new, semanticLabel: '打开网址'),
+              ),
+            if (field['protected'] == true ||
+                (field['name'] != 'URL' &&
+                    (defaultTargetPlatform != TargetPlatform.macOS ||
+                        field['name'] != 'UserName')))
+              IconButton(
+                tooltip: revealed.containsKey(field['name']) ? '隐藏' : '查看',
+                onPressed: () => fieldAction(field['name'] as String),
+                icon: Icon(
+                  revealed.containsKey(field['name'])
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  semanticLabel:
+                      '${revealed.containsKey(field['name']) ? '隐藏' : '查看'}${fieldLabel(field['name'] as String)}',
+                ),
+              ),
+            IconButton(
+              tooltip: '复制',
+              onPressed: () => fieldAction(field['name'] as String, copy: true),
+              icon: Icon(
+                Icons.copy_outlined,
+                semanticLabel: '复制${fieldLabel(field['name'] as String)}',
+              ),
+            ),
+          ],
+        ),
+        if (defaultTargetPlatform == TargetPlatform.macOS &&
+            field['name'] == 'UserName' &&
+            field['protected'] != true &&
+            selectedUsername != null)
+          SelectableText(selectedUsername!)
+        else if (field['name'] == 'URL' &&
+            field['protected'] != true &&
+            selectedURL != null)
+          SelectableText(selectedURL!)
+        else if (revealed.containsKey(field['name']))
+          Text(revealed[field['name']]!)
+        else
+          Text(
+            field['protected'] == true ? '••••••••' : '点击查看',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget detailFieldGroups() {
+    final visible = fields
+        .where(
+          (field) =>
+              field['empty'] != true &&
+              field['name'] != 'otp' &&
+              (defaultTargetPlatform != TargetPlatform.macOS ||
+                  field['name'] != 'Title'),
+        )
+        .toList();
+    final credentials = visible
+        .where(
+          (field) => field['name'] == 'UserName' || field['name'] == 'Password',
+        )
+        .toList();
+    final other = visible
+        .where(
+          (field) => field['name'] != 'UserName' && field['name'] != 'Password',
+        )
+        .toList();
+    final d = KDesign.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (credentials.isNotEmpty) ...[
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: d.surface,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(KRadius.notice),
+                side: BorderSide(color: d.separator),
+              ),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < credentials.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: d.separator),
+                  detailField(credentials[i]),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        for (final field in other) detailField(field),
+      ],
+    );
+  }
+
   Widget? entryFeedback() {
     final message = error ?? sourceNotice;
     if (message == null) return null;
