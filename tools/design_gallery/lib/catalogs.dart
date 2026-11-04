@@ -29,7 +29,8 @@ Widget block(
 );
 
 class TokenCatalog extends StatelessWidget {
-  const TokenCatalog({super.key});
+  const TokenCatalog({super.key, required this.sourcePicker});
+  final Widget sourcePicker;
   String hex(Color color) =>
       '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
 
@@ -130,6 +131,8 @@ class TokenCatalog extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.all(d.metrics.pageInset),
         children: [
+          sourcePicker,
+          const SizedBox(height: 24),
           block(
             context,
             '强调色',
@@ -139,7 +142,7 @@ class TokenCatalog extends StatelessWidget {
               children: [
                 colorPair(
                   context,
-                  '石板蓝',
+                  d.sourceColor == null ? '石板蓝' : '主色',
                   '主要操作',
                   d.actionFill,
                   d.onAccent,
@@ -148,7 +151,7 @@ class TokenCatalog extends StatelessWidget {
                 ),
                 colorPair(
                   context,
-                  '青绿',
+                  d.sourceColor == null ? '青绿' : '辅助色',
                   '次要操作与筛选',
                   d.palette[KColorRole.secondaryAccent],
                   d.palette[KColorRole.onSecondaryAccent],
@@ -157,7 +160,7 @@ class TokenCatalog extends StatelessWidget {
                 ),
                 colorPair(
                   context,
-                  '暖铜',
+                  d.sourceColor == null ? '暖铜' : '对比色',
                   '局部分类与标记',
                   d.palette[KColorRole.tertiaryAccent],
                   d.palette[KColorRole.onTertiaryAccent],
@@ -166,7 +169,9 @@ class TokenCatalog extends StatelessWidget {
                 ),
               ],
             ),
-            description: '石板蓝、青绿和暖铜分别定义深浅主题的实色、容器与前景。',
+            description: d.sourceColor == null
+                ? '石板蓝、青绿和暖铜分别定义深浅主题的实色、容器与前景。'
+                : '由选中的图标源色生成。切换深浅主题可比较配对。',
           ),
           block(
             context,

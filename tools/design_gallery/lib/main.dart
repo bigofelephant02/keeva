@@ -1,5 +1,9 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -34,6 +38,84 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   bool highContrast = false, reduceMotion = false;
   double scale = 1;
   int section = 0;
+
+  Color? sourceColor;
+  late final Future<List<Color>> extractedColors = extractColors();
+
+  Future<List<Color>> extractColors() async {
+    final asset = await rootBundle.load('assets/keeplune-mark.png');
+    final codec = await ui.instantiateImageCodec(
+      asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes),
+      targetWidth: 96,
+      targetHeight: 96,
+    );
+    try {
+      final frame = await codec.getNextFrame();
+      try {
+        final data = await frame.image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        if (data == null) return const [];
+        final pixels = <int>[];
+        for (var i = 0; i < data.lengthInBytes; i += 4) {
+          final rgba = data.getUint32(i);
+          if ((rgba & 0xff) == 0xff) pixels.add(0xff000000 | (rgba >> 8));
+        }
+        if (pixels.isEmpty) return const [];
+        final quantized = await QuantizerCelebi().quantize(pixels, 32);
+        return Score.score(
+          quantized.colorToCount,
+          desired: 4,
+          fallbackColorARGB: pixels.first,
+        ).map(Color.new).toList();
+      } finally {
+        frame.image.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  Widget sourcePicker() => FutureBuilder<List<Color>>(
+    future: extractedColors,
+    builder: (context, snapshot) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('图标取色', style: KDesign.of(context).typography.section),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            KButton(
+              '自定配色',
+              kind: sourceColor == null ? KButtonKind.tonal : KButtonKind.quiet,
+              onPressed: () => setState(() => sourceColor = null),
+            ),
+            for (final color in snapshot.data ?? const <Color>[])
+              KTextAction(
+                onPressed: () => setState(() => sourceColor = color),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(width: 14, height: 14, color: color),
+                    const SizedBox(width: 6),
+                    Text(
+                      '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0').toUpperCase()}',
+                    ),
+                    if (sourceColor == color) const Icon(Icons.check, size: 14),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        if (snapshot.hasError)
+          const Text('无法读取图标配色。')
+        else if (snapshot.connectionState != ConnectionState.done)
+          const Text('正在提取颜色…'),
+      ],
+    ),
+  );
 
   Widget controls(void Function(VoidCallback) update) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -130,7 +212,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   Widget specimen(int index) => switch (index) {
     0 => principles(),
     1 => principles(specification: true),
-    2 => const TokenCatalog(),
+    2 => TokenCatalog(sourcePicker: sourcePicker()),
     3 => const ComponentCatalog(),
     4 => const ButtonDraft(),
     5 => const FeedbackCatalog(),
@@ -302,10 +384,12 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       profile: KProfile.desktop,
       brightness: brightness,
       colorway: KColorway.slateDraft,
+      sourceColor: sourceColor,
     );
     final design = KDesign(
       profile: profile,
       colorway: KColorway.slateDraft,
+      sourceColor: sourceColor,
       brightness: brightness,
       highContrast: highContrast,
       typographyPlatform: switch (profile) {
