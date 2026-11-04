@@ -1,3 +1,7 @@
+## 2026-11-04 月牙钥匙图标
+
+采用用户提供的 1254 像素母版，更新 macOS、Android、欢迎页和设计稿取色资源。现有 macOS 图标资源以圆角、透明留边的画布派生。Android 自适应图标保留系统蒙版和安全区，单色模式使用匹配图形。已实现，待用户验证。
+
 ## 2026-11-04 图标取色预览
 
 设计稿使用 Material Color Utilities 提取 Keeplune 图标的候选源色。可在 Token 页面切换源色和自定配色，并在各预览页查看效果。已实现，待用户验证。
@@ -137,7 +141,7 @@ F-04b新增独立BiometricKeyStore（DP/current-set/ThisDeviceOnly/add-only/原b
 
 2026-10-30 用户确认的实现边界：**Flutter 全部内容界面/表单/导航/交互；Rust 全部密码库业务状态/校验/修改/保存/恢复规则，通过类型化 FRB 提供能力；Swift 仅 macOS 窗口和系统能力适配**。现有 SwiftUI 设置页和 Swift 业务流程不是继续扩展的范例，须逐步迁移并删除旧路径，不能只换画面而保留两套协调逻辑。具体迁移和验收见 [architecture-boundaries.md](architecture-boundaries.md)；Native Window First 仍适用于系统窗口与控件能力，不要求内容页使用 SwiftUI。
 
-1. 名称：Keelune；已认可的是最初深海军蓝 + 银白月牙 + 钥匙孔 + 蓝色波浪/星光的高质感图标。不要重新生成极简青绿 Logo；附带参考 PNG 是低分辨率**参考**而非正式 App Icon。
+1. 名称：Keelune。品牌图标采用 2026-11-04 用户提供的蓝底月牙钥匙 PNG 母版，见 V1 品牌规范。
 2. macOS 首发；Linux、Android 后续，整体架构通用；macOS 全 UI 以 Apple HIG 为主。**系统原生标题栏、交通灯、菜单和窗口行为优先**。
 3. 2026-10-30用户反馈后采用稳定窗口尺寸：启动恢复主窗口大小，欢迎/解锁/锁定只换内容，不随状态自动resize；认证表单居中限宽，手动调整的窗口大小保留。主窗口三栏；窗口仅显示人类可读库名，不显示 `.kdbx`、Logo 或“已解锁”；不要在 Toolbar 和列表重复搜索框。
 4. 技术栈：Flutter + Riverpod + flutter_rust_bridge + Rust，KDBX 第三方库 `sseemayer/keepass-rs`。不重新做技术栈优选，不自行重写完整 KDBX 引擎。
