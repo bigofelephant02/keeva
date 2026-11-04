@@ -145,7 +145,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       final d = KDesign.of(context);
       final topics = specification
           ? const [
-              ('布局与密度', '对齐形成阅读轴，留白划分内容。窗口缩窄时按可用空间重排，保留当前操作。'),
+              ('布局与密度', '用对齐建立阅读轴，用留白划分内容。'),
               ('操作层级', '同一区域突出一个主要动作。取消使用中性色，危险操作用独立色组。'),
               ('反馈与文案', '就地显示结果，保留输入。按钮写动作，页面交代对象。'),
             ]
@@ -177,6 +177,59 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                 ],
               ),
             ),
+            const Divider(height: 1),
+          ],
+          if (specification) ...[
+            const SizedBox(height: 24),
+            Text('响应式布局', style: d.typography.section),
+            const SizedBox(height: 8),
+            Text(
+              '栏数由可用内容宽度决定。桌面小窗、手机和平板都按相同的空间条件排版。',
+              style: d.typography.body.copyWith(color: d.secondary),
+            ),
+            const SizedBox(height: 16),
+            for (final (label, detail) in const [
+              ('单栏 · 低于 820', '导航、列表、详情依次进入。返回列表时恢复原选择与滚动位置。'),
+              ('双栏 · 空间临界', '列表与详情并排。需要导航时，可在左栏切换。'),
+              (
+                '三栏 · 默认从 828 起',
+                '导航、列表、详情同屏。实际下限为侧栏宽 + 260 列表 + 320 详情 + 12 分隔。',
+              ),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: d.typography.control),
+                    Text(
+                      detail,
+                      style: d.typography.caption.copyWith(color: d.secondary),
+                    ),
+                  ],
+                ),
+              ),
+            Text(
+              '缩放窗口、旋转屏幕或放大文字时，保留选择、草稿和返回关系。键盘弹出后，表单可滚动，主要操作仍可达。',
+              style: d.typography.body.copyWith(color: d.secondary),
+            ),
+            const SizedBox(height: 24),
+            Text('平台与输入', style: d.typography.section),
+            const SizedBox(height: 8),
+            for (final profile in KProfile.values)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  '${profile.label} · 命中 ≥ ${KMetrics(profile).target.toInt()} · 页面内距 ${KMetrics(profile).pageInset.toInt()}',
+                  style: d.typography.body,
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              '以上尺寸均为逻辑像素。桌面支持悬停与键盘焦点，触摸操作无需悬停。系统安全区由页面外壳处理一次。',
+              style: d.typography.caption.copyWith(color: d.secondary),
+            ),
+            const SizedBox(height: 16),
             const Divider(height: 1),
           ],
           const SizedBox(height: 20),
