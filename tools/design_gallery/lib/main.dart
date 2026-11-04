@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'button_draft.dart';
+import 'list_draft.dart';
 import 'catalogs.dart';
 import 'samples.dart';
 
@@ -30,6 +31,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     '设计 Token',
     '组件',
     '按钮',
+    '列表',
     '交互状态',
     '界面示例',
   ];
@@ -37,7 +39,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
   double scale = 1;
-  int section = 0;
+  int section = 5;
 
   Color? sourceColor;
   late final Future<List<Color>> extractedColors = extractColors();
@@ -215,7 +217,8 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     2 => TokenCatalog(sourcePicker: sourcePicker()),
     3 => const ComponentCatalog(),
     4 => const ButtonDraft(),
-    5 => const FeedbackCatalog(),
+    5 => const ListDraft(),
+    6 => const FeedbackCatalog(),
     _ => const SamplePages(),
   };
 
