@@ -104,11 +104,6 @@ class _ButtonDraftState extends State<ButtonDraft> {
           padding: EdgeInsets.all(design.metrics.pageInset),
           children: [
             Text('石板蓝', style: design.typography.title),
-            const SizedBox(height: 8),
-            Text(
-              '主要操作用深色实底，取消回到中性色。辅助操作和危险操作各有自己的色组。',
-              style: design.typography.body.copyWith(color: design.secondary),
-            ),
             const SizedBox(height: 28),
             Text('表单操作', style: design.typography.section),
             const SizedBox(height: 12),
@@ -119,7 +114,7 @@ class _ButtonDraftState extends State<ButtonDraft> {
                 action(design, '取消', _Role.neutral, onPressed: () {}),
                 action(
                   design,
-                  '保存修改',
+                  '保存',
                   _Role.primary,
                   onPressed: save,
                   busy: saving,
@@ -127,7 +122,7 @@ class _ButtonDraftState extends State<ButtonDraft> {
               ],
             ),
             const SizedBox(height: 28),
-            Text('辅助与危险操作', style: design.typography.section),
+            Text('其他操作', style: design.typography.section),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -145,13 +140,13 @@ class _ButtonDraftState extends State<ButtonDraft> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                action(design, '暂不可用', _Role.neutral),
+                action(design, '不可用', _Role.neutral),
                 action(design, '选择另一个密码库文件', _Role.neutral, onPressed: () {}),
               ],
             ),
             const SizedBox(height: 12),
             Text(
-              '点击「保存修改」查看加载状态，按 Tab 查看键盘焦点。',
+              '点「保存」预览加载。Tab 切换焦点。',
               style: design.typography.caption.copyWith(
                 color: design.secondary,
               ),
