@@ -19,7 +19,7 @@ class DesignWorkbench extends StatefulWidget {
 }
 
 class _DesignWorkbenchState extends State<DesignWorkbench> {
-  static const sections = ['体验', '组件', '反馈', '规范'];
+  static const sections = ['组件', 'Token', '反馈', '页面样板'];
   KProfile profile = KProfile.desktop;
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
@@ -44,14 +44,14 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
         1.6: '160%',
       }, (v) => update(() => scale = v)),
       const SizedBox(height: 8),
-      CheckboxListTile(
+      KCheckRow(
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
         title: const Text('增强对比'),
         value: highContrast,
         onChanged: (v) => update(() => highContrast = v!),
       ),
-      CheckboxListTile(
+      KCheckRow(
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
         title: const Text('减少动效'),
@@ -72,7 +72,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       Text(label),
       const SizedBox(height: 6),
       DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
+        child: KChoice<T>(
           value: selected,
           isDense: true,
           isExpanded: true,
@@ -122,10 +122,10 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   }
 
   Widget specimen(int index) => switch (index) {
-    0 => const SamplePages(),
-    1 => const ComponentCatalog(),
+    0 => const ComponentCatalog(),
+    1 => const TokenCatalog(),
     2 => const FeedbackCatalog(),
-    _ => const TokenCatalog(),
+    _ => const SamplePages(),
   };
 
   @override
@@ -170,6 +170,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                         width: 24,
                         height: 24,
                       ),
+                      Text('组件工厂', style: chrome.typography.section),
                       for (final item in sections.asMap().entries)
                         KButton(
                           item.value,
@@ -178,13 +179,13 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                               : KButtonKind.quiet,
                           onPressed: () => setState(() => section = item.key),
                         ),
-                      PopupMenuButton<KProfile>(
+                      KMenu<KProfile>(
                         tooltip: '预览设备',
                         initialValue: profile,
                         onSelected: (p) => setState(() => profile = p),
                         itemBuilder: (_) => [
                           for (final p in KProfile.values)
-                            CheckedPopupMenuItem(
+                            KCheckedMenuItem(
                               value: p,
                               checked: p == profile,
                               child: Text(p.label),
@@ -233,51 +234,31 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                     padding: EdgeInsets.all(
                       profile == KProfile.desktop ? 16 : 12,
                     ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: profile == KProfile.desktop
-                              ? double.infinity
-                              : 390,
-                        ),
-                        child: ClipPath(
-                          clipper: ShapeBorderClipper(
-                            shape: RoundedSuperellipseBorder(
-                              borderRadius: BorderRadius.circular(
-                                profile == KProfile.desktop ? 0 : 24,
-                              ),
+                    child: Theme(
+                      data: design.theme(),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => MediaQuery(
+                          data: MediaQuery.of(context).copyWith(
+                            size: Size(
+                              constraints.maxWidth,
+                              constraints.maxHeight,
                             ),
+                            textScaler: TextScaler.linear(scale),
+                            highContrast: highContrast,
+                            disableAnimations:
+                                reduceMotion ||
+                                MediaQuery.disableAnimationsOf(context),
                           ),
-                          child: Theme(
-                            data: design.theme(),
-                            child: LayoutBuilder(
-                              builder: (context, constraints) => MediaQuery(
-                                data: MediaQuery.of(context).copyWith(
-                                  size: Size(
-                                    constraints.maxWidth,
-                                    constraints.maxHeight,
-                                  ),
-                                  textScaler: TextScaler.linear(scale),
-                                  highContrast: highContrast,
-                                  disableAnimations:
-                                      reduceMotion ||
-                                      MediaQuery.disableAnimationsOf(context),
+                          child: IndexedStack(
+                            index: section,
+                            children: [
+                              for (var i = 0; i < sections.length; i++)
+                                Navigator(
+                                  key: ValueKey('specimen-$i'),
+                                  pages: [MaterialPage(child: specimen(i))],
+                                  onDidRemovePage: (_) {},
                                 ),
-                                child: IndexedStack(
-                                  index: section,
-                                  children: [
-                                    for (var i = 0; i < sections.length; i++)
-                                      Navigator(
-                                        key: ValueKey('specimen-$i'),
-                                        pages: [
-                                          MaterialPage(child: specimen(i)),
-                                        ],
-                                        onDidRemovePage: (_) {},
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            ],
                           ),
                         ),
                       ),
@@ -287,7 +268,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    '设计工厂 · 内存样板',
+                    'Keeplune UI · 共享组件与设计 Token',
                     style: chrome.typography.caption.copyWith(
                       color: chrome.secondary,
                     ),

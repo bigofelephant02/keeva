@@ -57,9 +57,12 @@ class TokenCatalog extends StatelessWidget {
         'selection': d.selection,
         'inactiveSelection': d.inactiveSelection,
         'onSelection': d.onSelection,
+        'navigationSelection': d.navigationSelection,
+        'onNavigationSelection': d.onNavigationSelection,
         'primaryContainer': d.primaryContainer,
         'onPrimaryContainer': d.onPrimaryContainer,
         'secondaryContainer': d.secondaryContainer,
+        'onSecondaryContainer': d.onSecondaryContainer,
       },
       '反馈与遮罩': {
         'danger': d.danger,
@@ -491,7 +494,7 @@ class _ComponentCatalogState extends State<ComponentCatalog> {
           '上下文菜单',
           Row(
             children: [
-              PopupMenuButton<String>(
+              KMenu<String>(
                 tooltip: '条目操作',
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(KRadius.popover),
@@ -500,7 +503,7 @@ class _ComponentCatalogState extends State<ComponentCatalog> {
                 onSelected: (v) => setState(() => menu = '已选择：$v（仅演示）'),
                 itemBuilder: (_) => [
                   for (final s in ['编辑', '复制条目', '移入回收站'])
-                    PopupMenuItem(
+                    KMenuItem(
                       value: s,
                       height: KDesign.of(context).profile.target,
                       child: Text(s),
