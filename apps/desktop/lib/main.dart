@@ -6698,8 +6698,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   double groupIndent(Map<String, dynamic> group) =>
-      (((group['depth'] as int?) ?? 0) * 4.0)
-          .clamp(0.0, sidebarWidth * 0.1)
+      (((group['depth'] as int?) ?? 0) * 14.0)
+          .clamp(0.0, sidebarWidth * 0.25)
           .toDouble();
 
   Future<void> chooseGroup(String? id) async {
@@ -9685,7 +9685,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 ),
                                                 title: Text(
                                                   tagFilter == null
-                                                      ? '按标签筛选'
+                                                      ? '标签'
                                                       : '标签：$tagFilter',
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -9694,6 +9694,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     ? null
                                                     : filterByTag,
                                               ),
+                                              const SizedBox(height: 8),
+                                              const Divider(height: 1),
+                                              const SizedBox(height: 8),
                                               Expanded(
                                                 child: ListView(
                                                   children: [
@@ -9718,6 +9721,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                             'group-${group['id']}',
                                                           ),
                                                           dense: true,
+                                                          minLeadingWidth: 36,
+                                                          horizontalTitleGap: 8,
                                                           selected:
                                                               selectedGroup ==
                                                               group['id'],
@@ -9770,7 +9775,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                     size: 18,
                                                                   ),
                                                                 )
-                                                              : Icon(
+                                                              : SizedBox(
+                                                                  width: 36,
+                                                                  child: Icon(
                                                                   group['recycle_bin'] ==
                                                                           true
                                                                       ? Icons
@@ -9778,10 +9785,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                       : Icons
                                                                             .folder_outlined,
                                                                   size: 18,
+                                                                  ),
                                                                 ),
                                                           title: KTooltip(
                                                             message:
-                                                                '${group['path'] ?? group['name']} · 第 ${group['depth']} 层',
+                                                                '${group['path'] ?? group['name']}',
                                                             child: Text(
                                                               (group['name']
                                                                           as String)
@@ -9789,6 +9797,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                   ? '密码库'
                                                                   : group['name']
                                                                         as String,
+                                                              style: group['parent'] == null
+                                                                  ? const TextStyle(fontWeight: FontWeight.w600)
+                                                                  : null,
                                                               overflow:
                                                                   TextOverflow
                                                                       .ellipsis,
@@ -9808,7 +9819,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                           1 ||
                                                                       selectedGroup ==
                                                                           group['id'])
-                                                              ? PopupMenuButton<
+                                                              ? KMenu<
                                                                   String
                                                                 >(
                                                                   tooltip:
