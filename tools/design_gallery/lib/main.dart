@@ -20,7 +20,16 @@ class DesignWorkbench extends StatefulWidget {
 }
 
 class _DesignWorkbenchState extends State<DesignWorkbench> {
-  static const sections = ['按钮设计', '组件', '设计 Token', '交互状态', '界面示例'];
+  static const sections = [
+    '设计语言',
+    '设计规范',
+    '设计 Token',
+    '组件',
+    '按钮',
+    '交互状态',
+    '界面示例',
+  ];
+  static const previewSeed = Color(0xff52677e);
   KProfile profile = KProfile.desktop;
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
@@ -120,43 +129,131 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   }
 
   Widget specimen(int index) => switch (index) {
-    0 => const ButtonDraft(),
-    1 => const ComponentCatalog(),
+    0 => principles(),
+    1 => principles(specification: true),
     2 => const TokenCatalog(),
-    3 => const FeedbackCatalog(),
+    3 => const ComponentCatalog(),
+    4 => const ButtonDraft(),
+    5 => const FeedbackCatalog(),
     _ => const SamplePages(),
   };
 
-  Widget navigation(KDesign chrome, {required bool vertical}) {
-    final items = [
-      for (final (index, label) in sections.indexed)
-        if (vertical)
-          KItem(
-            title: Text(label),
-            selected: index == section,
-            selectedTileColor: chrome.navigationSelection,
-            onTap: () => setState(() => section = index),
-          )
-        else
-          KButton(
-            label,
-            kind: index == section ? KButtonKind.tonal : KButtonKind.quiet,
-            onPressed: () => setState(() => section = index),
+  void select(int index) => setState(() => section = index);
+
+  Widget principles({bool specification = false}) => Builder(
+    builder: (context) {
+      final d = KDesign.of(context);
+      final topics = specification
+          ? const [
+              ('布局与密度', '对齐形成阅读轴，留白划分内容。窗口缩窄时按可用空间重排，保留当前操作。'),
+              ('操作层级', '同一区域突出一个主要动作。取消使用中性色，危险操作用独立色组。'),
+              ('反馈与文案', '就地显示结果，保留输入。按钮写动作，页面交代对象。'),
+            ]
+          : const [
+              ('安静的界面', '背景保持中性，色彩集中在操作、选中与反馈。'),
+              ('清楚的层次', '用留白、对齐和字重建立阅读顺序。先让人看懂，再让人操作。'),
+              ('一致的手感', '桌面与触摸共享操作逻辑，根据输入方式调整尺寸与反馈。'),
+            ];
+      return ListView(
+        padding: EdgeInsets.fromLTRB(
+          d.metrics.pageInset,
+          8,
+          d.metrics.pageInset,
+          32,
+        ),
+        children: [
+          for (final (title, detail) in topics) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: d.typography.section),
+                  const SizedBox(height: 8),
+                  Text(
+                    detail,
+                    style: d.typography.body.copyWith(color: d.secondary),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+          ],
+          const SizedBox(height: 20),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: KButton(
+              specification ? '查看设计 Token →' : '查看设计规范 →',
+              kind: KButtonKind.quiet,
+              onPressed: () => select(specification ? 2 : 1),
+            ),
           ),
-    ];
-    return vertical
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: items,
-          )
-        : Wrap(spacing: 4, runSpacing: 4, children: items);
+        ],
+      );
+    },
+  );
+
+  Widget navigation(KDesign chrome, {required bool vertical}) {
+    Widget item(int index, {bool nested = false}) {
+      final active =
+          section == index || (!vertical && index == 3 && section >= 3);
+      return vertical
+          ? Padding(
+              padding: EdgeInsets.only(left: nested ? 16 : 0),
+              child: KItem(
+                title: Text(sections[index]),
+                minTileHeight: 36,
+                selected: active,
+                selectedTileColor: chrome.navigationSelection,
+                selectedColor: chrome.onNavigationSelection,
+                onTap: () => select(index),
+              ),
+            )
+          : KButton(
+              sections[index],
+              kind: active ? KButtonKind.tonal : KButtonKind.quiet,
+              onPressed: () => select(index),
+            );
+    }
+
+    if (vertical) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < 4; i++) item(i),
+          if (section >= 3)
+            for (var i = 4; i < sections.length; i++) item(i, nested: true),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [for (var i = 0; i < 4; i++) item(i)],
+        ),
+        if (section >= 3)
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [for (var i = 4; i < sections.length; i++) item(i)],
+          ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final chrome = KDesign(profile: KProfile.desktop, brightness: brightness);
+    final chrome = KDesign(
+      profile: KProfile.desktop,
+      brightness: brightness,
+      sourceColor: previewSeed,
+    );
     final design = KDesign(
       profile: profile,
+      sourceColor: previewSeed,
       brightness: brightness,
       highContrast: highContrast,
       typographyPlatform: switch (profile) {
@@ -174,7 +271,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: Scaffold(
-        backgroundColor: chrome.background,
+        backgroundColor: chrome.surface,
         body: SafeArea(
           child: Builder(
             builder: (context) => Column(
@@ -204,14 +301,14 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final wide = constraints.maxWidth >= 720;
+                      final wide = constraints.maxWidth >= 620;
                       return Row(
                         children: [
                           if (wide) ...[
                             SizedBox(
-                              width: 184,
+                              width: 156,
                               child: ColoredBox(
-                                color: chrome.navigation,
+                                color: chrome.surface,
                                 child: ListView(
                                   padding: const EdgeInsets.all(12),
                                   children: [
@@ -249,7 +346,6 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                                     style: chrome.typography.title,
                                   ),
                                 ),
-                                const Divider(height: 1),
                                 Expanded(
                                   child: Theme(
                                     data: design.theme(),

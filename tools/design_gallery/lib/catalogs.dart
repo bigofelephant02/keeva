@@ -77,7 +77,7 @@ class TokenCatalog extends StatelessWidget {
       },
     };
     return Material(
-      color: d.background,
+      color: d.surface,
       child: ListView(
         padding: EdgeInsets.all(d.metrics.pageInset),
         children: [
@@ -85,7 +85,7 @@ class TokenCatalog extends StatelessWidget {
             context,
             '使用原则',
             const Text(
-              'Fidelity 忠于源色：操作、选中与焦点动态生成；背景、正文与边界保持中性。增强对比仅调整动态角色。可在侧栏输入任意六位源色。',
+              '预览源色为石板蓝 #52677E。操作、选中与焦点由源色生成，背景、正文与边界保持中性。',
             ),
           ),
           for (final group in groups.entries)
@@ -321,7 +321,7 @@ class _ComponentCatalogState extends State<ComponentCatalog> {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: KDesign.of(context).background,
+    color: KDesign.of(context).surface,
     child: ListView(
       padding: EdgeInsets.all(KDesign.of(context).metrics.pageInset),
       children: [
@@ -551,7 +551,7 @@ class _FeedbackCatalogState extends State<FeedbackCatalog> {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: KDesign.of(context).background,
+    color: KDesign.of(context).surface,
     child: ListView(
       padding: EdgeInsets.all(KDesign.of(context).metrics.pageInset),
       children: [
@@ -667,7 +667,7 @@ class MobileGuidance extends StatelessWidget {
   const MobileGuidance({super.key});
   @override
   Widget build(BuildContext context) => Material(
-    color: KDesign.of(context).background,
+    color: KDesign.of(context).surface,
     child: ListView(
       padding: EdgeInsets.all(KDesign.of(context).metrics.pageInset),
       children: [

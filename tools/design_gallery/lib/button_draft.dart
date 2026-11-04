@@ -88,14 +88,7 @@ class _ButtonDraftState extends State<ButtonDraft> {
 
   @override
   Widget build(BuildContext context) {
-    final current = KDesign.of(context);
-    final design = KDesign(
-      profile: current.profile,
-      brightness: current.brightness,
-      typographyPlatform: current.typographyPlatform,
-      highContrast: current.highContrast,
-      sourceColor: const Color(0xff52677e),
-    );
+    final design = KDesign.of(context);
     return Theme(
       data: design.theme(),
       child: Material(
@@ -103,8 +96,6 @@ class _ButtonDraftState extends State<ButtonDraft> {
         child: ListView(
           padding: EdgeInsets.all(design.metrics.pageInset),
           children: [
-            Text('石板蓝', style: design.typography.title),
-            const SizedBox(height: 28),
             Text('表单操作', style: design.typography.section),
             const SizedBox(height: 12),
             Wrap(
