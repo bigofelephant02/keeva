@@ -1,3 +1,7 @@
+## 2026-11-04 Android 解锁刷新
+
+Android 每次解锁重新读取当前已授权文档，成功后替换旧加密缓存。刷新失败显示重新选择提示，锁定或切换后撤销在途结果。已实现，待用户验证。V1 验收仍为 30/37。
+
 ## 2026-11-03 内容能力接续
 
 移动工作区新增字段/历史复制、一次性密码与复制、共享生成器内嵌预览/复制、文本附件预览。设置复用PreferencesForm并按已接能力显示外观/密度/闲置/剪贴板，PreferenceStorage持久化。SensitiveClipboard在Android敏感标记/所有权期限清理，恢复前台重试；macOS适配既有窗口代际通道。DocumentPublication仅有条件发布/核对/撤销合同，无未经验证的SAF覆盖写入实现。下一步仍需Rust权威候选/发布接续和平台文件能力，不能让Dart/Kotlin以直接写URI绕过F2。网址已接EntryWebsiteLauncher与AndroidJNI消费既有Rust一次票据；编辑、新建条目、回收站、附件导出、备份恢复及iOS接线尚未完成，见TASKS顶部；固定30/37、7未验收。

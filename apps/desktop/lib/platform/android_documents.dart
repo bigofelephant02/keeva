@@ -94,6 +94,15 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
+  Future<SelectedDocument> refresh(String selectionId) async {
+    final raw = await _call('refresh', {'id': selectionId});
+    if (raw == null) {
+      throw const PlatformFailure('file_access', '文件访问已失效，请重新选择密码库。');
+    }
+    return _decode(raw);
+  }
+
+  @override
   Future<void> forget(String id) async {
     await _call('forget', {'id': id});
   }

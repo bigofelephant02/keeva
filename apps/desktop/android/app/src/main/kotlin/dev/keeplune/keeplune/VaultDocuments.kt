@@ -38,7 +38,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         try { activity.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
     }
     private fun releaseUnrecordedGrant(uri: Uri) {
-        try { if (history().none { it.uri == uri }) releaseGrant(uri) } catch (_: Exception) { }
+        try { if (selections.values.none { it.uri == uri } && history().none { it.uri == uri }) releaseGrant(uri) } catch (_: Exception) { }
     }
     private var pending: MethodChannel.Result? = null
     private var exporting: Selection? = null
@@ -112,6 +112,10 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 val item = history().firstOrNull { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()
                 readDocument(item.uri, result)
             } catch (_: Exception) { fail(result) }
+            "refresh" -> {
+                val uri = selections[call.argument<String>("id")]?.uri
+                if (uri == null) fail(result) else readDocument(uri, result)
+            }
             "release" -> {
                 val selected = selections.remove(call.argument<String>("id"))
                 selected?.file?.parentFile?.deleteRecursively()

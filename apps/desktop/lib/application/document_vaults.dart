@@ -145,7 +145,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (selected == null) return;
     await _adopt(selected, generation);
   });
-  Future<void> _adopt(SelectedDocument selected, int generation) async {
+  Future<void> _adopt(
+    SelectedDocument selected,
+    int generation, {
+    bool remember = true,
+  }) async {
     BigInt? candidate;
     try {
       if (generation != _generation) return;
@@ -165,6 +169,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _document = selected;
       entries = const [];
       if (previous != null) await files.release(previous.id);
+      if (!remember || generation != _generation) return;
       try {
         await files.remember(selected.id);
         await loadRecent();
@@ -217,7 +222,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<bool> unlock(String password) =>
-      _run((generation) => _unlock(password, generation));
+      _run((generation) async {
+        final document = _document;
+        if (document == null) return;
+        final refreshed = await files.refresh(document.id);
+        await _adopt(refreshed, generation, remember: false);
+        if (generation == _generation) await _unlock(password, generation);
+      });
   Future<void> _unlock(String password, int generation) async {
     if (_document == null) return;
     if (_host == null) {
