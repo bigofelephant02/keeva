@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'button_draft.dart';
 import 'catalogs.dart';
 import 'samples.dart';
 
@@ -19,7 +20,7 @@ class DesignWorkbench extends StatefulWidget {
 }
 
 class _DesignWorkbenchState extends State<DesignWorkbench> {
-  static const sections = ['组件', '设计 Token', '交互状态', '界面示例'];
+  static const sections = ['按钮设计', '组件', '设计 Token', '交互状态', '界面示例'];
   KProfile profile = KProfile.desktop;
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
@@ -119,9 +120,10 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   }
 
   Widget specimen(int index) => switch (index) {
-    0 => const ComponentCatalog(),
-    1 => const TokenCatalog(),
-    2 => const FeedbackCatalog(),
+    0 => const ButtonDraft(),
+    1 => const ComponentCatalog(),
+    2 => const TokenCatalog(),
+    3 => const FeedbackCatalog(),
     _ => const SamplePages(),
   };
 
