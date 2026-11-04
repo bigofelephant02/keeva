@@ -30,6 +30,55 @@ Widget block(
 
 class TokenCatalog extends StatelessWidget {
   const TokenCatalog({super.key});
+  String hex(Color color) =>
+      '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+
+  Widget feedbackColor(
+    BuildContext context,
+    String label,
+    Color fill,
+    Color ink,
+  ) {
+    final d = KDesign.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(KRadius.control),
+      ),
+      child: Text(
+        '$label  ${hex(fill)} / ${hex(ink)}',
+        style: d.typography.caption.copyWith(color: ink),
+      ),
+    );
+  }
+
+  Widget colorPair(
+    BuildContext context,
+    String label,
+    String use,
+    Color fill,
+    Color ink,
+    Color container,
+    Color onContainer,
+  ) {
+    final d = KDesign.of(context);
+    return SizedBox(
+      width: 208,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label, style: d.typography.section),
+          Text(use, style: d.typography.caption.copyWith(color: d.secondary)),
+          const SizedBox(height: 8),
+          feedbackColor(context, '实色', fill, ink),
+          const SizedBox(height: 4),
+          feedbackColor(context, '容器', container, onContainer),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = KDesign.of(context);
@@ -83,9 +132,68 @@ class TokenCatalog extends StatelessWidget {
         children: [
           block(
             context,
-            '使用原则',
-            const Text(
-              '预览源色为石板蓝 #52677E。操作、选中与焦点由源色生成，背景、正文与边界保持中性。',
+            '强调色',
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                colorPair(
+                  context,
+                  '主色',
+                  '主要操作',
+                  d.actionFill,
+                  d.onAccent,
+                  d.primaryContainer,
+                  d.onPrimaryContainer,
+                ),
+                colorPair(
+                  context,
+                  '辅助色',
+                  '次要操作与筛选',
+                  d.palette[KColorRole.secondaryAccent],
+                  d.palette[KColorRole.onSecondaryAccent],
+                  d.secondaryContainer,
+                  d.onSecondaryContainer,
+                ),
+                colorPair(
+                  context,
+                  '对比色',
+                  '局部分类与标记',
+                  d.palette[KColorRole.tertiaryAccent],
+                  d.palette[KColorRole.onTertiaryAccent],
+                  d.palette[KColorRole.tertiaryContainer],
+                  d.palette[KColorRole.onTertiaryContainer],
+                ),
+              ],
+            ),
+            description: '从石板蓝生成三组强调色。每组展示实色和容器色，以及对应前景。',
+          ),
+          block(
+            context,
+            '反馈色',
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                feedbackColor(
+                  context,
+                  '成功',
+                  d.successContainer,
+                  d.onSuccessContainer,
+                ),
+                feedbackColor(
+                  context,
+                  '警告',
+                  d.warningContainer,
+                  d.onWarningContainer,
+                ),
+                feedbackColor(
+                  context,
+                  '错误',
+                  d.dangerContainer,
+                  d.onDangerContainer,
+                ),
+              ],
             ),
           ),
           for (final group in groups.entries)
