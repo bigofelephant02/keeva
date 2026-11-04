@@ -19,7 +19,7 @@ class DesignWorkbench extends StatefulWidget {
 }
 
 class _DesignWorkbenchState extends State<DesignWorkbench> {
-  static const sections = ['组件', 'Token', '反馈', '页面样板'];
+  static const sections = ['组件', '设计 Token', '交互状态', '界面示例'];
   KProfile profile = KProfile.desktop;
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
@@ -92,10 +92,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     showDialog<void>(
       context: context,
       builder: (dialog) => StatefulBuilder(
-        builder: (context, redraw) => Dialog(
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(KRadius.dialog),
-          ),
+        builder: (context, redraw) => KDialog(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),
             child: SingleChildScrollView(
@@ -128,6 +125,31 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     _ => const SamplePages(),
   };
 
+  Widget navigation(KDesign chrome, {required bool vertical}) {
+    final items = [
+      for (final (index, label) in sections.indexed)
+        if (vertical)
+          KItem(
+            title: Text(label),
+            selected: index == section,
+            selectedTileColor: chrome.navigationSelection,
+            onTap: () => setState(() => section = index),
+          )
+        else
+          KButton(
+            label,
+            kind: index == section ? KButtonKind.tonal : KButtonKind.quiet,
+            onPressed: () => setState(() => section = index),
+          ),
+    ];
+    return vertical
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: items,
+          )
+        : Wrap(spacing: 4, runSpacing: 4, children: items);
+  }
+
   @override
   Widget build(BuildContext context) {
     final chrome = KDesign(profile: KProfile.desktop, brightness: brightness);
@@ -143,135 +165,137 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Keeplune Design',
+      title: 'Keeplune 设计稿',
       theme: chrome.theme(),
       themeAnimationDuration: Duration.zero,
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: Builder(
-        builder: (context) => Scaffold(
-          backgroundColor: chrome.background,
-          body: SafeArea(
-            child: Column(
+      home: Scaffold(
+        backgroundColor: chrome.background,
+        body: SafeArea(
+          child: Builder(
+            builder: (context) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
+                    horizontal: 20,
+                    vertical: 12,
                   ),
                   child: Wrap(
-                    spacing: 16,
-                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
                     children: [
-                      Image.asset(
-                        'assets/keeplune-mark.png',
-                        width: 24,
-                        height: 24,
-                      ),
-                      Text('组件工厂', style: chrome.typography.section),
-                      for (final item in sections.asMap().entries)
-                        KButton(
-                          item.value,
-                          kind: section == item.key
-                              ? KButtonKind.tonal
-                              : KButtonKind.quiet,
-                          onPressed: () => setState(() => section = item.key),
-                        ),
-                      KMenu<KProfile>(
-                        tooltip: '预览设备',
-                        initialValue: profile,
-                        onSelected: (p) => setState(() => profile = p),
-                        itemBuilder: (_) => [
-                          for (final p in KProfile.values)
-                            KCheckedMenuItem(
-                              value: p,
-                              checked: p == profile,
-                              child: Text(p.label),
-                            ),
-                        ],
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                profile == KProfile.desktop
-                                    ? Icons.desktop_mac_outlined
-                                    : Icons.smartphone_outlined,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(profile.label),
-                              const Icon(Icons.expand_more, size: 16),
-                            ],
-                          ),
-                        ),
-                      ),
-                      KIconAction(
-                        icon: brightness == Brightness.light
-                            ? Icons.dark_mode_outlined
-                            : Icons.light_mode_outlined,
-                        label: '切换明暗',
-                        onPressed: () => setState(
-                          () => brightness = brightness == Brightness.light
-                              ? Brightness.dark
-                              : Brightness.light,
-                        ),
-                      ),
-                      KIconAction(
-                        icon: Icons.tune,
-                        label: '预览设置',
+                      Text('Keeplune 设计稿', style: chrome.typography.section),
+                      KButton(
+                        '${profile.label} · ${brightness == Brightness.light ? '浅色' : '深色'} · ${(scale * 100).round()}%',
+                        kind: KButtonKind.quiet,
                         onPressed: () => showControls(context),
                       ),
                     ],
                   ),
                 ),
-                const Divider(),
+                const Divider(height: 1),
                 Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.all(
-                      profile == KProfile.desktop ? 16 : 12,
-                    ),
-                    child: Theme(
-                      data: design.theme(),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => MediaQuery(
-                          data: MediaQuery.of(context).copyWith(
-                            size: Size(
-                              constraints.maxWidth,
-                              constraints.maxHeight,
-                            ),
-                            textScaler: TextScaler.linear(scale),
-                            highContrast: highContrast,
-                            disableAnimations:
-                                reduceMotion ||
-                                MediaQuery.disableAnimationsOf(context),
-                          ),
-                          child: IndexedStack(
-                            index: section,
-                            children: [
-                              for (var i = 0; i < sections.length; i++)
-                                Navigator(
-                                  key: ValueKey('specimen-$i'),
-                                  pages: [MaterialPage(child: specimen(i))],
-                                  onDidRemovePage: (_) {},
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 720;
+                      return Row(
+                        children: [
+                          if (wide) ...[
+                            SizedBox(
+                              width: 184,
+                              child: ColoredBox(
+                                color: chrome.navigation,
+                                child: ListView(
+                                  padding: const EdgeInsets.all(12),
+                                  children: [
+                                    navigation(chrome, vertical: true),
+                                  ],
                                 ),
-                            ],
+                              ),
+                            ),
+                            const VerticalDivider(width: 1),
+                          ],
+                          Expanded(
+                            key: const ValueKey('design-preview'),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (!wide)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      8,
+                                      12,
+                                      0,
+                                    ),
+                                    child: navigation(chrome, vertical: false),
+                                  ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    24,
+                                    20,
+                                    24,
+                                    12,
+                                  ),
+                                  child: Text(
+                                    sections[section],
+                                    style: chrome.typography.title,
+                                  ),
+                                ),
+                                const Divider(height: 1),
+                                Expanded(
+                                  child: Theme(
+                                    data: design.theme(),
+                                    child: LayoutBuilder(
+                                      builder: (context, bounds) => MediaQuery(
+                                        data: MediaQuery.of(context).copyWith(
+                                          size: Size(
+                                            bounds.maxWidth,
+                                            bounds.maxHeight,
+                                          ),
+                                          textScaler: TextScaler.linear(scale),
+                                          highContrast: highContrast,
+                                          disableAnimations:
+                                              reduceMotion ||
+                                              MediaQuery.disableAnimationsOf(
+                                                context,
+                                              ),
+                                        ),
+                                        child: IndexedStack(
+                                          index: section,
+                                          sizing: StackFit.expand,
+                                          children: [
+                                            for (
+                                              var i = 0;
+                                              i < sections.length;
+                                              i++
+                                            )
+                                              Navigator(
+                                                key: ValueKey('specimen-$i'),
+                                                pages: [
+                                                  MaterialPage(
+                                                    child: specimen(i),
+                                                  ),
+                                                ],
+                                                onDidRemovePage: (_) {},
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'Keeplune UI · 共享组件与设计 Token',
-                    style: chrome.typography.caption.copyWith(
-                      color: chrome.secondary,
-                    ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],

@@ -149,7 +149,7 @@ class TokenCatalog extends StatelessWidget {
                   ),
               ],
             ),
-            description: '焦点使用独立2像素边框；错误保留就地文字说明；忙碌不等于禁用。实际交互见组件页。',
+            description: '焦点使用独立2像素边框；错误保留就地文字说明；忙碌不等于禁用。可在「组件」查看实际交互。',
           ),
           block(
             context,
@@ -201,7 +201,7 @@ class TokenCatalog extends StatelessWidget {
                   ),
               ],
             ),
-            description: '字号 / 行高（逻辑像素）。阅读文字与控件文字分开定义，切换预设查看各端候选值。',
+            description: '字号 / 行高（逻辑像素）。阅读文字与控件文字分开定义，切换预览平台可查看对应定义。',
           ),
           block(
             context,
@@ -357,7 +357,7 @@ class _ComponentCatalogState extends State<ComponentCatalog> {
               KButton('永久删除', kind: KButtonKind.danger, onPressed: () {}),
             ],
           ),
-          description: '可悬停、按下和用Tab查看焦点。统一行盒、图标槽位和上下留白；加载保留原按钮尺寸。',
+          description: '可悬停、按下，或用 Tab 查看键盘焦点。加载时按钮保持原尺寸。',
         ),
         block(
           context,

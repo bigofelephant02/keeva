@@ -304,7 +304,7 @@ product_controls.dart是共享入口，controls目录按actions、input、select
 
 唯一指南维护稳定规则和当前基线；progress.md 记录实现差异和证据。重整规范时替换所属章节并删除冲突内容，不向末尾不断追加补丁，不将失败尝试固化成规则。
 
-组件工厂（`tools/design_gallery`）是组件与 Token 的统一评审入口，默认打开「组件」，「Token」展示共享语义值，「反馈」与「页面样板」保留交互示例。通过 `python3 scripts/run_design_gallery.py` 启动本地工作台。
+可交互设计稿（`tools/design_gallery`）集中展示共享组件与设计 Token。「交互状态」和「界面示例」展示它们在流程中的表现。宽窗口使用左侧目录，窄窗口将目录移到内容上方，预览配置统一从顶部入口调整。通过 `python3 scripts/run_design_gallery.py` 打开本地设计稿。
 
 工作台与独立预览使用真实 Flutter 约束和正式共享组件，数据为内存合成内容，不连接真实库；不在产品加入调试、诊断或预览开关。预览入口用项目标准包引用，避免绝对文件导入导致修改未重新编译。Profile 仅模拟尺寸与输入，不能代替真机。
 
