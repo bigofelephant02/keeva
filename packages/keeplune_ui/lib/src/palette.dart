@@ -47,6 +47,7 @@ enum KColorRole {
 }
 
 enum KColorway {
+  slateDraft('石板蓝候选', Color(0xff52677e)),
   indigo('靛蓝', Color(0xff4f5bd5)),
   graphiteTeal('石墨青', Color(0xff37665b)),
   mistViolet('雾紫灰', Color(0xff715c82)),
@@ -61,9 +62,9 @@ class KPalette {
   const KPalette._(this.values);
   final Map<KColorRole, Color> values;
   Color operator [](KColorRole role) => values[role]!;
-  static final _tonalCache = <(Brightness, bool, Color), KPalette>{};
+  static final _tonalCache = <(Brightness, bool, Color, bool), KPalette>{};
 
-  static KPalette _create(Brightness brightness, bool contrast, Color seed) {
+  static KPalette _create(Brightness brightness, bool contrast, Color seed, bool curated) {
     final dark = brightness == Brightness.dark;
     final level = contrast ? .5 : 0.0;
     ColorScheme tones(Color seed, Brightness appearance) =>
@@ -133,6 +134,22 @@ class KPalette {
         KColorRole.onSuccessContainer: success.onPrimaryContainer,
         KColorRole.scrim: c.scrim.withValues(alpha: dark ? .60 : .40),
         KColorRole.shadow: c.shadow.withValues(alpha: dark ? .40 : .14),
+        if (curated) ...{
+          KColorRole.accent: neutral(0xff354c63, 0xffb8cde3),
+          KColorRole.actionFill: neutral(0xff354c63, 0xffb8cde3),
+          KColorRole.onAccent: neutral(0xffffffff, 0xff172b40),
+          KColorRole.focus: neutral(0xff354c63, 0xffb8cde3),
+          KColorRole.primaryContainer: neutral(0xffe0e9f2, 0xff30465c),
+          KColorRole.onPrimaryContainer: neutral(0xff233c54, 0xffe0e9f2),
+          KColorRole.secondaryAccent: neutral(0xff346157, 0xffa6cebf),
+          KColorRole.onSecondaryAccent: neutral(0xffffffff, 0xff193a31),
+          KColorRole.secondaryContainer: neutral(0xffdcece5, 0xff294b41),
+          KColorRole.onSecondaryContainer: neutral(0xff244d42, 0xffdcece5),
+          KColorRole.tertiaryAccent: neutral(0xff805437, 0xffedbc99),
+          KColorRole.onTertiaryAccent: neutral(0xffffffff, 0xff482a17),
+          KColorRole.tertiaryContainer: neutral(0xfff4e5d8, 0xff5d3c27),
+          KColorRole.onTertiaryContainer: neutral(0xff643f28, 0xfff4e5d8),
+        },
       }),
     );
   }
@@ -144,7 +161,8 @@ class KPalette {
     Color? sourceColor,
   ]) {
     final seed = sourceColor ?? colorway.seed;
-    final key = (brightness, contrast, seed);
+    final curated = colorway == KColorway.slateDraft && sourceColor == null;
+    final key = (brightness, contrast, seed, curated);
     // Hot reload can retain a palette created before a new role was added.
     if (_tonalCache[key]?.values.length != KColorRole.values.length)
       _tonalCache.remove(key);
@@ -153,7 +171,7 @@ class KPalette {
       _tonalCache.clear();
     return _tonalCache.putIfAbsent(
       key,
-      () => _create(brightness, contrast, seed),
+      () => _create(brightness, contrast, seed, curated),
     );
   }
 

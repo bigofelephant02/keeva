@@ -139,7 +139,7 @@ class TokenCatalog extends StatelessWidget {
               children: [
                 colorPair(
                   context,
-                  '主色',
+                  '石板蓝',
                   '主要操作',
                   d.actionFill,
                   d.onAccent,
@@ -148,7 +148,7 @@ class TokenCatalog extends StatelessWidget {
                 ),
                 colorPair(
                   context,
-                  '辅助色',
+                  '青绿',
                   '次要操作与筛选',
                   d.palette[KColorRole.secondaryAccent],
                   d.palette[KColorRole.onSecondaryAccent],
@@ -157,7 +157,7 @@ class TokenCatalog extends StatelessWidget {
                 ),
                 colorPair(
                   context,
-                  '对比色',
+                  '暖铜',
                   '局部分类与标记',
                   d.palette[KColorRole.tertiaryAccent],
                   d.palette[KColorRole.onTertiaryAccent],
@@ -166,7 +166,7 @@ class TokenCatalog extends StatelessWidget {
                 ),
               ],
             ),
-            description: '从石板蓝生成三组强调色。每组展示实色和容器色，以及对应前景。',
+            description: '石板蓝、青绿和暖铜分别定义深浅主题的实色、容器与前景。',
           ),
           block(
             context,

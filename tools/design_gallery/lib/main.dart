@@ -29,7 +29,6 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     '交互状态',
     '界面示例',
   ];
-  static const previewSeed = Color(0xff52677e);
   KProfile profile = KProfile.desktop;
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
@@ -302,11 +301,11 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     final chrome = KDesign(
       profile: KProfile.desktop,
       brightness: brightness,
-      sourceColor: previewSeed,
+      colorway: KColorway.slateDraft,
     );
     final design = KDesign(
       profile: profile,
-      sourceColor: previewSeed,
+      colorway: KColorway.slateDraft,
       brightness: brightness,
       highContrast: highContrast,
       typographyPlatform: switch (profile) {
