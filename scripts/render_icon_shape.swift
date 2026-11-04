@@ -17,9 +17,20 @@ guard arguments.count == 4,
 }
 let bounds = CGRect(x: 0, y: 0, width: 1024, height: 1024)
 let tile = bounds.insetBy(dx: bounds.width * inset, dy: bounds.height * inset)
-let radius = tile.width * 0.22
+// Sample a continuous superellipse. The curvature eases into each side.
+let outline = CGMutablePath()
+for step in 0..<512 {
+    let angle = Double(step) * 2 * Double.pi / 512
+    let x = cos(angle), y = sin(angle)
+    let point = CGPoint(
+        x: tile.midX + tile.width / 2 * (x < 0 ? -1 : 1) * pow(abs(x), 0.4),
+        y: tile.midY + tile.height / 2 * (y < 0 ? -1 : 1) * pow(abs(y), 0.4)
+    )
+    if step == 0 { outline.move(to: point) } else { outline.addLine(to: point) }
+}
+outline.closeSubpath()
 canvas.interpolationQuality = .high
-canvas.addPath(CGPath(roundedRect: tile, cornerWidth: radius, cornerHeight: radius, transform: nil))
+canvas.addPath(outline)
 canvas.clip()
 canvas.draw(image, in: tile)
 guard let rendered = canvas.makeImage(),

@@ -16,7 +16,7 @@
 - **技术栈（已选定，不再重新选型）**：Flutter（UI）、Riverpod（状态）、Rust（业务/密码库操作）、flutter_rust_bridge（桥接）；KDBX 库选定 `sseemayer/keepass-rs`，封装为薄 Adapter。该库的 KDBX 4.1 写入仍标记 experimental，写入兼容测试是阻断发布的硬门槛。
 - **范围**：V1 同时只打开**一个本地 KDBX 密码库**；可关闭后选择另一个。以**主密码**为必备解锁方式；可在具备平台安全能力并经用户授权后提供快速解锁。
 - **存储**：密码、分组、标签、附件、历史、回收站保存在加密 KDBX；收藏、最近使用、窗口布局、应用偏好及自动备份索引属于 Keelune 本地应用状态。
-- **品牌**：使用用户于 2026-11-04 提供的蓝底月牙钥匙图标。1254 × 1254 PNG 母版位于 `apps/desktop/branding/keeplune-icon-master.png`，平台资源和设计预览从母版派生。
+- **品牌**：使用用户于 2026-11-04 提供的蓝底月牙钥匙图标。蓝底渐变经过设计调整，PNG 母版位于 `apps/desktop/branding/keeplune-icon-master.png`，平台资源和设计预览从母版派生。
 - **UI 总原则**：Apple macOS Human Interface Guidelines（HIG）是首发平台的主要设计依据；**Native Window First**。未来其他平台保持相同产品模型、采用各自合理的系统窗口与输入交互，不机械复制 macOS 装饰。
 - **遗留代码策略**：不是在旧工程上打补丁的项目。可复用稳定、符合规格的代码；否则允许重建 UI/应用外壳。评估依据是总体质量、实现成本与可维护性。
 
