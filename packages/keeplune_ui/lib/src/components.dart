@@ -13,15 +13,17 @@ class KCategoryIcon extends StatelessWidget {
     super.key,
     required this.icon,
     this.tone = KIconTone.primary,
+    this.colors,
   });
 
   final IconData icon;
   final KIconTone tone;
+  final (Color background, Color foreground)? colors;
 
   @override
   Widget build(BuildContext context) {
     final d = KDesign.of(context);
-    final (background, foreground) = switch (tone) {
+    final (background, foreground) = colors ?? switch (tone) {
       KIconTone.primary => (d.actionFill, d.onAccent),
       KIconTone.secondary => (
         d.palette[KColorRole.secondaryAccent],

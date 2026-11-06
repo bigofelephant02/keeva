@@ -39,7 +39,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
   double scale = 1;
-  int section = 3;
+  int section = 5;
 
   Color? sourceColor;
   late final Future<List<Color>> extractedColors = extractColors();
