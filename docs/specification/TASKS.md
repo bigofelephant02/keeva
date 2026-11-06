@@ -2,6 +2,7 @@
 
 按 `docs/design/FLUTTER_DESIGN_HANDOFF.md` 重新确定页面、Token 与共享组件；旧设计稿数值和展示内容不作为默认方案。
 
+- [ ] 评审 Keeplune 字母主图标在不同尺寸与解锁样板中的表现。K 候选已实现，待用户验证。
 - [ ] 评审「Keeplune 设计稿」的独立图标和 macOS 应用名称。已实现，待用户验证。
 - [ ] 评审跨页面的分类图标、前景对比与较轻的选中底色。用户认可列表样板的亮色方向，设计语言、Token、组件与工作区示例已接入，列表和详情共用分类图标，待用户验证。
 - [ ] 评审「组件 → 输入与表单」样板的固定标签、密码显隐、字段错误及保存和取消。独立工作台已实现，待用户验证。
@@ -225,7 +226,7 @@ Android 每次解锁重新读取当前已授权文档，成功后替换旧加密
 - [x] **B-06au** 密码工作区操作语义隔离：生成/显示隐藏/更多操作独立node与button/tap，不再吸附重复密码label，保原adaptive图标与Native安全输入。宽/窄、实际SemanticsAction、disabled/lock、键盘20定向及组合全套732/analyze通过；Release37实机三个独立AX按钮直接可点，生成器Escape/Return及更多键盘激活通过，显示后可再隐藏，取消原cipher未变。完整Native输入Tab顺序与VoiceOver朗读未通过，不关闭B-06；见workspace-action-accessibility.md。
 - [x] **B-06av** 密码输入焦点边界定向回归：原生Tab到显隐、Flutter Shift-Tab回输入、两动作间反向及撤销后迟到traverse拒绝，11项输入测试通过。Release38空合成草稿实机正向显隐/生成/更多通过，原生反向到前字段操作通过；Flutter反向注入异常原因未证，物理键盘和VoiceOver未验收，不能关闭完整焦点链。见evidence/native-focus-traversal-2026-10-31/。
 - [x] **B-06aw** 备份主密码漏接原生安全输入修复：删除裸Flutter obscure代理路径，复用protectedTextField/NSSecureTextField及明确label，返回后清controller。3项mac专项覆盖Return一次提交/取消/lock迟到事件撤销，778全量/analyze与Release46合成GUI原生安全框/AX不含已输入值/Return校验/取消/锁定释放/原cipher不变通过；Rust/Swift未变复用ABI13验证。VoiceOver已临时启用并恢复，但未取得实际字幕/朗读，完整B-06仍开放。见typed-backup-browser-contract.md与evidence/accessibility-2026-11-01/。
-- [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region、方向键导航及可见自定义图标已通过；真实辅助功能开关、完整焦点链、内置图标样式矩阵与全部入口清理仍缺。 Release36生成器AX合并已由B-06au在组合Release37修复并实机验证独立动作；完整Native输入Tab顺序仍缺，不能用Widget语义或单个激活代替。
+- [ ] **B-06** 按当前 V1 规格完成整套视觉复核：字母品牌图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region、方向键导航及可见自定义图标已通过；真实辅助功能开关、完整焦点链、内置图标样式矩阵与全部入口清理仍缺。 Release36生成器AX合并已由B-06au在组合Release37修复并实机验证独立动作；完整Native输入Tab顺序仍缺，不能用Widget语义或单个激活代替。
 - [x] **B-07a** 首批统一动作分发：搜索、新建条目、保存由 ActionRegistry 统一校验当前可用状态；原生菜单/Toolbar 消息、快捷键和对应 Flutter 按钮接入同一处理。修复原生保存绕过条目草稿及编辑时菜单禁用；251 项 Flutter 测试、Release 构建通过，实际文件菜单保存合成新条目后 KeePassXC 独立重开确认。尚未迁移其余动作或引入 Riverpod，B-07 不勾选。
 - [x] **B-07b** 其余窗口动作收敛：打开、新建密码库、另存为、设置、Flutter 锁定、侧边栏接入同一 ActionRegistry；移除重复原生消息分支，保留原生系统锁定直接撤销 Rust 会话。Widget 覆盖编辑态新建/另存为/侧边栏消息不破坏草稿；静态分析及全套测试通过。未新增实机验收，条目/批量动作与 Riverpod 状态迁移仍缺。
 - [x] **B-07c** Riverpod 窗口导航迁移：固定 flutter_riverpod 3.4.3，每个窗口独立 ProviderScope；侧边栏、窄窗页面和中等窗口临时分组面板由 WindowNavigationController 管理，删除原 State 字段。静态分析与 254 项测试通过，覆盖作用域隔离、三宽度切换与锁定重置；Release/实机结果见 progress。会话、草稿和条目/批量动作迁移仍未完成。

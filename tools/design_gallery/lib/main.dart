@@ -40,7 +40,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
   double scale = 1;
-  int section = 5;
+  int section = 0;
 
   Color? sourceColor;
   late final Future<List<Color>> extractedColors = extractColors();
@@ -248,6 +248,33 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
           32,
         ),
         children: [
+          if (!specification)
+            block(
+              context,
+              'Keeplune 品牌图标 · K',
+              Wrap(
+                spacing: KSpace.xl,
+                runSpacing: KSpace.md,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: [
+                  for (final size in const [96.0, 48.0, 24.0])
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          'assets/keeplune-mark.png',
+                          width: size,
+                          height: size,
+                          excludeFromSemantics: true,
+                        ),
+                        const SizedBox(height: KSpace.xs),
+                        Text('${size.toInt()} px', style: d.typography.caption),
+                      ],
+                    ),
+                ],
+              ),
+              description: '从名称首字母提取标记，比较不同尺寸下的轮廓。',
+            ),
           for (final (title, detail) in topics) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
