@@ -1,6 +1,6 @@
 # Keeplune 轻量 UI 框架草案
 
-状态：初版架构提案，2026-11-06。Linux、macOS、Android 的具体实施顺序和性能、对齐目标以 [THREE_PLATFORM_PLAN.md](THREE_PLATFORM_PLAN.md) 为准。当前 `tools/skia_gallery` 只是 macOS 绘制实验；本文不改变正式产品的 Flutter / Rust / Swift 职责边界，也不视为迁移决定。
+状态：历史初版提案，2026-11-06。用户已将当前目标改为独立 UI 框架核心。三端的当前范围、实施顺序和性能、对齐目标以 [THREE_PLATFORM_PLAN.md](THREE_PLATFORM_PLAN.md) 为准。当前 `tools/skia_gallery` 只是 macOS 绘制实验；本文不改变正式产品的 Flutter / Rust / Swift 职责边界，也不视为迁移决定。
 
 ## 从 jojoread-native 提取什么
 
