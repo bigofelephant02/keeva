@@ -51,6 +51,7 @@ static gboolean render(GtkGLArea* area,GdkGLContext*,gpointer data){
 }
 static void click(GtkGestureClick*,int,double x,double y,gpointer data){auto* s=static_cast<State*>(data);s->app.dispatch({lightui::EventType::PointerDown,float(x),float(y)});s->app.dispatch({lightui::EventType::PointerUp,float(x),float(y)});redraw(s);}
 static gboolean scroll(GtkEventControllerScroll*,double,double dy,gpointer data){auto* s=static_cast<State*>(data);s->app.dispatch({lightui::EventType::Scroll,0,0,float(dy*40)});redraw(s);return TRUE;}
+static void motion(GtkEventControllerMotion*,double x,double y,gpointer data){auto* s=static_cast<State*>(data);if(s->app.dispatch({lightui::EventType::PointerMove,float(x),float(y)}))redraw(s);}
 static gboolean key(GtkEventControllerKey*,guint keyval,guint,GdkModifierType,gpointer data){auto* s=static_cast<State*>(data);int key=keyval==GDK_KEY_Tab?9:keyval==GDK_KEY_ISO_Left_Tab?1009:keyval==GDK_KEY_Return?13:keyval==GDK_KEY_space?32:0;if(!key)return FALSE;s->app.dispatch({lightui::EventType::Key,0,0,0,key});redraw(s);return TRUE;}
 static void activate(GtkApplication* app,gpointer){
   auto* s=new State;s->app.setRoot(lightui::welcomeTree());
@@ -62,6 +63,7 @@ static void activate(GtkApplication* app,gpointer){
   g_signal_connect_swapped(s->area,"resize",G_CALLBACK(relayout),s);
   GtkGesture* gesture=gtk_gesture_click_new();g_signal_connect(gesture,"pressed",G_CALLBACK(click),s);gtk_widget_add_controller(s->area,GTK_EVENT_CONTROLLER(gesture));
   auto* sc=gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);g_signal_connect(sc,"scroll",G_CALLBACK(scroll),s);gtk_widget_add_controller(s->area,GTK_EVENT_CONTROLLER(sc));
+  auto* hover=gtk_event_controller_motion_new();g_signal_connect(hover,"motion",G_CALLBACK(motion),s);gtk_widget_add_controller(s->area,GTK_EVENT_CONTROLLER(hover));
   auto* keys=gtk_event_controller_key_new();g_signal_connect(keys,"key-pressed",G_CALLBACK(key),s);gtk_widget_add_controller(s->area,GTK_EVENT_CONTROLLER(keys));
   g_object_set_data_full(G_OBJECT(win),"lightui-state",s,[](gpointer p){delete static_cast<State*>(p);});
   gtk_window_present(GTK_WINDOW(win));

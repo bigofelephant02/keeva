@@ -42,3 +42,7 @@ Reusable UI pieces to extract next: an action button with semantic role, busy/di
 The layout tree now has a reusable centered container and scroll viewport. Scroll events update geometry before repaint. Pointer movement cancels a non-slider press after 10 dp; keyboard focus is independent of touch. Buttons expose enabled state, primary/secondary roles, and Tab/Shift-Tab/Enter/Space navigation. The semantic projection includes labels, roles, bounds, and enabled state; macOS exposes it through AppKit accessibility children. Android uses the bundled HarmonyOS Sans SC 3500 font for Chinese and applies system bar insets once at the host. The image node loads the Keeplune mark from each host asset directory.
 
 The performance table above predates these changes. It remains historical evidence only and must be rerun before claiming current performance.
+
+## 2026-11-06 follow-up
+
+Welcome text and action labels now wrap at narrow widths and larger text scales, with heights returned to layout. A 240 dp / 2× text case is checked. Desktop hover and disabled-state hit testing are shared. The macOS host uses transparent native accessibility controls over the Skia buttons and text; System Events reports the two buttons by their Chinese names. The Android emulator screenshot confirms the bundled CJK font and brand image render. Linux builds and renders under Xvfb. Android/Linux platform accessibility adapters, real input actions, and real-device acceptance remain open.

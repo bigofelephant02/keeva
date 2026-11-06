@@ -9,6 +9,7 @@ int main(){
   assert(a.find(2)&&a.find(3)&&a.find(4)&&a.find(6)&&a.find(7));
   auto* button=a.find(3);assert(button->rect.y>=a.find(2)->rect.y+a.find(2)->rect.h);
   assert(a.hit(button->rect.x+2,button->rect.y+2)->id==3);
+  app.dispatch({EventType::PointerMove,button->rect.x+2,button->rect.y+2});assert(app.hovered()==3);
   float y=button->rect.y+2,x=button->rect.x+2;
   assert(app.dispatch({EventType::PointerDown,x,y}));
   assert(app.dispatch({EventType::PointerUp,x,y}));
@@ -29,8 +30,10 @@ int main(){
   auto semantic=wide.semantics();assert(semantic.size()==4&&semantic[2].button&&semantic[2].label=="打开密码库");
   auto open=*wide.find(20);welcome.dispatch({EventType::PointerDown,open.rect.x+8,open.rect.y+8});welcome.dispatch({EventType::PointerUp,open.rect.x+8,open.rect.y+8});assert(welcome.activated()==20);
   const auto& narrow=welcome.layout({320,600,1,1.4,{}});assert(narrow.find(20)->rect.w==272);
+  const auto& largeText=welcome.layout({240,560,1,2,{}});assert(largeText.find(11)->rect.h>36);assert(largeText.find(20)->rect.y>=largeText.find(11)->rect.y+largeText.find(11)->rect.h);
   const auto& shortPage=welcome.layout({320,220,1,1,{}});auto initialY=shortPage.find(20)->rect.y;welcome.dispatch({EventType::Scroll,0,0,100});assert(welcome.layout({320,220,1,1,{}}).find(20)->rect.y<initialY);
   welcome.dispatch({EventType::Key,0,0,0,9});assert(welcome.focused()==20);welcome.dispatch({EventType::Key,0,0,0,13});assert(welcome.takeActivated()==20);
   welcome.dispatch({EventType::Key,0,0,0,1009});assert(welcome.focused()==21);
+  auto disabledTree=welcomeTree();disabledTree.children[0].children[0].children[4].enabled=false;welcome.setRoot(std::move(disabledTree));const auto& disabled=welcome.layout({800,600,1,1,{}});auto* disabledButton=disabled.find(20);assert(disabledButton&&!disabled.hit(disabledButton->rect.x+2,disabledButton->rect.y+2));
   std::puts("core layout/event checks passed");
 }

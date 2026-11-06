@@ -17,43 +17,29 @@
 #include "include/gpu/ganesh/mtl/GrMtlBackendSurface.h"
 #include "include/gpu/ganesh/mtl/GrMtlDirectContext.h"
 
-@class LightView;
-@interface LightA11yElement : NSAccessibilityElement
-@property(nonatomic,weak) LightView *owner;
-@property(nonatomic) uint64_t nodeId;
-@end
 @interface LightView : NSView <NSTextFieldDelegate>
 - (void)activateSemantic:(uint64_t)nodeId;
-@end
-@implementation LightA11yElement
-- (BOOL)accessibilityPerformPress { [self.owner activateSemantic:self.nodeId]; return YES; }
 @end
 @implementation LightView {
   lightui::App _app;
   NSTextField *_field;
+  NSButton *_openButton,*_createButton;
+  NSTextField *_titleLabel,*_subtitleLabel;
   id<MTLDevice> _device;
   id<MTLCommandQueue> _queue;
   sk_sp<GrDirectContext> _context;
   sk_sp<SkTypeface> _face;
   BOOL _queued;
+  NSTrackingArea *_tracking;
   std::vector<double> _benchMs;
 }
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
-- (NSArray*)accessibilityChildren {
-  NSMutableArray *children=[NSMutableArray array];
-  if(!self.window)return children;
-  for(const auto& item:_app.layout({float(self.bounds.size.width),float(self.bounds.size.height),float(self.window.backingScaleFactor?:1),1,{}}).semantics()){
-    LightA11yElement *element=[LightA11yElement new];element.owner=self;element.nodeId=item.id;
-    element.accessibilityRole=item.button?NSAccessibilityButtonRole:NSAccessibilityStaticTextRole;
-    element.accessibilityLabel=[NSString stringWithUTF8String:item.label.c_str()];
-    element.accessibilityEnabled=item.enabled;
-    NSRect local=NSMakeRect(item.rect.x,item.rect.y,item.rect.w,item.rect.h);
-    element.accessibilityFrame=[self.window convertRectToScreen:[self convertRect:local toView:nil]];
-    element.accessibilityParent=self;[children addObject:element];
-  }
-  return children;
-}
+- (void)updateTrackingAreas { [super updateTrackingAreas];if(_tracking)[self removeTrackingArea:_tracking];_tracking=[[NSTrackingArea alloc]initWithRect:self.bounds options:NSTrackingMouseMoved|NSTrackingMouseEnteredAndExited|NSTrackingActiveInKeyWindow owner:self userInfo:nil];[self addTrackingArea:_tracking]; }
+- (void)mouseMoved:(NSEvent*)e { NSPoint p=[self convertPoint:e.locationInWindow fromView:nil];[self send:{lightui::EventType::PointerMove,float(p.x),float(p.y)}]; }
+- (void)mouseExited:(NSEvent*)e { [self send:{lightui::EventType::PointerMove,-1,-1}]; }
+- (void)openAction:(id)sender { [self activateSemantic:20]; }
+- (void)createAction:(id)sender { [self activateSemantic:21]; }
 - (void)activateSemantic:(uint64_t)nodeId { if(auto* box=_app.layout({float(self.bounds.size.width),float(self.bounds.size.height),float(self.window.backingScaleFactor?:1),1,{}}).find(nodeId)){float x=box->rect.x+box->rect.w/2,y=box->rect.y+box->rect.h/2;_app.dispatch({lightui::EventType::PointerDown,x,y});_app.dispatch({lightui::EventType::PointerUp,x,y});[self requestFrame];} }
 - (instancetype)initWithFrame:(NSRect)frame {
   if((self=[super initWithFrame:frame])) {
@@ -61,6 +47,10 @@
     _device=MTLCreateSystemDefaultDevice();_queue=[_device newCommandQueue];
     CAMetalLayer *metal=[CAMetalLayer layer];metal.device=_device;metal.pixelFormat=MTLPixelFormatBGRA8Unorm;metal.framebufferOnly=NO;metal.opaque=YES;
     self.wantsLayer=YES;self.layer=metal;
+    _openButton=[NSButton buttonWithTitle:@"打开密码库" target:self action:@selector(openAction:)];_openButton.bordered=NO;_openButton.transparent=YES;_openButton.accessibilityLabel=@"打开密码库";[self addSubview:_openButton];
+    _createButton=[NSButton buttonWithTitle:@"新建密码库" target:self action:@selector(createAction:)];_createButton.bordered=NO;_createButton.transparent=YES;_createButton.accessibilityLabel=@"新建密码库";[self addSubview:_createButton];
+    _titleLabel=[NSTextField labelWithString:@"Keeplune"];_titleLabel.textColor=NSColor.clearColor;[self addSubview:_titleLabel];
+    _subtitleLabel=[NSTextField labelWithString:@"你的密码，安心收好"];_subtitleLabel.textColor=NSColor.clearColor;[self addSubview:_subtitleLabel];
     _field=[NSTextField new];_field.placeholderString=@"Native input";_field.delegate=self;_field.hidden=YES;[self addSubview:_field];
     GrMtlBackendContext backend={};backend.fDevice.retain((__bridge void*)_device);backend.fQueue.retain((__bridge void*)_queue);
     _context=GrDirectContexts::MakeMetal(backend);
@@ -70,6 +60,10 @@
 - (void)viewDidMoveToWindow { [super viewDidMoveToWindow];[self relayout]; }
 - (void)relayout {
   auto& s=_app.layout({float(self.bounds.size.width),float(self.bounds.size.height),float(self.window.backingScaleFactor?:1),1,{}});
+  if(auto* box=s.find(20))_openButton.frame=NSMakeRect(box->rect.x,box->rect.y,box->rect.w,box->rect.h);
+  if(auto* box=s.find(21))_createButton.frame=NSMakeRect(box->rect.x,box->rect.y,box->rect.w,box->rect.h);
+  if(auto* box=s.find(10))_titleLabel.frame=NSMakeRect(box->rect.x,box->rect.y,box->rect.w,box->rect.h);
+  if(auto* box=s.find(11))_subtitleLabel.frame=NSMakeRect(box->rect.x,box->rect.y,box->rect.w,box->rect.h);
   if(auto* box=s.find(4))_field.frame=NSMakeRect(box->rect.x+4,box->rect.y+4,box->rect.w-8,box->rect.h-8);
   [self requestFrame];
 }

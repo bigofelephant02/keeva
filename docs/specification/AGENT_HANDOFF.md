@@ -364,3 +364,7 @@ main.reloadSavedContent是已确认写入后的显示重读流程，只读当前
 ## 2026-11-06 Keelune UI 框架继续项
 
 当前工作在 `tools/lightui`：欢迎页默认展示，千行样例保留作历史性能负载。共享树增加 Center/Image/语义投影，Android 字体与安全区/触摸滚动、macOS 辅助功能子节点已接线。下一步优先验证 macOS 系统语义和 Android/Linux 适配、文字按真实字体换行与缩放、按钮状态和业务动作端口；不能把旧性能结果套到新版。README 记录现状。原型尚未完成用户提出的基础功能完善目标。
+
+## 2026-11-06 Keelune UI 欢迎页继续记录
+
+新增按宽度换行和测量高度、桌面悬停、禁用命中；macOS 原生透明语义控件经 System Events 查到两个中文按钮。Android 中英文字体/图像已截图核对，Linux Xvfb 已见 GL 帧。下一步是 Android/Linux 系统语义、原生输入/文件动作与 Rust 合同、跨端大字实际视觉和当版性能。当前目标仍未完成。

@@ -47,6 +47,7 @@ public:
   bool dispatch(const Event& event);
   uint64_t focused() const { return focused_; }
   uint64_t pressed() const { return pressed_; }
+  uint64_t hovered() const { return hovered_; }
   uint64_t activated() const { return activated_; }
   uint64_t takeActivated() { auto id=activated_; activated_=0; return id; }
   bool toggled(uint64_t id) const;
@@ -56,7 +57,7 @@ public:
 private:
   Node root_;
   Snapshot snapshot_;
-  uint64_t focused_=0,pressed_=0,activated_=0;
+  uint64_t focused_=0,pressed_=0,hovered_=0,activated_=0;
   float pressX_=0,pressY_=0;
   bool dirty_=true;
   float scroll_=0;
