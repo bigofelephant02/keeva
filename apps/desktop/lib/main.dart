@@ -9,7 +9,6 @@ import 'entry_avatar.dart';
 import 'entry_detail_layout.dart';
 import 'entry_presentation.dart';
 import 'application/entry_order.dart';
-import 'workspace_header.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
 
@@ -8684,7 +8683,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         )
       : EntryDetailSurface(
           children: [
-            WorkspaceHeader(
+            KDetailHeader(
               leading: entryIcon(),
               title: selectedTitle?.isNotEmpty == true ? selectedTitle! : '条目',
               subtitle: selectedEntryGroupLabel,
@@ -8866,7 +8865,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               const SizedBox(height: 8),
               const Text('已显示的字段将在 30 秒后隐藏'),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: KSpace.xl),
             if (totpError != null && !selectedRecycled)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -8961,12 +8960,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       'URL' => selectedURL,
       _ => null,
     };
-    return EntryDetailField(
-      label: label,
-      sensitive: hidden,
+    return KDetailField(
+      label: name == 'Notes' ? null : label,
+      monospace: name == 'Password',
       value: !hidden && publicValue != null
           ? SelectableText(publicValue)
-          : Text(value ?? (hidden ? '••••••••' : '点击查看')),
+          : Text(value ?? (hidden && name != 'Notes' ? '••••••••' : '未显示')),
       actions: [
         if (name == 'URL')
           KIconButton(
@@ -9009,24 +9008,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           (defaultTargetPlatform != TargetPlatform.macOS ||
               field['name'] != 'Title'),
     );
+    final notes = visible.where((field) => field['name'] == 'Notes');
+    final extra = visible.where(
+      (field) =>
+          !entryDetailCredentialNames.contains(field['name']) &&
+          field['name'] != 'Notes',
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...entryDetailCredentials(
+        if (entryDetailCredentials(
           field: (name) {
             final field = visible.where((field) => field['name'] == name).firstOrNull;
             return field == null ? null : detailField(field);
           },
           isLogin: selectedEntrySummary?['entryType'] == 'login',
-        ),
-        for (final field in visible.where(
-          (field) =>
-              !entryDetailCredentialNames.contains(field['name']) &&
-              field['name'] != 'Notes',
-        ))
-          detailField(field),
-        for (final field in visible.where((field) => field['name'] == 'Notes'))
-          detailField(field),
+        ) case final credentials?)
+          credentials,
+        if (extra.isNotEmpty)
+          KDetailSection('其他字段', children: extra.map(detailField).toList()),
+        if (notes.isNotEmpty)
+          KDetailSection('备注', children: notes.map(detailField).toList()),
       ],
     );
   }

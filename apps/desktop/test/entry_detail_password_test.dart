@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/vault_workspace_page.dart';
-import 'package:keeplune/entry_detail_layout.dart';
 import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -66,7 +65,7 @@ void main() {
     expect(find.text('synthetic-user'), findsOneWidget);
     final passwordRow = find.ancestor(
       of: find.text('未填写'),
-      matching: find.byType(EntryDetailField),
+      matching: find.byType(KDetailField),
     );
     expect(passwordRow, findsOneWidget);
     expect(

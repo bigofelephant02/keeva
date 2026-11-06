@@ -16,7 +16,6 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_avatar.dart';
 import '../entry_detail_layout.dart';
-import '../workspace_header.dart';
 import '../entry_presentation.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
@@ -686,10 +685,10 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   Widget fieldRow(core.BridgeEntryField field) {
     final name = field.name;
     final value = values[name];
-    return EntryDetailField(
-      label: label(name),
-      sensitive: field.protected,
-      value: Text(value ?? (field.protected ? '••••••••' : '…')),
+    return KDetailField(
+      label: name == 'Notes' ? null : label(name),
+      monospace: name == 'Password',
+      value: Text(value ?? (field.protected && name != 'Notes' ? '••••••••' : '未显示')),
       actions: [
         if (field.protected && name != 'URL')
           KIconButton(
@@ -749,7 +748,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
 
   @override
   Widget build(BuildContext context) {
-    final d = KDesign.of(context);
     if (busy) return const Center(child: CircularProgressIndicator());
     final metadata = detail;
     final fields = metadata?.fields.where(
@@ -759,10 +757,17 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           field.name != 'otp' &&
           !isEntryPresentationField(field.name),
     );
+    final extra = fields?.where(
+      (field) =>
+          !entryDetailCredentialNames.contains(field.name) &&
+          field.name != 'Notes',
+    );
+    final notes = fields?.where((field) => field.name == 'Notes');
     return EntryDetailSurface(
       children: [
-        WorkspaceHeader(
+        KDetailHeader(
           title: widget.title,
+          subtitle: metadata?.location?.name,
           selectableTitle: false,
           leading: EntryAvatar(
             title: widget.title,
@@ -775,14 +780,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
             icon: const Icon(Icons.casino_outlined),
           ),
         ),
-        if (metadata?.location case final location?) ...[
-          const SizedBox(height: KSpace.sm),
-          Text(
-            location.name,
-            style: d.typography.caption.copyWith(color: d.secondary),
-          ),
-        ],
-        const SizedBox(height: KSpace.sectionGap),
+        const SizedBox(height: KSpace.xl),
         if (error case final message?) ...[
           KNotice(
             message,
@@ -792,27 +790,24 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           const SizedBox(height: KSpace.fieldGap),
         ],
         if (metadata != null && fields != null) ...[
-          ...entryDetailCredentials(
+          if (entryDetailCredentials(
             field: (name) {
               final field = fields.where((field) => field.name == name).firstOrNull;
               return field == null ? null : fieldRow(field);
             },
             isLogin: widget.entryType == 'login',
-          ),
+          ) case final credentials?)
+            credentials,
           if (metadata.fields.any((field) => field.name == 'otp' && !field.empty))
             _TotpView(
               access: widget.access,
               id: widget.id,
               revision: metadata.revision.toInt(),
             ),
-          for (final field in fields.where(
-            (field) =>
-                !entryDetailCredentialNames.contains(field.name) &&
-                field.name != 'Notes',
-          ))
-            fieldRow(field),
-          for (final field in fields.where((field) => field.name == 'Notes'))
-            fieldRow(field),
+          if (extra != null && extra.isNotEmpty)
+            KDetailSection('其他字段', children: extra.map(fieldRow).toList()),
+          if (notes != null && notes.isNotEmpty)
+            KDetailSection('备注', children: notes.map(fieldRow).toList()),
           if (metadata.tags.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: KSpace.lg),
@@ -836,6 +831,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => supplemental(false),
           ),
+          const SizedBox(height: KSpace.sm),
           EntryDetailModified(widget.modifiedAt),
         ],
       ],
