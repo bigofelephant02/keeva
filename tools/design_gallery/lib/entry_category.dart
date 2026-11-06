@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
-import 'package:material_color_utilities/material_color_utilities.dart';
 
 enum EntryCategory {
   login('登录信息', Icons.key_rounded, 0xff1369ff),
@@ -17,21 +16,10 @@ enum EntryCategory {
   final int seed;
   final bool lightInk;
 
-  (Color, Color) colors(KDesign design) {
-    final palette = TonalPalette.fromHct(Hct.fromInt(seed));
-    final strong = design.highContrast;
-    final dark = design.brightness == Brightness.dark;
-    if (dark || !lightInk) {
-      return (
-        Color(palette.get(strong ? 80 : 72)),
-        Color(palette.get(strong ? 8 : 16)),
-      );
-    }
-    return (Color(palette.get(strong ? 39 : 50)), Colors.white);
-  }
-
-  KCategoryIcon marker(KDesign design) =>
-      KCategoryIcon(icon: glyph, colors: colors(design));
+  KCategoryIcon marker(KDesign design) => KCategoryIcon(
+    icon: glyph,
+    colors: KCategoryIcon.colorsForSeed(design, seed, lightInk: lightInk),
+  );
 }
 
 class CategoryEntryRow extends StatelessWidget {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 
 import 'tokens.dart';
 import 'product_controls.dart' show kActionStyle;
@@ -19,6 +20,22 @@ class KCategoryIcon extends StatelessWidget {
   final IconData icon;
   final KIconTone tone;
   final (Color background, Color foreground)? colors;
+
+  static (Color, Color) colorsForSeed(
+    KDesign design,
+    int seed, {
+    bool lightInk = true,
+  }) {
+    final palette = mcu.TonalPalette.fromHct(mcu.Hct.fromInt(seed));
+    final strong = design.highContrast;
+    if (design.dark || !lightInk) {
+      return (
+        Color(palette.get(strong ? 80 : 72)),
+        Color(palette.get(strong ? 8 : 16)),
+      );
+    }
+    return (Color(palette.get(strong ? 39 : 50)), Colors.white);
+  }
 
   @override
   Widget build(BuildContext context) {

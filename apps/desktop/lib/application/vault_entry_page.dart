@@ -155,46 +155,62 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   }
 
   Widget accessPage() => VaultAccessPage(
-    state: VaultAccessState(hasRecords: model.recent.isNotEmpty,
-      hasSelection: model.name != null, loading: restoring,
-      recordsUnavailable: model.recentError != null),
+    state: VaultAccessState(
+      hasRecords: model.recent.isNotEmpty,
+      hasSelection: model.name != null,
+      loading: restoring,
+      recordsUnavailable: model.recentError != null,
+    ),
     busy: model.busy,
     onOpen: model.busy ? null : () => model.open(),
-    onCreate: model.busy ? null : () => setState(() { creating = true; validation = null; }),
+    onCreate: model.busy
+        ? null
+        : () => setState(() {
+            creating = true;
+            validation = null;
+          }),
     onRetry: model.busy ? null : model.loadRecent,
     onUnlock: model.busy ? null : submit,
-    feedback: (validation ?? model.error) == null ? null : Text(validation ?? model.error!, style: TextStyle(color: entryDesign(context).danger)),
+    passwordFeedback: validation,
+    feedback: validation == null && model.error != null
+        ? KNotice(model.error!, kind: KNoticeKind.error)
+        : null,
     selector: KSelectionTrigger(
       onPressed: model.busy ? null : switchVault,
-      child: VaultNameLabel(model.name ?? '密码库', enabled: !model.busy, measureContent: true),
+      child: VaultNameLabel(
+        model.name ?? '密码库',
+        enabled: !model.busy,
+        measureContent: true,
+      ),
     ),
-    passwordField: KTextInput(
-                                      style: entryDesign(context).typography.body,
-                                      textAlignVertical:
-                                          TextAlignVertical.center,
-                                      controller: password,
-                                      enabled: !model.busy,
-                                      obscureText: obscure,
-                                      autocorrect: false,
-                                      enableSuggestions: false,
-                                      enableIMEPersonalizedLearning: false,
-                                      onSubmitted: (_) {
-                                        if (!creating && !model.busy) submit();
-                                      },
-                                      decoration: InputDecoration(
-                                        suffixIcon: KIconButton(
-                                          tooltip: obscure ? '显示主密码' : '隐藏主密码',
-                                          onPressed: () => setState(
-                                            () => obscure = !obscure,
-                                          ),
-                                          icon: Icon(
-                                            obscure
-                                                ? Icons.visibility_outlined
-                                                : Icons.visibility_off_outlined,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+    passwordField: Semantics(
+      label: '主密码',
+      child: KTextInput(
+        textAlignVertical: TextAlignVertical.center,
+        controller: password,
+        enabled: !model.busy,
+        obscureText: obscure,
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) {
+          if (!creating && !model.busy) submit();
+        },
+        onChanged: (_) {
+          if (validation != null) setState(() => validation = null);
+        },
+        decoration: InputDecoration(
+          suffixIcon: KIconButton(
+            tooltip: obscure ? '显示主密码' : '隐藏主密码',
+            onPressed: model.busy ? null : () => setState(() => obscure = !obscure),
+            icon: Icon(
+              obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 
   @override

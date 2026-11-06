@@ -4,14 +4,27 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 /// A local, stable identity mark. No network requests or persisted UI state.
 class EntryAvatar extends StatelessWidget {
-  const EntryAvatar({super.key, required this.title, this.bytes, this.size = 36});
+  const EntryAvatar({
+    super.key,
+    required this.title,
+    this.bytes,
+    this.size = 36,
+    this.entryType,
+  });
   final String title;
   final Uint8List? bytes;
   final double size;
+  final String? entryType;
 
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
+    if (entryType == 'login' && (bytes == null || bytes!.isEmpty)) {
+      return KCategoryIcon(
+        icon: Icons.key_rounded,
+        colors: KCategoryIcon.colorsForSeed(design, 0xff1369ff),
+      );
+    }
     final text = title.trim();
     final initial = text.isEmpty ? null : text.characters.take(2).toString().toUpperCase();
     final fallback = Center(

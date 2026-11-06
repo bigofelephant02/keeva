@@ -15,11 +15,20 @@ KDesign entryDesign(BuildContext context) {
 
 /// Entry routes share tokens even when pushed from the legacy workspace.
 class EntryTheme extends StatelessWidget {
-  const EntryTheme({super.key, required this.child});
+  const EntryTheme({super.key, required this.child, this.colorway});
   final Widget child;
+  final KColorway? colorway;
   @override
   Widget build(BuildContext context) =>
-      Theme(data: entryDesign(context).theme(), child: child);
+      Theme(
+        data: entryDesign(context).copyWith(
+          colorway: colorway,
+          highContrast: colorway == null
+              ? null
+              : MediaQuery.maybeOf(context)?.highContrast,
+        ).theme(),
+        child: child,
+      );
 }
 
 class EntryFieldLabel extends StatelessWidget {

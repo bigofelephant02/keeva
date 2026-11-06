@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_avatar.dart';
+import '../entry_detail_layout.dart';
+import '../workspace_header.dart';
 import '../entry_presentation.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
@@ -398,6 +400,11 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                           selected: selected == entry['id'],
                           title: title,
                           username: username,
+                          leading: EntryAvatar(
+                            title: title,
+                            entryType: entry['entryType'] as String?,
+                            size: 40,
+                          ),
                           compact: listDensity == 'compact',
                           onTap: () => select(entry['id'] as String),
                         ),
@@ -417,17 +424,20 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
-  Widget detailPane() => selected == null
-      ? const Center(child: Text('选择条目查看详情'))
-      : VaultEntryDetailPane(
-          key: ValueKey(selected),
-          access: widget.access,
-          id: selected!,
-          title:
-              entries.where((e) => e['id'] == selected).firstOrNull?['title']
-                  as String? ??
-              '条目',
-        );
+  Widget detailPane() {
+    final id = selected;
+    if (id == null) return const Center(child: Text('选择条目查看详情'));
+    final summary = entries.where((entry) => entry['id'] == id).firstOrNull;
+    return VaultEntryDetailPane(
+      key: ValueKey(id),
+      access: widget.access,
+      id: id,
+      title: summary?['title'] as String? ?? '条目',
+      entryType: summary?['entryType'] as String?,
+      modifiedAt: summary?['modifiedAt'] as int?,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final preferences = ref.watch(appPreferencesProvider);
@@ -533,9 +543,13 @@ class VaultEntryDetailPane extends StatefulWidget {
     required this.access,
     required this.id,
     required this.title,
+    this.entryType,
+    this.modifiedAt,
   });
   final VaultWorkspaceAccess access;
   final String id, title;
+  final String? entryType;
+  final int? modifiedAt;
   @override
   State<VaultEntryDetailPane> createState() => _VaultEntryDetailPaneState();
 }
@@ -670,62 +684,43 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   }
 
   Widget fieldRow(core.BridgeEntryField field) {
-    final d = KDesign.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label(field.name),
-                  style: d.typography.caption.copyWith(color: d.accent),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  values[field.name] ?? (field.protected ? '••••••••' : '…'),
-                  style: d.typography.body,
-                ),
-              ],
+    final name = field.name;
+    final value = values[name];
+    return EntryDetailField(
+      label: label(name),
+      sensitive: field.protected,
+      value: Text(value ?? (field.protected ? '••••••••' : '…')),
+      actions: [
+        if (field.protected && name != 'URL')
+          KIconButton(
+            tooltip: '${value == null ? '显示' : '隐藏'}${label(name)}',
+            onPressed: reading.contains(name)
+                ? null
+                : () {
+                    if (value == null) {
+                      read(field);
+                    } else {
+                      timers.remove(name)?.cancel();
+                      setState(() => values.remove(name));
+                    }
+                  },
+            icon: Icon(
+              value == null ? Icons.visibility_outlined : Icons.visibility_off_outlined,
             ),
           ),
-          if (field.protected && field.name != 'URL')
-            KIconButton(
-              tooltip: values.containsKey(field.name) ? '隐藏' : '显示',
-              onPressed: reading.contains(field.name)
-                  ? null
-                  : () {
-                      if (values.containsKey(field.name)) {
-                        timers.remove(field.name)?.cancel();
-                        setState(() => values.remove(field.name));
-                      } else {
-                        read(field);
-                      }
-                    },
-              icon: Icon(
-                values.containsKey(field.name)
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
-              ),
-            ),
-          if (field.name == 'URL' && widget.access.canOpenWebsite)
-            KIconButton(
-              tooltip: '打开网址',
-              onPressed: openingWebsite ? null : openWebsite,
-              icon: const Icon(Icons.open_in_new, size: 20),
-            ),
-          if (widget.access.canCopy)
-            KIconButton(
-              tooltip: '复制${label(field.name)}',
-              onPressed: () => copy(field),
-              icon: const Icon(Icons.copy_outlined, size: 20),
-            ),
-        ],
-      ),
+        if (name == 'URL' && widget.access.canOpenWebsite)
+          KIconButton(
+            tooltip: '打开网址',
+            onPressed: openingWebsite ? null : openWebsite,
+            icon: const Icon(Icons.open_in_new),
+          ),
+        if (widget.access.canCopy)
+          KIconButton(
+            tooltip: '复制${label(name)}',
+            onPressed: () => copy(field),
+            icon: const Icon(Icons.copy_outlined),
+          ),
+      ],
     );
   }
 
@@ -756,104 +751,89 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   Widget build(BuildContext context) {
     final d = KDesign.of(context);
     if (busy) return const Center(child: CircularProgressIndicator());
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              EntryAvatar(title: widget.title, size: 48),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(widget.title, style: d.typography.pageTitle),
-              ),
-              KIconButton(
-                tooltip: '生成密码',
-                onPressed: generator,
-                icon: const Icon(Icons.casino_outlined),
-              ),
-            ],
+    final metadata = detail;
+    final fields = metadata?.fields.where(
+      (field) =>
+          !field.empty &&
+          field.name != 'Title' &&
+          field.name != 'otp' &&
+          !isEntryPresentationField(field.name),
+    );
+    const primary = ['UserName', 'Password', 'URL'];
+    return EntryDetailSurface(
+      children: [
+        WorkspaceHeader(
+          title: widget.title,
+          selectableTitle: false,
+          leading: EntryAvatar(
+            title: widget.title,
+            entryType: widget.entryType,
+            size: 48,
           ),
-          const SizedBox(height: 24),
-          if (error != null) ...[
-            Text(error!, style: d.typography.body),
-            KTextAction(onPressed: load, child: const Text('重试')),
-          ],
-          if (detail != null) ...[
-            if (detail!.location != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 20),
-                child: Text(
-                  detail!.location!.name,
-                  style: d.typography.caption.copyWith(color: d.secondary),
-                ),
-              ),
-            if (detail!.fields.any(
-              (f) => !f.empty && (f.name == 'UserName' || f.name == 'Password'),
-            ))
-              Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  border: Border.all(color: d.separator),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    for (final field in detail!.fields.where(
-                      (f) =>
-                          !f.empty &&
-                          (f.name == 'UserName' || f.name == 'Password'),
-                    ))
-                      Column(
-                        children: [fieldRow(field), const Divider(height: 1)],
-                      ),
-                  ],
-                ),
-              ),
-            for (final field in detail!.fields.where(
-              (f) =>
-                  !f.empty &&
-                  !{'Title', 'UserName', 'Password', 'otp'}.contains(f.name) &&
-                  !isEntryPresentationField(f.name),
-            ))
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: fieldRow(field),
-              ),
-            if (detail!.fields.any((f) => f.name == 'otp' && !f.empty))
-              _TotpView(
-                access: widget.access,
-                id: widget.id,
-                revision: detail!.revision.toInt(),
-              ),
-            if (detail!.tags.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 20),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final tag in detail!.tags) KTag(label: Text(tag)),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 24),
-            KItem(
-              leading: const Icon(Icons.history),
-              title: const Text('历史版本'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => supplemental(true),
-            ),
-            KItem(
-              leading: const Icon(Icons.attach_file),
-              title: const Text('附件'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => supplemental(false),
-            ),
-          ],
+          actions: KIconButton(
+            tooltip: '生成密码',
+            onPressed: metadata == null ? null : generator,
+            icon: const Icon(Icons.casino_outlined),
+          ),
+        ),
+        if (metadata?.location case final location?) ...[
+          const SizedBox(height: KSpace.sm),
+          Text(
+            location.name,
+            style: d.typography.caption.copyWith(color: d.secondary),
+          ),
         ],
-      ),
+        const SizedBox(height: KSpace.sectionGap),
+        if (error case final message?) ...[
+          KNotice(
+            message,
+            kind: KNoticeKind.error,
+            action: KButton('重试', kind: KButtonKind.quiet, onPressed: load),
+          ),
+          const SizedBox(height: KSpace.fieldGap),
+        ],
+        if (metadata != null && fields != null) ...[
+          for (final name in primary)
+            for (final field in fields.where((field) => field.name == name))
+              fieldRow(field),
+          if (metadata.fields.any((field) => field.name == 'otp' && !field.empty))
+            _TotpView(
+              access: widget.access,
+              id: widget.id,
+              revision: metadata.revision.toInt(),
+            ),
+          for (final field in fields.where(
+            (field) => !primary.contains(field.name) && field.name != 'Notes',
+          ))
+            fieldRow(field),
+          for (final field in fields.where((field) => field.name == 'Notes'))
+            fieldRow(field),
+          if (metadata.tags.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: KSpace.lg),
+              child: Wrap(
+                spacing: KSpace.sm,
+                runSpacing: KSpace.sm,
+                children: [
+                  for (final tag in metadata.tags) KTag(label: Text(tag)),
+                ],
+              ),
+            ),
+          KItem(
+            leading: const Icon(Icons.history),
+            title: const Text('历史版本'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => supplemental(true),
+          ),
+          KItem(
+            leading: const Icon(Icons.attach_file),
+            title: const Text('附件'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => supplemental(false),
+          ),
+          EntryDetailModified(widget.modifiedAt),
+        ],
+      ],
     );
   }
 }

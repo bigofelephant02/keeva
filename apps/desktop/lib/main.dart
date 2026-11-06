@@ -6,6 +6,7 @@ import 'welcome_page.dart';
 import 'entry_theme.dart';
 import 'save_conflict_dialog.dart';
 import 'entry_avatar.dart';
+import 'entry_detail_layout.dart';
 import 'entry_presentation.dart';
 import 'application/entry_order.dart';
 import 'workspace_header.dart';
@@ -8539,10 +8540,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         'Notes': '备注',
       }[key] ??
       key;
+  Map<String, dynamic>? get selectedEntrySummary =>
+      entries.where((entry) => entry['id'] == selected).firstOrNull;
+
   Widget entryIcon() => EntryAvatar(
     title: selectedTitle ?? '',
     bytes: selectedIconBytes,
     size: 48,
+    entryType: selectedEntrySummary?['entryType'] as String?,
   );
 
   Widget contextPane(Widget child) => ExcludeFocus(
@@ -8676,28 +8681,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             ),
           ),
         )
-      : ListView(
-          padding: const EdgeInsets.all(24),
+      : EntryDetailSurface(
           children: [
             WorkspaceHeader(
-              title: Row(
-                children: [
-                  entryIcon(),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SelectableText(
-                      defaultTargetPlatform == TargetPlatform.macOS
-                          ? (selectedTitle?.isNotEmpty == true
-                                ? selectedTitle!
-                                : '条目')
-                          : '条目详情',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                ],
-              ),
+              leading: entryIcon(),
+              title: selectedTitle?.isNotEmpty == true ? selectedTitle! : '条目',
               actions: Wrap(
-                alignment: WrapAlignment.end,
+                spacing: KSpace.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   KIconButton(
@@ -8721,7 +8711,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
                         child: KButton(
                           '编辑',
-                          kind: KButtonKind.quiet,
+                          kind: KButtonKind.tonal,
                           key: const Key('edit-entry-workspace'),
                           onPressed: commandHandler(AppCommand.editEntry),
                           icon: Icons.edit_outlined,
@@ -8842,19 +8832,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               ),
             ),
             if (selectedEntryGroupLabel case final groupLabel?) ...[
-              const SizedBox(height: 16),
-              Row(children: [
-                KTooltip(message: entryTypeInfo(entries.where((entry) => entry['id'] == selected).firstOrNull?['entryType'] as String?).$1, child: Icon(entryTypeInfo(entries.where((entry) => entry['id'] == selected).firstOrNull?['entryType'] as String?).$2, size: 14, color: entryDesign(context).secondary)),
-                const SizedBox(width: 8),
-                Expanded(child: Text(
+              const SizedBox(height: KSpace.sm),
+              Text(
                 groupLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                style: KDesign.of(context).typography.caption.copyWith(
+                  color: KDesign.of(context).secondary,
                 ),
-              )),
-              ]),
+              ),
             ],
             if (selectedTags.isNotEmpty ||
                 selectedInheritedTags.isNotEmpty) ...[
@@ -8968,125 +8952,83 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   ],
                 ),
               ),
-            detailFieldGroups(),
+            detailFields(),
+            EntryDetailModified(selectedEntrySummary?['modifiedAt'] as int?),
           ],
         );
-  Widget detailField(Map<String, dynamic> field) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                fieldLabel(field['name'] as String),
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: Theme.of(context).colorScheme.primary),
-              ),
-            ),
-            if (field['name'] == 'URL')
-              KIconButton(
-                key: const Key('open-entry-url'),
-                tooltip: '打开网址',
-                onPressed: busy || editing || leaving || openingURL
-                    ? null
-                    : openWebsite,
-                icon: const Icon(Icons.open_in_new, semanticLabel: '打开网址'),
-              ),
-            if (field['protected'] == true ||
-                (field['name'] != 'URL' &&
-                    (defaultTargetPlatform != TargetPlatform.macOS ||
-                        field['name'] != 'UserName')))
-              KIconButton(
-                tooltip: revealed.containsKey(field['name']) ? '隐藏' : '查看',
-                onPressed: () => fieldAction(field['name'] as String),
-                icon: Icon(
-                  revealed.containsKey(field['name'])
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  semanticLabel:
-                      '${revealed.containsKey(field['name']) ? '隐藏' : '查看'}${fieldLabel(field['name'] as String)}',
-                ),
-              ),
-            KIconButton(
-              tooltip: '复制',
-              onPressed: () => fieldAction(field['name'] as String, copy: true),
-              icon: Icon(
-                Icons.copy_outlined,
-                semanticLabel: '复制${fieldLabel(field['name'] as String)}',
-              ),
-            ),
-          ],
-        ),
-        if (defaultTargetPlatform == TargetPlatform.macOS &&
-            field['name'] == 'UserName' &&
-            field['protected'] != true &&
-            selectedUsername != null)
-          SelectableText(selectedUsername!)
-        else if (field['name'] == 'URL' &&
-            field['protected'] != true &&
-            selectedURL != null)
-          SelectableText(selectedURL!)
-        else if (revealed.containsKey(field['name']))
-          Text(revealed[field['name']]!)
-        else
-          Text(
-            field['protected'] == true ? '••••••••' : '点击查看',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+
+  Widget detailField(Map<String, dynamic> field) {
+    final name = field['name'] as String;
+    final label = fieldLabel(name);
+    final hidden = field['protected'] == true;
+    final value = revealed[name];
+    final publicValue = switch (name) {
+      'UserName' when defaultTargetPlatform == TargetPlatform.macOS =>
+        selectedUsername,
+      'URL' => selectedURL,
+      _ => null,
+    };
+    return EntryDetailField(
+      label: label,
+      sensitive: hidden,
+      value: !hidden && publicValue != null
+          ? SelectableText(publicValue)
+          : Text(value ?? (hidden ? '••••••••' : '点击查看')),
+      actions: [
+        if (name == 'URL')
+          KIconButton(
+            key: const Key('open-entry-url'),
+            tooltip: '打开网址',
+            onPressed: busy || editing || leaving || openingURL
+                ? null
+                : openWebsite,
+            icon: const Icon(Icons.open_in_new, semanticLabel: '打开网址'),
+          ),
+        if (hidden ||
+            (name != 'URL' &&
+                (defaultTargetPlatform != TargetPlatform.macOS ||
+                    name != 'UserName')))
+          KIconButton(
+            tooltip: value == null ? '查看' : '隐藏',
+            onPressed: () => fieldAction(name),
+            icon: Icon(
+              value == null
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              semanticLabel: '${value == null ? '查看' : '隐藏'}$label',
             ),
           ),
+        KIconButton(
+          tooltip: '复制',
+          onPressed: () => fieldAction(name, copy: true),
+          icon: Icon(Icons.copy_outlined, semanticLabel: '复制$label'),
+        ),
       ],
-    ),
-  );
+    );
+  }
 
-  Widget detailFieldGroups() {
-    final visible = fields
-        .where(
-          (field) =>
-              field['empty'] != true &&
-              field['name'] != 'otp' &&
-              !isEntryPresentationField(field['name'] as String) &&
-              (defaultTargetPlatform != TargetPlatform.macOS ||
-                  field['name'] != 'Title'),
-        )
-        .toList();
-    final credentials = visible
-        .where(
-          (field) => field['name'] == 'UserName' || field['name'] == 'Password',
-        )
-        .toList();
-    final other = visible
-        .where(
-          (field) => field['name'] != 'UserName' && field['name'] != 'Password',
-        )
-        .toList();
-    final d = KDesign.of(context);
+  Widget detailFields() {
+    final visible = fields.where(
+      (field) =>
+          field['empty'] != true &&
+          field['name'] != 'otp' &&
+          !isEntryPresentationField(field['name'] as String) &&
+          (defaultTargetPlatform != TargetPlatform.macOS ||
+              field['name'] != 'Title'),
+    );
+    const primary = ['UserName', 'Password', 'URL'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (credentials.isNotEmpty) ...[
-          DecoratedBox(
-            decoration: ShapeDecoration(
-              color: d.surface,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(KRadius.notice),
-                side: BorderSide(color: d.separator),
-              ),
-            ),
-            child: Column(
-              children: [
-                for (var i = 0; i < credentials.length; i++) ...[
-                  if (i > 0) Divider(height: 1, color: d.separator),
-                  detailField(credentials[i]),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        for (final field in other) detailField(field),
+        for (final name in primary)
+          for (final field in visible.where((field) => field['name'] == name))
+            detailField(field),
+        for (final field in visible.where(
+          (field) => !primary.contains(field['name']) && field['name'] != 'Notes',
+        ))
+          detailField(field),
+        for (final field in visible.where((field) => field['name'] == 'Notes'))
+          detailField(field),
       ],
     );
   }
@@ -10423,6 +10365,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                     )
                                                                   : EntryAvatar(
                                                                       title: entry['title'] as String? ?? '',
+                                                                      entryType: entry['entryType'] as String?,
+                                                                      bytes: selected == entry['id'] ? selectedIconBytes : null,
                                                                       size: 40,
                                                                     ),
                                                               onTap: busy
@@ -10559,17 +10503,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                           .requestFocus(),
                                                 child: workspaceOpen
                                                     ? entryEditor()
-                                                    : Align(
-                                                        alignment:
-                                                            Alignment.topLeft,
-                                                        child: ConstrainedBox(
-                                                          constraints:
-                                                              const BoxConstraints(
-                                                                maxWidth: 720,
-                                                              ),
-                                                          child: detailPanel(),
-                                                        ),
-                                                      ),
+                                                    : detailPanel(),
                                               ),
                                             ),
                                           ),
@@ -10667,6 +10601,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               autofocus: true,
                                               controller: password,
                                               obscureText: true,
+                                              textInputAction: TextInputAction.done,
                                               onSubmitted: (_) {
                                                 if (!busy) unlock();
                                               },
@@ -10681,6 +10616,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 errorMaxLines: 2,
                                               ),
                                             ),
+                                            semanticLabel: '主密码',
                                           ),
                                         ),
                           alternative: showQuickUnlock ? KButton(
