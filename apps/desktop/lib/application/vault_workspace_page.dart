@@ -759,7 +759,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           field.name != 'otp' &&
           !isEntryPresentationField(field.name),
     );
-    const primary = ['UserName', 'Password', 'URL'];
     return EntryDetailSurface(
       children: [
         WorkspaceHeader(
@@ -793,9 +792,13 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           const SizedBox(height: KSpace.fieldGap),
         ],
         if (metadata != null && fields != null) ...[
-          for (final name in primary)
-            for (final field in fields.where((field) => field.name == name))
-              fieldRow(field),
+          ...entryDetailCredentials(
+            field: (name) {
+              final field = fields.where((field) => field.name == name).firstOrNull;
+              return field == null ? null : fieldRow(field);
+            },
+            isLogin: widget.entryType == 'login',
+          ),
           if (metadata.fields.any((field) => field.name == 'otp' && !field.empty))
             _TotpView(
               access: widget.access,
@@ -803,7 +806,9 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
               revision: metadata.revision.toInt(),
             ),
           for (final field in fields.where(
-            (field) => !primary.contains(field.name) && field.name != 'Notes',
+            (field) =>
+                !entryDetailCredentialNames.contains(field.name) &&
+                field.name != 'Notes',
           ))
             fieldRow(field),
           for (final field in fields.where((field) => field.name == 'Notes'))

@@ -3,6 +3,25 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_theme.dart';
 
+const entryDetailCredentialNames = {'UserName', 'Password', 'URL'};
+
+List<Widget> entryDetailCredentials({
+  required Widget? Function(String name) field,
+  required bool isLogin,
+}) {
+  final username = field('UserName');
+  final password = field('Password');
+  final website = field('URL');
+  return [
+    if (username != null) username,
+    if (password != null)
+      password
+    else if (username != null || isLogin)
+      const EntryDetailField(label: '密码'),
+    if (website != null) website,
+  ];
+}
+
 /// A flat reading surface that keeps field actions near their values.
 class EntryDetailSurface extends StatelessWidget {
   const EntryDetailSurface({super.key, required this.children});
@@ -31,13 +50,13 @@ class EntryDetailField extends StatelessWidget {
   const EntryDetailField({
     super.key,
     required this.label,
-    required this.value,
+    this.value,
     this.actions = const [],
     this.sensitive = false,
   });
 
   final String label;
-  final Widget value;
+  final Widget? value;
   final List<Widget> actions;
   final bool sensitive;
 
@@ -59,7 +78,10 @@ class EntryDetailField extends StatelessWidget {
               Expanded(
                 child: DefaultTextStyle.merge(
                   style: sensitive ? design.typography.code : design.typography.body,
-                  child: value,
+                  child: value ?? Text(
+                    '未填写',
+                    style: TextStyle(color: design.secondary),
+                  ),
                 ),
               ),
               if (actions.isNotEmpty) ...[

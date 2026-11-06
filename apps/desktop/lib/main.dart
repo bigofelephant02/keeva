@@ -9016,15 +9016,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           (defaultTargetPlatform != TargetPlatform.macOS ||
               field['name'] != 'Title'),
     );
-    const primary = ['UserName', 'Password', 'URL'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final name in primary)
-          for (final field in visible.where((field) => field['name'] == name))
-            detailField(field),
+        ...entryDetailCredentials(
+          field: (name) {
+            final field = visible.where((field) => field['name'] == name).firstOrNull;
+            return field == null ? null : detailField(field);
+          },
+          isLogin: selectedEntrySummary?['entryType'] == 'login',
+        ),
         for (final field in visible.where(
-          (field) => !primary.contains(field['name']) && field['name'] != 'Notes',
+          (field) =>
+              !entryDetailCredentialNames.contains(field['name']) &&
+              field['name'] != 'Notes',
         ))
           detailField(field),
         for (final field in visible.where((field) => field['name'] == 'Notes'))
