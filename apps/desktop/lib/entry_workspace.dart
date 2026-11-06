@@ -310,8 +310,9 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
   Widget fieldRow(
     BuildContext context,
     EntryDraftField field,
-    bool inlineLabel,
-  ) {
+    bool inlineLabel, {
+    bool showLabel = true,
+  }) {
     final design = KDesign.of(context);
     final custom = !standard.contains(field.name);
     final canChange = !inputBlocked && !generating;
@@ -476,7 +477,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     );
     return KEditorFieldRow(
       key: ObjectKey(field),
-      label: label(field.name),
+      label: showLabel ? label(field.name) : null,
       inline: inlineLabel,
       input: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -655,11 +656,13 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                     (field) => field.name == 'Title',
                   ))
                     fieldRow(context, field, inlineLabels),
-                  if (login.isNotEmpty) ...[
-                    const Divider(height: 1),
-                    const SizedBox(height: KSpace.md),
-                    Text(primaryHeading, style: design.typography.section),
-                    const SizedBox(height: KSpace.sm),
+                ],
+              ),
+              if (login.isNotEmpty) ...[
+                const SizedBox(height: KEditorFields.groupGap),
+                KEditorFields(
+                  heading: primaryHeading,
+                  children: [
                     for (final name in ['UserName', 'Password', 'URL']) ...[
                       for (final field in login.where(
                         (field) => field.name == name,
@@ -679,8 +682,14 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                         ),
                     ],
                   ],
+                ),
+              ],
+              const SizedBox(height: KEditorFields.groupGap),
+              KEditorFields(
+                heading: '备注',
+                children: [
                   for (final field in notes)
-                    fieldRow(context, field, inlineLabels),
+                    fieldRow(context, field, inlineLabels, showLabel: false),
                   if (notes.isEmpty)
                     Align(
                       alignment: AlignmentDirectional.centerStart,

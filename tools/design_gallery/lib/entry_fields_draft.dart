@@ -84,6 +84,12 @@ class _EntryFieldsDraftState extends State<EntryFieldsDraft>
                   onChanged: _draftChanged,
                 ),
                 const SizedBox(height: KSpace.md),
+              ],
+            ),
+            const SizedBox(height: KEditorFields.groupGap),
+            KEditorFields(
+              heading: '登录信息',
+              children: [
                 KField(
                   label: '用户名',
                   controller: _account,

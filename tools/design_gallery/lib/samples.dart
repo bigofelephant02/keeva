@@ -504,11 +504,12 @@ class _SamplePagesState extends State<SamplePages> {
     TextEditingController controller, {
     required bool inline,
     bool secret = false,
+    bool showLabel = true,
     int lines = 1,
     TextInputType? type,
     TextStyle? style,
   }) => KEditorFieldRow(
-    label: label,
+    label: showLabel ? label : null,
     inline: inline,
     input: Semantics(
       label: label,
@@ -560,40 +561,56 @@ class _SamplePagesState extends State<SamplePages> {
                       context,
                       bounds.maxWidth - 2 * KEditorFields.inset,
                     );
-                    return KEditorFields(
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        editorField(
-                          '标题',
-                          title,
-                          inline: inline,
-                          style: KDesign.of(context).typography.entryTitle,
+                        KEditorFields(
+                          children: [
+                            editorField(
+                              '标题',
+                              title,
+                              inline: inline,
+                              style: KDesign.of(context).typography.entryTitle,
+                            ),
+                          ],
                         ),
-                        const Divider(height: 1),
-                        const SizedBox(height: KSpace.md),
-                        Text(
-                          '登录信息',
-                          style: KDesign.of(context).typography.section,
+                        const SizedBox(height: KEditorFields.groupGap),
+                        KEditorFields(
+                          heading: '登录信息',
+                          children: [
+                            editorField(
+                              '用户名',
+                              username,
+                              inline: inline,
+                              type: TextInputType.emailAddress,
+                            ),
+                            editorField(
+                              '密码',
+                              password,
+                              inline: inline,
+                              secret: true,
+                            ),
+                            editorField(
+                              '网址',
+                              website,
+                              inline: inline,
+                              type: TextInputType.url,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: KSpace.sm),
-                        editorField(
-                          '用户名',
-                          username,
-                          inline: inline,
-                          type: TextInputType.emailAddress,
+                        const SizedBox(height: KEditorFields.groupGap),
+                        KEditorFields(
+                          heading: '备注',
+                          children: [
+                            editorField(
+                              '备注',
+                              notes,
+                              inline: inline,
+                              lines: 3,
+                              showLabel: false,
+                            ),
+                          ],
                         ),
-                        editorField(
-                          '密码',
-                          password,
-                          inline: inline,
-                          secret: true,
-                        ),
-                        editorField(
-                          '网址',
-                          website,
-                          inline: inline,
-                          type: TextInputType.url,
-                        ),
-                        editorField('备注', notes, inline: inline, lines: 3),
                       ],
                     );
                   },
