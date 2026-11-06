@@ -99,7 +99,7 @@
   if(step>=total){[link invalidate];if(!_benchMs.empty()){std::sort(_benchMs.begin(),_benchMs.end());std::sort(_benchDrawMs.begin(),_benchDrawMs.end());size_t p95=size_t((_benchMs.size()-1)*.95),p99=size_t((_benchMs.size()-1)*.99);fprintf(stdout,"LIGHTUI_NATIVE_BENCH target_hz=%d frames=%zu acquire_through_commit_p95_ms=%.3f acquire_through_commit_p99_ms=%.3f draw_through_commit_p95_ms=%.3f draw_through_commit_p99_ms=%.3f\n",hz,_benchMs.size(),_benchMs[p95],_benchMs[p99],_benchDrawMs[p95],_benchDrawMs[p99]);fflush(stdout);}return;}
   _app.dispatch({lightui::EventType::Scroll,0,0,4000.f/total});[self render];++step;
 }
-- (void)send:(lightui::Event)e { if(_app.dispatch(e))[self requestFrame]; }
+- (void)send:(lightui::Event)e { if(_app.dispatch(e)){if(e.type==lightui::EventType::Scroll)[self relayout];else[self requestFrame];} }
 - (void)mouseDown:(NSEvent*)e { NSPoint p=[self convertPoint:e.locationInWindow fromView:nil];[self.window makeFirstResponder:self];[self send:{lightui::EventType::PointerDown,float(p.x),float(p.y)}]; }
 - (void)mouseUp:(NSEvent*)e { NSPoint p=[self convertPoint:e.locationInWindow fromView:nil];[self send:{lightui::EventType::PointerUp,float(p.x),float(p.y)}]; }
 - (void)mouseDragged:(NSEvent*)e { NSPoint p=[self convertPoint:e.locationInWindow fromView:nil];[self send:{lightui::EventType::PointerMove,float(p.x),float(p.y)}]; }

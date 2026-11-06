@@ -6,6 +6,8 @@ The isolated `tools/lightui` prototype renders one Keeplune welcome tree on macO
 
 `App::paint` calls the small `Canvas` interface; `SkiaCanvas` sends those calls directly to `SkCanvas` on a Skia GPU surface. There are no OpenGL draw commands for UI elements. Skia uses Metal on macOS and EGL/OpenGL ES or OpenGL on Android/Linux to acquire and present GPU surfaces. The graphics backend stays in each host. Bitmap assets use Skia linear filtering with linear mipmaps when scaled.
 
+The welcome mark is generated at 512 px from the brand master through the existing superellipse crop with `./tools/lightui/generate-mark.sh`. Android refreshes its local copy on launch so an updated APK displays the new mark. The original artwork is raster, so small 1x displays can still reveal pixel edges along the key diagonal.
+
 ## Build and run
 
 - macOS: `./tools/lightui/run-macos.sh` opens `tools/lightui/build/Keelune.app`.

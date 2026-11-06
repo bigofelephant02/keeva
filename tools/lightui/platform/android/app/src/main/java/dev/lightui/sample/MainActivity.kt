@@ -66,7 +66,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     val fontFile=java.io.File(cacheDir,"HarmonyOS_SansSC_Regular.ttf")
     if(!fontFile.exists()) assets.open("fonts/HarmonyOS_SansSC_Regular.ttf").use { source -> fontFile.outputStream().use { source.copyTo(it) } }
     val markFile=java.io.File(cacheDir,"keeplune-mark.png")
-    if(!markFile.exists()) assets.open("keeplune-mark.png").use { source -> markFile.outputStream().use { source.copyTo(it) } }
+    assets.open("keeplune-mark.png").use { source -> markFile.outputStream().use { source.copyTo(it) } }
     val dark=(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
     render.post { nativeFontPath(fontFile.absolutePath);nativeTheme(dark) }
     root=FrameLayout(this)
