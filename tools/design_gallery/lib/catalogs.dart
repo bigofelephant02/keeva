@@ -164,7 +164,7 @@ class TokenCatalog extends StatelessWidget {
                 colorPair(
                   context,
                   d.sourceColor == null ? '暖铜' : '对比色',
-                  '局部分类与标记',
+                  '第三强调色',
                   d.palette[KColorRole.tertiaryAccent],
                   d.palette[KColorRole.onTertiaryAccent],
                   d.palette[KColorRole.tertiaryContainer],
@@ -264,7 +264,7 @@ class TokenCatalog extends StatelessWidget {
                   '默认': d.surface,
                   '悬停': Color.alphaBlend(d.hoverOverlay(d.text), d.surface),
                   '按下': Color.alphaBlend(d.pressedOverlay(d.text), d.surface),
-                  '选中': Color.alphaBlend(d.selection, d.surface),
+                  '选中': d.navigationSelection,
                 }.entries)
                   Container(
                     width: 100,
@@ -274,7 +274,13 @@ class TokenCatalog extends StatelessWidget {
                       borderRadius: BorderRadius.circular(KRadius.control),
                       border: Border.all(color: d.separator),
                     ),
-                    child: Text(item.key, textAlign: TextAlign.center),
+                    child: Text(
+                      item.key,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: item.key == '选中' ? d.onNavigationSelection : d.text,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -393,7 +399,10 @@ class TokenCatalog extends StatelessWidget {
                   '${d.profile.label}：按钮/图标最小命中 ${d.profile.target.toInt()}，输入最小高 ${d.profile.fieldHeight.toInt()}，正文 ${d.profile.bodySize.toInt()}',
                 ),
                 const SizedBox(height: 8),
-                const Text('桌面 34 / iOS 44 / Android 48。文字放大时允许内容增高，不能裁切。'),
+                Text(
+                  '${KProfile.values.map((profile) => '${profile.label} ${profile.target.toInt()}').join(' / ')}。'
+                  '文字放大时允许内容增高。',
+                ),
               ],
             ),
           ),
@@ -414,8 +423,12 @@ class TokenCatalog extends StatelessWidget {
           block(
             context,
             '布局与动效',
-            const Text(
-              '单栏 → 双栏 → 三栏，参考断点 820 / 1120。\n侧边栏 236 · 列表 312 · 编辑器最大 720 · 解锁表单最大 360。\n控件反馈 120ms · 局部切换 180ms · 复制反馈约2秒；提示等待500ms。\n减少动效关闭控件过渡，状态仍立即可见。',
+            Text(
+              '单栏 → 双栏 → 三栏，工作区断点 ${KLayout.medium.toInt()} / ${KLayout.expanded.toInt()}。\n'
+              '侧边栏 ${KLayout.sidebar.toInt()} · 列表 ${KLayout.entryList.toInt()} · 详情与编辑器最大 ${KLayout.editorMax.toInt()} · 解锁表单最大 ${KLayout.authMax.toInt()}。\n'
+              '控件反馈 ${KMotion.feedback.inMilliseconds}ms · 局部切换 ${KMotion.content.inMilliseconds}ms · '
+              '复制反馈约 ${KMotion.copied.inSeconds} 秒 · 提示等待 ${KMotion.tooltip.inMilliseconds}ms。\n'
+              '减少动效关闭控件过渡，状态仍立即可见。',
             ),
           ),
         ],
@@ -492,7 +505,7 @@ class _ComponentCatalogState extends State<ComponentCatalog> {
                 icon: Icons.folder_open_outlined,
                 onPressed: () {},
               ),
-              const KButton('不可用'),
+              KButton('不可用', disabledFill: KDesign.of(context).navigation),
               const KButton('保存', kind: KButtonKind.primary, busy: true),
               KButton('永久删除', kind: KButtonKind.danger, onPressed: () {}),
             ],
@@ -568,7 +581,7 @@ class _ComponentCatalogState extends State<ComponentCatalog> {
         block(
           context,
           '分类列表',
-          ColoredBox(
+          Material(
             color: KDesign.of(context).surface,
             child: Column(
               children: [
@@ -684,6 +697,7 @@ class _FeedbackCatalogState extends State<FeedbackCatalog> {
             kind: KNoticeKind.error,
             action: KButton(
               '重新选择密码库',
+              kind: KButtonKind.quiet,
               onPressed: () =>
                   setState(() => decision = '此处产品将打开系统文件面板；工作台不访问文件。'),
             ),
@@ -697,6 +711,7 @@ class _FeedbackCatalogState extends State<FeedbackCatalog> {
             kind: KNoticeKind.error,
             action: KButton(
               '重试保存',
+              kind: KButtonKind.quiet,
               onPressed: () => setState(() => decision = '演示重试入口，不执行写入。'),
             ),
           ),
@@ -704,11 +719,15 @@ class _FeedbackCatalogState extends State<FeedbackCatalog> {
         block(
           context,
           '说明与警告',
-          const Column(
+          Column(
             children: [
-              KNotice('大附件可能增加打开、保存和备份时间。', kind: KNoticeKind.info),
-              SizedBox(height: 12),
-              KNotice('更改历史上限可能永久删除较早版本。', kind: KNoticeKind.warning),
+              const KNotice('大附件可能增加打开、保存和备份时间。', kind: KNoticeKind.info),
+              const SizedBox(height: 12),
+              KNotice(
+                '更改历史上限可能永久删除较早版本。',
+                kind: KNoticeKind.warning,
+                iconColor: KDesign.of(context).onWarningContainer,
+              ),
             ],
           ),
         ),

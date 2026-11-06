@@ -36,21 +36,23 @@ class _ButtonDraftState extends State<ButtonDraft> {
     return KTextAction(
       onPressed: busy ? null : onPressed,
       style: ButtonStyle(
-        textStyle: WidgetStatePropertyAll(
-          design.typography.control.copyWith(fontWeight: FontWeight.w500),
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: WidgetStatePropertyAll(
+          Size(design.metrics.buttonMinWidth, design.metrics.target),
         ),
-        padding: WidgetStatePropertyAll(
-          EdgeInsets.symmetric(
-            horizontal: design.profile == KProfile.desktop ? 16 : 20,
-            vertical: 8,
-          ),
-        ),
-        shape: const WidgetStatePropertyAll(
+        textStyle: WidgetStatePropertyAll(design.typography.control),
+        padding: WidgetStatePropertyAll(design.metrics.buttonPadding),
+        shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(8)),
+            borderRadius: BorderRadius.circular(KRadius.control),
           ),
         ),
-        foregroundColor: WidgetStatePropertyAll(ink),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) && !busy
+              ? design.disabled
+              : ink,
+        ),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled) && !busy) {
             return design.navigation;
@@ -119,7 +121,7 @@ class _ButtonDraftState extends State<ButtonDraft> {
             Text('色彩候选', style: design.typography.section),
             const SizedBox(height: 8),
             Text(
-              '仅供评审；确认后统一进入共享组件。',
+              '沿用上方按钮的最小尺寸、内距和圆角，单独比较配色。',
               style: design.typography.caption.copyWith(
                 color: design.secondary,
               ),

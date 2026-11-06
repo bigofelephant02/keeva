@@ -316,12 +316,12 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
               style: d.typography.body.copyWith(color: d.secondary),
             ),
             const SizedBox(height: 16),
-            for (final (label, detail) in const [
-              ('单栏 · 低于 820', '导航、列表、详情依次进入。返回列表时恢复原选择与滚动位置。'),
-              ('双栏 · 空间临界', '列表与详情并排。需要导航时，可在左栏切换。'),
+            for (final (label, detail) in [
+              ('单栏 · 低于 ${KLayout.medium.toInt()}', '导航、列表、详情依次进入。'),
+              ('双栏 · 从 ${KLayout.medium.toInt()} 起', '列表与详情并排。'),
               (
-                '三栏 · 默认从 828 起',
-                '导航、列表、详情同屏。实际下限为侧栏宽 + 260 列表 + 320 详情 + 12 分隔。',
+                '三栏 · 从 ${KLayout.expanded.toInt()} 起',
+                '导航、列表、详情同屏。以上宽度均指工作区可用空间。',
               ),
             ])
               Padding(
@@ -382,7 +382,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
               padding: EdgeInsets.only(left: nested ? 16 : 0),
               child: KItem(
                 title: Text(sections[index]),
-                minTileHeight: 36,
+                minTileHeight: chrome.metrics.target,
                 selected: active,
                 selectedTileColor: chrome.navigationSelection,
                 selectedColor: chrome.onNavigationSelection,
@@ -475,7 +475,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                           if (wide) ...[
                             SizedBox(
                               width: 156,
-                              child: ColoredBox(
+                              child: Material(
                                 color: chrome.surface,
                                 child: ListView(
                                   padding: const EdgeInsets.all(12),

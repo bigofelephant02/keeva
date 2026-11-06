@@ -311,7 +311,7 @@ class _SamplePagesState extends State<SamplePages> {
           if (constraints.maxWidth >= KLayout.expanded) ...[
             SizedBox(
               width: KLayout.sidebar,
-              child: ColoredBox(
+              child: Material(
                 color: d.navigation,
                 child: ListView(
                   padding: const EdgeInsets.all(KSpace.md),
@@ -321,16 +321,20 @@ class _SamplePagesState extends State<SamplePages> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 20),
-                    KListRow(
-                      title: '所有条目',
-                      icon: Icons.grid_view_outlined,
+                    KItem(
+                      title: const Text('所有条目'),
+                      leading: const Icon(Icons.grid_view_outlined),
                       selected: !onlyFavorites,
+                      selectedTileColor: d.navigationSelection,
+                      selectedColor: d.onNavigationSelection,
                       onTap: () => setState(() => onlyFavorites = false),
                     ),
-                    KListRow(
-                      title: '收藏',
-                      icon: Icons.star_outline,
+                    KItem(
+                      title: const Text('收藏'),
+                      leading: const Icon(Icons.star_outline),
                       selected: onlyFavorites,
+                      selectedTileColor: d.navigationSelection,
+                      selectedColor: d.onNavigationSelection,
                       onTap: () => setState(() => onlyFavorites = true),
                     ),
                   ],
@@ -344,101 +348,115 @@ class _SamplePagesState extends State<SamplePages> {
             const VerticalDivider(width: 1),
           ],
           Expanded(
-            child: ListView(
-              padding: EdgeInsets.all(KDesign.of(context).metrics.pageInset),
-              children: [
-                if (constraints.maxWidth < KLayout.medium)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: KButton(
-                      '所有条目',
-                      icon: d.profile == KProfile.ios
-                          ? Icons.chevron_left
-                          : Icons.arrow_back,
-                      kind: KButtonKind.quiet,
-                      onPressed: () => setState(() => showList = true),
-                    ),
-                  ),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 12,
-                  runSpacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        records[selectedEntry].category.marker(d),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: Text(
-                            saved.first,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        KIconAction(
-                          icon: favorites.contains(selectedEntry)
-                              ? Icons.star
-                              : Icons.star_outline,
-                          label: favorites.contains(selectedEntry)
-                              ? '取消收藏'
-                              : '收藏',
-                          selected: favorites.contains(selectedEntry),
-                          onPressed: () => setState(() {
-                            favorite = !favorites.contains(selectedEntry);
-                            if (favorite) {
-                              favorites.add(selectedEntry);
-                            } else {
-                              favorites.remove(selectedEntry);
-                            }
-                          }),
-                        ),
-                        KButton(
-                          '编辑',
-                          kind: KButtonKind.tonal,
-                          icon: Icons.edit_outlined,
-                          onPressed: () => setState(() => page = 2),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: KSpace.sectionGap),
-                detailField(context, '用户名', saved[1]),
-                detailField(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
+                child: detailContent(
                   context,
-                  '密码',
-                  passwordVisible ? saved[2] : '••••••••••••',
-                  sensitive: true,
+                  constraints.maxWidth < KLayout.medium,
                 ),
-                if (saved[3].isNotEmpty) detailField(context, '网址', saved[3]),
-                const SizedBox(height: 8),
-                if (saved[4].isNotEmpty) ...[
-                  Text('备注', style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(height: 8),
-                  SelectableText(saved[4]),
-                ],
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 12),
-                Text(
-                  '最近修改 · 今天 09:41',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+              ),
             ),
           ),
         ],
       );
     },
   );
+
+  Widget detailContent(BuildContext context, bool narrow) {
+    final d = KDesign.of(context);
+    return ListView(
+      padding: EdgeInsets.all(d.metrics.pageInset),
+      children: [
+        if (narrow)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: KButton(
+              '所有条目',
+              icon: d.profile == KProfile.ios
+                  ? Icons.chevron_left
+                  : Icons.arrow_back,
+              kind: KButtonKind.quiet,
+              onPressed: () => setState(() => showList = true),
+            ),
+          ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                records[selectedEntry].category.marker(d),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    saved.first,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                KIconAction(
+                  icon: favorites.contains(selectedEntry)
+                      ? Icons.star
+                      : Icons.star_outline,
+                  label: favorites.contains(selectedEntry)
+                      ? '取消收藏'
+                      : '收藏',
+                  selected: favorites.contains(selectedEntry),
+                  onPressed: () => setState(() {
+                    favorite = !favorites.contains(selectedEntry);
+                    if (favorite) {
+                      favorites.add(selectedEntry);
+                    } else {
+                      favorites.remove(selectedEntry);
+                    }
+                  }),
+                ),
+                KButton(
+                  '编辑',
+                  kind: KButtonKind.tonal,
+                  icon: Icons.edit_outlined,
+                  onPressed: () => setState(() => page = 2),
+                ),
+              ],
+            ),
+          ],
+        ),
+
+        const SizedBox(height: KSpace.sectionGap),
+        detailField(context, '用户名', saved[1]),
+        detailField(
+          context,
+          '密码',
+          passwordVisible ? saved[2] : '••••••••••••',
+          sensitive: true,
+        ),
+        if (saved[3].isNotEmpty) detailField(context, '网址', saved[3]),
+        const SizedBox(height: 8),
+        if (saved[4].isNotEmpty) ...[
+          Text('备注', style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          SelectableText(saved[4]),
+        ],
+        const SizedBox(height: 24),
+        const Divider(),
+        const SizedBox(height: 12),
+        Text(
+          '最近修改 · 今天 09:41',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
 
   Widget detailField(
     BuildContext context,

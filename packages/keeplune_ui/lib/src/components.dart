@@ -100,11 +100,13 @@ class KButton extends StatelessWidget {
     this.icon,
     this.busy = false,
     this.autofocus = false,
+    this.disabledFill,
   });
   final String label;
   final VoidCallback? onPressed;
   final KButtonKind kind;
   final IconData? icon;
+  final Color? disabledFill;
   final bool busy, autofocus;
   @override
   Widget build(BuildContext context) {
@@ -196,7 +198,11 @@ class KButton extends StatelessWidget {
           ),
         ),
         textStyle: WidgetStatePropertyAll(type.control),
-      )),
+      )).copyWith(
+        backgroundColor: disabled && disabledFill != null
+            ? WidgetStatePropertyAll(disabledFill!)
+            : null,
+      ),
       child: Semantics(
         label: busy ? '$label，正在处理' : null,
         child: Stack(
@@ -394,10 +400,12 @@ class KNotice extends StatelessWidget {
     super.key,
     this.kind = KNoticeKind.info,
     this.action,
+    this.iconColor,
   });
   final String message;
   final KNoticeKind kind;
   final Widget? action;
+  final Color? iconColor;
   @override
   Widget build(BuildContext context) {
     final d = KDesign.of(context);
@@ -433,7 +441,7 @@ class KNotice extends StatelessWidget {
                   KNoticeKind.success => Icons.check_circle_outline,
                 },
                 size: 18,
-                color: color,
+                color: iconColor ?? color,
               ),
               const SizedBox(width: 8),
               Expanded(

@@ -119,11 +119,16 @@ class _EntryFieldsDraftState extends State<EntryFieldsDraft>
                       ),
                     ),
                   ),
-                KButton('取消', onPressed: changed ? _cancel : null),
+                KButton(
+                  '取消',
+                  onPressed: changed ? _cancel : null,
+                  disabledFill: design.navigation,
+                ),
                 KButton(
                   '保存',
                   kind: KButtonKind.primary,
                   onPressed: changed ? _save : null,
+                  disabledFill: design.navigation,
                 ),
               ],
             ),
