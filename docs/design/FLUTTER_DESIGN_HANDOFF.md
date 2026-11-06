@@ -1,4 +1,4 @@
-# Keeplune Flutter 设计交接
+# Keelune Flutter 设计交接
 
 日期：2026-11-06。本文是交接摘要；稳定的 UI、交互和文案规则以 [KEEPLUNE_UI_GUIDE.md](KEEPLUNE_UI_GUIDE.md) 为准，产品范围以 V1 规格和用户最新决定为准。实现状态以 `docs/specification/progress.md`、`TASKS.md` 和源码为准。本文不表示视觉验收已通过。
 
@@ -8,7 +8,7 @@
 
 ## 一句话设计方向
 
-**Apple 式工具秩序，加上 MD3 启发的配对色彩、填充分类图形和明确状态。** 这是一套全平台共享的 Keeplune 语言，不整套套用 Cupertino 或 Material 组件外观。页面结构、对齐、密度、窗口和导航借鉴 Apple；色彩角色、触摸命中和状态层次借鉴 MD。大面积表面保持中性，颜色集中在主要动作、当前选择和稳定分类。
+**Apple 式工具秩序，加上 MD3 启发的配对色彩、填充分类图形和明确状态。** 这是一套全平台共享的 Keelune 语言，不整套套用 Cupertino 或 Material 组件外观。页面结构、对齐、密度、窗口和导航借鉴 Apple；色彩角色、触摸命中和状态层次借鉴 MD。大面积表面保持中性，颜色集中在主要动作、当前选择和稳定分类。
 
 ## 不可混淆的视觉职责
 
@@ -49,10 +49,10 @@ Flutter 共享内容页、组件、状态投影和任务流程。实际可用宽
 | `packages/keeplune_ui/lib/src/components.dart`、`product_controls.dart`、`controls/` | 共享语义控件与兼容入口；页面组合控件，不再逐页新造原始 Material 交互样式 |
 | `tools/design_gallery` | 独立 Flutter 工作台，展示尺寸、色彩和组件候选；不代表产品已迁移或真机通过 |
 | `apps/desktop/lib/application/vault_access_page.dart` | 共享欢迎/解锁内容页，已有品牌区与主次动作；宿主文件和会话能力仍按平台注入 |
-| `apps/desktop/lib/main.dart` 与 `application/app_entry.dart` | 当前入口分别接 `KeepluneTheme` 与 `KDesign`；尚需按实际宿主梳理并收敛视觉角色，不能宣称全产品只有一套已落地主题 |
+| `apps/desktop/lib/main.dart` 与 `application/app_entry.dart` | 当前入口分别接历史类名 `KeepluneTheme` 与 `KDesign`；尚需按实际宿主梳理并收敛视觉角色，不能宣称全产品只有一套已落地主题 |
 
 下一步先用 Flutter 工作台和正式欢迎/解锁页核对同一组件、字体、色彩和状态，再逐页迁移导航、列表、详情、表单及浮层。每一页同时检查浅色/深色/增强对比、窄宽窗口、文字缩放、键盘/触摸、长文案及错误/忙碌/取消状态。只在源码、实际运行画面和用户确认分别具备证据时标记相应进度；不因原型截图或构建成功关闭 V1 视觉关卡。
 
 ## 交付约束
 
-只交付名为 Keeplune 的正式 Release 应用；设计工作台和 C++/Skia 实验不作为用户软件。仅文档整理无需构建或覆盖 `~/Applications/Keeplune.app`。后续界面实现按仓库固定 `fvm flutter`、项目 UI skill 和现有本地运行工作流进行，保护用户未保存内容。
+产品名是 **Keelune**。设计工作台和 C++/Skia 实验不作为用户软件。仓库中仍有 `KeepluneTheme`、`keeplune_ui`、`Keeplune.app` 等历史代码标识与构建路径；它们不是新产品名，也不能只靠改文档宣称安装包已改名。迁移这些标识时须分别核对构建、签名、数据容器和升级路径，保护已有安装与用户数据。仅文档整理无需构建或覆盖现有 `~/Applications/Keeplune.app`。后续界面实现按仓库固定 `fvm flutter`、项目 UI skill 和现有本地运行工作流进行，保护用户未保存内容。

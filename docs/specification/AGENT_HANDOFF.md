@@ -387,4 +387,4 @@ Android 语义改由透明 Button/TextView 与共享快照定位，`uiautomator`
 
 ## 2026-11-06 Flutter 设计路线交接
 
-用户决定停止 C++/Skia 应用框架路线，继续以 Flutter 构建应用内容 UI。Apple 式布局/窗口秩序 + MD3 配对色/填充分类图形的已确认方向、跨平台约束、候选值与正式产品迁移差距，集中见 `docs/design/FLUTTER_DESIGN_HANDOFF.md`；稳定规则仍以 `docs/design/KEEPLUNE_UI_GUIDE.md` 为准。`tools/skia_gallery` 与 `tools/lightui` 只作历史实验，之前未完成的 LightUI 任务不再作为实施队列。此次仅整理文档，未改产品代码、未构建、未安装。
+用户确认产品名为 **Keelune**；仓库中残留的 `Keeplune` 类名、包名与应用路径是历史标识，不能当作新产品名或未经核对直接改动安装身份。用户决定停止 C++/Skia 应用框架路线，继续以 Flutter 构建应用内容 UI。Apple 式布局/窗口秩序 + MD3 配对色/填充分类图形的已确认方向、跨平台约束、候选值与正式产品迁移差距，集中见 `docs/design/FLUTTER_DESIGN_HANDOFF.md`；稳定规则仍以 `docs/design/KEEPLUNE_UI_GUIDE.md` 为准。`tools/skia_gallery` 与 `tools/lightui` 只作历史实验，之前未完成的 LightUI 任务不再作为实施队列。此次仅整理文档，未改产品代码、未构建、未安装。
