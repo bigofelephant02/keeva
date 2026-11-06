@@ -1,5 +1,7 @@
 # Keeplune 原生设计工作台
 
+当前产品路线继续使用 Flutter；`tools/skia_gallery` 与 `tools/lightui` 是已停止扩展的历史实验。设计与实施交接见 `docs/design/FLUTTER_DESIGN_HANDOFF.md`。
+
 独立Flutter开发入口，使用原生macOS窗口，内容按窗口真实约束响应；不使用WebView或H5；手机预览限制宽度，桌面预览随窗口适配。正式应用不引用或打包本目录。
 
 仅使用`packages/keeplune_ui`及Flutter，不启动Rust、不读取库/书签/钥匙串/剪贴板，不保存表单输入；复制按钮只展示反馈。请仅输入虚构内容。

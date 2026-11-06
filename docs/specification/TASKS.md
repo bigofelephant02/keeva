@@ -627,3 +627,7 @@ Android 每次解锁重新读取当前已授权文档，成功后替换旧加密
 - [ ] 2026-11-06：Keelune UI 有序动作、取消撤销和三端浅深主题已实现，核心检查与三端构建通过；Android 深色系统栏已核对。正式动作端口、高对比及业务流程仍待完成。
 
 - [ ] 2026-11-06：Keelune UI 图标重生为 512px，Android 资源缓存刷新、Mac 滚动语义位置同步；本地 Mac 与 Android 模拟器已显示新版，待用户视觉确认。原图仍为位图，正式业务动作未接入。
+
+## 2026-11-06 Flutter 设计路线
+
+用户停止 `tools/skia_gallery`/`tools/lightui` 应用框架路线；上方 LightUI 未完成项保留为历史记录，不继续排期。后续 UI 实施从 `docs/design/FLUTTER_DESIGN_HANDOFF.md` 及唯一设计指南接续，先核对 Flutter 工作台与正式欢迎/解锁页，再逐页收敛正式主题和共享组件；每页实际视觉验收仍开放。
