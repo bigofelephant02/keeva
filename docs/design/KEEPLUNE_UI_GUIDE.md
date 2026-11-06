@@ -4,7 +4,7 @@
 
 本文是项目唯一有效的 UI、交互与文案指南，整体替代此前版本。产品范围以 V1 specification 与用户最新决定为准；业务边界和流程简化分别见 [architecture-boundaries.md](../specification/architecture-boundaries.md)、[interaction-simplification.md](../specification/interaction-simplification.md)。本文定义设计目标，不证明产品已经实现或通过验收。实现差异、任务和运行证据只记入 [progress.md](../specification/progress.md)。
 
-2026-11-06 确认继续使用 Flutter 实现应用内容界面；C++/Skia 框架实验停止扩展，仅作历史参考。当前设计决定与实施入口的简明交接见 [FLUTTER_DESIGN_HANDOFF.md](FLUTTER_DESIGN_HANDOFF.md)。
+应用内容界面使用 Flutter。当前设计决定与实施入口的简明交接见 [FLUTTER_DESIGN_HANDOFF.md](FLUTTER_DESIGN_HANDOFF.md)。
 
 ## 1. 设计方向与决策状态
 

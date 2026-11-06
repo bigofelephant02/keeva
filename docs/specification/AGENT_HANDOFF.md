@@ -1,7 +1,3 @@
-## 2026-11-06 Skia 组件架构实验
-
-`tools/skia_gallery` 独立实现 AppKit 宿主、C++ 页面状态/布局、Skia 绘制组件和原生文本输入。它参考 jojoread-native 的分层，当前使用 CPU 栅格表面，缺少绘制控件的键盘/辅助功能语义及列表滚动；不得视为生产 UI 迁移。色彩通道和纵向对齐已修复，本地实验应用已启动。已实现，待用户验证；未运行自动测试，正式产品仍遵守 Flutter/Rust/Swift 边界。
-
 ## 2026-11-06 设计工作台视觉语言收敛
 
 用户同意整体重思 Apple 与 MD 的结合。当前结论：Apple 参考布局、导航与窗口秩序，MD3 参考配对色、填充分类图形和状态；条目身份用名称头像，命令保持轻量。工作台已统一导航可见性与两处条目样板，按钮候选明确与当前组件比较。已实现，待用户验证；正式页面迁移须在评审后逐项实施。
@@ -353,38 +349,6 @@ main.reloadSavedContent是已确认写入后的显示重读流程，只读当前
 
 用户确认全平台采用截图中彩色圆底、填充图形的方向，但不整体切换到 MD3。共享 `KCategoryIcon` 用配对语义色，工作台 Token 页可比较桌面/iOS/Android、深浅主题与增强对比。正式页面迁移须按类别逐项判断，不用彩色分类图标替换命令或条目身份头像。已实现，待用户验证。
 
-## 2026-11-06 LightUI 原型交接
-
-独立框架在 `tools/lightui`，不连接 Keeplune 业务。三端宿主、共享控件、固定依赖获取脚本、核心检查和 Flutter Release 对照见其 README。macOS 本地预览目前可运行；Android APK 与 Linux 二进制在忽略的构建目录。性能采样口径不同，不能按 p95 比值宣称优势或跨端等效。用户尚未验收；不改变 V1 状态。
-
-## 2026-11-06 Keelune UI 欢迎页
-
-`tools/lightui` 现以 Keelune 命名本地 macOS 预览，默认渲染共享欢迎页；旧千行样例留作性能负载。共享 Theme/Role 已覆盖标题、说明和主次动作。打开/新建只输出事件 ID，文件选择、Rust 会话、最近库和错误续接尚未接线。详见 README；不要把此原型当作正式 Keeplune 业务迁移或 V1 验收。
-
-## 2026-11-06 Keelune UI 框架继续项
-
-当前工作在 `tools/lightui`：欢迎页默认展示，千行样例保留作历史性能负载。共享树增加 Center/Image/语义投影，Android 字体与安全区/触摸滚动、macOS 辅助功能子节点已接线。下一步优先验证 macOS 系统语义和 Android/Linux 适配、文字按真实字体换行与缩放、按钮状态和业务动作端口；不能把旧性能结果套到新版。README 记录现状。原型尚未完成用户提出的基础功能完善目标。
-
-## 2026-11-06 Keelune UI 欢迎页继续记录
-
-新增按宽度换行和测量高度、桌面悬停、禁用命中；macOS 原生透明语义控件经 System Events 查到两个中文按钮。Android 中英文字体/图像已截图核对，Linux Xvfb 已见 GL 帧。下一步是 Android/Linux 系统语义、原生输入/文件动作与 Rust 合同、跨端大字实际视觉和当版性能。当前目标仍未完成。
-
-## 2026-11-06 Keelune UI 三端语义交接
-
-Android 语义改由透明 Button/TextView 与共享快照定位，`uiautomator` 有四个中文/品牌节点；Linux GTK 透明控件经 `tests/linux_a11y.py` 的 AT-SPI 查询，两个按钮均为 push button。Android 系统字号 1.5 倍截图已核对。当前性能数据需按各自计时区间解读，不把数值比例当优势。后续继续正式打开/新建动作、准确文字整形和真机验收。
-
-## 2026-11-06 品牌图采样
-
-`tools/lightui/skia/skia_canvas.cpp` 的图片缩放改用线性过滤和线性 mipmap；默认 `SkSamplingOptions()` 在当前 Skia 为最近邻。三端构建及 Android 截图核对完成，正式产品资源未改。
-
-## 2026-11-06 动作与主题交接
-
-`tools/lightui` 共享动作有序入队，取消/换树撤销；Theme 深浅配对由三端系统偏好驱动。Android 状态栏背景及图标已随主题，深色截图在忽略的本地 build。当前打开/新建动作仅到 UI 事件边界，正式文件授权与 Rust 流程仍待接；不要把可点击原型当作已完成业务。
-
-## 2026-11-06 图标边缘与滚动交接
-
-原型图标通过 `tools/lightui/generate-mark.sh` 从品牌主图重生为 512px，Android 启动会刷新缓存文件。macOS Scroll 事件重排原生语义按钮，修复矮窗滚动后命中位置滞后。Mac 本地预览已启动、Android 模拟器已安装新版；两端截图位于忽略的 `tools/lightui/build`。位图在 1× 缩放下仍可能显像素边；若要彻底消除，应重新设计高质量矢量或更干净的主图。
-
 ## 2026-11-06 Flutter 设计路线交接
 
-用户确认产品名为 **Keelune**；仓库中残留的 `Keeplune` 类名、包名与应用路径是历史标识，不能当作新产品名或未经核对直接改动安装身份。用户决定停止 C++/Skia 应用框架路线，继续以 Flutter 构建应用内容 UI。Apple 式布局/窗口秩序 + MD3 配对色/填充分类图形的已确认方向、跨平台约束、候选值与正式产品迁移差距，集中见 `docs/design/FLUTTER_DESIGN_HANDOFF.md`；稳定规则仍以 `docs/design/KEEPLUNE_UI_GUIDE.md` 为准。`tools/skia_gallery` 与 `tools/lightui` 只作历史实验，之前未完成的 LightUI 任务不再作为实施队列。此次仅整理文档，未改产品代码、未构建、未安装。
+用户确认产品名为 **Keelune**；仓库中残留的 `Keeplune` 类名、包名与应用路径是历史标识，不能当作新产品名或未经核对直接改动安装身份。应用内容界面由 Flutter 构建。Apple 式布局/窗口秩序 + MD3 配对色/填充分类图形的已确认方向、跨平台约束、候选值与正式产品迁移差距，集中见 `docs/design/FLUTTER_DESIGN_HANDOFF.md`；稳定规则仍以 `docs/design/KEEPLUNE_UI_GUIDE.md` 为准。
