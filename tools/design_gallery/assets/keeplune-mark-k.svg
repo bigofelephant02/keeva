@@ -1,19 +1,72 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="tile" x1="155" y1="125" x2="880" y2="930" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#324DE3"/>
-      <stop offset="1" stop-color="#1B206E"/>
+    <linearGradient id="tile" x1="512" y1="96" x2="512" y2="928" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#161E60"/>
+      <stop offset=".22" stop-color="#0B103B"/>
+      <stop offset=".67" stop-color="#0C1246"/>
+      <stop offset="1" stop-color="#101A69"/>
     </linearGradient>
-    <linearGradient id="letter" x1="595" y1="245" x2="350" y2="765" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FCFCFF"/>
-      <stop offset=".62" stop-color="#E0E7FF"/>
-      <stop offset="1" stop-color="#A9BDFF"/>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(525 862) scale(432 300)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1F54FF" stop-opacity=".93"/>
+      <stop offset=".46" stop-color="#1637CF" stop-opacity=".66"/>
+      <stop offset="1" stop-color="#1027A6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="reflection" cx="0" cy="0" r="1" gradientTransform="translate(360 92) scale(510 224)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#586DDA" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#304694" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="148" y1="123" x2="830" y2="899" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8295F5" stop-opacity=".86"/>
+      <stop offset=".32" stop-color="#5267C3" stop-opacity=".43"/>
+      <stop offset=".64" stop-color="#1C2C78" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#416DFF" stop-opacity=".88"/>
     </linearGradient>
+    <linearGradient id="glint" x1="135" y1="832" x2="890" y2="850" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#284FFF" stop-opacity="0"/>
+      <stop offset=".3" stop-color="#4174FF" stop-opacity=".48"/>
+      <stop offset=".55" stop-color="#81C9FF" stop-opacity=".73"/>
+      <stop offset="1" stop-color="#284FFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="letter" x1="404" y1="235" x2="625" y2="780" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".48" stop-color="#E6EDFF"/>
+      <stop offset="1" stop-color="#ADC3FF"/>
+    </linearGradient>
+    <filter id="bloom" x="0" y="680" width="1024" height="248" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <clipPath id="tile-clip">
+      <rect x="96" y="96" width="832" height="832" rx="190"/>
+    </clipPath>
   </defs>
-  <rect x="96" y="96" width="832" height="832" rx="190" fill="url(#tile)"/>
-  <g fill="none" stroke="url(#letter)" stroke-linecap="round">
-    <path stroke-width="116" d="M432 290C409 413 365 583 326 720"/>
-    <path stroke-width="104" d="M370 595C455 512 557 423 663 373"/>
-    <path stroke-width="108" d="M474 507C518 526 551 577 579 627C605 673 639 706 681 706"/>
+  <g clip-path="url(#tile-clip)">
+    <path fill="url(#tile)" d="M96 96h832v832H96z"/>
+    <path fill="url(#glow)" d="M96 96h832v832H96z"/>
+    <path fill="url(#reflection)" d="M96 96h832v832H96z"/>
+    <path d="M132 858C362 741 578 930 894 813" fill="none" stroke="url(#glint)" stroke-width="22" filter="url(#bloom)"/>
+    <path d="M132 858C362 741 578 930 894 813" fill="none" stroke="url(#glint)" stroke-width="5"/>
   </g>
+  <rect x="101" y="101" width="822" height="822" rx="185" fill="none" stroke="url(#rim)" stroke-width="10"/>
+  <path fill="url(#letter)" d="
+    M297 755
+    C279 759 267 744 271 727
+    L374 293
+    C380 269 394 254 418 249
+    L460 240
+    C478 236 491 249 486 267
+    L435 479
+    C491 434 551 391 617 351
+    C632 342 646 338 663 338
+    H700
+    C717 338 723 357 708 369
+    C646 418 591 464 533 509
+    C562 535 590 572 620 619
+    C655 673 682 703 715 716
+    C730 722 726 741 710 744
+    C688 748 660 744 638 734
+    C606 719 578 691 552 649
+    C525 607 497 573 473 555
+    L413 600 L390 701
+    C384 725 367 741 344 746
+    L297 755 Z"/>
 </svg>
