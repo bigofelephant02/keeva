@@ -360,3 +360,7 @@ main.reloadSavedContent是已确认写入后的显示重读流程，只读当前
 ## 2026-11-06 Keelune UI 欢迎页
 
 `tools/lightui` 现以 Keelune 命名本地 macOS 预览，默认渲染共享欢迎页；旧千行样例留作性能负载。共享 Theme/Role 已覆盖标题、说明和主次动作。打开/新建只输出事件 ID，文件选择、Rust 会话、最近库和错误续接尚未接线。详见 README；不要把此原型当作正式 Keeplune 业务迁移或 V1 验收。
+
+## 2026-11-06 Keelune UI 框架继续项
+
+当前工作在 `tools/lightui`：欢迎页默认展示，千行样例保留作历史性能负载。共享树增加 Center/Image/语义投影，Android 字体与安全区/触摸滚动、macOS 辅助功能子节点已接线。下一步优先验证 macOS 系统语义和 Android/Linux 适配、文字按真实字体换行与缩放、按钮状态和业务动作端口；不能把旧性能结果套到新版。README 记录现状。原型尚未完成用户提出的基础功能完善目标。

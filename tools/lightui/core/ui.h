@@ -8,7 +8,7 @@ namespace lightui {
 struct Rect { float x=0,y=0,w=0,h=0; bool contains(float px,float py) const { return px>=x&&py>=y&&px<x+w&&py<y+h; } };
 struct Insets { float left=0,top=0,right=0,bottom=0; };
 struct Viewport { float width=0,height=0,scale=1,textScale=1; Insets safe; };
-enum class Kind { Column, Row, Text, Button, Scroll, Input, Toggle, Slider, Spacer };
+enum class Kind { Column, Row, Text, Button, Scroll, Input, Toggle, Slider, Spacer, Center, Image };
 enum class Role { Standard, BrandTitle, SupportingText, PrimaryAction, SecondaryAction };
 struct Theme { uint32_t background=0xfff8f9fc, ink=0xff233044, muted=0xff627084, primary=0xff315f95, primaryPressed=0xff274f80, secondary=0xffe7edf5, secondaryPressed=0xffd9e3ef; };
 enum class EventType { PointerDown, PointerUp, PointerCancel, Scroll, Key, TextChange, PointerMove };
@@ -21,9 +21,12 @@ struct Node {
   bool focusable=false;
   std::vector<Node> children;
   Role role=Role::Standard;
+  float maxWidth=0;
+  bool enabled=true;
 };
-struct Box { uint64_t id; Kind kind; Rect rect,clip; std::string text; bool focusable; Role role; };
-struct Snapshot { Viewport viewport; std::vector<Box> boxes; uint64_t revision=0; const Box* find(uint64_t id) const; const Box* hit(float x,float y) const; };
+struct Box { uint64_t id; Kind kind; Rect rect,clip; std::string text; bool focusable; Role role; bool enabled; };
+struct Semantics { uint64_t id; std::string label; Rect rect; bool button=false,enabled=true; };
+struct Snapshot { Viewport viewport; std::vector<Box> boxes; uint64_t revision=0; const Box* find(uint64_t id) const; const Box* hit(float x,float y) const; std::vector<Semantics> semantics() const; };
 class Canvas {
 public:
   virtual ~Canvas()=default;
@@ -32,6 +35,8 @@ public:
   virtual void popClip()=0;
   virtual void rect(Rect r,uint32_t color)=0;
   virtual void roundRect(Rect r,float radius,uint32_t color)=0;
+  virtual float measureText(const std::string& value,float size)=0;
+  virtual void image(const std::string& name,Rect r)=0;
   virtual void text(const std::string& value,float x,float baseline,float size,uint32_t color)=0;
 };
 class App {
@@ -43,6 +48,7 @@ public:
   uint64_t focused() const { return focused_; }
   uint64_t pressed() const { return pressed_; }
   uint64_t activated() const { return activated_; }
+  uint64_t takeActivated() { auto id=activated_; activated_=0; return id; }
   bool toggled(uint64_t id) const;
   float sliderValue(uint64_t id) const;
   bool dirty() const { return dirty_; }
@@ -51,6 +57,7 @@ private:
   Node root_;
   Snapshot snapshot_;
   uint64_t focused_=0,pressed_=0,activated_=0;
+  float pressX_=0,pressY_=0;
   bool dirty_=true;
   float scroll_=0;
   std::vector<uint64_t> toggles_;

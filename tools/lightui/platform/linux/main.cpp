@@ -44,14 +44,14 @@ static gboolean render(GtkGLArea* area,GdkGLContext*,gpointer data){
   auto target=GrBackendRenderTargets::MakeGL(w,h,0,0,info);
   auto surface=SkSurfaces::WrapBackendRenderTarget(s->context.get(),target,kBottomLeft_GrSurfaceOrigin,kRGBA_8888_SkColorType,nullptr,nullptr);
   if(!surface){std::fprintf(stderr,"LightUI Linux Skia surface unavailable\n");return FALSE;}
-  if(!s->face){auto fonts=SkFontMgr_New_FontConfig(nullptr,SkFontScanner_Make_FreeType());s->face=fonts->matchFamilyStyle(nullptr,SkFontStyle::Normal());}
+  if(!s->face){auto fonts=SkFontMgr_New_FontConfig(nullptr,SkFontScanner_Make_FreeType());s->face=fonts->makeFromFile("assets/fonts/HarmonyOS_SansSC_Regular.ttf");if(!s->face)s->face=fonts->matchFamilyStyle(nullptr,SkFontStyle::Normal());}
   surface->getCanvas()->scale(scale,scale);lightui::SkiaCanvas canvas(*surface->getCanvas(),s->face);s->app.paint(canvas);
   static bool first=true;if(first){std::fprintf(stderr,"LightUI Linux GL frame rendered: %dx%d\n",w,h);first=false;}
   s->context->flushAndSubmit();s->app.markClean();return TRUE;
 }
 static void click(GtkGestureClick*,int,double x,double y,gpointer data){auto* s=static_cast<State*>(data);s->app.dispatch({lightui::EventType::PointerDown,float(x),float(y)});s->app.dispatch({lightui::EventType::PointerUp,float(x),float(y)});redraw(s);}
 static gboolean scroll(GtkEventControllerScroll*,double,double dy,gpointer data){auto* s=static_cast<State*>(data);s->app.dispatch({lightui::EventType::Scroll,0,0,float(dy*40)});redraw(s);return TRUE;}
-static gboolean key(GtkEventControllerKey*,guint keyval,guint,GdkModifierType,gpointer data){auto* s=static_cast<State*>(data);int key=keyval==GDK_KEY_Tab?9:keyval==GDK_KEY_Return?13:0;if(!key)return FALSE;s->app.dispatch({lightui::EventType::Key,0,0,0,key});redraw(s);return TRUE;}
+static gboolean key(GtkEventControllerKey*,guint keyval,guint,GdkModifierType,gpointer data){auto* s=static_cast<State*>(data);int key=keyval==GDK_KEY_Tab?9:keyval==GDK_KEY_ISO_Left_Tab?1009:keyval==GDK_KEY_Return?13:keyval==GDK_KEY_space?32:0;if(!key)return FALSE;s->app.dispatch({lightui::EventType::Key,0,0,0,key});redraw(s);return TRUE;}
 static void activate(GtkApplication* app,gpointer){
   auto* s=new State;s->app.setRoot(lightui::welcomeTree());
   GtkWidget* win=gtk_application_window_new(app);gtk_window_set_title(GTK_WINDOW(win),"Keelune");gtk_window_set_default_size(GTK_WINDOW(win),720,680);

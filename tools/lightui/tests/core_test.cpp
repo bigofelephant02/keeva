@@ -12,7 +12,8 @@ int main(){
   float y=button->rect.y+2,x=button->rect.x+2;
   assert(app.dispatch({EventType::PointerDown,x,y}));
   assert(app.dispatch({EventType::PointerUp,x,y}));
-  assert(app.activated()==3&&app.focused()==3);
+  assert(app.activated()==3&&app.focused()==0);assert(app.takeActivated()==3&&app.takeActivated()==0);
+  app.dispatch({EventType::PointerDown,x,y});app.dispatch({EventType::PointerMove,x+20,y});app.dispatch({EventType::PointerUp,x+20,y});assert(app.takeActivated()==0);
   auto* toggle=a.find(6);x=toggle->rect.x+2;y=toggle->rect.y+2;
   app.dispatch({EventType::PointerDown,x,y});app.dispatch({EventType::PointerUp,x,y});assert(app.toggled(6));
   auto* slider=a.find(7);app.dispatch({EventType::PointerDown,slider->rect.x+slider->rect.w*.5f,slider->rect.y+2});assert(app.sliderValue(7)==0);
@@ -25,7 +26,11 @@ int main(){
   assert(wide.find(10)&&wide.find(11)&&wide.find(20)&&wide.find(21));
   assert(wide.find(20)->rect.w==352 && wide.find(20)->rect.x>200);
   assert(wide.find(20)->rect.y+wide.find(20)->rect.h<=wide.find(21)->rect.y);
+  auto semantic=wide.semantics();assert(semantic.size()==4&&semantic[2].button&&semantic[2].label=="打开密码库");
   auto open=*wide.find(20);welcome.dispatch({EventType::PointerDown,open.rect.x+8,open.rect.y+8});welcome.dispatch({EventType::PointerUp,open.rect.x+8,open.rect.y+8});assert(welcome.activated()==20);
   const auto& narrow=welcome.layout({320,600,1,1.4,{}});assert(narrow.find(20)->rect.w==272);
+  const auto& shortPage=welcome.layout({320,220,1,1,{}});auto initialY=shortPage.find(20)->rect.y;welcome.dispatch({EventType::Scroll,0,0,100});assert(welcome.layout({320,220,1,1,{}}).find(20)->rect.y<initialY);
+  welcome.dispatch({EventType::Key,0,0,0,9});assert(welcome.focused()==20);welcome.dispatch({EventType::Key,0,0,0,13});assert(welcome.takeActivated()==20);
+  welcome.dispatch({EventType::Key,0,0,0,1009});assert(welcome.focused()==21);
   std::puts("core layout/event checks passed");
 }

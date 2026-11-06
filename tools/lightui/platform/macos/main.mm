@@ -17,7 +17,16 @@
 #include "include/gpu/ganesh/mtl/GrMtlBackendSurface.h"
 #include "include/gpu/ganesh/mtl/GrMtlDirectContext.h"
 
+@class LightView;
+@interface LightA11yElement : NSAccessibilityElement
+@property(nonatomic,weak) LightView *owner;
+@property(nonatomic) uint64_t nodeId;
+@end
 @interface LightView : NSView <NSTextFieldDelegate>
+- (void)activateSemantic:(uint64_t)nodeId;
+@end
+@implementation LightA11yElement
+- (BOOL)accessibilityPerformPress { [self.owner activateSemantic:self.nodeId]; return YES; }
 @end
 @implementation LightView {
   lightui::App _app;
@@ -31,6 +40,21 @@
 }
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
+- (NSArray*)accessibilityChildren {
+  NSMutableArray *children=[NSMutableArray array];
+  if(!self.window)return children;
+  for(const auto& item:_app.layout({float(self.bounds.size.width),float(self.bounds.size.height),float(self.window.backingScaleFactor?:1),1,{}}).semantics()){
+    LightA11yElement *element=[LightA11yElement new];element.owner=self;element.nodeId=item.id;
+    element.accessibilityRole=item.button?NSAccessibilityButtonRole:NSAccessibilityStaticTextRole;
+    element.accessibilityLabel=[NSString stringWithUTF8String:item.label.c_str()];
+    element.accessibilityEnabled=item.enabled;
+    NSRect local=NSMakeRect(item.rect.x,item.rect.y,item.rect.w,item.rect.h);
+    element.accessibilityFrame=[self.window convertRectToScreen:[self convertRect:local toView:nil]];
+    element.accessibilityParent=self;[children addObject:element];
+  }
+  return children;
+}
+- (void)activateSemantic:(uint64_t)nodeId { if(auto* box=_app.layout({float(self.bounds.size.width),float(self.bounds.size.height),float(self.window.backingScaleFactor?:1),1,{}}).find(nodeId)){float x=box->rect.x+box->rect.w/2,y=box->rect.y+box->rect.h/2;_app.dispatch({lightui::EventType::PointerDown,x,y});_app.dispatch({lightui::EventType::PointerUp,x,y});[self requestFrame];} }
 - (instancetype)initWithFrame:(NSRect)frame {
   if((self=[super initWithFrame:frame])) {
     _app.setRoot(getenv("LIGHTUI_BENCH")?lightui::sampleTree():lightui::welcomeTree());
@@ -66,7 +90,7 @@
   auto target=GrBackendRenderTargets::MakeMtl(int(drawable.texture.width),int(drawable.texture.height),info);
   auto surface=SkSurfaces::WrapBackendRenderTarget(_context.get(),target,kTopLeft_GrSurfaceOrigin,kBGRA_8888_SkColorType,nullptr,nullptr);
   if(!surface)return;
-  surface->getCanvas()->scale(scale,scale);lightui::SkiaCanvas canvas(*surface->getCanvas(),_face);_app.paint(canvas);
+  surface->getCanvas()->scale(scale,scale);lightui::SkiaCanvas canvas(*surface->getCanvas(),_face,[[NSBundle mainBundle].resourcePath UTF8String]);_app.paint(canvas);
   _context->flushAndSubmit();id<MTLCommandBuffer> buffer=[_queue commandBuffer];[buffer presentDrawable:drawable];[buffer commit];_app.markClean();
   if(getenv("LIGHTUI_BENCH"))_benchMs.push_back((CACurrentMediaTime()-started)*1000);
 }
@@ -81,7 +105,7 @@
 - (void)mouseUp:(NSEvent*)e { NSPoint p=[self convertPoint:e.locationInWindow fromView:nil];[self send:{lightui::EventType::PointerUp,float(p.x),float(p.y)}]; }
 - (void)mouseDragged:(NSEvent*)e { NSPoint p=[self convertPoint:e.locationInWindow fromView:nil];[self send:{lightui::EventType::PointerMove,float(p.x),float(p.y)}]; }
 - (void)scrollWheel:(NSEvent*)e { [self send:{lightui::EventType::Scroll,0,0,float(-e.scrollingDeltaY)}]; }
-- (void)keyDown:(NSEvent*)e { int key=e.keyCode==48?9:e.keyCode==36?13:0;if(key)[self send:{lightui::EventType::Key,0,0,0,key}];else[super keyDown:e]; }
+- (void)keyDown:(NSEvent*)e { int key=e.keyCode==48?((e.modifierFlags&NSEventModifierFlagShift)?1009:9):e.keyCode==36?13:e.keyCode==49?32:0;if(key)[self send:{lightui::EventType::Key,0,0,0,key}];else[super keyDown:e]; }
 @end
 @interface LightDelegate:NSObject<NSApplicationDelegate>@property(strong) NSWindow* window;@end
 @implementation LightDelegate

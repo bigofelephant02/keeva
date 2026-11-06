@@ -1,6 +1,7 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
   namespace = "dev.lightui.sample"
+  sourceSets.getByName("main").assets.srcDirs(file("../../../assets"))
   compileSdk = 35
   ndkVersion = "28.2.13676358"
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

@@ -4,6 +4,7 @@
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <memory>
+#include <string>
 #include "../../../../../../core/ui.h"
 #include "../../../../../../skia/skia_canvas.h"
 #include "include/core/SkSurface.h"
@@ -32,6 +33,7 @@ struct State {
   int width=0,height=0;float density=1;
 };
 State state;
+std::string fontPath;
 void dropSurface(){if(state.display!=EGL_NO_DISPLAY){eglMakeCurrent(state.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);if(state.surface!=EGL_NO_SURFACE)eglDestroySurface(state.display,state.surface);}state.surface=EGL_NO_SURFACE;if(state.window)ANativeWindow_release(state.window);state.window=nullptr;}
 void init(){if(state.display!=EGL_NO_DISPLAY)return;state.app.setRoot(lightui::welcomeTree());state.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(state.display==EGL_NO_DISPLAY||!eglInitialize(state.display,nullptr,nullptr))return;
   EGLint attrs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_STENCIL_SIZE,8,EGL_NONE};EGLint count=0;
@@ -50,11 +52,12 @@ extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeFra
   GLint fbo=0,stencil=0;glGetIntegerv(GL_FRAMEBUFFER_BINDING,&fbo);glGetIntegerv(GL_STENCIL_BITS,&stencil);
   GrGLFramebufferInfo info{GLuint(fbo),GL_RGBA8};auto target=GrBackendRenderTargets::MakeGL(state.width,state.height,0,stencil,info);
   auto surface=SkSurfaces::WrapBackendRenderTarget(state.skia.get(),target,kBottomLeft_GrSurfaceOrigin,kRGBA_8888_SkColorType,nullptr,nullptr);if(!surface)return;
-  if(!state.face){auto fonts=SkFontMgr_New_Android(nullptr,SkFontScanner_Make_FreeType());if(fonts){state.face=fonts->matchFamilyStyle("sans-serif",SkFontStyle::Normal());if(!state.face)state.face=fonts->makeFromFile("/system/fonts/Roboto-Regular.ttf");}if(!state.face)__android_log_print(ANDROID_LOG_ERROR,"LightUI","No Android typeface available");}
-  surface->getCanvas()->scale(state.density,state.density);lightui::SkiaCanvas canvas(*surface->getCanvas(),state.face);state.app.paint(canvas);state.skia->flushAndSubmit();eglSwapBuffers(state.display,state.surface);state.app.markClean();
+  if(!state.face){auto fonts=SkFontMgr_New_Android(nullptr,SkFontScanner_Make_FreeType());if(fonts){if(!fontPath.empty())state.face=fonts->makeFromFile(fontPath.c_str());if(!state.face)state.face=fonts->matchFamilyStyle("sans-serif",SkFontStyle::Normal());}if(!state.face)__android_log_print(ANDROID_LOG_ERROR,"LightUI","No Android typeface available");}
+  surface->getCanvas()->scale(state.density,state.density);lightui::SkiaCanvas canvas(*surface->getCanvas(),state.face,fontPath.empty()?"assets":fontPath.substr(0,fontPath.find_last_of('/')));state.app.paint(canvas);state.skia->flushAndSubmit();eglSwapBuffers(state.display,state.surface);state.app.markClean();
 }
 extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeEvent(JNIEnv*,jobject,jint type,jfloat x,jfloat y,jfloat dy,jint key){state.app.dispatch({lightui::EventType(type),x/state.density,y/state.density,dy,key});}
 extern "C" JNIEXPORT jfloatArray JNICALL Java_dev_lightui_sample_MainActivity_nativeInputRect(JNIEnv* env,jobject){auto* b=state.app.layout({state.width/state.density,state.height/state.density,state.density,1,{}}).find(4);jfloat v[4]={0,0,0,0};if(b){v[0]=b->rect.x;v[1]=b->rect.y;v[2]=b->rect.w;v[3]=b->rect.h;}auto a=env->NewFloatArray(4);env->SetFloatArrayRegion(a,0,4,v);return a;}
 extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeRelease(JNIEnv*,jobject){dropSurface();if(state.skia){state.skia->abandonContext();state.skia.reset();}if(state.display!=EGL_NO_DISPLAY){if(state.context!=EGL_NO_CONTEXT)eglDestroyContext(state.display,state.context);eglTerminate(state.display);}state.display=EGL_NO_DISPLAY;state.context=EGL_NO_CONTEXT;}
 
 extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeBenchmarkMode(JNIEnv*,jobject){init();state.app.setRoot(lightui::sampleTree());}
+extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeFontPath(JNIEnv* env,jobject,jstring path){const char* value=env->GetStringUTFChars(path,nullptr);fontPath=value;env->ReleaseStringUTFChars(path,value);state.face.reset();}
