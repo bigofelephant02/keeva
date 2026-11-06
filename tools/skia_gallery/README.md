@@ -1,5 +1,7 @@
 # Keeplune Skia 组件实验
 
+三端扩展方案见 [THREE_PLATFORM_PLAN.md](THREE_PLATFORM_PLAN.md)。该方案覆盖 Linux、macOS 和 Android；当前代码仍只实现 macOS 实验应用。
+
 独立的 macOS 本地工作台。只使用合成文案，不连接 Rust、FRB、密码库或正式应用，也不安装到 `Applications`。这是一项架构实验，不是 Keeplune 的交付应用。
 
 ## 运行
