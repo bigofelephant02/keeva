@@ -372,3 +372,7 @@ main.reloadSavedContent是已确认写入后的显示重读流程，只读当前
 ## 2026-11-06 Keelune UI 三端语义交接
 
 Android 语义改由透明 Button/TextView 与共享快照定位，`uiautomator` 有四个中文/品牌节点；Linux GTK 透明控件经 `tests/linux_a11y.py` 的 AT-SPI 查询，两个按钮均为 push button。Android 系统字号 1.5 倍截图已核对。当前性能数据需按各自计时区间解读，不把数值比例当优势。后续继续正式打开/新建动作、准确文字整形和真机验收。
+
+## 2026-11-06 品牌图采样
+
+`tools/lightui/skia/skia_canvas.cpp` 的图片缩放改用线性过滤和线性 mipmap；默认 `SkSamplingOptions()` 在当前 Skia 为最近邻。三端构建及 Android 截图核对完成，正式产品资源未改。

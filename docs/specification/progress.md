@@ -3288,3 +3288,7 @@ Core真实source认证复用原快照/KDF预算/epoch/session发布；只接受d
 ## 2026-11-06 Keelune UI 跨端语义与大字
 
 Android 以共享语义快照定位透明原生控件，`uiautomator` 实际读到标题、说明和两个中文按钮；Linux GTK 透明控件经 AT-SPI 读到两个 push button。Android 读取系统 fontScale，模拟器 1.5 倍截图已核对后恢复默认设置。macOS/Linux/Android 旧千行负载已按当版串行复测，指标口径不同，原始结果见 `tools/lightui/README.md`；不宣称跨端等速或真机性能。已实现，待用户验证；真实文件动作和 Rust 合同未连接，不计入 V1 验收。
+
+## 2026-11-06 欢迎页品牌图缩放修复
+
+原始 256px 品牌图与原产品素材 SHA-256 一致；原型 Skia `drawImageRect` 使用默认最近邻采样，缩小到 64dp 出现像素台阶。现改线性过滤和线性 mipmap；macOS、Android、Linux 重编译通过，Android 模拟器新截图已核对边缘。已实现，待用户验证。
