@@ -353,6 +353,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     return cachedGroupIndex;
   }
 
+  List<String> entryLocationSegments(String? id) {
+    final names = <String>[];
+    final seen = <String>{};
+    final index = groupIndex;
+    while (id != null && seen.add(id)) {
+      final group = index[id];
+      final name = (group?['name'] as String?)?.trim();
+      if (group == null || name == null || name.isEmpty) return const [];
+      names.add(name);
+      id = group['parent'] as String?;
+    }
+    return id == null ? names.reversed.toList(growable: false) : const [];
+  }
+
   final Set<String> collapsedGroups = {};
   bool entryRestoring = true;
   List<Map<String, dynamic>> recentVaults = [];
@@ -8592,6 +8606,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           onTemplateSelected: selectWorkspaceTemplate,
           generatePassword: generatePassword,
           groupName: workspaceGroupLabel,
+          locationSegments: entryLocationSegments(workspaceGroup),
           onChooseGroup: () => unawaited(chooseWorkspaceGroup()),
           canUndo: commands.isEnabled(AppCommand.undoDraft),
           canRedo: commands.isEnabled(AppCommand.redoDraft),
@@ -8687,6 +8702,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               leading: entryIcon(),
               title: selectedTitle?.isNotEmpty == true ? selectedTitle! : '条目',
               subtitle: selectedEntryGroupLabel,
+              locationSegments: entryLocationSegments(selectedEntryGroup),
+              primaryAction:
+                  defaultTargetPlatform == TargetPlatform.macOS &&
+                      !selectedRecycled
+                  ? KTooltip(
+                      message: token?['editable'] == true
+                          ? '编辑条目'
+                          : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
+                      child: KButton(
+                        '编辑',
+                        kind: KButtonKind.accentTonal,
+                        key: const Key('edit-entry-workspace'),
+                        onPressed: commandHandler(AppCommand.editEntry),
+                        icon: Icons.edit_outlined,
+                      ),
+                    )
+                  : null,
               actions: Wrap(
                 spacing: KSpace.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -8705,19 +8737,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     ),
                   ),
                   if (defaultTargetPlatform == TargetPlatform.macOS) ...[
-                    if (!selectedRecycled)
-                      KTooltip(
-                        message: token?['editable'] == true
-                            ? '编辑条目'
-                            : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-                        child: KButton(
-                          '编辑',
-                          kind: KButtonKind.quiet,
-                          key: const Key('edit-entry-workspace'),
-                          onPressed: commandHandler(AppCommand.editEntry),
-                          icon: Icons.edit_outlined,
-                        ),
-                      ),
                     KMenu<String>(
                       key: const Key('entry-more-actions'),
                       tooltip: '更多条目操作',

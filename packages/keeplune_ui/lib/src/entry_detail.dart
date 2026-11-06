@@ -49,15 +49,19 @@ class KDetailHeader extends StatelessWidget {
     this.leading,
     required this.title,
     required this.actions,
+    this.primaryAction,
     this.subtitle,
+    this.locationSegments = const [],
     this.selectableTitle = true,
     this.titleEditor,
   });
 
   final Widget? leading, titleEditor;
   final Widget actions;
+  final Widget? primaryAction;
   final String title;
   final String? subtitle;
+  final List<String> locationSegments;
   final bool selectableTitle;
 
   static InputDecoration titleDecoration(BuildContext context, {String? hint}) {
@@ -88,6 +92,9 @@ class KDetailHeader extends StatelessWidget {
     final style = design.typography.workspaceEntryHeading.copyWith(
       color: design.text,
     );
+    final location = locationSegments.isNotEmpty
+        ? locationSegments
+        : [if (subtitle case final text?) text];
     final identity = Row(
       children: [
         if (leading != null) ...[leading!, const SizedBox(width: KSpace.md)],
@@ -102,14 +109,45 @@ class KDetailHeader extends StatelessWidget {
                 SelectableText(title, style: style)
               else
                 Text(title, style: style),
-              if (subtitle case final text?) ...[
-                const SizedBox(height: KSpace.xs),
-                Text(
-                  text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: design.typography.workspaceFieldLabel.copyWith(
-                    color: design.secondary,
+              if (location.isNotEmpty) ...[
+                const SizedBox(height: KSpace.labelField),
+                Semantics(
+                  label: '所在分组',
+                  child: Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          Icons.folder_outlined,
+                          size: 14,
+                          color: design.secondary,
+                        ),
+                      ),
+                      const SizedBox(width: KSpace.iconLabel),
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              for (var i = 0; i < location.length; i++) ...[
+                                if (i > 0) const TextSpan(text: '  ›  '),
+                                TextSpan(
+                                  text: location[i],
+                                  style: i == location.length - 1
+                                      ? const TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                        )
+                                      : null,
+                                ),
+                              ],
+                            ],
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: design.typography.workspaceFieldLabel.copyWith(
+                            color: design.secondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -118,13 +156,36 @@ class KDetailHeader extends StatelessWidget {
         ),
       ],
     );
+    final primary = primaryAction;
+    final headerActions = primary == null
+        ? actions
+        : Wrap(
+            alignment: WrapAlignment.end,
+            spacing: KSpace.md,
+            runSpacing: KSpace.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              primary,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: design.highContrast
+                        ? design.border
+                        : design.separator,
+                  ),
+                  borderRadius: BorderRadius.circular(KRadius.control),
+                ),
+                child: actions,
+              ),
+            ],
+          );
     return LayoutBuilder(
       builder: (context, bounds) => bounds.maxWidth >= 360
           ? Row(
               children: [
                 Expanded(child: identity),
                 const SizedBox(width: KSpace.md),
-                actions,
+                headerActions,
               ],
             )
           : Column(
@@ -133,7 +194,7 @@ class KDetailHeader extends StatelessWidget {
                 const SizedBox(height: KSpace.sm),
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: actions,
+                  child: headerActions,
                 ),
               ],
             ),

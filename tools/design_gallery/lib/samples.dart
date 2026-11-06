@@ -420,7 +420,7 @@ class _SamplePagesState extends State<SamplePages> {
           ),
         KDetailHeader(
           title: saved.first,
-          subtitle: '个人密码库',
+          locationSegments: const ['个人密码库', '团队账号'],
           leading: records[selectedEntry].category.marker(d, size: 40),
           titleEditor: editing
               ? Semantics(
@@ -436,6 +436,17 @@ class _SamplePagesState extends State<SamplePages> {
                   ),
                 )
               : null,
+          primaryAction: editing
+              ? null
+              : KButton(
+                  '编辑',
+                  kind: KButtonKind.accentTonal,
+                  icon: Icons.edit_outlined,
+                  onPressed: () => setState(() {
+                    page = 2;
+                    passwordVisible = false;
+                  }),
+                ),
           actions: editing
               ? const SizedBox.shrink()
               : Wrap(
@@ -457,14 +468,16 @@ class _SamplePagesState extends State<SamplePages> {
                         }
                       }),
                     ),
-                    KButton(
-                      '编辑',
-                      kind: KButtonKind.quiet,
-                      icon: Icons.edit_outlined,
-                      onPressed: () => setState(() {
-                        page = 2;
-                        passwordVisible = false;
-                      }),
+                    KMenu<String>(
+                      tooltip: '更多条目操作',
+                      icon: const Icon(
+                        Icons.more_horiz,
+                        semanticLabel: '更多条目操作',
+                      ),
+                      onSelected: copy,
+                      itemBuilder: (_) => const [
+                        KMenuItem(value: '用户名', child: Text('复制用户名')),
+                      ],
                     ),
                   ],
                 ),

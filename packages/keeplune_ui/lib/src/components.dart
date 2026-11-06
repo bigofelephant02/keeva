@@ -5,7 +5,7 @@ import 'tokens.dart';
 import 'editor.dart';
 import 'product_controls.dart' show KItem, kActionStyle;
 
-enum KButtonKind { primary, secondary, tonal, quiet, danger }
+enum KButtonKind { primary, accentTonal, secondary, tonal, quiet, danger }
 
 /// A filled category marker. Keep commands and entry identity separate.
 enum KIconTone { primary, secondary, tertiary }
@@ -197,12 +197,16 @@ class KButton extends StatelessWidget {
     final type = d.typography;
     final metrics = d.metrics;
     final filled = kind == KButtonKind.primary;
+    final accentTonal = kind == KButtonKind.accentTonal;
+    final secondary = kind == KButtonKind.tonal || kind == KButtonKind.secondary;
     final disabled = onPressed == null && !busy;
     final foreground = disabled
         ? d.disabled
         : filled
         ? d.onAccent
-        : (kind == KButtonKind.tonal || kind == KButtonKind.secondary)
+        : accentTonal
+        ? d.onPrimaryContainer
+        : secondary
         ? d.onSecondaryContainer
         : kind == KButtonKind.danger
         ? d.danger
@@ -239,7 +243,7 @@ class KButton extends StatelessWidget {
       onPressed: busy ? null : onPressed,
       clipBehavior: Clip.antiAlias,
       autofocus: autofocus,
-      style: kActionStyle(context, kind == KButtonKind.primary ? 'KPrimaryAction' : (kind == KButtonKind.tonal || kind == KButtonKind.secondary) ? 'KSecondaryAction' : 'KTextAction', ButtonStyle(
+      style: kActionStyle(context, filled ? 'KPrimaryAction' : (accentTonal || secondary) ? 'KSecondaryAction' : 'KTextAction', ButtonStyle(
         // Own the geometry: Material's adaptive density must not shrink this box.
         visualDensity: VisualDensity.standard,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -256,10 +260,8 @@ class KButton extends StatelessWidget {
         backgroundColor: WidgetStatePropertyAll(
           filled
               ? (disabled ? d.navigation : d.actionFill)
-              : (kind == KButtonKind.tonal || kind == KButtonKind.secondary)
+              : secondary
               ? (disabled ? d.navigation : d.secondaryContainer)
-              : kind == KButtonKind.secondary
-              ? d.surface
               : Colors.transparent,
         ),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -284,6 +286,8 @@ class KButton extends StatelessWidget {
       )).copyWith(
         backgroundColor: disabled && disabledFill != null
             ? WidgetStatePropertyAll(disabledFill!)
+            : accentTonal
+            ? WidgetStatePropertyAll(disabled ? d.navigation : d.primaryContainer)
             : null,
       ),
       child: Semantics(

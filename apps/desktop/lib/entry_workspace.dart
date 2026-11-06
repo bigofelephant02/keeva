@@ -64,6 +64,7 @@ class EntryWorkspace extends StatefulWidget {
     required this.onTemplateSelected,
     required this.generatePassword,
     required this.groupName,
+    this.locationSegments = const [],
     required this.onChooseGroup,
     required this.canUndo,
     required this.canRedo,
@@ -101,6 +102,7 @@ class EntryWorkspace extends StatefulWidget {
   final Future<GeneratedPassword?> Function(Map<String, dynamic>)
   generatePassword;
   final String groupName;
+  final List<String> locationSegments;
   final VoidCallback onChooseGroup;
   final bool canUndo;
   final bool canRedo;
@@ -606,6 +608,9 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           title: widget.creating ? '新建条目' : '编辑条目',
           leading: widget.leading,
           subtitle: widget.creating ? null : widget.groupName,
+          locationSegments: widget.creating
+              ? const []
+              : widget.locationSegments,
           titleEditor: title == null ? null : fieldRow(context, title),
           actions: Row(
             mainAxisSize: MainAxisSize.min,
