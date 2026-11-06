@@ -96,6 +96,35 @@ class _ButtonDraftState extends State<ButtonDraft> {
         child: ListView(
           padding: EdgeInsets.all(design.metrics.pageInset),
           children: [
+            Text('当前共享按钮', style: design.typography.section),
+            const SizedBox(height: 8),
+            Text(
+              '产品页面目前使用的 KButton。',
+              style: design.typography.caption.copyWith(
+                color: design.secondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                KButton('取消', onPressed: () {}),
+                KButton('保存', kind: KButtonKind.primary, onPressed: () {}),
+                KButton('选择文件', kind: KButtonKind.tonal, onPressed: () {}),
+                KButton('永久删除', kind: KButtonKind.danger, onPressed: () {}),
+              ],
+            ),
+            const SizedBox(height: 28),
+            Text('色彩候选', style: design.typography.section),
+            const SizedBox(height: 8),
+            Text(
+              '仅供评审；确认后统一进入共享组件。',
+              style: design.typography.caption.copyWith(
+                color: design.secondary,
+              ),
+            ),
+            const SizedBox(height: 24),
             Text('表单操作', style: design.typography.section),
             const SizedBox(height: 12),
             Wrap(

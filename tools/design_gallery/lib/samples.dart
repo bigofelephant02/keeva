@@ -48,11 +48,6 @@ class _SamplePagesState extends State<SamplePages> {
   int selectedEntry = 0;
   bool onlyFavorites = false;
   String query = '';
-  IconData entryIcon(int index) => switch (index) {
-    1 => Icons.wifi_outlined,
-    2 => Icons.mail_outline,
-    _ => Icons.language_outlined,
-  };
   void selectEntry(int index) => setState(() {
     selectedEntry = index;
     saved = records[index];
@@ -285,7 +280,7 @@ class _SamplePagesState extends State<SamplePages> {
                   children: [
                     for (final entry in visible)
                       KListRow(
-                        icon: entryIcon(entry.key),
+                        leading: KNameAvatar(name: entry.value[0]),
                         title: entry.value[0],
                         subtitle: entry.value[1],
                         selected: selectedEntry == entry.key,
@@ -365,21 +360,7 @@ class _SamplePagesState extends State<SamplePages> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: ShapeDecoration(
-                            color: d.secondaryContainer,
-                            shape: RoundedSuperellipseBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: Icon(
-                            entryIcon(selectedEntry),
-                            color: d.onSecondaryContainer,
-                            size: 24,
-                          ),
-                        ),
+                        KNameAvatar(name: saved.first, size: 48),
                         const SizedBox(width: 12),
                         Flexible(
                           child: Text(

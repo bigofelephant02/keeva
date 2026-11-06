@@ -9,13 +9,13 @@ class ListDraft extends StatefulWidget {
 
 class _ListDraftState extends State<ListDraft> {
   static const entries = [
-    (id: 1, title: 'Apple', account: 'personal@example.invalid', group: '个人', icon: Icons.devices_outlined),
-    (id: 2, title: 'GitHub', account: 'design-team', group: '工作', icon: Icons.code_outlined),
-    (id: 3, title: '工作邮箱', account: 'hello@example.invalid', group: '工作', icon: Icons.mail_outline),
-    (id: 4, title: '家庭网络', account: 'Home Wi-Fi', group: '个人', icon: Icons.wifi_outlined),
-    (id: 5, title: '设计团队共享空间与项目资料', account: 'workspace@example.invalid', group: '工作', icon: Icons.folder_outlined),
-    (id: 6, title: '旅行笔记', account: '行程与预订信息', group: '个人', icon: Icons.description_outlined),
-    (id: 7, title: '云服务', account: 'developer@example.invalid', group: '工作', icon: Icons.cloud_outlined),
+    (id: 1, title: 'Apple', account: 'personal@example.invalid', group: '个人'),
+    (id: 2, title: 'GitHub', account: 'design-team', group: '工作'),
+    (id: 3, title: '工作邮箱', account: 'hello@example.invalid', group: '工作'),
+    (id: 4, title: '家庭网络', account: 'Home Wi-Fi', group: '个人'),
+    (id: 5, title: '设计团队共享空间与项目资料', account: 'workspace@example.invalid', group: '工作'),
+    (id: 6, title: '旅行笔记', account: '行程与预订信息', group: '个人'),
+    (id: 7, title: '云服务', account: 'developer@example.invalid', group: '工作'),
   ];
   final search = TextEditingController();
   final favorites = <int>{1, 2};
@@ -35,7 +35,7 @@ class _ListDraftState extends State<ListDraft> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(entry.icon, size: 32, color: d.secondary),
+        KNameAvatar(name: entry.title, size: 48),
         const SizedBox(height: 18),
         Text(entry.title, style: d.typography.section),
         const SizedBox(height: 6),
@@ -121,10 +121,7 @@ class _ListDraftState extends State<ListDraft> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 minTileHeight: d.profile == KProfile.desktop ? 64 : 76,
                 horizontalTitleGap: 12,
-                leading: Container(width: 34, height: 34,
-                  decoration: BoxDecoration(color: chosen ? d.surface.withValues(alpha: .5) : d.navigation,
-                    borderRadius: BorderRadius.circular(8)),
-                  child: Icon(entry.icon, size: 19, color: chosen ? d.onSelection : d.secondary)),
+                leading: KNameAvatar(name: entry.title),
                 title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(entry.account, maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [

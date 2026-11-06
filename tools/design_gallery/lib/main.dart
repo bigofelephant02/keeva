@@ -30,7 +30,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     '设计规范',
     '设计 Token',
     '组件',
-    '按钮',
+    '按钮比较',
     '列表',
     '交互状态',
     '界面示例',
@@ -263,6 +263,48 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
             ),
             const Divider(height: 1),
           ],
+          if (!specification) ...[
+            const SizedBox(height: 24),
+            Text('图标各司其职', style: d.typography.section),
+            const SizedBox(height: 8),
+            Text(
+              '分类用填充图形和配对色；条目用名称头像；命令保持轻量。',
+              style: d.typography.body.copyWith(color: d.secondary),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 24,
+              runSpacing: 16,
+              children: [
+                Column(
+                  children: [
+                    const KCategoryIcon(icon: Icons.folder_rounded),
+                    const SizedBox(height: 8),
+                    Text('分类入口', style: d.typography.caption),
+                  ],
+                ),
+                Column(
+                  children: [
+                    const KNameAvatar(name: 'Northwind'),
+                    const SizedBox(height: 8),
+                    Text('条目身份', style: d.typography.caption),
+                  ],
+                ),
+                Column(
+                  children: [
+                    SizedBox.square(
+                      dimension: 40,
+                      child: Icon(Icons.search, color: d.secondary),
+                    ),
+                    const SizedBox(height: 8),
+                    Text('操作命令', style: d.typography.caption),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            const Divider(height: 1),
+          ],
           if (specification) ...[
             const SizedBox(height: 24),
             Text('响应式布局', style: d.typography.section),
@@ -332,8 +374,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
 
   Widget navigation(KDesign chrome, {required bool vertical}) {
     Widget item(int index, {bool nested = false}) {
-      final active =
-          section == index || (!vertical && index == 3 && section >= 3);
+      final active = section == index;
       return vertical
           ? Padding(
               padding: EdgeInsets.only(left: nested ? 16 : 0),
@@ -357,27 +398,13 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < 4; i++) item(i),
-          if (section >= 3)
-            for (var i = 4; i < sections.length; i++) item(i, nested: true),
+          for (var i = 0; i < sections.length; i++) item(i, nested: i >= 4),
         ],
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          children: [for (var i = 0; i < 4; i++) item(i)],
-        ),
-        if (section >= 3)
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: [for (var i = 4; i < sections.length; i++) item(i)],
-          ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [for (var i = 0; i < sections.length; i++) item(i)]),
     );
   }
 

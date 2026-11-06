@@ -50,6 +50,45 @@ class KCategoryIcon extends StatelessWidget {
   }
 }
 
+/// Stable local identity for an entry without a user-provided image.
+class KNameAvatar extends StatelessWidget {
+  const KNameAvatar({super.key, required this.name, this.size = 40});
+
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = KDesign.of(context);
+    final initials = name.trim().characters.take(2).toString().toUpperCase();
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: d.secondaryContainer,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(size * .25),
+            ),
+          ),
+          child: Center(
+            child: initials.isEmpty
+                ? Icon(Icons.inventory_2_rounded, size: size * .48, color: d.onSecondaryContainer)
+                : Text(
+                    initials,
+                    style: d.typography.section.copyWith(
+                      fontSize: size * .36,
+                      height: 1,
+                      color: d.onSecondaryContainer,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class KButton extends StatelessWidget {
   const KButton(
     this.label, {
@@ -423,6 +462,7 @@ class KListRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.icon = Icons.key_outlined,
+    this.leading,
     this.selected = false,
     this.trailing,
     this.onTap,
@@ -430,6 +470,7 @@ class KListRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData icon;
+  final Widget? leading;
   final bool selected;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -456,7 +497,7 @@ class KListRow extends StatelessWidget {
             padding: d.metrics.rowPadding,
             child: Row(
               children: [
-                Icon(
+                leading ?? Icon(
                   icon,
                   size: d.profile.iconSize,
                   color: selected ? d.onSelection : d.secondary,
