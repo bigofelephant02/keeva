@@ -307,7 +307,7 @@ class TokenCatalog extends StatelessWidget {
                   kind: KButtonKind.quiet,
                   onPressed: () => showLicensePage(
                     context: context,
-                    applicationName: 'Keeplune Design',
+                    applicationName: 'Keeplune 设计稿',
                   ),
                 ),
               ],

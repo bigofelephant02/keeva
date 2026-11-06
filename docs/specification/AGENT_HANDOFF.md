@@ -1,4 +1,4 @@
-## 设计工厂交接
+## 设计稿交接
 
 界面设计从 `docs/design/FLUTTER_DESIGN_HANDOFF.md` 接续；稳定原则见 `docs/design/KEEPLUNE_UI_GUIDE.md`。先按用户任务与真实窗口约束重新评审 Token、组件和页面，不从旧预览推定定稿。
 
