@@ -4,11 +4,13 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.content.res.Configuration
 import android.util.Log
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -23,6 +25,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
   private external fun nativeSurface(surface: android.view.Surface?, width: Int, height: Int, density: Float, textScale: Float)
   private external fun nativeFrame()
   private external fun nativeFontPath(path: String)
+  private external fun nativeTheme(dark: Boolean)
   private external fun nativeBenchmarkMode()
   private external fun nativeEvent(type: Int, x: Float, y: Float, dy: Float, key: Int)
   private external fun nativeInputRect(): FloatArray
@@ -64,8 +67,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     if(!fontFile.exists()) assets.open("fonts/HarmonyOS_SansSC_Regular.ttf").use { source -> fontFile.outputStream().use { source.copyTo(it) } }
     val markFile=java.io.File(cacheDir,"keeplune-mark.png")
     if(!markFile.exists()) assets.open("keeplune-mark.png").use { source -> markFile.outputStream().use { source.copyTo(it) } }
-    render.post { nativeFontPath(fontFile.absolutePath) }
+    val dark=(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
+    render.post { nativeFontPath(fontFile.absolutePath);nativeTheme(dark) }
     root=FrameLayout(this)
+    root.setBackgroundColor(if(dark) Color.rgb(21,28,41) else Color.rgb(248,249,252))
+    if(android.os.Build.VERSION.SDK_INT>=30){
+      val flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+      window.decorView.windowInsetsController?.setSystemBarsAppearance(if(dark) 0 else flags,flags)
+    }
     surfaceView=SurfaceView(this).apply { importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     input=EditText(this).apply { hint="Native input";isSingleLine=true;visibility=android.view.View.GONE }
     root.addView(surfaceView,FrameLayout.LayoutParams(-1,-1))

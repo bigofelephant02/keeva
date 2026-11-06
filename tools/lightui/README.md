@@ -18,7 +18,7 @@ macOS and Android use pinned React Native Skia m150 prebuilt libraries; Linux bu
 
 ## Welcome page capabilities
 
-The welcome tree contains a brand image, title, supporting text, and primary/secondary actions. A centered container caps content at 400 dp; narrow windows use their available width, and short windows scroll. Text and buttons wrap and grow at larger text scales. Android reads the system font scale and applies system bar insets at the host. Core input handles tap, press cancellation after drag, scroll, Tab/Shift-Tab, Enter/Space, hover, disabled hit testing, and independent keyboard focus.
+The welcome tree contains a brand image, title, supporting text, and primary/secondary actions. A centered container caps content at 400 dp; narrow windows use their available width, and short windows scroll. Text and buttons wrap and grow at larger text scales. Android reads the system font scale and applies system bar insets at the host. Core input handles tap, press cancellation after drag, scroll, Tab/Shift-Tab, Enter/Space, hover, disabled hit testing, and independent keyboard focus. Completed actions enter an ordered queue; cancellation and root replacement revoke pending actions.
 
 The semantic snapshot contains visible text and button roles, labels, bounds, and enabled state. macOS exposes native transparent controls and System Events reads both Chinese button labels. Android exposes native transparent controls and `uiautomator` reads the title, description, and both buttons. Linux exposes GTK controls and AT-SPI reads both buttons as push buttons. Visual content remains Skia drawn.
 
@@ -40,4 +40,8 @@ These spans are different and do not prove a speed ratio or displayed frame inte
 
 ## Remaining framework work
 
-Accurate shaping and font fallback for arbitrary user text, platform IME composition, generalized accessible component hosting, a typed UI action port, dark/high-contrast themes, and production lifecycle handling are not complete. The current line wrapping is a width estimate suitable for the fixed welcome copy; it is not a full text layout engine. Finish these before using the framework for password-vault content.
+Accurate shaping and font fallback for arbitrary user text, platform IME composition, a typed production action port, high-contrast themes, and production lifecycle handling are not complete. The current line wrapping is a width estimate suitable for the fixed welcome copy; it is not a full text layout engine. Finish these before using the framework for password-vault content.
+
+## Theme behavior
+
+The shared `Theme` supplies paired foreground/background roles for light and dark modes. macOS follows effective appearance, Android follows `uiMode` and colors the system-bar background and icons, and Linux follows GTK dark-theme preference. Android light and dark screenshots were inspected; the muted text and both action pairs have measured contrast ratios above 4.5:1 in the current palette. System dark mode was restored after the emulator check.

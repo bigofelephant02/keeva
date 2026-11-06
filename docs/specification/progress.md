@@ -3292,3 +3292,7 @@ Android 以共享语义快照定位透明原生控件，`uiautomator` 实际读�
 ## 2026-11-06 欢迎页品牌图缩放修复
 
 原始 256px 品牌图与原产品素材 SHA-256 一致；原型 Skia `drawImageRect` 使用默认最近邻采样，缩小到 64dp 出现像素台阶。现改线性过滤和线性 mipmap；macOS、Android、Linux 重编译通过，Android 模拟器新截图已核对边缘。已实现，待用户验证。
+
+## 2026-11-06 Keelune UI 动作队列与深色主题
+
+共享 App 的成功动作改为有序队列；取消、拖动和换根节点不残留动作，禁用按钮不触发，核心检查通过。共享浅/深 Theme 按语义配对；macOS effectiveAppearance、Android uiMode、Linux GTK 暗色偏好接入。Android 深色截图发现系统栏浅底后修复为同主题背景和图标对比，恢复模拟器原设置；当前主要/次要/辅助文字配对对比度均高于 4.5:1。三端构建通过，本地 Mac 预览已重启。原型动作仍未接正式 Rust/文件流程，未完成 V1。

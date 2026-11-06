@@ -3,6 +3,7 @@
 #include <cmath>
 
 namespace lightui {
+Theme Theme::dark(){Theme t;t.background=0xff151c29;t.ink=0xffedf2f8;t.muted=0xffb1bed0;t.primary=0xffa8cef6;t.onPrimary=0xff172b43;t.primaryPressed=0xffc0dcf9;t.primaryHover=0xffb5d6f8;t.secondary=0xff344459;t.onSecondary=0xffedf2f8;t.secondaryPressed=0xff465a73;t.secondaryHover=0xff3d5068;t.disabledFill=0xff2a3443;t.disabledInk=0xff8290a3;t.focus=0xffc4ddf8;return t;}
 static Rect intersect(Rect a,Rect b) { float x=std::max(a.x,b.x),y=std::max(a.y,b.y); return {x,y,std::max(0.f,std::min(a.x+a.w,b.x+b.w)-x),std::max(0.f,std::min(a.y+a.h,b.y+b.h)-y)}; }
 static float fontSize(Role role,float scale){return (role==Role::BrandTitle?28.f:role==Role::SupportingText?15.f:16.f)*scale;}
 static float lineHeight(Role role,float scale){return (role==Role::BrandTitle?34.f:role==Role::SupportingText?22.f:22.f)*scale;}
@@ -18,7 +19,8 @@ static std::vector<std::string> wrapText(const std::string& value,float width,fl
 const Box* Snapshot::find(uint64_t id) const { for(auto& b:boxes) if(b.id==id) return &b; return nullptr; }
 const Box* Snapshot::hit(float x,float y) const { for(auto i=boxes.rbegin();i!=boxes.rend();++i) if(i->rect.contains(x,y)&&i->clip.contains(x,y)&&i->focusable&&i->enabled) return &*i; return nullptr; }
 std::vector<Semantics> Snapshot::semantics() const {std::vector<Semantics> out;for(const auto& b:boxes)if((b.kind==Kind::Button||b.kind==Kind::Text)&&b.clip.w>0&&b.clip.h>0)out.push_back({b.id,b.text,b.rect,b.kind==Kind::Button,b.enabled});return out;}
-void App::setRoot(Node root) { root_=std::move(root); dirty_=true; }
+void App::setRoot(Node root) { root_=std::move(root);focused_=pressed_=hovered_=activated_=0;scroll_=0;actions_.clear();dirty_=true; }
+uint64_t App::takeActivated(){if(actions_.empty())return 0;uint64_t id=actions_.front();actions_.erase(actions_.begin());if(actions_.empty())activated_=0;return id;}
 float App::measure(const Node& n,float width,float scale) const {
   if(n.kind==Kind::Text) return std::max(n.minHeight,lineHeight(n.role,scale)*wrapText(n.text,std::max(1.f,width-16),fontSize(n.role,scale)).size()+n.padding*2);
   if(n.kind==Kind::Image) return n.minHeight;
@@ -69,15 +71,15 @@ const Snapshot& App::layout(Viewport v) {
   arrange(root_,area,area); dirty_=true; return snapshot_;
 }
 void App::paint(Canvas& c) const {
-  const Theme theme; c.clear(theme.background);
+  const Theme& theme=theme_; c.clear(theme.background);
   for(auto& b:snapshot_.boxes) {
     if(b.clip.w<=0||b.clip.h<=0) continue;
     c.pushClip(b.clip);
     if(b.kind==Kind::Image) c.image(b.text,b.rect);
-    if(b.kind==Kind::Button||b.kind==Kind::Input) { bool primary=b.role==Role::PrimaryAction; auto fill=!b.enabled?0xffe9edf2:primary?(b.id==pressed_?theme.primaryPressed:b.id==hovered_?0xff386aa3:theme.primary):(b.id==pressed_?theme.secondaryPressed:b.id==hovered_?0xffdfe8f2:theme.secondary); if(b.id==focused_ && b.enabled) c.roundRect({b.rect.x-3,b.rect.y-3,b.rect.w+6,b.rect.h+6},12,0xff557db6); c.roundRect(b.rect,10,fill); }
+    if(b.kind==Kind::Button||b.kind==Kind::Input) { bool primary=b.role==Role::PrimaryAction; auto fill=!b.enabled?theme.disabledFill:primary?(b.id==pressed_?theme.primaryPressed:b.id==hovered_?theme.primaryHover:theme.primary):(b.id==pressed_?theme.secondaryPressed:b.id==hovered_?theme.secondaryHover:theme.secondary); if(b.id==focused_ && b.enabled) c.roundRect({b.rect.x-3,b.rect.y-3,b.rect.w+6,b.rect.h+6},12,theme.focus); c.roundRect(b.rect,10,fill); }
     if(b.kind==Kind::Toggle){c.rect({b.rect.x,b.rect.y+9,22,22},toggled(b.id)?0xff3566cc:0xffbbbbbb);c.text(b.text,b.rect.x+32,b.rect.y+b.rect.h/2+6,16*snapshot_.viewport.textScale,0xff202020);}
     if(b.kind==Kind::Slider){c.text(b.text,b.rect.x+8,b.rect.y+b.rect.h/2+6,16*snapshot_.viewport.textScale,0xff202020);c.rect({b.rect.x+b.rect.w*.5f,b.rect.y+19,b.rect.w*.45f,3},0xffaaaaaa);c.rect({b.rect.x+b.rect.w*(.5f+.45f*sliderValue(b.id)),b.rect.y+11,14,20},0xff3566cc);}
-    if(b.kind==Kind::Text||b.kind==Kind::Button) {float size=fontSize(b.role,snapshot_.viewport.textScale),lh=lineHeight(b.role,snapshot_.viewport.textScale);uint32_t color=!b.enabled?0xff8e9aaa:b.role==Role::PrimaryAction?0xffffffff:b.role==Role::SupportingText?theme.muted:theme.ink;auto lines=wrapText(b.text,std::max(1.f,b.rect.w-(b.kind==Kind::Button?40.f:16.f)),size);float baseline=b.rect.y+(b.rect.h-lh*lines.size())/2+size;for(const auto& line:lines){float width=c.measureText(line,size);float x=b.role==Role::Standard?b.rect.x+8:b.rect.x+std::max(8.f,(b.rect.w-width)/2);c.text(line,x,baseline,size,color);baseline+=lh;}}
+    if(b.kind==Kind::Text||b.kind==Kind::Button) {float size=fontSize(b.role,snapshot_.viewport.textScale),lh=lineHeight(b.role,snapshot_.viewport.textScale);uint32_t color=!b.enabled?theme.disabledInk:b.role==Role::PrimaryAction?theme.onPrimary:b.role==Role::SecondaryAction?theme.onSecondary:b.role==Role::SupportingText?theme.muted:theme.ink;auto lines=wrapText(b.text,std::max(1.f,b.rect.w-(b.kind==Kind::Button?40.f:16.f)),size);float baseline=b.rect.y+(b.rect.h-lh*lines.size())/2+size;for(const auto& line:lines){float width=c.measureText(line,size);float x=b.role==Role::Standard?b.rect.x+8:b.rect.x+std::max(8.f,(b.rect.w-width)/2);c.text(line,x,baseline,size,color);baseline+=lh;}}
     c.popClip();
   }
 }
@@ -88,10 +90,10 @@ bool App::dispatch(const Event& e) {
   if(e.type==EventType::PointerCancel) { pressed_=0;dirty_=true;return true; }
   if(e.type==EventType::PointerDown) { auto* b=snapshot_.hit(e.x,e.y); pressed_=b?b->id:0;focused_=0;pressX_=e.x;pressY_=e.y;if(b&&b->kind==Kind::Slider){float value=std::clamp((e.x-b->rect.x-b->rect.w*.5f)/(b->rect.w*.45f),0.f,1.f);auto it=std::find_if(sliders_.begin(),sliders_.end(),[&](auto& p){return p.first==b->id;});if(it==sliders_.end())sliders_.push_back({b->id,value});else it->second=value;}dirty_=true;return pressed_!=0; }
   if(e.type==EventType::PointerMove){auto* over=snapshot_.hit(e.x,e.y);uint64_t id=over?over->id:0;if(hovered_!=id){hovered_=id;dirty_=true;}if(pressed_){auto* b=snapshot_.find(pressed_);if(b&&b->kind!=Kind::Slider&&std::hypot(e.x-pressX_,e.y-pressY_)>10){pressed_=0;dirty_=true;return true;}if(b&&b->kind==Kind::Slider){float value=std::clamp((e.x-b->rect.x-b->rect.w*.5f)/(b->rect.w*.45f),0.f,1.f);auto it=std::find_if(sliders_.begin(),sliders_.end(),[&](auto& p){return p.first==b->id;});if(it!=sliders_.end())it->second=value;dirty_=true;return true;}}return dirty_;}
-  if(e.type==EventType::PointerUp) { auto* b=snapshot_.hit(e.x,e.y); if(b&&b->id==pressed_){activated_=b->id;if(b->kind==Kind::Toggle){auto it=std::find(toggles_.begin(),toggles_.end(),b->id);if(it==toggles_.end())toggles_.push_back(b->id);else toggles_.erase(it);}} pressed_=0;dirty_=true;return b!=nullptr; }
+  if(e.type==EventType::PointerUp) { auto* b=snapshot_.hit(e.x,e.y); if(b&&b->id==pressed_){activated_=b->id;actions_.push_back(b->id);if(b->kind==Kind::Toggle){auto it=std::find(toggles_.begin(),toggles_.end(),b->id);if(it==toggles_.end())toggles_.push_back(b->id);else toggles_.erase(it);}} pressed_=0;dirty_=true;return b!=nullptr; }
   if(e.type==EventType::Key) {
     if(e.key==9||e.key==1009) { std::vector<uint64_t> ids; for(auto& b:snapshot_.boxes) if(b.focusable&&b.enabled) ids.push_back(b.id); if(!ids.empty()){auto it=std::find(ids.begin(),ids.end(),focused_);if(e.key==1009)focused_=it==ids.end()||it==ids.begin()?ids.back():*std::prev(it);else focused_=it==ids.end()||++it==ids.end()?ids.front():*it;dirty_=true;return true;} }
-    if((e.key==13||e.key==32)&&focused_) {activated_=focused_;if(auto* b=snapshot_.find(focused_);b&&b->kind==Kind::Toggle){auto it=std::find(toggles_.begin(),toggles_.end(),b->id);if(it==toggles_.end())toggles_.push_back(b->id);else toggles_.erase(it);}dirty_=true;return true;}
+    if((e.key==13||e.key==32)&&focused_) {auto* b=snapshot_.find(focused_);if(!b||!b->enabled)return false;activated_=focused_;actions_.push_back(focused_);if(b->kind==Kind::Toggle){auto it=std::find(toggles_.begin(),toggles_.end(),b->id);if(it==toggles_.end())toggles_.push_back(b->id);else toggles_.erase(it);}dirty_=true;return true;}
   }
   return false;
 }

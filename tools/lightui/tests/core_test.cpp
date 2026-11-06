@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstdio>
 using namespace lightui;
+struct ProbeCanvas:Canvas {uint32_t background=0;void clear(uint32_t c)override{background=c;}void pushClip(Rect)override{}void popClip()override{}void rect(Rect,uint32_t)override{}void roundRect(Rect,float,uint32_t)override{}float measureText(const std::string& s,float size)override{return s.size()*size*.5f;}void image(const std::string&,Rect)override{}void text(const std::string&,float,float,float,uint32_t)override{}};
 int main(){
   App app;app.setRoot(sampleTree());
   auto& a=app.layout({720,680,2,1,{}});
@@ -29,11 +30,14 @@ int main(){
   assert(wide.find(20)->rect.y+wide.find(20)->rect.h<=wide.find(21)->rect.y);
   auto semantic=wide.semantics();assert(semantic.size()==4&&semantic[2].button&&semantic[2].label=="打开密码库");
   auto open=*wide.find(20);welcome.dispatch({EventType::PointerDown,open.rect.x+8,open.rect.y+8});welcome.dispatch({EventType::PointerUp,open.rect.x+8,open.rect.y+8});assert(welcome.activated()==20);
+  welcome.dispatch({EventType::PointerDown,open.rect.x+8,open.rect.y+8});welcome.dispatch({EventType::PointerUp,open.rect.x+8,open.rect.y+8});assert(welcome.takeActivated()==20&&welcome.takeActivated()==20&&welcome.takeActivated()==0);
+  welcome.dispatch({EventType::PointerDown,open.rect.x+8,open.rect.y+8});welcome.dispatch({EventType::PointerCancel});welcome.dispatch({EventType::PointerUp,open.rect.x+8,open.rect.y+8});assert(welcome.takeActivated()==0);
   const auto& narrow=welcome.layout({320,600,1,1.4,{}});assert(narrow.find(20)->rect.w==272);
   const auto& largeText=welcome.layout({240,560,1,2,{}});assert(largeText.find(11)->rect.h>36);assert(largeText.find(20)->rect.y>=largeText.find(11)->rect.y+largeText.find(11)->rect.h);
   const auto& shortPage=welcome.layout({320,220,1,1,{}});auto initialY=shortPage.find(20)->rect.y;welcome.dispatch({EventType::Scroll,0,0,100});assert(welcome.layout({320,220,1,1,{}}).find(20)->rect.y<initialY);
   welcome.dispatch({EventType::Key,0,0,0,9});assert(welcome.focused()==20);welcome.dispatch({EventType::Key,0,0,0,13});assert(welcome.takeActivated()==20);
   welcome.dispatch({EventType::Key,0,0,0,1009});assert(welcome.focused()==21);
-  auto disabledTree=welcomeTree();disabledTree.children[0].children[0].children[4].enabled=false;welcome.setRoot(std::move(disabledTree));const auto& disabled=welcome.layout({800,600,1,1,{}});auto* disabledButton=disabled.find(20);assert(disabledButton&&!disabled.hit(disabledButton->rect.x+2,disabledButton->rect.y+2));
+  auto disabledTree=welcomeTree();disabledTree.children[0].children[0].children[4].enabled=false;welcome.setRoot(std::move(disabledTree));const auto& disabled=welcome.layout({800,600,1,1,{}});auto* disabledButton=disabled.find(20);assert(disabledButton&&!disabled.hit(disabledButton->rect.x+2,disabledButton->rect.y+2));assert(welcome.focused()==0&&welcome.takeActivated()==0);
+  ProbeCanvas probe;welcome.setTheme(Theme::dark());welcome.paint(probe);assert(probe.background==Theme::dark().background);
   std::puts("core layout/event checks passed");
 }

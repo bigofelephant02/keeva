@@ -376,3 +376,7 @@ Android 语义改由透明 Button/TextView 与共享快照定位，`uiautomator`
 ## 2026-11-06 品牌图采样
 
 `tools/lightui/skia/skia_canvas.cpp` 的图片缩放改用线性过滤和线性 mipmap；默认 `SkSamplingOptions()` 在当前 Skia 为最近邻。三端构建及 Android 截图核对完成，正式产品资源未改。
+
+## 2026-11-06 动作与主题交接
+
+`tools/lightui` 共享动作有序入队，取消/换树撤销；Theme 深浅配对由三端系统偏好驱动。Android 状态栏背景及图标已随主题，深色截图在忽略的本地 build。当前打开/新建动作仅到 UI 事件边界，正式文件授权与 Rust 流程仍待接；不要把可点击原型当作已完成业务。

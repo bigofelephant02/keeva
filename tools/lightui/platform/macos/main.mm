@@ -59,7 +59,10 @@
   }return self;
 }
 - (void)viewDidMoveToWindow { [super viewDidMoveToWindow];[self relayout]; }
+- (void)viewDidChangeEffectiveAppearance { [super viewDidChangeEffectiveAppearance];[self syncTheme];[self requestFrame]; }
+- (void)syncTheme { NSString *name=[self.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]];_app.setTheme([name isEqualToString:NSAppearanceNameDarkAqua]?lightui::Theme::dark():lightui::Theme{}); }
 - (void)relayout {
+  [self syncTheme];
   auto& s=_app.layout({float(self.bounds.size.width),float(self.bounds.size.height),float(self.window.backingScaleFactor?:1),1,{}});
   if(auto* box=s.find(20))_openButton.frame=NSMakeRect(box->rect.x,box->rect.y,box->rect.w,box->rect.h);
   if(auto* box=s.find(21))_createButton.frame=NSMakeRect(box->rect.x,box->rect.y,box->rect.w,box->rect.h);

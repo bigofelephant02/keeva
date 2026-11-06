@@ -61,6 +61,7 @@ extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeRel
 
 extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeBenchmarkMode(JNIEnv*,jobject){init();state.app.setRoot(lightui::sampleTree());}
 extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeFontPath(JNIEnv* env,jobject,jstring path){const char* value=env->GetStringUTFChars(path,nullptr);fontPath=value;env->ReleaseStringUTFChars(path,value);state.face.reset();}
+extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeTheme(JNIEnv*,jobject,jboolean dark){state.app.setTheme(dark?lightui::Theme::dark():lightui::Theme{});}
 extern "C" JNIEXPORT jobjectArray JNICALL Java_dev_lightui_sample_MainActivity_nativeSemantics(JNIEnv* env,jobject){
   auto rows=state.app.layout({state.width/state.density,state.height/state.density,state.density,state.textScale,{}}).semantics();
   jclass cls=env->FindClass("dev/lightui/sample/SemanticNode");

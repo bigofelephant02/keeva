@@ -623,3 +623,5 @@ Android 每次解锁重新读取当前已授权文档，成功后替换旧加密
 - [ ] 2026-11-06：Keelune UI 三端系统语义已接入并有 macOS System Events、Android uiautomator、Linux AT-SPI 读出证据；Android 1.5 倍字号截图已核对。正式业务动作、通用文字整形与真机性能仍待完成。
 
 - [ ] 2026-11-06：Keelune UI 欢迎页图标最近邻缩放锯齿已改线性+mipmap，三端构建与 Android 模拟器截图完成；待用户视觉验证。
+
+- [ ] 2026-11-06：Keelune UI 有序动作、取消撤销和三端浅深主题已实现，核心检查与三端构建通过；Android 深色系统栏已核对。正式动作端口、高对比及业务流程仍待完成。
