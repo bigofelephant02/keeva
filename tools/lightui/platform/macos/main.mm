@@ -33,11 +33,11 @@
 - (BOOL)acceptsFirstResponder { return YES; }
 - (instancetype)initWithFrame:(NSRect)frame {
   if((self=[super initWithFrame:frame])) {
-    _app.setRoot(lightui::sampleTree());
+    _app.setRoot(getenv("LIGHTUI_BENCH")?lightui::sampleTree():lightui::welcomeTree());
     _device=MTLCreateSystemDefaultDevice();_queue=[_device newCommandQueue];
     CAMetalLayer *metal=[CAMetalLayer layer];metal.device=_device;metal.pixelFormat=MTLPixelFormatBGRA8Unorm;metal.framebufferOnly=NO;metal.opaque=YES;
     self.wantsLayer=YES;self.layer=metal;
-    _field=[NSTextField new];_field.placeholderString=@"Native input";_field.delegate=self;[self addSubview:_field];
+    _field=[NSTextField new];_field.placeholderString=@"Native input";_field.delegate=self;_field.hidden=YES;[self addSubview:_field];
     GrMtlBackendContext backend={};backend.fDevice.retain((__bridge void*)_device);backend.fQueue.retain((__bridge void*)_queue);
     _context=GrDirectContexts::MakeMetal(backend);
     auto fonts=SkFontMgr_New_CoreText(nullptr);_face=fonts->matchFamilyStyle("PingFang SC",SkFontStyle::Normal());
@@ -88,7 +88,7 @@
 - (void)applicationDidFinishLaunching:(NSNotification*)note {
   NSRect frame=NSMakeRect(0,0,800,600);
   self.window=[[NSWindow alloc]initWithContentRect:frame styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
-  self.window.title=@"Light UI Core";self.window.contentView=[[LightView alloc]initWithFrame:frame];[self.window center];[self.window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
+  self.window.title=@"Keelune";self.window.contentView=[[LightView alloc]initWithFrame:frame];[self.window center];[self.window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
   if(getenv("LIGHTUI_BENCH")){int hz=std::max(60,int(self.window.screen.maximumFramesPerSecond));CADisplayLink *link=[self.window.screen displayLinkWithTarget:self.window.contentView selector:@selector(benchmarkTick:)];link.preferredFrameRateRange=CAFrameRateRangeMake(60,hz,hz);[link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];}
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app{return YES;}

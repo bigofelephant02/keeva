@@ -33,7 +33,7 @@ struct State {
 };
 State state;
 void dropSurface(){if(state.display!=EGL_NO_DISPLAY){eglMakeCurrent(state.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);if(state.surface!=EGL_NO_SURFACE)eglDestroySurface(state.display,state.surface);}state.surface=EGL_NO_SURFACE;if(state.window)ANativeWindow_release(state.window);state.window=nullptr;}
-void init(){if(state.display!=EGL_NO_DISPLAY)return;state.app.setRoot(lightui::sampleTree());state.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(state.display==EGL_NO_DISPLAY||!eglInitialize(state.display,nullptr,nullptr))return;
+void init(){if(state.display!=EGL_NO_DISPLAY)return;state.app.setRoot(lightui::welcomeTree());state.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(state.display==EGL_NO_DISPLAY||!eglInitialize(state.display,nullptr,nullptr))return;
   EGLint attrs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_STENCIL_SIZE,8,EGL_NONE};EGLint count=0;
   if(!eglChooseConfig(state.display,attrs,&state.config,1,&count)||count<1)return;
   EGLint ctx[]={EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};state.context=eglCreateContext(state.display,state.config,EGL_NO_CONTEXT,ctx);
@@ -56,3 +56,5 @@ extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeFra
 extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeEvent(JNIEnv*,jobject,jint type,jfloat x,jfloat y,jfloat dy,jint key){state.app.dispatch({lightui::EventType(type),x/state.density,y/state.density,dy,key});}
 extern "C" JNIEXPORT jfloatArray JNICALL Java_dev_lightui_sample_MainActivity_nativeInputRect(JNIEnv* env,jobject){auto* b=state.app.layout({state.width/state.density,state.height/state.density,state.density,1,{}}).find(4);jfloat v[4]={0,0,0,0};if(b){v[0]=b->rect.x;v[1]=b->rect.y;v[2]=b->rect.w;v[3]=b->rect.h;}auto a=env->NewFloatArray(4);env->SetFloatArrayRegion(a,0,4,v);return a;}
 extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeRelease(JNIEnv*,jobject){dropSurface();if(state.skia){state.skia->abandonContext();state.skia.reset();}if(state.display!=EGL_NO_DISPLAY){if(state.context!=EGL_NO_CONTEXT)eglDestroyContext(state.display,state.context);eglTerminate(state.display);}state.display=EGL_NO_DISPLAY;state.context=EGL_NO_CONTEXT;}
+
+extern "C" JNIEXPORT void JNICALL Java_dev_lightui_sample_MainActivity_nativeBenchmarkMode(JNIEnv*,jobject){init();state.app.setRoot(lightui::sampleTree());}

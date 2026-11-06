@@ -53,11 +53,11 @@ static void click(GtkGestureClick*,int,double x,double y,gpointer data){auto* s=
 static gboolean scroll(GtkEventControllerScroll*,double,double dy,gpointer data){auto* s=static_cast<State*>(data);s->app.dispatch({lightui::EventType::Scroll,0,0,float(dy*40)});redraw(s);return TRUE;}
 static gboolean key(GtkEventControllerKey*,guint keyval,guint,GdkModifierType,gpointer data){auto* s=static_cast<State*>(data);int key=keyval==GDK_KEY_Tab?9:keyval==GDK_KEY_Return?13:0;if(!key)return FALSE;s->app.dispatch({lightui::EventType::Key,0,0,0,key});redraw(s);return TRUE;}
 static void activate(GtkApplication* app,gpointer){
-  auto* s=new State;s->app.setRoot(lightui::sampleTree());
-  GtkWidget* win=gtk_application_window_new(app);gtk_window_set_title(GTK_WINDOW(win),"Light UI Core");gtk_window_set_default_size(GTK_WINDOW(win),720,680);
+  auto* s=new State;s->app.setRoot(lightui::welcomeTree());
+  GtkWidget* win=gtk_application_window_new(app);gtk_window_set_title(GTK_WINDOW(win),"Keelune");gtk_window_set_default_size(GTK_WINDOW(win),720,680);
   GtkWidget* overlay=gtk_overlay_new();gtk_window_set_child(GTK_WINDOW(win),overlay);
   s->area=gtk_gl_area_new();gtk_widget_set_hexpand(s->area,TRUE);gtk_widget_set_vexpand(s->area,TRUE);gtk_widget_set_size_request(s->area,400,300);gtk_gl_area_set_required_version(GTK_GL_AREA(s->area),3,2);gtk_overlay_set_child(GTK_OVERLAY(overlay),s->area);
-  s->input=gtk_entry_new();gtk_entry_set_placeholder_text(GTK_ENTRY(s->input),"Native input");gtk_widget_set_halign(s->input,GTK_ALIGN_START);gtk_widget_set_valign(s->input,GTK_ALIGN_START);gtk_overlay_add_overlay(GTK_OVERLAY(overlay),s->input);
+  s->input=gtk_entry_new();gtk_entry_set_placeholder_text(GTK_ENTRY(s->input),"Native input");gtk_widget_set_halign(s->input,GTK_ALIGN_START);gtk_widget_set_valign(s->input,GTK_ALIGN_START);gtk_overlay_add_overlay(GTK_OVERLAY(overlay),s->input);gtk_widget_set_visible(s->input,FALSE);
   g_signal_connect(s->area,"render",G_CALLBACK(render),s);
   g_signal_connect_swapped(s->area,"resize",G_CALLBACK(relayout),s);
   GtkGesture* gesture=gtk_gesture_click_new();g_signal_connect(gesture,"pressed",G_CALLBACK(click),s);gtk_widget_add_controller(s->area,GTK_EVENT_CONTROLLER(gesture));

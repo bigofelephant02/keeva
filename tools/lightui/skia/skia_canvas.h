@@ -10,6 +10,7 @@ public:
   void pushClip(Rect r) override;
   void popClip() override;
   void rect(Rect r,uint32_t color) override;
+  void roundRect(Rect r,float radius,uint32_t color) override;
   void text(const std::string& value,float x,float baseline,float size,uint32_t color) override;
 private: SkCanvas& canvas_;sk_sp<SkTypeface> face_;
 };

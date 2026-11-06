@@ -3272,3 +3272,7 @@ Core真实source认证复用原快照/KDF预算/epoch/session发布；只接受d
 ## 2026-11-06 LightUI 三端框架原型
 
 独立 `tools/lightui` 已实现 C++20 布局/事件核心、Skia 绘制和 macOS/Linux/Android 宿主；共享基础文本、按钮、原生输入、开关、滑块与千行滚动样例。核心检查通过，三端已构建并显示；Linux 在 Xvfb/llvmpipe 中完成渲染冒烟。Flutter Release 同场景比较已运行，具体数据和采样口径见 `tools/lightui/README.md`。macOS 本地预览已启动，未安装或修改正式 Keeplune。原型已实现，待用户验证；真实设备性能一致性、文本整形、绘制控件语义与输入法合同未完成，不计入 V1 验收。
+
+## 2026-11-06 Keelune UI 欢迎页原型
+
+以共享 C++ 树实现 Keeplune 欢迎页标题、说明及打开/新建两个操作，桌面内容宽度有上限，窄窗按实际宽度布局；主次动作样式来自共享 Theme/Role。macOS 本地 Keelune 预览已构建运行，核心布局与事件检查通过。打开/新建仍是操作 ID 边界，尚未连接原生文件能力和 Rust 业务，不替代正式 Flutter 欢迎页。已实现原型，待用户验证；多端视觉和可比性能未验收。

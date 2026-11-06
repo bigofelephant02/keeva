@@ -20,5 +20,12 @@ int main(){
   float firstRowY=a.find(100)->rect.y;
   app.dispatch({EventType::Scroll,0,0,40});auto& b=app.layout({720,680,2,1,{}});assert(b.find(100)&&b.find(100)->rect.y<firstRowY);
   auto& c=app.layout({400,680,1,1.5,{}});assert(c.find(2)&&c.find(2)->rect.h>initialTitleHeight);
+  App welcome;welcome.setRoot(welcomeTree());
+  const auto& wide=welcome.layout({900,650,2,1,{}});
+  assert(wide.find(10)&&wide.find(11)&&wide.find(20)&&wide.find(21));
+  assert(wide.find(20)->rect.w==352 && wide.find(20)->rect.x>200);
+  assert(wide.find(20)->rect.y+wide.find(20)->rect.h<=wide.find(21)->rect.y);
+  auto open=*wide.find(20);welcome.dispatch({EventType::PointerDown,open.rect.x+8,open.rect.y+8});welcome.dispatch({EventType::PointerUp,open.rect.x+8,open.rect.y+8});assert(welcome.activated()==20);
+  const auto& narrow=welcome.layout({320,600,1,1.4,{}});assert(narrow.find(20)->rect.w==272);
   std::puts("core layout/event checks passed");
 }

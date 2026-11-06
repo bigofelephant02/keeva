@@ -21,7 +21,7 @@ float App::measure(const Node& n,float width,float scale) const {
   return std::max(n.minHeight,used);
 }
 float App::arrange(const Node& n,Rect a,Rect clip) {
-  snapshot_.boxes.push_back({n.id,n.kind,a,intersect(a,clip),n.text,n.focusable});
+  snapshot_.boxes.push_back({n.id,n.kind,a,intersect(a,clip),n.text,n.focusable,n.role});
   if(n.kind==Kind::Scroll) {
     Rect childClip=intersect(a,clip);
     float y=a.y-scroll_;
@@ -46,17 +46,18 @@ float App::arrange(const Node& n,Rect a,Rect clip) {
 const Snapshot& App::layout(Viewport v) {
   snapshot_.viewport=v; snapshot_.boxes.clear(); ++snapshot_.revision;
   Rect area{v.safe.left,v.safe.top,std::max(0.f,v.width-v.safe.left-v.safe.right),std::max(0.f,v.height-v.safe.top-v.safe.bottom)};
+  if(root_.id==10000 && area.w>400) { area.x+=(area.w-400)/2; area.w=400; }
   arrange(root_,area,area); dirty_=true; return snapshot_;
 }
 void App::paint(Canvas& c) const {
-  c.clear(0xfff7f7f7);
+  const Theme theme; c.clear(theme.background);
   for(auto& b:snapshot_.boxes) {
     if(b.clip.w<=0||b.clip.h<=0) continue;
     c.pushClip(b.clip);
-    if(b.kind==Kind::Button||b.kind==Kind::Input) c.rect(b.rect,b.id==pressed_?0xffb0c8fa:b.id==focused_?0xffdce8ff:0xffe4e4e4);
+    if(b.kind==Kind::Button||b.kind==Kind::Input) { bool primary=b.role==Role::PrimaryAction; auto fill=primary?(b.id==pressed_?theme.primaryPressed:theme.primary):(b.id==pressed_?theme.secondaryPressed:theme.secondary); c.roundRect(b.rect,12,fill); }
     if(b.kind==Kind::Toggle){c.rect({b.rect.x,b.rect.y+9,22,22},toggled(b.id)?0xff3566cc:0xffbbbbbb);c.text(b.text,b.rect.x+32,b.rect.y+b.rect.h/2+6,16*snapshot_.viewport.textScale,0xff202020);}
     if(b.kind==Kind::Slider){c.text(b.text,b.rect.x+8,b.rect.y+b.rect.h/2+6,16*snapshot_.viewport.textScale,0xff202020);c.rect({b.rect.x+b.rect.w*.5f,b.rect.y+19,b.rect.w*.45f,3},0xffaaaaaa);c.rect({b.rect.x+b.rect.w*(.5f+.45f*sliderValue(b.id)),b.rect.y+11,14,20},0xff3566cc);}
-    if(b.kind==Kind::Text||b.kind==Kind::Button) c.text(b.text,b.rect.x+8,b.rect.y+b.rect.h/2+6,16*snapshot_.viewport.textScale,0xff202020);
+    if(b.kind==Kind::Text||b.kind==Kind::Button) { float size=b.role==Role::BrandTitle?32:b.role==Role::SupportingText?16:17; uint32_t color=b.role==Role::PrimaryAction?0xffffffff:b.role==Role::SupportingText?theme.muted:theme.ink; float x=b.kind==Kind::Button?b.rect.x+20:b.rect.x+8; c.text(b.text,x,b.rect.y+b.rect.h/2+size*.35f,size*snapshot_.viewport.textScale,color); }
     c.popClip();
   }
 }
@@ -84,5 +85,18 @@ Node sampleTree() {
   Node list{5,Kind::Scroll,"",0,0};list.gap=2;list.flex=1;
   for(int i=0;i<1000;i++){Node row{uint64_t(100+i),Kind::Button,"Item "+std::to_string(i+1),0,40};row.focusable=true;list.children.push_back(std::move(row));}
   root.children.push_back(std::move(list));return root;
+}
+}
+
+namespace lightui {
+Node welcomeTree() {
+  Node root{10000,Kind::Column};root.padding=24;root.gap=12;
+  root.children.push_back(Node{8,Kind::Spacer,"",0,12,1});
+  Node title{10,Kind::Text,"Keeplune",0,54};title.role=Role::BrandTitle;root.children.push_back(title);
+  Node subtitle{11,Kind::Text,"你的密码，安心收好",0,36};subtitle.role=Role::SupportingText;root.children.push_back(subtitle);
+  root.children.push_back(Node{12,Kind::Spacer,"",0,16});
+  Node open{20,Kind::Button,"打开密码库",0,52};open.focusable=true;open.role=Role::PrimaryAction;root.children.push_back(open);
+  Node create{21,Kind::Button,"新建密码库",0,52};create.focusable=true;create.role=Role::SecondaryAction;root.children.push_back(create);
+  root.children.push_back(Node{9,Kind::Spacer,"",0,12,1});return root;
 }
 }

@@ -15,6 +15,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
   companion object { init { System.loadLibrary("lightui") } }
   private external fun nativeSurface(surface: android.view.Surface?, width: Int, height: Int, density: Float)
   private external fun nativeFrame()
+  private external fun nativeBenchmarkMode()
   private external fun nativeEvent(type: Int, x: Float, y: Float, dy: Float, key: Int)
   private external fun nativeInputRect(): FloatArray
   private external fun nativeRelease()
@@ -30,10 +31,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     render=Handler(renderThread.looper)
     val root=FrameLayout(this)
     surfaceView=SurfaceView(this)
-    input=EditText(this).apply { hint="Native input";isSingleLine=true }
+    input=EditText(this).apply { hint="Native input";isSingleLine=true;visibility=android.view.View.GONE }
     root.addView(surfaceView,FrameLayout.LayoutParams(-1,-1))
     root.addView(input,FrameLayout.LayoutParams(100,48))
     setContentView(root)
+    if(intent.getBooleanExtra("benchmark",false)) render.post { nativeBenchmarkMode() }
     surfaceView.holder.addCallback(this)
     surfaceView.setOnTouchListener { _,e ->
       val type=when(e.actionMasked){MotionEvent.ACTION_DOWN->0;MotionEvent.ACTION_UP->1;MotionEvent.ACTION_CANCEL->2;MotionEvent.ACTION_MOVE->6;else->-1}

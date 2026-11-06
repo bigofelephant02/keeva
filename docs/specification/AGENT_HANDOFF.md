@@ -356,3 +356,7 @@ main.reloadSavedContent是已确认写入后的显示重读流程，只读当前
 ## 2026-11-06 LightUI 原型交接
 
 独立框架在 `tools/lightui`，不连接 Keeplune 业务。三端宿主、共享控件、固定依赖获取脚本、核心检查和 Flutter Release 对照见其 README。macOS 本地预览目前可运行；Android APK 与 Linux 二进制在忽略的构建目录。性能采样口径不同，不能按 p95 比值宣称优势或跨端等效。用户尚未验收；不改变 V1 状态。
+
+## 2026-11-06 Keelune UI 欢迎页
+
+`tools/lightui` 现以 Keelune 命名本地 macOS 预览，默认渲染共享欢迎页；旧千行样例留作性能负载。共享 Theme/Role 已覆盖标题、说明和主次动作。打开/新建只输出事件 ID，文件选择、Rust 会话、最近库和错误续接尚未接线。详见 README；不要把此原型当作正式 Keeplune 业务迁移或 V1 验收。
