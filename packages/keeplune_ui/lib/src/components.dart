@@ -5,6 +5,51 @@ import 'product_controls.dart' show kActionStyle;
 
 enum KButtonKind { primary, secondary, tonal, quiet, danger }
 
+/// A filled category marker. Keep commands and entry identity separate.
+enum KIconTone { primary, secondary, tertiary }
+
+class KCategoryIcon extends StatelessWidget {
+  const KCategoryIcon({
+    super.key,
+    required this.icon,
+    this.tone = KIconTone.primary,
+  });
+
+  final IconData icon;
+  final KIconTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = KDesign.of(context);
+    final (background, foreground) = switch (tone) {
+      KIconTone.primary => (d.actionFill, d.onAccent),
+      KIconTone.secondary => (
+        d.palette[KColorRole.secondaryAccent],
+        d.palette[KColorRole.onSecondaryAccent],
+      ),
+      KIconTone.tertiary => (
+        d.palette[KColorRole.tertiaryAccent],
+        d.palette[KColorRole.onTertiaryAccent],
+      ),
+    };
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: d.metrics.categoryIconSize,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+          child: Center(
+            child: Icon(
+              icon,
+              color: foreground,
+              size: d.metrics.categoryGlyphSize,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class KButton extends StatelessWidget {
   const KButton(
     this.label, {

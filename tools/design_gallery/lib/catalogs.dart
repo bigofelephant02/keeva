@@ -201,6 +201,32 @@ class TokenCatalog extends StatelessWidget {
               ],
             ),
           ),
+          block(
+            context,
+            '分类图标',
+            Wrap(
+              spacing: 24,
+              runSpacing: 16,
+              children: const [
+                _CategoryIconPreview(
+                  '密码库',
+                  Icons.folder_rounded,
+                  KIconTone.primary,
+                ),
+                _CategoryIconPreview(
+                  '登录信息',
+                  Icons.key_rounded,
+                  KIconTone.secondary,
+                ),
+                _CategoryIconPreview(
+                  '设置',
+                  Icons.settings_rounded,
+                  KIconTone.tertiary,
+                ),
+              ],
+            ),
+            description: '填充图形与配对实色用于分类入口；返回、搜索、复制等命令仍使用轻量图标。',
+          ),
           for (final group in groups.entries)
             block(
               context,
@@ -404,6 +430,27 @@ class TokenCatalog extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CategoryIconPreview extends StatelessWidget {
+  const _CategoryIconPreview(this.label, this.icon, this.tone);
+
+  final String label;
+  final IconData icon;
+  final KIconTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = KDesign.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        KCategoryIcon(icon: icon, tone: tone),
+        const SizedBox(height: KSpace.sm),
+        Text(label, style: d.typography.caption),
+      ],
     );
   }
 }

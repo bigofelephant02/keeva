@@ -69,6 +69,8 @@ class KMetrics {
   double get buttonMinWidth => 64;
   double get buttonIcon => profile.touch ? 20 : 16;
   double get icon => profile.iconSize;
+  double get categoryIconSize => profile.touch ? 48 : 40;
+  double get categoryGlyphSize => profile.touch ? 24 : 20;
   double get fieldHeight => profile.fieldHeight;
   double get rowHeight => profile.rowHeight;
   double get pageInset => profile.touch ? 20 : 24;
