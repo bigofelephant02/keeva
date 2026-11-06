@@ -1,34 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
-import 'package:material_color_utilities/material_color_utilities.dart';
 
-enum _EntryKind {
-  login(Icons.key_rounded, 0xff1369ff),
-  mail(Icons.mail_rounded, 0xff00ad73),
-  network(Icons.wifi_rounded, 0xffed1762),
-  workspace(Icons.groups_rounded, 0xff8341dd),
-  note(Icons.sticky_note_2_rounded, 0xffff8200, lightInk: false),
-  cloud(Icons.cloud_rounded, 0xff009dbd);
-
-  const _EntryKind(this.icon, this.seed, {this.lightInk = true});
-
-  final IconData icon;
-  final int seed;
-  final bool lightInk;
-
-  (Color, Color) colors(KDesign design) {
-    final palette = TonalPalette.fromHct(Hct.fromInt(seed));
-    final strong = design.highContrast;
-    final dark = design.brightness == Brightness.dark;
-    if (dark || !lightInk) {
-      return (
-        Color(palette.get(strong ? 80 : 72)),
-        Color(palette.get(strong ? 8 : 16)),
-      );
-    }
-    return (Color(palette.get(strong ? 39 : 50)), Colors.white);
-  }
-}
+import 'entry_category.dart';
 
 class ListDraft extends StatefulWidget {
   const ListDraft({super.key});
@@ -43,49 +16,49 @@ class _ListDraftState extends State<ListDraft> {
       title: 'Apple',
       account: 'personal@example.invalid',
       group: '个人',
-      kind: _EntryKind.login,
+      kind: EntryCategory.login,
     ),
     (
       id: 2,
       title: 'GitHub',
       account: 'design-team',
       group: '工作',
-      kind: _EntryKind.login,
+      kind: EntryCategory.login,
     ),
     (
       id: 3,
       title: '工作邮箱',
       account: 'hello@example.invalid',
       group: '工作',
-      kind: _EntryKind.mail,
+      kind: EntryCategory.mail,
     ),
     (
       id: 4,
       title: '家庭网络',
       account: 'Home Wi-Fi',
       group: '个人',
-      kind: _EntryKind.network,
+      kind: EntryCategory.network,
     ),
     (
       id: 5,
       title: '设计团队共享空间与项目资料',
       account: 'workspace@example.invalid',
       group: '工作',
-      kind: _EntryKind.workspace,
+      kind: EntryCategory.workspace,
     ),
     (
       id: 6,
       title: '旅行笔记',
       account: '行程与预订信息',
       group: '个人',
-      kind: _EntryKind.note,
+      kind: EntryCategory.note,
     ),
     (
       id: 7,
       title: '云服务',
       account: 'developer@example.invalid',
       group: '工作',
-      kind: _EntryKind.cloud,
+      kind: EntryCategory.cloud,
     ),
   ];
   final search = TextEditingController();
@@ -187,19 +160,13 @@ class _ListDraftState extends State<ListDraft> {
             itemBuilder: (context, index) {
               final entry = visible[index];
               final chosen = active == entry.id;
-              return Padding(padding: const EdgeInsets.only(bottom: 2), child: KItem(
-                key: ValueKey(entry.id), selected: chosen,
-                selectedTileColor: d.navigationSelection,
-                selectedColor: d.onNavigationSelection,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                minTileHeight: d.profile == KProfile.desktop ? 64 : 76,
-                horizontalTitleGap: 12,
-                leading: KCategoryIcon(
-                  icon: entry.kind.icon,
-                  colors: entry.kind.colors(d),
-                ),
-                title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(entry.account, maxLines: 1, overflow: TextOverflow.ellipsis),
+              return Padding(padding: const EdgeInsets.only(bottom: 2), child: CategoryEntryRow(
+                key: ValueKey(entry.id),
+                selected: chosen,
+                category: entry.kind,
+                maxLines: 1,
+                title: entry.title,
+                subtitle: entry.account,
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (favorites.contains(entry.id)) Icon(Icons.star_rounded, size: 14,
                     color: chosen ? d.onNavigationSelection : d.secondary),

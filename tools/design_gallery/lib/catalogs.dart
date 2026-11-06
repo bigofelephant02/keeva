@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'entry_category.dart';
 import 'entry_fields_draft.dart';
 
 Widget block(
@@ -205,29 +206,16 @@ class TokenCatalog extends StatelessWidget {
           ),
           block(
             context,
-            '分类图标',
+            '条目分类图标',
             Wrap(
               spacing: 24,
               runSpacing: 16,
-              children: const [
-                _CategoryIconPreview(
-                  '密码库',
-                  Icons.folder_rounded,
-                  KIconTone.primary,
-                ),
-                _CategoryIconPreview(
-                  '登录信息',
-                  Icons.key_rounded,
-                  KIconTone.secondary,
-                ),
-                _CategoryIconPreview(
-                  '设置',
-                  Icons.settings_rounded,
-                  KIconTone.tertiary,
-                ),
+              children: [
+                for (final category in EntryCategory.values)
+                  _CategoryIconPreview(category),
               ],
             ),
-            description: '填充图形与配对实色用于分类入口；返回、搜索、复制等命令仍使用轻量图标。',
+            description: '同类条目使用固定图形与配对色。切换主题或增强对比，查看圆底与图形的实际配色。',
           ),
           for (final group in groups.entries)
             block(
@@ -437,11 +425,9 @@ class TokenCatalog extends StatelessWidget {
 }
 
 class _CategoryIconPreview extends StatelessWidget {
-  const _CategoryIconPreview(this.label, this.icon, this.tone);
+  const _CategoryIconPreview(this.category);
 
-  final String label;
-  final IconData icon;
-  final KIconTone tone;
+  final EntryCategory category;
 
   @override
   Widget build(BuildContext context) {
@@ -449,9 +435,9 @@ class _CategoryIconPreview extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        KCategoryIcon(icon: icon, tone: tone),
+        category.marker(d),
         const SizedBox(height: KSpace.sm),
-        Text(label, style: d.typography.caption),
+        Text(category.label, style: d.typography.caption),
       ],
     );
   }
@@ -581,19 +567,21 @@ class _ComponentCatalogState extends State<ComponentCatalog> {
         ),
         block(
           context,
-          '平整列表',
+          '分类列表',
           ColoredBox(
             color: KDesign.of(context).surface,
             child: Column(
               children: [
-                KListRow(
+                CategoryEntryRow(
+                  category: EntryCategory.login,
                   title: 'Northwind',
                   subtitle: 'design@example.invalid',
                   selected: selected,
                   onTap: () => setState(() => selected = true),
                 ),
                 const Divider(),
-                KListRow(
+                CategoryEntryRow(
+                  category: EntryCategory.workspace,
                   title: '一个足够长的条目名称，用来观察中文换行与副标题的阅读层级',
                   subtitle: 'example.invalid · 工作 / 项目',
                   selected: !selected,

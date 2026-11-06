@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'button_draft.dart';
+import 'entry_category.dart';
 import 'list_draft.dart';
 import 'catalogs.dart';
 import 'samples.dart';
@@ -231,6 +232,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
           ? const [
               ('布局与密度', '用对齐建立阅读轴，用留白划分内容。'),
               ('操作层级', '同一区域突出一个主要动作。取消使用中性色，危险操作用独立色组。'),
+              ('分类色', '亮色集中在小面积圆形图标。同类使用相同的图形和色组，选中行使用较浅的底色。'),
               ('反馈与文案', '就地显示结果，保留输入。按钮写动作，页面交代对象。'),
             ]
           : const [
@@ -268,7 +270,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
             Text('图标各司其职', style: d.typography.section),
             const SizedBox(height: 8),
             Text(
-              '分类用填充图形和配对色；条目用名称头像；命令保持轻量。',
+              '亮色图标帮助扫读类别，详情用名称头像辨认条目，命令使用轻量符号。',
               style: d.typography.body.copyWith(color: d.secondary),
             ),
             const SizedBox(height: 16),
@@ -278,7 +280,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
               children: [
                 Column(
                   children: [
-                    const KCategoryIcon(icon: Icons.folder_rounded),
+                    EntryCategory.login.marker(d),
                     const SizedBox(height: 8),
                     Text('分类入口', style: d.typography.caption),
                   ],

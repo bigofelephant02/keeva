@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'entry_category.dart';
+
 class SamplePages extends StatefulWidget {
   const SamplePages({super.key});
   @override
@@ -33,16 +35,22 @@ class _SamplePagesState extends State<SamplePages> {
     'https://northwind.example.invalid',
     '团队共享服务账号。',
   ];
-  late final records = <List<String>>[
-    saved,
-    ['家庭网络', 'home', 'sample-network-only', '', '客厅路由器。'],
-    [
-      '工作邮箱',
-      'work@example.invalid',
-      'sample-mail-only',
-      'https://mail.example.invalid',
-      '',
-    ],
+  late final records = [
+    (category: EntryCategory.login, fields: saved),
+    (
+      category: EntryCategory.network,
+      fields: ['家庭网络', 'home', 'sample-network-only', '', '客厅路由器。'],
+    ),
+    (
+      category: EntryCategory.mail,
+      fields: [
+        '工作邮箱',
+        'work@example.invalid',
+        'sample-mail-only',
+        'https://mail.example.invalid',
+        '',
+      ],
+    ),
   ];
   final favorites = <int>{0};
   int selectedEntry = 0;
@@ -50,7 +58,7 @@ class _SamplePagesState extends State<SamplePages> {
   String query = '';
   void selectEntry(int index) => setState(() {
     selectedEntry = index;
-    saved = records[index];
+    saved = records[index].fields;
     for (var i = 0; i < editors.length; i++) editors[i].text = saved[i];
     favorite = favorites.contains(index);
     passwordVisible = false;
@@ -221,7 +229,7 @@ class _SamplePagesState extends State<SamplePages> {
     final visible = records.asMap().entries.where(
       (entry) =>
           (!onlyFavorites || favorites.contains(entry.key)) &&
-          '${entry.value[0]} ${entry.value[1]}'.toLowerCase().contains(
+          '${entry.value.fields[0]} ${entry.value.fields[1]}'.toLowerCase().contains(
             query.toLowerCase(),
           ),
     );
@@ -279,10 +287,10 @@ class _SamplePagesState extends State<SamplePages> {
                   padding: const EdgeInsets.all(8),
                   children: [
                     for (final entry in visible)
-                      KListRow(
-                        leading: KNameAvatar(name: entry.value[0]),
-                        title: entry.value[0],
-                        subtitle: entry.value[1],
+                      CategoryEntryRow(
+                        category: entry.value.category,
+                        title: entry.value.fields[0],
+                        subtitle: entry.value.fields[1],
                         selected: selectedEntry == entry.key,
                         onTap: () => selectEntry(entry.key),
                       ),
@@ -580,7 +588,10 @@ class _SamplePagesState extends State<SamplePages> {
                       kind: KButtonKind.primary,
                       onPressed: () => setState(() {
                         saved = editors.map((e) => e.text).toList();
-                        records[selectedEntry] = saved;
+                        records[selectedEntry] = (
+                          category: records[selectedEntry].category,
+                          fields: saved,
+                        );
                         page = 1;
                         passwordVisible = false;
                       }),
