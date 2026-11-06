@@ -368,3 +368,7 @@ main.reloadSavedContent是已确认写入后的显示重读流程，只读当前
 ## 2026-11-06 Keelune UI 欢迎页继续记录
 
 新增按宽度换行和测量高度、桌面悬停、禁用命中；macOS 原生透明语义控件经 System Events 查到两个中文按钮。Android 中英文字体/图像已截图核对，Linux Xvfb 已见 GL 帧。下一步是 Android/Linux 系统语义、原生输入/文件动作与 Rust 合同、跨端大字实际视觉和当版性能。当前目标仍未完成。
+
+## 2026-11-06 Keelune UI 三端语义交接
+
+Android 语义改由透明 Button/TextView 与共享快照定位，`uiautomator` 有四个中文/品牌节点；Linux GTK 透明控件经 `tests/linux_a11y.py` 的 AT-SPI 查询，两个按钮均为 push button。Android 系统字号 1.5 倍截图已核对。当前性能数据需按各自计时区间解读，不把数值比例当优势。后续继续正式打开/新建动作、准确文字整形和真机验收。

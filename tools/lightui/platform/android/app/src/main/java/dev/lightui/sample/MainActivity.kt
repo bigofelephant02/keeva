@@ -9,19 +9,29 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowInsets
+import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.Button
+import android.widget.TextView
+import android.graphics.Color
+
+data class SemanticNode(val id: Long,val label: String,val x: Float,val y: Float,val width: Float,val height: Float,val button: Boolean,val enabled: Boolean)
 
 class MainActivity : Activity(), SurfaceHolder.Callback {
   companion object { init { System.loadLibrary("lightui") } }
-  private external fun nativeSurface(surface: android.view.Surface?, width: Int, height: Int, density: Float)
+  private external fun nativeSurface(surface: android.view.Surface?, width: Int, height: Int, density: Float, textScale: Float)
   private external fun nativeFrame()
   private external fun nativeFontPath(path: String)
   private external fun nativeBenchmarkMode()
   private external fun nativeEvent(type: Int, x: Float, y: Float, dy: Float, key: Int)
   private external fun nativeInputRect(): FloatArray
+  private external fun nativeSemantics(): Array<SemanticNode>
+  private external fun nativeActivate(id: Long)
   private external fun nativeRelease()
   private lateinit var surfaceView: SurfaceView
+  private lateinit var root: FrameLayout
+  private val semanticViews=mutableMapOf<Long,TextView>()
   private lateinit var input: EditText
   private lateinit var renderThread: HandlerThread
   private lateinit var render: Handler
@@ -30,6 +40,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
   private var downY=0f
   private var lastY=0f
   private var dragging=false
+  private fun publishSemantics(){
+    val rows=nativeSemantics()
+    runOnUiThread {
+      if(isFinishing)return@runOnUiThread
+      for(row in rows){
+        val view=semanticViews[row.id] ?: continue
+        view.text=row.label
+        view.isEnabled=row.enabled
+        val p=view.layoutParams as FrameLayout.LayoutParams
+        p.width=(row.width*density).toInt();p.height=(row.height*density).toInt()
+        p.leftMargin=(row.x*density).toInt();p.topMargin=(row.y*density).toInt()
+        view.layoutParams=p
+        view.visibility=View.VISIBLE
+      }
+    }
+  }
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     renderThread=HandlerThread("lightui.render").also { it.start() }
@@ -39,11 +65,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     val markFile=java.io.File(cacheDir,"keeplune-mark.png")
     if(!markFile.exists()) assets.open("keeplune-mark.png").use { source -> markFile.outputStream().use { source.copyTo(it) } }
     render.post { nativeFontPath(fontFile.absolutePath) }
-    val root=FrameLayout(this)
-    surfaceView=SurfaceView(this)
+    root=FrameLayout(this)
+    surfaceView=SurfaceView(this).apply { importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     input=EditText(this).apply { hint="Native input";isSingleLine=true;visibility=android.view.View.GONE }
     root.addView(surfaceView,FrameLayout.LayoutParams(-1,-1))
     root.addView(input,FrameLayout.LayoutParams(100,48))
+    for((id,label) in listOf(10L to "Keeplune",11L to "你的密码，安心收好",20L to "打开密码库",21L to "新建密码库")){
+      val view=if(id>=20) Button(this) else TextView(this)
+      view.text=label;view.setTextColor(Color.TRANSPARENT);view.setBackgroundColor(Color.TRANSPARENT)
+      if(view is Button){view.stateListAnimator=null;view.setOnClickListener { render.post { nativeActivate(id);nativeFrame() } }}
+      semanticViews[id]=view;root.addView(view,FrameLayout.LayoutParams(1,1))
+    }
     setContentView(root)
     if(android.os.Build.VERSION.SDK_INT>=30) root.setOnApplyWindowInsetsListener { view,insets ->
       val bars=insets.getInsets(WindowInsets.Type.systemBars())
@@ -58,7 +90,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         MotionEvent.ACTION_DOWN->{downY=y;lastY=y;dragging=false;render.post { nativeEvent(0,x,y,0f,0);nativeFrame() }}
         MotionEvent.ACTION_MOVE->{
           if(!dragging && kotlin.math.abs(y-downY)>8*density){dragging=true;render.post { nativeEvent(2,x,y,0f,0) }}
-          if(dragging){val delta=(lastY-y)/density;render.post { nativeEvent(3,x,y,delta,0);nativeFrame() }}
+          if(dragging){val delta=(lastY-y)/density;render.post { nativeEvent(3,x,y,delta,0);nativeFrame();publishSemantics() }}
           else render.post { nativeEvent(6,x,y,0f,0);nativeFrame() }
           lastY=y
         }
@@ -73,10 +105,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
   override fun surfaceChanged(holder: SurfaceHolder,format: Int,width: Int,height: Int) {
     val surface=holder.surface
     render.post {
-      nativeSurface(surface,width,height,density)
+      nativeSurface(surface,width,height,density,resources.configuration.fontScale)
       val r=nativeInputRect()
       runOnUiThread { if(!isFinishing){val p=input.layoutParams as FrameLayout.LayoutParams;p.width=(r[2]*density).toInt();p.height=(r[3]*density).toInt();p.leftMargin=(r[0]*density).toInt();p.topMargin=(r[1]*density).toInt();input.layoutParams=p} }
       nativeFrame()
+      publishSemantics()
       if(intent.getBooleanExtra("benchmark",false)&&!benchStarted){benchStarted=true;startBenchmark()}
     }
   }
@@ -94,6 +127,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }}
     render.post(tick)
   }
-  override fun surfaceDestroyed(holder: SurfaceHolder) { render.post { nativeSurface(null,0,0,density) } }
+  override fun surfaceDestroyed(holder: SurfaceHolder) { render.post { nativeSurface(null,0,0,density,resources.configuration.fontScale) } }
   override fun onDestroy() { render.post { nativeRelease();renderThread.quitSafely() };super.onDestroy() }
 }

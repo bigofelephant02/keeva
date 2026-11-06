@@ -32,6 +32,7 @@
   BOOL _queued;
   NSTrackingArea *_tracking;
   std::vector<double> _benchMs;
+  std::vector<double> _benchDrawMs;
 }
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
@@ -80,18 +81,19 @@
   CGFloat scale=self.window.backingScaleFactor?:1;
   metal.drawableSize=CGSizeMake(self.bounds.size.width*scale,self.bounds.size.height*scale);
   id<CAMetalDrawable> drawable=[metal nextDrawable];if(!drawable)return;
+  CFTimeInterval drawStarted=CACurrentMediaTime();
   GrMtlTextureInfo info;info.fTexture.retain((__bridge const void*)drawable.texture);
   auto target=GrBackendRenderTargets::MakeMtl(int(drawable.texture.width),int(drawable.texture.height),info);
   auto surface=SkSurfaces::WrapBackendRenderTarget(_context.get(),target,kTopLeft_GrSurfaceOrigin,kBGRA_8888_SkColorType,nullptr,nullptr);
   if(!surface)return;
   surface->getCanvas()->scale(scale,scale);lightui::SkiaCanvas canvas(*surface->getCanvas(),_face,[[NSBundle mainBundle].resourcePath UTF8String]);_app.paint(canvas);
   _context->flushAndSubmit();id<MTLCommandBuffer> buffer=[_queue commandBuffer];[buffer presentDrawable:drawable];[buffer commit];_app.markClean();
-  if(getenv("LIGHTUI_BENCH"))_benchMs.push_back((CACurrentMediaTime()-started)*1000);
+  if(getenv("LIGHTUI_BENCH")){_benchMs.push_back((CACurrentMediaTime()-started)*1000);_benchDrawMs.push_back((CACurrentMediaTime()-drawStarted)*1000);}
 }
 - (void)benchmarkTick:(CADisplayLink*)link {
   static int step=0;
   int hz=std::max(60,int(self.window.screen.maximumFramesPerSecond));int total=hz*8;
-  if(step>=total){[link invalidate];if(!_benchMs.empty()){std::sort(_benchMs.begin(),_benchMs.end());size_t p95=size_t((_benchMs.size()-1)*.95),p99=size_t((_benchMs.size()-1)*.99);fprintf(stdout,"LIGHTUI_NATIVE_BENCH target_hz=%d frames=%zu submit_p95_ms=%.3f submit_p99_ms=%.3f\n",hz,_benchMs.size(),_benchMs[p95],_benchMs[p99]);fflush(stdout);}return;}
+  if(step>=total){[link invalidate];if(!_benchMs.empty()){std::sort(_benchMs.begin(),_benchMs.end());std::sort(_benchDrawMs.begin(),_benchDrawMs.end());size_t p95=size_t((_benchMs.size()-1)*.95),p99=size_t((_benchMs.size()-1)*.99);fprintf(stdout,"LIGHTUI_NATIVE_BENCH target_hz=%d frames=%zu acquire_through_commit_p95_ms=%.3f acquire_through_commit_p99_ms=%.3f draw_through_commit_p95_ms=%.3f draw_through_commit_p99_ms=%.3f\n",hz,_benchMs.size(),_benchMs[p95],_benchMs[p99],_benchDrawMs[p95],_benchDrawMs[p99]);fflush(stdout);}return;}
   _app.dispatch({lightui::EventType::Scroll,0,0,4000.f/total});[self render];++step;
 }
 - (void)send:(lightui::Event)e { if(_app.dispatch(e))[self requestFrame]; }
