@@ -251,7 +251,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
           if (!specification)
             block(
               context,
-              'Keeplune 品牌图标 · 密码柜',
+              'Keeplune 品牌图标 · 艺术字 p',
               Wrap(
                 spacing: KSpace.xl,
                 runSpacing: KSpace.md,
@@ -273,7 +273,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                     ),
                 ],
               ),
-              description: '组合转盘标识密码柜，门把手取自名称里的 L。',
+              description: '小写 p 采用偏心字肚、镂空和斜切尾笔。',
             ),
           for (final (title, detail) in topics) ...[
             Padding(

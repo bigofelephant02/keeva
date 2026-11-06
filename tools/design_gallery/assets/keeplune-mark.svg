@@ -1,31 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="tile" x1="150" y1="100" x2="868" y2="912" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#22357E"/>
-      <stop offset="1" stop-color="#101738"/>
+    <linearGradient id="tile" x1="155" y1="125" x2="880" y2="930" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#324DE3"/>
+      <stop offset="1" stop-color="#1B206E"/>
     </linearGradient>
-    <linearGradient id="door" x1="305" y1="257" x2="730" y2="781" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F1F6FF"/>
-      <stop offset=".46" stop-color="#C0D1F2"/>
-      <stop offset="1" stop-color="#819BCF"/>
-    </linearGradient>
-    <linearGradient id="dial" x1="375" y1="387" x2="608" y2="657" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#3F68F5"/>
-      <stop offset="1" stop-color="#253E9C"/>
+    <linearGradient id="letter" x1="595" y1="245" x2="350" y2="765" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FCFCFF"/>
+      <stop offset=".62" stop-color="#E0E7FF"/>
+      <stop offset="1" stop-color="#A9BDFF"/>
     </linearGradient>
   </defs>
   <rect x="96" y="96" width="832" height="832" rx="190" fill="url(#tile)"/>
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="none" stroke="#829BEF" stroke-opacity=".31" stroke-width="8"/>
-  <rect x="218" y="248" width="588" height="562" rx="124" fill="#0C153B" opacity=".55"/>
-  <rect x="220" y="228" width="584" height="562" rx="124" fill="#6E89C1"/>
-  <rect x="236" y="244" width="552" height="530" rx="108" fill="url(#door)"/>
-  <rect x="265" y="273" width="494" height="472" rx="86" fill="none" stroke="#F2F6FF" stroke-opacity=".73" stroke-width="10"/>
-  <path d="M746 367h28m-28 284h28" fill="none" stroke="#45619F" stroke-linecap="round" stroke-width="29"/>
-  <circle cx="442" cy="522" r="148" fill="#526DA5"/>
-  <circle cx="442" cy="512" r="139" fill="url(#dial)" stroke="#EDF3FF" stroke-width="9"/>
-  <path d="M370 422l9 12m25-31 5 14m33-21v16m38-9-5 14m39 5-9 12" fill="none" stroke="#DCE7FF" stroke-linecap="round" stroke-width="9"/>
-  <circle cx="442" cy="527" r="70" fill="#203679" stroke="#9DB6FF" stroke-width="9"/>
-  <path d="M410 527h64" fill="none" stroke="#E4EDFF" stroke-linecap="round" stroke-width="21"/>
-  <path d="M646 445v127h44" fill="none" stroke="#6C85B7" stroke-linecap="round" stroke-linejoin="round" stroke-width="46"/>
-  <path d="M646 437v127h44" fill="none" stroke="#F1F6FF" stroke-linecap="round" stroke-linejoin="round" stroke-width="36"/>
+  <path fill="url(#letter)" fill-rule="evenodd" d="
+    M263 736 L362 352
+    C382 277 451 237 545 237
+    C673 237 761 305 761 416
+    C761 532 675 608 556 608
+    C513 608 478 598 448 578
+    L413 713 C407 735 394 749 373 756
+    L302 778 C277 786 257 760 263 736 Z
+
+    M479 391 L462 456
+    C482 481 515 495 553 495
+    C609 495 649 463 649 419
+    C649 374 609 347 553 347
+    C519 347 489 363 479 391 Z"/>
 </svg>
