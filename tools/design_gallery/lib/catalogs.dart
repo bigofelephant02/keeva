@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'entry_fields_draft.dart';
+
 Widget block(
   BuildContext context,
   String title,
@@ -462,22 +464,8 @@ class ComponentCatalog extends StatefulWidget {
 }
 
 class _ComponentCatalogState extends State<ComponentCatalog> {
-  final account = TextEditingController(text: 'design@example.invalid');
-  final password = TextEditingController(text: 'demo-only');
-  bool hidden = true,
-      error = false,
-      selected = true,
-      favorite = false,
-      saving = false;
+  bool selected = true, favorite = false, saving = false;
   String menu = '尚未选择菜单动作';
-  @override
-  void dispose() {
-    account.clear();
-    account.dispose();
-    password.clear();
-    password.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => Material(
@@ -485,6 +473,12 @@ class _ComponentCatalogState extends State<ComponentCatalog> {
     child: ListView(
       padding: EdgeInsets.all(KDesign.of(context).metrics.pageInset),
       children: [
+        block(
+          context,
+          '输入与表单',
+          const EntryFieldsDraft(),
+          description: '编辑示例条目。清空标题后保存可查看字段错误。请使用虚构内容。',
+        ),
         block(
           context,
           '按钮',
@@ -582,46 +576,6 @@ class _ComponentCatalogState extends State<ComponentCatalog> {
                 onPressed: () {},
               ),
               const KIconAction(icon: Icons.lock_outline, label: '锁定（不可用）'),
-            ],
-          ),
-        ),
-        block(
-          context,
-          '固定标签输入框',
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              KField(
-                label: '用户名',
-                controller: account,
-                keyboardType: TextInputType.emailAddress,
-                inputAction: TextInputAction.next,
-                error: error ? '请输入完整的邮箱地址。' : null,
-                help: '这是虚构示例，请勿填写真实凭据。',
-              ),
-              const SizedBox(height: 16),
-              KField(
-                label: '密码',
-                controller: password,
-                obscure: hidden,
-                trailing: KIconAction(
-                  icon: hidden
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  label: hidden ? '显示密码' : '隐藏密码',
-                  onPressed: () => setState(() => hidden = !hidden),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: KButton(
-                  '切换字段错误',
-                  onPressed: () => setState(() => error = !error),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const KField(label: '不可编辑字段', hint: '当前不可用', enabled: false),
             ],
           ),
         ),
