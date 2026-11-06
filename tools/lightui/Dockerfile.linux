@@ -1,0 +1,6 @@
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN sed -i 's|http://ports.ubuntu.com/ubuntu-ports/|http://mirrors.tuna.tsinghua.edu.cn/ubuntu-ports/|g' /etc/apt/sources.list.d/ubuntu.sources \
+ && apt-get update -qq \
+ && apt-get install -y -qq clang ninja-build cmake pkg-config python3 git libgtk-4-dev libepoxy-dev libfontconfig1-dev libfreetype-dev libharfbuzz-dev libpng-dev libjpeg-turbo8-dev libwebp-dev libicu-dev zlib1g-dev xvfb xauth libgl1-mesa-dri mesa-utils fonts-noto-core \
+ && rm -rf /var/lib/apt/lists/*

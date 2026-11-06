@@ -1,0 +1,96 @@
+#import <AppKit/AppKit.h>
+#import <QuartzCore/CAMetalLayer.h>
+#import <QuartzCore/CADisplayLink.h>
+#import <Metal/Metal.h>
+#include <algorithm>
+#include <vector>
+#include "../../core/ui.h"
+#include "../../skia/skia_canvas.h"
+#include "include/core/SkSurface.h"
+#include "include/core/SkColorSpace.h"
+#include "include/core/SkFontMgr.h"
+#include "include/ports/SkFontMgr_mac_ct.h"
+#include "include/gpu/ganesh/GrDirectContext.h"
+#include "include/gpu/ganesh/GrBackendSurface.h"
+#include "include/gpu/ganesh/SkSurfaceGanesh.h"
+#include "include/gpu/ganesh/mtl/GrMtlBackendContext.h"
+#include "include/gpu/ganesh/mtl/GrMtlBackendSurface.h"
+#include "include/gpu/ganesh/mtl/GrMtlDirectContext.h"
+
+@interface LightView : NSView <NSTextFieldDelegate>
+@end
+@implementation LightView {
+  lightui::App _app;
+  NSTextField *_field;
+  id<MTLDevice> _device;
+  id<MTLCommandQueue> _queue;
+  sk_sp<GrDirectContext> _context;
+  sk_sp<SkTypeface> _face;
+  BOOL _queued;
+  std::vector<double> _benchMs;
+}
+- (BOOL)isFlipped { return YES; }
+- (BOOL)acceptsFirstResponder { return YES; }
+- (instancetype)initWithFrame:(NSRect)frame {
+  if((self=[super initWithFrame:frame])) {
+    _app.setRoot(lightui::sampleTree());
+    _device=MTLCreateSystemDefaultDevice();_queue=[_device newCommandQueue];
+    CAMetalLayer *metal=[CAMetalLayer layer];metal.device=_device;metal.pixelFormat=MTLPixelFormatBGRA8Unorm;metal.framebufferOnly=NO;metal.opaque=YES;
+    self.wantsLayer=YES;self.layer=metal;
+    _field=[NSTextField new];_field.placeholderString=@"Native input";_field.delegate=self;[self addSubview:_field];
+    GrMtlBackendContext backend={};backend.fDevice.retain((__bridge void*)_device);backend.fQueue.retain((__bridge void*)_queue);
+    _context=GrDirectContexts::MakeMetal(backend);
+    auto fonts=SkFontMgr_New_CoreText(nullptr);_face=fonts->matchFamilyStyle("PingFang SC",SkFontStyle::Normal());
+  }return self;
+}
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow];[self relayout]; }
+- (void)relayout {
+  auto& s=_app.layout({float(self.bounds.size.width),float(self.bounds.size.height),float(self.window.backingScaleFactor?:1),1,{}});
+  if(auto* box=s.find(4))_field.frame=NSMakeRect(box->rect.x+4,box->rect.y+4,box->rect.w-8,box->rect.h-8);
+  [self requestFrame];
+}
+- (void)setFrameSize:(NSSize)size { [super setFrameSize:size];[self relayout]; }
+- (void)viewDidChangeBackingProperties { [super viewDidChangeBackingProperties];[self relayout]; }
+- (void)requestFrame {
+  if(_queued)return;_queued=YES;
+  dispatch_async(dispatch_get_main_queue(),^{self->_queued=NO;[self render];});
+}
+- (void)render {
+  if(!_context||!self.window||self.bounds.size.width<1||self.bounds.size.height<1)return;
+  CFTimeInterval started=CACurrentMediaTime();
+  CAMetalLayer *metal=(CAMetalLayer*)self.layer;
+  CGFloat scale=self.window.backingScaleFactor?:1;
+  metal.drawableSize=CGSizeMake(self.bounds.size.width*scale,self.bounds.size.height*scale);
+  id<CAMetalDrawable> drawable=[metal nextDrawable];if(!drawable)return;
+  GrMtlTextureInfo info;info.fTexture.retain((__bridge const void*)drawable.texture);
+  auto target=GrBackendRenderTargets::MakeMtl(int(drawable.texture.width),int(drawable.texture.height),info);
+  auto surface=SkSurfaces::WrapBackendRenderTarget(_context.get(),target,kTopLeft_GrSurfaceOrigin,kBGRA_8888_SkColorType,nullptr,nullptr);
+  if(!surface)return;
+  surface->getCanvas()->scale(scale,scale);lightui::SkiaCanvas canvas(*surface->getCanvas(),_face);_app.paint(canvas);
+  _context->flushAndSubmit();id<MTLCommandBuffer> buffer=[_queue commandBuffer];[buffer presentDrawable:drawable];[buffer commit];_app.markClean();
+  if(getenv("LIGHTUI_BENCH"))_benchMs.push_back((CACurrentMediaTime()-started)*1000);
+}
+- (void)benchmarkTick:(CADisplayLink*)link {
+  static int step=0;
+  int hz=std::max(60,int(self.window.screen.maximumFramesPerSecond));int total=hz*8;
+  if(step>=total){[link invalidate];if(!_benchMs.empty()){std::sort(_benchMs.begin(),_benchMs.end());size_t p95=size_t((_benchMs.size()-1)*.95),p99=size_t((_benchMs.size()-1)*.99);fprintf(stdout,"LIGHTUI_NATIVE_BENCH target_hz=%d frames=%zu submit_p95_ms=%.3f submit_p99_ms=%.3f\n",hz,_benchMs.size(),_benchMs[p95],_benchMs[p99]);fflush(stdout);}return;}
+  _app.dispatch({lightui::EventType::Scroll,0,0,4000.f/total});[self render];++step;
+}
+- (void)send:(lightui::Event)e { if(_app.dispatch(e))[self requestFrame]; }
+- (void)mouseDown:(NSEvent*)e { NSPoint p=[self convertPoint:e.locationInWindow fromView:nil];[self.window makeFirstResponder:self];[self send:{lightui::EventType::PointerDown,float(p.x),float(p.y)}]; }
+- (void)mouseUp:(NSEvent*)e { NSPoint p=[self convertPoint:e.locationInWindow fromView:nil];[self send:{lightui::EventType::PointerUp,float(p.x),float(p.y)}]; }
+- (void)mouseDragged:(NSEvent*)e { NSPoint p=[self convertPoint:e.locationInWindow fromView:nil];[self send:{lightui::EventType::PointerMove,float(p.x),float(p.y)}]; }
+- (void)scrollWheel:(NSEvent*)e { [self send:{lightui::EventType::Scroll,0,0,float(-e.scrollingDeltaY)}]; }
+- (void)keyDown:(NSEvent*)e { int key=e.keyCode==48?9:e.keyCode==36?13:0;if(key)[self send:{lightui::EventType::Key,0,0,0,key}];else[super keyDown:e]; }
+@end
+@interface LightDelegate:NSObject<NSApplicationDelegate>@property(strong) NSWindow* window;@end
+@implementation LightDelegate
+- (void)applicationDidFinishLaunching:(NSNotification*)note {
+  NSRect frame=NSMakeRect(0,0,800,600);
+  self.window=[[NSWindow alloc]initWithContentRect:frame styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
+  self.window.title=@"Light UI Core";self.window.contentView=[[LightView alloc]initWithFrame:frame];[self.window center];[self.window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
+  if(getenv("LIGHTUI_BENCH")){int hz=std::max(60,int(self.window.screen.maximumFramesPerSecond));CADisplayLink *link=[self.window.screen displayLinkWithTarget:self.window.contentView selector:@selector(benchmarkTick:)];link.preferredFrameRateRange=CAFrameRateRangeMake(60,hz,hz);[link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];}
+}
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app{return YES;}
+@end
+int main(){@autoreleasepool{NSApplication* app=[NSApplication sharedApplication];app.activationPolicy=NSApplicationActivationPolicyRegular;LightDelegate* d=[LightDelegate new];app.delegate=d;[app run];}return 0;}
