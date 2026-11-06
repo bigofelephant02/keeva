@@ -403,7 +403,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                           leading: EntryAvatar(
                             title: title,
                             entryType: entry['entryType'] as String?,
-                            size: 40,
+                            size: d.metrics.workspaceRowIcon,
                           ),
                           compact: listDensity == 'compact',
                           onTap: () => select(entry['id'] as String),

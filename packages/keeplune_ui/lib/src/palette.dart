@@ -135,6 +135,13 @@ class KPalette {
         KColorRole.scrim: c.scrim.withValues(alpha: dark ? .60 : .40),
         KColorRole.shadow: c.shadow.withValues(alpha: dark ? .40 : .14),
         if (curated) ...{
+          KColorRole.navigation: neutral(0xfff3f6fa, 0xff202832),
+          KColorRole.text: neutral(0xff222d3a, 0xffe7edf5),
+          KColorRole.secondary: neutral(0xff536274, 0xffadbacb),
+          KColorRole.separator: neutral(0xffe1e7ee, 0xff364250),
+          KColorRole.selection: primaryTone(
+            dark ? (contrast ? 40 : 30) : (contrast ? 85 : 92),
+          ),
           KColorRole.accent: neutral(0xff354c63, 0xffb8cde3),
           KColorRole.actionFill: neutral(0xff354c63, 0xffb8cde3),
           KColorRole.onAccent: neutral(0xffffffff, 0xff172b40),

@@ -243,7 +243,7 @@ class _SamplePagesState extends State<SamplePages> {
               Expanded(
                 child: Text(
                   onlyFavorites ? '收藏' : '所有条目',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: KDesign.of(context).typography.workspaceHeading,
                 ),
               ),
               KIconAction(
@@ -323,6 +323,7 @@ class _SamplePagesState extends State<SamplePages> {
                     const SizedBox(height: 20),
                     KItem(
                       title: const Text('所有条目'),
+                      titleTextStyle: d.typography.workspaceNavigation,
                       leading: const Icon(Icons.grid_view_outlined),
                       selected: !onlyFavorites,
                       selectedTileColor: d.navigationSelection,
@@ -331,6 +332,7 @@ class _SamplePagesState extends State<SamplePages> {
                     ),
                     KItem(
                       title: const Text('收藏'),
+                      titleTextStyle: d.typography.workspaceNavigation,
                       leading: const Icon(Icons.star_outline),
                       selected: onlyFavorites,
                       selectedTileColor: d.navigationSelection,
@@ -395,7 +397,7 @@ class _SamplePagesState extends State<SamplePages> {
                 Flexible(
                   child: Text(
                     saved.first,
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: d.typography.workspaceEntryHeading,
                   ),
                 ),
               ],
@@ -423,7 +425,7 @@ class _SamplePagesState extends State<SamplePages> {
                 ),
                 KButton(
                   '编辑',
-                  kind: KButtonKind.tonal,
+                  kind: KButtonKind.quiet,
                   icon: Icons.edit_outlined,
                   onPressed: () => setState(() => page = 2),
                 ),
@@ -464,11 +466,18 @@ class _SamplePagesState extends State<SamplePages> {
     String value, {
     bool sensitive = false,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 24),
+    padding: EdgeInsets.only(
+      bottom: KDesign.of(context).profile.touch ? KSpace.xl : KSpace.lg,
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          label,
+          style: KDesign.of(context).typography.workspaceFieldLabel.copyWith(
+            color: KDesign.of(context).secondary,
+          ),
+        ),
         const SizedBox(height: 4),
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,

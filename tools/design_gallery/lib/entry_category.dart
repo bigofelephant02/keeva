@@ -9,16 +9,22 @@ enum EntryCategory {
   note('笔记', Icons.sticky_note_2_rounded, 0xffff8200, lightInk: false),
   cloud('云服务', Icons.cloud_rounded, 0xff009dbd);
 
-  const EntryCategory(this.label, this.glyph, this.seed, {this.lightInk = true});
+  const EntryCategory(
+    this.label,
+    this.glyph,
+    this.seed, {
+    this.lightInk = true,
+  });
 
   final String label;
   final IconData glyph;
   final int seed;
   final bool lightInk;
 
-  KCategoryIcon marker(KDesign design) => KCategoryIcon(
+  KCategoryIcon marker(KDesign design, {double? size}) => KCategoryIcon(
     icon: glyph,
     colors: KCategoryIcon.colorsForSeed(design, seed, lightInk: lightInk),
+    size: size,
   );
 }
 
@@ -44,23 +50,12 @@ class CategoryEntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    return KItem(
+    return KEntryListItem(
       selected: selected,
-      selectedTileColor: design.navigationSelection,
-      selectedColor: design.onNavigationSelection,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: KSpace.md,
-        vertical: 6,
-      ),
-      minTileHeight: design.profile.touch ? 76 : 64,
-      horizontalTitleGap: KSpace.md,
-      leading: category.marker(design),
-      title: Text(title, maxLines: maxLines, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        subtitle,
-        maxLines: maxLines,
-        overflow: TextOverflow.ellipsis,
-      ),
+      leading: category.marker(design, size: design.metrics.workspaceRowIcon),
+      title: title,
+      subtitle: subtitle,
+      maxLines: maxLines,
       trailing: trailing,
       onTap: onTap,
     );

@@ -64,13 +64,17 @@ class EntryDetailField extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: KSpace.xl),
+      padding: EdgeInsets.only(
+        bottom: design.profile.touch ? KSpace.xl : KSpace.lg,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: design.typography.caption.copyWith(color: design.secondary),
+            style: design.typography.workspaceFieldLabel.copyWith(
+              color: design.secondary,
+            ),
           ),
           const SizedBox(height: KSpace.xs),
           Row(
@@ -121,7 +125,9 @@ class EntryDetailModified extends StatelessWidget {
         Text(
           '最近修改 · ${localizations.formatShortDate(modified)} '
           '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(modified))}',
-          style: design.typography.caption.copyWith(color: design.secondary),
+          style: design.typography.workspaceFieldLabel.copyWith(
+            color: design.secondary,
+          ),
         ),
       ],
     );

@@ -23,6 +23,7 @@ class EntryAvatar extends StatelessWidget {
       return KCategoryIcon(
         icon: Icons.key_rounded,
         colors: KCategoryIcon.colorsForSeed(design, 0xff1369ff),
+        size: size,
       );
     }
     final text = title.trim();

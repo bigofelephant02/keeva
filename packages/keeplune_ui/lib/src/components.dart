@@ -3,7 +3,7 @@ import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 
 import 'tokens.dart';
 import 'editor.dart';
-import 'product_controls.dart' show kActionStyle;
+import 'product_controls.dart' show KItem, kActionStyle;
 
 enum KButtonKind { primary, secondary, tonal, quiet, danger }
 
@@ -16,11 +16,13 @@ class KCategoryIcon extends StatelessWidget {
     required this.icon,
     this.tone = KIconTone.primary,
     this.colors,
+    this.size,
   });
 
   final IconData icon;
   final KIconTone tone;
   final (Color background, Color foreground)? colors;
+  final double? size;
 
   static (Color, Color) colorsForSeed(
     KDesign design,
@@ -52,19 +54,82 @@ class KCategoryIcon extends StatelessWidget {
         d.palette[KColorRole.onTertiaryAccent],
       ),
     };
+    final dimension = size ?? d.metrics.categoryIconSize;
     return ExcludeSemantics(
       child: SizedBox.square(
-        dimension: d.metrics.categoryIconSize,
+        dimension: dimension,
         child: DecoratedBox(
           decoration: BoxDecoration(color: background, shape: BoxShape.circle),
           child: Center(
             child: Icon(
               icon,
               color: foreground,
-              size: d.metrics.categoryGlyphSize,
+              size: dimension / 2,
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class KEntryListItem extends StatelessWidget {
+  const KEntryListItem({
+    super.key,
+    required this.title,
+    required this.leading,
+    this.subtitle,
+    this.trailing,
+    this.selected = false,
+    this.compact = false,
+    this.maxLines = 1,
+    this.onTap,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget leading;
+  final Widget? trailing;
+  final bool selected, compact;
+  final int maxLines;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = KDesign.of(context);
+    final supportingText = subtitle;
+    // Keep tile paint on this surface so it scrolls and clips with the row.
+    return Material(
+      type: MaterialType.transparency,
+      child: KItem(
+        minTileHeight: compact
+            ? d.metrics.workspaceCompactRowHeight
+            : d.metrics.workspaceRowHeight,
+        minVerticalPadding: compact ? KSpace.xs : KSpace.sm,
+        horizontalTitleGap: KSpace.md,
+        contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+        selected: selected,
+        selectedColor: d.onSelection,
+        selectedTileColor: d.selection,
+        leading: leading,
+        trailing: trailing,
+        title: Text(
+          title,
+          maxLines: maxLines,
+          overflow: TextOverflow.ellipsis,
+          style: d.typography.workspaceRowTitle(selected: selected),
+        ),
+        subtitle: supportingText == null || supportingText.isEmpty
+            ? null
+            : Text(
+                supportingText,
+                maxLines: maxLines,
+                overflow: TextOverflow.ellipsis,
+                style: d.typography.workspaceRowSubtitle.copyWith(
+                  color: d.secondary,
+                ),
+              ),
+        onTap: onTap,
       ),
     );
   }

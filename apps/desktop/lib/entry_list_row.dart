@@ -21,36 +21,17 @@ class EntryListRow extends StatelessWidget {
   final Widget? leading;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) {
-    final d = KDesign.of(context);
-    // ListTile paints its selection and hover on the nearest Material.
-    // Keep that surface in the row so the viewport clips it with the text.
-    return Material(
-      type: MaterialType.transparency,
-      child: KItem(
-        dense: false,
-        minTileHeight: compact ? 56 : 64,
-        minVerticalPadding: compact ? 4 : 6,
-        horizontalTitleGap: 14,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-        selected: selected,
-        leading: leading ?? EntryAvatar(title: title, size: 40),
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: d.typography.entryTitle,
+  Widget build(BuildContext context) => KEntryListItem(
+    title: title,
+    subtitle: username,
+    selected: selected,
+    compact: compact,
+    leading:
+        leading ??
+        EntryAvatar(
+          title: title,
+          size: KDesign.of(context).metrics.workspaceRowIcon,
         ),
-        subtitle: username?.isNotEmpty == true
-            ? Text(
-                username!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: d.typography.entrySubtitle.copyWith(color: d.secondary),
-              )
-            : null,
-        onTap: onTap,
-      ),
-    );
-  }
+    onTap: onTap,
+  );
 }

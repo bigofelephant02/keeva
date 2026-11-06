@@ -11,6 +11,7 @@ abstract final class KeepluneTheme {
     Brightness brightness, {
     Color accent = fallbackAccent,
     bool highContrast = false,
+    KColorway colorway = KColorway.indigo,
   }) {
     final d = KDesign(
       profile: switch (defaultTargetPlatform) {
@@ -20,6 +21,7 @@ abstract final class KeepluneTheme {
       },
       brightness: brightness,
       highContrast: highContrast,
+      colorway: colorway,
     );
     final base = d.theme();
     final shape = RoundedSuperellipseBorder(
@@ -44,7 +46,10 @@ abstract final class KeepluneTheme {
         minLeadingWidth: 20,
         horizontalTitleGap: 12,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        titleTextStyle: d.typography.body.copyWith(color: d.text),
+        titleTextStyle: (colorway == KColorway.slateDraft
+                ? d.typography.workspaceNavigation
+                : d.typography.body)
+            .copyWith(color: d.text),
         subtitleTextStyle: d.typography.caption.copyWith(color: d.secondary),
         iconColor: d.secondary,
         selectedColor: d.onSelection,

@@ -8543,7 +8543,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Map<String, dynamic>? get selectedEntrySummary =>
       entries.where((entry) => entry['id'] == selected).firstOrNull;
 
-  Widget entryIcon({double size = 48}) => EntryAvatar(
+  Widget entryIcon({double size = 40}) => EntryAvatar(
     title: selectedTitle ?? '',
     bytes: selectedIconBytes,
     size: size,
@@ -8687,6 +8687,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             WorkspaceHeader(
               leading: entryIcon(),
               title: selectedTitle?.isNotEmpty == true ? selectedTitle! : '条目',
+              subtitle: selectedEntryGroupLabel,
               actions: Wrap(
                 spacing: KSpace.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -8712,7 +8713,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
                         child: KButton(
                           '编辑',
-                          kind: KButtonKind.tonal,
+                          kind: KButtonKind.quiet,
                           key: const Key('edit-entry-workspace'),
                           onPressed: commandHandler(AppCommand.editEntry),
                           icon: Icons.edit_outlined,
@@ -8832,15 +8833,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 ],
               ),
             ),
-            if (selectedEntryGroupLabel case final groupLabel?) ...[
-              const SizedBox(height: KSpace.sm),
-              Text(
-                groupLabel,
-                style: KDesign.of(context).typography.caption.copyWith(
-                  color: KDesign.of(context).secondary,
-                ),
-              ),
-            ],
             if (selectedTags.isNotEmpty ||
                 selectedInheritedTags.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -9209,7 +9201,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       child: Focus(
         autofocus: true,
         child: Theme(
-          data: token == null
+          data: unlocked
+              ? KeepluneTheme.create(
+                  Theme.of(context).brightness,
+                  highContrast: KDesign.of(context).highContrast,
+                  colorway: KColorway.slateDraft,
+                )
+              : token == null
               ? entryDesign(context).theme()
               : Theme.of(context),
           child: Scaffold(
@@ -9425,6 +9423,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   child: unlocked
                       ? LayoutBuilder(
                           builder: (context, constraints) {
+                            final design = KDesign.of(context);
                             final width = constraints.maxWidth;
                             final wide = width >= sidebarWidth + 260 + 320 + 12;
                             final medium = width >= 820 && !wide;
@@ -9746,7 +9745,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                   : group['name']
                                                                         as String,
                                                               style: group['parent'] == null
-                                                                  ? const TextStyle(fontWeight: FontWeight.w600)
+                                                                  ? const TextStyle(fontWeight: FontWeight.w500)
                                                                   : null,
                                                               overflow:
                                                                   TextOverflow
@@ -10019,17 +10018,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 ),
                                               ),
                                             Padding(
-                                              padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
+                                              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
                                               child: Align(
                                                 alignment: Alignment.centerLeft,
                                                 child: Text(
                                                   filter.text.isNotEmpty ? '搜索结果' : favoritesOnly ? '收藏' : recentOnly ? '最近使用' : tagFilter != null ? '标签条目' : selectedGroup != null ? '分组条目' : '全部条目',
-                                                  style: entryDesign(context).typography.title,
+                                                  style: design.typography.workspaceHeading,
                                                 ),
                                               ),
                                             ),
                                             Padding(
-                                              padding: const EdgeInsets.all(16),
+                                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                                               child: Row(
                                                 children: [
                                                   Expanded(
@@ -10305,8 +10304,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                           crossAxisAlignment: CrossAxisAlignment.stretch,
                                                           children: [
                                                             if (beginsSection) Padding(
-                                                              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                                                              child: Text(section, style: entryDesign(context).typography.caption.copyWith(color: entryDesign(context).secondary, fontWeight: FontWeight.w500)),
+                                                              padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+                                                              child: Text(section, style: design.typography.workspaceFieldLabel.copyWith(color: design.secondary)),
                                                             ),
                                                             GestureDetector(
                                                           onSecondaryTapDown:
@@ -10373,7 +10372,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                       title: entry['title'] as String? ?? '',
                                                                       entryType: entry['entryType'] as String?,
                                                                       bytes: selected == entry['id'] ? selectedIconBytes : null,
-                                                                      size: 40,
+                                                                      size: design.metrics.workspaceRowIcon,
                                                                     ),
                                                               onTap: busy
                                                                   ? null

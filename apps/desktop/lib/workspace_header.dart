@@ -8,16 +8,19 @@ class WorkspaceHeader extends StatelessWidget {
     required this.leading,
     required this.title,
     required this.actions,
+    this.subtitle,
     this.selectableTitle = true,
   });
 
   final Widget leading, actions;
   final String title;
+  final String? subtitle;
   final bool selectableTitle;
 
   @override
   Widget build(BuildContext context) {
-    final style = KDesign.of(context).typography.title;
+    final design = KDesign.of(context);
+    final style = design.typography.workspaceEntryHeading;
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -30,9 +33,27 @@ class WorkspaceHeader extends StatelessWidget {
             leading,
             const SizedBox(width: KSpace.md),
             Flexible(
-              child: selectableTitle
-                  ? SelectableText(title, style: style)
-                  : Text(title, style: style),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (selectableTitle)
+                    SelectableText(title, style: style)
+                  else
+                    Text(title, style: style),
+                  if (subtitle case final text?) ...[
+                    const SizedBox(height: KSpace.xs),
+                    Text(
+                      text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: design.typography.workspaceFieldLabel.copyWith(
+                        color: design.secondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
