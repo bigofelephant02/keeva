@@ -309,32 +309,36 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
       widget.saving || widget.staged || widget.submissionBlocked;
   Widget fieldRow(
     BuildContext context,
-    EntryDraftField field,
-    bool inlineLabel, {
+    EntryDraftField field, {
     bool showLabel = true,
   }) {
     final design = KDesign.of(context);
+    final heading = field.name == 'Title';
     final custom = !standard.contains(field.name);
     final canChange = !inputBlocked && !generating;
     if (field.removed) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(
-          children: [
-            Expanded(child: Text('${label(field.name)} · 已移除')),
-            KTextAction(
-              key: Key('workspace-restore-${field.name}'),
-              onPressed: canChange
-                  ? () {
-                      setState(() => field.removed = false);
-                      widget.onDraftChanged();
-                    }
-                  : null,
-              child: const Text('撤销'),
-            ),
-          ],
-        ),
+      final restore = KTextAction(
+        key: Key('workspace-restore-${field.name}'),
+        onPressed: canChange
+            ? () {
+                setState(() => field.removed = false);
+                widget.onDraftChanged();
+              }
+            : null,
+        child: const Text('撤销'),
       );
+      return heading
+          ? Row(
+              children: [
+                const Expanded(child: Text('标题已移除')),
+                restore,
+              ],
+            )
+          : KDetailField(
+              label: showLabel ? label(field.name) : null,
+              value: const Text('已移除'),
+              actions: [restore],
+            );
     }
     final orderAction = Semantics(
       container: true,
@@ -419,8 +423,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
       child: protectedTextField(
         KTextInput(
           key: Key('workspace-${field.name}'),
-          style: field.name == 'Title'
-              ? design.typography.entryTitle
+          style: heading
+              ? design.typography.workspaceEntryHeading
               : design.typography.body,
           textAlignVertical: TextAlignVertical.center,
           controller: field.controller,
@@ -431,11 +435,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               : field.name == 'Notes'
               ? 5
               : 1,
-          minLines: hidden
-              ? 1
-              : field.name == 'Notes'
-              ? 3
-              : 1,
+          minLines: !hidden && field.name == 'Notes' ? 3 : 1,
           autofillHints: null,
           enableIMEPersonalizedLearning: false,
           enableSuggestions: false,
@@ -443,9 +443,13 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           smartDashesType: SmartDashesType.disabled,
           smartQuotesType: SmartQuotesType.disabled,
           spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-          decoration: KEditorFields.decoration(
-            context,
-          ).copyWith(suffixIcon: sensitive ? const SizedBox(width: 48) : null),
+          decoration:
+              (heading && !sensitive
+                      ? KDetailHeader.titleDecoration(context, hint: '标题')
+                      : KEditorFields.decoration(context))
+                  .copyWith(
+                    suffixIcon: sensitive ? const SizedBox(width: 48) : null,
+                  ),
           onChanged: (_) {
             setState(() {});
             widget.onDraftChanged();
@@ -475,19 +479,19 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         semanticLabel: label(field.name),
       ),
     );
-    return KEditorFieldRow(
-      key: ObjectKey(field),
-      label: showLabel ? label(field.name) : null,
-      inline: inlineLabel,
-      input: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    if (heading) {
+      return Row(
         children: [
           Expanded(child: input),
-          const SizedBox(width: KSpace.xs),
-          if (generatorAction != null) generatorAction,
           orderAction,
         ],
-      ),
+      );
+    }
+    return KDetailField(
+      key: ObjectKey(field),
+      label: showLabel ? label(field.name) : null,
+      input: input,
+      actions: [if (generatorAction != null) generatorAction, orderAction],
     );
   }
 
@@ -556,30 +560,10 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
 
   Widget buildEditor(BuildContext context) {
     final design = KDesign.of(context);
-    return ColoredBox(
-      color: design.surface,
-      child: Align(
-        alignment: AlignmentDirectional.topStart,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-          child: LayoutBuilder(
-            builder: (context, bounds) => editorForm(
-              context,
-              inlineLabels: KEditorFieldRow.usesInlineLabels(
-                context,
-                bounds.maxWidth -
-                    2 * (design.metrics.pageInset + KEditorFields.inset),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget editorForm(BuildContext context, {required bool inlineLabels}) {
-    final design = KDesign.of(context);
     final inset = design.metrics.pageInset;
+    final title = widget.fields
+        .where((field) => field.name == 'Title')
+        .firstOrNull;
     final login = widget.fields.where(
       (field) =>
           standard.contains(field.name) &&
@@ -615,12 +599,14 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           }
         : '自定义字段';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return KDetailPane(
+      scrollKey: const Key('workspace-scroll'),
       children: [
-        KEditorHeader(
-          widget.creating ? '新建条目' : '编辑条目',
+        KDetailHeader(
+          title: widget.creating ? '新建条目' : '编辑条目',
           leading: widget.leading,
+          subtitle: widget.creating ? null : widget.groupName,
+          titleEditor: title == null ? null : fieldRow(context, title),
           actions: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -643,347 +629,309 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             ],
           ),
         ),
-        const Divider(height: 1),
-        Expanded(
-          child: ListView(
-            key: const Key('workspace-scroll'),
-            padding: EdgeInsets.all(inset),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        const SizedBox(height: KSpace.xl),
+        if (login.isNotEmpty)
+          KDetailSection(
+            primaryHeading,
             children: [
-              KEditorFields(
-                children: [
-                  for (final field in widget.fields.where(
-                    (field) => field.name == 'Title',
-                  ))
-                    fieldRow(context, field, inlineLabels),
-                ],
-              ),
-              if (login.isNotEmpty) ...[
-                const SizedBox(height: KEditorFields.groupGap),
-                KEditorFields(
-                  heading: primaryHeading,
-                  children: [
-                    for (final name in ['UserName', 'Password', 'URL']) ...[
-                      for (final field in login.where(
-                        (field) => field.name == name,
-                      ))
-                        fieldRow(context, field, inlineLabels),
-                      if (name == 'Password' && canAddPassword)
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: KButton(
-                            '添加密码',
-                            kind: KButtonKind.quiet,
-                            icon: Icons.add,
-                            onPressed: inputBlocked || generating
-                                ? null
-                                : () => widget.onAddField('Password', true),
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ],
-              const SizedBox(height: KEditorFields.groupGap),
-              KEditorFields(
-                heading: '备注',
-                children: [
-                  for (final field in notes)
-                    fieldRow(context, field, inlineLabels, showLabel: false),
-                  if (notes.isEmpty)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: KButton(
-                        '添加备注',
-                        kind: KButtonKind.quiet,
-                        icon: Icons.add,
-                        onPressed: inputBlocked || generating
-                            ? null
-                            : () => widget.onAddField('Notes', false),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: KSpace.xl),
-              Text('分组和标签', style: design.typography.section),
-              const SizedBox(height: KSpace.sm),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: KSpace.sm,
-                runSpacing: KSpace.sm,
-                children: [
-                  KTooltip(
-                    message: widget.groupName,
-                    child: KSecondaryAction.icon(
-                      key: const Key('workspace-group'),
-                      onPressed: inputBlocked ? null : widget.onChooseGroup,
-                      icon: const Icon(Icons.folder_outlined),
-                      label: Text(
-                        widget.groupName,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                  KSecondaryAction.icon(
-                    key: const Key('workspace-tags'),
-                    onPressed: inputBlocked ? null : editTags,
-                    icon: const Icon(Icons.label_outline),
-                    label: Text(
-                      widget.tags.isEmpty ? '标签' : '标签 ${widget.tags.length}',
-                    ),
-                  ),
-                  _presentationPicker(context, entryTypeField, '类型'),
-                ],
-              ),
-              const SizedBox(height: KSpace.lg),
-              const Divider(height: 1),
-              KDisclosure(
-                key: const PageStorageKey('entry-extra-section'),
-                maintainState: true,
-                initiallyExpanded: hasExtras,
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: const EdgeInsets.only(top: 12),
-                shape: const Border(),
-                collapsedShape: const Border(),
-                title: Text(
-                  '补充信息',
-                  style: KDesign.of(context).typography.section,
-                ),
-                children: [
-                  Wrap(
-                    spacing: KSpace.sm,
-                    runSpacing: KSpace.sm,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (custom.isNotEmpty || addingField)
-                        Text(customHeading, style: design.typography.section),
-                      if (!widget.fields.any(
-                        (field) => field.name == 'otp' && !field.removed,
-                      ))
-                        KTextAction.icon(
-                          key: const Key('workspace-add-totp'),
-                          onPressed: inputBlocked ? null : widget.onAddTotp,
-                          icon: const Icon(Icons.timer_outlined),
-                          label: const Text('添加 TOTP'),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  for (final field in custom)
-                    fieldRow(context, field, inlineLabels),
-                  if (addingField) ...[
-                    KTextInput(
-                      key: const Key('workspace-new-field-name'),
-                      controller: newFieldName,
-                      autofocus: true,
-                      enabled: !inputBlocked,
-                      autofillHints: null,
-                      enableIMEPersonalizedLearning: false,
-                      enableSuggestions: false,
-                      autocorrect: false,
-                      smartDashesType: SmartDashesType.disabled,
-                      smartQuotesType: SmartQuotesType.disabled,
-                      spellCheckConfiguration:
-                          const SpellCheckConfiguration.disabled(),
-                      decoration: const InputDecoration(
-                        labelText: '字段名称',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    KCheckRow(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('保护此字段'),
-                      value: protectNewField,
-                      onChanged: inputBlocked
+              for (final name in ['UserName', 'Password', 'URL']) ...[
+                for (final field in login.where((field) => field.name == name))
+                  fieldRow(context, field),
+                if (name == 'Password' && canAddPassword)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: KButton(
+                      '添加密码',
+                      kind: KButtonKind.quiet,
+                      icon: Icons.add,
+                      onPressed: inputBlocked || generating
                           ? null
-                          : (value) =>
-                                setState(() => protectNewField = value ?? true),
+                          : () => widget.onAddField('Password', true),
                     ),
-                    if (addFieldError != null)
-                      Text(
-                        addFieldError!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    Row(
-                      children: [
-                        KTextAction(
-                          onPressed: () => setState(() {
-                            newFieldName.clear();
-                            addingField = false;
-                            renamingField = null;
-                            addFieldError = null;
-                          }),
-                          child: Text(renamingField == null ? '取消添加' : '取消重命名'),
-                        ),
-                        KPrimaryAction(
-                          key: const Key('workspace-confirm-field'),
-                          onPressed: inputBlocked ? null : addField,
-                          child: Text(renamingField == null ? '添加字段' : '应用名称'),
-                        ),
-                      ],
-                    ),
-                  ] else
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: KTextAction.icon(
-                        key: const Key('workspace-add-field'),
-                        onPressed: inputBlocked
-                            ? null
-                            : () => setState(() => addingField = true),
-                        icon: const Icon(Icons.add),
-                        label: const Text('添加自定义字段'),
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  if (widget.attachments.isNotEmpty ||
-                      widget.addedAttachments.isNotEmpty ||
-                      !widget.staged) ...[
-                    if (widget.attachments.isNotEmpty ||
-                        widget.addedAttachments.isNotEmpty)
-                      Text(
-                        '附件',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        for (final attachment in widget.attachments)
-                          FilterChip(
-                            key: Key(
-                              'workspace-attachment-${attachment['name']}',
-                            ),
-                            label: Text(
-                              '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
-                            ),
-                            selected: widget.removedAttachments.contains(
-                              attachment['name'],
-                            ),
-                            onSelected: inputBlocked
-                                ? null
-                                : (_) => widget.onToggleAttachmentRemoval(
-                                    attachment['name'] as String,
-                                  ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    if (widget.attachments.length < widget.attachmentTotal)
-                      KTextAction(
-                        key: const Key('workspace-load-more-attachments'),
-                        onPressed: inputBlocked || widget.loadingMoreAttachments
-                            ? null
-                            : widget.onLoadMoreAttachments,
-                        child: Text(
-                          widget.loadingMoreAttachments
-                              ? '正在读取附件…'
-                              : '加载更多附件（已显示 ${widget.attachments.length}/${widget.attachmentTotal}）',
-                        ),
-                      ),
-                    if (widget.addedAttachments.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          for (final attachment in widget.addedAttachments)
-                            InputChip(
-                              key: Key('workspace-added-${attachment['name']}'),
-                              label: Text(
-                                '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
-                              ),
-                              onDeleted: inputBlocked
-                                  ? null
-                                  : () => widget.onRemoveAddedAttachment(
-                                      attachment['token'] as String,
-                                    ),
-                            ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: KButton(
-                        '添加附件',
-                        key: const Key('workspace-add-attachment'),
-                        onPressed: inputBlocked ? null : widget.onAddAttachment,
-                        icon: Icons.attach_file,
-                      ),
-                    ),
-                    if (widget.removedAttachments.isNotEmpty)
-                      Text(
-                        '选中的附件将在保存后移除。',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    if ([...widget.attachments, ...widget.addedAttachments].any(
-                      (item) =>
-                          (item['bytes'] as int? ?? 0) >= 10 * 1024 * 1024 &&
-                          !widget.removedAttachments.contains(item['name']),
-                    ))
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          '大附件可能增加打开、保存和备份时间，历史版本也可能保留附件。',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    const SizedBox(height: 16),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: inset, vertical: KSpace.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.error case final message?) ...[
-                Semantics(
-                  liveRegion: true,
-                  child: KNotice(message, kind: KNoticeKind.error),
-                ),
-                const SizedBox(height: KSpace.md),
+                  ),
               ],
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: KSpace.sm,
-                runSpacing: KSpace.sm,
-                children: [
-                  KButton(
-                    widget.submissionBlocked
-                        ? '关闭'
-                        : widget.staged
-                        ? '保留修改并关闭'
-                        : '取消',
-                    key: const Key('workspace-cancel'),
-                    kind: KButtonKind.quiet,
-                    disabledFill: design.navigation,
-                    onPressed: widget.saving ? null : widget.onCancel,
+            ],
+          ),
+        KDetailSection(
+          '备注',
+          children: [
+            for (final field in notes)
+              fieldRow(context, field, showLabel: false),
+            if (notes.isEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: KButton(
+                  '添加备注',
+                  kind: KButtonKind.quiet,
+                  icon: Icons.add,
+                  onPressed: inputBlocked || generating
+                      ? null
+                      : () => widget.onAddField('Notes', false),
+                ),
+              ),
+          ],
+        ),
+        Text('分组和标签', style: design.typography.section),
+        const SizedBox(height: KSpace.sm),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: KSpace.sm,
+          runSpacing: KSpace.sm,
+          children: [
+            KTooltip(
+              message: widget.groupName,
+              child: KSecondaryAction.icon(
+                key: const Key('workspace-group'),
+                onPressed: inputBlocked ? null : widget.onChooseGroup,
+                icon: const Icon(Icons.folder_outlined),
+                label: Text(widget.groupName, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+            KSecondaryAction.icon(
+              key: const Key('workspace-tags'),
+              onPressed: inputBlocked ? null : editTags,
+              icon: const Icon(Icons.label_outline),
+              label: Text(
+                widget.tags.isEmpty ? '标签' : '标签 ${widget.tags.length}',
+              ),
+            ),
+            _presentationPicker(context, entryTypeField, '类型'),
+          ],
+        ),
+        const SizedBox(height: KSpace.lg),
+        const Divider(height: 1),
+        KDisclosure(
+          key: const PageStorageKey('entry-extra-section'),
+          maintainState: true,
+          initiallyExpanded: hasExtras,
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(top: 12),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          title: Text('补充信息', style: KDesign.of(context).typography.section),
+          children: [
+            Wrap(
+              spacing: KSpace.sm,
+              runSpacing: KSpace.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (custom.isNotEmpty || addingField)
+                  Text(customHeading, style: design.typography.section),
+                if (!widget.fields.any(
+                  (field) => field.name == 'otp' && !field.removed,
+                ))
+                  KTextAction.icon(
+                    key: const Key('workspace-add-totp'),
+                    onPressed: inputBlocked ? null : widget.onAddTotp,
+                    icon: const Icon(Icons.timer_outlined),
+                    label: const Text('添加 TOTP'),
                   ),
-                  KButton(
-                    widget.staged ? '重试保存' : '保存',
-                    key: const Key('workspace-save'),
-                    kind: KButtonKind.primary,
-                    busy: widget.saving,
-                    disabledFill: design.navigation,
-                    onPressed:
-                        widget.saving || widget.submissionBlocked || generating
-                        ? null
-                        : widget.onSave,
+              ],
+            ),
+            const SizedBox(height: 16),
+            for (final field in custom) fieldRow(context, field),
+            if (addingField) ...[
+              KTextInput(
+                key: const Key('workspace-new-field-name'),
+                controller: newFieldName,
+                autofocus: true,
+                enabled: !inputBlocked,
+                autofillHints: null,
+                enableIMEPersonalizedLearning: false,
+                enableSuggestions: false,
+                autocorrect: false,
+                smartDashesType: SmartDashesType.disabled,
+                smartQuotesType: SmartQuotesType.disabled,
+                spellCheckConfiguration:
+                    const SpellCheckConfiguration.disabled(),
+                decoration: const InputDecoration(
+                  labelText: '字段名称',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              KCheckRow(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('保护此字段'),
+                value: protectNewField,
+                onChanged: inputBlocked
+                    ? null
+                    : (value) =>
+                          setState(() => protectNewField = value ?? true),
+              ),
+              if (addFieldError != null)
+                Text(
+                  addFieldError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              Row(
+                children: [
+                  KTextAction(
+                    onPressed: () => setState(() {
+                      newFieldName.clear();
+                      addingField = false;
+                      renamingField = null;
+                      addFieldError = null;
+                    }),
+                    child: Text(renamingField == null ? '取消添加' : '取消重命名'),
+                  ),
+                  KPrimaryAction(
+                    key: const Key('workspace-confirm-field'),
+                    onPressed: inputBlocked ? null : addField,
+                    child: Text(renamingField == null ? '添加字段' : '应用名称'),
                   ),
                 ],
               ),
+            ] else
+              Align(
+                alignment: Alignment.centerLeft,
+                child: KTextAction.icon(
+                  key: const Key('workspace-add-field'),
+                  onPressed: inputBlocked
+                      ? null
+                      : () => setState(() => addingField = true),
+                  icon: const Icon(Icons.add),
+                  label: const Text('添加自定义字段'),
+                ),
+              ),
+            const SizedBox(height: 16),
+            if (widget.attachments.isNotEmpty ||
+                widget.addedAttachments.isNotEmpty ||
+                !widget.staged) ...[
+              if (widget.attachments.isNotEmpty ||
+                  widget.addedAttachments.isNotEmpty)
+                Text('附件', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final attachment in widget.attachments)
+                    FilterChip(
+                      key: Key('workspace-attachment-${attachment['name']}'),
+                      label: Text(
+                        '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
+                      ),
+                      selected: widget.removedAttachments.contains(
+                        attachment['name'],
+                      ),
+                      onSelected: inputBlocked
+                          ? null
+                          : (_) => widget.onToggleAttachmentRemoval(
+                              attachment['name'] as String,
+                            ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              if (widget.attachments.length < widget.attachmentTotal)
+                KTextAction(
+                  key: const Key('workspace-load-more-attachments'),
+                  onPressed: inputBlocked || widget.loadingMoreAttachments
+                      ? null
+                      : widget.onLoadMoreAttachments,
+                  child: Text(
+                    widget.loadingMoreAttachments
+                        ? '正在读取附件…'
+                        : '加载更多附件（已显示 ${widget.attachments.length}/${widget.attachmentTotal}）',
+                  ),
+                ),
+              if (widget.addedAttachments.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final attachment in widget.addedAttachments)
+                      InputChip(
+                        key: Key('workspace-added-${attachment['name']}'),
+                        label: Text(
+                          '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
+                        ),
+                        onDeleted: inputBlocked
+                            ? null
+                            : () => widget.onRemoveAddedAttachment(
+                                attachment['token'] as String,
+                              ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: KButton(
+                  '添加附件',
+                  key: const Key('workspace-add-attachment'),
+                  onPressed: inputBlocked ? null : widget.onAddAttachment,
+                  icon: Icons.attach_file,
+                ),
+              ),
+              if (widget.removedAttachments.isNotEmpty)
+                Text(
+                  '选中的附件将在保存后移除。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              if ([...widget.attachments, ...widget.addedAttachments].any(
+                (item) =>
+                    (item['bytes'] as int? ?? 0) >= 10 * 1024 * 1024 &&
+                    !widget.removedAttachments.contains(item['name']),
+              ))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '大附件可能增加打开、保存和备份时间，历史版本也可能保留附件。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              const SizedBox(height: 16),
             ],
-          ),
+          ],
         ),
       ],
+      footer: Padding(
+        padding: EdgeInsets.symmetric(horizontal: inset, vertical: KSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.error case final message?) ...[
+              Semantics(
+                liveRegion: true,
+                child: KNotice(message, kind: KNoticeKind.error),
+              ),
+              const SizedBox(height: KSpace.md),
+            ],
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: KSpace.sm,
+              runSpacing: KSpace.sm,
+              children: [
+                KButton(
+                  widget.submissionBlocked
+                      ? '关闭'
+                      : widget.staged
+                      ? '保留修改并关闭'
+                      : '取消',
+                  key: const Key('workspace-cancel'),
+                  kind: KButtonKind.quiet,
+                  disabledFill: design.navigation,
+                  onPressed: widget.saving ? null : widget.onCancel,
+                ),
+                KButton(
+                  widget.staged ? '重试保存' : '保存',
+                  key: const Key('workspace-save'),
+                  kind: KButtonKind.primary,
+                  busy: widget.saving,
+                  disabledFill: design.navigation,
+                  onPressed:
+                      widget.saving || widget.submissionBlocked || generating
+                      ? null
+                      : widget.onSave,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

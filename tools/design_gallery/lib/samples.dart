@@ -125,13 +125,7 @@ class _SamplePagesState extends State<SamplePages> {
     return Scaffold(
       backgroundColor: d.surface,
       resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        child: switch (page) {
-          0 => unlock(context),
-          1 => detail(context),
-          _ => editor(context),
-        },
-      ),
+      body: SafeArea(child: page == 0 ? unlock(context) : detail(context)),
     );
   }
 
@@ -304,49 +298,65 @@ class _SamplePagesState extends State<SamplePages> {
   Widget detail(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final d = KDesign.of(context);
-      if (showList && constraints.maxWidth < KLayout.medium)
+      final editing = page == 2;
+      if (!editing && showList && constraints.maxWidth < KLayout.medium)
         return sampleList(context);
       return Row(
         children: [
           if (constraints.maxWidth >= KLayout.expanded) ...[
             SizedBox(
               width: KLayout.sidebar,
-              child: Material(
-                color: d.navigation,
-                child: ListView(
-                  padding: const EdgeInsets.all(KSpace.md),
-                  children: [
-                    Text(
-                      '个人密码库',
-                      style: Theme.of(context).textTheme.titleMedium,
+              child: ExcludeFocus(
+                excluding: editing,
+                child: IgnorePointer(
+                  ignoring: editing,
+                  child: Material(
+                    color: d.navigation,
+                    child: ListView(
+                      padding: const EdgeInsets.all(KSpace.md),
+                      children: [
+                        Text(
+                          '个人密码库',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 20),
+                        KItem(
+                          title: const Text('所有条目'),
+                          titleTextStyle: d.typography.workspaceNavigation,
+                          leading: const Icon(Icons.grid_view_outlined),
+                          selected: !onlyFavorites,
+                          selectedTileColor: d.navigationSelection,
+                          selectedColor: d.onNavigationSelection,
+                          onTap: () => setState(() => onlyFavorites = false),
+                        ),
+                        KItem(
+                          title: const Text('收藏'),
+                          titleTextStyle: d.typography.workspaceNavigation,
+                          leading: const Icon(Icons.star_outline),
+                          selected: onlyFavorites,
+                          selectedTileColor: d.navigationSelection,
+                          selectedColor: d.onNavigationSelection,
+                          onTap: () => setState(() => onlyFavorites = true),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 20),
-                    KItem(
-                      title: const Text('所有条目'),
-                      titleTextStyle: d.typography.workspaceNavigation,
-                      leading: const Icon(Icons.grid_view_outlined),
-                      selected: !onlyFavorites,
-                      selectedTileColor: d.navigationSelection,
-                      selectedColor: d.onNavigationSelection,
-                      onTap: () => setState(() => onlyFavorites = false),
-                    ),
-                    KItem(
-                      title: const Text('收藏'),
-                      titleTextStyle: d.typography.workspaceNavigation,
-                      leading: const Icon(Icons.star_outline),
-                      selected: onlyFavorites,
-                      selectedTileColor: d.navigationSelection,
-                      selectedColor: d.onNavigationSelection,
-                      onTap: () => setState(() => onlyFavorites = true),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
             const VerticalDivider(width: 1),
           ],
           if (constraints.maxWidth >= KLayout.medium) ...[
-            SizedBox(width: KLayout.entryList, child: sampleList(context)),
+            SizedBox(
+              width: KLayout.entryList,
+              child: ExcludeFocus(
+                excluding: editing,
+                child: IgnorePointer(
+                  ignoring: editing,
+                  child: sampleList(context),
+                ),
+              ),
+            ),
             const VerticalDivider(width: 1),
           ],
           Expanded(
@@ -362,7 +372,39 @@ class _SamplePagesState extends State<SamplePages> {
 
   Widget detailContent(BuildContext context, bool narrow) {
     final d = KDesign.of(context);
+    final editing = page == 2;
     return KDetailPane(
+      footer: editing
+          ? Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: d.metrics.pageInset,
+                vertical: KSpace.md,
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: KSpace.sm,
+                runSpacing: KSpace.sm,
+                children: [
+                  KButton('取消', kind: KButtonKind.quiet, onPressed: cancelEdit),
+                  KButton(
+                    '保存',
+                    kind: KButtonKind.primary,
+                    onPressed: () => setState(() {
+                      saved = editors
+                          .map((controller) => controller.text)
+                          .toList();
+                      records[selectedEntry] = (
+                        category: records[selectedEntry].category,
+                        fields: saved,
+                      );
+                      page = 1;
+                      passwordVisible = false;
+                    }),
+                  ),
+                ],
+              ),
+            )
+          : null,
       children: [
         if (narrow)
           Align(
@@ -373,63 +415,101 @@ class _SamplePagesState extends State<SamplePages> {
                   ? Icons.chevron_left
                   : Icons.arrow_back,
               kind: KButtonKind.quiet,
-              onPressed: () => setState(() => showList = true),
+              onPressed: editing ? null : () => setState(() => showList = true),
             ),
           ),
         KDetailHeader(
           title: saved.first,
           subtitle: '个人密码库',
           leading: records[selectedEntry].category.marker(d, size: 40),
-          actions: Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              KIconAction(
-                icon: favorites.contains(selectedEntry)
-                    ? Icons.star
-                    : Icons.star_outline,
-                label: favorites.contains(selectedEntry) ? '取消收藏' : '收藏',
-                selected: favorites.contains(selectedEntry),
-                onPressed: () => setState(() {
-                  favorite = !favorites.contains(selectedEntry);
-                  if (favorite) {
-                    favorites.add(selectedEntry);
-                  } else {
-                    favorites.remove(selectedEntry);
-                  }
-                }),
-              ),
-              KButton(
-                '编辑',
-                kind: KButtonKind.quiet,
-                icon: Icons.edit_outlined,
-                onPressed: () => setState(() => page = 2),
-              ),
-            ],
-          ),
+          titleEditor: editing
+              ? Semantics(
+                  label: '标题',
+                  child: KTextInput(
+                    controller: title,
+                    style: d.typography.workspaceEntryHeading,
+                    decoration: KDetailHeader.titleDecoration(
+                      context,
+                      hint: '标题',
+                    ),
+                    textInputAction: TextInputAction.next,
+                  ),
+                )
+              : null,
+          actions: editing
+              ? const SizedBox.shrink()
+              : Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    KIconAction(
+                      icon: favorites.contains(selectedEntry)
+                          ? Icons.star
+                          : Icons.star_outline,
+                      label: favorites.contains(selectedEntry) ? '取消收藏' : '收藏',
+                      selected: favorites.contains(selectedEntry),
+                      onPressed: () => setState(() {
+                        favorite = !favorites.contains(selectedEntry);
+                        if (favorite) {
+                          favorites.add(selectedEntry);
+                        } else {
+                          favorites.remove(selectedEntry);
+                        }
+                      }),
+                    ),
+                    KButton(
+                      '编辑',
+                      kind: KButtonKind.quiet,
+                      icon: Icons.edit_outlined,
+                      onPressed: () => setState(() {
+                        page = 2;
+                        passwordVisible = false;
+                      }),
+                    ),
+                  ],
+                ),
         ),
         const SizedBox(height: KSpace.xl),
         KDetailSection(
           '登录信息',
-          children: [
-            detailField('用户名', saved[1]),
-            detailField(
-              '密码',
-              passwordVisible ? saved[2] : '••••••••',
-              sensitive: true,
-            ),
-            if (saved[3].isNotEmpty) detailField('网址', saved[3]),
-          ],
+          children: editing
+              ? [
+                  editorField(
+                    context,
+                    '用户名',
+                    username,
+                    type: TextInputType.emailAddress,
+                  ),
+                  editorField(context, '密码', password, secret: true),
+                  editorField(context, '网址', website, type: TextInputType.url),
+                ]
+              : [
+                  detailField('用户名', saved[1]),
+                  detailField(
+                    '密码',
+                    passwordVisible ? saved[2] : '••••••••',
+                    sensitive: true,
+                  ),
+                  if (saved[3].isNotEmpty) detailField('网址', saved[3]),
+                ],
         ),
-        if (saved[4].isNotEmpty)
+        if (editing || saved[4].isNotEmpty)
           KDetailSection(
             '备注',
-            children: [detailField('备注', saved[4], showLabel: false)],
+            children: [
+              if (editing)
+                editorField(context, '备注', notes, lines: 5, showLabel: false)
+              else
+                detailField('备注', saved[4], showLabel: false),
+            ],
           ),
-        Text(
-          '最近修改 · 今天 09:41',
-          style: d.typography.workspaceFieldLabel.copyWith(color: d.secondary),
-        ),
+        if (!editing)
+          Text(
+            '最近修改 · 今天 09:41',
+            style: d.typography.workspaceFieldLabel.copyWith(
+              color: d.secondary,
+            ),
+          ),
       ],
     );
   }
@@ -461,31 +541,27 @@ class _SamplePagesState extends State<SamplePages> {
   );
 
   Widget editorField(
+    BuildContext context,
     String label,
     TextEditingController controller, {
-    required bool inline,
     bool secret = false,
     bool showLabel = true,
     int lines = 1,
     TextInputType? type,
-    TextStyle? style,
-  }) => KEditorFieldRow(
+  }) => KDetailField(
     label: showLabel ? label : null,
-    inline: inline,
     input: Semantics(
       label: label,
-      child: KField(
-        label: '',
+      child: KTextInput(
         controller: controller,
-        editor: true,
-        style: style,
-        lines: lines,
-        obscure: secret && !passwordVisible,
+        minLines: lines == 1 ? 1 : 3,
+        maxLines: lines,
+        obscureText: secret && !passwordVisible,
         keyboardType: type,
-        inputAction: lines == 1
+        textInputAction: lines == 1
             ? TextInputAction.next
             : TextInputAction.newline,
-        trailing: secret
+        decoration: KEditorFields.decoration(context).copyWith(suffixIcon: secret
             ? KIconAction(
                 icon: passwordVisible
                     ? Icons.visibility_off_outlined
@@ -494,126 +570,7 @@ class _SamplePagesState extends State<SamplePages> {
                 onPressed: () =>
                     setState(() => passwordVisible = !passwordVisible),
               )
-            : null,
-      ),
-    ),
-  );
-
-  Widget editor(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-      child: Column(
-        children: [
-          KEditorHeader(
-            '编辑条目',
-            leading: records[selectedEntry].category.marker(
-              KDesign.of(context),
-            ),
-          ),
-          const Divider(),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.all(KDesign.of(context).metrics.pageInset),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              children: [
-                LayoutBuilder(
-                  builder: (context, bounds) {
-                    final inline = KEditorFieldRow.usesInlineLabels(
-                      context,
-                      bounds.maxWidth - 2 * KEditorFields.inset,
-                    );
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        KEditorFields(
-                          children: [
-                            editorField(
-                              '标题',
-                              title,
-                              inline: inline,
-                              style: KDesign.of(context).typography.entryTitle,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: KEditorFields.groupGap),
-                        KEditorFields(
-                          heading: '登录信息',
-                          children: [
-                            editorField(
-                              '用户名',
-                              username,
-                              inline: inline,
-                              type: TextInputType.emailAddress,
-                            ),
-                            editorField(
-                              '密码',
-                              password,
-                              inline: inline,
-                              secret: true,
-                            ),
-                            editorField(
-                              '网址',
-                              website,
-                              inline: inline,
-                              type: TextInputType.url,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: KEditorFields.groupGap),
-                        KEditorFields(
-                          heading: '备注',
-                          children: [
-                            editorField(
-                              '备注',
-                              notes,
-                              inline: inline,
-                              lines: 3,
-                              showLabel: false,
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.all(KSpace.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    KButton(
-                      '取消',
-                      kind: KButtonKind.quiet,
-                      onPressed: cancelEdit,
-                    ),
-                    KButton(
-                      '保存',
-                      kind: KButtonKind.primary,
-                      onPressed: () => setState(() {
-                        saved = editors.map((e) => e.text).toList();
-                        records[selectedEntry] = (
-                          category: records[selectedEntry].category,
-                          fields: saved,
-                        );
-                        page = 1;
-                        passwordVisible = false;
-                      }),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+            : null),
       ),
     ),
   );

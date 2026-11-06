@@ -3,31 +3,6 @@ import 'package:flutter/material.dart';
 import 'metrics.dart';
 import 'tokens.dart';
 
-class KEditorHeader extends StatelessWidget {
-  const KEditorHeader(this.title, {super.key, this.leading, this.actions});
-
-  final String title;
-  final Widget? leading, actions;
-
-  @override
-  Widget build(BuildContext context) {
-    final d = KDesign.of(context);
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: d.metrics.pageInset,
-        vertical: KSpace.lg,
-      ),
-      child: Row(
-        children: [
-          if (leading != null) ...[leading!, const SizedBox(width: KSpace.md)],
-          Expanded(child: Text(title, style: d.typography.title)),
-          if (actions != null) ...[const SizedBox(width: KSpace.sm), actions!],
-        ],
-      ),
-    );
-  }
-}
-
 /// A quiet surface for one group of related fields.
 class KEditorFields extends StatelessWidget {
   const KEditorFields({super.key, this.heading, required this.children});
@@ -76,61 +51,4 @@ class KEditorFields extends StatelessWidget {
       ),
     ),
   );
-}
-
-class KEditorFieldRow extends StatelessWidget {
-  const KEditorFieldRow({
-    super.key,
-    required this.label,
-    required this.input,
-    required this.inline,
-  });
-
-  final String? label;
-  final Widget input;
-  final bool inline;
-
-  static bool usesInlineLabels(BuildContext context, double width) =>
-      !KDesign.of(context).profile.touch &&
-      width >= KLayout.inlineLabels &&
-      MediaQuery.textScalerOf(context).scale(14) <= 20;
-
-  @override
-  Widget build(BuildContext context) {
-    final d = KDesign.of(context);
-    final label = this.label;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: KSpace.md),
-      child: label == null
-          ? input
-          : Flex(
-              direction: inline ? Axis.horizontal : Axis.vertical,
-              crossAxisAlignment: inline
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: inline ? KLayout.labelWidth : null,
-                  child: Padding(
-                    padding: inline
-                        ? const EdgeInsetsDirectional.only(
-                            top: KSpace.sm,
-                            end: KSpace.md,
-                          )
-                        : const EdgeInsets.only(bottom: KSpace.labelField),
-                    child: Text(
-                      label,
-                      style: d.typography.control.copyWith(color: d.secondary),
-                    ),
-                  ),
-                ),
-                Flexible(
-                  flex: inline ? 1 : 0,
-                  fit: FlexFit.tight,
-                  child: input,
-                ),
-              ],
-            ),
-    );
-  }
 }
