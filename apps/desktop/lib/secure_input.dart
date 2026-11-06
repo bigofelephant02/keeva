@@ -420,6 +420,7 @@ class _SecureInputState extends State<_SecureInput> {
         enabled: (widget.field.enabled ?? true) && !_revoked,
         error: decoration.errorText,
         trailing: widget.field.decoration?.suffixIcon,
+        appearance: widget.field.decoration,
         child: _view == null
             ? const SizedBox.expand()
             : _SecureSurface(controller: _view!),

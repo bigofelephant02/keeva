@@ -8543,10 +8543,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Map<String, dynamic>? get selectedEntrySummary =>
       entries.where((entry) => entry['id'] == selected).firstOrNull;
 
-  Widget entryIcon() => EntryAvatar(
+  Widget entryIcon({double size = 48}) => EntryAvatar(
     title: selectedTitle ?? '',
     bytes: selectedIconBytes,
-    size: 48,
+    size: size,
     entryType: selectedEntrySummary?['entryType'] as String?,
   );
 
@@ -8559,6 +8559,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ? const Center(child: CircularProgressIndicator())
       : EntryWorkspace(
           fields: workspaceFields,
+          leading: workspaceCreating ? null : entryIcon(size: 40),
           onPresentationChanged: (name, value) {
             _pushWorkspaceDraft();
             setState(() {

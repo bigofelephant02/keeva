@@ -500,55 +500,40 @@ class _SamplePagesState extends State<SamplePages> {
   );
 
   Widget editorField(
-    BuildContext context,
     String label,
     TextEditingController controller, {
+    required bool inline,
     bool secret = false,
     int lines = 1,
     TextInputType? type,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: KSpace.fieldGap),
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final horizontal =
-            !KDesign.of(context).profile.touch &&
-            constraints.maxWidth >= KLayout.inlineLabels;
-        final field = KField(
-          label: horizontal ? '' : label,
-          controller: controller,
-          lines: lines,
-          obscure: secret && !passwordVisible,
-          keyboardType: type,
-          inputAction: lines == 1
-              ? TextInputAction.next
-              : TextInputAction.newline,
-          trailing: secret
-              ? KIconAction(
-                  icon: passwordVisible
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  label: '显示或隐藏密码',
-                  onPressed: () =>
-                      setState(() => passwordVisible = !passwordVisible),
-                )
-              : null,
-        );
-        return horizontal
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: KLayout.labelWidth,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(label),
-                    ),
-                  ),
-                  Expanded(child: field),
-                ],
+    TextStyle? style,
+  }) => KEditorFieldRow(
+    label: label,
+    inline: inline,
+    input: Semantics(
+      label: label,
+      child: KField(
+        label: '',
+        controller: controller,
+        editor: true,
+        style: style,
+        lines: lines,
+        obscure: secret && !passwordVisible,
+        keyboardType: type,
+        inputAction: lines == 1
+            ? TextInputAction.next
+            : TextInputAction.newline,
+        trailing: secret
+            ? KIconAction(
+                icon: passwordVisible
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                label: passwordVisible ? '隐藏密码' : '显示密码',
+                onPressed: () =>
+                    setState(() => passwordVisible = !passwordVisible),
               )
-            : field;
-      },
+            : null,
+      ),
     ),
   );
 
@@ -557,14 +542,10 @@ class _SamplePagesState extends State<SamplePages> {
       constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '编辑条目',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+          KEditorHeader(
+            '编辑条目',
+            leading: records[selectedEntry].category.marker(
+              KDesign.of(context),
             ),
           ),
           const Divider(),
@@ -573,19 +554,50 @@ class _SamplePagesState extends State<SamplePages> {
               padding: EdgeInsets.all(KDesign.of(context).metrics.pageInset),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
-                editorField(context, '标题', title),
-                Text('登录信息', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 16),
-                editorField(
-                  context,
-                  '用户名',
-                  username,
-                  type: TextInputType.emailAddress,
+                LayoutBuilder(
+                  builder: (context, bounds) {
+                    final inline = KEditorFieldRow.usesInlineLabels(
+                      context,
+                      bounds.maxWidth - 2 * KEditorFields.inset,
+                    );
+                    return KEditorFields(
+                      children: [
+                        editorField(
+                          '标题',
+                          title,
+                          inline: inline,
+                          style: KDesign.of(context).typography.entryTitle,
+                        ),
+                        const Divider(height: 1),
+                        const SizedBox(height: KSpace.md),
+                        Text(
+                          '登录信息',
+                          style: KDesign.of(context).typography.section,
+                        ),
+                        const SizedBox(height: KSpace.sm),
+                        editorField(
+                          '用户名',
+                          username,
+                          inline: inline,
+                          type: TextInputType.emailAddress,
+                        ),
+                        editorField(
+                          '密码',
+                          password,
+                          inline: inline,
+                          secret: true,
+                        ),
+                        editorField(
+                          '网址',
+                          website,
+                          inline: inline,
+                          type: TextInputType.url,
+                        ),
+                        editorField('备注', notes, inline: inline, lines: 3),
+                      ],
+                    );
+                  },
                 ),
-                editorField(context, '密码', password, secret: true),
-                editorField(context, '网址', website, type: TextInputType.url),
-                const SizedBox(height: 8),
-                editorField(context, '备注', notes, lines: 4),
               ],
             ),
           ),
@@ -600,9 +612,13 @@ class _SamplePagesState extends State<SamplePages> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    KButton('取消', onPressed: cancelEdit),
                     KButton(
-                      '完成',
+                      '取消',
+                      kind: KButtonKind.quiet,
+                      onPressed: cancelEdit,
+                    ),
+                    KButton(
+                      '保存',
                       kind: KButtonKind.primary,
                       onPressed: () => setState(() {
                         saved = editors.map((e) => e.text).toList();

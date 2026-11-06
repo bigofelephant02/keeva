@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 
 import 'tokens.dart';
+import 'editor.dart';
 import 'product_controls.dart' show kActionStyle;
 
 enum KButtonKind { primary, secondary, tonal, quiet, danger }
@@ -333,6 +334,8 @@ class KField extends StatelessWidget {
     this.onSubmitted,
     this.keyboardType,
     this.inputAction,
+    this.editor = false,
+    this.style,
   });
   final String label;
   final TextEditingController? controller;
@@ -343,6 +346,8 @@ class KField extends StatelessWidget {
   final ValueChanged<String>? onChanged, onSubmitted;
   final TextInputType? keyboardType;
   final TextInputAction? inputAction;
+  final bool editor;
+  final TextStyle? style;
   @override
   Widget build(BuildContext context) {
     final d = KDesign.of(context);
@@ -356,7 +361,7 @@ class KField extends StatelessWidget {
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: d.metrics.fieldHeight),
           child: TextField(
-            style: d.typography.body.copyWith(color: d.text),
+            style: (style ?? d.typography.body).copyWith(color: d.text),
             controller: controller,
             obscureText: obscure,
             enabled: enabled,
@@ -370,10 +375,12 @@ class KField extends StatelessWidget {
             enableSuggestions: !obscure,
             autocorrect: false,
             enableIMEPersonalizedLearning: false,
-            decoration: InputDecoration(
+            decoration: (editor
+                ? KEditorFields.decoration(context)
+                : InputDecoration(fillColor: d.input)).copyWith(
               hintText: hint,
               suffixIcon: trailing,
-              fillColor: enabled ? d.input : d.navigation,
+              fillColor: enabled ? null : d.navigation,
               focusedBorder: error == null
                   ? null
                   : OutlineInputBorder(
@@ -670,12 +677,13 @@ class KConfirmDialog extends StatelessWidget {
 class KInputSurface extends StatelessWidget {
   const KInputSurface({
     super.key, required this.child, required this.focused,
-    this.enabled = true, this.error, this.trailing,
+    this.enabled = true, this.error, this.trailing, this.appearance,
   });
   final Widget child;
   final bool focused, enabled;
   final String? error;
   final Widget? trailing;
+  final InputDecoration? appearance;
 
   @override
   Widget build(BuildContext context) {
@@ -690,11 +698,17 @@ class KInputSurface extends StatelessWidget {
         Container(
           height: height,
           decoration: ShapeDecoration(
-            color: enabled ? d.input : d.navigation,
+            color: enabled ? appearance?.fillColor ?? d.input : d.navigation,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(KRadius.controlFor(d.profile)),
               side: BorderSide(
-                color: error != null ? d.danger : focused ? d.focus : enabled ? d.border : d.separator,
+                color: error != null
+                    ? d.danger
+                    : focused
+                    ? appearance?.focusedBorder?.borderSide.color ?? d.focus
+                    : enabled
+                    ? appearance?.enabledBorder?.borderSide.color ?? d.border
+                    : d.separator,
                 width: focused || error != null ? KStroke.focus : KStroke.border,
               ),
             ),

@@ -72,35 +72,44 @@ class _EntryFieldsDraftState extends State<EntryFieldsDraft>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            KField(
-              label: '标题',
-              controller: _title,
-              error: _titleMissing ? '请输入条目标题。' : null,
-              inputAction: TextInputAction.next,
-              onChanged: _draftChanged,
-            ),
-            const SizedBox(height: KSpace.fieldGap),
-            KField(
-              label: '用户名',
-              controller: _account,
-              inputAction: TextInputAction.next,
-              onChanged: _draftChanged,
-            ),
-            const SizedBox(height: KSpace.fieldGap),
-            KField(
-              label: '密码',
-              controller: _password,
-              obscure: _hidden,
-              keyboardType: TextInputType.visiblePassword,
-              inputAction: TextInputAction.done,
-              onChanged: _draftChanged,
-              trailing: KIconAction(
-                icon: _hidden
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                label: _hidden ? '显示密码' : '隐藏密码',
-                onPressed: () => setState(() => _hidden = !_hidden),
-              ),
+            KEditorFields(
+              children: [
+                KField(
+                  label: '标题',
+                  controller: _title,
+                  editor: true,
+                  style: design.typography.entryTitle,
+                  error: _titleMissing ? '请输入条目标题。' : null,
+                  inputAction: TextInputAction.next,
+                  onChanged: _draftChanged,
+                ),
+                const SizedBox(height: KSpace.md),
+                KField(
+                  label: '用户名',
+                  controller: _account,
+                  editor: true,
+                  inputAction: TextInputAction.next,
+                  onChanged: _draftChanged,
+                ),
+                const SizedBox(height: KSpace.md),
+                KField(
+                  label: '密码',
+                  controller: _password,
+                  editor: true,
+                  obscure: _hidden,
+                  keyboardType: TextInputType.visiblePassword,
+                  inputAction: TextInputAction.done,
+                  onChanged: _draftChanged,
+                  trailing: KIconAction(
+                    icon: _hidden
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    label: _hidden ? '显示密码' : '隐藏密码',
+                    onPressed: () => setState(() => _hidden = !_hidden),
+                  ),
+                ),
+                const SizedBox(height: KSpace.md),
+              ],
             ),
             const SizedBox(height: KSpace.xl),
             Wrap(
@@ -121,6 +130,7 @@ class _EntryFieldsDraftState extends State<EntryFieldsDraft>
                   ),
                 KButton(
                   '取消',
+                  kind: KButtonKind.quiet,
                   onPressed: changed ? _cancel : null,
                   disabledFill: design.navigation,
                 ),

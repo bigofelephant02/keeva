@@ -50,6 +50,7 @@ class EntryWorkspace extends StatefulWidget {
   const EntryWorkspace({
     super.key,
     required this.fields,
+    this.leading,
     this.onPresentationChanged,
     required this.creating,
     required this.saving,
@@ -85,6 +86,7 @@ class EntryWorkspace extends StatefulWidget {
   });
 
   final List<EntryDraftField> fields;
+  final Widget? leading;
   final void Function(String, String)? onPresentationChanged;
   final bool creating;
   final bool saving;
@@ -416,7 +418,9 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
       child: protectedTextField(
         KTextInput(
           key: Key('workspace-${field.name}'),
-          style: design.typography.body,
+          style: field.name == 'Title'
+              ? design.typography.entryTitle
+              : design.typography.body,
           textAlignVertical: TextAlignVertical.center,
           controller: field.controller,
           enabled: !inputBlocked && !generating,
@@ -438,9 +442,9 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           smartDashesType: SmartDashesType.disabled,
           smartQuotesType: SmartQuotesType.disabled,
           spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-          decoration: InputDecoration(
-            suffixIcon: sensitive ? const SizedBox(width: 48) : null,
-          ),
+          decoration: KEditorFields.decoration(
+            context,
+          ).copyWith(suffixIcon: sensitive ? const SizedBox(width: 48) : null),
           onChanged: (_) {
             setState(() {});
             widget.onDraftChanged();
@@ -470,37 +474,17 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         semanticLabel: label(field.name),
       ),
     );
-    return Padding(
+    return KEditorFieldRow(
       key: ObjectKey(field),
-      padding: const EdgeInsets.only(bottom: KSpace.fieldGap),
-      child: Flex(
-        direction: inlineLabel ? Axis.horizontal : Axis.vertical,
-        crossAxisAlignment: inlineLabel
-            ? CrossAxisAlignment.start
-            : CrossAxisAlignment.stretch,
+      label: label(field.name),
+      inline: inlineLabel,
+      input: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: inlineLabel ? KLayout.labelWidth : null,
-            child: Padding(
-              padding: inlineLabel
-                  ? const EdgeInsets.only(top: KSpace.sm, right: KSpace.md)
-                  : const EdgeInsets.only(bottom: KSpace.labelField),
-              child: Text(label(field.name), style: design.typography.control),
-            ),
-          ),
-          Flexible(
-            flex: inlineLabel ? 1 : 0,
-            fit: FlexFit.tight,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: input),
-                const SizedBox(width: KSpace.xs),
-                if (generatorAction != null) generatorAction,
-                orderAction,
-              ],
-            ),
-          ),
+          Expanded(child: input),
+          const SizedBox(width: KSpace.xs),
+          if (generatorAction != null) generatorAction,
+          orderAction,
         ],
       ),
     );
@@ -580,11 +564,11 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           child: LayoutBuilder(
             builder: (context, bounds) => editorForm(
               context,
-              inlineLabels:
-                  !design.profile.touch &&
-                  bounds.maxWidth - 2 * design.metrics.pageInset >=
-                      KLayout.inlineLabels &&
-                  MediaQuery.textScalerOf(context).scale(14) <= 20,
+              inlineLabels: KEditorFieldRow.usesInlineLabels(
+                context,
+                bounds.maxWidth -
+                    2 * (design.metrics.pageInset + KEditorFields.inset),
+              ),
             ),
           ),
         ),
@@ -633,37 +617,27 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, KSpace.lg, inset, KSpace.md),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: KSpace.md,
-            runSpacing: KSpace.sm,
+        KEditorHeader(
+          widget.creating ? '新建条目' : '编辑条目',
+          leading: widget.leading,
+          actions: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                widget.creating ? '新建条目' : '编辑条目',
-                style: design.typography.title,
+              KIconButton(
+                key: const Key('workspace-undo'),
+                tooltip: '撤销草稿修改',
+                onPressed: widget.canUndo && !inputBlocked
+                    ? widget.onUndo
+                    : null,
+                icon: const Icon(Icons.undo, semanticLabel: '撤销草稿修改'),
               ),
-              Wrap(
-                children: [
-                  KIconButton(
-                    key: const Key('workspace-undo'),
-                    tooltip: '撤销草稿修改',
-                    onPressed: widget.canUndo && !inputBlocked
-                        ? widget.onUndo
-                        : null,
-                    icon: const Icon(Icons.undo, semanticLabel: '撤销草稿修改'),
-                  ),
-                  KIconButton(
-                    key: const Key('workspace-redo'),
-                    tooltip: '重做草稿修改',
-                    onPressed: widget.canRedo && !inputBlocked
-                        ? widget.onRedo
-                        : null,
-                    icon: const Icon(Icons.redo, semanticLabel: '重做草稿修改'),
-                  ),
-                ],
+              KIconButton(
+                key: const Key('workspace-redo'),
+                tooltip: '重做草稿修改',
+                onPressed: widget.canRedo && !inputBlocked
+                    ? widget.onRedo
+                    : null,
+                icon: const Icon(Icons.redo, semanticLabel: '重做草稿修改'),
               ),
             ],
           ),
@@ -675,47 +649,53 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             padding: EdgeInsets.all(inset),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
-              for (final field in widget.fields.where(
-                (field) => field.name == 'Title',
-              ))
-                fieldRow(context, field, inlineLabels),
-              if (login.isNotEmpty) ...[
-                Text(primaryHeading, style: design.typography.section),
-                const SizedBox(height: KSpace.fieldGap),
-                for (final name in ['UserName', 'Password', 'URL']) ...[
-                  for (final field in login.where(
-                    (field) => field.name == name,
+              KEditorFields(
+                children: [
+                  for (final field in widget.fields.where(
+                    (field) => field.name == 'Title',
                   ))
                     fieldRow(context, field, inlineLabels),
-                  if (name == 'Password' && canAddPassword)
+                  if (login.isNotEmpty) ...[
+                    const Divider(height: 1),
+                    const SizedBox(height: KSpace.md),
+                    Text(primaryHeading, style: design.typography.section),
+                    const SizedBox(height: KSpace.sm),
+                    for (final name in ['UserName', 'Password', 'URL']) ...[
+                      for (final field in login.where(
+                        (field) => field.name == name,
+                      ))
+                        fieldRow(context, field, inlineLabels),
+                      if (name == 'Password' && canAddPassword)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: KButton(
+                            '添加密码',
+                            kind: KButtonKind.quiet,
+                            icon: Icons.add,
+                            onPressed: inputBlocked || generating
+                                ? null
+                                : () => widget.onAddField('Password', true),
+                          ),
+                        ),
+                    ],
+                  ],
+                  for (final field in notes)
+                    fieldRow(context, field, inlineLabels),
+                  if (notes.isEmpty)
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: KButton(
-                        '添加密码',
+                        '添加备注',
                         kind: KButtonKind.quiet,
                         icon: Icons.add,
                         onPressed: inputBlocked || generating
                             ? null
-                            : () => widget.onAddField('Password', true),
+                            : () => widget.onAddField('Notes', false),
                       ),
                     ),
                 ],
-              ],
-              for (final field in notes) fieldRow(context, field, inlineLabels),
-              if (notes.isEmpty)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: KButton(
-                    '添加备注',
-                    kind: KButtonKind.quiet,
-                    icon: Icons.add,
-                    onPressed: inputBlocked || generating
-                        ? null
-                        : () => widget.onAddField('Notes', false),
-                  ),
-                ),
-              const Divider(height: 1),
-              const SizedBox(height: KSpace.lg),
+              ),
+              const SizedBox(height: KSpace.xl),
               Text('分组和标签', style: design.typography.section),
               const SizedBox(height: KSpace.sm),
               Wrap(
@@ -974,6 +954,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                         ? '保留修改并关闭'
                         : '取消',
                     key: const Key('workspace-cancel'),
+                    kind: KButtonKind.quiet,
                     disabledFill: design.navigation,
                     onPressed: widget.saving ? null : widget.onCancel,
                   ),
