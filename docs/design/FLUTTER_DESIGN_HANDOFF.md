@@ -18,7 +18,7 @@
 
 设计稿使用独立的应用图标。蓝底中的版式面板和蓝、粉、绿色组件表达设计预览用途。源稿见 `tools/design_gallery/assets/design-preview-icon.svg`。
 
-产品主图标正在比较定制小写 p 与 k。两版共用蓝底、银白字色和斜切尾笔。「设计语言」展示 96、48、24 像素预览，解锁样板和图标取色使用 p。源稿位于 `tools/design_gallery/assets/keeplune-mark.svg` 和 `tools/design_gallery/assets/keeplune-mark-k.svg`。候选已实现，待用户确认。
+产品主图标正在比较定制小写 p 与 k。两版共用蓝底和银白字色，k 采用圆头和弧形笔画。「设计语言」展示 96、48、24 像素预览，解锁样板和图标取色使用 p。源稿位于 `tools/design_gallery/assets/keeplune-mark.svg` 和 `tools/design_gallery/assets/keeplune-mark-k.svg`。候选已实现，待用户确认。
 
 用户认可「列表」的亮色圆形分类标记与较轻的选中底色。登录、邮件、网络、团队空间、笔记、云服务在列表和详情沿用相同的图形与配对色，详情标题标识具体条目。扩展后的页面已实现，待用户验证。
 
