@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="155" y1="125" x2="880" y2="930" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#324DE3"/>
+      <stop offset="1" stop-color="#1B206E"/>
+    </linearGradient>
+    <linearGradient id="letter" x1="595" y1="245" x2="350" y2="765" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FCFCFF"/>
+      <stop offset=".62" stop-color="#E0E7FF"/>
+      <stop offset="1" stop-color="#A9BDFF"/>
+    </linearGradient>
+  </defs>
+  <rect x="96" y="96" width="832" height="832" rx="190" fill="url(#tile)"/>
+  <path fill="url(#letter)" d="
+    M273 734 L382 299
+    C389 272 405 255 432 249
+    L478 238 C500 233 517 252 512 274
+    L461 481 L605 352
+    C621 338 635 332 653 332 H707
+    C733 332 744 359 724 376
+    L562 521 L696 715
+    C709 734 695 757 672 757 H609
+    C592 757 576 748 567 733
+    L473 593 L428 634 L408 712
+    C402 735 384 750 361 756
+    L309 769 C286 775 267 756 273 734 Z"/>
+</svg>

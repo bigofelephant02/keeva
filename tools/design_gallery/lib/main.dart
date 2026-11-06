@@ -251,29 +251,50 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
           if (!specification)
             block(
               context,
-              'Keeplune 品牌图标 · 艺术字 p',
+              'Keeplune 品牌图标',
               Wrap(
                 spacing: KSpace.xl,
-                runSpacing: KSpace.md,
-                crossAxisAlignment: WrapCrossAlignment.end,
+                runSpacing: KSpace.lg,
                 children: [
-                  for (final size in const [96.0, 48.0, 24.0])
+                  for (final (letter, asset) in const [
+                    ('p', 'assets/keeplune-mark.png'),
+                    ('k', 'assets/keeplune-mark-k.png'),
+                  ])
                     Column(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Image.asset(
-                          'assets/keeplune-mark.png',
-                          width: size,
-                          height: size,
-                          excludeFromSemantics: true,
+                        Text('小写 $letter', style: d.typography.control),
+                        const SizedBox(height: KSpace.sm),
+                        Wrap(
+                          spacing: KSpace.md,
+                          runSpacing: KSpace.sm,
+                          crossAxisAlignment: WrapCrossAlignment.end,
+                          children: [
+                            for (final size in const [96.0, 48.0, 24.0])
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Image.asset(
+                                    asset,
+                                    width: size,
+                                    height: size,
+                                    excludeFromSemantics: true,
+                                  ),
+                                  const SizedBox(height: KSpace.xs),
+                                  Text(
+                                    '${size.toInt()} px',
+                                    style: d.typography.caption,
+                                  ),
+                                ],
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: KSpace.xs),
-                        Text('${size.toInt()} px', style: d.typography.caption),
                       ],
                     ),
                 ],
               ),
-              description: '小写 p 采用偏心字肚、镂空和斜切尾笔。',
+              description: '在同一组颜色和尺寸下比较两种定制字形。',
             ),
           for (final (title, detail) in topics) ...[
             Padding(
