@@ -251,7 +251,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
           if (!specification)
             block(
               context,
-              'Keeplune 品牌图标 · K',
+              'Keeplune 品牌图标 · 密码柜',
               Wrap(
                 spacing: KSpace.xl,
                 runSpacing: KSpace.md,
@@ -273,7 +273,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                     ),
                 ],
               ),
-              description: '从名称首字母提取标记，比较不同尺寸下的轮廓。',
+              description: '组合转盘标识密码柜，门把手取自名称里的 L。',
             ),
           for (final (title, detail) in topics) ...[
             Padding(
