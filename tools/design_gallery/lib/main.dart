@@ -270,7 +270,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
             Text('图标各司其职', style: d.typography.section),
             const SizedBox(height: 8),
             Text(
-              '亮色图标帮助扫读类别，详情用名称头像辨认条目，命令使用轻量符号。',
+              '列表和详情沿用同一个分类图标。标题辨认条目，名称头像可用于无分类的条目，命令使用轻量符号。',
               style: d.typography.body.copyWith(color: d.secondary),
             ),
             const SizedBox(height: 16),

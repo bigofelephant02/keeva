@@ -79,7 +79,7 @@ class _ListDraftState extends State<ListDraft> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        KNameAvatar(name: entry.title, size: 48),
+        entry.kind.marker(d),
         const SizedBox(height: 18),
         Text(entry.title, style: d.typography.section),
         const SizedBox(height: 6),

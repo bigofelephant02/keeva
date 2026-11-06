@@ -368,7 +368,7 @@ class _SamplePagesState extends State<SamplePages> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        KNameAvatar(name: saved.first, size: 48),
+                        records[selectedEntry].category.marker(d),
                         const SizedBox(width: 12),
                         Flexible(
                           child: Text(
