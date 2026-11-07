@@ -101,6 +101,9 @@ install(CODE "
   " COMPONENT Runtime)
 
 set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")
+# Reuse the current product artwork from the macOS asset catalog.
+install(FILES "../macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_128.png"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" RENAME "keelune.png" COMPONENT Runtime)
 set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib")
 install(FILES "${KEELUNE_CARGO_TARGET}/release/libvault_native.so"
   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)

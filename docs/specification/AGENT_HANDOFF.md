@@ -1,3 +1,7 @@
+## Linux 窗口视觉对齐
+
+Linux runner 的窗口图标从 macOS 正式 AppIcon 资源打包，首次窗口大小与 macOS 默认值对齐。已实现，待用户验证。
+
 ## 2026-11-07 Linux 正式入口
 
 Linux 正式入口为 `bash scripts/run_linux.sh`。GTK 选择文件，Rust 文档会话只读，Flutter 复用共享工作区。已实现，待用户验证。后续平台接线不得绕过现有保存、备份和撤销合同。

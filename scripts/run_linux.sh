@@ -21,7 +21,7 @@ mkdir -p "$output"
 } 2>&1 | tee "$output/keelune.build.log"
 
 executable="$output/$architecture/release/bundle/keelune"
-nohup "$executable" </dev/null >"$output/keelune.stdout.log" 2>"$output/keelune.stderr.log" &
+nohup setsid "$executable" </dev/null >"$output/keelune.stdout.log" 2>"$output/keelune.stderr.log" &
 pid=$!
 sleep 2
 if ! kill -0 "$pid" 2>/dev/null; then
