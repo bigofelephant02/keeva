@@ -2,11 +2,25 @@
 use crate::api::{BridgeReadError as Error, BridgeVaultUnlock};
 use std::io::Read;
 
+fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options.open(path).map_err(|_| Error::NotFound)?;
+    if !file.metadata().map_err(|_| Error::NotFound)?.is_file() {
+        return Err(Error::InvalidDatabase);
+    }
+    Ok(file)
+}
+
 pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
     let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .map_err(|_| Error::NotFound)?
+    open_regular_document(path)?
         .take((vault_application::storage::MAX_SNAPSHOT_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
         .map_err(|_| Error::Internal)?;

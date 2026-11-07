@@ -49,6 +49,7 @@ class AppEntry extends ConsumerWidget {
       home: Builder(
         builder: (context) => services.documentFiles != null
             ? VaultEntryPage(
+                canCreate: services.supports(PlatformCapability.documentCreation),
                 createUseCase: () => DocumentVaults(
                   services.documentFiles!,
                   services.runtime,

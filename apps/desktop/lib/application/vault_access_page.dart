@@ -35,6 +35,7 @@ class VaultAccessPage extends StatelessWidget {
     required this.onUnlock,
     required this.onOpen,
     required this.onCreate,
+    this.showCreate = true,
     this.onRetry,
     this.feedback,
     this.passwordFeedback,
@@ -50,6 +51,7 @@ class VaultAccessPage extends StatelessWidget {
   final Widget? feedback, alternative;
   final String? passwordFeedback;
   final VoidCallback? onUnlock, onOpen, onCreate, onRetry;
+  final bool showCreate;
   final bool busy;
   final String title, submitLabel;
   final Key? focusKey;
@@ -166,13 +168,15 @@ class VaultAccessPage extends StatelessWidget {
                           disabledFill: design.navigation,
                           onPressed: onOpen,
                         ),
-                        const SizedBox(height: KSpace.md),
-                        KButton(
-                          '新建密码库',
-                          icon: Icons.add,
-                          kind: KButtonKind.quiet,
-                          onPressed: onCreate,
-                        ),
+                        if (showCreate) ...[
+                          const SizedBox(height: KSpace.md),
+                          KButton(
+                            '新建密码库',
+                            icon: Icons.add,
+                            kind: KButtonKind.quiet,
+                            onPressed: onCreate,
+                          ),
+                        ],
                       ],
                     ],
                   ],

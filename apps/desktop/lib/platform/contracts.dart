@@ -10,6 +10,7 @@ enum PlatformCapability {
   recentLocations,
   coreRuntime,
   documentEntry,
+  documentCreation,
 }
 
 class PlatformFailure implements Exception {

@@ -6,7 +6,7 @@ Keelune 是一款以本地 KeePass KDBX 文件为核心的密码管理器，优�
 
 - **macOS** 是当前开发和试用重点。项目已有本地构建入口，V1 仍在开发与验收中。
 - **Android** 已接入文档打开、解锁和只读工作区，原位写回仍在开发。
-- **Linux** 可运行[独立设计稿](tools/design_gallery/README.md)，密码库应用仍在后续平台路线中。各平台的功能和验收状态见 [V1 规格](docs/specification/Keelune_V1_SPEC.md) 和 [实际进度](docs/specification/progress.md)。
+- **Linux** 已接入正式应用的本地只读入口，可以选择、解锁和浏览已有密码库。也可独立运行[设计稿](tools/design_gallery/README.md)。各平台的功能和验收状态见 [V1 规格](docs/specification/Keelune_V1_SPEC.md) 和 [实际进度](docs/specification/progress.md)。
 
 ## 在 macOS 本地运行
 
@@ -20,6 +20,16 @@ python3 scripts/run_macos.py
 脚本在项目目录构建并启动 Release 版 `Keelune.app`。也可双击「运行 Keelune.command」。开发试用请使用独立的合成 KDBX 文件。
 
 需要仓库提供的 Cargo 镜像配置时，可设置 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。开发与合成验证约定见 [AGENTS.md](AGENTS.md)。
+
+## 在 Linux 本地运行
+
+准备仓库固定的 Flutter 与 Rust、Clang、CMake、Ninja、pkg-config 和 GTK 3 开发文件。从仓库根目录运行：
+
+```sh
+bash scripts/run_linux.sh
+```
+
+如果使用本项目的用户级 FVM 缓存，启动前按[设计稿说明](tools/design_gallery/README.md)设置相同的环境变量。入口构建正式 Flutter 应用和只读 Rust 库，运行日志保存在 `apps/desktop/build/linux/`。目前支持用主密码打开已有 KDBX 4.1 文件、浏览和搜索条目、手动锁定。新建、编辑和写入尚未接通。开发试用使用合成库。
 
 ## 仓库结构
 

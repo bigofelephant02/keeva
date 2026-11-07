@@ -16,7 +16,12 @@ String vaultDisplayName(String value) {
 
 /// Shared entry presentation. The injected use case owns all work and state.
 class VaultEntryPage extends StatefulWidget {
-  const VaultEntryPage({super.key, required this.createUseCase});
+  const VaultEntryPage({
+    super.key,
+    required this.createUseCase,
+    this.canCreate = true,
+  });
+  final bool canCreate;
   final VaultEntryUseCase Function() createUseCase;
   @override
   State<VaultEntryPage> createState() => _VaultEntryPageState();
@@ -48,7 +53,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused &&
+    if ((state == AppLifecycleState.paused || state == AppLifecycleState.hidden) &&
         (model.unlocked || authenticating)) {
       model.lock();
       password.clear();
@@ -134,8 +139,9 @@ class _VaultEntryPageState extends State<VaultEntryPage>
             const Divider(),
             KItem(leading: const Icon(Icons.folder_open), title: Text('打开其他密码库…', style: d.typography.body),
               onTap: () => Navigator.pop(sheet, 'open')),
-            KItem(leading: const Icon(Icons.add), title: Text('新建密码库…', style: d.typography.body),
-              onTap: () => Navigator.pop(sheet, 'create')),
+            if (widget.canCreate)
+              KItem(leading: const Icon(Icons.add), title: Text('新建密码库…', style: d.typography.body),
+                onTap: () => Navigator.pop(sheet, 'create')),
           ],
         )),
       )),
@@ -163,6 +169,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     ),
     busy: model.busy,
     onOpen: model.busy ? null : () => model.open(),
+    showCreate: widget.canCreate,
     onCreate: model.busy
         ? null
         : () => setState(() {

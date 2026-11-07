@@ -110,6 +110,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   String _message(Object e) => switch (e) {
     PlatformFailure() => e.message,
     core.BridgeReadError.authenticationFailed => '无法解锁，请检查主密码。',
+    core.BridgeReadError.notFound => '文件已无法访问，请重新选择密码库。',
     core.BridgeReadError.invalidDatabase => '这不是有效的密码库文件。',
     core.BridgeReadError.resourceLimit => '密码库超出当前可处理范围。',
     core.BridgeReadError.unsupportedFormat => '暂不支持此密码库格式。',

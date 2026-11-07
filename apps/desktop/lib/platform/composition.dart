@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
 import 'android_documents.dart';
+import 'linux_documents.dart';
 import 'macos_services.dart';
 
 /// The only platform selection point for these ports. Tests override this
@@ -21,6 +22,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       capabilities: {
         PlatformCapability.coreRuntime,
         PlatformCapability.documentEntry,
+        PlatformCapability.documentCreation,
       },
       locations: UnsupportedLocations(),
       runtime: AndroidDocumentRuntime(),
@@ -34,6 +36,17 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       preferences: const ChannelPreferenceStorage(
         MethodChannel('dev.keeplune/content'),
       ),
+    );
+  }
+  if (platform == TargetPlatform.linux) {
+    return PlatformServices(
+      capabilities: {
+        PlatformCapability.coreRuntime,
+        PlatformCapability.documentEntry,
+      },
+      locations: UnsupportedLocations(),
+      runtime: LinuxDocumentRuntime(),
+      documentFiles: const LinuxDocumentFiles(),
     );
   }
   if (platform == TargetPlatform.macOS) {

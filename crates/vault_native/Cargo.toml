@@ -13,14 +13,14 @@ crate-type = ["rlib", "staticlib", "cdylib"]
 acceptance-storage-probe = ["local-product", "vault_storage/acceptance-probe"]
 # Product-only local write/recovery ABI; independently qualified before app use.
 copy-product = ["local-product", "vault_storage/copy-upgrade", "vault_kdbx/copy-upgrade"]
-local-product = ["dep:vault_storage", "vault_storage/backup-store", "vault_storage/quick-unlock-store", "vault_application/local-write", "vault_kdbx/local-write", "dep:serde", "dep:libc"]
+local-product = ["dep:vault_storage", "vault_storage/backup-store", "vault_storage/quick-unlock-store", "vault_application/local-write", "vault_kdbx/local-write", "dep:serde"]
 
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
 getrandom = "0.4"
 vault_storage = { path = "../vault_storage", features = ["recovery-store"], optional = true }
 serde = { workspace = true, optional = true }
-libc = { version = "0.2", optional = true }
+libc = "0.2"
 zeroize = "1"
 ctutils = "=0.4.7"
 sha2 = "0.11"

@@ -1,3 +1,7 @@
+## 2026-11-07 Linux 正式入口
+
+正式应用接入 Linux 原生 GTK runner、文件选择和只读 Rust 桥接。共享 Flutter 工作区支持打开现有 KDBX、主密码解锁、浏览、搜索和手动锁定。CachyOS x86_64 Release 已构建并启动。已实现，待用户验证。新建、写入、备份恢复、系统锁屏接线和剪贴板尚未完成。
+
 ## 2026-11-07 Linux 设计稿
 
 独立设计稿接入 Flutter 原生 Linux runner，沿用共享页面及响应式布局。CachyOS x86_64 本地 Release 已构建并启动。已实现，待用户验证。
