@@ -18,11 +18,12 @@ class VaultSwitchMenu extends StatelessWidget {
     this.onOpenRecent,
     this.onForgetRecent,
     this.canCreate = false,
+    this.showCreate = true,
   });
   final String name;
   final List<RecentLocation> recent;
   final ValueChanged<String>? onOpenRecent, onForgetRecent;
-  final bool canCreate;
+  final bool canCreate, showCreate;
   final bool enabled, canSwitch, canClose;
   final ValueChanged<VaultMenuAction> onSelected;
 
@@ -110,7 +111,7 @@ class VaultSwitchMenu extends StatelessWidget {
             '打开其他密码库…',
             canSwitch,
           ),
-          item(
+          if (showCreate) item(
             d,
             menu,
             VaultMenuAction.createVault,

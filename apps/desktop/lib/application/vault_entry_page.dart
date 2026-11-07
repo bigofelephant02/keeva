@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../adaptive_page_surface.dart';
-import '../vault_name_label.dart';
+import '../vault_switch_menu.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
 
@@ -177,25 +177,42 @@ class _VaultEntryPageState extends State<VaultEntryPage>
             validation = null;
           }),
     onRetry: model.busy ? null : model.loadRecent,
-    onUnlock: model.busy ? null : submit,
+    onUnlock: model.busy || model.name == null ? null : submit,
     passwordFeedback: validation,
     feedback: validation == null && model.error != null
         ? KNotice(model.error!, kind: KNoticeKind.error)
         : null,
-    selector: KSelectionTrigger(
-      onPressed: model.busy ? null : switchVault,
-      child: VaultNameLabel(
-        model.name ?? '密码库',
-        enabled: !model.busy,
-        measureContent: true,
-      ),
+    selector: VaultSwitchMenu(
+      name: model.name ?? model.recent.firstOrNull?.name ?? '密码库',
+      enabled: !model.busy,
+      canSwitch: true,
+      canClose: false,
+      canCreate: widget.canCreate,
+      showCreate: widget.canCreate,
+      recent: model.recent,
+      onOpenRecent: (id) {
+        back();
+        model.openRecent(id);
+      },
+      onForgetRecent: model.forgetRecent,
+      onSelected: (action) {
+        back();
+        switch (action) {
+          case VaultMenuAction.switchVault:
+            model.open();
+          case VaultMenuAction.createVault:
+            setState(() => creating = true);
+          case VaultMenuAction.closeVault:
+            model.close();
+        }
+      },
     ),
     passwordField: Semantics(
       label: '主密码',
       child: KTextInput(
         textAlignVertical: TextAlignVertical.center,
         controller: password,
-        enabled: !model.busy,
+        enabled: !model.busy && model.name != null,
         obscureText: obscure,
         autocorrect: false,
         enableSuggestions: false,

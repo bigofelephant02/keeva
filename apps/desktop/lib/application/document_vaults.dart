@@ -1,6 +1,7 @@
 import '../preferences_dialog.dart';
 import '../platform/content_actions.dart';
 import 'vault_workspace_access.dart';
+import 'vault_open_flow.dart';
 import '../bridge/editing_state.dart';
 
 import 'dart:async';
@@ -57,32 +58,29 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   SelectedDocument? _document;
   String? _activeRecentId;
   int _generation = 0;
-  List<RecentLocation> recent = const [];
-  String? recentError;
-  int _recentRequest = 0;
+  late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
+    choose: files.choose,
+    reopen: files.reopen,
+    readRecent: files.recent,
+  );
+  List<RecentLocation> get recent => vaultOpenFlow.records;
+  String? get recentError => _recentWriteError ?? vaultOpenFlow.error;
+  String? _recentWriteError;
   bool _disposed = false;
-  Future<void> loadRecent() async {
-    final request = ++_recentRequest;
-    try {
-      final records = await files.recent();
-      if (_disposed || request != _recentRequest) return;
-      recent = records;
-      recentError = null;
-    } catch (_) {
-      if (_disposed || request != _recentRequest) return;
-      recentError = '暂时无法读取最近记录';
-    }
-    notifyListeners();
-    if (!_disposed && _document == null && recent.isNotEmpty && !busy) {
-      await openRecent(recent.first.id);
-    }
+
+  Future<void> loadRecent() {
+    _recentWriteError = null;
+    final generation = _generation;
+    return vaultOpenFlow.restore(
+      active: () => !_disposed,
+      changed: notifyListeners,
+      canReopen: () => !_disposed && generation == _generation &&
+          _document == null && !busy,
+      open: (id) async { await openRecent(id); },
+    );
   }
 
-  Future<bool> openRecent(String id) => _run((generation) async {
-    final selected = await files.reopen(id);
-    await _adopt(selected, generation);
-    if (generation == _generation) _activeRecentId = id;
-  });
+  Future<bool> openRecent(String id) => _open(id);
   Future<void> forgetRecent(String id) async {
     if (busy) return;
     try {
@@ -91,7 +89,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       await loadRecent();
     } catch (_) {
       if (!_disposed) {
-        recentError = '未能移除记录，请重试';
+        _recentWriteError = '未能移除记录，请重试';
         notifyListeners();
       }
     }
@@ -99,8 +97,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   bool busy = false;
   String? error;
-  String? get name =>
-      _document?.name ?? (recent.isNotEmpty ? recent.first.name : null);
+  String? get name => _document?.name;
   bool get unlocked => _session != null;
   VaultWorkspaceAccess? _workspace;
   VaultWorkspaceAccess? get workspace => _workspace;
@@ -141,10 +138,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  Future<bool> open() => _run((generation) async {
-    final selected = await files.choose();
+  Future<bool> open() => _open(null);
+
+  Future<bool> _open(String? recentId) => _run((generation) async {
+    final selected = await vaultOpenFlow.select(recentId);
     if (selected == null) return;
     await _adopt(selected, generation);
+    if (generation == _generation && recentId != null) {
+      _activeRecentId = recentId;
+    }
   });
   Future<void> _adopt(
     SelectedDocument selected,
@@ -173,13 +175,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (!remember || generation != _generation) return;
       try {
         await files.remember(selected.id);
-        await loadRecent();
+        _recentWriteError = null;
+        await vaultOpenFlow.refresh(
+          active: () => !_disposed,
+          changed: notifyListeners,
+        );
         if (generation == _generation && recent.isNotEmpty) {
           _activeRecentId = recent.first.id;
         }
       } catch (_) {
         if (!_disposed) {
-          recentError = '未能保存最近记录';
+          _recentWriteError = '未能保存最近记录';
           notifyListeners();
         }
       }
@@ -325,7 +331,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   @override
   void dispose() {
     _disposed = true;
-    _recentRequest++;
     _generation++;
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     if (_document != null) unawaited(files.release(_document!.id));

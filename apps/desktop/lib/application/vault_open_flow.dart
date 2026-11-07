@@ -1,0 +1,57 @@
+import '../platform/contracts.dart';
+
+/// Shared selection and startup policy. The host adopts the returned source
+/// using its existing session lifecycle and file authority.
+class VaultOpenFlow<T> {
+  VaultOpenFlow({
+    required Future<T?> Function() choose,
+    required Future<T> Function(String) reopen,
+    required Future<List<RecentLocation>> Function() readRecent,
+  }) : _choose = choose,
+       _reopen = reopen,
+       _readRecent = readRecent;
+
+  final Future<T?> Function() _choose;
+  final Future<T> Function(String) _reopen;
+  final Future<List<RecentLocation>> Function() _readRecent;
+
+  int _revision = 0;
+  List<RecentLocation> records = const [];
+  String? error;
+
+  Future<T?> select(String? recentId) async =>
+      recentId == null ? await _choose() : await _reopen(recentId);
+
+  Future<bool> refresh({
+    required bool Function() active,
+    required void Function() changed,
+  }) async {
+    final revision = ++_revision;
+    List<RecentLocation> values;
+    String? failure;
+    try {
+      values = await _readRecent();
+    } catch (_) {
+      values = const [];
+      failure = '暂时无法读取最近记录。';
+    }
+    if (revision != _revision || !active()) return false;
+    records = values;
+    error = failure;
+    changed();
+    return true;
+  }
+
+  Future<void> restore({
+    required bool Function() active,
+    required void Function() changed,
+    required bool Function() canReopen,
+    required Future<void> Function(String) open,
+  }) async {
+    if (!await refresh(active: active, changed: changed) || !canReopen()) {
+      return;
+    }
+    final id = records.firstOrNull?.id;
+    if (id != null && id.isNotEmpty) await open(id);
+  }
+}

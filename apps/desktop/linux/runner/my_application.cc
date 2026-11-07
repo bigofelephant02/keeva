@@ -19,9 +19,58 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Store the opaque recent-location payload in the user's XDG state directory.
+static void recent_state(FlMethodCall* call, bool write) {
+  constexpr gsize max_size = 64 * 1024;
+  g_autofree gchar* directory =
+      g_build_filename(g_get_user_state_dir(), "keelune", nullptr);
+  g_autofree gchar* path = g_build_filename(directory, "recent.json", nullptr);
+  if (write) {
+    auto* argument = fl_method_call_get_args(call);
+    if (argument != nullptr && fl_value_get_type(argument) == FL_VALUE_TYPE_STRING) {
+      const gchar* value = fl_value_get_string(argument);
+      const gsize size = strlen(value);
+      if (size <= max_size && g_mkdir_with_parents(directory, 0700) == 0 &&
+          g_file_set_contents_full(
+              path, value, size,
+              static_cast<GFileSetContentsFlags>(
+                  G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE),
+              0600, nullptr)) {
+        fl_method_call_respond_success(call, nullptr, nullptr);
+        return;
+      }
+    }
+  } else {
+    g_autoptr(GFile) file = g_file_new_for_path(path);
+    g_autoptr(GError) error = nullptr;
+    g_autoptr(GFileInputStream) stream = g_file_read(file, nullptr, &error);
+    if (stream == nullptr && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND)) {
+      fl_method_call_respond_success(call, nullptr, nullptr);
+      return;
+    }
+    g_autofree gchar* contents = static_cast<gchar*>(g_malloc(max_size + 1));
+    gsize size = 0;
+    if (stream != nullptr &&
+        g_input_stream_read_all(G_INPUT_STREAM(stream), contents, max_size + 1,
+                                &size, nullptr, nullptr) &&
+        size <= max_size && g_utf8_validate(contents, size, nullptr)) {
+      contents[size] = '\0';
+      g_autoptr(FlValue) value = fl_value_new_string(contents);
+      fl_method_call_respond_success(call, value, nullptr);
+      return;
+    }
+  }
+  fl_method_call_respond_error(call, "recent", nullptr, nullptr, nullptr);
+}
+
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
                              gpointer user_data) {
-  if (g_strcmp0(fl_method_call_get_name(call), "choose") != 0) {
+  const gchar* method = fl_method_call_get_name(call);
+  if (g_strcmp0(method, "readRecent") == 0 || g_strcmp0(method, "writeRecent") == 0) {
+    recent_state(call, g_strcmp0(method, "writeRecent") == 0);
+    return;
+  }
+  if (g_strcmp0(method, "choose") != 0) {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;
   }

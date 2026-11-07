@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import '../application/recent_file_history.dart';
 import '../src/rust/frb_generated.dart';
 import 'contracts.dart';
 import 'document_files.dart';
@@ -10,8 +11,9 @@ import 'document_files.dart';
 class LinuxDocumentRuntime implements CoreRuntime {
   @override
   Future<void> initialize() {
-    final library = File(Platform.resolvedExecutable)
-        .parent.uri.resolve('lib/libvault_native.so').toFilePath();
+    final library = File(Platform.resolvedExecutable).parent.uri
+        .resolve('lib/libvault_native.so')
+        .toFilePath();
     return RustLib.init(externalLibrary: ExternalLibrary.open(library));
   }
 }
@@ -20,6 +22,12 @@ class LinuxDocumentFiles implements DocumentFiles {
   const LinuxDocumentFiles();
 
   static const _channel = MethodChannel('dev.keeplune/linux-documents');
+  static final _history = RecentFileHistory(
+    () => _channel.invokeMethod<String>('readRecent'),
+    (value) => _channel.invokeMethod<void>('writeRecent', value),
+  );
+
+  String _name(String path) => File(path).uri.pathSegments.last;
 
   @override
   Future<SelectedDocument?> choose() async {
@@ -37,23 +45,31 @@ class LinuxDocumentFiles implements DocumentFiles {
       throw const PlatformFailure('file_access', '文件已无法访问，请重新选择密码库。');
     }
     final file = File(selectionId);
-    return SelectedDocument(selectionId, file.uri.pathSegments.last, file.path);
+    return SelectedDocument(selectionId, _name(file.path), file.path);
   }
 
   @override
-  Future<List<RecentLocation>> recent() async => const [];
+  Future<List<RecentLocation>> recent() async => [
+    for (final path in await _history.locations())
+      RecentLocation(id: path, name: _name(path)),
+  ];
 
   @override
-  Future<void> remember(String selectionId) async {}
+  Future<void> remember(String selectionId) => _history.remember(selectionId);
 
   @override
   Future<void> release(String id) async {}
 
   @override
-  Future<void> forget(String id) async {}
+  Future<void> forget(String id) => _history.forget(id);
 
   @override
-  Future<SelectedDocument> reopen(String id) async => _unavailable();
+  Future<SelectedDocument> reopen(String id) async {
+    if (!(await _history.locations()).contains(id)) {
+      throw const PlatformFailure('file_access', '最近记录已失效，请重新选择密码库。');
+    }
+    return refresh(id);
+  }
 
   @override
   Future<StagedDocument> stage() async => _unavailable();

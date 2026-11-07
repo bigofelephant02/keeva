@@ -9,6 +9,7 @@ import 'entry_avatar.dart';
 import 'entry_detail_layout.dart';
 import 'entry_presentation.dart';
 import 'application/entry_order.dart';
+import 'application/vault_open_flow.dart';
 import 'application/vault_workspace_layout.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
@@ -370,9 +371,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   final Set<String> collapsedGroups = {};
   bool entryRestoring = true;
-  List<Map<String, dynamic>> recentVaults = [];
-  String? recentError;
-  int recentRequest = 0;
+  late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
+    choose: () => platformCall(
+      (locations) => locations.choose(currentSelection: sourceSelection),
+    ),
+    reopen: (id) => platformCall(
+      (locations) => locations.reopen(id, currentSelection: sourceSelection),
+    ),
+    readRecent: () => platformCall((locations) => locations.recent()),
+  );
+  List<Map<String, dynamic>> get recentVaults => [
+    for (final item in vaultOpenFlow.records) {'id': item.id, 'name': item.name},
+  ];
+  String? get recentError => vaultOpenFlow.error;
 
   List<TextEditingController> structureControllers = [];
   List<TextEditingController> historyControllers = [];
@@ -2587,19 +2598,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> restoreStartupVault() async {
+  Future<void> restoreStartupVault() {
     final started = operation;
-    await loadRecentVaults();
-    if (!mounted ||
-        started != operation ||
-        name != null ||
-        busy ||
-        editing ||
-        leaving)
-      return;
-    if (recentVaults.isEmpty) return;
-    final id = recentVaults.first['id'];
-    if (id is String && id.isNotEmpty) await open(recentID: id);
+    return vaultOpenFlow.restore(
+      active: () => mounted,
+      changed: () => setState(() {}),
+      canReopen: () => mounted && started == operation && name == null &&
+          !busy && !editing && !leaving,
+      open: (id) => open(recentID: id),
+    );
   }
 
   // Temporary translation at the legacy application boundary. New pages use
@@ -2617,23 +2624,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> loadRecentVaults() async {
-    final request = ++recentRequest;
-    try {
-      final values = await platformCall((locations) => locations.recent());
-      if (!mounted || request != recentRequest) return;
-      setState(() {
-        recentVaults = [
-          for (final value in values) {'id': value.id, 'name': value.name},
-        ];
-        recentError = null;
-      });
-    } catch (_) {
-      if (mounted && request == recentRequest)
-        setState(() {
-          recentVaults = [];
-          recentError = '暂时无法读取最近记录。';
-        });
-    }
+    await vaultOpenFlow.refresh(
+      active: () => mounted,
+      changed: () => setState(() {}),
+    );
   }
 
   Future<void> forgetRecentVault(String id) async {
@@ -2765,11 +2759,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       vaultReselectionAvailable = false;
     });
     try {
-      final opened = await platformCall(
-        (locations) => recentID == null
-            ? locations.choose(currentSelection: sourceSelection)
-            : locations.reopen(recentID, currentSelection: sourceSelection),
-      );
+      final opened = await vaultOpenFlow.select(recentID);
       if (mounted && started == operation)
         setState(() {
           if (opened != null) {
