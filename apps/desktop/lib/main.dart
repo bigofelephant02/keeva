@@ -9,6 +9,7 @@ import 'entry_avatar.dart';
 import 'entry_detail_layout.dart';
 import 'entry_presentation.dart';
 import 'application/entry_order.dart';
+import 'application/vault_workspace_layout.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
 
@@ -1952,7 +1953,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     navigationController.toggleSidebar(
       MediaQuery.sizeOf(context).width,
       hasSelection: selected != null,
-      threeColumnMin: sidebarWidth + 260 + 320 + 12,
+      threeColumnMin: VaultWorkspaceLayout(0, sidebarWidth: sidebarWidth).threeColumnMinimum,
     );
   }
 
@@ -9446,9 +9447,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           builder: (context, constraints) {
                             final design = KDesign.of(context);
                             final width = constraints.maxWidth;
-                            final wide = width >= sidebarWidth + 260 + 320 + 12;
-                            final medium = width >= 820 && !wide;
-                            final narrow = !wide && !medium;
+                            final layout = VaultWorkspaceLayout(
+                              width, sidebarWidth: sidebarWidth,
+                            );
+                            final wide = layout.wide;
+                            final medium = layout.medium;
+                            final narrow = layout.narrow;
                             final showSidebar = workspaceOpen && narrow
                                 ? false
                                 : narrow
@@ -9466,20 +9470,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                 (medium && !showSidebar) ||
                                 (narrow &&
                                     navigation.pane == NavigationPane.detail);
-                            final maxListWidth =
-                                (width -
-                                        (showSidebar ? sidebarWidth + 6 : 0) -
-                                        6 -
-                                        320)
-                                    .clamp(260.0, 480.0)
-                                    .toDouble();
+                            final maxListWidth = layout.maxListWidth(
+                              sidebarVisible: showSidebar,
+                            );
                             final effectiveListWidth = entryListWidth
-                                .clamp(260.0, maxListWidth)
+                                .clamp(VaultWorkspaceLayout.minimumListWidth, maxListWidth)
                                 .toDouble();
-                            return Row(
-                              children: [
-                                if (showSidebar)
-                                  contextPane(
+                            return VaultWorkspacePanes(
+                              sidebar: showSidebar
+                                  ? contextPane(
                                     Container(
                                       key: const Key('sidebar-pane'),
                                       width: narrow ? width : sidebarWidth,
@@ -9982,9 +9981,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                         ),
                                       ),
                                     ),
-                                  ),
-                                if (showSidebar && showList)
-                                  MouseRegion(
+                                  )
+                                  : null,
+                              sidebarDivider: MouseRegion(
                                     cursor: SystemMouseCursors.resizeColumn,
                                     child: GestureDetector(
                                       key: const Key('sidebar-divider'),
@@ -10003,16 +10002,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                       child: const VerticalDivider(width: 6),
                                     ),
                                   ),
-                                if (showList)
-                                  contextPane(
+                              entries: showList
+                                  ? contextPane(
                                     Container(
-                                      width: wide
-                                          ? effectiveListWidth
-                                          : medium
-                                          ? (showSidebar
-                                                ? width - sidebarWidth - 6
-                                                : effectiveListWidth)
-                                          : width,
+                                      width: layout.listPaneWidth(
+                                        entryListWidth, sidebarVisible: showSidebar,
+                                      ),
                                       child: Material(
                                         color: Theme.of(context)
                                             .colorScheme
@@ -10469,9 +10464,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                         ),
                                       ),
                                     ),
-                                  ),
-                                if (showList && showDetail)
-                                  MouseRegion(
+                                  )
+                                  : null,
+                              detailDivider: MouseRegion(
                                     cursor: SystemMouseCursors.resizeColumn,
                                     child: GestureDetector(
                                       key: const Key('entry-detail-divider'),
@@ -10490,9 +10485,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                       child: const VerticalDivider(width: 6),
                                     ),
                                   ),
-                                if (showDetail)
-                                  Expanded(
-                                    child: Material(
+                              detail: showDetail
+                                  ? Material(
                                       color: Theme.of(context)
                                           .colorScheme
                                           .surface,
@@ -10535,9 +10529,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           ),
                                         ],
                                       ),
-                                    ),
-                                  ),
-                              ],
+                                    )
+                                  : null,
                             );
                           },
                         )

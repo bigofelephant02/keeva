@@ -20,6 +20,7 @@ import '../entry_presentation.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
 import 'vault_workspace_access.dart';
+import 'vault_workspace_layout.dart';
 
 /// One content tree: narrow navigation, two panes and three panes are selected
 /// by available space. No platform-specific page or duplicate business model.
@@ -235,9 +236,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     ),
   );
   Widget navigationPane() {
-    final d = KDesign.of(context);
     return ColoredBox(
-      color: d.surface,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -295,6 +295,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+          child: Text(groupName ?? '全部条目', style: d.typography.section),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
           child: Row(
@@ -447,8 +451,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
     return LayoutBuilder(
       builder: (context, bounds) {
-        final wide = bounds.maxWidth >= 1000, split = bounds.maxWidth >= 700;
+        final layout = VaultWorkspaceLayout(bounds.maxWidth);
+        final wide = layout.wide;
+        final split = !layout.narrow;
         final detail = selected != null;
+        final showSidebar = wide ? !navigation : navigation;
+        final showList = split || (!navigation && !detail);
+        final showDetail = wide || (layout.medium && !navigation) ||
+            (layout.narrow && !navigation && detail);
         final heading = !split && detail
             ? '条目'
             : navigation && !wide
@@ -502,30 +512,23 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               ),
               const Divider(height: 1),
               Expanded(
-                child: Row(
-                  children: [
-                    if (wide && !navigation) ...[
-                      SizedBox(width: 236, child: navigationPane()),
-                      const VerticalDivider(width: 1),
-                    ],
-                    if (split) ...[
-                      SizedBox(
-                        width: 312,
-                        child: !wide && navigation
-                            ? navigationPane()
-                            : listPane(),
-                      ),
-                      const VerticalDivider(width: 1),
-                      Expanded(child: detailPane()),
-                    ] else
-                      Expanded(
-                        child: navigation
-                            ? navigationPane()
-                            : detail
-                            ? detailPane()
-                            : listPane(),
-                      ),
-                  ],
+                child: VaultWorkspacePanes(
+                  sidebar: showSidebar
+                      ? SizedBox(
+                          width: layout.narrow ? layout.width : layout.sidebarWidth,
+                          child: navigationPane(),
+                        )
+                      : null,
+                  entries: showList
+                      ? SizedBox(
+                          width: layout.listPaneWidth(
+                            VaultWorkspaceLayout.defaultListWidth,
+                            sidebarVisible: showSidebar,
+                          ),
+                          child: listPane(),
+                        )
+                      : null,
+                  detail: showDetail ? detailPane() : null,
                 ),
               ),
             ],
