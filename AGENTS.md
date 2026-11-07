@@ -1,7 +1,7 @@
 # Keelune 开发约定
 
 - Keelune V1 当前基线是 `docs/specification/Keelune_V1_SPEC.md` 与 `docs/specification/AGENT_HANDOFF.md`；按其中的验收关卡推进。旧计划和 ADR 仅作可复用实现的历史证据，冲突时以 V1 规格为准。
-- 旧 `docs/development-plan.md`、`docs/progress.md` 与 ADR 若仍存在，按需读取其实现证据；完成切片后更新 `docs/specification/progress.md` 的实际进度。
+- 早期开发计划、进度、ADR 和验收证据见 `docs/archive/README.md`。完成切片后更新 `docs/specification/progress.md` 的实际进度。
 - Rust 为业务状态源。Domain/Application 不依赖 Flutter、FRB、Swift/Kotlin 或具体 KDBX 库。第三方类型在适配器内转换。
 - 2026-10-30 用户确认的架构边界：Flutter 负责全部内容界面、表单、导航和交互流程（包括应用设置与当前库设置）；Rust 负责密码库状态、校验、修改、保存、备份和恢复规则，通过类型化 FRB 接口提供能力；Swift 只保留必须依赖 macOS 的窗口、系统菜单、文件授权/协调、安全输入、剪贴板和系统事件等窄适配器。原生窗口优先不等于用 SwiftUI 实现内容页面。
 - 不在 Swift 新增密码库业务规则、业务状态副本或用户流程编排，不在 Flutter 重建 Rust 业务状态机。现有 SwiftUI 设置内容、CoreBridge 中按业务命令分支的编排属于迁移债务，逐步迁至 Flutter/Rust，并删除对应旧路径；不能长期保留两套流程、两套状态源或异常回退。迁移不得绕过原生文件能力、事务/备份合同和 lock/shutdown 撤销。执行边界和验收见 `docs/specification/architecture-boundaries.md`。

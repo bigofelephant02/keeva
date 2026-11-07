@@ -19,6 +19,8 @@ python3 scripts/run_macos.py
 
 脚本在项目目录构建并启动 Release 版 `Keelune.app`。也可双击「运行 Keelune.command」。开发试用请使用独立的合成 KDBX 文件。
 
+需要仓库提供的 Cargo 镜像配置时，可设置 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。开发与合成验证约定见 [AGENTS.md](AGENTS.md)。
+
 ## 仓库结构
 
 | 路径 | 职责 |
@@ -30,3 +32,5 @@ python3 scripts/run_macos.py
 | `tools/design_gallery` | 独立 Flutter 设计稿 |
 
 实现范围与验收项见 [V1 任务表](docs/specification/TASKS.md)，分层和桥接约定见 [架构边界](docs/specification/architecture-boundaries.md)，当前接续入口见 [开发交接](docs/specification/AGENT_HANDOFF.md)。
+
+界面规范见 [设计指南](docs/design/KEEPLUNE_UI_GUIDE.md)。早期计划、ADR 和验证证据见 [历史档案](docs/archive/README.md)。
