@@ -101,7 +101,7 @@ python3 scripts/verify_mac_native_enospc.py cleanup
 当前 ad-hoc，未 Developer ID，未公证。正式交付前需要：
 - 签名证书与公证；
 - Gatekeeper 首次启动验证；
-- 只保留一个 `~/Applications/Keeplune.app`；
+- 只保留一个 `~/Applications/Keelune.app`；
 - 发布说明与 SHA-256。
 
 

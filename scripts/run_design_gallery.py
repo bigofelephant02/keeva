@@ -12,8 +12,8 @@ def main():
     subprocess.run(['fvm', 'flutter', '--no-version-check', 'pub', 'get'], cwd=gallery, check=True)
     subprocess.run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], cwd=gallery, check=True)
     bundle = gallery / 'build/macos/Build/Products/Release/Keelune 设计稿.app'
-    subprocess.run(['open', '-n', '--stdout', '/tmp/keeplune-design.stdout.log',
-                    '--stderr', '/tmp/keeplune-design.stderr.log', str(bundle)], check=True)
+    subprocess.run(['open', '-n', '--stdout', '/tmp/keelune-design.stdout.log',
+                    '--stderr', '/tmp/keelune-design.stderr.log', str(bundle)], check=True)
 
 
 if __name__ == '__main__':

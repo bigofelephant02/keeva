@@ -48,7 +48,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('暂时无法打开 Keeplune'), findsOneWidget);
+    expect(find.text('暂时无法打开 Keelune'), findsOneWidget);
     expect(find.textContaining('synthetic internal failure'), findsNothing);
     expect(builds, 0);
     await tester.tap(find.text('重试'));
@@ -72,7 +72,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final title = tester.widget<Text>(find.text('暂时无法打开 Keeplune'));
+    final title = tester.widget<Text>(find.text('暂时无法打开 Keelune'));
     expect(
       title.style?.color,
       KeepluneTheme.create(Brightness.dark).textTheme.titleMedium?.color,

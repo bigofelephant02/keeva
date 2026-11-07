@@ -1,3 +1,7 @@
+## Keelune 文案与启动入口补齐
+
+当前本地应用和设计稿分别写入 /tmp/keelune.{stdout,stderr}.log 和 /tmp/keelune-design.{stdout,stderr}.log。更名前的发布与验收记录保留当时的应用和日志路径。已实现，待用户验证。
+
 ## 2026-11-07 Keelune 更名
 
 正式应用和设计稿的显示名称、macOS 构建产物及启动入口统一为 Keelune。沿用原有平台应用标识、原生接口、持久化键和密码库字段，以兼容既有数据与授权。根 README 按 V1 规格重写。已实现，待用户验证。
@@ -212,7 +216,7 @@ python3 scripts/verify_release.py --full
 
 ### 环境注意
 
-- 正式应用 `~/Applications/Keeplune.app` 可能正在运行；不要强制退出或修改其数据。
+- 正式应用可能正在运行，路径为 `~/Applications/Keelune.app` 或更名前的 `~/Applications/Keeplune.app`；不要强制退出或修改其数据。
 - 所有实机验证使用隔离 Release + 合成库；隔离 `.app` 用后终止、注销、删除。
 - 不提交构建产物、真实库、密钥或凭据。
 

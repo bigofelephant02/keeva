@@ -9,7 +9,7 @@ part 'controls/overlays.dart';
 part 'controls/content.dart';
 
 // Compatibility-preserving controls for existing product forms. Material is
-// an internal rendering primitive; callers consume Keeplune roles and states.
+// an internal rendering primitive; callers consume Keelune roles and states.
 KDesign _design(BuildContext context) => Theme.of(context).extension<KDesign>() ?? KDesign(
   profile: switch (Theme.of(context).platform) {
     TargetPlatform.android => KProfile.android,

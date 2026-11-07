@@ -1,7 +1,7 @@
 {
   "name": "design_web",
   "version": "1.0.0",
-  "description": "Internal Keeplune dynamic-color design study",
+  "description": "Internal Keelune dynamic-color design study",
   "main": "index.js",
   "scripts": {
     "build": "esbuild theme.js --bundle --format=iife --outfile=theme.bundle.js",

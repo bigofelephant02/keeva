@@ -7,11 +7,11 @@ description: Design, implement, or review Flutter application UI across macOS, W
 
 Design one coherent product with layouts and interactions adapted to available space, input, and host-platform conventions. Apply only the parts relevant to the requested UI task; an isolated bug does not call for an application redesign.
 
-Before editing, inspect this repository's `AGENTS.md`, current plan/progress and relevant ADRs when available, plus existing Flutter theme, widgets, navigation, and platform adapters. Existing project decisions and the user's request take precedence over generic guidance here. In Keeplune, Rust owns business state; keep domain logic out of widgets. Use the pinned Flutter toolchain with `fvm flutter`. Never expose synthetic vaults, credentials, diagnostics, or engineering acceptance information in the product UI.
+Before editing, inspect this repository's `AGENTS.md`, current plan/progress and relevant ADRs when available, plus existing Flutter theme, widgets, navigation, and platform adapters. Existing project decisions and the user's request take precedence over generic guidance here. In Keelune, Rust owns business state; keep domain logic out of widgets. Use the pinned Flutter toolchain with `fvm flutter`. Never expose synthetic vaults, credentials, diagnostics, or engineering acceptance information in the product UI.
 
 For substantial work, define the user task, layout behavior, interaction states, accessibility needs, and applicable verification before implementation. Reuse established components and theme tokens. Prefer constraint-based layout, native window controls, and narrow platform capability adapters. Preserve selection, edits, and focus through resize and lifecycle changes. Check sensitive content and lock behavior when platform events affect a window.
 
-For Keeplune visual and interaction decisions, read `docs/design/KEEPLUNE_UI_GUIDE.md` from the repository root. It is the single project UI guide; references below are generic workflow guidance, not competing product specifications.
+For Keelune visual and interaction decisions, read `docs/design/KEEPLUNE_UI_GUIDE.md` from the repository root. It is the single project UI guide; references below are generic workflow guidance, not competing product specifications.
 
 Read only the relevant reference:
 

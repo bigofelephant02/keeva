@@ -1,6 +1,6 @@
 # Independent KeePass engine tooling
 
-Development acceptance tooling only. Nothing here is linked into Keeplune.
+Development acceptance tooling only. Nothing here is linked into Keelune.
 The external GPL KeePass 2.61.1 source stays under ignored `target/interop-tools`;
 its license is in that source archive. The SDK and NuGet cache also stay there.
 

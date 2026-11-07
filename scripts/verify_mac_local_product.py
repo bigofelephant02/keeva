@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Formal Native/Swift recovery and saves under real App Sandbox grants.
 
-This helper is never bundled with Keeplune. The generated directory is the only
+This helper is never bundled with Keelune. The generated directory is the only
 selection permitted. Two independent launches verify selection and cold restore.
 """
 from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'target/mac-local-product'
 BUNDLE_ID = 'dev.keeplune.acceptance.localproduct'
-APP = WORK / 'Keeplune Local Product Harness.app'
+APP = WORK / 'Keelune Local Product Harness.app'
 STATE = WORK / 'state.json'
 
 
@@ -43,7 +43,7 @@ def prepare(credential_mode="password", *, stage_probe=False):
          ROOT/'native/apple/RecoveryWorkspace.swift', ROOT/'foundation/harness/legacy_recovery_retirement.swift', ROOT/'foundation/harness/legacy_saved_recovery_cleanup.swift', ROOT/'foundation/harness/legacy_editing_authorization.swift',
          ROOT/'foundation/harness/local_product_grant_app.swift',
          '-I', ROOT/'crates/vault_native/include', ROOT/target/'release/libvault_native.a', '-o', executable])
-    (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID, 'CFBundleName': 'Keeplune Local Product Harness',
+    (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID, 'CFBundleName': 'Keelune Local Product Harness',
         'CFBundleExecutable': 'LocalProductHarness', 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1', 'CFBundleShortVersionString': '0.1'}))
     entitlements = WORK/'entitlements.plist'
     entitlements.write_bytes(plistlib.dumps({'com.apple.security.app-sandbox': True,

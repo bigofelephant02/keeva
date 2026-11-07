@@ -1,5 +1,5 @@
 name: keeplune
-description: Keeplune local password manager for macOS.
+description: Keelune local password manager for macOS.
 publish_to: none
 version: 0.1.0+94
 environment:

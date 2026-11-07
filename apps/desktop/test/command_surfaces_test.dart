@@ -232,7 +232,7 @@ void main() {
         expect(availability[key], false);
       expect(availability['lockRequested'], true);
       await menu(tester, core, 'helpRequested');
-      expect(find.text('使用 Keeplune'), findsNothing);
+      expect(find.text('使用 Keelune'), findsNothing);
       await menu(tester, core, 'recoveryRequested');
       expect(find.text('恢复未保存的修改'), findsNothing);
       expect(core.mutations, 0);
@@ -245,9 +245,9 @@ void main() {
       final core = SyntheticCore();
       // menu dispatch does not depend on the synthetic stamp for non-entry commands.
       await menu(tester, core, 'helpRequested');
-      expect(find.text('使用 Keeplune'), findsOneWidget);
+      expect(find.text('使用 Keelune'), findsOneWidget);
       await menu(tester, core, 'helpRequested');
-      expect(find.text('使用 Keeplune'), findsOneWidget);
+      expect(find.text('使用 Keelune'), findsOneWidget);
       await tester.tap(find.text('完成'));
       await tester.pumpAndSettle();
     },

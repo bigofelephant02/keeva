@@ -15,7 +15,7 @@ import verify_mac_local_product as base
 
 def configure():
     base.WORK = base.ROOT/'target/mac-save-stage'
-    base.APP = base.WORK/'Keeplune Save Stage Harness.app'
+    base.APP = base.WORK/'Keelune Save Stage Harness.app'
     base.STATE = base.WORK/'state.json'
     base.BUNDLE_ID = 'dev.keeplune.acceptance.savestage'
 

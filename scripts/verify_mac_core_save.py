@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Isolated synthetic Core/Native saves under real App Sandbox grants.
 
-This helper is never bundled with Keeplune. The generated directory is the only
+This helper is never bundled with Keelune. The generated directory is the only
 selection permitted. Two independent launches verify selection and cold restore.
 """
 import argparse
@@ -18,7 +18,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'target/mac-core-save'
 BUNDLE_ID = 'dev.keeplune.foundation.coresave'
-APP = WORK / 'Keeplune Core Save Harness.app'
+APP = WORK / 'Keelune Core Save Harness.app'
 STATE = WORK / 'state.json'
 
 
@@ -36,7 +36,7 @@ def prepare():
          ROOT/'native/apple/FileAccess.swift', ROOT/'native/apple/WriteDirectoryAccess.swift',
          ROOT/'foundation/fixture_bridge/WriteTransactionBinding.swift', ROOT/'foundation/harness/core_save_grant_app.swift',
          '-I', ROOT/'foundation/fixture_bridge/include', ROOT/'target/fixture-bridge/debug/libkeeplune_fixture_bridge.a', '-o', executable])
-    (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID, 'CFBundleName': 'Keeplune Core Save Harness',
+    (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID, 'CFBundleName': 'Keelune Core Save Harness',
         'CFBundleExecutable': 'CoreSaveHarness', 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1', 'CFBundleShortVersionString': '0.1'}))
     entitlements = WORK/'entitlements.plist'
     entitlements.write_bytes(plistlib.dumps({'com.apple.security.app-sandbox': True,

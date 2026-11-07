@@ -18,7 +18,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "target/mac-file-grant"
 BUNDLE_ID = "dev.keeplune.foundation.filegrant"
-APP = WORK / "Keeplune File Grant Harness.app"
+APP = WORK / "Keelune File Grant Harness.app"
 STATE = WORK / "state.json"
 
 
@@ -34,7 +34,7 @@ def prepare():
     executable = APP / "Contents/MacOS/FileGrantHarness"
     executable.parent.mkdir(parents=True, exist_ok=True)
     run(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library", ROOT / "native/apple/FileAccess.swift", ROOT / "foundation/harness/file_grant_app.swift", "-I", ROOT / "crates/vault_native/include", ROOT / "target/release/libvault_native.a", "-o", executable])
-    info = {"CFBundleIdentifier": BUNDLE_ID, "CFBundleName": "Keeplune File Grant Harness", "CFBundleExecutable": "FileGrantHarness", "CFBundlePackageType": "APPL", "CFBundleVersion": "1", "CFBundleShortVersionString": "0.1", "NSHighResolutionCapable": True}
+    info = {"CFBundleIdentifier": BUNDLE_ID, "CFBundleName": "Keelune File Grant Harness", "CFBundleExecutable": "FileGrantHarness", "CFBundlePackageType": "APPL", "CFBundleVersion": "1", "CFBundleShortVersionString": "0.1", "NSHighResolutionCapable": True}
     (APP / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
     entitlements = WORK / "entitlements.plist"
     entitlements.write_bytes(plistlib.dumps({"com.apple.security.app-sandbox": True, "com.apple.security.files.user-selected.read-only": True, "com.apple.security.files.bookmarks.app-scope": True}))

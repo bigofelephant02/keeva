@@ -61,7 +61,7 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                     require(text.toByteArray(Charsets.UTF_8).size <= 8192 && seconds in 1..300)
                     require(activity.hasWindowFocus())
                     val nonce = UUID.randomUUID().toString()
-                    val clip = ClipData.newPlainText("Keeplune", text)
+                    val clip = ClipData.newPlainText("Keelune", text)
                     clip.description.extras = PersistableBundle().apply {
                         putBoolean("android.content.extra.IS_SENSITIVE", true)
                         putString(ownerKey, nonce)

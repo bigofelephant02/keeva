@@ -172,7 +172,7 @@ class KDesign extends ThemeExtension<KDesign> {
             );
     return ThemeData(
       // Material provides Flutter primitives; all exposed components are styled
-      // by Keeplune tokens. This flag is not the product design language.
+      // by Keelune tokens. This flag is not the product design language.
       useMaterial3: false,
       brightness: brightness,
       colorScheme: scheme,

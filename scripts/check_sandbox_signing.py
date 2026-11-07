@@ -16,7 +16,7 @@ def sandbox_entitlement(data):
 
 
 def main():
-    app = Path(sys.argv[1] if len(sys.argv) > 1 else 'target/mac-core-save/Keeplune Core Save Harness.app')
+    app = Path(sys.argv[1] if len(sys.argv) > 1 else 'target/mac-core-save/Keelune Core Save Harness.app')
     if not app.exists():
         raise SystemExit('missing app: ' + str(app))
     details = subprocess.run(['codesign', '-dv', '--verbose=4', str(app)], capture_output=True, text=True).stderr

@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'target/mac-native-enospc'
-APP = WORK / 'Keeplune Sandbox Disk Full Harness.app'
+APP = WORK / 'Keelune Sandbox Disk Full Harness.app'
 BUNDLE_ID = 'dev.keeplune.acceptance.enospc'
 STATE = WORK / 'state.json'
 STAGES = ['dirty_draft_accepted', 'selected_small_volume_full', 'save_failed_source_and_dirty_preserved',
@@ -44,7 +44,7 @@ def prepare():
          *[ROOT/'native/apple'/name for name in sources], ROOT/'foundation/harness/legacy_editing_authorization.swift', ROOT/'foundation/harness/native_enospc_grant_app.swift',
          '-I', ROOT/'crates/vault_native/include', ROOT/'target/local-product/release/libvault_native.a', '-o', executable])
     (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID,
-        'CFBundleName': 'Keeplune Sandbox Disk Full Harness', 'CFBundleExecutable': 'DiskFullHarness',
+        'CFBundleName': 'Keelune Sandbox Disk Full Harness', 'CFBundleExecutable': 'DiskFullHarness',
         'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1'}))
     entitlements = WORK / 'entitlements.plist'
     entitlements.write_bytes(plistlib.dumps({'com.apple.security.app-sandbox': True,

@@ -1,7 +1,7 @@
 # Internal GUI roundtrip comparison
 
 This tool consumes snapshots from actual synthetic GUI operations. It does not
-automate a GUI or constitute GUI evidence on its own, and never enters Keeplune.
+automate a GUI or constitute GUI evidence on its own, and never enters Keelune.
 Run `python3 scripts/verify_keepass_engine.py` first to verify unchanged pinned
 KeePass sources and build `EngineProbe.dll`. The .NET runtime is a development
 verification dependency only.
@@ -13,7 +13,7 @@ target/interop-tools/dotnet/dotnet build foundation/interop/gui/GuiRoundtrip.csp
 ```
 
 Invoke `GuiRoundtrip.dll BEFORE AFTER xc` for the independent client's title
-edit and `GuiRoundtrip.dll BEFORE AFTER keeplune` for Keeplune's subsequent note
+edit and `GuiRoundtrip.dll BEFORE AFTER keeplune` for Keelune's subsequent note
 edit. Both input directories must carry `.keeplune-interop-fixture` containing
 `synthetic-only-v1` followed by a newline. The two edit modes use the fixed marked-fixture credential. Do not point this tool at real databases or credential files.
 
@@ -26,12 +26,12 @@ claimed to be compared by this tool.
 In the observed XC stage, missing empty **standard** fields are materialized
 and attachment memory protection changes from false to true. These are counted
 explicitly, with reverse flag changes refused. Existing/custom fields remain
-strict. Keeplune's stage must preserve exact attachment flags as received; it
+strict. Keelune's stage must preserve exact attachment flags as received; it
 does not receive that normalization allowance. Normalization counts are not
 claims that those XC serialization bits were unchanged.
 
 In-memory negative probes alter a protected custom field, historical-only
-attachment bytes, and an empty custom-field key. Keeplune's stage additionally
+attachment bytes, and an empty custom-field key. Keelune's stage additionally
 tests attachment-protection weakening. Each must fail the expected comparison.
 No negative probe writes a database. Output contains only categories and counts,
 never XML, values, master passwords or decrypted projections.

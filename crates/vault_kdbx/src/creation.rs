@@ -21,7 +21,7 @@ impl NewVaultCodec for NewKdbxVault {
             parallelism: 2,
             version,
         };
-        database.meta.generator = Some("Keeplune".into());
+        database.meta.generator = Some("Keelune".into());
         database.meta.database_name = Some(name.to_owned());
         // V1 defaults apply only to newly created vaults. An opened vault keeps
         // its own KDBX metadata, including disabled or unlimited history values.

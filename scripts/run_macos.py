@@ -64,7 +64,7 @@ def main():
         guard.finish()
     print(f'Built {bundle}')
     if not args.build_only:
-        run(['open', '-n', '--stdout', '/tmp/keeplune.stdout.log',
-             '--stderr', '/tmp/keeplune.stderr.log', bundle])
+        run(['open', '-n', '--stdout', '/tmp/keelune.stdout.log',
+             '--stderr', '/tmp/keelune.stderr.log', bundle])
 if __name__ == '__main__':
     main()

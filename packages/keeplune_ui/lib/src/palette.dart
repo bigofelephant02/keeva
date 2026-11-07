@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
 
-/// MD tonal palettes mapped to Keeplune roles, independent of component shapes.
+/// MD tonal palettes mapped to Keelune roles, independent of component shapes.
 enum KColorRole {
   background,
   surface,

@@ -1,4 +1,4 @@
-# Keeplune UI（设计候选）
+# Keelune UI（设计候选）
 
 macOS风格的共享Flutter Token与组件。当前仅由`tools/design_gallery`开发演示引用，正式应用没有接入，不连接Rust或平台密码库能力。设计规则以`docs/design/KEEPLUNE_UI_GUIDE.md`及用户决定为准，组件仍待用户评审。
 

@@ -11,4 +11,4 @@
 
 > 请阅读 `docs/specification/` 中的规格与交接文件。先核对 keepass-rs 的真实 KDBX 双向兼容能力，再按阶段实现。
 
-UI与交互的唯一指南：[Keeplune UI 与交互设计指南](design/KEEPLUNE_UI_GUIDE.md)。包含设计原则、靛蓝动态色、字体、图标、组件、交互与全部Token；旧设计语言和Token文档已合并删除。
+UI与交互的唯一指南：[Keelune UI 与交互设计指南](design/KEEPLUNE_UI_GUIDE.md)。包含设计原则、靛蓝动态色、字体、图标、组件、交互与全部Token；旧设计语言和Token文档已合并删除。

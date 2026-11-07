@@ -99,7 +99,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
     final uri = raw.toLowerCase().startsWith('otpauth://')
         ? raw
         : Uri(
-            scheme: 'otpauth', host: 'totp', path: '/Keeplune',
+            scheme: 'otpauth', host: 'totp', path: '/Keelune',
             queryParameters: {'secret': raw.replaceAll(RegExp(r'\s+'), '').toUpperCase()},
           ).toString();
     setState(() { checking = true; error = null; });

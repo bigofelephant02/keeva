@@ -15,7 +15,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'target/mac-write-grant'
 BUNDLE_ID = 'dev.keeplune.foundation.writegrant'
-APP = WORK / 'Keeplune Write Grant Harness.app'
+APP = WORK / 'Keelune Write Grant Harness.app'
 STATE = WORK / 'state.json'
 
 def run(args): subprocess.run([str(a) for a in args], cwd=ROOT, check=True)
@@ -25,7 +25,7 @@ def prepare():
     executable = APP / 'Contents/MacOS/WriteGrantHarness'
     executable.parent.mkdir(parents=True, exist_ok=True)
     run(['swiftc', '-swift-version', '6', '-warnings-as-errors', '-parse-as-library', ROOT/'native/apple/FileAccess.swift', ROOT/'native/apple/WriteDirectoryAccess.swift', ROOT/'foundation/harness/write_grant_app.swift', '-o', executable])
-    info = {'CFBundleIdentifier': BUNDLE_ID, 'CFBundleName': 'Keeplune Write Grant Harness', 'CFBundleExecutable': 'WriteGrantHarness', 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1', 'CFBundleShortVersionString': '0.1', 'NSHighResolutionCapable': True}
+    info = {'CFBundleIdentifier': BUNDLE_ID, 'CFBundleName': 'Keelune Write Grant Harness', 'CFBundleExecutable': 'WriteGrantHarness', 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1', 'CFBundleShortVersionString': '0.1', 'NSHighResolutionCapable': True}
     (APP/'Contents/Info.plist').write_bytes(plistlib.dumps(info))
     entitlements = WORK/'entitlements.plist'
     entitlements.write_bytes(plistlib.dumps({'com.apple.security.app-sandbox': True, 'com.apple.security.files.user-selected.read-write': True, 'com.apple.security.files.bookmarks.app-scope': True}))

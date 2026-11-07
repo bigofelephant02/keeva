@@ -454,7 +454,7 @@ void main() {
     await settings;
     final help = native('helpRequested');
     await tester.pumpAndSettle();
-    expect(find.text('使用 Keeplune'), findsOneWidget);
+    expect(find.text('使用 Keelune'), findsOneWidget);
     await tester.tap(find.text('完成'));
     await tester.pumpAndSettle();
     await help;
