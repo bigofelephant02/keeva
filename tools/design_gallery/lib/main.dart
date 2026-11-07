@@ -251,7 +251,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
           if (!specification)
             block(
               context,
-              'Keeplune 品牌图标',
+              'Keelune 品牌图标',
               Wrap(
                 spacing: KSpace.xl,
                 runSpacing: KSpace.lg,
@@ -480,7 +480,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Keeplune 设计稿',
+      title: 'Keelune 设计稿',
       theme: chrome.theme(),
       themeAnimationDuration: Duration.zero,
       locale: const Locale('zh', 'CN'),
@@ -504,7 +504,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                     spacing: 12,
                     runSpacing: 8,
                     children: [
-                      Text('Keeplune 设计稿', style: chrome.typography.section),
+                      Text('Keelune 设计稿', style: chrome.typography.section),
                       KButton(
                         '${profile.label} · ${brightness == Brightness.light ? '浅色' : '深色'} · ${(scale * 100).round()}%',
                         kind: KButtonKind.quiet,

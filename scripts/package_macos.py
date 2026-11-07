@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Keeplune Release and create its local drag-to-install disk image.
+"""Build Keelune Release and create its local drag-to-install disk image.
 
 Developer dependencies: pip install -r scripts/requirements-macos-packaging.txt
 Run with that environment's Python. Neither it nor this script enters the app.
@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = ROOT / 'apps/desktop/build/macos/Build/Products/Release/Keeplune.app'
+BUNDLE = ROOT / 'apps/desktop/build/macos/Build/Products/Release/Keelune.app'
 OUT = ROOT / 'target/distribution'
 
 
@@ -43,7 +43,7 @@ def layout(volume):
     from mac_alias import Alias
     background = volume / '.background/background.tiff'
     with DSStore.open(str(volume / '.DS_Store'), 'w+') as store:
-        store['Keeplune.app']['Iloc'] = (160, 200)
+        store['Keelune.app']['Iloc'] = (160, 200)
         store['Applications']['Iloc'] = (480, 200)
         store['.']['bwsp'] = {
             'ShowStatusBar': False, 'ShowToolbar': False, 'ShowTabView': False,
@@ -71,14 +71,14 @@ def main():
     # Check dependencies before rebuilding. Never replace an executable in use.
     import ds_store  # noqa: F401
     import mac_alias  # noqa: F401
-    executable = BUNDLE / 'Contents/MacOS/Keeplune'
+    executable = BUNDLE / 'Contents/MacOS/Keelune'
     active = subprocess.run(['pgrep', '-f', '^' + re.escape(str(executable)) + '($| )'],
                             capture_output=True)
     if active.returncode != 1:
-        raise SystemExit('Close the built Keeplune app before packaging it.')
+        raise SystemExit('Close the built Keelune app before packaging it.')
     run(sys.executable, ROOT / 'scripts/run_macos.py', '--build-only')
     info = plistlib.loads((BUNDLE / 'Contents/Info.plist').read_bytes())
-    if info['CFBundleName'] != 'Keeplune' or info['CFBundleIdentifier'] != 'dev.keeplune.desktop':
+    if info['CFBundleName'] != 'Keelune' or info['CFBundleIdentifier'] != 'dev.keeplune.desktop':
         raise SystemExit('Unexpected product identity; refusing to package.')
     architecture = run('lipo', '-archs', executable, capture=True).decode().strip()
     if architecture != 'arm64':
@@ -95,7 +95,7 @@ def main():
         raise SystemExit('Unexpected development resources in product.')
     OUT.mkdir(parents=True, exist_ok=True)
     version = info['CFBundleShortVersionString']
-    image = OUT / f'Keeplune-{version}-{architecture}.dmg'
+    image = OUT / f'Keelune-{version}-{architecture}.dmg'
     if image.exists():
         raise SystemExit(f'Package already exists: {image}; move it before making a new one.')
     work = Path(tempfile.mkdtemp(prefix='keeplune-package-', dir=ROOT / 'target'))
@@ -104,7 +104,7 @@ def main():
     try:
         stage = work / 'stage'
         stage.mkdir()
-        run('ditto', BUNDLE, stage / 'Keeplune.app')
+        run('ditto', BUNDLE, stage / 'Keelune.app')
         (stage / 'Applications').symlink_to('/Applications')
         (stage / '.background').mkdir()
         run('rsvg-convert', '--output', stage / '.background/background.png',
@@ -117,7 +117,7 @@ def main():
         (stage / '.background/background@2x.png').unlink()
         raw = work / 'writable.dmg'
         run('hdiutil', 'create', '-quiet', '-srcfolder', stage, '-volname',
-            'Keeplune', '-fs', 'HFS+', '-format', 'UDRW', raw)
+            'Keelune', '-fs', 'HFS+', '-format', 'UDRW', raw)
         mount.mkdir()
         run('hdiutil', 'attach', '-quiet', '-nobrowse', '-noautoopen',
             '-mountpoint', mount, raw)
@@ -131,16 +131,16 @@ def main():
         run('hdiutil', 'attach', '-quiet', '-readonly', '-nobrowse', '-noautoopen',
             '-mountpoint', mount, pending)
         mounted = True
-        if inventory(mount / 'Keeplune.app') != expected:
+        if inventory(mount / 'Keelune.app') != expected:
             raise RuntimeError('Packaged application differs from verified Release.')
         if (mount / 'Applications').readlink() != Path('/Applications'):
             raise RuntimeError('Missing installation destination.')
-        run('codesign', '--verify', '--deep', '--strict', mount / 'Keeplune.app')
+        run('codesign', '--verify', '--deep', '--strict', mount / 'Keelune.app')
         run('hdiutil', 'detach', '-quiet', mount)
         mounted = False
         # Publish only after the final image has been mounted and verified.
         pending.rename(image)
-        shutil.copyfile(ROOT / 'docs/user-guide.zh-CN.md', OUT / 'Keeplune-使用说明.md')
+        shutil.copyfile(ROOT / 'docs/user-guide.zh-CN.md', OUT / 'Keelune-使用说明.md')
         manifest = {'version': version, 'build': info['CFBundleVersion'],
                     'architecture': architecture, 'minimum_macos': info['LSMinimumSystemVersion'],
                     'image': image.name, 'sha256': digest(image),

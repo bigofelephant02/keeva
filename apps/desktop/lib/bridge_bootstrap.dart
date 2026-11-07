@@ -63,7 +63,7 @@ class _BridgeBootstrapState extends State<BridgeBootstrap> {
                       builder: (context) => Semantics(
                         liveRegion: true,
                         child: Text(
-                          '暂时无法打开 Keeplune',
+                          '暂时无法打开 Keelune',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),

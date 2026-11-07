@@ -42,10 +42,10 @@ def main():
     # valid. A distinct bundle ID, name, sandbox container and output path prevent
     # foreground/VM-service discovery from targeting a running user application.
     config = WORK / 'macos/Runner/Configs/AppInfo.xcconfig'
-    text = config.read_text().replace('PRODUCT_NAME = Keeplune', 'PRODUCT_NAME = KeepluneIntegration').replace('dev.keeplune.desktop', 'dev.keeplune.integration' + ('.' + args.isolation if args.isolation else ''))
+    text = config.read_text().replace('PRODUCT_NAME = Keelune', 'PRODUCT_NAME = KeepluneIntegration').replace('dev.keeplune.desktop', 'dev.keeplune.integration' + ('.' + args.isolation if args.isolation else ''))
     config.write_text(text)
     for path in [WORK / 'macos/Runner.xcodeproj/project.pbxproj', WORK / 'macos/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme']:
-        path.write_text(path.read_text().replace('Keeplune.app', 'KeepluneIntegration.app'))
+        path.write_text(path.read_text().replace('Keelune.app', 'KeepluneIntegration.app'))
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
     subprocess.run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'], cwd=ROOT, env=macos_build_environment(), check=True)
     verify_macos_deployment(ROOT / 'target/local-product/release/libvault_native.a')

@@ -332,7 +332,7 @@ class PreferencesForm extends StatelessWidget {
               },
       ),
       const SizedBox(height: 12),
-      const Text('只清理由 Keeplune 复制且未被替换的内容。修改此选项会立即清除仍属于 Keeplune 的复制内容。'),
+      const Text('只清理由 Keelune 复制且未被替换的内容。修改此选项会立即清除仍属于 Keelune 的复制内容。'),
       const SizedBox(height: 24),
       const Divider(height: 24),
       if (showBackupOptions) ...[
@@ -342,7 +342,7 @@ class PreferencesForm extends StatelessWidget {
           Text(location.isDefault ? '备份位置：默认位置' : '备份位置：所选文件夹'),
           const SizedBox(height: 4),
           if (location.isDefault)
-            const Text('保存在本机，由 Keeplune 管理。')
+            const Text('保存在本机，由 Keelune 管理。')
           else
             SelectableText(
               location.path.isEmpty ? '无法读取已选位置' : location.path,

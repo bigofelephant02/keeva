@@ -35,7 +35,7 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     }
   }
   private func updateDocumentPresentation() {
-    let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Keeplune"
+    let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Keelune"
     let desiredTitle = core?.representedVaultName ?? appName
     // AppKit recreates the document proxy when the title/toolbar changes.
     // This is an application window; keep the selected file in CoreBridge only.

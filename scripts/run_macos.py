@@ -32,12 +32,15 @@ def main():
     args = parser.parse_args()
     if args.hot and args.build_only:
         parser.error('--hot cannot be combined with --build-only')
-    bundle = APP / 'build/macos/Build/Products/Release/Keeplune.app'
-    # Never overwrite a running checkout build or launch beside another Keeplune.
+    bundle = APP / 'build/macos/Build/Products/Release/Keelune.app'
+    # Never overwrite a running checkout build or launch beside another Keelune.
     def running():
-        return subprocess.run(['pgrep', '-x', 'Keeplune'], capture_output=True).returncode == 0
+        return any(
+            subprocess.run(['pgrep', '-x', name], capture_output=True).returncode == 0
+            for name in ('Keelune', 'Keeplune')
+        )
     if running():
-        print('请在 Keeplune 中保存修改并正常退出；退出后自动继续编译。', flush=True)
+        print('请在 Keelune 中保存修改并正常退出；退出后自动继续编译。', flush=True)
         while running():
             time.sleep(1)
     if args.hot:
@@ -56,7 +59,7 @@ def main():
         # Resolve once, then compile only while the captured inputs stay frozen.
         run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], APP)
         guard.verify()
-        verify_macos_deployment(bundle / 'Contents/MacOS/Keeplune')
+        verify_macos_deployment(bundle / 'Contents/MacOS/Keelune')
         seal(bundle)
         guard.finish()
     print(f'Built {bundle}')

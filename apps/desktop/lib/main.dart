@@ -218,7 +218,7 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Keeplune · 月匣',
+    title: 'Keelune · 月匣',
     debugShowCheckedModeBanner: false,
     scrollBehavior: const KeepluneScrollBehavior(),
     themeMode: appearance,
@@ -9239,7 +9239,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     title: defaultTargetPlatform == TargetPlatform.macOS
                         ? null
                         : Text(
-                            '${token == null ? (name ?? 'Keeplune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
+                            '${token == null ? (name ?? 'Keelune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

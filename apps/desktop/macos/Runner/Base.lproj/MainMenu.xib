@@ -251,7 +251,7 @@
                     <modifierMask key="keyEquivalentModifierMask" />
                     <menu key="submenu" title="帮助" systemMenu="help" id="rJ0-wn-3NY">
                         <items>
-                            <menuItem title="Keeplune 使用说明" id="KFI-00-011">
+                            <menuItem title="Keelune 使用说明" id="KFI-00-011">
                                 <connections>
                                     <action selector="showHelp:" target="Voe-Tx-rLC" id="KFA-00-011" />
                                 </connections>

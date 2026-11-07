@@ -1,6 +1,6 @@
 # Keelune 界面设计原则
 
-本文记录产品已确认的设计方向。具体色值、字号、间距、圆角、断点和页面样式在「Keeplune 设计稿」中逐项比较和确认；既有代码或旧预览不自动成为定稿。产品功能与安全边界以 [V1 规格](../specification/Keelune_V1_SPEC.md)、[架构边界](../specification/architecture-boundaries.md) 和 [交互简化规则](../specification/interaction-simplification.md) 为准。
+本文记录产品已确认的设计方向。具体色值、字号、间距、圆角、断点和页面样式在「Keelune 设计稿」中逐项比较和确认；既有代码或旧预览不自动成为定稿。产品功能与安全边界以 [V1 规格](../specification/Keelune_V1_SPEC.md)、[架构边界](../specification/architecture-boundaries.md) 和 [交互简化规则](../specification/interaction-simplification.md) 为准。
 
 ## 设计方向
 

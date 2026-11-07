@@ -1,4 +1,4 @@
-# Keeplune macOS
+# Keelune macOS
 
 单窗口本地密码库应用，Flutter 界面通过 Swift 平台层访问 Rust Core。使用仓库固定的 FVM 版本。
 

@@ -11,7 +11,7 @@ def main():
     gallery = Path(__file__).resolve().parents[1] / 'tools/design_gallery'
     subprocess.run(['fvm', 'flutter', '--no-version-check', 'pub', 'get'], cwd=gallery, check=True)
     subprocess.run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], cwd=gallery, check=True)
-    bundle = gallery / 'build/macos/Build/Products/Release/Keeplune 设计稿.app'
+    bundle = gallery / 'build/macos/Build/Products/Release/Keelune 设计稿.app'
     subprocess.run(['open', '-n', '--stdout', '/tmp/keeplune-design.stdout.log',
                     '--stderr', '/tmp/keeplune-design.stderr.log', str(bundle)], check=True)
 

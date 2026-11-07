@@ -5,7 +5,7 @@ class HelpDialog extends StatelessWidget {
   const HelpDialog({super.key});
   @override
   Widget build(BuildContext context) => KAlertDialog(
-    title: const Text('使用 Keeplune'),
+    title: const Text('使用 Keelune'),
     content: const SizedBox(
       width: 540,
       child: SingleChildScrollView(

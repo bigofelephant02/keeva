@@ -32,7 +32,7 @@ class AppEntry extends ConsumerWidget {
     }
     final preferences = ref.watch(appPreferencesProvider);
     return MaterialApp(
-      title: 'Keeplune',
+      title: 'Keelune',
       themeMode: preferences.themeMode,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

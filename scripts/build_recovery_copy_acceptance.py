@@ -41,11 +41,11 @@ def main():
     entry_hash = digest(ENTRY)
     # First qualify the ordinary production target, proving the probe is absent.
     run(['python3', 'scripts/run_macos.py', '--build-only'])
-    built = APP / 'build/macos/Build/Products/Release/Keeplune.app'
+    built = APP / 'build/macos/Build/Products/Release/Keelune.app'
     aot = Path('Contents/Frameworks/App.framework/Versions/A/App')
     if PROBE_MARKER in (built / aot).read_bytes():
         raise RuntimeError('Internal probe unexpectedly compiled into production')
-    product = WORK / 'product/Keeplune.app'
+    product = WORK / 'product/Keelune.app'
     shutil.copytree(built, product, symlinks=True)
     shutil.copy2(ROOT / 'target/build-state/macos-release-source.json', WORK / 'product-source-proof.json')
     with MacosBuildSourceGuard(ROOT) as guard:
@@ -60,14 +60,14 @@ def main():
             raise RuntimeError('Internal entry changed during compilation')
         if PROBE_MARKER not in (built / aot).read_bytes():
             raise RuntimeError('Internal entry was not compiled; stale AOT rejected')
-        verify_macos_deployment(built / 'Contents/MacOS/Keeplune')
+        verify_macos_deployment(built / 'Contents/MacOS/Keelune')
         info = built / 'Contents/Info.plist'
         value = plistlib.loads(info.read_bytes())
         value['CFBundleIdentifier'] = BUNDLE_ID
         info.write_bytes(plistlib.dumps(value))
         seal(built)
         guard.finish()
-    helper = WORK / 'helper/Keeplune.app'
+    helper = WORK / 'helper/Keelune.app'
     shutil.copytree(built, helper, symlinks=True)
     shutil.copy2(ROOT / 'target/build-state/macos-release-source.json', WORK / 'helper-source-proof.json')
     (WORK / 'qualification.json').write_text(json.dumps({

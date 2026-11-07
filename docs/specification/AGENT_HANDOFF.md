@@ -1,3 +1,7 @@
+## 2026-11-07 Keelune 更名
+
+正式应用和设计稿的显示名称、macOS 构建产物及启动入口统一为 Keelune。沿用原有平台应用标识、原生接口、持久化键和密码库字段，以兼容既有数据与授权。根 README 按 V1 规格重写。已实现，待用户验证。
+
 ## 设计稿交接
 
 界面设计从 `docs/design/FLUTTER_DESIGN_HANDOFF.md` 接续；稳定原则见 `docs/design/KEEPLUNE_UI_GUIDE.md`。先按用户任务与真实窗口约束重新评审 Token、组件和页面，不从旧预览推定定稿。

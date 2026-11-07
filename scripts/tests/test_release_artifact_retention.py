@@ -20,13 +20,13 @@ class RetentionTests(unittest.TestCase):
         self.output = release.prepare_output(self.root)
 
     def archive(self, version='1.2.3', build=10):
-        path = self.output / f'Keeplune-{version}-{build}.zip'
+        path = self.output / f'Keelune-{version}-{build}.zip'
         path.write_bytes(f'synthetic archive {version} {build}'.encode())
         return path
 
     def manifest(self, current, **changes):
         match = release.ARCHIVE_PATTERN.fullmatch(current.name)
-        data = {'product': 'Keeplune', 'version': '.'.join(match.groups()[:3]), 'build': match.group(4),
+        data = {'product': 'Keelune', 'version': '.'.join(match.groups()[:3]), 'build': match.group(4),
                 'archive': str(current.relative_to(self.root)), 'signature_verified': True,
                 'sha256': hashlib.sha256(current.read_bytes()).hexdigest(), 'archive_bytes': current.stat().st_size}
         data.update(changes)
@@ -56,16 +56,16 @@ class RetentionTests(unittest.TestCase):
         current = self.archive(build=4)
         self.archive(build=3)
         self.archive(build=2)
-        foreign = ['foreign.zip', 'Keeplune-1.2-1.zip', 'vault.kdbx', 'key.keyx', 'Keeplune-01.2.3-1.zip']
+        foreign = ['foreign.zip', 'Keelune-1.2-1.zip', 'vault.kdbx', 'key.keyx', 'Keelune-01.2.3-1.zip']
         for name in foreign:
             (self.output / name).write_bytes(b'untouched')
-        (self.output / 'Keeplune.app').mkdir()
-        link = self.output / 'Keeplune-1.2.3-1.zip'
+        (self.output / 'Keelune.app').mkdir()
+        link = self.output / 'Keelune-1.2.3-1.zip'
         link.symlink_to(current)
         self.manifest(current)
         release.prune_artifacts(self.root)
         self.assertTrue(link.is_symlink())
-        self.assertTrue((self.output / 'Keeplune.app').is_dir())
+        self.assertTrue((self.output / 'Keelune.app').is_dir())
         for name in foreign:
             self.assertEqual((self.output / name).read_bytes(), b'untouched')
 
@@ -133,15 +133,15 @@ class RetentionTests(unittest.TestCase):
         with patch.object(release.subprocess, 'run', side_effect=run):
             if failure:
                 with self.assertRaises((SystemExit, subprocess.CalledProcessError)):
-                    release.package_release(self.root, self.root / 'Keeplune.app', '1.2.3', '10', 'synthetic.id')
+                    release.package_release(self.root, self.root / 'Keelune.app', '1.2.3', '10', 'synthetic.id')
                 self.assertEqual(current.read_bytes(), original)
                 self.assertEqual((self.output / 'manifest.json').read_bytes(), manifest_bytes)
             else:
-                result = release.package_release(self.root, self.root / 'Keeplune.app', '1.2.3', '10', 'synthetic.id')
+                result = release.package_release(self.root, self.root / 'Keelune.app', '1.2.3', '10', 'synthetic.id')
                 self.assertEqual(current.read_bytes(), b'new synthetic archive')
                 self.assertEqual(result['sha256'], hashlib.sha256(current.read_bytes()).hexdigest())
                 self.assertLess(calls.index('codesign'), calls.index('ditto'))
-        self.assertEqual(list(self.output.glob('.Keeplune-*')), [])
+        self.assertEqual(list(self.output.glob('.Keelune-*')), [])
 
     def test_regular_current_is_atomically_rebuilt(self):
         self.package_case()
@@ -164,7 +164,7 @@ class RetentionTests(unittest.TestCase):
                     target.unlink()
                     target.mkdir()
                 with self.assertRaises(ValueError):
-                    release.package_release(self.root, self.root / 'Keeplune.app', '1.2.3', '10', 'synthetic.id')
+                    release.package_release(self.root, self.root / 'Keelune.app', '1.2.3', '10', 'synthetic.id')
                 run.assert_not_called()
         self.assertEqual((self.output / 'foreign.zip').read_bytes(), original)
 

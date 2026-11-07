@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "apps/desktop/build/macos/Build/Products/Release/Keeplune.app"
+APP = ROOT / "apps/desktop/build/macos/Build/Products/Release/Keelune.app"
 OUT = ROOT / "target/release-artifacts"
 
 
@@ -22,7 +22,7 @@ def plist(key):
                           capture_output=True, text=True, check=True).stdout.strip()
 
 
-ARCHIVE_PATTERN = re.compile(r"Keeplune-(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-(0|[1-9][0-9]*)\.zip")
+ARCHIVE_PATTERN = re.compile(r"(?:Keelune|Keeplune)-(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-(0|[1-9][0-9]*)\.zip")
 
 
 def archive_key(name):
@@ -57,8 +57,9 @@ def prune_artifacts(root=ROOT):
         raise ValueError("A regular successful release manifest is required")
     manifest = json.loads(manifest_path.read_text())
     version, build = manifest.get("version"), manifest.get("build")
-    name = f"Keeplune-{version}-{build}.zip"
-    if (manifest.get("product") != "Keeplune" or manifest.get("signature_verified") is not True
+    product = manifest.get("product")
+    name = f"{product}-{version}-{build}.zip"
+    if (product not in ("Keelune", "Keeplune") or manifest.get("signature_verified") is not True
             or archive_key(name) is None
             or manifest.get("archive") != f"target/release-artifacts/{name}"):
         raise ValueError("Manifest does not identify an owned signed release archive")
@@ -87,9 +88,9 @@ def validate_archive_target(archive):
 
 def package_release(root, app, version, build, identifier):
     output = prepare_output(root)
-    if archive_key(f"Keeplune-{version}-{build}.zip") is None:
+    if archive_key(f"Keelune-{version}-{build}.zip") is None:
         raise ValueError("Release version/build must use the owned numeric archive format")
-    archive = output / f"Keeplune-{version}-{build}.zip"
+    archive = output / f"Keelune-{version}-{build}.zip"
     validate_archive_target(archive)
     signature = subprocess.run(["codesign", "--verify", "--strict", "--deep", str(app)],
                                capture_output=True, text=True)
@@ -99,7 +100,7 @@ def package_release(root, app, version, build, identifier):
                                   capture_output=True, text=True).stdout
     signing = subprocess.run(["codesign", "-dv", "--verbose=2", str(app)],
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False).stdout
-    descriptor, temporary_name = tempfile.mkstemp(prefix=".Keeplune-package-", suffix=".zip", dir=output)
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".Keelune-package-", suffix=".zip", dir=output)
     os.close(descriptor)
     temporary = Path(temporary_name)
     try:
@@ -112,7 +113,7 @@ def package_release(root, app, version, build, identifier):
     finally:
         temporary.unlink(missing_ok=True)
     manifest = {
-        "product": "Keeplune",
+        "product": "Keelune",
         "version": version,
         "build": build,
         "bundle_identifier": identifier,
@@ -124,7 +125,7 @@ def package_release(root, app, version, build, identifier):
         "sandbox": "app-sandbox" in entitlements and "network" not in entitlements,
         "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
-    descriptor, manifest_name = tempfile.mkstemp(prefix=".Keeplune-manifest-", dir=output)
+    descriptor, manifest_name = tempfile.mkstemp(prefix=".Keelune-manifest-", dir=output)
     manifest_temporary = Path(manifest_name)
     try:
         with os.fdopen(descriptor, "w") as stream:

@@ -88,7 +88,7 @@ class VaultAccessPage extends StatelessWidget {
                     ),
                     const SizedBox(height: KSpace.xl),
                     Text(
-                      unlocking ? title : 'Keeplune',
+                      unlocking ? title : 'Keelune',
                       textAlign: TextAlign.center,
                       style: design.typography.pageTitle,
                     ),
