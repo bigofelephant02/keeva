@@ -1,3 +1,7 @@
+## 2026-11-07 Linux 设计稿
+
+独立设计稿支持 macOS 和 Linux，从根目录执行 `python3 scripts/run_design_gallery.py`。Linux 的用户级工具链配置及日志位置见 [设计稿说明](../../tools/design_gallery/README.md)。Linux Release 已在 CachyOS x86_64 启动，已实现，待用户验证。
+
 ## Keelune 文案与启动入口补齐
 
 当前本地应用和设计稿分别写入 /tmp/keelune.{stdout,stderr}.log 和 /tmp/keelune-design.{stdout,stderr}.log。更名前的发布与验收记录保留当时的应用和日志路径。已实现，待用户验证。

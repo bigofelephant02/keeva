@@ -6,7 +6,7 @@ Keelune 是一款以本地 KeePass KDBX 文件为核心的密码管理器，优�
 
 - **macOS** 是当前开发和试用重点。项目已有本地构建入口，V1 仍在开发与验收中。
 - **Android** 已接入文档打开、解锁和只读工作区，原位写回仍在开发。
-- **Linux** 在后续平台路线中。各平台的功能和验收状态见 [V1 规格](docs/specification/Keelune_V1_SPEC.md) 和 [实际进度](docs/specification/progress.md)。
+- **Linux** 可运行[独立设计稿](tools/design_gallery/README.md)，密码库应用仍在后续平台路线中。各平台的功能和验收状态见 [V1 规格](docs/specification/Keelune_V1_SPEC.md) 和 [实际进度](docs/specification/progress.md)。
 
 ## 在 macOS 本地运行
 
