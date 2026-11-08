@@ -34,57 +34,12 @@ Future<void> cleanupSavedRecovery({
     if (!isCurrent() || scope['selection'] != selection) {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
     }
-    try {
-      final result = await frb.cleanupSavedRecovery(
-        hostHandle: BigInt.from(host),
-        sourceHandle: BigInt.from(source),
-        registration: BigInt.from(registration),
-      );
-      if (!isCurrent() ||
-          result.host != BigInt.from(host) ||
-          result.source != BigInt.from(source) ||
-          result.registration != BigInt.from(registration) ||
-          result.sourceEpoch <= BigInt.zero ||
-          result.sourceEpoch > BigInt.from(_maxInteger)) {
-        throw _uncertain();
-      }
-    } on frb.BridgeRecoveryCleanupError catch (error) {
-      throw switch (error) {
-        frb.BridgeRecoveryCleanupError.conflict => PlatformException(
-          code: 'core_10',
-          message: '文件或保留的修改已改变，请重新打开密码库核对',
-        ),
-        frb.BridgeRecoveryCleanupError.invalidHandle ||
-        frb.BridgeRecoveryCleanupError.locked ||
-        frb.BridgeRecoveryCleanupError.staleEpoch => PlatformException(
-          code: 'core_4',
-          message: '操作已失效，请重新打开密码库',
-        ),
-        frb.BridgeRecoveryCleanupError.notFound => PlatformException(
-          code: 'core_11',
-          message: '文件或保留的修改不可用，请重新打开密码库核对',
-        ),
-        frb.BridgeRecoveryCleanupError.resourceLimit => PlatformException(
-          code: 'core_9',
-          message: '保留的修改超出当前安全处理范围',
-        ),
-        frb.BridgeRecoveryCleanupError.storageUnavailable => PlatformException(
-          code: 'core_13',
-          message: '无法访问文件，请检查磁盘和文件权限后重试',
-        ),
-        frb.BridgeRecoveryCleanupError.recoveryRequired => PlatformException(
-          code: 'core_14',
-          message: '保留的修改需要恢复，请重新打开密码库核对',
-        ),
-        frb.BridgeRecoveryCleanupError.invalidArgument => PlatformException(
-          code: 'core_1',
-          message: '清理信息无效，请重新打开密码库',
-        ),
-        _ => _uncertain(),
-      };
-    } catch (_) {
-      throw _uncertain();
-    }
+    await cleanupSavedRecoveryWithScope(
+      host: BigInt.from(host),
+      source: BigInt.from(source),
+      registration: BigInt.from(registration),
+      isCurrent: isCurrent,
+    );
   } finally {
     // A late close only withdraws this exact registration, never a newer source.
     try {
@@ -94,5 +49,68 @@ Future<void> cleanupSavedRecovery({
     } catch (_) {
       /* Source reset may already have withdrawn the capability. */
     }
+  }
+}
+
+
+Future<void> cleanupSavedRecoveryWithScope({
+  required BigInt host,
+  required BigInt source,
+  required BigInt registration,
+  required bool Function() isCurrent,
+}) async {
+  if (!isCurrent()) {
+    throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
+  }
+  try {
+    final result = await frb.cleanupSavedRecovery(
+      hostHandle: host,
+      sourceHandle: source,
+      registration: registration,
+    );
+    if (!isCurrent() ||
+        result.host != host ||
+        result.source != source ||
+        result.registration != registration ||
+        result.sourceEpoch <= BigInt.zero ||
+        result.sourceEpoch > BigInt.from(_maxInteger)) {
+      throw _uncertain();
+    }
+  } on frb.BridgeRecoveryCleanupError catch (error) {
+    throw switch (error) {
+      frb.BridgeRecoveryCleanupError.conflict => PlatformException(
+        code: 'core_10',
+        message: '文件或保留的修改已改变，请重新打开密码库核对',
+      ),
+      frb.BridgeRecoveryCleanupError.invalidHandle ||
+      frb.BridgeRecoveryCleanupError.locked ||
+      frb.BridgeRecoveryCleanupError.staleEpoch => PlatformException(
+        code: 'core_4',
+        message: '操作已失效，请重新打开密码库',
+      ),
+      frb.BridgeRecoveryCleanupError.notFound => PlatformException(
+        code: 'core_11',
+        message: '文件或保留的修改不可用，请重新打开密码库核对',
+      ),
+      frb.BridgeRecoveryCleanupError.resourceLimit => PlatformException(
+        code: 'core_9',
+        message: '保留的修改超出当前安全处理范围',
+      ),
+      frb.BridgeRecoveryCleanupError.storageUnavailable => PlatformException(
+        code: 'core_13',
+        message: '无法访问文件，请检查磁盘和文件权限后重试',
+      ),
+      frb.BridgeRecoveryCleanupError.recoveryRequired => PlatformException(
+        code: 'core_14',
+        message: '保留的修改需要恢复，请重新打开密码库核对',
+      ),
+      frb.BridgeRecoveryCleanupError.invalidArgument => PlatformException(
+        code: 'core_1',
+        message: '清理信息无效，请重新打开密码库',
+      ),
+      _ => _uncertain(),
+    };
+  } catch (_) {
+    throw _uncertain();
   }
 }

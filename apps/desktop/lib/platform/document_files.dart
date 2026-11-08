@@ -17,6 +17,8 @@ abstract interface class DocumentFiles {
 abstract interface class DocumentRecoveryAccess {
   Future<int?> openRecoveryRead(String selection, BigInt host, BigInt source);
   Future<void> closeRecoveryRead(BigInt host, int registration);
+  Future<int> openRecoveryCleanup(String selection, BigInt host, BigInt source);
+  Future<void> closeRecoveryCleanup(BigInt host, int registration);
 }
 
 class SelectedDocument {

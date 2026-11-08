@@ -42,7 +42,7 @@ class _Files implements DocumentFiles {
 }
 
 class _RecoveryFiles extends _Files implements DocumentRecoveryAccess {
-  int closed = 0;
+  int closed = 0, cleanupClosed = 0;
 
   @override
   Future<SelectedDocument> refresh(String selectionId) async => document;
@@ -60,6 +60,18 @@ class _RecoveryFiles extends _Files implements DocumentRecoveryAccess {
     expect(host, BigInt.one);
     expect(registration, 3);
     closed++;
+  }
+
+  @override
+  Future<int> openRecoveryCleanup(String selection, BigInt host, BigInt source) async {
+    expect(closed, 1);
+    return 4;
+  }
+
+  @override
+  Future<void> closeRecoveryCleanup(BigInt host, int registration) async {
+    expect(registration, 4);
+    cleanupClosed++;
   }
 }
 
@@ -93,7 +105,10 @@ class _Core extends SyntheticRustApi {
 }
 
 class _RecoveryCore extends _Core {
-  int inspections = 0, unlocks = 0;
+  _RecoveryCore({this.disposition = BridgeRecoveryDisposition.unsaved});
+
+  final BridgeRecoveryDisposition disposition;
+  int inspections = 0, unlocks = 0, cleanups = 0;
 
   @override
   Future<BridgeRecoveryState> crateApiQueryRecoveryState({
@@ -107,7 +122,23 @@ class _RecoveryCore extends _Core {
       source: sourceHandle,
       sourceEpoch: BigInt.one,
       registration: registration,
-      disposition: BridgeRecoveryDisposition.unsaved,
+      disposition: disposition,
+    );
+  }
+
+  @override
+  Future<BridgeRecoveryCleanupResult> crateApiCleanupSavedRecovery({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+  }) async {
+    expect(registration, BigInt.from(4));
+    cleanups++;
+    return BridgeRecoveryCleanupResult(
+      host: hostHandle,
+      source: sourceHandle,
+      sourceEpoch: BigInt.one,
+      registration: registration,
     );
   }
 
@@ -118,7 +149,7 @@ class _RecoveryCore extends _Core {
     required String password,
   }) async {
     unlocks++;
-    throw StateError('Ordinary unlock should not run');
+    throw BridgeReadError.authenticationFailed;
   }
 }
 
@@ -138,6 +169,23 @@ void main() {
     expect(core.inspections, 1);
     expect(core.unlocks, 0);
     expect(files.closed, 1);
+  });
+
+  test('already saved recovery is retired before ordinary authentication', () async {
+    final core = _RecoveryCore(disposition: BridgeRecoveryDisposition.alreadySaved);
+    final files = _RecoveryFiles();
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    final model = DocumentVaults(files, _Runtime());
+    addTearDown(model.dispose);
+
+    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.unlock('synthetic-password'), isFalse);
+    expect(model.error, contains('请检查主密码'));
+    expect(core.inspections, 1);
+    expect(core.cleanups, 1);
+    expect(files.cleanupClosed, 1);
+    expect(core.unlocks, 1);
   });
 
   test('lock revokes an in-flight startup source before its result arrives', () async {

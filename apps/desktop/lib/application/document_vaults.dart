@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
+import '../bridge/recovery_cleanup.dart';
 import '../platform/vault_creation_access.dart';
 import '../preferences_dialog.dart';
 import '../platform/content_actions.dart';
@@ -342,23 +343,37 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         bool current() => !_disposed && generation == _generation &&
             _host == owner && _source == source;
         final registration = await recovery.openRecoveryRead(selection, owner, source);
+        var disposition = 0;
         if (registration != null) {
           try {
-            final disposition = await queryRecoveryDisposition(
+            disposition = await queryRecoveryDisposition(
               host: owner,
               source: source,
               registration: BigInt.from(registration),
               isCurrent: current,
             );
-            if (disposition != 0) {
-              throw PlatformException(
-                code: 'recovery_required',
-                message: '此密码库有待处理的恢复记录。请保留原文件和恢复记录，当前无法继续解锁。',
-              );
-            }
           } finally {
             await recovery.closeRecoveryRead(owner, registration);
           }
+        }
+        if (!current()) return;
+        if (disposition == 2) {
+          final cleanup = await recovery.openRecoveryCleanup(selection, owner, source);
+          try {
+            await cleanupSavedRecoveryWithScope(
+              host: owner,
+              source: source,
+              registration: BigInt.from(cleanup),
+              isCurrent: current,
+            );
+          } finally {
+            await recovery.closeRecoveryCleanup(owner, cleanup);
+          }
+        } else if (disposition != 0) {
+          throw PlatformException(
+            code: 'recovery_required',
+            message: '此密码库有待处理的恢复记录。请保留原文件和恢复记录，当前无法继续解锁。',
+          );
         }
         if (!current()) return;
       }

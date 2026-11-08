@@ -92,6 +92,31 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess {
   }
 
   @override
+  Future<int> openRecoveryCleanup(String selection, BigInt host, BigInt source) async {
+    final registration = await _channel.invokeMethod<int>('prepareDocumentRestoreScope', {
+      'selection': selection,
+      'host': host.toInt(),
+      'source': source.toInt(),
+    });
+    if (registration == null || registration <= 0) {
+      throw const PlatformFailure('file_access', '无法取得密码库恢复目录授权。');
+    }
+    return registration;
+  }
+
+  @override
+  Future<void> closeRecoveryCleanup(BigInt host, int registration) async {
+    try {
+      await _channel.invokeMethod<bool>('closeDocumentRestoreScope', {
+        'host': host.toInt(),
+        'registration': registration,
+      });
+    } on PlatformException {
+      // Lock or host retirement may already have closed the registration.
+    }
+  }
+
+  @override
   Future<StagedDocument> stage() async => _unavailable();
 
   @override
