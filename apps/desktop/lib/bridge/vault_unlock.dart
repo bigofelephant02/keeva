@@ -73,6 +73,62 @@ BridgeUnlockState verifyVaultUnlockSession(
   );
 }
 
+PlatformException _staleUnlock() =>
+    PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
+
+PlatformException _unlockFailure() =>
+    PlatformException(code: 'unlock', message: '无法解锁密码库，请重试');
+
+/// Rust owns the password attempt. Hosts with an existing attempt supply its
+/// registration. For a document source Rust owns registration and claim.
+Future<frb.BridgeVaultUnlock> authenticateVaultPassword({
+  required BigInt host,
+  required BigInt source,
+  required String password,
+  required bool requestEditable,
+  BigInt? registeredAttempt,
+}) async {
+  try {
+    if (registeredAttempt == null) {
+      return await frb.unlockDocumentSource(
+        hostHandle: host,
+        sourceHandle: source,
+        password: password,
+        requestEditable: requestEditable,
+      );
+    }
+    return await frb.unlockVault(
+      hostHandle: host,
+      sourceHandle: source,
+      unlockAttempt: registeredAttempt,
+      password: password,
+      requestEditable: requestEditable,
+    );
+  } on frb.BridgeUnlockError catch (error) {
+    throw vaultAuthenticationFailure(error) ?? switch (error) {
+      frb.BridgeUnlockError.locked ||
+      frb.BridgeUnlockError.staleEpoch ||
+      frb.BridgeUnlockError.invalidHandle ||
+      frb.BridgeUnlockError.conflict ||
+      frb.BridgeUnlockError.notFound => _staleUnlock(),
+      _ => _unlockFailure(),
+    };
+  } on frb.BridgeReadError catch (error) {
+    throw vaultAuthenticationFailure(error) ?? switch (error) {
+      frb.BridgeReadError.locked ||
+      frb.BridgeReadError.staleEpoch ||
+      frb.BridgeReadError.invalidHandle ||
+      frb.BridgeReadError.conflict ||
+      frb.BridgeReadError.notFound => _staleUnlock(),
+      _ => _unlockFailure(),
+    };
+  } on PlatformException {
+    rethrow;
+  } catch (_) {
+    throw _unlockFailure();
+  }
+}
+
 int _ordinaryAttempt = 0;
 bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
 
@@ -100,13 +156,11 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   bool restore = false,
   bool quick = false,
 }) async {
-  PlatformException stale() =>
-      PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
   if (!isCurrent() ||
       selection == null ||
       (restore && quick) ||
       (!restore && _ordinaryAttempt == _maximum))
-    throw stale();
+    throw _staleUnlock();
   final attempt = restore ? null : 'vault-unlock-${++_ordinaryAttempt}';
   Map<String, dynamic>? scope;
   try {
@@ -123,7 +177,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   if (!isCurrent()) {
     if (attempt != null)
       await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
-    throw stale();
+    throw _staleUnlock();
   }
   if (scope == null ||
       !_positive(scope['host']) ||
@@ -176,15 +230,15 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
         requestEditable: scope['requestEditable'] as bool,
       );
     } else {
-      unlocked = await frb.unlockVault(
-        hostHandle: BigInt.from(scope['host'] as int),
-        sourceHandle: BigInt.from(scope['source'] as int),
-        unlockAttempt: BigInt.from(scope['unlockAttempt'] as int),
+      unlocked = await authenticateVaultPassword(
+        host: BigInt.from(scope['host'] as int),
+        source: BigInt.from(scope['source'] as int),
+        registeredAttempt: BigInt.from(scope['unlockAttempt'] as int),
         password: password,
         requestEditable: scope['requestEditable'] as bool,
       );
     }
-    if (!isCurrent()) throw stale();
+    if (!isCurrent()) throw _staleUnlock();
     final session = verifyVaultUnlockSession(
       unlocked,
       host: BigInt.from(scope['host'] as int),
@@ -209,7 +263,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
         ticket: attempt!,
         isCurrent: isCurrent,
       );
-      if (!isCurrent()) throw stale();
+      if (!isCurrent()) throw _staleUnlock();
     }
     final accepted = await access.activate({
       'selection': selection,
@@ -232,8 +286,8 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
         'authority': ordinaryWriter.authority.toInt(),
       },
     });
-    if (!isCurrent()) throw stale();
-    if (accepted != true) throw stale();
+    if (!isCurrent()) throw _staleUnlock();
+    if (accepted != true) throw _staleUnlock();
     published = true;
     return VaultUnlockReceipt(
       session,
@@ -245,19 +299,10 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
     throw quickUnlockError(error);
   } on frb.BridgeRecoveryUnlockError catch (error) {
     throw recoveryUnlockError(error);
-  } on frb.BridgeUnlockError catch (error) {
-    throw vaultAuthenticationFailure(error) ?? switch (error) {
-      frb.BridgeUnlockError.locked ||
-      frb.BridgeUnlockError.staleEpoch ||
-      frb.BridgeUnlockError.invalidHandle ||
-      frb.BridgeUnlockError.conflict ||
-      frb.BridgeUnlockError.notFound => stale(),
-      _ => PlatformException(code: 'unlock', message: '无法解锁密码库，请重试'),
-    };
   } on PlatformException {
     rethrow;
   } catch (_) {
-    throw PlatformException(code: 'unlock', message: '无法解锁密码库，请重试');
+    throw _unlockFailure();
   } finally {
     if (!published && ordinaryWriter != null) {
       await abandonUnlockVaultEditing(
