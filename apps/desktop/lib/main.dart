@@ -643,20 +643,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   int get operation => mounted ? sessionController.value.operation : -1;
   Map<String, dynamic>? get token =>
       mounted ? sessionController.value.arguments : null;
-  RustVaultWorkspaceAccess? get workspaceAccess {
-    if (!mounted) return null;
-    return sessionController.bindWorkspace(
-      (session, current) => RustVaultWorkspaceAccess(
-        session,
-        current,
-        clipboard: protectedClipboard,
-        platformEntryMetadata: entryMetadataRepository,
-        vaultNavigationStore: ref.read(platformServicesProvider).vaultNavigationStore,
-        websiteLauncher: ref.read(platformServicesProvider).websiteLauncher,
-      ),
-      isOwnerCurrent: () => mounted,
+  RustVaultWorkspaceAccess createWorkspaceAccess(
+    BridgeUnlockState session,
+    bool Function() current,
+  ) {
+    final services = ref.read(platformServicesProvider);
+    return RustVaultWorkspaceAccess(
+      session,
+      current,
+      clipboard: protectedClipboard,
+      platformEntryMetadata: entryMetadataRepository,
+      vaultNavigationStore: services.vaultNavigationStore,
+      websiteLauncher: services.websiteLauncher,
     );
   }
+
+  RustVaultWorkspaceAccess? get workspaceAccess => mounted
+      ? sessionController.bindWorkspace(
+          createWorkspaceAccess,
+          isOwnerCurrent: () => mounted,
+        )
+      : null;
 
   List<Map<String, dynamic>> get entries => entryList.entries;
   final Set<String> favoriteIDs = {};
@@ -2453,19 +2460,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           operation: started,
           isCurrent: current,
           authenticatedTitle: result['vaultName'] as String?,
+          createWorkspace: createWorkspaceAccess,
           restoringSubmittedSave: resumeSubmittedSave,
         );
         if (!published || !current()) {
           await revokeVaultUnlockResult(unlockAccess, result);
           return;
         }
-        setState(() {
-          if (resumeSubmittedSave) {
+        if (resumeSubmittedSave) {
+          setState(() {
             dirty = true;
             authorized = false;
-          }
-        });
-        if (resumeSubmittedSave) {
+          });
           keepRestoredSession = true;
           restoredReference = token;
           bool sameRestoredSession() =>
