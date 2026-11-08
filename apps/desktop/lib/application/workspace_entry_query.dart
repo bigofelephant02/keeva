@@ -4,7 +4,7 @@ import '../bridge/entry_page.dart';
 import 'entry_order.dart';
 
 /// Collects one stable, bounded Rust projection for sorting and local filters.
-Future<List<Map<String, dynamic>>?> collectWorkspaceEntries({
+Future<List<Map<String, dynamic>>?> _collectWorkspaceEntries({
   required Future<BridgeEntryPage> Function(int offset) read,
   required bool Function() isCurrent,
   int? expectedEpoch,
@@ -51,8 +51,50 @@ Future<List<Map<String, dynamic>>?> collectWorkspaceEntries({
 
 const workspaceEntryPageSize = 100;
 
-({List<Map<String, dynamic>> entries, int total, int offset})
-sortWorkspaceEntryPage(
+typedef WorkspaceEntryPage = ({
+  List<Map<String, dynamic>> entries,
+  int total,
+  int offset,
+});
+
+/// Retry once from the start when the Rust snapshot changes mid-query.
+Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
+  required Future<BridgeEntryPage> Function(int offset) read,
+  required bool Function() isCurrent,
+  required EntryOrder order,
+  required bool descending,
+  required List<String> recent,
+  required int offset,
+  int? expectedEpoch,
+  Set<String>? wanted,
+}) async {
+  for (var attempt = 0; attempt < 2 && isCurrent(); attempt++) {
+    try {
+      final matches = await _collectWorkspaceEntries(
+        read: read,
+        isCurrent: isCurrent,
+        expectedEpoch: expectedEpoch,
+        wanted: wanted,
+      );
+      if (matches == null || !isCurrent()) return null;
+      return _sortWorkspaceEntryPage(
+        matches,
+        order: order,
+        descending: descending,
+        recent: recent,
+        offset: attempt == 0 ? offset : 0,
+      );
+    } on PlatformException catch (failure) {
+      if (!isCurrent()) return null;
+      if (attempt != 0 || (failure.code != 'core_10' && failure.code != 'conflict')) {
+        rethrow;
+      }
+    }
+  }
+  return null;
+}
+
+WorkspaceEntryPage _sortWorkspaceEntryPage(
   List<Map<String, dynamic>> matches, {
   required EntryOrder order,
   required bool descending,

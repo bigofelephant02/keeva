@@ -245,21 +245,18 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       entryListError = null;
     });
     try {
-      final result = await collectWorkspaceEntries(
+      final page = await readWorkspaceEntryPage(
         read: (offset) => widget.access.entries(
           offset, query: query, group: selectedGroup, tag: selectedTag,
         ),
         isCurrent: () => current(token),
         wanted: recentOnly ? recentOrder.toSet() : favoritesOnly ? favorites.toSet() : null,
-      );
-      if (result == null) return;
-      final page = sortWorkspaceEntryPage(
-        result,
         order: order,
         descending: descending,
         recent: recentOrder,
         offset: next,
       );
+      if (page == null) return;
       if (current(token)) {
         setState(() {
           entries = page.entries;

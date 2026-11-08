@@ -3793,7 +3793,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> page(int next, {int? started, bool retryChanged = true}) async {
+  Future<void> page(int next, {int? started}) async {
     if (!mounted) return;
     final generation = started ?? operation,
         current = token,
@@ -3813,51 +3813,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       batchAnchorID = null;
     });
     try {
-      {
-        final recentOrder = List<String>.of(recentEntryIDs);
-        final wanted = recentOnly ? recentOrder.toSet() : favoritesOnly ? favoriteIDs.toSet() : null;
-        final matches = await collectWorkspaceEntries(
-          read: (offset) => readEntryPage(
-            session, offset, query: query,
-            tag: favoritesOnly || recentOnly ? null : tagFilter,
-            group: favoritesOnly || recentOnly ? null : selectedGroup,
-          ),
-          isCurrent: () => mounted && generation == operation &&
-              request == searchRequest && token?['epoch'] == current['epoch'],
-          expectedEpoch: current['epoch'] as int,
-          wanted: wanted,
-        );
-        if (matches == null) return;
-        final result = sortWorkspaceEntryPage(
-          matches,
-          order: entryOrder,
-          descending: orderDescending,
-          recent: recentOrder,
-          offset: next,
-        );
-        if (!mounted || generation != operation || request != searchRequest)
-          return;
-        setState(() {
-          displayedRecentOrder = recentOrder;
-          entries = result.entries;
-          total = result.total;
-          offset = result.offset;
-          batchSelecting = false;
-          batchIDs.clear();
-          batchAnchorID = null;
-          clearSelection();
-        });
+      final recentOrder = List<String>.of(recentEntryIDs);
+      final metadataFilter = favoritesOnly || recentOnly;
+      final tag = metadataFilter ? null : tagFilter;
+      final group = metadataFilter ? null : selectedGroup;
+      final result = await readWorkspaceEntryPage(
+        read: (offset) => readEntryPage(
+          session, offset, query: query, tag: tag, group: group,
+        ),
+        isCurrent: () => mounted && generation == operation &&
+            request == searchRequest && token?['epoch'] == current['epoch'],
+        expectedEpoch: current['epoch'] as int,
+        wanted: recentOnly ? recentOrder.toSet() : favoritesOnly ? favoriteIDs.toSet() : null,
+        order: entryOrder,
+        descending: orderDescending,
+        recent: recentOrder,
+        offset: next,
+      );
+      if (result == null || !mounted || generation != operation || request != searchRequest) {
         return;
       }
+      setState(() {
+        displayedRecentOrder = recentOrder;
+        entries = result.entries;
+        total = result.total;
+        offset = result.offset;
+        batchSelecting = false;
+        batchIDs.clear();
+        batchAnchorID = null;
+        clearSelection();
+      });
     } on PlatformException catch (e) {
-      if (mounted &&
-          generation == operation &&
-          request == searchRequest &&
-          retryChanged &&
-          (e.code == 'core_10' || e.code == 'conflict')) {
-        await page(0, started: generation, retryChanged: false);
-        return;
-      }
       if (mounted && generation == operation && request == searchRequest)
         setState(() {
           entries = [];
