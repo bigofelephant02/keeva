@@ -186,33 +186,17 @@ fn document_file_can_use_formal_editable_unlock_and_safe_save() {
     let source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
     let reg = register_restore(&f, source, &provider);
 
-    use crate::typed_unlock::attempts::{
-        kl_unlock_attempt_claim, kl_unlock_attempt_close, kl_unlock_attempt_register,
-    };
-    let mut attempt = 0;
-    assert_eq!(
-        unsafe { kl_unlock_attempt_register(owner, source, &mut attempt) },
-        0
-    );
-    let unlocked = crate::api::unlock_vault(owner, source, PASSWORD.into(), true, attempt).unwrap();
+    assert!(matches!(
+        crate::document_entry::unlock_with_mode(owner, source, "wrong synthetic password", true),
+        Err(crate::api::BridgeReadError::AuthenticationFailed)
+    ));
+    assert_eq!(f.bytes(), before);
+    let unlocked = crate::document_entry::unlock_with_mode(owner, source, PASSWORD, true).unwrap();
     assert!(unlocked.editable);
     let token = SessionToken {
         handle: unlocked.session_handle,
         epoch: unlocked.epoch,
     };
-    assert_eq!(
-        kl_unlock_attempt_claim(
-            owner,
-            source,
-            attempt,
-            crate::KlSessionToken {
-                handle: token.handle,
-                epoch: token.epoch
-            },
-        ),
-        0
-    );
-    kl_unlock_attempt_close(owner, source, attempt);
 
     let fixture = AuthFixture {
         f,

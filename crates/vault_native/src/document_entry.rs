@@ -80,32 +80,44 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
 }
 
 pub fn unlock(owner: u64, source: u64, password: &str) -> Result<BridgeVaultUnlock, Error> {
+    unlock_with_mode(owner, source, password, false)
+}
+
+pub(crate) fn unlock_with_mode(
+    owner: u64,
+    source: u64,
+    password: &str,
+    request_editable: bool,
+) -> Result<BridgeVaultUnlock, Error> {
+    use crate::typed_unlock::attempts::{
+        kl_unlock_attempt_claim, kl_unlock_attempt_close, kl_unlock_attempt_register,
+        unlock as unlock_attempt,
+    };
+
     let mut attempt = 0;
-    let attempts = &crate::typed_unlock::attempts::kl_unlock_attempt_register;
-    if unsafe { attempts(owner, source, &mut attempt) } != 0 {
+    if unsafe { kl_unlock_attempt_register(owner, source, &mut attempt) } != 0 {
         return Err(Error::StaleEpoch);
     }
-    let result = crate::typed_unlock::attempts::unlock(owner, source, attempt, password, false)
-        .map_err(|e| match e {
-            crate::api::BridgeUnlockError::AuthenticationFailed => Error::AuthenticationFailed,
-            crate::api::BridgeUnlockError::InvalidDatabase => Error::InvalidDatabase,
-            crate::api::BridgeUnlockError::ResourceLimit => Error::ResourceLimit,
-            crate::api::BridgeUnlockError::UnsupportedFormat => Error::UnsupportedFormat,
-            _ => Error::StaleEpoch,
-        });
+    let result = unlock_attempt(owner, source, attempt, password, request_editable).map_err(|e| match e {
+        crate::api::BridgeUnlockError::AuthenticationFailed => Error::AuthenticationFailed,
+        crate::api::BridgeUnlockError::InvalidDatabase => Error::InvalidDatabase,
+        crate::api::BridgeUnlockError::ResourceLimit => Error::ResourceLimit,
+        crate::api::BridgeUnlockError::UnsupportedFormat => Error::UnsupportedFormat,
+        _ => Error::StaleEpoch,
+    });
     let result = result.and_then(|r| {
         let token = crate::KlSessionToken {
             handle: r.session_handle,
             epoch: r.epoch,
         };
-        if crate::typed_unlock::attempts::kl_unlock_attempt_claim(owner, source, attempt, token)
+        if kl_unlock_attempt_claim(owner, source, attempt, token)
             != 0
         {
             return Err(Error::StaleEpoch);
         }
         Ok(r)
     });
-    crate::typed_unlock::attempts::kl_unlock_attempt_close(owner, source, attempt);
+    kl_unlock_attempt_close(owner, source, attempt);
     result
 }
 
