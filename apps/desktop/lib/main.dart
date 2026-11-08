@@ -6968,20 +6968,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onDetach: () =>
           unawaited(workspaceWindow?.revokeSession().catchError((Object _) {})),
       useMetaForShortcuts: useMeta,
-      moveEntries: (
-        enabled: () => canMoveEntrySelection,
-        move: moveSelectionBy,
-      ),
-      dismiss: (
-        enabled: () => workspaceOpen || editing,
-        run: () {
-          if (workspaceOpen) {
-            unawaited(closeEntryWorkspace());
-          } else if (editing) {
-            dismissEditor();
-          }
-        },
-      ),
       appBar: nativeWindow
           ? null
           : AppBar(
@@ -7183,6 +7169,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               editorOpen: workspaceOpen,
               title: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
               commands: commands,
+              useMetaForShortcuts: useMeta,
+              moveEntries: (
+                enabled: () => canMoveEntrySelection,
+                move: moveSelectionBy,
+              ),
+              dismiss: (
+                enabled: () => workspaceOpen || editing,
+                run: () {
+                  if (workspaceOpen) {
+                    unawaited(closeEntryWorkspace());
+                  } else if (editing) {
+                    dismissEditor();
+                  }
+                },
+              ),
               showToolbar: nativeWindow,
               paneWidthStorage: workspaceWindow,
               onEditorBack: () => unawaited(closeEntryWorkspace()),

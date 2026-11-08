@@ -16,9 +16,6 @@ class VaultSessionSurface extends StatefulWidget {
     required this.accessPage,
     required this.commands,
     required this.useMetaForShortcuts,
-    this.workspaceHandlesShortcuts = false,
-    this.moveEntries,
-    this.dismiss,
     this.workspace,
     this.workspaceBusy = false,
     this.workspaceNotices = const [],
@@ -33,9 +30,6 @@ class VaultSessionSurface extends StatefulWidget {
   final WidgetBuilder accessPage;
   final ActionRegistry commands;
   final bool useMetaForShortcuts;
-  final bool workspaceHandlesShortcuts;
-  final ({bool Function() enabled, ValueChanged<int> move})? moveEntries;
-  final ({bool Function() enabled, VoidCallback run})? dismiss;
   final Widget? workspace;
   final bool workspaceBusy;
   final List<Widget> workspaceNotices;
@@ -154,13 +148,10 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
       ),
     );
     return VaultPageShortcuts(
-      lockOnly: content != null &&
-          (widget.workspaceHandlesShortcuts || widget.workspaceBusy),
+      lockOnly: content != null,
       focusNode: _shortcutFocus,
       commands: widget.commands,
       useMeta: widget.useMetaForShortcuts,
-      moveEntries: widget.moveEntries,
-      dismiss: widget.dismiss,
       child: surface,
     );
   }

@@ -68,7 +68,6 @@ void main() {
           AppCommand.open: CommandBinding(enabled: () => true, execute: () => opens++),
         }),
         useMetaForShortcuts: false,
-        workspaceHandlesShortcuts: true,
         accessPage: (_) => const SizedBox.shrink(),
         workspace: Center(child: button),
         workspaceBusy: busy,

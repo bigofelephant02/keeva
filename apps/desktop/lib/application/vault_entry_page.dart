@@ -320,7 +320,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       child: VaultSessionSurface(
         commands: commands,
         useMetaForShortcuts: widget.useMetaForShortcuts,
-        workspaceHandlesShortcuts: true,
         workspaceBusy: model.busy,
         workspaceNotices: [
           if (model.error case final message?)

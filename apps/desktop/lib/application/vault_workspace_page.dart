@@ -1167,27 +1167,24 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       activity();
     }
     final services = ref.watch(platformServicesProvider);
-    return VaultPageShortcuts(
-      commands: workspaceCommands,
-      useMeta: services.useMetaForShortcuts,
+    return VaultWorkspaceBody.session(
+      useMetaForShortcuts: services.useMetaForShortcuts,
       moveEntries: (
         enabled: () => canMoveEntrySelection,
         move: moveSelectionBy,
       ),
-      child: VaultWorkspaceBody.session(
-        key: workspaceNavigationCommands.bodyKey,
-        navigation: navigation,
-        navigationController: navigationController,
-        hasSelection: selected != null,
-        editorOpen: editingEntry,
-        title: savedVaultName?.isNotEmpty == true ? savedVaultName! : widget.name,
-        commands: workspaceCommands,
-        paneWidthStorage: services.paneWidthStorage,
-        sidebar: (_, layout) => navigationPane(layout),
-        entries: (_, layout) => listPane(narrow: layout.narrow),
-        inspectorFocus: inspectorFocus,
-        inspector: (_) => detailPane(),
-      ),
+      key: workspaceNavigationCommands.bodyKey,
+      navigation: navigation,
+      navigationController: navigationController,
+      hasSelection: selected != null,
+      editorOpen: editingEntry,
+      title: savedVaultName?.isNotEmpty == true ? savedVaultName! : widget.name,
+      commands: workspaceCommands,
+      paneWidthStorage: services.paneWidthStorage,
+      sidebar: (_, layout) => navigationPane(layout),
+      entries: (_, layout) => listPane(narrow: layout.narrow),
+      inspectorFocus: inspectorFocus,
+      inspector: (_) => detailPane(),
     );
   }
 }

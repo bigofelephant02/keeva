@@ -6,6 +6,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../platform/contracts.dart';
 import 'action_registry.dart';
+import 'entry_shortcuts.dart';
 import 'window_navigation.dart';
 
 /// The desktop layout baseline, evaluated against the available content width.
@@ -141,7 +142,7 @@ class VaultWorkspaceBody extends StatefulWidget {
     this.paneWidthStorage,
   });
 
-  factory VaultWorkspaceBody.session({
+  static Widget session({
     required GlobalKey<VaultWorkspaceBodyState> key,
     required WindowNavigation navigation,
     required WindowNavigationController navigationController,
@@ -149,6 +150,9 @@ class VaultWorkspaceBody extends StatefulWidget {
     required bool editorOpen,
     required String title,
     required ActionRegistry commands,
+    required bool useMetaForShortcuts,
+    required ({bool Function() enabled, ValueChanged<int> move}) moveEntries,
+    ({bool Function() enabled, VoidCallback run})? dismiss,
     required WorkspacePaneBuilder sidebar,
     required WorkspacePaneBuilder entries,
     required FocusNode inspectorFocus,
@@ -158,43 +162,51 @@ class VaultWorkspaceBody extends StatefulWidget {
     VoidCallback? onEditorBack,
   }) {
     void back() => navigationController.showPane(NavigationPane.entries);
-    return VaultWorkspaceBody(
-      key: key,
-      navigation: navigation,
-      hasSelection: hasSelection,
-      editorOpen: editorOpen,
-      toolbarTitle: title,
-      toolbarCommands: showToolbar ? commands : null,
-      paneWidthStorage: paneWidthStorage,
-      onBack: back,
-      onEditorBack: onEditorBack,
-      sidebar: sidebar,
-      entries: entries,
-      detail: (context, layout) => Material(
-        color: Theme.of(context).colorScheme.surface,
-        child: Column(
-          children: [
-            if (layout.narrow && !showToolbar && !editorOpen)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: KTextAction.icon(
-                  key: const Key('detail-to-list'),
-                  onPressed: back,
-                  icon: const Icon(Icons.arrow_back),
-                  label: const Text('条目'),
+    return VaultPageShortcuts(
+      commands: commands,
+      useMeta: useMetaForShortcuts,
+      moveEntries: moveEntries,
+      dismiss: dismiss,
+      child: FocusScope(
+        child: VaultWorkspaceBody(
+          key: key,
+          navigation: navigation,
+          hasSelection: hasSelection,
+          editorOpen: editorOpen,
+          toolbarTitle: title,
+          toolbarCommands: showToolbar ? commands : null,
+          paneWidthStorage: paneWidthStorage,
+          onBack: back,
+          onEditorBack: onEditorBack,
+          sidebar: sidebar,
+          entries: entries,
+          detail: (context, layout) => Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: Column(
+              children: [
+                if (layout.narrow && !showToolbar && !editorOpen)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: KTextAction.icon(
+                      key: const Key('detail-to-list'),
+                      onPressed: back,
+                      icon: const Icon(Icons.arrow_back),
+                      label: const Text('条目'),
+                    ),
+                  ),
+                Expanded(
+                  child: Focus(
+                    focusNode: inspectorFocus,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: editorOpen ? null : inspectorFocus.requestFocus,
+                      child: inspector(context),
+                    ),
+                  ),
                 ),
-              ),
-            Expanded(
-              child: Focus(
-                focusNode: inspectorFocus,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: editorOpen ? null : inspectorFocus.requestFocus,
-                  child: inspector(context),
-                ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
