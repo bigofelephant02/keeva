@@ -323,9 +323,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     reload: (selection) => platformCall((locations) => locations.reload(selection)),
     readRecent: () => platformCall((locations) => locations.recent()),
   );
-  List<Map<String, dynamic>> get recentVaults => [
-    for (final item in vaultOpenFlow.records) {'id': item.id, 'name': item.name},
-  ];
+  List<RecentLocation> get recentVaults => vaultOpenFlow.records;
   String? get recentError => vaultOpenFlow.error;
 
   List<TextEditingController> structureControllers = [];
@@ -1360,19 +1358,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             }
           },
         )
-        ..registerArgument(
-          selectRecentVaultCommand,
-          ArgumentBinding<String>(
-            enabled: (id) => mounted && !busy && !editing && !leaving && id.isNotEmpty,
-            execute: (id) => open(recentID: id),
-          ),
-        )
-        ..registerArgument(
-          forgetRecentVaultCommand,
-          ArgumentBinding<String>(
-            enabled: (id) => mounted && !busy && !editing && !leaving && id.isNotEmpty,
-            execute: forgetRecentVault,
-          ),
+        ..registerRecentVaultCommands(
+          enabled: () => mounted && !busy && !editing && !leaving,
+          select: (id) => open(recentID: id),
+          forget: forgetRecentVault,
         )
         ..registerArgument(
           groupEditorCommand,
@@ -2295,7 +2284,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       await vaultOpenFlow.forget(
         remove: () => platformCall((locations) => locations.forgetRecent(id)),
-        refreshRecords: loadRecentVaults,
+        active: () => mounted,
+        changed: () => setState(() {}),
         canClose: () => mounted && started == operation &&
             selection != null && selection == sourceSelection,
         close: () async {
@@ -2367,9 +2357,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         const KMenuItem(enabled: false, child: Text('尚无最近打开的密码库')),
       for (final vault in recentVaults)
         KMenuItem(
-          value: vault['id'] as String,
+          value: vault.id,
           child: Text(
-            vault['name'] as String,
+            vault.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -7596,13 +7586,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               commands: commands,
               name: lockedVaultName ?? name,
               canSwitchSelection: !busy && !leaving,
-              recent: [
-                for (final item in recentVaults)
-                  RecentLocation(
-                    id: item['id'] as String,
-                    name: item['name'] as String,
-                  ),
-              ],
+              recent: recentVaults,
               onUnlock: busy || name == null ? null : unlock,
               password: password,
               autofocusPassword: true,

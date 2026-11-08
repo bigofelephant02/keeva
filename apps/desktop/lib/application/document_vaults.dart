@@ -116,9 +116,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       await vaultOpenFlow.forget(
         remove: () async {
           await files.forget(id);
+          _recentWriteError = null;
           return removingCurrent;
         },
-        refreshRecords: loadRecent,
+        active: () => !_disposed,
+        changed: notifyListeners,
         canClose: () => !_disposed && !busy && generation == _generation &&
             identical(selection, _document) && _activeRecentId == id,
         close: () async {

@@ -13,6 +13,7 @@ import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'draft_dialogs.dart';
 import 'vault_access_page.dart';
+import 'vault_open_flow.dart';
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
@@ -239,22 +240,13 @@ class _VaultEntryPageState extends State<VaultEntryPage>
       execute: model.lock,
     ),
   })
-    ..registerArgument(
-      selectRecentVaultCommand,
-      ArgumentBinding<String>(
-        enabled: (id) => canChangeVault && id.isNotEmpty,
-        execute: (id) async {
-          back();
-          await model.openRecent(id);
-        },
-      ),
-    )
-    ..registerArgument(
-      forgetRecentVaultCommand,
-      ArgumentBinding<String>(
-        enabled: (id) => canChangeVault && id.isNotEmpty,
-        execute: model.forgetRecent,
-      ),
+    ..registerRecentVaultCommands(
+      enabled: () => canChangeVault,
+      select: (id) async {
+        back();
+        await model.openRecent(id);
+      },
+      forget: model.forgetRecent,
     );
 
   Future<void> switchVault() async {

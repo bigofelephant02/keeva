@@ -1,4 +1,5 @@
 import '../platform/contracts.dart';
+import 'action_registry.dart';
 
 /// Shared selection and startup policy. The host adopts the returned source
 /// using its existing session lifecycle and file authority.
@@ -54,14 +55,17 @@ class VaultOpenFlow<T> {
 
   Future<void> forget({
     required Future<bool> Function() remove,
-    required Future<void> Function() refreshRecords,
+    required bool Function() active,
+    required void Function() changed,
     required bool Function() canClose,
     required Future<bool> Function() close,
     required Future<void> Function(String) open,
   }) async {
     final removedCurrent = await remove();
-    await refreshRecords();
+    final refreshRevision = _revision + 1;
+    final refreshed = await refresh(active: active, changed: changed);
     if (!removedCurrent || !canClose() || !await close()) return;
+    if (!active() || !refreshed || refreshRevision != _revision) return;
     final next = records.firstOrNull?.id;
     if (next != null && next.isNotEmpty) await open(next);
   }
@@ -77,5 +81,23 @@ class VaultOpenFlow<T> {
     }
     final id = records.firstOrNull?.id;
     if (id != null && id.isNotEmpty) await open(id);
+  }
+}
+
+extension RecentVaultCommands on ActionRegistry {
+  void registerRecentVaultCommands({
+    required bool Function() enabled,
+    required Future<void> Function(String id) select,
+    required Future<void> Function(String id) forget,
+  }) {
+    bool accepts(String id) => id.isNotEmpty && enabled();
+    registerArgument(
+      selectRecentVaultCommand,
+      ArgumentBinding<String>(enabled: accepts, execute: select),
+    );
+    registerArgument(
+      forgetRecentVaultCommand,
+      ArgumentBinding<String>(enabled: accepts, execute: forget),
+    );
   }
 }
