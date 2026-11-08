@@ -127,23 +127,23 @@ void main() {
         await tester.pumpWidget(MaterialApp(
           theme: KeepluneTheme.create(brightness),
           home: Builder(builder: (context) {
-            final layout = VaultWorkspaceLayout(width, sidebarWidth: 300);
-            final visible = layout.visiblePanes(
-              WindowNavigation(pane: pane, mediumSidebarRequested: true),
-              hasSelection: true,
-              editorOpen: editor,
-            );
             return Theme(
               data: KeepluneTheme.workspace(context),
               child: Center(
                 child: SizedBox(
                   width: width,
                   height: 450,
-                  child: VaultWorkspacePanes(
-                    layout: layout,
-                    sidebar: visible.sidebar ? const SizedBox(key: sidebar) : null,
-                    entries: visible.entries ? const SizedBox(key: entries) : null,
-                    detail: visible.detail ? const SizedBox(key: detail) : null,
+                  child: VaultWorkspaceBody(
+                    navigation: WindowNavigation(
+                      pane: pane,
+                      mediumSidebarRequested: true,
+                    ),
+                    sidebarWidth: 300,
+                    hasSelection: true,
+                    editorOpen: editor,
+                    sidebar: (_, _) => const SizedBox(key: sidebar),
+                    entries: (_, _) => const SizedBox(key: entries),
+                    detail: (_, _) => const SizedBox(key: detail),
                   ),
                 ),
               ),

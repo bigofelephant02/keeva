@@ -698,42 +698,24 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       bindings: workspaceShortcutBindings(workspaceCommands, useMeta: false),
       child: Focus(
         autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, bounds) {
-            final layout = VaultWorkspaceLayout(bounds.maxWidth);
-            final panes = layout.visiblePanes(
-              navigation,
-              hasSelection: selected != null,
-            );
+        child: VaultWorkspaceBody(
+          navigation: navigation,
+          hasSelection: selected != null,
+          onBack: () => navigationController.showPane(NavigationPane.entries),
+          toolbar: (context, layout) {
             final returnFrom = layout.returnFrom(navigation);
-            void showEntries() => navigationController.showPane(NavigationPane.entries);
-            return PopScope(
-              canPop: returnFrom == null,
-              onPopInvokedWithResult: (didPop, _) {
-                if (!didPop && returnFrom != null) showEntries();
-              },
-              child: Column(
-                children: [
-                  VaultWorkspaceToolbar(
-                    title: widget.name,
-                    returnFrom: returnFrom,
-                    onBack: returnFrom == null ? null : showEntries,
-                    commands: workspaceCommands,
-                  ),
-                  Expanded(
-                    child: VaultWorkspacePanes(
-                      layout: layout,
-                      sidebar: panes.sidebar
-                          ? navigationPane(layout)
-                          : null,
-                      entries: panes.entries ? listPane(narrow: layout.narrow) : null,
-                      detail: panes.detail ? detailPane() : null,
-                    ),
-                  ),
-                ],
-              ),
+            return VaultWorkspaceToolbar(
+              title: widget.name,
+              returnFrom: returnFrom,
+              onBack: returnFrom == null
+                  ? null
+                  : () => navigationController.showPane(NavigationPane.entries),
+              commands: workspaceCommands,
             );
           },
+          sidebar: (_, layout) => navigationPane(layout),
+          entries: (_, layout) => listPane(narrow: layout.narrow),
+          detail: (_, _) => detailPane(),
         ),
       ),
     );

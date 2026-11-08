@@ -25,10 +25,9 @@ class VaultWorkspaceLayout {
   NavigationPane? returnFrom(
     WindowNavigation navigation, {
     bool editorOpen = false,
-  }) =>
-      narrow && !editorOpen && navigation.pane != NavigationPane.entries
-          ? navigation.pane
-          : null;
+  }) => narrow && !editorOpen && navigation.pane != NavigationPane.entries
+      ? navigation.pane
+      : null;
 
   ({bool sidebar, bool entries, bool detail}) visiblePanes(
     WindowNavigation navigation, {
@@ -74,6 +73,88 @@ class VaultWorkspaceLayout {
   }
 }
 
+typedef WorkspacePaneBuilder = Widget Function(
+  BuildContext context,
+  VaultWorkspaceLayout layout,
+);
+
+/// Builds the visible workspace from the current content constraints.
+class VaultWorkspaceBody extends StatelessWidget {
+  const VaultWorkspaceBody({
+    super.key,
+    required this.navigation,
+    required this.hasSelection,
+    required this.sidebar,
+    required this.entries,
+    required this.detail,
+    this.editorOpen = false,
+    this.sidebarWidth = 236,
+    this.preferredListWidth = VaultWorkspaceLayout.defaultListWidth,
+    this.toolbar,
+    this.onBack,
+    this.sidebarDivider,
+    this.detailDivider,
+  });
+
+  final WindowNavigation navigation;
+  final bool hasSelection, editorOpen;
+  final double sidebarWidth, preferredListWidth;
+  final WorkspacePaneBuilder sidebar, entries, detail;
+  final WorkspacePaneBuilder? toolbar;
+  final VoidCallback? onBack;
+  final Widget? sidebarDivider;
+  final Widget Function(double maximumWidth)? detailDivider;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final layout = VaultWorkspaceLayout(
+        bounds.maxWidth,
+        sidebarWidth: sidebarWidth,
+      );
+      final visible = layout.visiblePanes(
+        navigation,
+        hasSelection: hasSelection,
+        editorOpen: editorOpen,
+      );
+      final panes = VaultWorkspacePanes(
+        layout: layout,
+        preferredListWidth: preferredListWidth,
+        sidebar: visible.sidebar ? sidebar(context, layout) : null,
+        entries: visible.entries ? entries(context, layout) : null,
+        detail: visible.detail ? detail(context, layout) : null,
+        sidebarDivider: sidebarDivider,
+        detailDivider: visible.entries && visible.detail
+            ? detailDivider?.call(
+                layout.maxListWidth(sidebarVisible: visible.sidebar),
+              )
+            : null,
+      );
+      final header = toolbar?.call(context, layout);
+      final body = header == null
+          ? panes
+          : Column(
+              children: [
+                header,
+                Expanded(child: panes),
+              ],
+            );
+      final back = onBack;
+      if (back == null ||
+          layout.returnFrom(navigation, editorOpen: editorOpen) == null) {
+        return body;
+      }
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) back();
+        },
+        child: body,
+      );
+    },
+  );
+}
+
 /// Shared placement of content panes. Hosts supply commands and optional
 /// interactive dividers without changing the visual order.
 class VaultWorkspacePanes extends StatelessWidget {
@@ -84,25 +165,23 @@ class VaultWorkspacePanes extends StatelessWidget {
     this.sidebar,
     this.entries,
     this.detail,
-    this.sidebarDivider = const VerticalDivider(
-      width: VaultWorkspaceLayout.dividerWidth,
-    ),
-    this.detailDivider = const VerticalDivider(
-      width: VaultWorkspaceLayout.dividerWidth,
-    ),
+    this.sidebarDivider,
+    this.detailDivider,
   });
 
   final VaultWorkspaceLayout layout;
   final double preferredListWidth;
   final Widget? sidebar, entries, detail;
-  final Widget sidebarDivider, detailDivider;
+  final Widget? sidebarDivider, detailDivider;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
       if (sidebar case final pane?)
         SizedBox(width: layout.sidebarPaneWidth, child: pane),
-      if (sidebar != null && entries != null) sidebarDivider,
+      if (sidebar != null && entries != null)
+        sidebarDivider ??
+            const VerticalDivider(width: VaultWorkspaceLayout.dividerWidth),
       if (entries case final pane?)
         SizedBox(
           width: layout.listPaneWidth(
@@ -111,13 +190,16 @@ class VaultWorkspacePanes extends StatelessWidget {
           ),
           child: pane,
         ),
-      if (entries != null && detail != null) detailDivider,
+      if (entries != null && detail != null)
+        detailDivider ??
+            const VerticalDivider(width: VaultWorkspaceLayout.dividerWidth),
       if (detail case final pane?) Expanded(child: pane),
     ],
   );
 }
 
-class VaultWorkspaceToolbar extends StatelessWidget implements PreferredSizeWidget {
+class VaultWorkspaceToolbar extends StatelessWidget
+    implements PreferredSizeWidget {
   const VaultWorkspaceToolbar({
     super.key,
     required this.title,
@@ -147,8 +229,13 @@ class VaultWorkspaceToolbar extends StatelessWidget implements PreferredSizeWidg
                 KIconButton(
                   key: const Key('workspace-sidebar'),
                   tooltip: onBack == null ? '显示或隐藏侧边栏' : '返回',
-                  icon: Icon(onBack == null ? Icons.view_sidebar_outlined : Icons.arrow_back),
-                  onPressed: onBack ?? commands.callback(AppCommand.toggleSidebar),
+                  icon: Icon(
+                    onBack == null
+                        ? Icons.view_sidebar_outlined
+                        : Icons.arrow_back,
+                  ),
+                  onPressed:
+                      onBack ?? commands.callback(AppCommand.toggleSidebar),
                 ),
                 const SizedBox(width: 8),
                 Expanded(

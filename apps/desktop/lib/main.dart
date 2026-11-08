@@ -8534,36 +8534,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   ),
                 Expanded(
                   child: unlocked
-                      ? LayoutBuilder(
-                          builder: (context, constraints) {
-                            final design = KDesign.of(context);
-                            final width = constraints.maxWidth;
-                            final layout = VaultWorkspaceLayout(
-                              width, sidebarWidth: sidebarWidth,
-                            );
-                            final narrow = layout.narrow && !nativeWindow;
-                            final panes = layout.visiblePanes(
-                              navigation,
-                              hasSelection: selected != null,
-                              editorOpen: workspaceOpen,
-                            );
-                            final showSidebar = panes.sidebar;
-                            final showList = panes.entries;
-                            final showDetail = panes.detail;
-                            final maxListWidth = layout.maxListWidth(
-                              sidebarVisible: showSidebar,
-                            );
-                            final effectiveListWidth = entryListWidth
-                                .clamp(VaultWorkspaceLayout.minimumListWidth, maxListWidth)
-                                .toDouble();
-                            return VaultWorkspacePanes(
-                              layout: layout,
-                              preferredListWidth: entryListWidth,
-                              sidebar: showSidebar
-                                  ? contextPane(
+                      ? VaultWorkspaceBody(
+                            navigation: navigation,
+                            hasSelection: selected != null,
+                            editorOpen: workspaceOpen,
+                            sidebarWidth: sidebarWidth,
+                            preferredListWidth: entryListWidth,
+                            sidebar: (_, layout) => contextPane(
                                       VaultSidebarPane(
                                         key: const Key('sidebar-pane'),
-                                        onEntries: narrow
+                                        onEntries: layout.narrow
                                             ? () => navigationController.showPane(
                                                 NavigationPane.entries,
                                               )
@@ -8809,8 +8789,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             Text(dirty ? '有未保存的修改' : '只读'),
                                         ],
                                       ),
-                                    )
-                                  : null,
+                                    ),
                               sidebarDivider: MouseRegion(
                                     cursor: SystemMouseCursors.resizeColumn,
                                     child: GestureDetector(
@@ -8830,10 +8809,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                       child: const VerticalDivider(width: 6),
                                     ),
                                   ),
-                              entries: showList
-                                  ? contextPane(
+                              entries: (context, layout) {
+                                final design = KDesign.of(context);
+                                return contextPane(
                                       EntryListPane(
-                                        onGroups: narrow
+                                        onGroups: layout.narrow
                                             ? () => navigationController.showPane(
                                                 NavigationPane.groups,
                                               )
@@ -9086,9 +9066,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               : (next) => unawaited(page(next)),
                                         ),
                                       ),
-                                    )
-                                  : null,
-                              detailDivider: MouseRegion(
+                                    );
+                              },
+                              detailDivider: (maxListWidth) {
+                                final effectiveListWidth = entryListWidth.clamp(
+                                  VaultWorkspaceLayout.minimumListWidth,
+                                  maxListWidth,
+                                );
+                                return MouseRegion(
                                     cursor: SystemMouseCursors.resizeColumn,
                                     child: GestureDetector(
                                       key: const Key('entry-detail-divider'),
@@ -9106,15 +9091,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           unawaited(rememberPaneWidths()),
                                       child: const VerticalDivider(width: 6),
                                     ),
-                                  ),
-                              detail: showDetail
-                                  ? Material(
+                                  );
+                              },
+                              detail: (context, layout) => Material(
                                       color: Theme.of(context)
                                           .colorScheme
                                           .surface,
                                       child: Column(
                                         children: [
-                                          if (narrow && !workspaceOpen)
+                                          if (layout.narrow && !nativeWindow && !workspaceOpen)
                                             Align(
                                               alignment: Alignment.centerLeft,
                                               child: KTextAction.icon(
@@ -9151,10 +9136,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           ),
                                         ],
                                       ),
-                                    )
-                                  : null,
-                            );
-                          },
+                                    ),
                         )
                       : VaultAccessPage(
                           state: VaultAccessState(
