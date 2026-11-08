@@ -24,6 +24,8 @@ import '../src/rust/api.dart' as core;
 
 import '../platform/document_files.dart';
 
+enum VaultCreationOutcome { opened, retry, checkDestination }
+
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
   List<RecentLocation> get recent;
@@ -37,7 +39,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   bool get unlocked;
   VaultWorkspaceAccess? get workspace;
   Future<bool> open();
-  Future<bool> create(String title, String password);
+  Future<VaultCreationOutcome> create(String title, String password);
   Future<bool> unlock(String password);
   Future<void> close();
   void lock();
@@ -244,12 +246,30 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  Future<bool> create(String title, String password) async {
-    var created = false;
+  Future<VaultCreationOutcome> create(String title, String password) async {
+    var outcome = VaultCreationOutcome.retry;
     await _run((generation) async {
       final access = creationAccess;
       if (access != null) {
-        created = await _createWithDestination(access, title, password, generation);
+        try {
+          if (await _createWithDestination(access, title, password, generation)) {
+            outcome = VaultCreationOutcome.opened;
+          }
+        } on PlatformFailure catch (failure) {
+          if (failure.code == 'created_not_opened') {
+            outcome = VaultCreationOutcome.checkDestination;
+          }
+          rethrow;
+        } on PlatformException catch (failure) {
+          if (failure.code == 'core_15') {
+            outcome = VaultCreationOutcome.checkDestination;
+            throw const PlatformFailure(
+              'creation_unconfirmed',
+              '无法确认密码库是否已创建，请先检查保存位置。',
+            );
+          }
+          rethrow;
+        }
         return;
       }
       final staging = await files.stage();
@@ -271,6 +291,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (generation != _generation) return;
         final published = await files.publish(staging, title.trim());
         if (published == null || generation != _generation) return;
+        outcome = VaultCreationOutcome.checkDestination;
         try {
           await _adopt(published, generation);
         } catch (_) {
@@ -279,8 +300,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             '密码库已创建，请从保存位置重新打开。',
           );
         }
-        created = generation == _generation;
-        if (created) await _unlock(password, generation);
+        if (generation != _generation) return;
+        outcome = VaultCreationOutcome.opened;
+        await _unlock(password, generation);
       } finally {
         if (owner != null && _creationHost == owner) {
           _creationHost = null;
@@ -292,7 +314,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
       }
     });
-    return created;
+    return outcome;
   }
 
   Future<bool> _createWithDestination(
@@ -328,7 +350,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         );
       }
       if (!current()) return false;
-      await _unlock(password, generation);
+      try {
+        await _unlock(password, generation);
+      } catch (failure) {
+        if (current()) error = _message(failure);
+      }
       return current();
     } finally {
       await request?.close();

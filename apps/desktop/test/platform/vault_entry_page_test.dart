@@ -32,12 +32,17 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   bool unlocked = false;
   int creates = 0, locks = 0;
+  var creationOutcome = VaultCreationOutcome.opened;
   @override
-  Future<bool> create(String title, String password) async {
+  Future<VaultCreationOutcome> create(String title, String password) async {
     creates++;
+    if (creationOutcome != VaultCreationOutcome.opened) {
+      error = '请检查保存位置';
+      return creationOutcome;
+    }
     name = title;
     notifyListeners();
-    return true;
+    return creationOutcome;
   }
 
   @override
@@ -114,6 +119,25 @@ void main() {
     expect(find.byKey(const Key('vault-password')), findsNothing);
     expect(entry.creates, 0);
     expect(entry.locks, 1);
+  });
+
+  testWidgets('uncertain creation closes without offering another creation', (tester) async {
+    final entry = Entry()..creationOutcome = VaultCreationOutcome.checkDestination;
+    await tester.pumpWidget(MaterialApp(home: VaultEntryPage(createUseCase: () => entry)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建密码库'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('vault-password')), 'synthetic-only');
+    await tester.enterText(find.byKey(const Key('vault-confirmation')), 'synthetic-only');
+    await tester.tap(find.byKey(const Key('create-vault')));
+    await tester.pumpAndSettle();
+    expect(find.text('请检查保存位置'), findsOneWidget);
+    expect(find.byKey(const Key('create-vault')), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('vault-password'))).controller!.text,
+      isEmpty,
+    );
+    expect(entry.creates, 1);
   });
 
   testWidgets('compact creation validates confirmation and returns to unlock', (

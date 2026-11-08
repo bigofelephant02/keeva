@@ -140,7 +140,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     final title = TextEditingController(text: '我的密码库');
     final secret = TextEditingController();
     final confirmation = TextEditingController();
-    var saving = false, hidden = true;
+    var saving = false, hidden = true, checkDestination = false;
     String? problem;
     try {
       await creationDialogs.show<void>(
@@ -157,16 +157,21 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                 saving = true;
                 problem = null;
               });
-              final created = await model.create(title.text, secret.text);
+              final outcome = await model.create(title.text, secret.text);
               if (!mounted || !dialog.mounted || ModalRoute.of(dialog)?.isActive != true) return;
-              if (created) {
+              if (outcome == VaultCreationOutcome.opened) {
                 creationDialogs.close();
-              } else {
-                update(() {
-                  saving = false;
-                  problem = model.error;
-                });
+                return;
               }
+              if (outcome == VaultCreationOutcome.checkDestination) {
+                secret.clear();
+                confirmation.clear();
+              }
+              update(() {
+                saving = false;
+                checkDestination = outcome == VaultCreationOutcome.checkDestination;
+                problem = model.error;
+              });
             }
 
             return PopScope(
@@ -176,14 +181,17 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                   title: title,
                   password: secret,
                   confirmation: confirmation,
-                  enabled: !saving,
+                  enabled: !saving && !checkDestination,
                   obscurePassword: hidden,
                   onTogglePassword: () => update(() => hidden = !hidden),
                 ),
                 error: problem,
                 actions: [
-                  KButton('取消', onPressed: saving ? null : () => Navigator.pop(dialog)),
                   KButton(
+                    checkDestination ? '关闭' : '取消',
+                    onPressed: saving ? null : () => Navigator.pop(dialog),
+                  ),
+                  if (!checkDestination) KButton(
                     '创建',
                     key: const Key('create-vault'),
                     kind: KButtonKind.primary,
