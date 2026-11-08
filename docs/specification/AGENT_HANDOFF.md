@@ -1,3 +1,7 @@
+## 2026-11-08 共用网址命令与应用外层主题
+
+bridge/website.dart 的 openEntryWebsite 统一票据准备及调用，平台端保留原有票据消费与系统浏览器交接。文档宿主的应用外层与 Mac 共用 KeepluneTheme，进入工作区后继续使用共享石板蓝灰主题。Linux 只构建，不开窗。
+
 ## 2026-11-08 统一写入命令的文件授权
 
 写入相关桥接函数必须显式接收 SafeWriteAccess。正式入口从 PlatformServices 注入，既有桥接测试显式传入 Mac 通道替身。Linux 和 Android 尚无合格写入适配，下一步是文档宿主的授权与 Rust 发布接入。Linux 只构建，不开窗。

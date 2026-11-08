@@ -282,16 +282,11 @@ class _VaultEntryPageState extends State<VaultEntryPage>
 
   @override
   Widget build(BuildContext context) {
-    final d = KDesign(
-      profile: switch (Theme.of(context).platform) {
-        TargetPlatform.android => KProfile.android,
-        TargetPlatform.iOS => KProfile.ios,
-        _ => KProfile.desktop,
-      },
-      brightness: Theme.of(context).brightness,
-    );
+    final d = entryDesign(context);
     final welcome = !creating && model.name == null;
-    final theme = model.unlocked ? KeepluneTheme.workspace(context) : d.theme();
+    final theme = model.unlocked
+        ? KeepluneTheme.workspace(context)
+        : d.theme();
     return Theme(
       data: theme,
       child: PopScope(

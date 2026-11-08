@@ -4365,18 +4365,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           identical(token, current) &&
           selected == id &&
           detailRevision == revision;
-      final launchToken = await website_bridge.prepareWebsite(
+      final launcher = ref.read(platformServicesProvider).websiteLauncher;
+      if (launcher == null) return;
+      await website_bridge.openEntryWebsite(
         session,
         id,
         revision,
+        launcher: launcher,
         isCurrent: isCurrent,
       );
-      if (!isCurrent()) return;
-      await coreChannel.invokeMethod<bool>('openPreparedWebsite', {
-        'handle': session.handle,
-        'epoch': session.epoch,
-        'launchToken': launchToken,
-      });
     } on PlatformException catch (e) {
       if (mounted && started == operation && request == selectionRequest)
         setState(() => failure(e));

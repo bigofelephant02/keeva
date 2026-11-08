@@ -189,21 +189,16 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   bool get canOpenWebsite => websiteLauncher != null;
   @override
   Future<bool> openWebsite(String id, int revision) async {
-    final ticket = await prepareWebsite(
+    final launcher = websiteLauncher;
+    if (launcher == null) return false;
+    await openEntryWebsite(
       session,
       id,
       revision,
+      launcher: launcher,
       isCurrent: isCurrent,
     );
-    _current();
-    return websiteLauncher == null
-        ? false
-        : websiteLauncher!.open(
-            host: session.host,
-            handle: session.handle,
-            epoch: session.epoch,
-            ticket: ticket,
-          );
+    return true;
   }
 
   void _current() {

@@ -84,6 +84,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
       safeWriteAccess: macosSafeWriteAccess,
+      websiteLauncher: const MacosWebsiteLauncher(
+        MethodChannel('dev.keeplune/core'),
+      ),
       clipboard: const MacosSensitiveClipboard(
         MethodChannel('dev.keeplune/core'),
       ),

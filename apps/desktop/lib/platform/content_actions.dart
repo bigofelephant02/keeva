@@ -65,3 +65,23 @@ class ChannelWebsiteLauncher implements EntryWebsiteLauncher {
       }) ==
       true;
 }
+
+/// The macOS engine already owns its host handle and checks the window generation.
+class MacosWebsiteLauncher implements EntryWebsiteLauncher {
+  const MacosWebsiteLauncher(this.channel);
+  final MethodChannel channel;
+
+  @override
+  Future<bool> open({
+    required int host,
+    required int handle,
+    required int epoch,
+    required int ticket,
+  }) async =>
+      await channel.invokeMethod<bool>('openPreparedWebsite', {
+        'handle': handle,
+        'epoch': epoch,
+        'launchToken': ticket,
+      }) ==
+      true;
+}

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../platform/content_actions.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 
@@ -61,6 +62,32 @@ Future<int> prepareWebsite(
   } on PlatformException {
     rethrow;
   } catch (_) {
+    throw PlatformException(code: 'website', message: '暂时无法打开网址，请重试');
+  }
+}
+
+Future<void> openEntryWebsite(
+  BridgeUnlockState session,
+  String entryID,
+  int revision, {
+  required EntryWebsiteLauncher launcher,
+  required bool Function() isCurrent,
+}) async {
+  final ticket = await prepareWebsite(
+    session,
+    entryID,
+    revision,
+    isCurrent: isCurrent,
+  );
+  if (!isCurrent()) throw _stale();
+  final opened = await launcher.open(
+    host: session.host,
+    handle: session.handle,
+    epoch: session.epoch,
+    ticket: ticket,
+  );
+  if (!isCurrent()) throw _stale();
+  if (!opened) {
     throw PlatformException(code: 'website', message: '暂时无法打开网址，请重试');
   }
 }
