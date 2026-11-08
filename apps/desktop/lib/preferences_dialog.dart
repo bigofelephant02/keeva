@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -532,19 +531,56 @@ class PreferencesSaveStatus extends StatelessWidget {
   );
 }
 
+Future<void> showPreferencesAutosaveDialog({
+  required BuildContext context,
+  required AppPreferences initial,
+  required Future<AppPreferences> Function(AppPreferences) save,
+  required bool showRestoreNavigation,
+  bool showBackupOptions = false,
+  bool useRootNavigator = true,
+  VoidCallback? onManualBackup,
+  VoidCallback? onBrowseBackups,
+  ValueChanged<BuildContext>? onDialogOpened,
+}) => showDialog<void>(
+  context: context,
+  useRootNavigator: useRootNavigator,
+  barrierDismissible: false,
+  builder: (dialog) {
+    onDialogOpened?.call(dialog);
+    void closeAndInvoke(VoidCallback action) {
+      Navigator.pop(dialog);
+      action();
+    }
+
+    return PreferencesAutosaveDialog(
+      initial: initial,
+      save: save,
+      showRestoreNavigation: showRestoreNavigation,
+      showBackupOptions: showBackupOptions,
+      onManualBackup: onManualBackup == null
+          ? null
+          : () => closeAndInvoke(onManualBackup),
+      onBrowseBackups: onBrowseBackups == null
+          ? null
+          : () => closeAndInvoke(onBrowseBackups),
+    );
+  },
+);
+
 class PreferencesAutosaveDialog extends StatefulWidget {
   const PreferencesAutosaveDialog({
     super.key,
     required this.initial,
     required this.save,
     required this.showRestoreNavigation,
+    this.showBackupOptions = false,
     this.onManualBackup,
     this.onBrowseBackups,
   });
 
   final AppPreferences initial;
   final Future<AppPreferences> Function(AppPreferences) save;
-  final bool showRestoreNavigation;
+  final bool showRestoreNavigation, showBackupOptions;
   final VoidCallback? onManualBackup, onBrowseBackups;
 
   @override
@@ -593,7 +629,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
                 value: value,
                 enabled: !saving,
                 showRestoreNavigation: widget.showRestoreNavigation,
-                showBackupOptions: false,
+                showBackupOptions: widget.showBackupOptions,
                 canManualBackup: !saving && error == null,
                 onManualBackup: widget.onManualBackup,
                 onBrowseBackups: widget.onBrowseBackups,
@@ -617,99 +653,5 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
         ),
       ],
     ),
-  );
-}
-
-class PreferencesDialog extends StatefulWidget {
-  final AppPreferences initial;
-  final Future<AppPreferences> Function(AppPreferences) save;
-  final bool showRestoreOptions, showRestoreNavigation, showBackupOptions;
-  final VoidCallback? onManualBackup;
-  const PreferencesDialog({
-    super.key,
-    required this.initial,
-    required this.save,
-    this.showRestoreOptions = true,
-    this.showRestoreNavigation = true,
-    this.showBackupOptions = true,
-    this.onManualBackup,
-  });
-  @override
-  State<PreferencesDialog> createState() => _PreferencesDialogState();
-}
-
-class _PreferencesDialogState extends State<PreferencesDialog> {
-  late AppPreferences value = widget.initial;
-  bool saving = false;
-  String? error;
-  Future<void> apply() async {
-    if (saving) return;
-    setState(() {
-      saving = true;
-      error = null;
-    });
-    try {
-      final saved = await widget.save(value);
-      if (mounted) Navigator.pop(context, saved);
-    } on PlatformException catch (e) {
-      if (mounted)
-        setState(() {
-          error = e.message ?? '无法保存设置，请重试';
-        });
-    } finally {
-      if (mounted)
-        setState(() {
-          saving = false;
-        });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => KAlertDialog(
-    title: const Text('设置'),
-    content: SizedBox(
-      width: 420,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PreferencesForm(
-              value: value,
-              enabled: !saving,
-              showRestoreOptions: widget.showRestoreOptions,
-              showRestoreNavigation: widget.showRestoreNavigation,
-              showBackupOptions: widget.showBackupOptions,
-              onManualBackup: widget.onManualBackup,
-              canManualBackup: mapEquals(value.toMap(), widget.initial.toMap()),
-              onChanged: (next) => setState(() => value = next),
-            ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      KTextAction(
-        onPressed: saving ? null : () => Navigator.pop(context),
-        child: const Text('取消'),
-      ),
-      KPrimaryAction(
-        key: const Key('save-preferences'),
-        onPressed: saving ? null : apply,
-        child: Text(saving ? '正在保存…' : '保存设置'),
-      ),
-    ],
   );
 }

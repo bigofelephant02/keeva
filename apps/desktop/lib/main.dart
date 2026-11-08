@@ -1877,26 +1877,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final preferences = ref.read(appPreferencesProvider.notifier);
       await preferences.loaded;
       if (!mounted || started != operation) return;
-      final initial = ref.read(appPreferencesProvider);
-      await showDialog<AppPreferences>(
+      await showPreferencesAutosaveDialog(
         context: context,
-        barrierDismissible: false,
-        builder: (context) {
-          editorContext = context;
-          return PreferencesDialog(
-            initial: initial,
-            save: preferences.save,
-          );
-        },
+        initial: ref.read(appPreferencesProvider),
+        save: preferences.save,
+        showRestoreNavigation: true,
+        showBackupOptions: true,
+        onDialogOpened: (dialog) => editorContext = dialog,
       );
-      editorContext = null;
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
-      if (mounted && started == operation)
-        setState(() {
-          editing = false;
-        });
+      if (mounted && started == operation) {
+        editorContext = null;
+        setState(() => editing = false);
+      }
     }
   }
 

@@ -403,27 +403,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final canBackup = workspaceCommands.isEnabled(AppCommand.manualBackup);
     final canBrowse = workspaceCommands.isEnabled(AppCommand.backupList);
     AppCommand? requested;
-    await showDialog<void>(
+    await showPreferencesAutosaveDialog(
       context: context,
       useRootNavigator: false,
-      barrierDismissible: false,
-      builder: (dialog) => PreferencesAutosaveDialog(
-        initial: ref.read(appPreferencesProvider),
-        showRestoreNavigation: access.canManageEntryMetadata,
-        save: preferences.save,
-        onManualBackup: canBackup
-            ? () {
-                requested = AppCommand.manualBackup;
-                Navigator.pop(dialog);
-              }
-            : null,
-        onBrowseBackups: canBrowse
-            ? () {
-                requested = AppCommand.backupList;
-                Navigator.pop(dialog);
-              }
-            : null,
-      ),
+      initial: ref.read(appPreferencesProvider),
+      showRestoreNavigation: access.canManageEntryMetadata,
+      save: preferences.save,
+      onManualBackup: canBackup ? () => requested = AppCommand.manualBackup : null,
+      onBrowseBackups: canBrowse ? () => requested = AppCommand.backupList : null,
     );
     if (requested case final command? when mounted && identical(access, widget.access)) {
       await workspaceCommands.invoke(command);
