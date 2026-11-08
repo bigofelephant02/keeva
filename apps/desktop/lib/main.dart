@@ -24,7 +24,6 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'vault_switch_menu.dart';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, listEquals, kDebugMode;
 import 'package:flutter/material.dart';
@@ -4194,7 +4193,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  int get totpUnixNow => clock.now().millisecondsSinceEpoch ~/ 1000;
+  int get totpUnixNow => totp_bridge.totpUnixSeconds();
 
   Future<void> loadTotp({bool retryExpired = true}) async {
     final current = token,
@@ -4297,16 +4296,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       totpCopyFailed = false;
     });
     try {
-      // Re-read at the gesture: a delayed timer or a resumed window cannot copy
-      // the code from a previous period. Clipboard ownership remains Native.
-      final fresh = await totp_bridge.readEntryTotp(
+      final result = await totp_bridge.copyEntryTotp(
         session,
         id,
         revision,
         isCurrent: valid,
+        copy: (fresh, _) => protectedClipboard.copy(
+          fresh.code,
+          notBeforeUnixSeconds: fresh.periodStart,
+          notAfterUnixSeconds: fresh.validUntil,
+        ),
       );
-      if (!valid()) return;
-      if (fresh == null || !fresh.validAt(totpUnixNow)) {
+      if (!valid() || result == totp_bridge.TotpCopyResult.revoked) return;
+      if (result == totp_bridge.TotpCopyResult.expired) {
         setState(() {
           totp = null;
           totpRemaining = 0;
@@ -4314,12 +4316,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         unawaited(loadTotp());
         return;
       }
-      final copied = await protectedClipboard.copy(
-        fresh.code,
-        notBeforeUnixSeconds: fresh.periodStart,
-        notAfterUnixSeconds: fresh.validUntil,
-      );
-      if (!valid() || !fresh.validAt(totpUnixNow)) return;
+      final copied = result == totp_bridge.TotpCopyResult.copied;
       if (!copied) {
         setState(() {
           totpCopyFailed = true;

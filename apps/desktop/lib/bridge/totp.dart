@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
@@ -131,4 +132,28 @@ Future<EntryTotp?> readEntryTotp(
       message: '无法读取一次性密码，请重试',
     );
   }
+}
+
+enum TotpCopyResult { copied, expired, unavailable, revoked }
+
+int totpUnixSeconds() => clock.now().millisecondsSinceEpoch ~/ 1000;
+
+/// Read a fresh code at the gesture and lend it to the clipboard only for its
+/// remaining validity window. The caller binds the operation to its session.
+Future<TotpCopyResult> copyEntryTotp(
+  BridgeUnlockState session,
+  String id,
+  int revision, {
+  required bool Function() isCurrent,
+  required Future<bool> Function(EntryTotp, int) copy,
+}) async {
+  if (!isCurrent()) return TotpCopyResult.revoked;
+  final value = await readEntryTotp(session, id, revision, isCurrent: isCurrent);
+  if (!isCurrent()) return TotpCopyResult.revoked;
+  final now = totpUnixSeconds();
+  if (value == null || !value.validAt(now)) return TotpCopyResult.expired;
+  final copied = await copy(value, value.remainingAt(now));
+  if (!isCurrent()) return TotpCopyResult.revoked;
+  if (!value.validAt(totpUnixSeconds())) return TotpCopyResult.expired;
+  return copied ? TotpCopyResult.copied : TotpCopyResult.unavailable;
 }

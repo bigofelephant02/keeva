@@ -997,7 +997,7 @@ class _TotpViewState extends State<_TotpView> {
   Timer? clock;
   bool reading = false, copying = false, copyFailed = false;
   String? error;
-  int get now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  int get now => totpUnixSeconds();
   @override
   void initState() {
     super.initState();
@@ -1046,13 +1046,24 @@ class _TotpViewState extends State<_TotpView> {
       copyFailed = false;
       error = null;
     });
-    var copied = false;
+    var result = TotpCopyResult.unavailable;
     try {
-      copied = await widget.access.copyTotp(widget.id, widget.revision);
+      result = await widget.access.copyTotp(widget.id, widget.revision);
     } catch (_) {
       // The common panel offers the same retry for failed clipboard writes.
     }
-    if (!mounted || !widget.access.active) return;
+    if (!mounted || !widget.access.active || result == TotpCopyResult.revoked) {
+      return;
+    }
+    if (result == TotpCopyResult.expired) {
+      setState(() {
+        copying = false;
+        value = null;
+      });
+      await refresh();
+      return;
+    }
+    final copied = result == TotpCopyResult.copied;
     setState(() {
       copying = false;
       copyFailed = !copied;

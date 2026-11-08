@@ -39,7 +39,7 @@ abstract interface class VaultWorkspaceAccess {
     int index,
     String name,
   );
-  Future<bool> copyTotp(String id, int revision);
+  Future<TotpCopyResult> copyTotp(String id, int revision);
   Future<String> previewAttachment(String id, int revision, String name);
 
   Future<BridgeEntryPage> entries(
@@ -163,16 +163,18 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   @override
-  Future<bool> copyTotp(String id, int revision) async {
-    final value = await totp(id, revision);
-    _current();
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    if (value == null || !value.validAt(now) || clipboard == null) return false;
-    return clipboard!.copy(
-      value.code,
-      lifetimeSeconds: value
-          .remainingAt(now)
-          .clamp(1, clipboardSeconds?.call() ?? 30),
+  Future<TotpCopyResult> copyTotp(String id, int revision) async {
+    final transport = clipboard;
+    if (transport == null) return TotpCopyResult.unavailable;
+    return copyEntryTotp(
+      session,
+      id,
+      revision,
+      isCurrent: isCurrent,
+      copy: (value, remaining) => transport.copy(
+        value.code,
+        lifetimeSeconds: remaining.clamp(1, clipboardSeconds?.call() ?? 30),
+      ),
     );
   }
 
