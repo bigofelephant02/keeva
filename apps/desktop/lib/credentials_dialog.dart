@@ -55,8 +55,10 @@ class CredentialsDialog extends StatefulWidget {
     required this.password,
     required this.confirmation,
     required this.apply,
+    this.allowCloseWhileStaged = true,
   });
   final TextEditingController password, confirmation;
+  final bool allowCloseWhileStaged;
   final Future<CredentialsSaveResult> Function(String) apply;
   @override
   State<CredentialsDialog> createState() => _CredentialsDialogState();
@@ -221,7 +223,9 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
     ),
     actions: [
       KTextAction(
-        onPressed: working ? null : () => Navigator.pop(context, false),
+        onPressed: working || (staged && !retryBlocked && !widget.allowCloseWhileStaged)
+            ? null
+            : () => Navigator.pop(context, false),
         child: Text(staged || retryBlocked ? '关闭' : '取消'),
       ),
       KPrimaryAction(

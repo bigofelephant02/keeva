@@ -1,3 +1,4 @@
+import 'package:keeplune/credentials_dialog.dart';
 import 'package:keeplune/bridge/vault_settings.dart';
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/bridge/entry_page.dart' as page;
@@ -305,7 +306,27 @@ class _AttachmentAccess extends _EditableAccess {
 }
 
 class _VaultSettingsAccess extends _GroupMoveAccess {
-  int metadataMutations = 0;
+  int metadataMutations = 0, credentialMutations = 0;
+
+  @override
+  Future<BridgeSaveState> documentCredentialState() async => BridgeSaveState(
+    epoch: BigInt.from(3),
+    revision: BigInt.one,
+    savedRevision: BigInt.one,
+    phase: BridgeSavePhase.clean,
+  );
+
+  @override
+  Future<int> changeDocumentMasterPassword(
+    BridgeSaveState expected, String password, {
+    required bool Function() isSelected,
+  }) async {
+    expect(isSelected(), isTrue);
+    expect(expected.revision, BigInt.one);
+    expect(password == 'synthetic-password', isTrue);
+    credentialMutations++;
+    return 2;
+  }
 
   @override
   Future<VaultSettingsSnapshot> settings() async => VaultSettingsSnapshot.fromFrb(
@@ -327,6 +348,43 @@ class _VaultSettingsAccess extends _GroupMoveAccess {
 }
 
 void main() {
+  testWidgets('document credentials clear inputs and retry only the accepted save', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final access = _VaultSettingsAccess();
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: VaultWorkspacePage(
+          access: access, name: 'Synthetic', windowCommands: ActionRegistry({}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('当前密码库设置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('修改主密码…'));
+    await tester.pumpAndSettle();
+    final dialog = tester.widget<CredentialsDialog>(find.byType(CredentialsDialog));
+    dialog.password.text = 'synthetic-password';
+    dialog.confirmation.text = 'synthetic-password';
+    final save = find.byKey(const Key('apply-credentials'));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(dialog.password.text, isEmpty);
+    expect(dialog.confirmation.text, isEmpty);
+    expect(find.text('重试保存'), findsOneWidget);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.byType(CredentialsDialog), findsNothing);
+    expect(access.credentialMutations, 1);
+    expect(access.saves, 2);
+  });
+
   testWidgets('document vault settings retry the accepted metadata revision only', (
     tester,
   ) async {
@@ -346,7 +404,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('当前密码库设置'));
     await tester.pumpAndSettle();
-    expect(find.text('修改主密码…'), findsNothing);
+    expect(find.text('修改主密码…'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('vault-settings-name')), 'Renamed vault');
     await tester.pump();
     await tester.tap(find.text('保存'));

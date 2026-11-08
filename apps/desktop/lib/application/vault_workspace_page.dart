@@ -14,6 +14,8 @@ import '../group_editor_dialog.dart';
 import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
 import '../vault_settings_dialog.dart';
+import '../credentials_dialog.dart';
+import 'accepted_mutation_save.dart';
 import 'entry_supplemental_flow.dart';
 import 'history_mutation.dart';
 import '../history_dialog.dart' show HistoryRestoreSaveResult;
@@ -478,13 +480,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       final coordinator = MutationSaveCoordinator(onUnconfirmed: writable?.blockDocumentWrites);
       bool staged() => coordinator.receipt.pendingRevision != null;
       try {
-        await groupDialogs.show<VaultSettingsExit>(context, (dialog) {
+        final exit = await groupDialogs.show<VaultSettingsExit>(context, (dialog) {
           bool dialogCurrent() => current() && dialog.mounted;
           return VaultSettingsDialog(
             snapshot: snapshot,
             inputs: inputs,
             readOnly: writable == null,
-            canChangeCredentials: false,
+            canChangeCredentials: writable != null,
             allowCloseWhileStaged: false,
             apply: (mutation) async {
               if (writable == null || !dialogCurrent()) {
@@ -547,6 +549,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             },
           );
         });
+        if (exit == VaultSettingsExit.credentials && writable != null && current()) {
+          await changeDocumentCredentials(writable, current);
+        }
       } finally {
         inputs.dispose();
       }
@@ -561,6 +566,97 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         settingsOpen = false;
         editingEntry = false;
       });
+    }
+  }
+
+  Future<void> changeDocumentCredentials(
+    RustVaultWorkspaceAccess access,
+    bool Function() current,
+  ) async {
+    final password = TextEditingController(), confirmation = TextEditingController();
+    final receipt = AcceptedMutationSaveCoordinator();
+    bool staged() => receipt.pendingRevision != null;
+    try {
+      final state = await access.documentCredentialState();
+      if (!current()) return;
+      if (state.phase != core.BridgeSavePhase.clean || state.revision != state.savedRevision) {
+        throw PlatformException(code: state.phase == core.BridgeSavePhase.uncertain ? 'core_15' : 'dirty');
+      }
+      final saved = await groupDialogs.show<bool>(context, (dialog) {
+        bool dialogCurrent() => current() && dialog.mounted;
+        return PopScope(
+          canPop: false,
+          child: CredentialsDialog(
+            password: password,
+            confirmation: confirmation,
+            allowCloseWhileStaged: false,
+            apply: (secret) async {
+              var proposed = secret;
+              secret = '';
+              try {
+                final saved = await receipt.run(
+                  isCurrent: dialogCurrent,
+                  execute: () => access.changeDocumentMasterPassword(
+                    state, proposed, isSelected: dialogCurrent,
+                  ),
+                  onAccepted: (_) {
+                    proposed = '';
+                    password.clear();
+                    confirmation.clear();
+                  },
+                  save: (revision) => access.saveDocument(BigInt.from(revision)),
+                );
+                return CredentialsSaveResult(saved: saved, staged: staged());
+              } on PlatformException catch (failure) {
+                final conflict = staged() && failure.code == 'core_10';
+                final blocked = conflict || ['credential_unconfirmed', 'core_14', 'core_15'].contains(failure.code);
+                if (blocked && dialogCurrent()) {
+                  access.blockDocumentWrites();
+                  password.clear();
+                  confirmation.clear();
+                }
+                return CredentialsSaveResult(
+                  saved: false,
+                  staged: staged(),
+                  canRetry: !blocked,
+                  error: conflict
+                      ? '文件已改变，请锁定并重新打开密码库核对。'
+                      : credentialsErrorMessage(failure, staged: staged()),
+                );
+              } catch (_) {
+                final accepted = staged();
+                if (!accepted && dialogCurrent()) {
+                  access.blockDocumentWrites();
+                  password.clear();
+                  confirmation.clear();
+                }
+                return CredentialsSaveResult(
+                  saved: false,
+                  staged: accepted,
+                  canRetry: accepted,
+                  error: accepted
+                      ? '新主密码已保留，尚未写入密码库，请重试保存'
+                      : '无法确认主密码修改结果，请重新打开密码库核对。',
+                );
+              } finally {
+                proposed = '';
+              }
+            },
+          ),
+        );
+      });
+      if (saved == true && current()) {
+        setState(() => selected = null);
+        navigationController.showPane(NavigationPane.entries);
+        await load();
+      }
+    } on PlatformException catch (failure) {
+      if (current()) setState(() => error = credentialsErrorMessage(failure));
+    } catch (_) {
+      if (current()) setState(() => error = '无法打开主密码设置，请重试。');
+    } finally {
+      password.dispose();
+      confirmation.dispose();
     }
   }
 

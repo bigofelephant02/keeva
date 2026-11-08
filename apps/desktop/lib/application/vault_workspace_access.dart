@@ -7,6 +7,7 @@ import 'draft_attachments.dart';
 import '../bridge/entry_workspace.dart';
 import '../bridge/safe_save.dart';
 import '../bridge/mutations.dart';
+import '../bridge/master_password.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/backup_read_access.dart';
 import '../bridge/manual_backup.dart';
@@ -276,6 +277,27 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       session, id, revision, index,
       deleting: deleting, access: access,
       isCurrent: () => active && isSelected(),
+    ));
+  }
+
+  Future<core.BridgeSaveState> documentCredentialState() async {
+    final access = documentWriteAccess?.call();
+    if (access == null) throw _documentWriteUnavailable();
+    return withWriteAccess(session, access, () => readSaveState(
+      session, access: access, isCurrent: isCurrent,
+    ));
+  }
+
+  Future<int> changeDocumentMasterPassword(
+    core.BridgeSaveState expected,
+    String password, {
+    required bool Function() isSelected,
+  }) async {
+    final access = documentWriteAccess?.call();
+    if (access == null) throw _documentWriteUnavailable();
+    return withWriteAccess(session, access, () => changeMasterPasswordCandidate(
+      session, expected, password,
+      access: access, isCurrent: () => active && isSelected(),
     ));
   }
 
