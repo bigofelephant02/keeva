@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 
+import '../platform/recovery_discard_access.dart';
 import '../src/rust/api.dart' as frb;
 
-const _platform = MethodChannel('dev.keeplune/core');
 const _maximum = 0x7fffffffffffffff;
 int _attempt = 0;
 bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
@@ -55,23 +55,24 @@ class RecoveryDiscardRequest {
     this.selection,
     this._attempt,
     this._isCurrent,
+    this._access,
   );
   final int host, source, registration, ticket;
   final String selection, _attempt;
   final bool Function() _isCurrent;
+  final RecoveryDiscardAccess _access;
   bool _closed = false, _executed = false;
 
   Future<bool> _withdrawRevokedPresentation() async {
     try {
-      return await _platform.invokeMethod<bool>('revokeDiscardPresentation', {
-            'host': host,
-            'source': source,
-            'selection': selection,
-            'attempt': _attempt,
-            'registration': registration,
-            'ticket': ticket,
-          }) ==
-          true;
+      return await _access.revokePresentation({
+        'host': host,
+        'source': source,
+        'selection': selection,
+        'attempt': _attempt,
+        'registration': registration,
+        'ticket': ticket,
+      });
     } catch (_) {
       return false;
     }
@@ -119,21 +120,20 @@ class RecoveryDiscardRequest {
         ticket: BigInt.from(ticket),
       );
     } catch (_) {}
-    await _end(_attempt);
+    await _end(_access, _attempt);
   }
 }
 
-Future<void> _end(String attempt) async {
+Future<void> _end(RecoveryDiscardAccess access, String attempt) async {
   try {
-    await _platform.invokeMethod<bool>('endRecoveryDiscardScope', {
-      'attempt': attempt,
-    });
+    await access.close(attempt);
   } catch (_) {
     // Native reset may already have withdrawn this exact attempt.
   }
 }
 
 Future<RecoveryDiscardRequest> prepareRecoveryDiscard({
+  required RecoveryDiscardAccess? access,
   required String? selection,
   required bool Function() isCurrent,
 }) async {
@@ -144,14 +144,12 @@ Future<RecoveryDiscardRequest> prepareRecoveryDiscard({
       _attempt == _maximum) {
     throw _stale();
   }
+  if (access == null) throw _uncertain();
   final attempt = 'recovery-discard-${++_attempt}';
   int? host, ticket;
   var transferred = false;
   try {
-    final raw = await _platform.invokeMapMethod<String, dynamic>(
-      'prepareRecoveryDiscardScope',
-      {'selection': selection, 'attempt': attempt},
-    );
+    final raw = await access.open(selection, attempt);
     if (!isCurrent()) throw _stale();
     if (raw == null ||
         !_positive(raw['host']) ||
@@ -194,6 +192,7 @@ Future<RecoveryDiscardRequest> prepareRecoveryDiscard({
       selection,
       attempt,
       isCurrent,
+      access,
     );
   } on PlatformException {
     rethrow;
@@ -209,7 +208,7 @@ Future<RecoveryDiscardRequest> prepareRecoveryDiscard({
           );
         } catch (_) {}
       }
-      await _end(attempt);
+      await _end(access, attempt);
     }
   }
 }

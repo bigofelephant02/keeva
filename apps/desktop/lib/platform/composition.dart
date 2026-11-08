@@ -22,6 +22,7 @@ import 'linux_documents.dart';
 import 'macos_services.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
+import 'recovery_discard_access.dart';
 
 const _sessionLockChannel = EventChannel('dev.keeplune/session-lock');
 
@@ -126,6 +127,9 @@ PlatformServices createPlatformServices(
       recoveryCleanupAccess: const ChannelRecoveryDirectoryAccess(
         MethodChannel('dev.keeplune/core'),
       ).borrowCleanup,
+      recoveryDiscardAccess: const RecoveryDiscardAccess(
+        MethodChannel('dev.keeplune/core'),
+      ),
       readQuickUnlockContext: (selection) =>
           const MethodChannel('dev.keeplune/core').invokeMapMethod<String, dynamic>(
             'quickUnlockContext', {'selection': selection},

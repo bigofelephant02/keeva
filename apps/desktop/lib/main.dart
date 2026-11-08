@@ -2237,6 +2237,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         // discard witness before the explicit reload choice, never for case 1.
         try {
           discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
+            access: ref.read(platformServicesProvider).recoveryDiscardAccess,
             selection: selection,
             isCurrent: openedCurrent,
           );
@@ -2307,6 +2308,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       int? copyTicket;
       if (preserveCopy) {
         discardConfirmation ??= await recovery_discard.prepareRecoveryDiscard(
+          access: ref.read(platformServicesProvider).recoveryDiscardAccess,
           selection: selection,
           isCurrent: openedCurrent,
         );
@@ -4018,11 +4020,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> resolveSaveConflict(int started) async {
-    if (!ownsSession) {
-      if (mounted && started == operation) {
-        workspaceAccess?.blockDocumentWrites();
-        setState(() => error = '文件已改变，未覆盖原文件。请锁定并重新解锁密码库核对。');
-      }
+    if (!mounted || started != operation) return;
+    final services = ref.read(platformServicesProvider);
+    final canCopy = services.sessionCopyAccess != null && canWriteVault;
+    final discardAccess = services.recoveryDiscardAccess;
+    if (!canCopy && discardAccess == null) {
+      workspaceAccess?.blockDocumentWrites();
+      setState(() => error = '文件已改变，未覆盖原文件。请锁定并重新解锁密码库核对。');
       return;
     }
     recovery_discard.RecoveryDiscardRequest? discardConfirmation;
@@ -4030,6 +4034,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final selection = sourceSelection;
       try {
         discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
+          access: discardAccess,
           selection: selection,
           isCurrent: () =>
               mounted && started == operation && sourceSelection == selection,
@@ -4047,13 +4052,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         barrierDismissible: false,
         builder: (context) {
           editorContext = context;
-          return SaveConflictDialog(canReload: discardConfirmation != null);
+          return SaveConflictDialog(
+            canCopy: canCopy,
+            canReload: discardConfirmation != null,
+          );
         },
       );
       editorContext = null;
       if (!mounted || started != operation || sourceSelection != selection)
         return;
-      if (choice == 'copy') {
+      if (choice == 'copy' && canCopy) {
         setState(() {
           busy = false;
         });
@@ -5140,6 +5148,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                           try {
                             reloadRetirement = await recovery_discard
                                 .prepareRecoveryDiscard(
+                                  access: ref.read(platformServicesProvider).recoveryDiscardAccess,
                                   selection: originalSelection,
                                   isCurrent: () =>
                                       mounted &&

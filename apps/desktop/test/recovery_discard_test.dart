@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/recovery_discard.dart';
+import 'package:keeplune/platform/recovery_discard_access.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -135,6 +136,7 @@ void main() {
     RustLib.initMock(api: SyntheticRustApi());
   });
   Future<RecoveryDiscardRequest> prepare() => prepareRecoveryDiscard(
+    access: const RecoveryDiscardAccess(channel),
     selection: 'synthetic-source',
     isCurrent: () => current,
   );
