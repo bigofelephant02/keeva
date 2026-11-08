@@ -1,4 +1,4 @@
-import '../bridge/group_queries.dart';
+import 'workspace_group_list.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -188,8 +188,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   EntryListSort entrySort = const EntryListSort();
   String listDensity = 'standard';
   List<Map<String, dynamic>> get entries => entryList.entries;
-  List<core.BridgeGroupSummary> groups = [];
-  Map<String, core.BridgeGroupSummary> groupIndex = const {};
+  final groupList = WorkspaceGroupList();
+  List<core.BridgeGroupSummary> get groups => groupList.groups;
+  Map<String, core.BridgeGroupSummary> get groupIndex => groupList.index;
   final collapsedGroups = <String>{};
   List<String> recent = const [];
   List<String> get displayedRecent => entryList.displayedRecent;
@@ -253,10 +254,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     super.dispose();
   }
 
-  int groupRequest = 0, groupTotal = 0;
-  BigInt? groupRevision;
-
-  bool hasMoreGroups() => groups.length < groupTotal;
+  bool hasMoreGroups() => groups.length < groupList.total;
 
   Future<bool> loadMoreGroups() async {
     if (!hasMoreGroups()) return false;
@@ -267,31 +265,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   Future<void> loadGroups({bool more = false}) async {
     final access = widget.access;
-    final request = ++groupRequest;
-    bool current() => mounted && access.active &&
-        identical(access, widget.access) && request == groupRequest;
-    final count = more || groups.length < workspaceGroupPageSize
-        ? workspaceGroupPageSize
-        : groups.length;
-    try {
-      final result = await readWorkspaceGroups(
-        read: access.groups,
-        isCurrent: current,
-        count: count,
-        previousIDs: more ? groupIndex.keys.toSet() : const {},
-        previousRevision: more ? groupRevision : null,
-        previousTotal: more ? groupTotal : null,
-      );
-      if (result == null || !current()) return;
-      setState(() {
-        groups = result.append ? [...groups, ...result.groups] : result.groups;
-        groupRevision = result.revision;
-        groupTotal = result.total;
-        groupIndex = {for (final group in groups) group.id: group};
-      });
-    } catch (_) {
-      if (current()) setState(() => error = '无法读取分组，请重试。');
-    }
+    await groupList.load(
+      read: access.groups,
+      more: more,
+      sessionIsCurrent: () => mounted && access.active && identical(access, widget.access),
+      update: setState,
+      onFailure: (_) => error = '无法读取分组，请重试。',
+    );
   }
 
   Future<void> load([int next = 0]) async {

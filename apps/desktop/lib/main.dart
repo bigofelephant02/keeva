@@ -17,6 +17,7 @@ import 'vault_detail_field.dart';
 import 'entry_detail_layout.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
+import 'application/workspace_group_list.dart';
 import 'application/workspace_entry_detail.dart';
 import 'application/vault_open_flow.dart';
 import 'application/vault_navigation_location.dart';
@@ -38,7 +39,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'bridge/group_queries.dart';
 import 'bridge/backup_browser.dart';
 import 'bridge/backup_restore.dart' as backup_restore;
 import 'bridge/editing_authorization.dart' as editing_authorization;
@@ -229,7 +229,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       sourceSelection,
       sourceNotice;
   int recovery = 0;
-  int groupTotal = 0, groupRequest = 0;
+  int get groupTotal => groupList.total;
   String? get selectedGroup => sidebarLocation.group;
   final websiteAction = EntryWebsiteAction();
   BridgeEntryDetail? selectedDetail;
@@ -265,8 +265,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         : '当前分组';
   }
 
-  List<Map<String, dynamic>> groups = [];
-  BigInt? groupRevision;
+  final groupList = WorkspaceGroupList();
+  List<BridgeGroupSummary>? mappedGroupSource;
+  List<Map<String, dynamic>> mappedGroups = const [];
+
+  List<Map<String, dynamic>> get groups {
+    final source = groupList.groups;
+    if (!identical(mappedGroupSource, source)) {
+      mappedGroupSource = source;
+      mappedGroups = [
+        for (final group in source)
+          {
+            'id': group.id,
+            'parent': group.parent,
+            'name': group.name,
+            'path': group.path,
+            'tags': group.tags,
+            'depth': group.depth,
+            'has_children': group.hasChildren,
+            'entries': group.entries.toInt(),
+            'recycle_bin': group.recycleBin,
+            'recycled': group.recycled,
+          },
+      ];
+    }
+    return mappedGroups;
+  }
   List<Map<String, dynamic>>? indexedGroupSource;
   Map<String, Map<String, dynamic>> cachedGroupIndex = const {};
   Map<String, Map<String, dynamic>> get groupIndex {
@@ -1689,8 +1713,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     sessionController.clearSession(revokePending: revokePending);
     vaultName = null;
     lockedVaultName = null;
-    groups = [];
-    groupRevision = null;
+    groupList.reset();
+    mappedGroupSource = null;
+    mappedGroups = const [];
     indexedGroupSource = null;
     cachedGroupIndex = const {};
     collapsedGroups.clear();
@@ -1702,8 +1727,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     batchIDs.clear();
     batchAnchorID = null;
     navigationController.resetSession();
-    groupTotal = 0;
-    groupRequest++;
     dirty = false;
     authorized = false;
     recovery = 0;
@@ -5455,46 +5478,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> loadGroups({bool more = false}) async {
     if (!mounted) return;
     final access = workspaceAccess;
-    final started = operation, request = ++groupRequest;
+    final started = operation;
     if (access == null) return;
-    final previousCount = groups.length;
-    bool current() =>
-        mounted && started == operation && request == groupRequest && access.active;
-    try {
-      final data = await readWorkspaceGroups(
-        read: access.groups,
-        isCurrent: current,
-        count: more || previousCount < workspaceGroupPageSize
-            ? workspaceGroupPageSize
-            : previousCount,
-        previousIDs: more ? groupIndex.keys.toSet() : const {},
-        previousRevision: more ? groupRevision : null,
-        previousTotal: more ? groupTotal : null,
-      );
-      if (data == null || !current()) return;
-      final items = [
-        for (final group in data.groups)
-          <String, dynamic>{
-            'id': group.id,
-            'parent': group.parent,
-            'name': group.name,
-            'path': group.path,
-            'tags': group.tags,
-            'depth': group.depth,
-            'has_children': group.hasChildren,
-            'entries': group.entries.toInt(),
-            'recycle_bin': group.recycleBin,
-            'recycled': group.recycled,
-          },
-      ];
-      setState(() {
-        groups = data.append ? [...groups, ...items] : items;
-        groupTotal = data.total;
-        groupRevision = data.revision;
-      });
-    } on PlatformException catch (e) {
-      if (current()) setState(() => failure(e));
-    }
+    await groupList.load(
+      read: access.groups,
+      more: more,
+      sessionIsCurrent: () => mounted && started == operation && access.active,
+      update: setState,
+      onFailure: (error) => failure(error is PlatformException
+          ? error
+          : PlatformException(code: 'groups', message: '无法读取分组，请重试。')),
+    );
   }
 
   void expandGroupAncestors(String? id) {
