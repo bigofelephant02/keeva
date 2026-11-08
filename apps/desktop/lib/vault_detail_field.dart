@@ -1,25 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+const entryFieldRevealDuration = Duration(seconds: 30);
+
+bool showsEntryFieldByDefault(String name, {required bool protected}) =>
+    !protected && (name == 'UserName' || name == 'URL');
+
+String entryFieldLabel(String name) => const {
+  'Title': '标题',
+  'UserName': '用户名',
+  'Password': '密码',
+  'URL': '网址',
+  'Notes': '备注',
+}[name] ?? name;
+
 /// Shared reading row. The workspace supplies only authorized field values
 /// and the commands available for the current session.
 class VaultDetailField extends StatelessWidget {
   const VaultDetailField({
     super.key,
     required this.name,
-    required this.label,
     required this.protected,
     this.publicValue,
     this.revealedValue,
     this.onToggle,
     this.onOpenWebsite,
     this.onCopy,
-    this.showToggle = false,
     this.showWebsite = false,
   });
 
-  final String name, label;
-  final bool protected, showToggle, showWebsite;
+  final String name;
+  final bool protected, showWebsite;
+  String get label => entryFieldLabel(name);
   final String? publicValue, revealedValue;
   final VoidCallback? onToggle, onOpenWebsite, onCopy;
 
@@ -27,7 +39,7 @@ class VaultDetailField extends StatelessWidget {
   Widget build(BuildContext context) => KDetailField(
     label: name == 'Notes' ? null : label,
     monospace: name == 'Password',
-    value: !protected && publicValue != null
+    value: showsEntryFieldByDefault(name, protected: protected) && publicValue != null
         ? SelectableText(publicValue!)
         : Text(
             revealedValue ??
@@ -41,7 +53,7 @@ class VaultDetailField extends StatelessWidget {
           onPressed: onOpenWebsite,
           icon: const Icon(Icons.open_in_new, semanticLabel: '打开网址'),
         ),
-      if (showToggle)
+      if (!showsEntryFieldByDefault(name, protected: protected))
         KIconButton(
           tooltip: revealedValue == null ? '查看' : '隐藏',
           onPressed: onToggle,

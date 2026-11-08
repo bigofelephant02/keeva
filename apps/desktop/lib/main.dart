@@ -4427,7 +4427,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       setState(() => revealed[field] = value);
       revealTimers.remove(field)?.cancel();
-      revealTimers[field] = Timer(const Duration(seconds: 30), () {
+      revealTimers[field] = Timer(entryFieldRevealDuration, () {
         if (valid())
           setState(() {
             revealed.remove(field);
@@ -8501,15 +8501,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (sameSession() && conflict) await resolveSaveConflict(started);
   }
 
-  String fieldLabel(String key) =>
-      const {
-        'Title': '标题',
-        'UserName': '用户名',
-        'Password': '密码',
-        'URL': '网址',
-        'Notes': '备注',
-      }[key] ??
-      key;
   Map<String, dynamic>? get selectedEntrySummary =>
       entries.where((entry) => entry['id'] == selected).firstOrNull;
 
@@ -8775,26 +8766,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Widget detailField(Map<String, dynamic> field) {
     final name = field['name'] as String;
-    final label = fieldLabel(name);
     final hidden = field['protected'] == true;
     final value = revealed[name];
     final publicValue = switch (name) {
-      'UserName' when defaultTargetPlatform == TargetPlatform.macOS =>
-        selectedUsername,
+      'UserName' => selectedUsername,
       'URL' => selectedURL,
       _ => null,
     };
     return VaultDetailField(
       name: name,
-      label: label,
       protected: hidden,
       publicValue: publicValue,
       revealedValue: value,
       showWebsite: name == 'URL',
       onOpenWebsite: busy || editing || leaving || openingURL ? null : openWebsite,
-      showToggle: hidden ||
-          (name != 'URL' &&
-              (defaultTargetPlatform != TargetPlatform.macOS || name != 'UserName')),
       onToggle: () => fieldAction(name),
       onCopy: () => fieldAction(name, copy: true),
     );
@@ -8806,8 +8791,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           field['empty'] != true &&
           field['name'] != 'otp' &&
           !isEntryPresentationField(field['name'] as String) &&
-          (defaultTargetPlatform != TargetPlatform.macOS ||
-              field['name'] != 'Title'),
+          field['name'] != 'Title',
     );
     return EntryDetailSections<Map<String, dynamic>>(
       fields: visible,

@@ -735,8 +735,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       for (final field in result.fields.where(
         (f) =>
             !f.empty &&
-            (!f.protected || f.name == 'URL') &&
-            !isEntryPresentationField(f.name),
+            showsEntryFieldByDefault(f.name, protected: f.protected),
       )) {
         unawaited(read(field));
       }
@@ -760,9 +759,9 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       );
       if (!mounted || !widget.access.active) return;
       setState(() => values[field.name] = value);
-      if (field.protected && field.name != 'URL') {
+      if (!showsEntryFieldByDefault(field.name, protected: field.protected)) {
         timers[field.name]?.cancel();
-        timers[field.name] = Timer(const Duration(seconds: 15), () {
+        timers[field.name] = Timer(entryFieldRevealDuration, () {
           if (mounted) setState(() => values.remove(field.name));
         });
       }
@@ -832,13 +831,12 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   Widget fieldRow(core.BridgeEntryField field) {
     final name = field.name;
     final value = values[name];
+    final public = showsEntryFieldByDefault(name, protected: field.protected);
     return VaultDetailField(
       name: name,
-      label: label(name),
       protected: field.protected,
-      publicValue: value,
-      revealedValue: field.protected ? value : null,
-      showToggle: field.protected && name != 'URL',
+      publicValue: public ? value : null,
+      revealedValue: public ? null : value,
       onToggle: reading.contains(name)
           ? null
           : () {
@@ -855,14 +853,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     );
   }
 
-  String label(String field) =>
-      const {
-        'UserName': '用户名',
-        'Password': '密码',
-        'URL': '网址',
-        'Notes': '备注',
-      }[field] ??
-      field;
   Future<void> supplemental(bool history) async {
     final metadata = detail;
     if (metadata == null) return;
