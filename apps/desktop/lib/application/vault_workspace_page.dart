@@ -25,6 +25,7 @@ import 'entry_order.dart';
 import 'vault_workspace_access.dart';
 import 'vault_workspace_layout.dart';
 import 'window_navigation.dart';
+import 'workspace_entry_query.dart';
 
 /// One content tree: narrow navigation, two panes and three panes are selected
 /// by available space. No platform-specific page or duplicate business model.
@@ -68,7 +69,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   int request = 0;
-  bool loading = true;
+  bool loading = true, recentOnly = false;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
   String? error, selected, group, groupName;
@@ -130,23 +131,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       error = null;
     });
     try {
-      final result = <Map<String, dynamic>>[];
-      int? revision;
-      while (true) {
-        final page = await widget.access.entries(
-          result.length,
-          query: query,
-          group: selectedGroup,
-        );
-        if (!current(token)) return;
-        revision ??= page.revision;
-        if (page.revision != revision || page.epoch < 0)
-          throw StateError('Changed');
-        result.addAll(page.entries);
-        if (result.length >= page.total) break;
-        if (page.entries.isEmpty || result.length >= 50000)
-          throw StateError('Limit');
-      }
+      final result = await collectWorkspaceEntries(
+        read: (offset) => widget.access.entries(
+          offset, query: query, group: selectedGroup,
+        ),
+        isCurrent: () => current(token),
+        wanted: recentOnly ? recent.toSet() : null,
+      );
+      if (result == null) return;
       orderEntries(result, order, descending, recent);
       if (current(token))
         setState(() {
@@ -166,7 +158,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     selected = id;
     recent.remove(id);
     recent.insert(0, id);
-    if (recent.length > 100) recent.removeLast();
+    if (recent.length > 50) recent.removeLast();
     navigationController.showContent(
       NavigationPane.detail, MediaQuery.sizeOf(context).width,
     );
@@ -175,11 +167,23 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     setState(() {
       group = id;
       groupName = name;
+      recentOnly = false;
       selected = null;
       navigationController.showContent(
         NavigationPane.entries, MediaQuery.sizeOf(context).width,
       );
       search.clear();
+    });
+    load();
+  }
+
+  void toggleRecent() {
+    setState(() {
+      recentOnly = !recentOnly;
+      group = null;
+      groupName = null;
+      selected = null;
+      navigationController.showPane(NavigationPane.entries);
     });
     load();
   }
@@ -256,8 +260,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           VaultSidebarItem(
             leading: const Icon(Icons.key_outlined),
             title: const Text('全部条目'),
-            selected: group == null,
+            selected: group == null && !recentOnly,
             onTap: () => chooseGroup(null, null),
+          ),
+          VaultRecentEntriesItem(
+            selected: recentOnly,
+            count: recent.length,
+            onTap: toggleRecent,
           ),
           const SizedBox(height: 8),
           const Divider(height: 1),
@@ -336,7 +345,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         EntryListHeader(
           title: search.text.isNotEmpty
               ? '搜索结果'
-              : group == null ? '全部条目' : '分组条目',
+              : recentOnly ? '最近使用' : group == null ? '全部条目' : '分组条目',
           search: search,
           onSearch: (_) {
             debounce?.cancel();

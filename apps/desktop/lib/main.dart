@@ -12,6 +12,7 @@ import 'vault_detail_field.dart';
 import 'entry_detail_layout.dart';
 import 'entry_presentation.dart';
 import 'application/entry_order.dart';
+import 'application/workspace_entry_query.dart';
 import 'application/vault_open_flow.dart';
 import 'application/vault_workspace_layout.dart';
 import 'platform/composition.dart';
@@ -3993,51 +3994,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       {
         final recentOrder = List<String>.of(recentEntryIDs);
         final wanted = recentOnly ? recentOrder.toSet() : favoritesOnly ? favoriteIDs.toSet() : null;
-        int? scanRevision, scanTotal;
-        final seen = <String>{};
-        final matches = <Map<String, dynamic>>[];
-        var scanned = 0;
-        var sourceTotal = 0;
-        if (wanted == null || wanted.isNotEmpty) {
-          do {
-            final projection = await readEntryPage(
-              session,
-              scanned,
-              query: query,
-              tag: favoritesOnly || recentOnly ? null : tagFilter,
-              group: favoritesOnly || recentOnly ? null : selectedGroup,
-            );
-            if (!mounted ||
-                generation != operation ||
-                request != searchRequest ||
-                token?['epoch'] != current['epoch'])
-              return;
-            if (projection.epoch != current['epoch']) return;
-            if (projection.revision == null ||
-                (scanRevision != null && scanRevision != projection.revision) ||
-                (scanTotal != null && scanTotal != projection.total)) {
-              throw PlatformException(
-                code: 'core_10',
-                message: '条目列表已改变，请重试加载',
-              );
-            }
-            scanRevision = projection.revision;
-            scanTotal = projection.total;
-            sourceTotal = projection.total;
-            if (sourceTotal > 50000) throw PlatformException(code: 'list_limit', message: '条目较多，请先缩小搜索或分组范围');
-            for (final entry in projection.entries) {
-              if (!seen.add(entry['id'] as String)) {
-                throw PlatformException(
-                  code: 'core_10',
-                  message: '条目列表已改变，请重试加载',
-                );
-              }
-              if (wanted == null || wanted.contains(entry['id'])) matches.add(entry);
-            }
-            if (projection.entries.isEmpty) break;
-            scanned += projection.entries.length;
-          } while (scanned < sourceTotal && (wanted == null || matches.length < wanted.length));
-        }
+        final matches = await collectWorkspaceEntries(
+          read: (offset) => readEntryPage(
+            session, offset, query: query,
+            tag: favoritesOnly || recentOnly ? null : tagFilter,
+            group: favoritesOnly || recentOnly ? null : selectedGroup,
+          ),
+          isCurrent: () => mounted && generation == operation &&
+              request == searchRequest && token?['epoch'] == current['epoch'],
+          expectedEpoch: current['epoch'] as int,
+          wanted: wanted,
+        );
+        if (matches == null) return;
         orderEntries(matches, entryOrder, orderDescending, recentOrder);
         if (!mounted || generation != operation || request != searchRequest)
           return;
@@ -9481,18 +9449,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         await page(0);
                                                       },
                                               ),
-                                              VaultSidebarItem(
-                                                key: const Key('recent-filter'),
+                                              VaultRecentEntriesItem(
                                                 selected: recentOnly,
-                                                leading: const Icon(
-                                                  Icons.history,
-                                                ),
-                                                title: const Text('最近使用'),
-                                                trailing: recentEntryIDs.isEmpty
-                                                    ? null
-                                                    : Text(
-                                                        '${recentEntryIDs.length}',
-                                                      ),
+                                                count: recentEntryIDs.length,
                                                 onTap: busy || editing
                                                     ? null
                                                     : () async {

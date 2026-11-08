@@ -42,6 +42,29 @@ class VaultSidebarItem extends StatelessWidget {
   }
 }
 
+class VaultRecentEntriesItem extends StatelessWidget {
+  const VaultRecentEntriesItem({
+    super.key,
+    required this.selected,
+    required this.count,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final int count;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => VaultSidebarItem(
+    key: const Key('recent-filter'),
+    selected: selected,
+    leading: const Icon(Icons.history),
+    title: const Text('最近使用'),
+    trailing: count == 0 ? null : Text('$count'),
+    onTap: onTap,
+  );
+}
+
 double sidebarGroupIndent(int depth, double width) =>
     (depth * 14.0).clamp(0.0, width * .25).toDouble();
 
