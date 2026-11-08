@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_theme.dart';
 import 'entry_presentation.dart';
-import 'src/rust/api.dart' show BridgeEntryDetail, BridgeEntryField;
+import 'src/rust/api.dart' show BridgeEntryField;
+import 'application/workspace_entry_detail.dart';
 import 'application/vault_workspace_access.dart';
 import 'entry_totp_view.dart';
 import 'group_labels.dart';
@@ -300,19 +302,21 @@ class EntryDetailReadingPane extends StatelessWidget {
     required bool favorite,
     required bool editable,
     required String editTooltip,
-    required bool hasRevealedFields,
-    required BridgeEntryDetail? detail,
+    required WorkspaceEntryDetailState inspector,
     required VaultWorkspaceAccess? access,
     required String entryId,
     required Object selectionStamp,
     required bool Function() isCurrent,
-    required Widget Function(BridgeEntryField) buildField,
+    required void Function(VoidCallback) update,
+    required ValueChanged<PlatformException> onFailure,
     required String? entryType,
     required int? modifiedAt,
     bool showFavorite = true,
-    bool totpActionsEnabled = true,
+    bool Function()? canRunActions,
     Widget? notice,
   }) {
+    final snapshot = inspector.snapshot;
+    final detail = snapshot?.detail;
     final fields = detail?.fields ?? const [];
     final revision = detail?.revision.toInt();
     final recycled = detail?.location?.recycled == true;
@@ -331,7 +335,7 @@ class EntryDetailReadingPane extends StatelessWidget {
       ),
       tags: detail?.tags ?? const [],
       inheritedTags: detail?.inheritedTags ?? const [],
-      hasRevealedFields: hasRevealedFields,
+      hasRevealedFields: inspector.fields.hasRevealedFields,
       notice: notice,
       totp: access == null || revision == null
           ? null
@@ -343,10 +347,22 @@ class EntryDetailReadingPane extends StatelessWidget {
               fields: fields,
               recycled: recycled,
               isCurrent: isCurrent,
-              actionsEnabled: totpActionsEnabled,
+              actionsEnabled: canRunActions?.call() ?? true,
             ),
       fields: fields,
-      buildField: buildField,
+      buildField: (field) => Builder(
+        builder: (context) => inspector.fields.row(
+          context: context,
+          field: field,
+          snapshot: snapshot,
+          access: access,
+          id: entryId,
+          isCurrent: isCurrent,
+          canOpenWebsite: canRunActions ?? () => true,
+          update: update,
+          onFailure: onFailure,
+        ),
+      ),
       isLogin: entryType == 'login',
       modifiedAt: modifiedAt,
     );

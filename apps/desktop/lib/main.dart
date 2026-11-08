@@ -6491,7 +6491,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Widget selectedReadingPane() {
     final current = token, id = selected!, detail = selectedDetail;
     final request = selectionRequest, started = operation;
-    final access = workspaceAccess, snapshot = inspector.snapshot;
+    final access = workspaceAccess;
     bool isCurrent() => mounted && started == operation &&
         identical(token, current) && request == selectionRequest &&
         selected == id && identical(selectedDetail, detail);
@@ -6505,24 +6505,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       editTooltip: current?['editable'] == true
           ? '编辑条目'
           : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-      hasRevealedFields: inspector.fields.hasRevealedFields,
-      detail: detail,
+      inspector: inspector,
       access: access,
       entryId: id,
       selectionStamp: request,
       isCurrent: isCurrent,
-      totpActionsEnabled: !busy && !editing && !leaving,
-      buildField: (field) => inspector.fields.row(
-        context: context,
-        field: field,
-        snapshot: snapshot,
-        access: access,
-        id: id,
-        isCurrent: isCurrent,
-        canOpenWebsite: () => !busy && !editing && !leaving,
-        update: setState,
-        onFailure: failure,
-      ),
+      canRunActions: () => !busy && !editing && !leaving,
+      update: setState,
+      onFailure: failure,
       entryType: selectedEntrySummary?['entryType'] as String?,
       modifiedAt: selectedEntrySummary?['modifiedAt'] as int?,
     );

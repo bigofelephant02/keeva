@@ -1599,7 +1599,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         ),
       );
     }
-    final id = widget.id, snapshot = inspector.snapshot;
+    final id = widget.id;
     bool isCurrent() => detailCurrent && identical(metadata, detail) &&
         identical(access, widget.access) && widget.id == id;
     return EntryDetailReadingPane.forSession(
@@ -1611,8 +1611,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       editTooltip: canEdit ? '编辑条目' : '当前密码库为只读，无法编辑条目',
       favorite: widget.favorite,
       showFavorite: widget.onToggleFavorite != null,
-      hasRevealedFields: inspector.fields.hasRevealedFields,
-      detail: metadata,
+      inspector: inspector,
       access: access,
       entryId: widget.id,
       selectionStamp: widget.id,
@@ -1625,17 +1624,10 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         ),
         null => null,
       },
-      buildField: (field) => inspector.fields.row(
-        context: context,
-        field: field,
-        snapshot: snapshot,
-        access: access,
-        id: id,
-        isCurrent: isCurrent,
-        canOpenWebsite: () => !editing,
-        update: setState,
-        onFailure: (failure) => actionError = failure.message ?? '暂时无法操作，请重试。',
-      ),
+      canRunActions: () => !editing,
+      update: setState,
+      onFailure: (failure) =>
+          actionError = failure.message ?? '暂时无法操作，请重试。',
       entryType: widget.entryType,
       modifiedAt: widget.modifiedAt,
     );
