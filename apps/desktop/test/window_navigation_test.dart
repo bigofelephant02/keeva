@@ -6,8 +6,52 @@ import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/application/entry_order.dart';
 import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
+import 'package:keeplune/application/workspace_group_list.dart';
+import 'package:keeplune/src/rust/api.dart';
 
 void main() {
+  test('the first entry query uses a remembered group from a later page', () async {
+    final container = ProviderContainer.test();
+    final controller = container.read(windowNavigationProvider.notifier);
+    final groups = WorkspaceGroupList();
+    final calls = <String>[];
+    final remembered = BridgeGroupSummary(
+      id: 'remembered',
+      name: 'Remembered',
+      path: 'Remembered',
+      tags: const [],
+      depth: 1,
+      hasChildren: false,
+      entries: BigInt.one,
+      recycleBin: false,
+      recycled: false,
+    );
+
+    await controller.initializeWorkspace(
+      access: _RememberedWorkspace(),
+      groups: groups,
+      isCurrent: () => true,
+      prepare: () async {
+        calls.add('prepare');
+      },
+      loadGroups: ({bool more = false}) async {
+        calls.add(more ? 'more groups' : 'groups');
+        groups.total = 1;
+        if (more) {
+          groups.groups = [remembered];
+          groups.index = {remembered.id: remembered};
+        }
+      },
+      loadEntries: () async {
+        calls.add('entries: ${controller.current.location.group}');
+      },
+      restoreEnabled: () => true,
+    );
+
+    expect(calls, ['prepare', 'groups', 'more groups', 'entries: remembered']);
+  });
+
   test('sidebar destination and return to entries are published together', () {
     final container = ProviderContainer.test();
     final controller = container.read(windowNavigationProvider.notifier);
@@ -203,4 +247,16 @@ void main() {
       expect(state.sidebarVisible, isFalse);
     },
   );
+}
+
+class _RememberedWorkspace implements VaultWorkspaceAccess {
+  @override
+  bool get active => true;
+
+  @override
+  Future<VaultNavigationLocation?> navigationLocation() async =>
+      VaultNavigationLocation.forGroup('remembered');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

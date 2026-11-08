@@ -215,25 +215,17 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   Future<void> initializeWorkspace() async {
     final access = widget.access;
-    final groupsLoaded = loadGroups();
-    final metadataLoaded = refreshEntryMetadata();
-    await navigationController.restoreLocation(
-      read: () async {
-        final location = await access.navigationLocation();
-        await groupsLoaded;
-        return location;
-      },
-      isCurrent: () =>
-          mounted && access.active && identical(access, widget.access) &&
-          !navigationChosen && search.text.isEmpty,
-      enabled: () => ref.read(appPreferencesProvider).restoreNavigation,
-      hasGroup: groupIndex.containsKey,
-      loadMoreGroups: loadMoreGroups,
+    await navigationController.initializeWorkspace(
+      access: access,
+      groups: groupList,
+      isCurrent: () => mounted && identical(access, widget.access),
+      prepare: refreshEntryMetadata,
+      loadGroups: loadGroups,
+      loadEntries: load,
+      restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
+      hasExplicitNavigation: () => navigationChosen || search.text.isNotEmpty,
+      onReady: () => navigationReady = true,
     );
-    if (!mounted || !access.active || !identical(access, widget.access)) return;
-    navigationReady = true;
-    await metadataLoaded;
-    if (mounted && access.active && !navigationChosen) await load();
   }
 
   @override

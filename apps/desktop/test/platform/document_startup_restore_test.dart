@@ -401,6 +401,20 @@ class _EditingCore extends _ResumeCore {
   }
 
   @override
+  Future<BridgeGroupPage> crateApiQueryGroupPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+  }) async => BridgeGroupPage(
+    epoch: epoch,
+    revision: BigInt.one,
+    offset: offset,
+    total: BigInt.zero,
+    groups: const [],
+  );
+
+  @override
   Future<BridgeEntryPage> crateApiQueryEntryPage({
     required BigInt hostHandle,
     required BigInt sessionHandle,

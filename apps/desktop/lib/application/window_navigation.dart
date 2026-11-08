@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'entry_order.dart';
 import 'vault_navigation_location.dart';
+import 'vault_workspace_access.dart';
+import 'workspace_group_list.dart';
 
 enum NavigationPane { groups, entries, detail }
 
@@ -58,6 +60,36 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   WindowNavigation get current => state;
 
   Future<void> _locationWrite = Future.value();
+
+  Future<void> initializeWorkspace({
+    required VaultWorkspaceAccess access,
+    required WorkspaceGroupList groups,
+    required bool Function() isCurrent,
+    required Future<void> Function() prepare,
+    required Future<void> Function({bool more}) loadGroups,
+    required Future<void> Function() loadEntries,
+    required bool Function() restoreEnabled,
+    bool Function()? hasExplicitNavigation,
+    void Function()? onReady,
+  }) async {
+    bool current() => access.active && isCurrent();
+    bool automatic() => current() && !(hasExplicitNavigation?.call() ?? false);
+    if (!current()) return;
+    await prepare();
+    if (!current()) return;
+    await loadGroups();
+    if (!current()) return;
+    await restoreLocation(
+      read: access.navigationLocation,
+      isCurrent: automatic,
+      enabled: restoreEnabled,
+      hasGroup: (id) => groups.index.containsKey(id),
+      loadMoreGroups: () => groups.loadMore(() => loadGroups(more: true)),
+    );
+    if (!current()) return;
+    onReady?.call();
+    if (automatic()) await loadEntries();
+  }
 
   Future<void> restoreLocation({
     required Future<VaultNavigationLocation?> Function() read,

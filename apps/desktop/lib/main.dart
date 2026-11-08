@@ -2399,17 +2399,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }
         }
         if (!current()) return;
-        await loadEntryMetadata();
-        try {
-          await refreshEditingState();
-        } on PlatformException catch (issue) {
-          if (!keepRestoredSession) rethrow;
-          resumeIssue ??= issue;
-        }
-        if (!current()) return;
-        await loadGroups();
-        await restoreNavigationLocation(started);
-        await page(0, started: started);
+        final access = workspaceAccess;
+        if (access == null) return;
+        await navigationController.initializeWorkspace(
+          access: access,
+          groups: groupList,
+          isCurrent: current,
+          prepare: () async {
+            await loadEntryMetadata();
+            if (!current()) return;
+            try {
+              await refreshEditingState();
+            } on PlatformException catch (issue) {
+              if (!keepRestoredSession) rethrow;
+              resumeIssue ??= issue;
+            }
+          },
+          loadGroups: loadGroups,
+          loadEntries: () => page(0, started: started),
+          restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
+        );
         if (current() && resumeIssue != null) {
           setState(() => error = resumedMessage(resumeIssue!));
         }
@@ -3171,18 +3180,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } finally {
       if (mounted && started == operation) setState(() => busy = false);
     }
-  }
-
-  Future<void> restoreNavigationLocation(int started) async {
-    final access = workspaceAccess;
-    if (access == null) return;
-    await navigationController.restoreLocation(
-      read: access.navigationLocation,
-      isCurrent: () => access.active && started == operation,
-      enabled: () => ref.read(appPreferencesProvider).restoreNavigation,
-      hasGroup: groupList.index.containsKey,
-      loadMoreGroups: () => groupList.loadMore(() => loadGroups(more: true)),
-    );
   }
 
   Future<void> page(int next, {int? started}) async {
