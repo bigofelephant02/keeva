@@ -135,7 +135,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   bool busy = false;
   String? error;
-  String? get name => _document?.name;
+  String? _authenticatedName;
+  String? get name => _authenticatedName ?? _document?.name;
   bool get unlocked => _windowSession.session != null;
   VaultWorkspaceAccess? _workspace;
   VaultWorkspaceAccess? get workspace => _workspace;
@@ -212,6 +213,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _windowSession = _windowSession.withSession(null);
       _workspace = null;
       _document = selected;
+      _authenticatedName = null;
       if (previous?.id != selected.id) _activeRecentId = null;
       if (previous != null && previous.id != selected.id) {
         await files.release(previous.id);
@@ -453,9 +455,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       bool sessionCurrent() => openingCurrent() && identical(_windowSession.session, session);
       final confirmed = await confirmWindowSession(session, isCurrent: openingCurrent);
       if (!confirmed || !openingCurrent()) return;
+      final authenticatedName = result.vaultName?.trim();
       final next = _windowSession.publish(session, operation: generation);
       if (next == null) return;
       _windowSession = next;
+      _authenticatedName =
+          authenticatedName?.isNotEmpty == true ? authenticatedName : null;
       _workspace = RustVaultWorkspaceAccess(
         session,
         sessionCurrent,
@@ -463,6 +468,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             ? null
             : () => saveAccess(writer),
         backupReadAccess: backupReadAccess?.call(source.toInt()),
+        onVaultRenamed: (name) {
+          if (!sessionCurrent()) return;
+          final title = name.trim();
+          _authenticatedName = title.isEmpty ? null : title;
+          notifyListeners();
+        },
         onBackupRestored: ({required uncertain}) async {
           if (!sessionCurrent()) return false;
           lock();
@@ -552,6 +563,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     final old = _document;
     _document = null;
     _activeRecentId = null;
+    _authenticatedName = null;
     busy = false;
     error = null;
     notifyListeners();

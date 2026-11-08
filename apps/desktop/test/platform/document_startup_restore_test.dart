@@ -393,6 +393,31 @@ class _EditingCore extends _ResumeCore {
 }
 
 void main() {
+  test('authenticated database name survives lock and clears on reselection', () async {
+    RustLib.dispose();
+    RustLib.initMock(api: _EditingCore());
+    final model = DocumentVaults(
+      _EditingFiles(),
+      _Runtime(),
+      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+        writer,
+        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
+      ),
+    );
+    addTearDown(model.dispose);
+    expect(await model.openRecent(location.id), isTrue);
+    expect(model.name, location.name);
+    expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
+    expect(model.name, 'Synthetic');
+    final workspace = model.workspace! as RustVaultWorkspaceAccess;
+    workspace.onVaultRenamed?.call('Renamed synthetic');
+    model.lock();
+    workspace.onVaultRenamed?.call('Retired title');
+    expect(model.name, 'Renamed synthetic');
+    expect(await model.openRecent(location.id), isTrue);
+    expect(model.name, location.name);
+  });
+
   for (final interrupted in [false, true]) {
     test('forget current recent vault with lock interruption: $interrupted', () async {
       RustLib.dispose();

@@ -123,6 +123,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     DocumentSafeWriteAccess Function()? documentWriteAccess,
     this.backupReadAccess,
     this.onBackupRestored,
+    this.onVaultRenamed,
   }) : _documentWriteAccess = documentWriteAccess;
   final Future<String> Function()? entryMetadataDirectory;
   final LocalEntryMetadataRepository? platformEntryMetadata;
@@ -226,6 +227,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final BackupReadAccess? backupReadAccess;
 
   final Future<bool> Function({required bool uncertain})? onBackupRestored;
+  final void Function(String name)? onVaultRenamed;
 
   bool get canStageDocumentAttachment =>
       documentWriteAccess?.call() is DocumentAttachmentWriteAccess;

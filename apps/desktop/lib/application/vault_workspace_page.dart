@@ -459,10 +459,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                 );
                 final saved = result == MutationSaveResult.saved && dialogCurrent();
                 if (saved) {
+                  final name = mutation['name'] as String?;
                   setState(() {
-                    if (mutation['name'] case final String name) savedVaultName = name;
                     selected = null;
+                    if (name != null) savedVaultName = name.trim();
                   });
+                  if (name != null) writable.onVaultRenamed?.call(name);
                   navigationController.showPane(NavigationPane.entries);
                   unawaited(loadGroups());
                   unawaited(load());
@@ -1157,7 +1159,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           hasSelection: selected != null,
           editorOpen: editingEntry,
           onBack: () => navigationController.showPane(NavigationPane.entries),
-          toolbarTitle: savedVaultName ?? widget.name,
+          toolbarTitle: savedVaultName?.isNotEmpty == true
+              ? savedVaultName
+              : widget.name,
           toolbarCommands: workspaceCommands,
           sidebar: (_, layout) => navigationPane(layout),
           entries: (_, layout) => listPane(narrow: layout.narrow),
