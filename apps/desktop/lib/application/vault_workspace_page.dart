@@ -390,17 +390,19 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   Future<void> appSettings() async {
     final access = widget.access;
+    final preferences = ref.read(appPreferencesProvider.notifier);
+    await preferences.loaded;
+    if (!workspaceCurrent || !identical(access, widget.access)) return;
     final canBackup = workspaceCommands.isEnabled(AppCommand.manualBackup);
     var requestedBackup = false;
-    await showDialog<AppPreferences>(
+    await showDialog<void>(
       context: context,
       useRootNavigator: false,
       barrierDismissible: false,
-      builder: (dialog) => PreferencesDialog(
+      builder: (dialog) => PreferencesAutosaveDialog(
         initial: ref.read(appPreferencesProvider),
         showRestoreNavigation: access.canManageEntryMetadata,
-        showBackupOptions: false,
-        save: ref.read(appPreferencesProvider.notifier).save,
+        save: preferences.save,
         onManualBackup: canBackup
             ? () {
                 requestedBackup = true;

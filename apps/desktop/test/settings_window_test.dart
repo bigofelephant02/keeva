@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune/main.dart' show coreChannel;
 import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/settings_window.dart';
@@ -152,6 +153,35 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('document preferences autosave and retry the retained value', (
+    tester,
+  ) async {
+    final attempts = <AppPreferences>[];
+    await tester.pumpWidget(KeeluneAppShell(
+      home: Scaffold(
+        body: PreferencesAutosaveDialog(
+          initial: const AppPreferences(),
+          showRestoreNavigation: true,
+          save: (next) async {
+            attempts.add(next);
+            if (attempts.length == 1) {
+              throw PlatformException(code: 'preferences');
+            }
+            return next;
+          },
+        ),
+      ),
+    ));
+    expect(find.byKey(const Key('save-preferences')), findsNothing);
+    await tap(tester, find.byKey(const Key('restore-navigation-preference')));
+    expect(attempts.single.restoreNavigation, isTrue);
+    expect(find.text('无法保存设置，请重试'), findsOneWidget);
+    await tap(tester, find.text('重试保存'));
+    expect(attempts.length, 2);
+    expect(attempts.last.restoreNavigation, isTrue);
+    expect(find.text('更改会自动保存'), findsOneWidget);
+  });
+
   bool focusWithin(String key) {
     var found = false;
     final context = FocusManager.instance.primaryFocus?.context;

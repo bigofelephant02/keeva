@@ -592,50 +592,22 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                       horizontal: 24,
                       vertical: 12,
                     ),
-                    child: Semantics(
-                      liveRegion: true,
-                      child:
-                          saveError == null &&
-                              actionError == null &&
-                              locationError == null
-                          ? Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                changingLocation
-                                    ? '正在更改备份位置…'
-                                    : saving
-                                    ? '正在保存…'
-                                    : '更改会自动保存',
-                              ),
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  saveError ?? locationError ?? actionError!,
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                                ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: KTextAction(
-                                    onPressed: saving || changingLocation
-                                        ? null
-                                        : saveError != null
-                                        ? () => save(value!)
-                                        : () => setState(() {
-                                            actionError = null;
-                                            locationError = null;
-                                          }),
-                                    child: Text(
-                                      saveError != null ? '重试保存' : '关闭',
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                    child: PreferencesSaveStatus(
+                      status: changingLocation
+                          ? '正在更改备份位置…'
+                          : saving
+                          ? '正在保存…'
+                          : '更改会自动保存',
+                      error: saveError ?? locationError ?? actionError,
+                      errorActionLabel: saveError != null ? '重试保存' : '关闭',
+                      errorAction: saving || changingLocation
+                          ? null
+                          : saveError != null
+                          ? () => save(value!)
+                          : () => setState(() {
+                              actionError = null;
+                              locationError = null;
+                            }),
                     ),
                   ),
                 ],

@@ -493,6 +493,130 @@ class PreferencesForm extends StatelessWidget {
   );
 }
 
+class PreferencesSaveStatus extends StatelessWidget {
+  const PreferencesSaveStatus({
+    super.key,
+    required this.status,
+    this.error,
+    this.errorAction,
+    this.errorActionLabel = '重试保存',
+  });
+
+  final String status;
+  final String? error;
+  final VoidCallback? errorAction;
+  final String errorActionLabel;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: error == null
+        ? Align(alignment: Alignment.centerLeft, child: Text(status))
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: KTextAction(
+                  onPressed: errorAction,
+                  child: Text(errorActionLabel),
+                ),
+              ),
+            ],
+          ),
+  );
+}
+
+class PreferencesAutosaveDialog extends StatefulWidget {
+  const PreferencesAutosaveDialog({
+    super.key,
+    required this.initial,
+    required this.save,
+    required this.showRestoreNavigation,
+    this.onManualBackup,
+  });
+
+  final AppPreferences initial;
+  final Future<AppPreferences> Function(AppPreferences) save;
+  final bool showRestoreNavigation;
+  final VoidCallback? onManualBackup;
+
+  @override
+  State<PreferencesAutosaveDialog> createState() =>
+      _PreferencesAutosaveDialogState();
+}
+
+class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
+  late AppPreferences value = widget.initial;
+  bool saving = false;
+  String? error;
+
+  Future<void> save(AppPreferences next) async {
+    if (saving) return;
+    setState(() {
+      value = next;
+      saving = true;
+      error = null;
+    });
+    try {
+      final saved = await widget.save(next);
+      if (mounted) setState(() => value = saved);
+    } catch (failure) {
+      if (mounted) {
+        setState(() => error =
+            (failure is PlatformException ? failure.message : null) ??
+            '无法保存设置，请重试');
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !saving,
+    child: KAlertDialog(
+      title: const Text('设置'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PreferencesForm(
+                value: value,
+                enabled: !saving,
+                showRestoreNavigation: widget.showRestoreNavigation,
+                showBackupOptions: false,
+                canManualBackup: !saving && error == null,
+                onManualBackup: widget.onManualBackup,
+                onChanged: save,
+              ),
+              const SizedBox(height: 16),
+              PreferencesSaveStatus(
+                status: saving ? '正在保存…' : '更改会自动保存',
+                error: error,
+                errorAction: saving ? null : () => save(value),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        KTextAction(
+          onPressed: saving ? null : () => Navigator.pop(context),
+          child: const Text('关闭'),
+        ),
+      ],
+    ),
+  );
+}
+
 class PreferencesDialog extends StatefulWidget {
   final AppPreferences initial;
   final Future<AppPreferences> Function(AppPreferences) save;
