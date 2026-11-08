@@ -1,7 +1,9 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../platform/composition.dart';
 import '../preferences_dialog.dart';
+import 'action_registry.dart';
 
 final appPreferencesProvider =
     NotifierProvider<AppPreferencesController, AppPreferences>(
@@ -52,4 +54,38 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     if (!disposed && started == revision) state = saved;
     return saved;
   }
+}
+
+/// Presents the same Flutter form from any in-window workspace.
+Future<AppCommand?> openWorkspacePreferences({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Set<AppCommand> backupActions,
+  required bool Function() isCurrent,
+  required bool showRestoreNavigation,
+  required bool showBackupOptions,
+  bool useRootNavigator = true,
+  ValueChanged<BuildContext>? onDialogOpened,
+}) async {
+  final preferences = ref.read(appPreferencesProvider.notifier);
+  await preferences.loaded;
+  if (!context.mounted || !isCurrent()) return null;
+
+  AppCommand? requested;
+  await showPreferencesAutosaveDialog(
+    context: context,
+    initial: ref.read(appPreferencesProvider),
+    save: preferences.save,
+    showRestoreNavigation: showRestoreNavigation,
+    showBackupOptions: showBackupOptions,
+    useRootNavigator: useRootNavigator,
+    onDialogOpened: onDialogOpened,
+    onManualBackup: backupActions.contains(AppCommand.manualBackup)
+        ? () => requested = AppCommand.manualBackup
+        : null,
+    onBrowseBackups: backupActions.contains(AppCommand.backupList)
+        ? () => requested = AppCommand.backupList
+        : null,
+  );
+  return requested;
 }

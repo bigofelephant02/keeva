@@ -1868,29 +1868,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     if (busy || editing || leaving) return;
     final started = operation;
-    setState(() {
-      editing = true;
-    });
+    bool current() => mounted && started == operation;
+    final services = ref.read(platformServicesProvider);
+    final backupActions = {
+      if (services.manualBackupAccess != null && commands.isEnabled(AppCommand.manualBackup))
+        AppCommand.manualBackup,
+      if (services.backupReadAccess != null && commands.isEnabled(AppCommand.backupList))
+        AppCommand.backupList,
+    };
+    AppCommand? requested;
+    setState(() => editing = true);
     try {
-      final preferences = ref.read(appPreferencesProvider.notifier);
-      await preferences.loaded;
-      if (!mounted || started != operation) return;
-      await showPreferencesAutosaveDialog(
+      requested = await openWorkspacePreferences(
         context: context,
-        initial: ref.read(appPreferencesProvider),
-        save: preferences.save,
+        ref: ref,
+        backupActions: backupActions,
+        isCurrent: current,
         showRestoreNavigation: true,
         showBackupOptions: true,
         onDialogOpened: (dialog) => editorContext = dialog,
       );
     } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
+      if (current()) setState(() => failure(e));
     } finally {
-      if (mounted && started == operation) {
+      if (current()) {
         editorContext = null;
         setState(() => editing = false);
       }
     }
+    if (requested != null && current()) await commands.invoke(requested);
   }
 
   Future<void> showBackupList() async {

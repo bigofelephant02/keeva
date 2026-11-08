@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/application/app_preferences.dart';
 import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune/main.dart' show coreChannel;
 import 'package:keeplune/preferences_dialog.dart';
+import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/settings_window.dart';
 
 class SettingsBackend {
@@ -153,6 +157,45 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('workspace preferences return only the selected available backup action', (
+    tester,
+  ) async {
+    AppCommand? requested;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        platformServicesProvider.overrideWithValue(
+          createPlatformServices(TargetPlatform.windows),
+        ),
+      ],
+      child: KeeluneAppShell(
+        home: Consumer(builder: (context, ref, _) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              requested = await openWorkspacePreferences(
+                context: context,
+                ref: ref,
+                backupActions: {AppCommand.backupList},
+                isCurrent: () => context.mounted,
+                showRestoreNavigation: true,
+                showBackupOptions: false,
+              );
+            },
+            child: const Text('打开设置'),
+          ),
+        )),
+      ),
+    ));
+    await tester.tap(find.text('打开设置'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PreferencesAutosaveDialog), findsOneWidget);
+    expect(find.byKey(const Key('backup-enabled')), findsNothing);
+    expect(find.byKey(const Key('settings-manual-backup')), findsNothing);
+    await tap(tester, find.byKey(const Key('settings-browse-backups')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PreferencesAutosaveDialog), findsNothing);
+    expect(requested, AppCommand.backupList);
+  });
+
   testWidgets('document preferences autosave and retry the retained value', (
     tester,
   ) async {

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../platform/composition.dart';
-import '../preferences_dialog.dart';
 import 'app_preferences.dart';
 import '../password_generator.dart';
 import '../entry_list_row.dart';
@@ -97,7 +96,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   final entryList = WorkspaceEntryListState(loading: true);
   int get offset => entryList.offset;
   int get total => entryList.total;
-  bool settingsOpen = false, backingUp = false, browsingBackups = false;
+  bool settingsOpen = false, preferencesOpen = false;
+  bool backingUp = false, browsingBackups = false;
   bool editingEntry = false, creatingEntry = false;
   final groupDialogs = DraftDialogs();
   late final workspaceCommands = ActionRegistry({
@@ -135,7 +135,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       }),
     ),
     AppCommand.settings: CommandBinding(
-      enabled: () => mounted && widget.access.active && !editingEntry &&
+      enabled: () => workspaceCurrent && !editingEntry && !preferencesOpen &&
           ref.read(platformServicesProvider).preferences != null,
       execute: appSettings,
     ),
@@ -387,23 +387,31 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   Future<void> appSettings() async {
     final access = widget.access;
-    final preferences = ref.read(appPreferencesProvider.notifier);
-    await preferences.loaded;
-    if (!workspaceCurrent || !identical(access, widget.access)) return;
-    final canBackup = workspaceCommands.isEnabled(AppCommand.manualBackup);
-    final canBrowse = workspaceCommands.isEnabled(AppCommand.backupList);
+    if (preferencesOpen || !workspaceCurrent) return;
+    setState(() => preferencesOpen = true);
+    bool current() => mounted && identical(access, widget.access) && access.active;
     AppCommand? requested;
-    await showPreferencesAutosaveDialog(
-      context: context,
-      useRootNavigator: false,
-      initial: ref.read(appPreferencesProvider),
-      showRestoreNavigation: access.canManageEntryMetadata,
-      save: preferences.save,
-      onManualBackup: canBackup ? () => requested = AppCommand.manualBackup : null,
-      onBrowseBackups: canBrowse ? () => requested = AppCommand.backupList : null,
-    );
-    if (requested case final command? when mounted && identical(access, widget.access)) {
-      await workspaceCommands.invoke(command);
+    try {
+      requested = await openWorkspacePreferences(
+        context: context,
+        ref: ref,
+        backupActions: {
+          if (workspaceCommands.isEnabled(AppCommand.manualBackup))
+            AppCommand.manualBackup,
+          if (workspaceCommands.isEnabled(AppCommand.backupList))
+            AppCommand.backupList,
+        },
+        isCurrent: () => current() && workspaceCurrent && !editingEntry,
+        useRootNavigator: false,
+        showRestoreNavigation: access.canManageEntryMetadata,
+        showBackupOptions:
+            access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
+      );
+    } finally {
+      if (mounted) setState(() => preferencesOpen = false);
+    }
+    if (requested != null && current()) {
+      await workspaceCommands.invoke(requested);
     }
   }
 
