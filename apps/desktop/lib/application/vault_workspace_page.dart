@@ -657,15 +657,15 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         restore: canRestore
             ? (read, verification, password) async {
                 try {
-                  final revision = await confirmBackupRestore(
+                  final completed = await confirmAndRestoreBackup(
                     session: access.session,
                     isCurrent: current,
                     present: present<bool>,
                     requireWriter: true,
-                  );
-                  if (revision == null || !current()) return;
-                  final completed = await access.restoreDocumentBackup(
-                    read, verification, password, revision,
+                    restore: (revision) => access.restoreDocumentBackup(
+                      read, verification, password, revision,
+                      isCommandCurrent: current,
+                    ),
                   );
                   if (!completed || !current()) return;
                   await finishRestoredBackup(

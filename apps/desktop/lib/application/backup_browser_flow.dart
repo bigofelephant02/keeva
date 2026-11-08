@@ -118,14 +118,15 @@ Future<void> browseBackups({
 }
 
 /// Read the revision the user is confirming before presenting the dialog.
-Future<BigInt?> confirmBackupRestore({
+Future<bool> confirmAndRestoreBackup({
   required BridgeUnlockState session,
   required bool Function() isCurrent,
   required Future<bool?> Function(WidgetBuilder) present,
+  required Future<bool> Function(BigInt revision) restore,
   bool requireWriter = false,
   void Function(PlatformException)? onPreparationFailure,
 }) async {
-  if (!isCurrent()) return null;
+  if (!isCurrent()) return false;
   final BigInt revision;
   try {
     final state = await readCleanSessionWriteState(
@@ -138,11 +139,11 @@ Future<BigInt?> confirmBackupRestore({
   } on PlatformException catch (error) {
     if (onPreparationFailure == null) rethrow;
     if (isCurrent()) onPreparationFailure(error);
-    return null;
+    return false;
   }
-  if (!isCurrent()) return null;
+  if (!isCurrent()) return false;
   final confirmed = await present(backupRestoreConfirmation);
-  return confirmed == true && isCurrent() ? revision : null;
+  return confirmed == true && isCurrent() && await restore(revision);
 }
 
 /// The confirmation is valid only for the exact clean revision it observed.

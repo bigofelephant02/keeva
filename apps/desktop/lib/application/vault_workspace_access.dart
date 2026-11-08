@@ -325,8 +325,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     BackupReadScope read,
     core.BridgeBackupVerification verification,
     String password,
-    BigInt revision,
-  ) async {
+    BigInt revision, {
+    required bool Function() isCommandCurrent,
+  }) async {
     final factory = documentWriteAccess;
     if (factory == null) throw _documentWriteUnavailable();
     return restoreBackupAfterConfirmation(
@@ -336,7 +337,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       revision: revision,
       password: password,
       writeAccess: factory,
-      isCurrent: isCurrent,
+      isCurrent: () => active && isCommandCurrent(),
     );
   }
 

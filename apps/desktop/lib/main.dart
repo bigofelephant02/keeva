@@ -1920,34 +1920,36 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       dismissBackupDialogs();
       return;
     }
-    final observedRevision = await confirmBackupRestore(
-      session: unlocked,
-      isCurrent: isCurrent,
-      present: (builder) => showBackupDialog<bool>(
-        context: context,
-        builder: builder,
-      ),
-      onPreparationFailure: (error) {
-        setState(() => failure(error));
-        dismissBackupDialogs();
-      },
-    );
-    if (observedRevision == null || !isCurrent()) return;
-    setState(() => busy = true);
-    bool restored = false;
+    bool restored = false, restoring = false;
     try {
-      restored = await restoreBackupAfterConfirmation(
+      restored = await confirmAndRestoreBackup(
         session: unlocked,
-        read: scope,
-        verification: verification,
-        revision: observedRevision,
-        password: password,
-        writeAccess: () => _safeWriteAccess,
         isCurrent: isCurrent,
-        renewAuthorization: () => authorizeSelectedEditing({
-          ...session!,
-          'selection': selection,
-        }),
+        present: (builder) => showBackupDialog<bool>(
+          context: context,
+          builder: builder,
+        ),
+        onPreparationFailure: (error) {
+          setState(() => failure(error));
+          dismissBackupDialogs();
+        },
+        restore: (revision) {
+          restoring = true;
+          setState(() => busy = true);
+          return restoreBackupAfterConfirmation(
+            session: unlocked,
+            read: scope,
+            verification: verification,
+            revision: revision,
+            password: password,
+            writeAccess: () => _safeWriteAccess,
+            isCurrent: isCurrent,
+            renewAuthorization: () => authorizeSelectedEditing({
+              ...session!,
+              'selection': selection,
+            }),
+          );
+        },
       );
       if (!restored || !isCurrent()) return;
       await finishRestoredBackup(
@@ -2004,7 +2006,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         builder: (dialog) => backupRestoreFailureDialog(dialog, e, uncertain: uncertain),
       );
     } finally {
-      if (mounted && request == operation) setState(() => busy = false);
+      if (restoring && mounted && request == operation) setState(() => busy = false);
     }
   }
 

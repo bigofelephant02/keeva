@@ -160,6 +160,7 @@ void main() {
     final confirmed = await access.documentCleanRevision();
     Future<void> run() => access.restoreDocumentBackup(
       read, verification, 'synthetic-existing-only', confirmed,
+      isCommandCurrent: () => true,
     );
     api.observedRevision += BigInt.one;
     await expectLater(run(), code('core_10'));
