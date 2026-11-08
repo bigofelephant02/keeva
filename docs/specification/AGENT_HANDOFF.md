@@ -1,3 +1,7 @@
+## 2026-11-08 共用详情命令菜单
+
+EntryDetailMoreMenu 直接分发 AppCommand。Mac 复用窗口注册表，文档宿主接入同一注册表合同，暂保留密码生成菜单入口。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用条目分页与计数
 
 sortWorkspaceEntryPage 统一排序后分页与超出末页的回退，EntryListFooter 统一计数和按钮。查询仍先收集同一 Rust 修订下的有界投影。Linux 只构建，不开窗。

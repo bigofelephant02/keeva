@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_theme.dart';
+import 'application/action_registry.dart';
 
 const entryDetailCredentialNames = {'UserName', 'Password', 'URL'};
 
@@ -131,24 +134,51 @@ class EntryDetailHeader extends StatelessWidget {
 class EntryDetailMoreMenu extends StatelessWidget {
   const EntryDetailMoreMenu({
     super.key,
-    required this.enabled,
-    required this.onSelected,
-    required this.itemBuilder,
+    required this.commands,
+    this.editable = false,
+    this.recycled = false,
+    this.showGenerator = false,
   });
 
-  final bool enabled;
-  final ValueChanged<String> onSelected;
-  final PopupMenuItemBuilder<String> itemBuilder;
+  final ActionRegistry commands;
+  final bool editable, recycled, showGenerator;
 
   @override
-  Widget build(BuildContext context) => KMenu<String>(
-    key: const Key('entry-more-actions'),
-    tooltip: '更多条目操作',
-    enabled: enabled,
-    icon: const Icon(Icons.more_horiz, semanticLabel: '更多条目操作'),
-    onSelected: onSelected,
-    itemBuilder: itemBuilder,
-  );
+  Widget build(BuildContext context) {
+    final readActions = {
+      AppCommand.attachments: '附件…',
+      AppCommand.history: '历史记录…',
+      if (showGenerator) AppCommand.generatePassword: '生成密码',
+    };
+    final editActions = {
+      if (editable && !recycled) ...{
+        AppCommand.moveEntry: '移动到…',
+        AppCommand.trashEntry: '移入回收站',
+      },
+      if (editable && recycled) ...{
+        AppCommand.restoreEntry: '恢复条目',
+        AppCommand.deleteEntry: '永久删除…',
+      },
+    };
+    KMenuItem<AppCommand> item(MapEntry<AppCommand, String> entry) =>
+        KMenuItem<AppCommand>(
+          value: entry.key,
+          enabled: commands.isEnabled(entry.key),
+          child: Text(entry.value),
+        );
+    return KMenu<AppCommand>(
+      key: const Key('entry-more-actions'),
+      tooltip: '更多条目操作',
+      enabled: [...readActions.keys, ...editActions.keys].any(commands.isEnabled),
+      icon: const Icon(Icons.more_horiz, semanticLabel: '更多条目操作'),
+      onSelected: (command) => unawaited(commands.invoke(command)),
+      itemBuilder: (_) => [
+        ...readActions.entries.map(item),
+        if (editActions.isNotEmpty) const KMenuDivider(),
+        ...editActions.entries.map(item),
+      ],
+    );
+  }
 }
 
 class EntryDetailSurface extends StatelessWidget {

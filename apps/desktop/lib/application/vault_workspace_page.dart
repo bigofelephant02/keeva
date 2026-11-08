@@ -27,6 +27,7 @@ import '../vault_detail_field.dart';
 import '../entry_presentation.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
+import 'action_registry.dart';
 import 'vault_workspace_access.dart';
 import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
@@ -729,6 +730,25 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   bool busy = true;
   bool openingWebsite = false;
   int copyRequest = 0;
+
+  bool get detailCurrent =>
+      mounted && detail != null && widget.access.active &&
+      (widget.isSelected?.call() ?? true);
+
+  late final detailCommands = ActionRegistry({
+    AppCommand.attachments: CommandBinding(
+      enabled: () => detailCurrent,
+      execute: () => supplemental(false),
+    ),
+    AppCommand.history: CommandBinding(
+      enabled: () => detailCurrent,
+      execute: () => supplemental(true),
+    ),
+    AppCommand.generatePassword: CommandBinding(
+      enabled: () => detailCurrent,
+      execute: generator,
+    ),
+  });
   @override
   void initState() {
     super.initState();
@@ -986,22 +1006,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           showFavorite: widget.onToggleFavorite != null,
           onFavorite: widget.onToggleFavorite,
           more: EntryDetailMoreMenu(
-            enabled: metadata != null,
-            onSelected: (value) {
-              switch (value) {
-                case 'attachments':
-                  supplemental(false);
-                case 'history':
-                  supplemental(true);
-                case 'generate':
-                  generator();
-              }
-            },
-            itemBuilder: (_) => const [
-              KMenuItem(value: 'attachments', child: Text('附件…')),
-              KMenuItem(value: 'history', child: Text('历史记录…')),
-              KMenuItem(value: 'generate', child: Text('生成密码')),
-            ],
+            commands: detailCommands,
+            showGenerator: true,
           ),
         ),
         if (error case final message?) ...[

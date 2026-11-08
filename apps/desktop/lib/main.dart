@@ -8645,55 +8645,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   ? '编辑条目'
                   : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
               more: EntryDetailMoreMenu(
-                enabled: [
-                  'attachments',
-                  'history',
-                  'move',
-                  'restore',
-                  'trash',
-                  'delete',
-                ].any(entryMenuEnabled),
-                onSelected: (action) {
-                  final command = entryMenuCommand(action);
-                  if (command != null)
-                    unawaited(commands.invoke(command));
-                },
-                itemBuilder: (_) => [
-                  KMenuItem<String>(
-                    value: 'attachments',
-                    enabled: entryMenuEnabled('attachments'),
-                    child: Text('附件…'),
-                  ),
-                  KMenuItem<String>(
-                    value: 'history',
-                    enabled: entryMenuEnabled('history'),
-                    child: Text('历史记录…'),
-                  ),
-                  if (token?['editable'] == true) ...[
-                    const KMenuDivider(),
-                    if (!selectedRecycled)
-                      KMenuItem<String>(
-                        value: 'move',
-                        enabled: entryMenuEnabled('move'),
-                        child: Text('移动到…'),
-                      ),
-                    if (selectedRecycled)
-                      KMenuItem<String>(
-                        value: 'restore',
-                        enabled: entryMenuEnabled('restore'),
-                        child: Text('恢复条目'),
-                      ),
-                    KMenuItem(
-                      value: selectedRecycled ? 'delete' : 'trash',
-                      enabled: commands.isEnabled(
-                        selectedRecycled
-                            ? AppCommand.deleteEntry
-                            : AppCommand.trashEntry,
-                      ),
-                      child: Text(selectedRecycled ? '永久删除…' : '移入回收站'),
-                    ),
-                  ],
-                ],
+                commands: commands,
+                editable: token?['editable'] == true,
+                recycled: selectedRecycled,
               ),
             ),
             if (selectedTags.isNotEmpty ||

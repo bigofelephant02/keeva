@@ -40,6 +40,7 @@ enum AppCommand {
   batchUnfavorite,
   batchTrash,
   batchRestore,
+  generatePassword,
 }
 
 /// `handled` means the existing handler owned presentation; it does not claim
