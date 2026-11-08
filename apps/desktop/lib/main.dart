@@ -650,6 +650,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ? () => services.safeWriteAccess!
           : null,
       authorizeWrite: () => authorizeSelectedEditing(token),
+      onBackupRestored: ({required uncertain}) =>
+          reopenNativeRestoredVault(session.selection, operation, uncertain: uncertain),
       onWriteAuthorizationChanged: (canSave) {
         if (mounted) setState(() => authorized = canSave);
       },
@@ -1815,8 +1817,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           context: context,
           builder: builder,
         ),
-        restore: workspace?.writeAccess == null ||
-                (!ownsSession && workspace?.onBackupRestored == null)
+        restore: workspace?.writeAccess == null || workspace?.onBackupRestored == null
             ? null
             : restoreBackup,
         unavailableRestoreHint: workspace == null
@@ -1837,6 +1838,52 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     required WidgetBuilder builder,
   }) => backupDialogs.show<T>(context, builder, barrierDismissible: true);
 
+  Future<bool> reopenNativeRestoredVault(
+    String selection,
+    int request, {
+    required bool uncertain,
+  }) {
+    // Reload may emit a fresh selection ID for this same operation.
+    bool currentLocation() => mounted && request == operation;
+    return reopenRestoredVault(
+      uncertain: uncertain,
+      isCurrent: currentLocation,
+      reopen: () async {
+        setState(() => clearView(selection: (id: selection, filename: null)));
+        final result = await reloadLocation(selection, request);
+        if (result == null || !currentLocation()) return false;
+        setState(() {
+          adoptLocation(result);
+          busy = false;
+        });
+        return true;
+      },
+      closeUncertain: () async {
+        try {
+          final location = sourceSelection;
+          if (location != null) {
+            await platformCall((locations) => locations.close(location));
+          }
+        } catch (_) {
+          // Reopening may already have reset the platform source.
+        }
+        if (!currentLocation()) return;
+        setState(() {
+          clearView(selection: (id: null, filename: null));
+          busy = false;
+        });
+        await showBackupDialog<void>(
+          context: context,
+          builder: (dialog) => backupRestoreFailureDialog(
+            dialog,
+            PlatformException(code: 'core_15'),
+            uncertain: true,
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> restoreBackup(
     BackupReadScope scope,
     BridgeBackupVerification verification,
@@ -1845,7 +1892,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (busy || leaving || workspaceOpen) return;
     final request = operation, selection = sourceSelection, session = token;
     final workspace = workspaceAccess;
-    if (workspace == null) return;
+    final reopenRestored = workspace?.onBackupRestored;
+    if (workspace == null || reopenRestored == null) return;
     bool isCurrent() =>
         mounted &&
         request == operation &&
@@ -1860,54 +1908,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     Future<bool> reopen({required bool uncertain}) async {
       backupDialogs.close();
-      final reopenDocument = workspace.onBackupRestored;
-      if (reopenDocument != null) return reopenDocument(uncertain: uncertain);
-      // Reload may emit a fresh selection ID for this same operation.
-      bool currentLocation() => mounted && request == operation;
-      return reopenRestoredVault(
-        uncertain: uncertain,
-        isCurrent: currentLocation,
-        reopen: () async {
-          setState(() => clearView(selection: (id: selection, filename: null)));
-          final result = await reloadLocation(selection, request);
-          if (result == null || !currentLocation()) return false;
-          setState(() {
-            adoptLocation(result);
-            busy = false;
-          });
-          return true;
-        },
-        closeUncertain: () async {
-          try {
-            final location = sourceSelection;
-            if (location != null) {
-              await platformCall((locations) => locations.close(location));
-            }
-          } catch (_) {
-            // Reopening may already have reset the platform source.
-          }
-          if (!currentLocation()) return;
-          setState(() {
-            clearView(selection: (id: null, filename: null));
-            busy = false;
-          });
-          await showBackupDialog<void>(
-            context: context,
-            builder: (dialog) => backupRestoreFailureDialog(
-              dialog,
-              PlatformException(code: 'core_15'),
-              uncertain: true,
-            ),
-          );
-        },
-      );
+      return reopenRestored(uncertain: uncertain);
     }
 
     bool restored = false, restoring = false;
     try {
       restored = await confirmAndRestoreBackup(
         session: workspace.session,
-        requireWriter: !ownsSession && workspace.authorizeWrite == null,
+        requireWriter: workspace.authorizeWrite == null,
         isCurrent: isCurrent,
         present: (builder) => showBackupDialog<bool>(
           context: context,
