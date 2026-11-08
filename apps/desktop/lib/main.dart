@@ -49,6 +49,7 @@ import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'bridge/reconcile_output.dart';
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
+import 'application/manual_backup_flow.dart';
 import 'application/app_preferences.dart';
 import 'application/entry_shortcuts.dart';
 import 'application/window_navigation.dart';
@@ -5682,65 +5683,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         isCurrent: isCurrent,
       );
       if (request == null || !isCurrent()) return;
-      var execute = true, explicitRetry = false;
-      var message = '';
-      while (isCurrent()) {
-        if (execute) {
+      final saved = await runManualBackupFlow(
+        request,
+        isCurrent: isCurrent,
+        presentRetry: (builder) async {
           try {
-            final outcome = await runOutputWithReconciliation(
-              run: (check) => request!.run(reconcile: check),
-              reconcile: false,
-              explicitRetry: explicitRetry,
-              readyToCreate: (value) =>
-                  value == BridgeManualBackupOutcome.readyToCreate,
-              isCurrent: isCurrent,
-            );
-            if (!isCurrent()) return;
-            if (outcome == BridgeManualBackupOutcome.created) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const KToast(content: Text('备份已保存，当前密码库保持打开。')));
-              return;
-            }
-            message = '尚未生成备份。可以在刚才选择的位置重试保存。';
-          } on PlatformException catch (e) {
-            if (!isCurrent()) return;
-            if (e.code != 'manual_backup_pending') rethrow;
-            message = '暂时无法完成备份，可以重试保存。';
+            return await showSettingsSubdialog<bool>((prompt) {
+              editorContext = prompt;
+              return builder(prompt);
+            });
+          } finally {
+            editorContext = null;
           }
-          execute = false;
-        }
-        final choice = await showSettingsSubdialog<String>((prompt) {
-          editorContext = prompt;
-          return KAlertDialog(
-            title: const Text('保存未完成'),
-            content: Text('$message\n结束备份不会删除已经保存的文件。'),
-            actions: [
-              KTextAction(
-                onPressed: () => Navigator.pop(prompt, 'end'),
-                child: const Text('稍后'),
-              ),
-              KPrimaryAction(
-                onPressed: () => Navigator.pop(prompt, 'retry'),
-                child: const Text('重试保存'),
-              ),
-            ],
-          );
-        });
-        editorContext = null;
-        if (!isCurrent() || choice == null || choice == 'end') return;
-        try {
-          if (await request.selectCheckScope()) {
-            explicitRetry = true;
-            execute = true;
-          } else {
-            message = '备份暂时无法完成，可以重试保存或稍后处理。';
-          }
-        } on PlatformException catch (e) {
-          if (!isCurrent()) return;
-          if (e.code != 'manual_backup_pending') rethrow;
-          message = e.message ?? '暂时无法完成备份，请检查保存位置的连接和权限后重试。';
-        }
+        },
+      );
+      if (saved && isCurrent()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const KToast(content: Text('备份已保存，当前密码库保持打开。')),
+        );
       }
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));

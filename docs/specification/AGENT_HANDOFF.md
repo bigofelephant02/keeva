@@ -1,3 +1,7 @@
+## 2026-11-08 共用手动备份重试流程
+
+runManualBackupFlow 接收已确认的 Rust 请求及会话路由回调。Mac 保留保存已有修改的前置步骤。Linux 只构建，不开窗。
+
 ## 2026-11-08 手动备份目标授权接口
 
 manual_backup.dart 不再直接调用 Mac 通道。Mac 注册现有适配器；Linux 与 Android 尚无手动备份适配。Linux 只构建，不开窗。
