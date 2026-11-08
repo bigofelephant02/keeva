@@ -63,7 +63,6 @@ import 'application/batch_mutation.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
 import 'password_generator.dart';
-import 'totp_setup_dialog.dart';
 import 'history_dialog.dart';
 import 'application/entry_supplemental_flow.dart';
 import 'application/history_mutation.dart';
@@ -3493,31 +3492,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     recordWorkspaceChange(immediate: true);
   }
 
-  Future<void> addWorkspaceTotp() async {
-    if (!workspaceOpen ||
-        workspaceSaving ||
-        workspaceStaged ||
-        workspaceFields.any((field) => field.name == 'otp' && !field.removed)) {
-      return;
-    }
+  Future<void> addWorkspaceTotp() {
     final started = operation, instance = workspaceInstance;
-    final images = ref.read(platformServicesProvider).totpQrImages;
-    final uri = await draftDialogs.show<String>(
-      context,
-      (_) => TotpSetupDialog.forEditor(images),
-      barrierDismissible: true,
+    final fields = workspaceFields;
+    return configureDraftTotp(
+      context: context,
+      dialogs: draftDialogs,
+      fields: fields,
+      images: ref.read(platformServicesProvider).totpQrImages,
+      isCurrent: () => mounted &&
+          started == operation &&
+          draftLifecycleController.accepts(instance) &&
+          identical(workspaceFields, fields) &&
+          !workspaceSaving &&
+          !workspaceStaged &&
+          !workspaceSubmissionBlocked,
+      update: setState,
+      onChanged: () => recordWorkspaceChange(immediate: true),
     );
-    if (!mounted ||
-        started != operation ||
-        !draftLifecycleController.accepts(instance) ||
-        uri == null ||
-        workspaceSaving ||
-        workspaceStaged ||
-        workspaceSubmissionBlocked ||
-        workspaceFields.any((field) => field.name == 'otp' && !field.removed))
-      return;
-    setState(() => installDraftTotp(workspaceFields, uri));
-    recordWorkspaceChange(immediate: true);
   }
 
   void moveWorkspaceField(int index, int delta) {

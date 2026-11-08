@@ -10,8 +10,32 @@ import 'entry_templates.dart';
 import 'entry_presentation.dart';
 import 'password_generator.dart';
 import 'secure_input.dart';
+import 'platform/contracts.dart' show TotpQrImages;
+import 'totp_setup_dialog.dart';
 
-void installDraftTotp(List<EntryDraftField> fields, String uri) {
+Future<void> configureDraftTotp({
+  required BuildContext context,
+  required DraftDialogs dialogs,
+  required List<EntryDraftField> fields,
+  required TotpQrImages? images,
+  required bool Function() isCurrent,
+  required void Function(VoidCallback) update,
+  required VoidCallback onChanged,
+}) async {
+  bool canAdd() =>
+      isCurrent() && !fields.any((field) => field.name == 'otp' && !field.removed);
+  if (!canAdd()) return;
+  final uri = await dialogs.show<String>(
+    context,
+    (_) => TotpSetupDialog.forEditor(images),
+    barrierDismissible: true,
+  );
+  if (uri == null || !canAdd()) return;
+  update(() => _installDraftTotp(fields, uri));
+  onChanged();
+}
+
+void _installDraftTotp(List<EntryDraftField> fields, String uri) {
   final index = fields.indexWhere((field) => field.name == 'otp');
   if (index < 0) {
     fields.add(EntryDraftField('otp', true, uri, isNew: true));

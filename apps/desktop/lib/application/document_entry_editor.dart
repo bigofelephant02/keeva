@@ -11,7 +11,6 @@ import '../group_labels.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/attachment_staging_access.dart';
 import '../platform/composition.dart';
-import '../totp_setup_dialog.dart';
 import 'draft_attachments.dart';
 import '../workspace_group_picker.dart';
 import '../src/rust/api.dart' show BridgeEntryDetail;
@@ -254,22 +253,18 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     );
   }
 
-  Future<void> addTotp() async {
-    bool canAdd() => current &&
-        !saving &&
-        !staged &&
-        !blocked &&
-        !fields.any((field) => field.name == 'otp' && !field.removed);
-    if (!canAdd()) return;
-    final images = ref.read(platformServicesProvider).totpQrImages;
-    final uri = await draftDialogs.show<String>(
-      context,
-      (_) => TotpSetupDialog.forEditor(images),
-      barrierDismissible: true,
+  Future<void> addTotp() {
+    final activeFields = fields;
+    return configureDraftTotp(
+      context: context,
+      dialogs: draftDialogs,
+      fields: activeFields,
+      images: ref.read(platformServicesProvider).totpQrImages,
+      isCurrent: () => current && identical(fields, activeFields) &&
+          !saving && !staged && !blocked,
+      update: setState,
+      onChanged: () => record(immediate: true),
     );
-    if (uri == null || !canAdd()) return;
-    setState(() => installDraftTotp(fields, uri));
-    record(immediate: true);
   }
 
   Future<void> chooseGroup() async {
