@@ -409,7 +409,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           password: password,
         );
         if (generation != _generation) return;
-        final published = await files.publish(staging, title.trim());
+        final SelectedDocument? published;
+        try {
+          published = await files.publish(staging, title.trim());
+        } on PlatformFailure catch (failure) {
+          if (failure.code == documentPublicationUncertain) {
+            outcome = VaultCreationOutcome.checkDestination;
+          }
+          rethrow;
+        }
         if (published == null) return;
         if (generation != _generation) {
           if (published.id != staging.id && published.id != _document?.id) {
@@ -433,7 +441,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         if (identical(_creationStage, staging)) {
           _creationStage = null;
-          if (_document?.id != staging.id) await files.release(staging.id);
+          if (_document?.id != staging.id) {
+            await releaseRetiredVaultSelection(() => files.release(staging.id));
+          }
         }
       }
     }, beforeReplacing: true);

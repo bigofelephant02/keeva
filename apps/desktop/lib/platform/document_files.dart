@@ -1,6 +1,9 @@
 import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
 import 'contracts.dart' show RecentLocation;
 
+/// The provider may have published the new document without a verifiable reply.
+const documentPublicationUncertain = 'publication_uncertain';
+
 /// File transport is injected; only encrypted staging locators enter this layer.
 abstract interface class DocumentFiles {
   Future<SelectedDocument?> choose();
