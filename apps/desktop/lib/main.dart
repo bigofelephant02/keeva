@@ -7212,7 +7212,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           data: unlocked
               ? KeepluneTheme.workspace(context)
               : token == null
-              ? entryDesign(context).theme()
+              ? entryTheme(context)
               : Theme.of(context),
           child: Scaffold(
             backgroundColor: KDesign.of(context).surface,

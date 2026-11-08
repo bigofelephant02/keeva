@@ -14,6 +14,11 @@ KDesign entryDesign(BuildContext context) {
   );
 }
 
+ThemeData entryTheme(BuildContext context, {KColorway? colorway}) =>
+    entryDesign(context).copyWith(colorway: colorway).theme().copyWith(
+      platform: Theme.of(context).platform,
+    );
+
 /// Entry routes share tokens even when pushed from the legacy workspace.
 class EntryTheme extends StatelessWidget {
   const EntryTheme({super.key, required this.child, this.colorway});
@@ -21,7 +26,7 @@ class EntryTheme extends StatelessWidget {
   final KColorway? colorway;
   @override
   Widget build(BuildContext context) => Theme(
-    data: entryDesign(context).copyWith(colorway: colorway).theme(),
+    data: entryTheme(context, colorway: colorway),
     child: child,
   );
 }

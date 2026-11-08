@@ -46,6 +46,7 @@ abstract final class KeepluneTheme {
     Theme.of(context).brightness,
     highContrast: MediaQuery.highContrastOf(context),
     colorway: KColorway.slateDraft,
+    platform: Theme.of(context).platform,
   );
 
   static ThemeData create(
@@ -53,9 +54,11 @@ abstract final class KeepluneTheme {
     Color accent = fallbackAccent,
     bool highContrast = false,
     KColorway colorway = KColorway.indigo,
+    TargetPlatform? platform,
   }) {
+    final hostPlatform = platform ?? defaultTargetPlatform;
     final d = KDesign(
-      profile: switch (defaultTargetPlatform) {
+      profile: switch (hostPlatform) {
         TargetPlatform.iOS => KProfile.ios,
         TargetPlatform.android => KProfile.android,
         _ => KProfile.desktop,
@@ -76,6 +79,7 @@ abstract final class KeepluneTheme {
       shape: WidgetStatePropertyAll(shape),
     );
     return base.copyWith(
+      platform: hostPlatform,
       colorScheme: base.colorScheme.copyWith(
         surfaceContainer: d.navigation,
         surfaceContainerLow: d.background,

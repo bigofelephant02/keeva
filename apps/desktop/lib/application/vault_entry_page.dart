@@ -309,7 +309,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   Widget build(BuildContext context) {
     final workspace = model.workspace;
     final theme = workspace == null
-        ? entryDesign(context).theme()
+        ? entryTheme(context)
         : KeepluneTheme.workspace(context);
     return Theme(
       data: theme,
