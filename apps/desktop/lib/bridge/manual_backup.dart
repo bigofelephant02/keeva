@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 
+import '../platform/manual_backup_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 
-const _platform = MethodChannel('dev.keeplune/core');
 const _maxInteger = 0x7fffffffffffffff;
 bool _positive(Object? value) =>
     value is int && value > 0 && value <= _maxInteger;
@@ -49,12 +49,14 @@ class ManualBackupRequest {
     this.request,
     this._scope,
     this._isCurrent,
+    this._access,
   );
   final BridgeUnlockState session;
   final BigInt revision;
   final int request;
   _Scope _scope;
   final bool Function() _isCurrent;
+  final ManualBackupAccess _access;
   bool _closed = false;
 
   Future<frb.BridgeManualBackupOutcome> run({required bool reconcile}) async {
@@ -97,10 +99,7 @@ class ManualBackupRequest {
     if (_closed || !_isCurrent()) throw _stale();
     Map<String, dynamic>? value;
     try {
-      value = await _platform.invokeMapMethod<String, dynamic>(
-        'prepareManualBackupCheckScope',
-        {'ticket': _scope.ticket, 'request': request},
-      );
+      value = await _access.renew(_scope.ticket, request);
     } catch (_) {
       throw _pending();
     }
@@ -121,21 +120,20 @@ class ManualBackupRequest {
     } catch (_) {
       /* Native's exact opaque owner also closes on reset/end. */
     }
-    await _end(_scope.ticket);
+    await _end(_access, _scope.ticket);
   }
 }
 
-Future<void> _end(String ticket) async {
+Future<void> _end(ManualBackupAccess access, String ticket) async {
   try {
-    await _platform.invokeMethod<bool>('endManualBackupSelection', {
-      'ticket': ticket,
-    });
+    await access.close(ticket);
   } catch (_) {
     /* Lock/source reset may already have retired this selection. */
   }
 }
 
 Future<ManualBackupRequest?> prepareManualBackup({
+  required ManualBackupAccess access,
   required BridgeUnlockState session,
   required BigInt expectedRevision,
   required bool Function() isCurrent,
@@ -147,15 +145,7 @@ Future<ManualBackupRequest?> prepareManualBackup({
     throw _stale();
   Map<String, dynamic>? raw;
   try {
-    raw = await _platform.invokeMapMethod<String, dynamic>(
-      'prepareManualBackupScope',
-      {
-        'host': session.host,
-        'handle': session.handle,
-        'epoch': session.epoch,
-        'selection': session.selection,
-      },
-    );
+    raw = await access.open(session);
   } catch (_) {
     throw _prepareFailed();
   }
@@ -213,16 +203,11 @@ Future<ManualBackupRequest?> prepareManualBackup({
     if (!isCurrent()) throw _stale();
     bool? accepted;
     try {
-      accepted = await _platform.invokeMethod<bool>(
-        'adoptManualBackupRequest',
-        {
-          'host': session.host,
-          'handle': session.handle,
-          'epoch': session.epoch,
-          'registration': scope.registration,
-          'request': request,
-          'ticket': scope.ticket,
-        },
+      accepted = await access.observe(
+        session,
+        registration: scope.registration,
+        request: request,
+        ticket: scope.ticket,
       );
     } catch (_) {
       throw _prepareFailed();
@@ -248,6 +233,7 @@ Future<ManualBackupRequest?> prepareManualBackup({
       request,
       scope,
       isCurrent,
+      access,
     );
   } finally {
     if (!adopted) {
@@ -259,7 +245,7 @@ Future<ManualBackupRequest?> prepareManualBackup({
           );
         } catch (_) {}
       }
-      if (ticket != null) await _end(ticket);
+      if (ticket != null) await _end(access, ticket);
     }
   }
 }

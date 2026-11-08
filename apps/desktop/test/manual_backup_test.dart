@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/manual_backup_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/manual_backup.dart' as backup;
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -190,6 +191,7 @@ void main() {
     RustLib.initMock(api: SyntheticRustApi());
   });
   Future<backup.ManualBackupRequest?> prepare() => backup.prepareManualBackup(
+        access: const ChannelManualBackupAccess(MethodChannel('dev.keeplune/core')),
     session: session,
     expectedRevision: BigInt.from(7),
     isCurrent: () => current,
@@ -216,6 +218,7 @@ void main() {
   test('missing source selection never opens a destination panel', () async {
     await expectLater(
       backup.prepareManualBackup(
+        access: const ChannelManualBackupAccess(MethodChannel('dev.keeplune/core')),
         session: const BridgeUnlockState(
           host: 2,
           handle: 1,

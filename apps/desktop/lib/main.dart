@@ -5616,6 +5616,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> manualBackup() async {
+    final access = ref.read(platformServicesProvider).manualBackupAccess;
+    if (access == null) return;
     final current = token, started = operation, selection = sourceSelection;
     final session = BridgeUnlockState.parse(current);
     if (busy || editing || leaving || session == null) return;
@@ -5674,6 +5676,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           );
       }
       request = await manual_backup.prepareManualBackup(
+        access: access,
         session: session,
         expectedRevision: state.revision,
         isCurrent: isCurrent,

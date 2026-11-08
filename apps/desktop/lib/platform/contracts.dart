@@ -1,3 +1,4 @@
+import 'manual_backup_access.dart';
 import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
 import 'backup_read_access.dart';
@@ -74,6 +75,7 @@ class PlatformServices {
     this.documentPublication,
     this.safeWriteAccess,
     this.backupReadAccess,
+    this.manualBackupAccess,
     this.attachmentExportAccess,
     this.vaultCreationAccess,
     this.entryMetadataDirectory,
@@ -89,6 +91,7 @@ class PlatformServices {
   final DocumentPublication? documentPublication;
   final SafeWriteAccess? safeWriteAccess;
   final BackupReadAccess? backupReadAccess;
+  final ManualBackupAccess? manualBackupAccess;
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? vaultCreationAccess;
   final Future<String> Function()? entryMetadataDirectory;

@@ -1,3 +1,7 @@
+## 2026-11-08 手动备份目标授权接口
+
+manual_backup.dart 不再直接调用 Mac 通道。Mac 注册现有适配器；Linux 与 Android 尚无手动备份适配。Linux 只构建，不开窗。
+
 ## 2026-11-08 锁定撤销系统剪贴板
 
 SensitiveClipboard.clearOwned 是宿主能力。Android 后台访问受系统限制，恢复焦点时重试过期清理。Linux 只构建，不开窗；Android 与 Mac 尚待实机核对。
