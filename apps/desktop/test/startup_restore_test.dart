@@ -17,6 +17,7 @@ void main() {
     'failed',
     'unavailable',
     'manual',
+    'replacement-unavailable',
   ]) {
     testWidgets('startup recent restoration: $mode', (tester) async {
       tester.view.physicalSize = const Size(1120, 760);
@@ -54,6 +55,13 @@ void main() {
                   'recovery': 0,
                 };
               case 'open':
+                if (mode == 'replacement-unavailable') {
+                  expect((call.arguments as Map)['selection'], 'synthetic-selection');
+                  throw PlatformException(
+                    code: 'file_access',
+                    details: {'canReselect': true},
+                  );
+                }
                 return {
                   'name': 'manual.kdbx',
                   'selection': 'manual-selection',
@@ -96,7 +104,7 @@ void main() {
         expect(find.text('manual.kdbx'), findsOneWidget);
       }
       expect(unlocks, 0);
-      expect(opened, ['default', 'enabled', 'failed', 'unavailable'].contains(mode) ? 1 : 0);
+      expect(opened, ['default', 'enabled', 'failed', 'unavailable', 'replacement-unavailable'].contains(mode) ? 1 : 0);
       if (mode == 'enabled' || mode == 'default') {
         expect(find.text('解锁密码库'), findsOneWidget);
         expect(
@@ -127,6 +135,13 @@ void main() {
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pumpAndSettle();
         expect(unlocks, 1);
+      }
+      if (mode == 'replacement-unavailable') {
+        expect(find.text('synthetic.kdbx'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('open')).first);
+        await tester.pumpAndSettle();
+        expect(find.text('synthetic.kdbx'), findsOneWidget);
+        expect(find.byKey(const Key('password')), findsOneWidget);
       }
       if (mode == 'failed') {
         expect(find.text('打开密码库'), findsOneWidget);

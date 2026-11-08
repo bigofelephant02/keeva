@@ -484,12 +484,13 @@ class CoreBridge {
     }
 
     private func openLocation(url: URL, bookmark: Data, expectedSource: Data? = nil, selectedWrites: NewLocation? = nil, result: @escaping FlutterResult) {
+        let fileAccess = NativeFileAccess(backend: SecurityScopedBookmarks())
         do {
+            // Resolve the new file authority before retiring the current selection.
+            let capability = try fileAccess.openBookmark(bookmark)
             reset()
             let selection = UUID().uuidString; selectionID = selection
             channel?.invokeMethod("sourceChanging", arguments: selection)
-            let fileAccess = NativeFileAccess(backend: SecurityScopedBookmarks())
-            let capability = try fileAccess.openBookmark(bookmark)
             let source = try NativeReadSourceBinding(host: host, access: fileAccess, capability: capability)
             access = fileAccess; binding = source; readCapability = capability
             vaultURL = url; readBookmark = bookmark; writeAccess = selectedWrites?.access ?? NativeWriteDirectoryAccess()
@@ -519,7 +520,11 @@ class CoreBridge {
                     return OpenPayload(workspace: nil, id: nil)
                 }
             }
-        } catch { result(failure(error)) }
+        } catch {
+            fileAccess.shutdown()
+            selectedWrites?.access.shutdown()
+            result(failure(error))
+        }
     }
 
     var hasActiveSession: Bool { activeSession != nil }
