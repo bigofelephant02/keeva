@@ -144,6 +144,34 @@ impl Drop for AuthFixture {
     }
 }
 #[test]
+fn document_entry_session_cannot_bind_a_writer_with_a_directory_scope() {
+    let (f, _, provider, old_registration) = prepared_mode(true);
+    let owner = f.request.host_handle;
+    assert_eq!(kl_restore_scope_unregister(owner, old_registration), 0);
+    let before = f.bytes();
+    let path = f.root.path().join("vault/synthetic.kdbx");
+    let source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
+    let registration = register_restore(&f, source, &provider);
+    let session = crate::document_entry::unlock(owner, source, PASSWORD).unwrap();
+    assert!(!session.editable);
+    let authorization = crate::api::authorize_vault_editing(
+        owner,
+        source,
+        registration,
+        session.session_handle,
+        session.epoch,
+        0,
+        None,
+        None,
+    );
+    assert!(matches!(
+        authorization,
+        Err(BridgeEditingAuthorizationError::UnsupportedFormat)
+    ));
+    assert_eq!(f.bytes(), before);
+}
+
+#[test]
 fn typed_editing_authorization_first_bind_confirm_and_unacknowledged_cleanup() {
     let _gate = crate::ABI_TEST_GATE
         .lock()
