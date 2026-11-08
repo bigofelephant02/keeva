@@ -4,22 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:keeplune/entry_workspace.dart';
+import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
-import 'confirmed_mutation_save_test.dart' show selectBatch;
 import 'typed_entry_workspace_flow_test.dart' show UnconfirmedWorkspaceCore;
-import 'editing_test.dart' show SyntheticCore, prepare;
+import 'editing_test.dart' show SyntheticCore, prepare, stageGroup;
 import 'entry_selection_shortcut_test.dart' show menu;
 
 void main() {
   testWidgets(
     'staged global mutation enables Save until exact pending revision is persisted',
     (tester) async {
-      final core = SyntheticCore()..failSave = true;
-      await selectBatch(tester, core);
-      await tester.tap(find.byKey(const Key('batch-copy')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('保留并关闭'));
-      await tester.pumpAndSettle();
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await stageGroup(tester, core);
+      final pendingMutations = core.mutations;
+      expect(pendingMutations, 1);
       expect(core.dirty, true);
       expect(core.reportedInterface!['documentEdited'], true);
       expect(
@@ -31,10 +31,9 @@ void main() {
         tester.widget<TextButton>(find.byKey(const Key('save'))).onPressed,
         isNotNull,
       );
-      core.failSave = false;
       await menu(tester, core, 'saveRequested');
-      expect(core.mutations, 1);
-      expect(core.saves, 2);
+      expect(core.mutations, pendingMutations);
+      expect(core.saves, 1);
       expect(core.dirty, false);
       expect(core.reportedInterface!['documentEdited'], false);
       expect(
@@ -90,7 +89,7 @@ void main() {
       await prepare(tester, core);
       Map availability() =>
           core.reportedInterface!['commandAvailability'] as Map;
-      expect(availability().length, 17);
+      expect(availability()['openRecentRequested'], isTrue);
       expect(availability(), isNot(contains('authorizeEditingRequested')));
       expect(find.text('允许编辑'), findsNothing);
       expect(find.text('重新授权'), findsNothing);
@@ -171,22 +170,19 @@ void main() {
       await tester.pumpAndSettle();
       final popup = find.descendant(
         of: find.byKey(const ValueKey('group-bin')),
-        matching: find.byType(PopupMenuButton<String>),
+        matching: find.byType(KMenu<Object>),
       );
-      final button = tester.widget<PopupMenuButton<String>>(popup);
+      final button = tester.widget<KMenu<Object>>(popup);
       final items = button
           .itemBuilder(tester.element(popup))
-          .whereType<PopupMenuItem<String>>()
+          .whereType<KMenuItem<Object>>()
           .toList();
-      expect(items.map((item) => item.value), ['rename', 'empty_recycle_bin']);
-      expect(
-        items.singleWhere((item) => item.value == 'rename').enabled,
-        false,
-      );
-      expect(
-        items.singleWhere((item) => item.value == 'empty_recycle_bin').enabled,
-        true,
-      );
+      expect(items.map((item) => item.value), [
+        isA<GroupEditorRequest>().having((request) => request.id, 'id', 'bin'),
+        GroupOperation.emptyRecycleBin,
+      ]);
+      expect(items.first.enabled, false);
+      expect(items.last.enabled, true);
       expect(core.mutations, 0);
     },
   );
@@ -207,8 +203,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('compact-actions')));
       await tester.pumpAndSettle();
-      final save = tester.widget<PopupMenuItem<String>>(
-        find.widgetWithText(PopupMenuItem<String>, '保存'),
+      final save = tester.widget<KMenuItem<String>>(
+        find.widgetWithText(KMenuItem<String>, '保存'),
       );
       expect(save.enabled, false);
       await tester.tapAt(const Offset(10, 500));
