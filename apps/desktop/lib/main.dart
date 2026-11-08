@@ -7088,7 +7088,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             recordsUnavailable: recentError != null,
           ),
           showSettings: nativeWindow,
-          focusKey: ValueKey('authentication-focus-$sourceSelection'),
+          selection: sourceSelection,
           title: recovery == 4 ? '恢复保留的修改' : '解锁密码库',
           submitLabel: recovery == 4 ? '验证并恢复' : '解锁',
           feedback: showPasswordError ? null : entryFeedback(),
@@ -7102,7 +7102,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onUnlock: busy || editing || name == null ? null : unlock,
           onEmptyPassword: () => setState(() => error = missingVaultPassword),
           password: password,
-          autofocusPassword: true,
           passwordError: showPasswordError ? error : null,
           onPasswordChanged: (_) {
             if (showPasswordError) setState(() => error = null);

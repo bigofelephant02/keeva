@@ -43,6 +43,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   bool get canReselect;
   String? get name;
   String? get vaultTitle;
+  String? get selectedSource;
   bool get unlocked;
   VaultWorkspaceAccess? get workspace;
   Future<bool> open();
@@ -177,6 +178,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   String? error;
   bool canReselect = false;
   String? get vaultTitle => _windowSession.vaultTitle;
+  String? get selectedSource => _windowSession.selectedSource;
   String? get name => vaultTitle ?? _document?.name;
   bool get unlocked => _windowSession.value.session != null;
   VaultWorkspaceAccess? _workspace;

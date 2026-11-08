@@ -43,7 +43,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   final password = TextEditingController();
   final creationDialogs = DraftDialogs();
   final recentPicker = RecentVaultPickerFlow();
-  bool creating = false, obscure = true;
+  bool creating = false;
   Object? authentication;
   bool restoring = true, preferencesOpen = false;
   String? validation;
@@ -282,10 +282,9 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     recent: model.recent,
     name: model.name,
     vaultTitle: model.vaultTitle,
+    selection: model.selectedSource,
     canSwitchSelection: !model.busy,
     password: password,
-    obscurePassword: obscure,
-    onPasswordVisibilityChanged: () => setState(() => obscure = !obscure),
     onPasswordChanged: (_) {
       if (validation != null || showPasswordError) {
         setState(() {

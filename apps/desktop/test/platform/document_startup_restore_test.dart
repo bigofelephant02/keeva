@@ -973,6 +973,9 @@ void main() {
       expect(files.reopened, 1);
       expect(model.name, location.name);
       expect(find.text('解锁密码库'), findsWidgets);
+      final input = tester.state<EditableTextState>(find.byType(EditableText));
+      expect(input.widget.focusNode.hasFocus, isTrue);
+      expect(input.widget.obscureText, isTrue);
       expect(model.unlocked, isFalse);
       await tester.pumpWidget(const SizedBox.shrink());
       expect(core.closed, 1);

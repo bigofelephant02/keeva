@@ -81,6 +81,7 @@ class VaultAccessPage extends StatelessWidget {
     VoidCallback? onEmptyPassword,
     String? name,
     String? vaultTitle,
+    String? selection,
     bool showCreate = true,
     bool showSettings = true,
     bool busy = false,
@@ -88,14 +89,10 @@ class VaultAccessPage extends StatelessWidget {
     VoidCallback? onRetry,
     Widget? feedback,
     String? passwordError,
-    bool obscurePassword = true,
-    bool autofocusPassword = false,
-    VoidCallback? onPasswordVisibilityChanged,
     ValueChanged<String>? onPasswordChanged,
     Widget? alternative,
     String title = '解锁密码库',
     String submitLabel = '解锁',
-    Key? focusKey,
   }) {
     void submit() {
       final secret = password.text;
@@ -126,9 +123,9 @@ class VaultAccessPage extends StatelessWidget {
               style: KDesign.of(context).typography.body,
               textAlignVertical: TextAlignVertical.center,
               controller: password,
-              autofocus: autofocusPassword,
+              autofocus: onUnlock != null,
               enabled: onUnlock != null,
-              obscureText: obscurePassword,
+              obscureText: true,
               autofillHints: null,
               autocorrect: false,
               enableSuggestions: false,
@@ -142,19 +139,6 @@ class VaultAccessPage extends StatelessWidget {
               decoration: InputDecoration(
                 errorText: passwordError,
                 errorMaxLines: 2,
-                suffixIcon: onPasswordVisibilityChanged == null
-                    ? null
-                    : KIconButton(
-                        tooltip: obscurePassword ? '显示主密码' : '隐藏主密码',
-                        onPressed: onUnlock == null
-                            ? null
-                            : onPasswordVisibilityChanged,
-                        icon: Icon(
-                          obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                      ),
               ),
             ),
             semanticLabel: '主密码',
@@ -164,7 +148,7 @@ class VaultAccessPage extends StatelessWidget {
       alternative: alternative,
       title: title,
       submitLabel: submitLabel,
-      focusKey: focusKey,
+      focusKey: ValueKey(selection),
       selector: VaultSwitchMenu(
         key: const Key('locked-vault-menu'),
         name: vaultTitle ?? vaultFileLabel(name ?? recent.firstOrNull?.name ?? '密码库'),

@@ -45,6 +45,8 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   String? get vaultTitle => null;
   @override
+  String? get selectedSource => name;
+  @override
   bool unlocked = false;
   int creates = 0, locks = 0, unlocks = 0;
   bool rejectPassword = false;
