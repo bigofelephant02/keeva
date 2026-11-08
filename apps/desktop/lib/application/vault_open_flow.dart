@@ -6,13 +6,15 @@ class VaultOpenFlow<T> {
   VaultOpenFlow({
     required Future<T?> Function() choose,
     required Future<T> Function(String) reopen,
+    required Future<T> Function(String) reload,
     required Future<List<RecentLocation>> Function() readRecent,
   }) : _choose = choose,
        _reopen = reopen,
+       _reload = reload,
        _readRecent = readRecent;
 
   final Future<T?> Function() _choose;
-  final Future<T> Function(String) _reopen;
+  final Future<T> Function(String) _reopen, _reload;
   final Future<List<RecentLocation>> Function() _readRecent;
 
   int _revision = 0;
@@ -21,6 +23,14 @@ class VaultOpenFlow<T> {
 
   Future<T?> select(String? recentId) async =>
       recentId == null ? await _choose() : await _reopen(recentId);
+
+  /// Re-read the exact current selection without consulting recent records.
+  Future<T> reload(String selection) async {
+    if (selection.isEmpty) {
+      throw const PlatformFailure('file_access', '文件位置已失效，请重新选择密码库。');
+    }
+    return _reload(selection);
+  }
 
   Future<bool> refresh({
     required bool Function() active,

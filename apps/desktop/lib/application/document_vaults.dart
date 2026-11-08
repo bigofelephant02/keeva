@@ -88,6 +88,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     choose: files.choose,
     reopen: files.reopen,
+    reload: files.refresh,
     readRecent: files.recent,
   );
   List<RecentLocation> get recent => vaultOpenFlow.records;
@@ -310,7 +311,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       try {
         final location = await request.openCreated();
         if (!current()) return false;
-        final selected = await files.refresh(location['selection'] as String);
+        final selected = await vaultOpenFlow.reload(location['selection'] as String);
         await _adopt(selected, generation);
       } catch (_) {
         throw const PlatformFailure(
@@ -334,7 +335,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _run((generation) async {
         final document = _document;
         if (document == null) return;
-        final refreshed = await files.refresh(document.id);
+        final refreshed = await vaultOpenFlow.reload(document.id);
         await _adopt(refreshed, generation, remember: false);
         if (generation == _generation) await _unlock(password, generation);
       });
@@ -473,7 +474,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           }
           return _run((generation) async {
             try {
-              final refreshed = await files.refresh(selection);
+              final refreshed = await vaultOpenFlow.reload(selection);
               await _adopt(refreshed, generation, remember: false);
             } catch (_) {
               throw const PlatformFailure(

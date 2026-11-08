@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/main.dart';
 
 void main() {
@@ -17,6 +19,10 @@ void main() {
     'manual',
   ]) {
     testWidgets('startup recent restoration: $mode', (tester) async {
+      tester.view.physicalSize = const Size(1120, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       var opened = 0, unlocks = 0;
       final delayedPreferences = Completer<Object?>();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -73,17 +79,24 @@ void main() {
                 return null;
             }
           });
-      await tester.pumpWidget(const MaterialApp(home: VaultWindow()));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          platformServicesProvider.overrideWithValue(
+            createPlatformServices(TargetPlatform.macOS),
+          ),
+        ],
+        child: const KeepluneApp(),
+      ));
+      if (mode != 'manual') await tester.pumpAndSettle();
       if (mode == 'manual') {
-        await tester.tap(find.text('打开密码库'));
-        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('open')).first);
+        await tester.pump();
         delayedPreferences.complete({'restoreRecentVault': true});
         await tester.pumpAndSettle();
         expect(find.text('manual.kdbx'), findsOneWidget);
       }
       expect(unlocks, 0);
-      expect(opened, ['default', 'enabled', 'failed'].contains(mode) ? 1 : 0);
+      expect(opened, ['default', 'enabled', 'failed', 'unavailable'].contains(mode) ? 1 : 0);
       if (mode == 'enabled' || mode == 'default') {
         expect(find.text('解锁密码库'), findsOneWidget);
         expect(

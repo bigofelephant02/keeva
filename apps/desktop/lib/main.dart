@@ -285,6 +285,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     reopen: (id) => platformCall(
       (locations) => locations.reopen(id, currentSelection: sourceSelection),
     ),
+    reload: (selection) => platformCall((locations) => locations.reload(selection)),
     readRecent: () => platformCall((locations) => locations.recent()),
   );
   List<Map<String, dynamic>> get recentVaults => [
@@ -2506,7 +2507,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (selection == null || selection.isEmpty) {
       throw PlatformException(code: 'core_4', message: '文件位置已改变，请重新打开密码库');
     }
-    return platformCall((locations) => locations.reload(selection));
+    return vaultOpenFlow.reload(selection);
   }
 
   Future<void> open({String? recentID}) async {
