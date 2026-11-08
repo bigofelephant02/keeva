@@ -19,6 +19,8 @@ import 'android_documents.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
 
+const _sessionLockChannel = EventChannel('dev.keeplune/session-lock');
+
 /// The only platform selection point for these ports. Tests override this
 /// provider with synthetic implementations, not production channel mocks.
 final platformServicesProvider = Provider<PlatformServices>(
@@ -47,6 +49,7 @@ PlatformServices createPlatformServices(
         PlatformCapability.documentCreation,
       },
       locations: UnsupportedLocations(),
+      systemLockEvents: _sessionLockChannel.receiveBroadcastStream(),
       runtime: AndroidDocumentRuntime(),
       documentFiles: const AndroidDocumentFiles(),
       websiteLauncher: const ChannelWebsiteLauncher(
@@ -71,9 +74,7 @@ PlatformServices createPlatformServices(
         PlatformCapability.documentCreation,
       },
       locations: UnsupportedLocations(),
-      systemLockEvents: const EventChannel(
-        'dev.keeplune/session-lock',
-      ).receiveBroadcastStream(),
+      systemLockEvents: _sessionLockChannel.receiveBroadcastStream(),
       runtime: LinuxDocumentRuntime(),
       documentFiles: const LinuxDocumentFiles(),
       documentBackupReadAccess: LinuxDocumentBackupReadAccess.new,
