@@ -4,6 +4,8 @@ import 'package:keeplune/credentials_dialog.dart';
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/bridge/vault_settings.dart';
 import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/application/window_session.dart';
+import 'package:keeplune/main.dart' show buildUnlockedVaultWorkspace;
 import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
@@ -544,6 +546,18 @@ class _PagedGroupAccess extends _GroupMoveAccess {
   }
 }
 
+Widget productionWorkspace(RustVaultWorkspaceAccess access) => ProviderScope(
+  overrides: [
+    windowSessionProvider.overrideWith((_) {
+      final controller = WindowSessionController();
+      controller.selectSource(access.session.selection, filename: 'Synthetic.kdbx');
+      controller.publish(access.session, operation: controller.value.operation);
+      return controller;
+    }),
+  ],
+  child: buildUnlockedVaultWorkspace(access, 'Synthetic', ActionRegistry({})),
+);
+
 void main() {
   testWidgets('selected entry retains its summary and rejects an older icon for the same ID', (tester) async {
     final selection = WorkspaceEntrySelection();
@@ -636,24 +650,20 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
         theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
-        home: VaultWorkspacePage(
-          access: _ShortcutEntryAccess(writable: false),
-          name: 'Synthetic',
-          windowCommands: ActionRegistry({}),
-        ),
+        home: productionWorkspace(_ShortcutEntryAccess(writable: false)),
       ),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-0')));
     await tester.pumpAndSettle();
-    expect(find.byType(VaultEntryDetailPane), findsOneWidget);
+    expect(find.byKey(const Key('entry-more-actions')), findsOneWidget);
 
     await tester.tap(find.byTooltip('排序：标题'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('修改日期'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('排序：修改日期'), findsOneWidget);
-    expect(find.byType(VaultEntryDetailPane), findsNothing);
+    expect(find.byKey(const Key('entry-more-actions')), findsNothing);
     expect(find.text('选择条目查看详情'), findsOneWidget);
   });
 
@@ -666,15 +676,11 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
         theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
-        home: VaultWorkspacePage(
-          access: access,
-          name: 'Synthetic',
-          windowCommands: ActionRegistry({}),
-        ),
+        home: productionWorkspace(access),
       ),
     ));
     await tester.pumpAndSettle();
-    final notice = find.byKey(const Key('workspace-error'));
+    final notice = find.byKey(const Key('error'));
     expect(notice, findsOneWidget);
     await tester.tap(find.byKey(const Key('entry-0')));
     await tester.pumpAndSettle();
@@ -786,9 +792,7 @@ void main() {
             profile: KProfile.desktop,
             brightness: Brightness.light,
           ).theme(),
-          home: VaultWorkspacePage(
-            access: access, name: 'Synthetic', windowCommands: ActionRegistry({}),
-          ),
+          home: productionWorkspace(access),
         ),
       ));
       await tester.pumpAndSettle();

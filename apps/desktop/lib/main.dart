@@ -655,10 +655,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   bool get ownsSession => widget.unlockedAccess == null;
   bool navigationChosen = false;
+  bool groupReadFailed = false;
 
   RustVaultWorkspaceAccess? get workspaceAccess {
     if (!mounted) return null;
-    if (!ownsSession) return sessionController.workspace;
+    if (widget.unlockedAccess case final access?) {
+      return switch (access) {
+        RustVaultWorkspaceAccess() when access.active &&
+            identical(sessionController.value.session, access.session) => access,
+        _ => null,
+      };
+    }
     return sessionController.bindWorkspace(
       createWorkspaceAccess,
       isOwnerCurrent: () => mounted,
@@ -1259,7 +1266,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             if (widget.windowCommands case final window?)
               for (final command in [
                 AppCommand.open,
-                AppCommand.openRecent,
                 AppCommand.closeVault,
                 AppCommand.newVault,
                 AppCommand.lock,
@@ -1280,13 +1286,43 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
         )
         ..registerRecentVaultCommands(
-          enabled: () => mounted && !busy && !editing && !leaving,
-          select: (id) => open(recentID: id),
-          forget: forgetRecentVault,
-          showPicker: chooseRecentVault,
-          clear: clearRecentVaults,
+          enabled: () => mounted && !busy && !editing && !leaving &&
+              (widget.windowCommands?.isEnabled(AppCommand.openRecent) ?? true),
+          select: (id) async {
+            final window = widget.windowCommands;
+            if (window == null) {
+              await open(recentID: id);
+            } else {
+              await window.invokeArgument(selectRecentVaultCommand, id);
+            }
+          },
+          forget: (id) async {
+            final window = widget.windowCommands;
+            if (window == null) {
+              await forgetRecentVault(id);
+            } else {
+              await window.invokeArgument(forgetRecentVaultCommand, id);
+            }
+          },
+          showPicker: () async {
+            final window = widget.windowCommands;
+            if (window == null) {
+              await chooseRecentVault();
+            } else {
+              await window.invoke(AppCommand.openRecent);
+            }
+          },
+          clear: () async {
+            final window = widget.windowCommands;
+            if (window == null) {
+              await clearRecentVaults();
+            } else {
+              await window.invoke(AppCommand.clearRecent);
+            }
+          },
           hasReadableRecords: () =>
-              !vaultOpenFlow.clearing && recentVaults.isNotEmpty && recentError == null,
+              widget.windowCommands?.isEnabled(AppCommand.clearRecent) ??
+              (!vaultOpenFlow.clearing && recentVaults.isNotEmpty && recentError == null),
         )
         ..registerArgument(
           groupEditorCommand,
@@ -1547,6 +1583,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }) {
     vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
+    groupReadFailed = false;
     quickIntent++;
     quickQuery++;
     quickStatus = null;
@@ -1646,6 +1683,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void failure(PlatformException e) {
     vaultReselectionAvailable = false;
+    groupReadFailed = false;
     presentationFailureGeneration++;
     savedContentReloadAvailable = false;
     error = e.message ?? '无法完成操作，请重试';
@@ -3232,7 +3270,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         clearSelection();
         request = selectionRequest;
         entrySelection.choose(entry);
-        error = null;
+        if (!groupReadFailed) error = null;
         navigationController.showContent(NavigationPane.detail);
       },
       onFailure: () {
@@ -4513,10 +4551,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       more: more,
       sessionIsCurrent: () => mounted && started == operation && access.active,
       update: setState,
-      onFailure: (error) => failure(error is PlatformException
-          ? error
-          : PlatformException(code: 'groups', message: '无法读取分组，请重试。')),
+      onFailure: (error) {
+        failure(error is PlatformException
+            ? error
+            : PlatformException(code: 'groups', message: '无法读取分组，请重试。'));
+        groupReadFailed = true;
+      },
     );
+  }
+
+  Future<void> retryGroups() async {
+    if (!groupReadFailed || busy || editing || leaving) return;
+    setState(() {
+      groupReadFailed = false;
+      error = null;
+    });
+    await loadGroups();
   }
 
   void expandGroupAncestors(String? id) {
@@ -6111,6 +6161,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           actions: [
             if (vaultReselectionAvailable)
               (label: '重新选择密码库', run: commandHandler(AppCommand.open)),
+            if (groupReadFailed)
+              (label: '重试', run: busy || editing || leaving ? null : retryGroups),
             if (savedContentReloadAvailable)
               (
                 label: '重新加载',
@@ -6120,6 +6172,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               label: '关闭',
               run: () => setState(() {
                 error = null;
+                groupReadFailed = false;
                 vaultReselectionAvailable = false;
                 savedContentReloadAvailable = false;
               }),

@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/app_entry.dart';
 import 'package:keeplune/main.dart' show VaultWindow, buildUnlockedVaultWorkspace;
 import 'package:keeplune/application/vault_navigation_location.dart';
-import 'package:keeplune/application/vault_workspace_page.dart';
 import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/application/accepted_mutation_save.dart';
@@ -1056,12 +1055,19 @@ void main() {
     await tester.pumpAndSettle();
     final workspace = find.byType(VaultWindow);
     expect(workspace, findsOneWidget);
-    expect(find.byType(VaultWorkspacePage), findsNothing);
     expect(find.byKey(const Key('list-to-groups')), findsNothing);
     await tester.tap(find.byKey(const Key('workspace-sidebar')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sidebar-pane')), findsOneWidget);
     expect(find.byKey(const Key('groups-to-list')), findsNothing);
+    await tester.tap(find.byKey(const Key('workspace-vault-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('切换密码库…'));
+    await tester.pumpAndSettle();
+    expect(find.text('最近打开的密码库'), findsOneWidget);
+    expect(find.text('Synthetic.kdbx'), findsWidgets);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-sidebar')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('filter')), findsOneWidget);
@@ -1103,7 +1109,10 @@ void main() {
         restoreRecentOnStartup: () => preferences.future,
       );
       await tester.pumpWidget(MaterialApp(
-        home: VaultEntryPage(createUseCase: () => model),
+        home: VaultEntryPage(
+          buildWorkspace: buildUnlockedVaultWorkspace,
+          createUseCase: () => model,
+        ),
       ));
       await tester.pump();
       expect(files.reopened, 0);

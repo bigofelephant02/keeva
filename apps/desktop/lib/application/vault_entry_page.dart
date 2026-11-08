@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'vault_workspace_page.dart';
 import '../vault_creation_fields.dart';
 import '../vault_name_label.dart';
 
@@ -34,13 +33,13 @@ class VaultEntryPage extends ConsumerStatefulWidget {
     this.useMetaForShortcuts = false,
     this.systemLockEvents,
     this.idleLockAfter,
-    this.buildWorkspace,
+    required this.buildWorkspace,
   });
   final bool canCreate, useMetaForShortcuts;
   final Stream<Object?>? systemLockEvents;
   final Duration? idleLockAfter;
   final VaultEntryUseCase Function() createUseCase;
-  final UnlockedVaultBuilder? buildWorkspace;
+  final UnlockedVaultBuilder buildWorkspace;
   @override
   ConsumerState<VaultEntryPage> createState() => _VaultEntryPageState();
 }
@@ -282,12 +281,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         workspaceSessionKey: workspace == null ? null : ObjectKey(workspace),
         workspace: workspace == null
             ? null
-            : widget.buildWorkspace?.call(workspace, name, commands) ??
-                VaultWorkspacePage(
-                  access: workspace,
-                  name: name,
-                  windowCommands: commands,
-                ),
+            : widget.buildWorkspace(workspace, name, commands),
       ),
     );
   }

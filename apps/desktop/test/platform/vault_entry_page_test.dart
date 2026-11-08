@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:keeplune/main.dart' show buildUnlockedVaultWorkspace;
+
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -111,7 +113,10 @@ void main() {
       ..error = '文件访问已失效，请重新选择密码库。'
       ..canReselect = true;
     await tester.pumpWidget(MaterialApp(
-      home: VaultEntryPage(createUseCase: () => entry),
+      home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
+        createUseCase: () => entry,
+      ),
     ));
     await tester.pumpAndSettle();
 
@@ -129,7 +134,10 @@ void main() {
       ..name = 'Synthetic.kdbx'
       ..rejectPassword = true;
     await tester.pumpWidget(MaterialApp(
-      home: VaultEntryPage(createUseCase: () => entry),
+      home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
+        createUseCase: () => entry,
+      ),
     ));
     await tester.pumpAndSettle();
     final field = find.byType(EditableText);
@@ -168,7 +176,10 @@ void main() {
     );
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
-      child: MaterialApp(home: VaultEntryPage(createUseCase: () => entry)),
+      child: MaterialApp(home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
+        createUseCase: () => entry,
+      )),
     ));
     await tester.pumpAndSettle();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -188,7 +199,10 @@ void main() {
       ..name = 'Synthetic.kdbx'
       ..busy = true;
     await tester.pumpWidget(MaterialApp(
-      home: VaultEntryPage(createUseCase: () => entry),
+      home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
+        createUseCase: () => entry,
+      ),
     ));
     await tester.pump();
 
@@ -206,7 +220,10 @@ void main() {
   testWidgets('locked vault uses the shared open keyboard command', (tester) async {
     final entry = Entry();
     await tester.pumpWidget(MaterialApp(
-      home: VaultEntryPage(createUseCase: () => entry),
+      home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
+        createUseCase: () => entry,
+      ),
     ));
     await tester.pumpAndSettle();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -226,6 +243,7 @@ void main() {
     final entry = Entry()..busy = true;
     await tester.pumpWidget(MaterialApp(
       home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
         createUseCase: () => entry,
         systemLockEvents: locks.stream,
       ),
@@ -249,6 +267,7 @@ void main() {
     final entry = Entry();
     await tester.pumpWidget(MaterialApp(
       home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
         createUseCase: () => entry,
         systemLockEvents: locks.stream,
       ),
@@ -266,7 +285,10 @@ void main() {
 
   testWidgets('retrying the selected creation target freezes the form', (tester) async {
     final entry = Entry()..creationOutcome = VaultCreationOutcome.retrySameDestination;
-    await tester.pumpWidget(MaterialApp(home: VaultEntryPage(createUseCase: () => entry)));
+    await tester.pumpWidget(MaterialApp(home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
+        createUseCase: () => entry,
+      )));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
     await tester.pumpAndSettle();
@@ -287,7 +309,10 @@ void main() {
 
   testWidgets('uncertain creation closes without offering another creation', (tester) async {
     final entry = Entry()..creationOutcome = VaultCreationOutcome.checkDestination;
-    await tester.pumpWidget(MaterialApp(home: VaultEntryPage(createUseCase: () => entry)));
+    await tester.pumpWidget(MaterialApp(home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
+        createUseCase: () => entry,
+      )));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
     await tester.pumpAndSettle();
@@ -313,7 +338,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final entry = Entry();
     await tester.pumpWidget(
-      MaterialApp(home: VaultEntryPage(createUseCase: () => entry)),
+      MaterialApp(home: VaultEntryPage(
+        buildWorkspace: buildUnlockedVaultWorkspace,
+        createUseCase: () => entry,
+      )),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
