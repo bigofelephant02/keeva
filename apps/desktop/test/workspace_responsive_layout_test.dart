@@ -144,6 +144,45 @@ void main() {
     expect(find.text('测试分组').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('narrow toolbar, Escape and system back share one action', (
+    tester,
+  ) async {
+    var returned = 0;
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      theme: KeepluneTheme.create(Brightness.light),
+      home: const Scaffold(),
+    ));
+    navigator.currentState!.push<void>(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 600,
+            child: VaultWorkspaceBody(
+              navigation: const WindowNavigation(pane: NavigationPane.detail),
+              hasSelection: true,
+              onBack: () => returned++,
+              toolbarTitle: 'Synthetic',
+              toolbarCommands: ActionRegistry({}),
+              sidebar: (_, _) => const SizedBox(),
+              entries: (_, _) => const SizedBox(),
+              detail: (_, _) => const Focus(autofocus: true, child: SizedBox()),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(returned, 1);
+    await navigator.currentState!.maybePop();
+    expect(returned, 2);
+    expect(navigator.currentState!.canPop(), isTrue);
+    await tester.tap(find.byTooltip('返回'));
+    expect(returned, 3);
+  });
+
   testWidgets('active detail keeps its mounted element across pane changes', (
     tester,
   ) async {
@@ -167,7 +206,8 @@ void main() {
               child: VaultWorkspaceBody(
                 navigation: navigation,
                 hasSelection: true,
-                editorOpen: true,
+                editorOpen: value != 600,
+                onBack: () {},
                 sidebar: (_, _) => const SizedBox(key: sidebar),
                 entries: (_, _) => const SizedBox(key: entries),
                 detail: (_, _) => const TextField(key: editor),

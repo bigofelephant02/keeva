@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'action_registry.dart';
@@ -154,16 +155,21 @@ class VaultWorkspaceBody extends StatelessWidget {
                 Expanded(child: panes),
               ],
             );
-      if (back == null ||
-          returnFrom == null) {
-        return body;
-      }
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) back();
+      if (back == null) return body;
+      // Keep the content mounted when a resize or editor transition changes
+      // whether back belongs to the pane or the enclosing route.
+      return CallbackShortcuts(
+        bindings: {
+          if (returnFrom != null)
+            const SingleActivator(LogicalKeyboardKey.escape): back,
         },
-        child: body,
+        child: PopScope(
+          canPop: returnFrom == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && returnFrom != null) back();
+          },
+          child: body,
+        ),
       );
     },
   );
