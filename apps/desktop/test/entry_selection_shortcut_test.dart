@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart' show coreChannel, KeepluneApp;
+import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/entry_shortcuts.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
@@ -132,6 +133,44 @@ void main() {
       expect(core.reportedInterface?['entryEditAvailable'], true);
     },
   );
+
+  testWidgets('workspace shortcut uses the host modifier and current command', (
+    tester,
+  ) async {
+    var enabled = true;
+    var calls = 0;
+    final commands = ActionRegistry({
+      AppCommand.find: CommandBinding(
+        enabled: () => enabled,
+        execute: () { calls++; },
+      ),
+    });
+    for (final useMeta in [false, true]) {
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: CallbackShortcuts(
+          bindings: workspaceShortcutBindings(commands, useMeta: useMeta),
+          child: const Focus(autofocus: true, child: SizedBox.shrink()),
+        ),
+      ));
+      await tester.pump();
+      final modifier = useMeta ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
+      final other = useMeta ? LogicalKeyboardKey.controlLeft : LogicalKeyboardKey.metaLeft;
+      final previous = calls;
+      await tester.sendKeyDownEvent(other);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(other);
+      expect(calls, previous);
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      expect(calls, previous + 1);
+      enabled = false;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(modifier);
+      expect(calls, previous + 1);
+      enabled = true;
+    }
+  });
 
   test('a blocked dynamic shortcut does not consume input key handling', () {
     var allowed = false;

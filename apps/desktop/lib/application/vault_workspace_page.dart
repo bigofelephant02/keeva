@@ -27,6 +27,7 @@ import '../vault_detail_field.dart';
 import '../entry_presentation.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
+import 'entry_shortcuts.dart';
 import 'action_registry.dart';
 import 'manual_backup_flow.dart';
 import '../bridge/manual_backup.dart';
@@ -44,17 +45,19 @@ class VaultWorkspacePage extends ConsumerStatefulWidget {
     required this.access,
     required this.name,
     required this.onSwitch,
+    required this.onOpen,
     required this.onLock,
   });
   final VaultWorkspaceAccess access;
   final String name;
-  final VoidCallback onSwitch, onLock;
+  final VoidCallback onSwitch, onOpen, onLock;
   @override
   ConsumerState<VaultWorkspacePage> createState() => _VaultWorkspacePageState();
 }
 
 class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   final search = TextEditingController();
+  final searchFocus = FocusNode(debugLabel: 'workspace-entry-search');
   Timer? debounce, idle;
   int idleMinutes = 0;
   void activityPointer(PointerEvent event) {
@@ -80,6 +83,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   int request = 0, offset = 0, total = 0;
   bool settingsOpen = false, backingUp = false;
   late final workspaceCommands = ActionRegistry({
+    AppCommand.find: CommandBinding(
+      enabled: () => workspaceCurrent,
+      execute: focusSearch,
+    ),
+    AppCommand.open: CommandBinding(
+      enabled: () => workspaceCurrent,
+      execute: () => widget.onOpen(),
+    ),
     AppCommand.openRecent: CommandBinding(
       enabled: () => mounted && widget.access.active,
       execute: () => widget.onSwitch(),
@@ -187,6 +198,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     if (selectedIcon case final icon?) {
       unawaited(MemoryImage(icon.bytes).evict());
     }
+    searchFocus.dispose();
     search.dispose();
     super.dispose();
   }
@@ -478,6 +490,18 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
+  bool get workspaceCurrent => mounted && widget.access.active &&
+      (ModalRoute.of(context)?.isCurrent ?? false);
+
+  void focusSearch() {
+    navigationController.showContent(
+      NavigationPane.entries,
+      context.size?.width ?? MediaQuery.sizeOf(context).width,
+    );
+    searchFocus.requestFocus();
+    search.selection = TextSelection(baseOffset: 0, extentOffset: search.text.length);
+  }
+
   void toggleSidebar() {
     final layout = VaultWorkspaceLayout(
       context.size?.width ?? MediaQuery.sizeOf(context).width,
@@ -592,6 +616,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               ? '搜索结果'
               : favoritesOnly ? '收藏' : recentOnly ? '最近使用' : tagFilter != null ? '标签条目' : group == null ? '全部条目' : '分组条目',
           search: search,
+          searchFocus: searchFocus,
           onSearch: (_) {
             debounce?.cancel();
             debounce = Timer(const Duration(milliseconds: 250), load);
@@ -708,69 +733,75 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       idleMinutes = preferences.idleMinutes;
       activity();
     }
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        final layout = VaultWorkspaceLayout(bounds.maxWidth);
-        final panes = layout.visiblePanes(
-          navigation,
-          hasSelection: selected != null,
-        );
-        final back = layout.narrow && navigation.pane != NavigationPane.entries;
-        final heading = layout.narrow && panes.detail
-            ? '条目'
-            : layout.narrow && panes.sidebar
-            ? '密码库'
-            : widget.name;
-        void showEntries() => navigationController.showPane(NavigationPane.entries);
-        return PopScope(
-          canPop: !back,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && back) showEntries();
+    return CallbackShortcuts(
+      bindings: workspaceShortcutBindings(workspaceCommands, useMeta: false),
+      child: Focus(
+        autofocus: true,
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final layout = VaultWorkspaceLayout(bounds.maxWidth);
+            final panes = layout.visiblePanes(
+              navigation,
+              hasSelection: selected != null,
+            );
+            final back = layout.narrow && navigation.pane != NavigationPane.entries;
+            final heading = layout.narrow && panes.detail
+                ? '条目'
+                : layout.narrow && panes.sidebar
+                ? '密码库'
+                : widget.name;
+            void showEntries() => navigationController.showPane(NavigationPane.entries);
+            return PopScope(
+              canPop: !back,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop && back) showEntries();
+              },
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                    child: Row(
+                      children: [
+                        KIconButton(
+                          tooltip: back ? '返回' : '显示或隐藏侧边栏',
+                          icon: Icon(back ? Icons.arrow_back : Icons.view_sidebar_outlined),
+                          onPressed: back
+                              ? showEntries
+                              : workspaceCommands.callback(AppCommand.toggleSidebar),
+                        ),
+                        Expanded(
+                          child: Text(
+                            heading,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: KDesign.of(context).typography.section,
+                          ),
+                        ),
+                        KIconButton(
+                          tooltip: '锁定密码库',
+                          onPressed: workspaceCommands.callback(AppCommand.lock),
+                          icon: const Icon(Icons.lock_outline),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: VaultWorkspacePanes(
+                      layout: layout,
+                      sidebar: panes.sidebar
+                          ? navigationPane(layout.sidebarPaneWidth)
+                          : null,
+                      entries: panes.entries ? listPane() : null,
+                      detail: panes.detail ? detailPane() : null,
+                    ),
+                  ),
+                ],
+              ),
+            );
           },
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                child: Row(
-                  children: [
-                    KIconButton(
-                      tooltip: back ? '返回' : '显示或隐藏侧边栏',
-                      icon: Icon(back ? Icons.arrow_back : Icons.view_sidebar_outlined),
-                      onPressed: back
-                          ? showEntries
-                          : workspaceCommands.callback(AppCommand.toggleSidebar),
-                    ),
-                    Expanded(
-                      child: Text(
-                        heading,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KDesign.of(context).typography.section,
-                      ),
-                    ),
-                    KIconButton(
-                      tooltip: '锁定密码库',
-                      onPressed: workspaceCommands.callback(AppCommand.lock),
-                      icon: const Icon(Icons.lock_outline),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: VaultWorkspacePanes(
-                  layout: layout,
-                  sidebar: panes.sidebar
-                      ? navigationPane(layout.sidebarPaneWidth)
-                      : null,
-                  entries: panes.entries ? listPane() : null,
-                  detail: panes.detail ? detailPane() : null,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

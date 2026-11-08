@@ -332,6 +332,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                               access: model.workspace!,
                               name: vaultDisplayName(model.name ?? '密码库'),
                               onSwitch: () => unawaited(commands.invoke(AppCommand.openRecent)),
+                              onOpen: () => unawaited(commands.invoke(AppCommand.open)),
                               onLock: () => unawaited(commands.invoke(AppCommand.lock)),
                             ),
                           ),

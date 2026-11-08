@@ -8668,6 +8668,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final compactWindow = MediaQuery.sizeOf(context).width < 820;
     return CallbackShortcuts(
       bindings: {
+        ...workspaceShortcutBindings(commands, useMeta: true),
         EntrySelectionActivator(
           LogicalKeyboardKey.enter,
           enabled: () => canActivateEntrySelection,
@@ -8705,12 +8706,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             dismissEditor();
           }
         },
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () {
-          unawaited(commands.invoke(AppCommand.find));
-        },
-        const SingleActivator(LogicalKeyboardKey.comma, meta: true): () {
-          unawaited(commands.invoke(AppCommand.settings));
-        },
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
           unawaited(commands.invoke(AppCommand.newEntry));
         },
@@ -8730,12 +8725,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         },
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
           unawaited(commands.invoke(AppCommand.save));
-        },
-        const SingleActivator(LogicalKeyboardKey.keyO, meta: true): () {
-          unawaited(commands.invoke(AppCommand.open));
-        },
-        const SingleActivator(LogicalKeyboardKey.keyL, meta: true): () {
-          unawaited(commands.invoke(AppCommand.lock));
         },
       },
       child: Focus(
