@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 
 abstract interface class PreferenceStorage {
@@ -20,5 +22,29 @@ class ChannelPreferenceStorage implements PreferenceStorage {
     if (saved == null)
       throw PlatformException(code: 'preferences', message: '无法保存设置，请重试。');
     return saved;
+  }
+}
+
+/// For hosts that supply private, atomic storage for an opaque payload.
+class JsonPreferenceStorage implements PreferenceStorage {
+  const JsonPreferenceStorage(this.channel);
+
+  final MethodChannel channel;
+
+  @override
+  Future<Map<String, dynamic>> read() async {
+    final payload = await channel.invokeMethod<String>('readPreferences');
+    if (payload == null) return {};
+    final decoded = jsonDecode(payload);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Invalid preferences');
+    }
+    return decoded;
+  }
+
+  @override
+  Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
+    await channel.invokeMethod<void>('writePreferences', jsonEncode(value));
+    return value;
   }
 }

@@ -53,6 +53,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       clipboard: const ChannelSensitiveClipboard(
         MethodChannel('dev.keeplune/content'),
       ),
+      preferences: const JsonPreferenceStorage(
+        MethodChannel('dev.keeplune/linux-documents'),
+      ),
     );
   }
   if (platform == TargetPlatform.macOS) {

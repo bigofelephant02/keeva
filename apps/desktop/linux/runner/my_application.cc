@@ -20,12 +20,12 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
-// Store the opaque recent-location payload in the user's XDG state directory.
-static void recent_state(FlMethodCall* call, bool write) {
+// Persist bounded opaque application data in the user’s XDG state directory.
+static void app_state(FlMethodCall* call, const gchar* filename, bool write) {
   constexpr gsize max_size = 64 * 1024;
   g_autofree gchar* directory =
       g_build_filename(g_get_user_state_dir(), "keelune", nullptr);
-  g_autofree gchar* path = g_build_filename(directory, "recent.json", nullptr);
+  g_autofree gchar* path = g_build_filename(directory, filename, nullptr);
   if (write) {
     auto* argument = fl_method_call_get_args(call);
     if (argument != nullptr && fl_value_get_type(argument) == FL_VALUE_TYPE_STRING) {
@@ -61,14 +61,19 @@ static void recent_state(FlMethodCall* call, bool write) {
       return;
     }
   }
-  fl_method_call_respond_error(call, "recent", nullptr, nullptr, nullptr);
+  fl_method_call_respond_error(call, "app_state", nullptr, nullptr, nullptr);
 }
 
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
                              gpointer user_data) {
   const gchar* method = fl_method_call_get_name(call);
   if (g_strcmp0(method, "readRecent") == 0 || g_strcmp0(method, "writeRecent") == 0) {
-    recent_state(call, g_strcmp0(method, "writeRecent") == 0);
+    app_state(call, "recent.json", g_strcmp0(method, "writeRecent") == 0);
+    return;
+  }
+  if (g_strcmp0(method, "readPreferences") == 0 ||
+      g_strcmp0(method, "writePreferences") == 0) {
+    app_state(call, "preferences.json", g_strcmp0(method, "writePreferences") == 0);
     return;
   }
   if (g_strcmp0(method, "choose") != 0) {

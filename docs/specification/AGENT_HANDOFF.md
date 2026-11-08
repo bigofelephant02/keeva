@@ -1,3 +1,7 @@
+## 2026-11-08 Linux 共享应用设置
+
+Linux 已使用 JsonPreferenceStorage 接入现有 PreferencesDialog 与应用偏好控制器。后续继续合并工作区页面和命令，并逐项补齐剩余平台能力。
+
 ## 2026-11-08 Linux 详情系统操作
 
 Linux 复用 ChannelSensitiveClipboard 与 ChannelWebsiteLauncher，由 GTK 宿主提供系统交接。保留 Rust 网址票据合同。后续继续 Linux 偏好与其余标准系统适配，并合并剩余工作区。
