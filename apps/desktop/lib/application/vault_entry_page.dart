@@ -38,7 +38,7 @@ class VaultEntryPage extends ConsumerStatefulWidget {
 
 class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   late final VaultEntryUseCase model = widget.createUseCase();
-  var workspaceNavigator = GlobalKey<NavigatorState>();
+  final surfaceKey = GlobalKey<VaultSessionSurfaceState>();
   VaultWorkspaceAccess? shownWorkspace;
   final password = TextEditingController();
   final creationDialogs = DraftDialogs();
@@ -60,7 +60,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     if (!identical(shownWorkspace, workspace)) {
       ref.read(windowNavigationProvider.notifier).resetSession();
       shownWorkspace = workspace;
-      workspaceNavigator = GlobalKey<NavigatorState>();
     }
     setState(() {});
   }
@@ -202,7 +201,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     final access = model.workspace;
     bool isCurrent() => mounted && identical(access, model.workspace);
     await recentPicker.run(
-      context: workspaceNavigator.currentContext ?? context,
+      context: surfaceKey.currentState?.workspaceRouteContext ?? context,
       commands: commands,
       useRootNavigator: false,
       records: () => model.recent,
@@ -252,6 +251,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         if (!didPop) back();
       },
       child: VaultSessionSurface(
+        key: surfaceKey,
         commands: commands,
         useMetaForShortcuts: widget.useMetaForShortcuts,
         workspaceBusy: model.busy,
@@ -276,7 +276,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         // The system picker can briefly hide the app without ending file work.
         onBackground: revokeSession,
         accessPage: (_) => accessPage(),
-        workspaceNavigator: workspaceNavigator,
+        workspaceSessionKey: workspace == null ? null : ObjectKey(workspace),
         workspace: workspace == null
             ? null
             : VaultWorkspacePage(

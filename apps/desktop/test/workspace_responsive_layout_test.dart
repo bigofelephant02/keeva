@@ -99,31 +99,43 @@ void main() {
     expect(presses, 1);
   });
 
-  testWidgets('changing sessions removes the previous workspace routes', (tester) async {
-    Future<void> show(String session) => tester.pumpWidget(MaterialApp(
+  testWidgets('workspace dialogs retire when switching or locking a vault', (tester) async {
+    final surface = GlobalKey<VaultSessionSurfaceState>();
+    Future<void> show(String? session) => tester.pumpWidget(MaterialApp(
       home: VaultSessionSurface(
+        key: surface,
         commands: ActionRegistry({}),
         useMetaForShortcuts: false,
-        accessPage: (_) => const SizedBox.shrink(),
-        workspaceSessionKey: ValueKey(session),
-        workspace: Builder(builder: (context) => TextButton(
-          onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(
-            builder: (_) => const Center(child: Text('上一库的对话框')),
-          )),
+        accessPage: (_) => const Text('解锁密码库'),
+        workspaceSessionKey: session == null ? null : ValueKey(session),
+        workspace: session == null ? null : TextButton(
+          onPressed: () => showDialog<void>(
+            context: surface.currentState!.workspaceRouteContext!,
+            useRootNavigator: false,
+            builder: (_) => const Center(child: Text('当前库的对话框')),
+          ),
           child: Text(session),
-        )),
+        ),
       ),
     ));
 
     await show('第一库');
     await tester.tap(find.text('第一库'));
     await tester.pumpAndSettle();
-    expect(find.text('上一库的对话框'), findsOneWidget);
+    expect(find.text('当前库的对话框'), findsOneWidget);
 
     await show('第二库');
     await tester.pumpAndSettle();
-    expect(find.text('上一库的对话框'), findsNothing);
-    expect(find.text('第二库'), findsOneWidget);
+    expect(find.text('当前库的对话框'), findsNothing);
+    await tester.tap(find.text('第二库'));
+    await tester.pumpAndSettle();
+    expect(find.text('当前库的对话框'), findsOneWidget);
+
+    await show(null);
+    await tester.pumpAndSettle();
+    expect(find.text('当前库的对话框'), findsNothing);
+    expect(find.text('解锁密码库'), findsOneWidget);
+    expect(surface.currentState!.workspaceRouteContext, isNull);
   });
 
   for (final brightness in Brightness.values) {

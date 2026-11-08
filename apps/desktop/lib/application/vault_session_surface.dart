@@ -17,7 +17,6 @@ class VaultSessionSurface extends StatefulWidget {
     required this.commands,
     required this.useMetaForShortcuts,
     this.workspace,
-    this.workspaceNavigator,
     this.workspaceSessionKey,
     this.workspaceBusy = false,
     this.workspaceNotices = const [],
@@ -33,7 +32,6 @@ class VaultSessionSurface extends StatefulWidget {
   final ActionRegistry commands;
   final bool useMetaForShortcuts;
   final Widget? workspace;
-  final GlobalKey<NavigatorState>? workspaceNavigator;
   final Key? workspaceSessionKey;
   final bool workspaceBusy;
   final List<Widget> workspaceNotices;
@@ -43,15 +41,18 @@ class VaultSessionSurface extends StatefulWidget {
   final VoidCallback? onSystemLock, onBackground, onResume, onDetach;
 
   @override
-  State<VaultSessionSurface> createState() => _VaultSessionSurfaceState();
+  VaultSessionSurfaceState createState() => VaultSessionSurfaceState();
 }
 
-class _VaultSessionSurfaceState extends State<VaultSessionSurface>
+class VaultSessionSurfaceState extends State<VaultSessionSurface>
     with WidgetsBindingObserver {
   StreamSubscription<Object?>? _systemLocks;
   final _shortcutFocus = FocusNode(debugLabel: 'vault-window-shortcuts');
   FocusNode? _workspaceFocus;
   var _navigator = GlobalKey<NavigatorState>();
+
+  /// Context for dialogs that must be discarded with the current workspace.
+  BuildContext? get workspaceRouteContext => _navigator.currentContext;
 
   @override
   void initState() {
@@ -87,6 +88,7 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.workspaceSessionKey != widget.workspaceSessionKey) {
       _navigator = GlobalKey<NavigatorState>();
+      _workspaceFocus = null;
     }
     if (oldWidget.systemLockEvents != widget.systemLockEvents) {
       unawaited(_systemLocks?.cancel());
@@ -129,7 +131,7 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
   @override
   Widget build(BuildContext context) {
     final content = widget.workspace;
-    final navigator = widget.workspaceNavigator ?? _navigator;
+    final navigator = _navigator;
     final theme = content != null
         ? KeepluneTheme.workspace(context)
         : entryTheme(context);
