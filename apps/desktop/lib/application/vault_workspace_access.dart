@@ -331,17 +331,25 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     isCurrent: () => active && (isSelected?.call() ?? true),
   ));
   @override
-  Future<ManualBackupRequest?> prepareBackup(ManualBackupAccess access) async {
+  Future<ManualBackupRequest?> prepareBackup(
+    ManualBackupAccess access, {
+    bool Function()? isCommandCurrent,
+    Future<bool> Function()? authorize,
+    Future<void> Function(BigInt revision)? save,
+  }) async {
+    bool current() => active && (isCommandCurrent?.call() ?? true);
     final revision = await prepareBackupSession(
       session: session,
-      isCurrent: isCurrent,
+      isCurrent: current,
+      authorize: authorize,
+      save: save,
     );
-    if (revision == null) return null;
+    if (revision == null || !current()) return null;
     return prepareManualBackup(
       access: access,
       session: session,
       expectedRevision: revision,
-      isCurrent: isCurrent,
+      isCurrent: current,
     );
   }
 

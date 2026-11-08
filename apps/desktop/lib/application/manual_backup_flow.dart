@@ -53,18 +53,25 @@ Future<BigInt?> prepareBackupSession({
 
 /// Own the destination request through completion, including cancellation
 /// while the platform picker is open or while an output is being reconciled.
-Future<bool> runManualBackupFlow({
+Future<void> runManualBackupFlow({
+  required BuildContext context,
   required Future<ManualBackupRequest?> Function() prepare,
   required bool Function() isCurrent,
   required Future<bool?> Function(WidgetBuilder) presentRetry,
 }) async {
-  if (!isCurrent()) return false;
+  if (!isCurrent()) return;
   final request = await prepare();
-  if (request == null) return false;
+  if (request == null) return;
+  final bool saved;
   try {
-    return await _completeManualBackup(request, isCurrent, presentRetry);
+    saved = await _completeManualBackup(request, isCurrent, presentRetry);
   } finally {
     await request.close();
+  }
+  if (saved && context.mounted && isCurrent()) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const KToast(content: Text('备份已保存，当前密码库保持打开。')),
+    );
   }
 }
 

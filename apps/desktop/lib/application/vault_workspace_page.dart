@@ -460,7 +460,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     bool current() => mounted && access.active && identical(access, widget.access);
     setState(() => backingUp = true);
     try {
-      final saved = await runManualBackupFlow(
+      await runManualBackupFlow(
+        context: context,
         prepare: () => access.prepareBackup(transport),
         isCurrent: current,
         presentRetry: (builder) => showDialog<bool>(
@@ -470,11 +471,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           builder: builder,
         ),
       );
-      if (saved && current()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const KToast(content: Text('备份已保存，当前密码库保持打开。')),
-        );
-      }
     } on PlatformException catch (failure) {
       if (current()) {
         setState(() => error = failure.message ?? '无法创建备份，请重试。');

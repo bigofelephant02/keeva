@@ -44,7 +44,6 @@ import 'bridge/vault_creation.dart' as vault_creation;
 import 'bridge/recovery_copy.dart' as recovery_copy;
 import 'bridge/recovery_state.dart' as recovery_state;
 import 'bridge/recovery_catalog.dart' as recovery_catalog;
-import 'bridge/manual_backup.dart' as manual_backup;
 import 'bridge/session_copy.dart' as session_copy;
 import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'bridge/reconcile_output.dart';
@@ -5249,11 +5248,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> manualBackup() async {
-    final access = ref.read(platformServicesProvider).manualBackupAccess;
-    if (access == null) return;
+    final transport = ref.read(platformServicesProvider).manualBackupAccess;
+    final access = workspaceAccess;
     final current = token, started = operation, selection = sourceSelection;
-    final session = BridgeUnlockState.parse(current);
-    if (busy || editing || leaving || session == null) return;
+    if (busy || editing || leaving || current == null ||
+        access == null || transport == null) return;
     bool isCurrent() =>
         mounted &&
         started == operation &&
@@ -5265,24 +5264,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
     try {
       requireConfirmedMutationState();
-      final revision = await prepareBackupSession(
-        session: session,
-        isCurrent: isCurrent,
-        authorize: () => authorizeSelectedEditing(current),
-        save: (revision) async {
-          await saveBoundSession(current!, expectedRevision: revision.toInt());
-          if (isCurrent()) setState(() => dirty = false);
-        },
-      );
-      if (revision == null || !isCurrent() || editing || leaving) return;
-      final saved = await runManualBackupFlow(
-        prepare: () => manual_backup.prepareManualBackup(
-          access: access,
-          session: session,
-          expectedRevision: revision,
-          isCurrent: isCurrent,
+      bool commandCurrent() => isCurrent() && !editing && !leaving;
+      await runManualBackupFlow(
+        context: context,
+        prepare: () => access.prepareBackup(
+          transport,
+          isCommandCurrent: commandCurrent,
+          authorize: () => authorizeSelectedEditing(current),
+          save: (revision) async {
+            await saveBoundSession(current, expectedRevision: revision.toInt());
+            if (isCurrent()) setState(() => dirty = false);
+          },
         ),
-        isCurrent: isCurrent,
+        isCurrent: commandCurrent,
         presentRetry: (builder) async {
           try {
             return await showSettingsSubdialog<bool>((prompt) {
@@ -5294,11 +5288,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           }
         },
       );
-      if (saved && isCurrent()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const KToast(content: Text('备份已保存，当前密码库保持打开。')),
-        );
-      }
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));
     } finally {
