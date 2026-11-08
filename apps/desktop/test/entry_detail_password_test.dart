@@ -593,7 +593,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('当前密码库设置'));
+    await tester.tap(find.byKey(const Key('workspace-vault-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('当前密码库设置…'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('修改主密码…'));
     await tester.pumpAndSettle();
@@ -630,7 +632,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('当前密码库设置'));
+    await tester.tap(find.byKey(const Key('workspace-vault-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('当前密码库设置…'));
     await tester.pumpAndSettle();
     expect(find.text('修改主密码…'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('vault-settings-name')), 'Renamed vault');

@@ -763,25 +763,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       }),
       dragScope: () => widget.access.active ? widget.access : null,
       onLoadMore: hasMoreGroups() ? loadMoreGroups : null,
-      utilities: [
-        const Divider(height: 32),
-        if (ref.watch(platformServicesProvider).preferences != null)
-          KItem(
-            leading: const Icon(Icons.settings_outlined),
-            title: const Text('设置'),
-            onTap: workspaceCommands.callback(AppCommand.settings),
-          ),
-        KItem(
-          leading: const Icon(Icons.info_outline),
-          title: const Text('当前密码库设置'),
-          onTap: workspaceCommands.callback(AppCommand.vaultSettings),
-        ),
-        KItem(
-          leading: const Icon(Icons.folder_open_outlined),
-          title: const Text('切换密码库'),
-          onTap: workspaceCommands.callback(AppCommand.openRecent),
-        ),
-      ],
     );
   }
 
