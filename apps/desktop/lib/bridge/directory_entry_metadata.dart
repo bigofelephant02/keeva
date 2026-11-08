@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../application/vault_navigation_location.dart';
 import 'editing_state.dart';
 import 'local_entry_metadata.dart';
 
@@ -20,7 +21,7 @@ class DirectoryEntryMetadataStore implements EntryMetadataStore {
     if (!isCurrent()) throw PlatformException(code: 'metadata_stale');
   }
 
-  Future<T> _locked<T>(Future<T> Function(File) action) async {
+  Future<T> _locked<T>(Future<T> Function(File) action, {bool navigation = false}) async {
     _checkCurrent();
     if (!RegExp(r'^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$')
         .hasMatch(vaultId)) {
@@ -33,7 +34,7 @@ class DirectoryEntryMetadataStore implements EntryMetadataStore {
       try {
         await lock.lock(FileLock.exclusive);
         _checkCurrent();
-        return await action(File('$prefix.json'));
+        return await action(File(navigation ? '$prefix.navigation.json' : '$prefix.json'));
       } finally {
         await lock.close();
       }
@@ -81,19 +82,33 @@ class DirectoryEntryMetadataStore implements EntryMetadataStore {
         if (payload.length > _maxBytes) {
           throw PlatformException(code: 'metadata_invalid');
         }
-        final scratch = await directory.createTemp('.entry-metadata-');
-        try {
-          final candidate = File('${scratch.path}/candidate');
-          await candidate.writeAsBytes(payload, flush: true);
-          _checkCurrent();
-          candidate.renameSync(file.path);
-          return next;
-        } finally {
-          try {
-            await scratch.delete(recursive: true);
-          } on FileSystemException {
-            // The committed record is authoritative even if cleanup fails.
-          }
-        }
+        await _replace(file, payload);
+        return next;
       });
+
+  Future<VaultNavigationLocation?> readNavigation() => _locked((file) async {
+    if (!await file.exists() || await file.length() > 1024) return null;
+    return VaultNavigationLocation.parse(jsonDecode(await file.readAsString()));
+  }, navigation: true);
+
+  Future<void> writeNavigation(VaultNavigationLocation location) => _locked(
+    (file) => _replace(file, utf8.encode(jsonEncode(location.toMap()))),
+    navigation: true,
+  );
+
+  Future<void> _replace(File file, List<int> payload) async {
+    final scratch = await directory.createTemp('.entry-metadata-');
+    try {
+      final candidate = File('${scratch.path}/candidate');
+      await candidate.writeAsBytes(payload, flush: true);
+      _checkCurrent();
+      candidate.renameSync(file.path);
+    } finally {
+      try {
+        await scratch.delete(recursive: true);
+      } on FileSystemException {
+        // The committed record is authoritative even if cleanup fails.
+      }
+    }
+  }
 }

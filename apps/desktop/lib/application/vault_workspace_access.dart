@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'vault_navigation_location.dart';
+
 import '../bridge/directory_entry_metadata.dart';
 import '../bridge/local_entry_metadata.dart';
 import '../bridge/website.dart';
@@ -24,6 +26,8 @@ import '../src/rust/api.dart' as core;
 abstract interface class VaultWorkspaceAccess {
   bool get active;
   bool get canManageEntryMetadata;
+  Future<VaultNavigationLocation?> navigationLocation();
+  Future<void> rememberNavigation(VaultNavigationLocation location);
   Future<EntryMetadata> entryMetadata({String? record, String? toggle});
   bool get canCopy;
   bool get canOpenWebsite;
@@ -82,20 +86,34 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   });
   final Future<String> Function()? entryMetadataDirectory;
   Future<LocalEntryMetadataRepository>? _metadataRepository;
+  Future<DirectoryEntryMetadataStore>? _directoryStore;
 
   @override
   bool get canManageEntryMetadata => entryMetadataDirectory != null;
 
-  Future<LocalEntryMetadataRepository> _metadata() async {
+  Future<DirectoryEntryMetadataStore> _openDirectoryStore() async {
     final page = await groups(0);
     final root = page.groups.firstWhere(
       (group) => group.depth == 0 && group.parent == null,
     );
     final directory = Directory(await entryMetadataDirectory!());
     _current();
-    return LocalEntryMetadataRepository(
-      DirectoryEntryMetadataStore(directory, root.id, isCurrent),
-    );
+    return DirectoryEntryMetadataStore(directory, root.id, isCurrent);
+  }
+
+  Future<DirectoryEntryMetadataStore> _store() =>
+      _directoryStore ??= _openDirectoryStore();
+
+  Future<LocalEntryMetadataRepository> _metadata() async =>
+      LocalEntryMetadataRepository(await _store());
+
+  @override
+  Future<VaultNavigationLocation?> navigationLocation() async =>
+      canManageEntryMetadata ? (await _store()).readNavigation() : null;
+
+  @override
+  Future<void> rememberNavigation(VaultNavigationLocation location) async {
+    if (canManageEntryMetadata) await (await _store()).writeNavigation(location);
   }
 
   @override

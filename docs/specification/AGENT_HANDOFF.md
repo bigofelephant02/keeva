@@ -1,3 +1,7 @@
+## 2026-11-08 共用浏览位置恢复格式
+
+VaultNavigationLocation 是共享浏览位置格式。Mac 沿用授权来源键，文档宿主沿用私有元数据目录及根 UUID 键，因此相同根 UUID 的副本共享记录。Linux 只构建，不开窗。
+
 ## 2026-11-08 启动恢复遵循共享偏好
 
 启动恢复通过 AppPreferencesController.restoreRecentOnStartup 等待初始偏好。VaultEntryUseCase.loadRecent 仅在初始入口传 restoreOnStartup。文档设置显示恢复最近库，导航恢复仍由能力区分。Linux 只构建，不开窗。

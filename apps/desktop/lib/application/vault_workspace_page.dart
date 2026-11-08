@@ -27,6 +27,7 @@ import '../entry_presentation.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
 import 'vault_workspace_access.dart';
+import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
 import 'window_navigation.dart';
 import 'workspace_entry_query.dart';
@@ -74,6 +75,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   int request = 0;
   bool settingsOpen = false;
+  bool navigationChosen = false;
+  Future<void> navigationWrite = Future.value();
   bool loading = true, recentOnly = false, favoritesOnly = false;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
@@ -92,9 +95,47 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     GestureBinding.instance.pointerRouter.addGlobalRoute(activityPointer);
     HardwareKeyboard.instance.addHandler(activityKey);
     activity();
-    load();
-    loadGroups();
-    refreshEntryMetadata();
+    unawaited(initializeWorkspace());
+  }
+
+  Future<void> initializeWorkspace() async {
+    final access = widget.access;
+    final groupsLoaded = loadGroups();
+    final metadataLoaded = refreshEntryMetadata();
+    if (ref.read(appPreferencesProvider).restoreNavigation) {
+      try {
+        final location = await access.navigationLocation();
+        await groupsLoaded;
+        if (mounted && access.active && !navigationChosen &&
+            search.text.isEmpty && location != null) {
+          final match = groups.where((item) => item.id == location.group).firstOrNull;
+          setState(() {
+            group = match?.id;
+            groupName = match?.name;
+            favoritesOnly = location.section == VaultNavigationSection.favorites;
+            recentOnly = location.section == VaultNavigationSection.recent;
+          });
+        }
+      } catch (_) {
+        // Local presentation state is optional.
+      }
+    }
+    await metadataLoaded;
+    if (mounted && access.active && !navigationChosen) await load();
+  }
+
+  void rememberNavigation() {
+    navigationChosen = true;
+    if (!ref.read(appPreferencesProvider).restoreNavigation) return;
+    final access = widget.access;
+    final location = VaultNavigationLocation.fromView(
+      group: group,
+      favorites: favoritesOnly,
+      recent: recentOnly,
+    );
+    navigationWrite = navigationWrite.then((_) async {
+      if (access.active) await access.rememberNavigation(location);
+    }).catchError((Object _) {});
   }
 
   @override
@@ -212,6 +253,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       );
       search.clear();
     });
+    rememberNavigation();
     load();
   }
 
@@ -225,6 +267,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       selected = null;
       navigationController.showPane(NavigationPane.entries);
     });
+    rememberNavigation();
     load();
   }
 
@@ -238,6 +281,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       selected = null;
       navigationController.showPane(NavigationPane.entries);
     });
+    rememberNavigation();
     load();
   }
 
@@ -247,6 +291,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     if (!mounted || !access.active || !identical(access, widget.access) || tag == null) {
       return;
     }
+    navigationChosen = true;
     setState(() {
       tagFilter = tag.isEmpty ? null : tag;
       group = null;
@@ -274,7 +319,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     barrierDismissible: false,
     builder: (_) => PreferencesDialog(
       initial: ref.read(appPreferencesProvider),
-      showRestoreNavigation: false,
+      showRestoreNavigation: widget.access.canManageEntryMetadata,
       showBackupOptions: false,
       save: ref.read(appPreferencesProvider.notifier).save,
     ),

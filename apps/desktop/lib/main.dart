@@ -15,6 +15,7 @@ import 'entry_presentation.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
 import 'application/vault_open_flow.dart';
+import 'application/vault_navigation_location.dart';
 import 'application/vault_workspace_layout.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
@@ -3910,9 +3911,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         session,
       );
       if (!mounted || started != operation || location == null) return;
-      final section = location['section'];
-      final group = location['group'];
-      if (section == 'group' && group is String) {
+      final destination = VaultNavigationLocation.parse(location);
+      if (destination == null) return;
+      final section = destination.section;
+      final group = destination.group;
+      if (section == VaultNavigationSection.group && group != null) {
         // Group pages remain Rust projections. Find the saved UUID in the
         // current tree before applying it; deleted groups fall back to All.
         while (!groups.any((item) => item['id'] == group) &&
@@ -3926,13 +3929,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (!mounted || started != operation) return;
       setState(() {
         selectedGroup =
-            section == 'group' &&
-                group is String &&
+            section == VaultNavigationSection.group &&
+                group != null &&
                 groups.any((item) => item['id'] == group)
             ? group
             : null;
-        favoritesOnly = section == 'favorites';
-        recentOnly = section == 'recent';
+        favoritesOnly = section == VaultNavigationSection.favorites;
+        recentOnly = section == VaultNavigationSection.recent;
       });
     } on PlatformException {
       // Optional presentation metadata must never block authentication.
@@ -3943,16 +3946,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       await coreChannel.invokeMethod<void>('rememberNavigation', {
         ...session,
-        'location': {
-          'section': selectedGroup != null
-              ? 'group'
-              : favoritesOnly
-              ? 'favorites'
-              : recentOnly
-              ? 'recent'
-              : 'all',
-          if (selectedGroup != null) 'group': selectedGroup,
-        },
+        'location': VaultNavigationLocation.fromView(
+          group: selectedGroup,
+          favorites: favoritesOnly,
+          recent: recentOnly,
+        ).toMap(),
       });
     } on PlatformException {
       // Browsing remains available when optional local metadata cannot be saved.
