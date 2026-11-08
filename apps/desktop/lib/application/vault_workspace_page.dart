@@ -1486,21 +1486,19 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       final saved = await structureDialogs.show<bool>(context, (dialog) {
         bool dialogCurrent() => current() && dialog.mounted;
         Future<HistoryRestoreSaveResult> apply(int index, int revision, {bool deleting = false}) =>
-            mutation.apply(
+            writable!.applyHistoryMutation(
+              mutation: mutation,
+              id: id,
               index: index,
               revision: revision,
               deleting: deleting,
-              isCurrent: dialogCurrent,
+              isCommandCurrent: dialogCurrent,
               prepare: (staged) async {
                 if (!staged && await writable!.documentCleanRevision() != BigInt.from(revision)) {
                   throw PlatformException(code: 'core_10');
                 }
                 return null;
               },
-              execute: () => writable!.mutateDocumentHistory(
-                id, revision, index, deleting: deleting, isSelected: dialogCurrent,
-              ),
-              save: (revision) => writable!.saveDocument(BigInt.from(revision)),
               onAccepted: () {
                 for (final controller in controllers) {
                   controller.clear();

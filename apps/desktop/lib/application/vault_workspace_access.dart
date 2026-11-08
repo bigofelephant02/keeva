@@ -27,6 +27,8 @@ import '../bridge/website.dart';
 import '../bridge/vault_settings.dart';
 import '../bridge/attachments.dart';
 import '../bridge/history.dart';
+import '../history_dialog.dart' show HistoryRestoreSaveResult;
+import 'history_mutation.dart';
 import '../platform/content_actions.dart';
 import '../platform/attachment_export_access.dart';
 import '../bridge/attachment_export.dart';
@@ -282,7 +284,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     });
   }
 
-  Future<int> mutateDocumentHistory(
+  Future<int> mutateHistory(
     String id, int revision, int index, {
     required bool deleting,
     required bool Function() isSelected,
@@ -294,6 +296,40 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       deleting: deleting, access: access,
       isCurrent: () => active && isSelected(),
     ));
+  }
+
+  Future<HistoryRestoreSaveResult> applyHistoryMutation({
+    required HistoryMutation mutation,
+    required String id,
+    required int index,
+    required int revision,
+    required bool deleting,
+    required bool Function() isCommandCurrent,
+    required Future<String?> Function(bool staged) prepare,
+    required void Function() onAccepted,
+    required void Function() onSaved,
+    required void Function() onConflict,
+    void Function()? onUnconfirmed,
+  }) {
+    bool current() => active && isCommandCurrent();
+    return mutation.apply(
+      index: index,
+      revision: revision,
+      deleting: deleting,
+      isCurrent: current,
+      prepare: prepare,
+      execute: () => mutateHistory(
+        id, revision, index, deleting: deleting, isSelected: current,
+      ),
+      save: (accepted) => saveDocument(
+        BigInt.from(accepted),
+        isCommandCurrent: current,
+      ),
+      onAccepted: onAccepted,
+      onSaved: onSaved,
+      onConflict: onConflict,
+      onUnconfirmed: onUnconfirmed,
+    );
   }
 
   Future<core.BridgeSaveState> credentialState({

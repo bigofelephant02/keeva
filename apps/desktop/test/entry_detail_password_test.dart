@@ -317,7 +317,7 @@ class _HistoryAccess extends _EditableAccess {
       );
 
   @override
-  Future<int> mutateDocumentHistory(
+  Future<int> mutateHistory(
     String id, int revision, int index, {
     required bool deleting,
     required bool Function() isSelected,

@@ -92,7 +92,6 @@ import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/master_password.dart';
 import 'bridge/entry_workspace.dart' as workspace_bridge;
-import 'bridge/history.dart' as history_bridge;
 import 'bridge/password_generation.dart' as generator_bridge;
 import 'bridge/session_write_state.dart' as state_bridge;
 import 'bridge/local_entry_metadata.dart';
@@ -5991,7 +5990,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing ||
         leaving)
       return;
-    final session = BridgeUnlockState.parse(current)!;
+    final workspace = workspaceAccess;
+    if (workspace == null) return;
+    final session = workspace.session;
     final initialRevision = detailRevision!;
     final history = HistoryMutation();
     editing = true;
@@ -6019,11 +6020,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           int index,
           int revision, {
           bool deleting = false,
-        }) => history.apply(
+        }) => workspace.applyHistoryMutation(
+          mutation: history,
+          id: id,
           index: index,
           revision: revision,
           deleting: deleting,
-          isCurrent: currentHistory,
+          isCommandCurrent: currentHistory,
           prepare: (staged) async {
             if (!staged) {
               await saveSubmittedChangesForTask(current, revision, currentHistory);
@@ -6042,10 +6045,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             }
             return null;
           },
-          execute: () => history_bridge.mutateHistoryVersion(
-            session, id, revision, index,
-            deleting: deleting, access: _safeWriteAccess, isCurrent: currentHistory,
-          ),
           onAccepted: () {
             for (final controller in controllers) {
               controller.clear();
@@ -6056,11 +6055,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             pendingWorkspaceSave = history.receipt;
             pendingWorkspaceSession = current;
             setState(() => dirty = true);
-          },
-          save: (accepted) async {
-            await saveCurrentSession(
-              session, expectedRevision: accepted, isCurrent: currentHistory,
-            );
           },
           onSaved: () {
             pendingWorkspaceSave = null;
