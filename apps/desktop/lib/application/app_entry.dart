@@ -12,7 +12,6 @@ import 'window_session.dart';
 import 'vault_window_scope.dart';
 import '../platform/composition.dart';
 import '../platform/contracts.dart';
-import '../platform/content_actions.dart';
 import '../welcome_page.dart';
 import '../adaptive_page_surface.dart';
 
@@ -22,10 +21,8 @@ class AppEntry extends ConsumerWidget {
   const AppEntry({
     super.key,
     required this.readyWorkspace,
-    this.clipboard,
   });
   final Widget readyWorkspace;
-  final SensitiveClipboard? clipboard;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,7 +46,6 @@ class AppEntry extends ConsumerWidget {
                     services: services,
                     runtime: runtime,
                     windowSession: windowRef.read(windowSessionProvider),
-                    clipboard: clipboard,
                     preferences: () => ref.read(appPreferencesProvider),
                     restoreRecentOnStartup: () => ref
                         .read(appPreferencesProvider.notifier)

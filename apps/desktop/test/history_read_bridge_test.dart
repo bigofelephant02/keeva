@@ -241,8 +241,7 @@ void main() {
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final relay = ClipboardRelay(channel)
-      ..platformTransport = const ChannelSensitiveClipboard(channel);
+    final relay = ClipboardRelay.forTransport(const ChannelSensitiveClipboard(channel));
     final access = RustVaultWorkspaceAccess(
       session,
       () => current,

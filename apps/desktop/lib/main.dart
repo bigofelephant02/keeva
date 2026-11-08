@@ -121,24 +121,17 @@ void discardNativeAttachmentTokens(Iterable<String> tokens) {
 DraftAttachmentsController createDraftAttachmentsController() =>
     DraftAttachmentsController(discard: discardNativeAttachmentTokens);
 
-Future<void> main() async {
-  ProtectedClipboardBinding();
+void main() {
+  late final PlatformServices services;
+  ProtectedClipboardBinding(() => services.clipboard);
+  services = createPlatformServices(defaultTargetPlatform);
   registerKeepluneFontLicenses();
-  final services = createPlatformServices(defaultTargetPlatform);
-  final documentClipboard = services.documentFiles == null
-      ? null
-      : services.clipboard;
-  if (documentClipboard != null) {
-    protectedClipboard.platformTransport = documentClipboard;
-    await protectedClipboard.refresh();
-  }
   runApp(
     ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
-      child: KeepluneApp(
+      child: const KeepluneApp(
         home: AppEntry(
-          readyWorkspace: const _PreferenceVaultWindow(inheritSession: true),
-          clipboard: documentClipboard == null ? null : protectedClipboard,
+          readyWorkspace: _PreferenceVaultWindow(inheritSession: true),
         ),
       ),
     ),
@@ -606,7 +599,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return RustVaultWorkspaceAccess(
       session,
       current,
-      clipboard: protectedClipboard,
+      clipboard: services.clipboard,
       platformEntryMetadata: entryMetadataRepository,
       vaultNavigationStore: services.vaultNavigationStore,
       websiteLauncher: services.websiteLauncher,
@@ -5930,7 +5923,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final access = RustVaultWorkspaceAccess(
       session,
       valid,
-      clipboard: protectedClipboard,
+      clipboard: workspace.clipboard,
     );
     final route = DialogRoute<bool>(
       context: context,

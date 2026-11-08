@@ -1,3 +1,4 @@
+import '../protected_clipboard.dart';
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'manual_backup_access.dart';
@@ -56,8 +57,8 @@ PlatformServices createPlatformServices(
       websiteLauncher: const ChannelWebsiteLauncher(
         MethodChannel('dev.keeplune/content'),
       ),
-      clipboard: const ChannelSensitiveClipboard(
-        MethodChannel('dev.keeplune/content'),
+      clipboard: ClipboardRelay.forTransport(
+        const ChannelSensitiveClipboard(MethodChannel('dev.keeplune/content')),
       ),
       entryMetadataDirectory: () => _entryMetadataDirectory(
         const MethodChannel('dev.keeplune/content'),
@@ -92,8 +93,8 @@ PlatformServices createPlatformServices(
       websiteLauncher: const ChannelWebsiteLauncher(
         MethodChannel('dev.keeplune/content'),
       ),
-      clipboard: const ChannelSensitiveClipboard(
-        MethodChannel('dev.keeplune/content'),
+      clipboard: ClipboardRelay.forTransport(
+        const ChannelSensitiveClipboard(MethodChannel('dev.keeplune/content')),
       ),
       entryMetadataDirectory: () => _entryMetadataDirectory(
         const MethodChannel('dev.keeplune/linux-documents'),
@@ -146,9 +147,7 @@ PlatformServices createPlatformServices(
       websiteLauncher: const MacosWebsiteLauncher(
         MethodChannel('dev.keeplune/core'),
       ),
-      clipboard: const MacosSensitiveClipboard(
-        MethodChannel('dev.keeplune/core'),
-      ),
+      clipboard: protectedClipboard,
       vaultNavigationStore: const ChannelVaultNavigationStore(
         MethodChannel('dev.keeplune/core'),
       ),

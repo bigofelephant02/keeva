@@ -69,8 +69,7 @@ void main() {
         return codec.encodeSuccessEnvelope(true);
       }),
     );
-    final relay = ClipboardRelay(channel)
-      ..platformTransport = ChannelSensitiveClipboard(channel);
+    final relay = ClipboardRelay.forTransport(ChannelSensitiveClipboard(channel));
     final readStarted = Completer<void>();
     final fieldReady = Completer<void>();
     final pending = relay.withCopyAuthority((current) async {

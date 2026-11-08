@@ -77,7 +77,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required WindowSessionController windowSession,
     required AppPreferences Function() preferences,
     required Future<bool> Function() restoreRecentOnStartup,
-    SensitiveClipboard? clipboard,
   }) {
     core.BridgeSafeSavePolicy readPolicy() {
       final current = preferences();
@@ -94,7 +93,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       files,
       runtime,
       windowSession: windowSession,
-      clipboard: clipboard ?? services.clipboard,
+      clipboard: services.clipboard,
       entryMetadataDirectory: services.entryMetadataDirectory,
       websiteLauncher: services.websiteLauncher,
       attachmentExportAccess: services.attachmentExportAccess,

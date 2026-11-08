@@ -10,9 +10,13 @@ import 'package:flutter/widgets.dart';
 // Captures a Native platform generation at each synchronous copy gesture. No
 // vault projection, session authority or copied text is retained in this relay.
 class ClipboardRelay implements GuardedSensitiveClipboard {
-  ClipboardRelay(this.channel);
-  final MethodChannel channel;
-  SensitiveClipboard? platformTransport;
+  ClipboardRelay(this._channel) : platformTransport = null;
+  ClipboardRelay.forTransport(SensitiveClipboard transport)
+    : _channel = null,
+      platformTransport = transport,
+      _context = 'clipboard-generation-0';
+  final MethodChannel? _channel;
+  final SensitiveClipboard? platformTransport;
   String? _context;
   int _revision = 0;
   VoidCallback? onFailure;
@@ -34,7 +38,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard {
     try {
       final context = platformTransport != null
           ? 'clipboard-generation-$revision'
-          : await channel.invokeMethod<String>('clipboardContext');
+          : await _channel?.invokeMethod<String>('clipboardContext');
       if (revision == _revision) _context = context;
     } catch (_) {
       /* Copy stays unavailable until a fresh context is obtained. */
@@ -65,7 +69,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard {
         if (started == revision) await refresh();
       }
     } else {
-      await channel.invokeMethod<void>('clearSensitiveClipboard');
+      await _channel?.invokeMethod<void>('clearSensitiveClipboard');
     }
   }
 
@@ -109,7 +113,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard {
                 notBeforeUnixSeconds: notBeforeUnixSeconds,
                 notAfterUnixSeconds: notAfterUnixSeconds,
               )
-            : await channel.invokeMethod<bool>('copyText', {
+            : await _channel?.invokeMethod<bool>('copyText', {
                     'context': context,
                     'text': text,
                     if (notBeforeUnixSeconds != null)
@@ -133,10 +137,16 @@ final protectedClipboard = ClipboardRelay(
 );
 
 class ProtectedClipboardBinding extends WidgetsFlutterBinding {
+  ProtectedClipboardBinding(this.clipboard);
+
+  final SensitiveClipboard? Function() clipboard;
+
   @override
   BinaryMessenger createBinaryMessenger() => ClipboardPolicyMessenger(
     super.createBinaryMessenger(),
-    protectedClipboard.copy,
+    (text) async {
+      await clipboard()?.copy(text);
+    },
   );
 }
 

@@ -87,6 +87,51 @@ void main() {
     await expectLater(adapter.reload('previous'), throwsA(isA<PlatformFailure>()));
   });
 
+  for (final platform in [
+    TargetPlatform.macOS,
+    TargetPlatform.linux,
+    TargetPlatform.android,
+  ]) {
+    test('${platform.name} composes a clipboard that revokes pending reads', () async {
+      const core = MethodChannel('dev.keeplune/core');
+      const content = MethodChannel('dev.keeplune/content');
+      final native = platform == TargetPlatform.macOS;
+      final transport = native ? core : content;
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(transport, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'clipboardContext' => 'synthetic-generation',
+          'copyText' || 'copySensitiveText' => true,
+          'clearSensitiveClipboard' => null,
+          _ => fail('Unexpected clipboard operation'),
+        };
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(transport, null));
+
+      final clipboard = createPlatformServices(platform).clipboard
+          as GuardedSensitiveClipboard;
+      final revoked = await clipboard.withCopyAuthority((current) async {
+        expect(current(), isTrue);
+        await clipboard.clearOwned();
+        expect(current(), isFalse);
+        return true;
+      });
+      expect(revoked, isNull);
+      final copied = await clipboard.withCopyAuthority((current) async {
+        expect(current(), isTrue);
+        return clipboard.copy('synthetic');
+      });
+      expect(copied, isTrue);
+      expect(calls, [
+        if (native) 'clipboardContext',
+        'clearSensitiveClipboard',
+        if (native) 'clipboardContext',
+        native ? 'copyText' : 'copySensitiveText',
+      ]);
+    });
+  }
+
   test('clipboard adapter forwards the absolute write window', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'copySensitiveText');
