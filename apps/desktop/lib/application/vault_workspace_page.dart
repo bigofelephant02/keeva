@@ -755,45 +755,29 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         onTags: filterByTag,
       ),
       groups: [
-        for (final item in visibleSidebarGroups(
-          groups,
-          depthOf: (item) => item.depth,
-          collapsed: (item) => collapsedGroups.contains(item.id),
-        ))
-          VaultSidebarGroup(
+        ...vaultSidebarGroupRows(
+          groups: groups,
+          describe: (item) => (
             id: item.id,
             name: item.name,
             path: item.path,
             depth: item.depth,
-            sidebarWidth: layout.sidebarPaneWidth,
             root: item.parent == null,
             recycleBin: item.recycleBin,
-            collapsed: collapsedGroups.contains(item.id),
-            selected: group == item.id,
-            onSelect: () => chooseGroup(item.id),
-            trailing: vaultSidebarGroupActions(
-              commands: workspaceCommands,
-              id: item.id,
-              root: item.parent == null,
-              recycleBin: item.recycleBin,
-              recycled: item.recycled,
-              writable: access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
-              depth: item.depth,
-              selected: group == item.id,
-            ),
-            onToggle: item.hasChildren
-                ? () => setState(() {
-                    if (!collapsedGroups.add(item.id)) {
-                      collapsedGroups.remove(item.id);
-                    }
-                  })
-                : null,
+            recycled: item.recycled,
+            hasChildren: item.hasChildren,
           ),
-        if (groups.length < groupTotal)
-          KTextAction(
-            onPressed: loadMoreGroups,
-            child: const Text('更多分组'),
-          ),
+          width: layout.sidebarPaneWidth,
+          collapsed: collapsedGroups,
+          selected: group,
+          writable: access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
+          commands: workspaceCommands,
+          onSelect: chooseGroup,
+          onToggle: (id) => setState(() {
+            if (!collapsedGroups.add(id)) collapsedGroups.remove(id);
+          }),
+          onLoadMore: hasMoreGroups() ? loadMoreGroups : null,
+        ),
         const Divider(height: 32),
         if (ref.watch(platformServicesProvider).preferences != null)
           KItem(

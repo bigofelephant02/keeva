@@ -5506,12 +5506,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Iterable<Map<String, dynamic>> visibleGroups() => visibleSidebarGroups(
-    groups,
-    depthOf: (group) => (group['depth'] as int?) ?? 0,
-    collapsed: (group) => collapsedGroups.contains(group['id']),
-  );
-
   Future<void> chooseGroup(String? id) => applySidebarLocation(
     VaultNavigationLocation.forGroup(id),
     clearSearch: true,
@@ -7460,64 +7454,41 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 ),
                                           onTags: busy || editing ? null : filterByTag,
                                         ),
-                                        groups: [
-                                          for (final group
-                                              in visibleGroups())
-                                            groupDragSurface(
-                                              group,
-                                              VaultSidebarGroup(
-                                                id: group['id'] as String,
-                                                name: group['name'] as String,
-                                                path: '${group['path'] ?? group['name']}',
-                                                depth: group['depth'] as int,
-                                                sidebarWidth: layout.sidebarPaneWidth,
-                                                root: group['parent'] == null,
-                                                recycleBin: group['recycle_bin'] == true,
-                                                collapsed: collapsedGroups.contains(group['id']),
-                                                selected: selectedGroup == group['id'],
-                                                onSelect: () => chooseGroup(group['id'] as String),
-                                                onToggle: group['has_children'] == true
-                                                    ? () => setState(() {
-                                                        final id = group['id'] as String;
-                                                        if (!collapsedGroups.add(id)) {
-                                                          collapsedGroups.remove(id);
-                                                        }
-                                                      })
-                                                    : null,
-                                                trailing: vaultSidebarGroupActions(
-                                                  commands: commands,
-                                                  id: group['id'] as String,
-                                                  root: group['parent'] == null,
-                                                  recycleBin: group['recycle_bin'] == true,
-                                                  recycled: group['recycled'] == true,
-                                                  writable: token?['editable'] == true,
-                                                  depth: group['depth'] as int,
-                                                  selected: selectedGroup == group['id'],
-                                                ),
-                                                onLongPress: commands.isArgumentEnabled(
-                                                  groupEditorCommand,
-                                                  GroupEditorRequest(id: group['id'] as String),
-                                                )
-                                                    ? () =>
-                                                          dispatchGroupEditor(
-                                                            group:
-                                                                group,
-                                                          )
-                                                    : null,
-                                              ),
-                                            ),
-                                          if (groups.length <
-                                              groupTotal)
-                                            KTextAction(
-                                              onPressed: () =>
-                                                  loadGroups(
-                                                    more: true,
-                                                  ),
-                                              child: const Text(
-                                                '更多分组',
-                                              ),
-                                            ),
-                                        ],
+                                        groups: vaultSidebarGroupRows(
+                                          groups: groups,
+                                          describe: (group) => (
+                                            id: group['id'] as String,
+                                            name: group['name'] as String,
+                                            path: '${group['path'] ?? group['name']}',
+                                            depth: group['depth'] as int,
+                                            root: group['parent'] == null,
+                                            recycleBin: group['recycle_bin'] == true,
+                                            recycled: group['recycled'] == true,
+                                            hasChildren: group['has_children'] == true,
+                                          ),
+                                          width: layout.sidebarPaneWidth,
+                                          collapsed: collapsedGroups,
+                                          selected: selectedGroup,
+                                          writable: token?['editable'] == true,
+                                          commands: commands,
+                                          onSelect: chooseGroup,
+                                          onToggle: (id) => setState(() {
+                                            if (!collapsedGroups.add(id)) {
+                                              collapsedGroups.remove(id);
+                                            }
+                                          }),
+                                          onLongPress: (group) =>
+                                              commands.isArgumentEnabled(
+                                                groupEditorCommand,
+                                                GroupEditorRequest(id: group['id'] as String),
+                                              )
+                                              ? () => dispatchGroupEditor(group: group)
+                                              : null,
+                                          decorate: groupDragSurface,
+                                          onLoadMore: groups.length < groupTotal
+                                              ? () => loadGroups(more: true)
+                                              : null,
+                                        ),
                                         footer: [
                                           if (token?['editable'] == true &&
                                               !nativeWindow)

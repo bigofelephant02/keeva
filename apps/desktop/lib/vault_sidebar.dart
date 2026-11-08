@@ -252,6 +252,94 @@ Widget? vaultSidebarGroupActions({
   );
 }
 
+typedef SidebarGroup = ({
+  String id,
+  String name,
+  String path,
+  int depth,
+  bool root,
+  bool recycleBin,
+  bool recycled,
+  bool hasChildren,
+});
+
+List<Widget> vaultSidebarGroupRows<T>({
+  required Iterable<T> groups,
+  required SidebarGroup Function(T) describe,
+  required double width,
+  required Set<String> collapsed,
+  required String? selected,
+  required bool writable,
+  required ActionRegistry commands,
+  required ValueChanged<String> onSelect,
+  required ValueChanged<String> onToggle,
+  VoidCallback? onLoadMore,
+  VoidCallback? Function(T)? onLongPress,
+  Widget Function(T, Widget)? decorate,
+}) {
+  final rows = groups.map((group) => (source: group, row: describe(group)));
+  return [
+    for (final item in visibleSidebarGroups(
+      rows,
+      depthOf: (item) => item.row.depth,
+      collapsed: (item) => collapsed.contains(item.row.id),
+    ))
+      _sidebarGroupRow(
+        group: item.row,
+        width: width,
+        collapsed: collapsed.contains(item.row.id),
+        selected: selected == item.row.id,
+        writable: writable,
+        commands: commands,
+        onSelect: () => onSelect(item.row.id),
+        onToggle: () => onToggle(item.row.id),
+        onLongPress: onLongPress?.call(item.source),
+        decorate: decorate == null ? null : (row) => decorate(item.source, row),
+      ),
+    if (onLoadMore != null)
+      KTextAction(onPressed: onLoadMore, child: const Text('更多分组')),
+  ];
+}
+
+Widget _sidebarGroupRow({
+  required SidebarGroup group,
+  required double width,
+  required bool collapsed,
+  required bool selected,
+  required bool writable,
+  required ActionRegistry commands,
+  required VoidCallback onSelect,
+  required VoidCallback onToggle,
+  VoidCallback? onLongPress,
+  Widget Function(Widget)? decorate,
+}) {
+  final row = VaultSidebarGroup(
+    id: group.id,
+    name: group.name,
+    path: group.path,
+    depth: group.depth,
+    sidebarWidth: width,
+    root: group.root,
+    recycleBin: group.recycleBin,
+    collapsed: collapsed,
+    selected: selected,
+    onSelect: onSelect,
+    onToggle: group.hasChildren ? onToggle : null,
+    onLongPress: onLongPress,
+    trailing: vaultSidebarGroupActions(
+      commands: commands,
+      id: group.id,
+      root: group.root,
+      recycleBin: group.recycleBin,
+      recycled: group.recycled,
+      writable: writable,
+      depth: group.depth,
+      selected: selected,
+    ),
+  );
+  return decorate?.call(row) ?? row;
+}
+
 class VaultSidebarGroup extends StatelessWidget {
   const VaultSidebarGroup({
     super.key,
