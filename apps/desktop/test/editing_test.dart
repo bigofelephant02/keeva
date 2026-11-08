@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/main.dart';
+import 'package:keeplune/platform/composition.dart';
 
 import 'flutter_test_config.dart' show syntheticRustApi;
 
@@ -1576,7 +1579,16 @@ Future<void> prepare(
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, null),
   );
-  await tester.pumpWidget(const KeepluneApp());
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        platformServicesProvider.overrideWithValue(
+          createPlatformServices(TargetPlatform.macOS),
+        ),
+      ],
+      child: const KeepluneApp(),
+    ),
+  );
   await tester.tap(find.byKey(const Key('open')));
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');

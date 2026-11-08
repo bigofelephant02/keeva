@@ -8740,6 +8740,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             appBar: defaultTargetPlatform == TargetPlatform.macOS
                 ? null
                 : AppBar(
+                    key: ValueKey((unlocked, token == null)),
                     title: defaultTargetPlatform == TargetPlatform.macOS
                         ? null
                         : Text(

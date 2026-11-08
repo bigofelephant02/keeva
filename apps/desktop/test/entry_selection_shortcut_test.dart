@@ -356,7 +356,9 @@ void main() {
       final core = SyntheticCore();
       await prepare(tester, core);
       final old = stamp(core);
-      await tester.tap(find.byTooltip('附件'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('附件…'));
       await tester.pumpAndSettle();
       await menu(tester, core, 'entryEditRequested', captured: old);
       await menu(tester, core, 'recycleSelectionRequested', captured: old);
