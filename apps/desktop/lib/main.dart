@@ -7933,10 +7933,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     );
     final compactWindow = windowLayout.narrow;
     final nativeWindow = defaultTargetPlatform == TargetPlatform.macOS;
-    final returnFrom = windowLayout.returnFrom(
-      navigation,
-      editorOpen: workspaceOpen,
-    );
     return CallbackShortcuts(
       bindings: {
         ...workspaceShortcutBindings(commands, useMeta: true),
@@ -8009,16 +8005,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           child: Scaffold(
             backgroundColor: KDesign.of(context).surface,
             appBar: nativeWindow
-                ? unlocked
-                    ? VaultWorkspaceToolbar(
-                        title: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
-                        returnFrom: returnFrom,
-                        onBack: returnFrom == null
-                            ? null
-                            : () => navigationController.showPane(NavigationPane.entries),
-                        commands: commands,
-                      )
-                    : null
+                ? null
                 : AppBar(
                     key: ValueKey((unlocked, token == null)),
                     title: defaultTargetPlatform == TargetPlatform.macOS
@@ -8229,6 +8216,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   child: unlocked
                       ? VaultWorkspaceBody(
                             key: workspaceBodyKey,
+                            toolbarTitle: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
+                            toolbarCommands: nativeWindow ? commands : null,
+                            onBack: nativeWindow
+                                ? () => navigationController.showPane(NavigationPane.entries)
+                                : null,
                             navigation: navigation,
                             hasSelection: selected != null,
                             editorOpen: workspaceOpen,

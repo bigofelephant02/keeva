@@ -96,7 +96,8 @@ class VaultWorkspaceBody extends StatelessWidget {
     this.editorOpen = false,
     this.sidebarWidth = 236,
     this.preferredListWidth = VaultWorkspaceLayout.defaultListWidth,
-    this.toolbar,
+    this.toolbarTitle,
+    this.toolbarCommands,
     this.onBack,
     this.sidebarDivider,
     this.detailDivider,
@@ -106,7 +107,8 @@ class VaultWorkspaceBody extends StatelessWidget {
   final bool hasSelection, editorOpen;
   final double sidebarWidth, preferredListWidth;
   final WorkspacePaneBuilder sidebar, entries, detail;
-  final WorkspacePaneBuilder? toolbar;
+  final String? toolbarTitle;
+  final ActionRegistry? toolbarCommands;
   final VoidCallback? onBack;
   final Widget? sidebarDivider;
   final Widget Function(double maximumWidth)? detailDivider;
@@ -136,18 +138,24 @@ class VaultWorkspaceBody extends StatelessWidget {
               )
             : null,
       );
-      final header = toolbar?.call(context, layout);
-      final body = header == null
+      final returnFrom = layout.returnFrom(navigation, editorOpen: editorOpen);
+      final back = onBack;
+      final commands = toolbarCommands;
+      final body = commands == null
           ? panes
           : Column(
               children: [
-                header,
+                VaultWorkspaceToolbar(
+                  title: toolbarTitle ?? '密码库',
+                  commands: commands,
+                  returnFrom: returnFrom,
+                  onBack: returnFrom == null ? null : back,
+                ),
                 Expanded(child: panes),
               ],
             );
-      final back = onBack;
       if (back == null ||
-          layout.returnFrom(navigation, editorOpen: editorOpen) == null) {
+          returnFrom == null) {
         return body;
       }
       return PopScope(

@@ -843,17 +843,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           hasSelection: selected != null,
           editorOpen: editingEntry,
           onBack: () => navigationController.showPane(NavigationPane.entries),
-          toolbar: (context, layout) {
-            final returnFrom = layout.returnFrom(navigation, editorOpen: editingEntry);
-            return VaultWorkspaceToolbar(
-              title: widget.name,
-              returnFrom: returnFrom,
-              onBack: returnFrom == null
-                  ? null
-                  : () => navigationController.showPane(NavigationPane.entries),
-              commands: workspaceCommands,
-            );
-          },
+          toolbarTitle: widget.name,
+          toolbarCommands: workspaceCommands,
           sidebar: (_, layout) => navigationWhileEditing(navigationPane(layout)),
           entries: (_, layout) => navigationWhileEditing(listPane(narrow: layout.narrow)),
           detail: (_, _) => detailPane(),
