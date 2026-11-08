@@ -1558,12 +1558,13 @@ class CoreBridge {
                   let id = Data(base64Encoded: encoded), let name = recoveryListing[id] else {
                 result(FlutterError(code: "stale", message: "恢复列表已改变，请重新选择", details: nil)); return
             }
-            reset()
-            let selection = UUID().uuidString; selectionID = selection
-            channel?.invokeMethod("sourceChanging", arguments: selection)
             work(result, publish: { payload in
                 guard let workspace = payload as? NativeRecoveryWorkspace else { throw FileAccessFailure.unavailable }
+                self.reset()
+                let selection = UUID().uuidString
+                self.selectionID = selection
                 self.workspace = workspace; self.sourceID = id; self.detachedRecoveryName = name
+                self.channel?.invokeMethod("sourceChanging", arguments: selection)
                 return ["name": name, "selection": selection]
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()

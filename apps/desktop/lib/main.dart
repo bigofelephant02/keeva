@@ -2010,25 +2010,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     });
     final recoveryId = id;
     if (recoveryId == null || sourceSelection != selection) return;
-    final request = sessionController.advance();
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final opened = await platformCall(
-        (locations) => locations.selectRecovery(recoveryId, currentSelection: selection),
-      );
-      if (!mounted || request != operation || opened == null) return;
-      setState(() => adoptLocation(opened));
-    } on PlatformException catch (e) {
-      if (mounted && request == operation) setState(() => failure(e));
-    } finally {
-      if (mounted && request == operation)
-        setState(() {
-          busy = false;
-        });
-    }
+    await open(recoveryID: recoveryId);
   }
 
   Future<void> restoreStartupVault() async {
@@ -2146,7 +2128,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return platformCall((_) => vaultOpenFlow.reload(selection));
   }
 
-  Future<void> open({String? recentID}) async {
+  Future<void> open({String? recentID, String? recoveryID}) async {
     var started = operation;
     var selecting = false;
     bool current() => mounted && started == operation;
@@ -2154,6 +2136,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final locations = vaultLocations;
       await platformCall((_) => vaultOpenFlow.open(
         recentId: recentID,
+        choose: recoveryID == null
+            ? null
+            : () => locations.selectRecovery(recoveryID, currentSelection: sourceSelection),
         isCurrent: current,
         prepare: () async {
           if (!await mayLeave() || !current()) return false;
@@ -2167,7 +2152,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return true;
         },
         adopt: (opened) => setState(() => adoptLocation(opened)),
-        recentChanged: () => setState(() {}),
+        recentChanged: recoveryID == null ? () => setState(() {}) : null,
         release: (opened) async {
           // The system may already have moved the window to another selection.
           if (opened.selection == sourceSelection && name != null) return;

@@ -14,6 +14,7 @@ import 'editing_test.dart' show SyntheticCore;
 
 class RecoveryCore extends SyntheticCore {
   int selected = 0;
+  final closedSelections = <Object?>[];
   Completer<Object?>? listing, selection;
   @override
   Future<Object?> handle(MethodCall call) async {
@@ -39,6 +40,10 @@ class RecoveryCore extends SyntheticCore {
           },
         ],
       };
+    }
+    if (call.method == 'closeSelection') {
+      closedSelections.add((call.arguments as Map)['selection']);
+      return true;
     }
     if (call.method == 'selectRecoveryLocation') {
       selected++;
@@ -192,6 +197,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('late.kdbx'), findsNothing);
       expect(find.byKey(const Key('password')), findsNothing);
+      expect(core.closedSelections, ['late']);
       expect(core.recoveryPreparations, 0);
     },
   );

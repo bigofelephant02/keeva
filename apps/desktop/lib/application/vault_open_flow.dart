@@ -33,6 +33,7 @@ class VaultOpenFlow<T> {
     required String? recentId,
     required bool Function() isCurrent,
     Future<bool> Function()? prepare,
+    Future<T?> Function()? choose,
     void Function()? recentChanged,
     required FutureOr<void> Function(T) adopt,
     required Future<void> Function(T) release,
@@ -41,7 +42,7 @@ class VaultOpenFlow<T> {
     _selectionIntent++;
     if (prepare != null && (!await prepare() || !isCurrent())) return false;
     final selected = recentId == null
-        ? await _choose()
+        ? await (choose ?? _choose)()
         : await _readExisting(() => _reopen(recentId));
     if (selected == null) return isCurrent();
     if (!isCurrent()) {
