@@ -103,6 +103,7 @@ class VaultWorkspaceBody extends StatefulWidget {
     this.toolbarTitle,
     this.toolbarCommands,
     this.onBack,
+    this.onEditorBack,
     this.window,
   });
 
@@ -112,7 +113,7 @@ class VaultWorkspaceBody extends StatefulWidget {
   final WorkspacePaneBuilder sidebar, entries, detail;
   final String? toolbarTitle;
   final ActionRegistry? toolbarCommands;
-  final VoidCallback? onBack;
+  final VoidCallback? onBack, onEditorBack;
   final WorkspaceWindow? window;
 
   @override
@@ -217,6 +218,9 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
         editorOpen: widget.editorOpen,
       );
       final back = widget.onBack;
+      final routeBack = widget.editorOpen
+          ? widget.onEditorBack
+          : returnFrom == null ? null : back;
       final commands = widget.toolbarCommands;
       final body = commands == null
           ? panes
@@ -231,18 +235,18 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
                 Expanded(child: panes),
               ],
             );
-      if (back == null) return body;
+      if (back == null && widget.onEditorBack == null) return body;
       // Keep the content mounted when a resize or editor transition changes
       // whether back belongs to the pane or the enclosing route.
       return CallbackShortcuts(
         bindings: {
-          if (returnFrom != null)
-            const SingleActivator(LogicalKeyboardKey.escape): back,
+          if (routeBack != null)
+            const SingleActivator(LogicalKeyboardKey.escape): routeBack,
         },
         child: PopScope(
-          canPop: returnFrom == null,
+          canPop: routeBack == null,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && returnFrom != null) back();
+            if (!didPop) routeBack?.call();
           },
           child: body,
         ),

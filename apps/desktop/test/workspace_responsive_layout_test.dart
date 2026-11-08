@@ -223,6 +223,39 @@ void main() {
     expect(returned, 3);
   });
 
+  testWidgets('editor back takes precedence over leaving the narrow pane', (
+    tester,
+  ) async {
+    var editorBack = 0;
+    var paneBack = 0;
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      theme: KeepluneTheme.create(Brightness.light),
+      home: const Scaffold(),
+    ));
+    navigator.currentState!.push<void>(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        body: VaultWorkspaceBody(
+          navigation: const WindowNavigation(pane: NavigationPane.detail),
+          hasSelection: true,
+          editorOpen: true,
+          onBack: () => paneBack++,
+          onEditorBack: () => editorBack++,
+          sidebar: (_, _) => const SizedBox(),
+          entries: (_, _) => const SizedBox(),
+          detail: (_, _) => const Focus(autofocus: true, child: SizedBox()),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await navigator.currentState!.maybePop();
+    expect(editorBack, 2);
+    expect(paneBack, 0);
+    expect(navigator.currentState!.canPop(), isTrue);
+  });
+
   testWidgets('active detail keeps its mounted element across pane changes', (
     tester,
   ) async {

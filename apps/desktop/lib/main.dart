@@ -7416,9 +7416,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             key: workspaceBodyKey,
                             toolbarTitle: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
                             toolbarCommands: nativeWindow ? commands : null,
-                            onBack: nativeWindow
-                                ? () => navigationController.showPane(NavigationPane.entries)
-                                : null,
+                            onBack: () => navigationController.showPane(NavigationPane.entries),
+                            onEditorBack: () => unawaited(closeEntryWorkspace()),
                             navigation: navigation,
                             hasSelection: selected != null,
                             editorOpen: workspaceOpen,
