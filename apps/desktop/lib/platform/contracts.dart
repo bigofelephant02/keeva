@@ -20,6 +20,7 @@ enum PlatformCapability {
   coreRuntime,
   documentEntry,
   documentCreation,
+  nativeWindowChrome,
 }
 
 class PlatformFailure implements Exception {

@@ -30,7 +30,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform, listEquals, kDebugMode;
+    show defaultTargetPlatform, listEquals, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7493,7 +7493,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       sidebarWidth: sidebarWidth,
     );
     final compactWindow = windowLayout.narrow;
-    final nativeWindow = defaultTargetPlatform == TargetPlatform.macOS;
+    final nativeWindow = ref
+        .watch(platformServicesProvider)
+        .supports(PlatformCapability.nativeWindowChrome);
     return CallbackShortcuts(
       bindings: {
         ...workspaceShortcutBindings(commands, useMeta: true),
@@ -7549,13 +7551,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 ? null
                 : AppBar(
                     key: ValueKey((unlocked, token == null)),
-                    title: defaultTargetPlatform == TargetPlatform.macOS
-                        ? null
-                        : Text(
-                            '${token == null ? (name ?? 'Keelune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    title: Text(
+                      '${token == null ? (name ?? 'Keelune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     actions: [
                       if (compactWindow)
                         KMenu<String>(
@@ -7853,8 +7853,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                         ],
                                         footer: [
                                           if (token?['editable'] == true &&
-                                              defaultTargetPlatform !=
-                                                  TargetPlatform.macOS)
+                                              !nativeWindow)
                                             KTextAction.icon(
                                               key: const Key('new-group'),
                                               onPressed:

@@ -30,7 +30,10 @@ Future<String> _entryMetadataDirectory(MethodChannel channel) async {
   return path;
 }
 
-PlatformServices createPlatformServices(TargetPlatform platform) {
+PlatformServices createPlatformServices(
+  TargetPlatform platform, {
+  bool nativeWindowChrome = true,
+}) {
   if (platform == TargetPlatform.android) {
     return PlatformServices(
       capabilities: {
@@ -95,6 +98,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.macOS) {
     return PlatformServices(
       capabilities: {
+        if (nativeWindowChrome) PlatformCapability.nativeWindowChrome,
         PlatformCapability.vaultLocations,
         PlatformCapability.recentLocations,
         PlatformCapability.coreRuntime,

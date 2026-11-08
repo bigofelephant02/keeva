@@ -1585,7 +1585,7 @@ Future<void> prepare(
     ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(
-          createPlatformServices(TargetPlatform.macOS),
+          createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false),
         ),
       ],
       child: const KeepluneApp(),

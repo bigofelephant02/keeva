@@ -184,7 +184,7 @@ class PreferencesBackend {
 }
 
 Widget preferencesFixtureApp() {
-  final host = createPlatformServices(TargetPlatform.macOS);
+  final host = createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false);
   return ProviderScope(
     overrides: [
       platformServicesProvider.overrideWithValue(PlatformServices(

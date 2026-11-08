@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/main.dart';
 
 void main() {
-  testWidgets('macOS welcome uses native titlebar and two vault actions', (
+  testWidgets('native window capability retains both welcome actions', (
     tester,
   ) async {
     const channel = MethodChannel('dev.keeplune/core');
@@ -15,11 +17,20 @@ void main() {
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    await tester.pumpWidget(const KeepluneApp());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          platformServicesProvider.overrideWithValue(
+            createPlatformServices(TargetPlatform.macOS),
+          ),
+        ],
+        child: const KeepluneApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(AppBar), findsNothing);
     expect(find.text('新建密码库'), findsOneWidget);
     expect(find.text('打开密码库'), findsOneWidget);
     expect(find.text('恢复未保存的修改'), findsNothing);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  });
 }
