@@ -196,51 +196,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
   } on frb.BridgeQuickUnlockError catch (error) {
     throw quickUnlockError(error);
   } on frb.BridgeRecoveryUnlockError catch (error) {
-    throw switch (error) {
-      frb.BridgeRecoveryUnlockError.conflict => PlatformException(
-        code: 'core_10',
-        message: '密码库文件已改变，保留的修改尚未写入原文件。',
-      ),
-      frb.BridgeRecoveryUnlockError.authenticationFailed => PlatformException(
-        code: 'core_5',
-        message: '无法用该主密码打开上次修改，请使用最后一次设置的主密码',
-      ),
-      frb.BridgeRecoveryUnlockError.resourceLimit => PlatformException(
-        code: 'core_9',
-        message: '上次修改超出当前可处理范围',
-      ),
-      frb.BridgeRecoveryUnlockError.storageUnavailable => PlatformException(
-        code: 'core_13',
-        message: '无法读取上次修改，请检查磁盘空间和权限后重试',
-      ),
-      frb.BridgeRecoveryUnlockError.commitUncertain => PlatformException(
-        code: 'core_15',
-        message: '暂时无法确认恢复结果，请关闭后重新打开密码库核对',
-      ),
-      frb.BridgeRecoveryUnlockError.unsupportedFormat => PlatformException(
-        code: 'core_7',
-        message: '当前版本暂不支持此恢复记录',
-      ),
-      frb.BridgeRecoveryUnlockError.invalidDatabase => PlatformException(
-        code: 'core_6',
-        message: '恢复记录无法读取，请检查文件完整性',
-      ),
-      frb.BridgeRecoveryUnlockError.notFound => PlatformException(
-        code: 'core_11',
-        message: '未找到可恢复的修改，请重新打开密码库',
-      ),
-      frb.BridgeRecoveryUnlockError.recoveryRequired => PlatformException(
-        code: 'core_14',
-        message: '恢复状态已改变，请重新打开密码库核对',
-      ),
-      frb.BridgeRecoveryUnlockError.internal ||
-      frb.BridgeRecoveryUnlockError.invalidKeyFile ||
-      frb.BridgeRecoveryUnlockError.invalidArgument => PlatformException(
-        code: 'unlock',
-        message: '无法恢复密码库，请重新打开后重试',
-      ),
-      _ => stale(),
-    };
+    throw recoveryUnlockError(error);
   } on frb.BridgeUnlockError catch (error) {
     throw switch (error) {
       frb.BridgeUnlockError.authenticationFailed => PlatformException(
@@ -409,3 +365,51 @@ Future<void> _abandonRustUnlock({
     /* Already closed or a newer epoch; neither is touched. */
   }
 }
+
+
+PlatformException recoveryUnlockError(frb.BridgeRecoveryUnlockError error) =>
+    switch (error) {
+      frb.BridgeRecoveryUnlockError.conflict => PlatformException(
+        code: 'core_10',
+        message: '密码库文件已改变，保留的修改尚未写入原文件。',
+      ),
+      frb.BridgeRecoveryUnlockError.authenticationFailed => PlatformException(
+        code: 'core_5',
+        message: '无法用该主密码打开上次修改，请使用最后一次设置的主密码',
+      ),
+      frb.BridgeRecoveryUnlockError.resourceLimit => PlatformException(
+        code: 'core_9',
+        message: '上次修改超出当前可处理范围',
+      ),
+      frb.BridgeRecoveryUnlockError.storageUnavailable => PlatformException(
+        code: 'core_13',
+        message: '无法读取上次修改，请检查磁盘空间和权限后重试',
+      ),
+      frb.BridgeRecoveryUnlockError.commitUncertain => PlatformException(
+        code: 'core_15',
+        message: '暂时无法确认恢复结果，请关闭后重新打开密码库核对',
+      ),
+      frb.BridgeRecoveryUnlockError.unsupportedFormat => PlatformException(
+        code: 'core_7',
+        message: '当前版本暂不支持此恢复记录',
+      ),
+      frb.BridgeRecoveryUnlockError.invalidDatabase => PlatformException(
+        code: 'core_6',
+        message: '恢复记录无法读取，请检查文件完整性',
+      ),
+      frb.BridgeRecoveryUnlockError.notFound => PlatformException(
+        code: 'core_11',
+        message: '未找到可恢复的修改，请重新打开密码库',
+      ),
+      frb.BridgeRecoveryUnlockError.recoveryRequired => PlatformException(
+        code: 'core_14',
+        message: '恢复状态已改变，请重新打开密码库核对',
+      ),
+      frb.BridgeRecoveryUnlockError.internal ||
+      frb.BridgeRecoveryUnlockError.invalidKeyFile ||
+      frb.BridgeRecoveryUnlockError.invalidArgument => PlatformException(
+        code: 'unlock',
+        message: '无法恢复密码库，请重新打开后重试',
+      ),
+      _ => PlatformException(code: 'core_4', message: '解锁操作已失效，请重试'),
+    };

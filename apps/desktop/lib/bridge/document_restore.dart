@@ -6,6 +6,7 @@ import '../src/rust/api.dart' as core;
 import 'editing_state.dart';
 import 'safe_save.dart';
 import 'session_write_state.dart';
+import 'vault_unlock.dart' show recoveryUnlockError;
 
 /// Resume a submitted save using the Rust recovery receipt and scoped writer.
 Future<core.BridgeVaultUnlock> restoreDocumentAndSave({
@@ -22,6 +23,7 @@ Future<core.BridgeVaultUnlock> restoreDocumentAndSave({
   if (!isCurrent()) throw stale();
   final registration = await access.openRestoreScope(selection, host, source);
   core.BridgeRecoveryUnlock? accepted;
+  late final core.BridgeVaultUnlock unlocked;
   try {
     if (!isCurrent()) throw stale();
     final receipt = await core.restoreVault(
@@ -64,7 +66,7 @@ Future<core.BridgeVaultUnlock> restoreDocumentAndSave({
       isCurrent: isCurrent,
       access: saveAccess(receipt.writer.toInt()),
     );
-    return core.BridgeVaultUnlock(
+    unlocked = core.BridgeVaultUnlock(
       host: host,
       source: source,
       sessionHandle: receipt.sessionHandle,
@@ -72,6 +74,8 @@ Future<core.BridgeVaultUnlock> restoreDocumentAndSave({
       editable: true,
       vaultName: receipt.vaultName,
     );
+  } on core.BridgeRecoveryUnlockError catch (error) {
+    throw recoveryUnlockError(error);
   } catch (_) {
     if (accepted != null) {
       try {
@@ -87,6 +91,12 @@ Future<core.BridgeVaultUnlock> restoreDocumentAndSave({
     }
     rethrow;
   } finally {
-    await access.closeRestoreScope(host, registration);
+    try {
+      await access.closeRestoreScope(host, registration);
+    } catch (_) {
+      // A lost close acknowledgement does not change the Rust save outcome.
+    }
   }
+  if (!isCurrent()) throw stale();
+  return unlocked;
 }

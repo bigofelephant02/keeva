@@ -62,13 +62,16 @@ class SaveApi extends SyntheticRustApi {
 
 class RecoverySaveApi extends SaveApi {
   int abandoned = 0;
+  frb.BridgeRecoveryUnlockError? restoreFailure;
   @override
   Future<frb.BridgeRecoveryUnlock> crateApiRestoreVault({
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required BigInt registration,
     required String password,
-  }) async => frb.BridgeRecoveryUnlock(
+  }) async {
+    if (restoreFailure case final error?) throw error;
+    return frb.BridgeRecoveryUnlock(
     host: hostHandle,
     source: sourceHandle,
     registration: registration,
@@ -77,6 +80,7 @@ class RecoverySaveApi extends SaveApi {
     writer: BigInt.from(17),
     authority: BigInt.from(18),
   );
+  }
 
   @override
   Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
@@ -108,7 +112,8 @@ class RecoverySaveApi extends SaveApi {
 }
 
 class RestoreAccess implements DocumentRestoreAccess {
-  RestoreAccess(this.accept);
+  RestoreAccess(this.accept, {this.duringClose});
+  final void Function()? duringClose;
   final bool accept;
   final calls = <String>[];
 
@@ -129,6 +134,7 @@ class RestoreAccess implements DocumentRestoreAccess {
   Future<void> closeRestoreScope(BigInt host, int registration) async {
     calls.add('close');
     expect(registration, 30);
+    duringClose?.call();
   }
 
   @override
@@ -227,13 +233,19 @@ void main() {
   );
   Future<frb.BridgeSaveState> save() =>
       safeSaveVault(session, access: macosSafeWriteAccess, isCurrent: () => current);
-  for (final outcome in ['saved', 'rejected', 'uncertain']) {
+  for (final outcome in ['saved', 'rejected', 'uncertain', 'password', 'late lock']) {
     test('document recovery only publishes a confirmed save: $outcome', () async {
       final recovery = RecoverySaveApi();
       RustLib.dispose();
       RustLib.initMock(api: recovery);
       if (outcome == 'uncertain') recovery.failure = frb.BridgeSaveError.commitUncertain;
-      final access = RestoreAccess(outcome != 'rejected');
+      if (outcome == 'password') {
+        recovery.restoreFailure = frb.BridgeRecoveryUnlockError.authenticationFailed;
+      }
+      final access = RestoreAccess(
+        outcome != 'rejected',
+        duringClose: outcome == 'late lock' ? () => current = false : null,
+      );
       const linux = MethodChannel('test/linux-recovery-save');
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final saves = <String>[];
@@ -252,17 +264,26 @@ void main() {
         saveAccess: (writer) => LinuxDocumentSafeWriteAccess(
           writer, const AppPreferences(), channel: linux,
         ),
-        isCurrent: () => true,
+        isCurrent: () => current,
       );
       if (outcome == 'saved') {
         expect((await restore).sessionHandle, BigInt.one);
       } else {
-        await expectLater(restore, throwsA(isA<PlatformException>()));
+        final code = switch (outcome) {
+          'password' => 'core_5',
+          'uncertain' => 'core_15',
+          _ => 'core_4',
+        };
+        await expectLater(
+          restore,
+          throwsA(isA<PlatformException>().having((error) => error.code, 'code', code)),
+        );
       }
-      expect(access.calls, ['open', 'claim', 'close']);
-      expect(recovery.abandoned, outcome == 'saved' ? 0 : 1);
-      expect(recovery.calls, outcome == 'rejected' ? 0 : 1);
-      expect(saves, outcome == 'rejected'
+      final attemptedSave = outcome != 'rejected' && outcome != 'password';
+      expect(access.calls, ['open', if (outcome != 'password') 'claim', 'close']);
+      expect(recovery.abandoned, ['rejected', 'uncertain'].contains(outcome) ? 1 : 0);
+      expect(recovery.calls, attemptedSave ? 1 : 0);
+      expect(saves, !attemptedSave
           ? isEmpty
           : ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
     });
