@@ -301,15 +301,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Map<String, Map<String, dynamic>> get groupIndex => groupList.pickerIndex;
   GroupLocationNode? groupLocationNode(String id) => groupList.locationNode(id);
 
+  VaultLocations get vaultLocations => ref.read(platformServicesProvider).locations;
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
-    choose: () => platformCall(
-      (locations) => locations.choose(currentSelection: sourceSelection),
-    ),
-    reopen: (id) => platformCall(
-      (locations) => locations.reopen(id, currentSelection: sourceSelection),
-    ),
-    reload: (selection) => platformCall((locations) => locations.reload(selection)),
-    readRecent: () => platformCall((locations) => locations.recent()),
+    choose: () => vaultLocations.choose(currentSelection: sourceSelection),
+    reopen: (id) => vaultLocations.reopen(id, currentSelection: sourceSelection),
+    reload: (selection) => vaultLocations.reload(selection),
+    readRecent: () => vaultLocations.recent(),
   );
   List<RecentLocation> get recentVaults => vaultOpenFlow.records;
   String? get recentError => vaultOpenFlow.error;
@@ -1661,11 +1658,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       error == invalidVaultPassword;
 
   void failure(PlatformException e) {
-    vaultReselectionAvailable = false;
+    vaultReselectionAvailable = vaultAccessCanReselect(e.code, e.details);
     groupReadFailed = false;
     presentationFailureGeneration++;
     savedContentReloadAvailable = false;
-    error = e.message ?? '无法完成操作，请重试';
+    error = vaultReselectionAvailable
+        ? vaultReselectionMessage
+        : e.message ?? '无法完成操作，请重试';
   }
 
   Future<void> reloadSavedContent({bool allowBusy = false}) async {
@@ -2041,7 +2040,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   // PlatformFailure directly; transport types stay inside the adapter.
   Future<T> platformCall<T>(Future<T> Function(VaultLocations) action) async {
     try {
-      return await action(ref.read(platformServicesProvider).locations);
+      return await action(vaultLocations);
     } on PlatformFailure catch (e) {
       throw PlatformException(
         code: e.code,
@@ -2135,7 +2134,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (selection == null || selection.isEmpty) {
       throw PlatformException(code: 'core_4', message: '文件位置已改变，请重新打开密码库');
     }
-    return vaultOpenFlow.reload(selection);
+    return platformCall((_) => vaultOpenFlow.reload(selection));
   }
 
   Future<void> open({String? recentID}) async {
@@ -2143,8 +2142,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     var selecting = false;
     bool current() => mounted && started == operation;
     try {
-      final locations = ref.read(platformServicesProvider).locations;
-      await vaultOpenFlow.open(
+      final locations = vaultLocations;
+      await platformCall((_) => vaultOpenFlow.open(
         recentId: recentID,
         isCurrent: current,
         prepare: () async {
@@ -2170,18 +2169,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ));
           }
         },
-      );
+      ));
     } on PlatformException catch (e) {
-      if (mounted && started == operation)
-        setState(() {
-          failure(e);
-          if (e.code == 'file_access' &&
-              e.details is Map &&
-              e.details['canReselect'] == true) {
-            vaultReselectionAvailable = true;
-            error = '文件访问已失效，请重新选择密码库。';
-          }
-        });
+      if (mounted && started == operation) setState(() => failure(e));
     } finally {
       if (selecting && current()) setState(() => busy = false);
       if (selecting && mounted) await loadRecentVaults();

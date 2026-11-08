@@ -132,25 +132,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   int get _generation => _windowSession.value.operation;
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     choose: files.choose,
-    reopen: (id) => _readExistingSelection(() => files.reopen(id)),
-    reload: (id) => _readExistingSelection(() => files.refresh(id)),
+    reopen: files.reopen,
+    reload: files.refresh,
     readRecent: files.recent,
   );
-  Future<SelectedDocument> _readExistingSelection(
-    Future<SelectedDocument> Function() read,
-  ) async {
-    try {
-      return await read();
-    } on PlatformFailure catch (error) {
-      if (error.code != 'file_access') rethrow;
-      throw PlatformFailure(
-        error.code,
-        error.message,
-        details: const {'canReselect': true},
-      );
-    }
-  }
-
   bool get restoring => vaultOpenFlow.restoring;
   List<RecentLocation> get recent => vaultOpenFlow.records;
   String? get recentError => _recentWriteError ?? vaultOpenFlow.error;
@@ -262,11 +247,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       return generation == _generation;
     } catch (e) {
       if (generation == _generation) {
-        error = _message(e);
-        canReselect = e is PlatformFailure &&
-            e.code == 'file_access' &&
-            e.details is Map &&
-            (e.details as Map)['canReselect'] == true;
+        canReselect = e is PlatformFailure && e.canReselect;
+        error = canReselect ? vaultReselectionMessage : _message(e);
       }
       return false;
     } finally {

@@ -4736,7 +4736,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Synthetic recent.kdbx'));
       await tester.pumpAndSettle();
-      expect(find.text('文件授权已过期，请重新选择'), findsOneWidget);
+      expect(find.text('文件访问已失效，请重新选择密码库。'), findsOneWidget);
+      expect(find.text('重新选择密码库'), findsOneWidget);
       expect(core.opens, 1);
       expect(core.unlocks, 1);
       expect(tester.takeException(), isNull);

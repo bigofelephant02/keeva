@@ -34,7 +34,14 @@ class PlatformFailure implements Exception {
   final String code;
   final String message;
   final Object? details;
+
+  bool get canReselect => vaultAccessCanReselect(code, details);
 }
+
+const vaultReselectionMessage = '文件访问已失效，请重新选择密码库。';
+
+bool vaultAccessCanReselect(String code, Object? details) =>
+    code == 'file_access' && details is Map && details['canReselect'] == true;
 
 class VaultLocation {
   const VaultLocation({

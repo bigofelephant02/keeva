@@ -39,7 +39,9 @@ class VaultOpenFlow<T> {
     if (!isCurrent()) return false;
     _selectionIntent++;
     if (prepare != null && (!await prepare() || !isCurrent())) return false;
-    final selected = recentId == null ? await _choose() : await _reopen(recentId);
+    final selected = recentId == null
+        ? await _choose()
+        : await _readExisting(() => _reopen(recentId));
     if (selected == null) return isCurrent();
     if (!isCurrent()) {
       await releaseRetiredVaultSelection(() => release(selected));
@@ -52,9 +54,30 @@ class VaultOpenFlow<T> {
   /// Re-read the exact current selection without consulting recent records.
   Future<T> reload(String selection) async {
     if (selection.isEmpty) {
-      throw const PlatformFailure('file_access', '文件位置已失效，请重新选择密码库。');
+      throw const PlatformFailure(
+        'file_access',
+        '文件位置已失效，请重新选择密码库。',
+        details: {'canReselect': true},
+      );
     }
-    return _reload(selection);
+    return _readExisting(() => _reload(selection));
+  }
+
+  Future<T> _readExisting(Future<T> Function() read) async {
+    try {
+      return await read();
+    } on PlatformFailure catch (failure) {
+      final details = failure.details;
+      if (failure.code != 'file_access' ||
+          (details is Map && details['canReselect'] is bool)) {
+        rethrow;
+      }
+      throw PlatformFailure(
+        failure.code,
+        failure.message,
+        details: {if (details is Map) ...details, 'canReselect': true},
+      );
+    }
   }
 
   Future<bool> refresh({

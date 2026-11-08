@@ -48,6 +48,32 @@ void main() {
     expect(locks, 1);
   });
 
+  test('only existing-location access errors default to reselection', () async {
+    const expired = PlatformFailure('file_access', 'Synthetic expired grant');
+    const conflict = PlatformFailure(
+      'file_access',
+      'Synthetic conflict',
+      details: {'canReselect': false},
+    );
+    final flow = VaultOpenFlow<String>(
+      choose: () async => throw expired,
+      reopen: (_) async => throw expired,
+      reload: (_) async => throw conflict,
+      readRecent: () async => [],
+    );
+    Future<bool> open(String? id) => flow.open(
+      recentId: id,
+      isCurrent: () => true,
+      adopt: (_) => fail('failed grants cannot be adopted'),
+      release: (_) async {},
+    );
+    await expectLater(open(null), throwsA(same(expired)));
+    await expectLater(open('old'), throwsA(isA<PlatformFailure>().having(
+      (failure) => failure.canReselect, 'canReselect', true,
+    )));
+    await expectLater(flow.reload('selected'), throwsA(same(conflict)));
+  });
+
   test('a late open tries to release the file without adopting it or surfacing cleanup errors', () async {
     final selection = Completer<String?>();
     final released = <String>[];
