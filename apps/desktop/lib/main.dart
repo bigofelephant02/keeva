@@ -636,8 +636,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   String? tagFilter;
   List<String> recentEntryIDs = [];
   bool recentOnly = false;
-  EntryOrder entryOrder = EntryOrder.title;
-  bool orderDescending = false;
+  EntryListSort entrySort = const EntryListSort();
   List<String> displayedRecentOrder = [];
   bool loadingFilteredEntries = false;
   String? entryListError;
@@ -3688,8 +3687,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         isCurrent: () => mounted && generation == operation &&
             request == searchRequest && access.active,
         expectedEpoch: current['epoch'] as int,
-        order: entryOrder,
-        descending: orderDescending,
+        order: entrySort.order,
+        descending: entrySort.descending,
         recent: recentOrder,
         offset: next,
       );
@@ -8510,19 +8509,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           searchFocus: searchFocus,
                                           onSearch: searchChanged,
                                           onNavigate: moveSelectionBy,
-                                          order: entryOrder,
-                                          descending: orderDescending,
+                                          sort: entrySort,
                                           onSort: busy || editing || loadingFilteredEntries
                                               ? null
                                               : (value) {
-                                                  setState(() {
-                                                    if (value == entryOrder) {
-                                                      orderDescending = !orderDescending;
-                                                    } else {
-                                                      entryOrder = value;
-                                                      orderDescending = value.defaultDescending;
-                                                    }
-                                                  });
+                                                  setState(() => entrySort = entrySort.select(value));
                                                   unawaited(page(0));
                                                 },
                                         ),
@@ -8655,7 +8646,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     ? null
                                                     : () => unawaited(page(0)),
                                                 entries: shown,
-                                                order: entryOrder,
+                                                order: entrySort.order,
                                                 recent: displayedRecentOrder,
                                                 buildRow: (index, entry) => GestureDetector(
                                                     onSecondaryTapDown:

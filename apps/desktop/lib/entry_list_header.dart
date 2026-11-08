@@ -13,8 +13,7 @@ class EntryListHeader extends StatelessWidget {
     this.tag,
     required this.search,
     required this.onSearch,
-    required this.order,
-    required this.descending,
+    required this.sort,
     required this.onSort,
     this.searchFocus,
     this.onNavigate,
@@ -24,8 +23,7 @@ class EntryListHeader extends StatelessWidget {
   final String? tag;
   final TextEditingController search;
   final ValueChanged<String> onSearch;
-  final EntryOrder order;
-  final bool descending;
+  final EntryListSort sort;
   final ValueChanged<EntryOrder>? onSort;
   final FocusNode? searchFocus;
   final ValueChanged<int>? onNavigate;
@@ -75,7 +73,7 @@ class EntryListHeader extends StatelessWidget {
               Expanded(child: platformSearchField(input, onNavigate: onNavigate)),
               const SizedBox(width: 8),
               KMenu<EntryOrder>(
-                tooltip: '排序：${order.label}',
+                tooltip: '排序：${sort.order.label}',
                 style: ButtonStyle(
                   fixedSize: const WidgetStatePropertyAll(Size(36, 36)),
                   padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
@@ -96,17 +94,17 @@ class EntryListHeader extends StatelessWidget {
                   for (final option in EntryOrder.values)
                     KCheckedMenuItem<EntryOrder>(
                       value: option,
-                      checked: order == option,
+                      checked: sort.order == option,
                       child: Row(
                         children: [
                           Expanded(child: Text(option.label)),
-                          if (order == option)
+                          if (sort.order == option)
                             Icon(
-                              descending
+                              sort.descending
                                   ? Icons.arrow_downward
                                   : Icons.arrow_upward,
                               size: 16,
-                              semanticLabel: descending
+                              semanticLabel: sort.descending
                                   ? '倒序，再次选择切换正序'
                                   : '正序，再次选择切换倒序',
                             ),

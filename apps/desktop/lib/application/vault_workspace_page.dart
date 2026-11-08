@@ -156,8 +156,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     if (previous != null) unawaited(MemoryImage(previous.bytes).evict());
     setState(() => selectedIcon = bytes == null ? null : (id: id, bytes: bytes));
   }
-  EntryOrder order = EntryOrder.title;
-  bool descending = false;
+  EntryListSort entrySort = const EntryListSort();
   String listDensity = 'standard';
   List<Map<String, dynamic>> entries = [];
   List<core.BridgeGroupSummary> groups = [];
@@ -279,8 +278,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         tag: tagFilter,
         favorites: favorites,
         isCurrent: isCurrent,
-        order: order,
-        descending: descending,
+        order: entrySort.order,
+        descending: entrySort.descending,
         recent: recentOrder,
         offset: next,
       );
@@ -319,7 +318,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           navigationController.showPane(NavigationPane.entries);
         }
       });
-      if (favoritesOnly || recentOnly || order == EntryOrder.recent) await load(offset);
+      if (favoritesOnly || recentOnly || entrySort.order == EntryOrder.recent) await load(offset);
     } catch (_) {
       if (toggle != null && mounted && access.active && identical(access, widget.access)) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -396,14 +395,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   void sort(EntryOrder next) {
-    setState(() {
-      if (order == next) {
-        descending = !descending;
-      } else {
-        order = next;
-        descending = next.defaultDescending;
-      }
-    });
+    setState(() => entrySort = entrySort.select(next));
     unawaited(load());
   }
 
@@ -685,8 +677,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           final entry = adjacentWorkspaceEntry(entries, selected, delta);
           if (entry != null) select(entry['id'] as String);
         },
-        order: order,
-        descending: descending,
+        sort: entrySort,
         onSort: loading ? null : sort,
       ),
       commands: error == null
@@ -713,7 +704,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         error: entryListError,
         onRetry: () => unawaited(load()),
         entries: entries,
-        order: order,
+        order: entrySort.order,
         recent: displayedRecent,
         buildRow: (_, entry) => EntryListRow(
           entry: entry,

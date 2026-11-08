@@ -7,6 +7,18 @@ enum EntryOrder {
   bool get defaultDescending => this != EntryOrder.title;
 }
 
+class EntryListSort {
+  const EntryListSort({this.order = EntryOrder.title, this.descending = false});
+
+  final EntryOrder order;
+  final bool descending;
+
+  EntryListSort select(EntryOrder next) => EntryListSort(
+    order: next,
+    descending: next == order ? !descending : next.defaultDescending,
+  );
+}
+
 String titleOrderKey(String title) => PinyinHelper.getPinyinE(
   title.trim(), separator: '', defPinyin: '#', format: PinyinFormat.WITHOUT_TONE,
 ).toUpperCase();

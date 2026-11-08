@@ -5,6 +5,16 @@ import 'package:keeplune/application/workspace_entry_query.dart';
 import 'package:keeplune/bridge/entry_page.dart';
 
 void main() {
+  test('shared sort toggles the current column and resets new columns', () {
+    const initial = EntryListSort();
+    final title = initial.select(EntryOrder.title);
+    expect(title.descending, isTrue);
+    final modified = title.select(EntryOrder.modified);
+    expect(modified.descending, isTrue);
+    expect(modified.select(EntryOrder.modified).descending, isFalse);
+    expect(modified.select(EntryOrder.title).descending, isFalse);
+  });
+
   test('metadata filters keep search and ignore the previous tag', () async {
     final result = await readWorkspaceEntryPage(
       location: const VaultNavigationLocation(VaultNavigationSection.favorites),
