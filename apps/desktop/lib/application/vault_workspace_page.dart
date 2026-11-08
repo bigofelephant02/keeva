@@ -610,6 +610,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   Widget navigationPane(VaultWorkspaceLayout layout) {
+    final access = widget.access;
     return VaultSidebarPane(
       onEntries: layout.narrow
           ? () => navigationController.showPane(NavigationPane.entries)
@@ -641,7 +642,16 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             collapsed: collapsedGroups.contains(item.id),
             selected: group == item.id,
             onSelect: () => chooseGroup(item.id),
-            trailing: groupActions(item.id),
+            trailing: vaultSidebarGroupActions(
+              commands: workspaceCommands,
+              id: item.id,
+              root: item.parent == null,
+              recycleBin: item.recycleBin,
+              recycled: item.recycled,
+              writable: access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
+              depth: item.depth,
+              selected: group == item.id,
+            ),
             onToggle: item.hasChildren
                 ? () => setState(() {
                     if (!collapsedGroups.add(item.id)) {
@@ -667,44 +677,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           title: const Text('切换密码库'),
           onTap: workspaceCommands.callback(AppCommand.openRecent),
         ),
-      ],
-    );
-  }
-
-  Widget? groupActions(String id) {
-    const labels = {
-      GroupOperation.move: '移动到…',
-      GroupOperation.trash: '移入回收站',
-      GroupOperation.restore: '恢复分组',
-      GroupOperation.delete: '永久删除…',
-      GroupOperation.emptyRecycleBin: '清空回收站…',
-    };
-    final actions = [
-      for (final operation in labels.keys)
-        if (canOperateGroup(GroupOperationRequest(id, operation))) operation,
-    ];
-    final create = GroupEditorRequest(parent: id);
-    final rename = GroupEditorRequest(id: id);
-    final canCreate = canEditGroup(create), canRename = canEditGroup(rename);
-    if (actions.isEmpty && !canCreate && !canRename) return null;
-    return KMenu<Object>(
-      tooltip: '分组操作',
-      icon: const Icon(Icons.more_vert),
-      onSelected: (action) {
-        if (action is GroupEditorRequest) {
-          unawaited(workspaceCommands.invokeArgument(groupEditorCommand, action));
-        } else if (action is GroupOperation) {
-          unawaited(workspaceCommands.invokeArgument(
-          groupOperationCommand,
-            GroupOperationRequest(id, action),
-          ));
-        }
-      },
-      itemBuilder: (_) => [
-        if (canCreate) KMenuItem(value: create, child: const Text('新建子分组…')),
-        if (canRename) KMenuItem(value: rename, child: const Text('重命名分组…')),
-        for (final operation in actions)
-          KMenuItem(value: operation, child: Text(labels[operation]!)),
       ],
     );
   }

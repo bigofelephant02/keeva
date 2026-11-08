@@ -795,49 +795,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     return command != null && commands.isEnabled(command);
   }
 
-  GroupOperation? groupOperationForAction(String action) => switch (action) {
-    'move' => GroupOperation.move,
-    'trash_group' => GroupOperation.trash,
-    'restore_group' => GroupOperation.restore,
-    'delete_group' => GroupOperation.delete,
-    'empty_recycle_bin' => GroupOperation.emptyRecycleBin,
-    _ => null,
-  };
-  bool groupMenuEnabled(String action, Map<String, dynamic> group) {
-    if (action == 'new-child')
-      return commands.isArgumentEnabled(
-        groupEditorCommand,
-        GroupEditorRequest(parent: group['id'] as String),
-      );
-    if (action == 'rename')
-      return commands.isArgumentEnabled(
-        groupEditorCommand,
-        GroupEditorRequest(id: group['id'] as String),
-      );
-    final operation = groupOperationForAction(action);
-    return operation != null &&
-        commands.isArgumentEnabled(
-          groupOperationCommand,
-          GroupOperationRequest(group['id'] as String, operation),
-        );
-  }
-
-  List<String> visibleGroupMenuActions(Map<String, dynamic> group) => [
-    if (group['recycle_bin'] != true && group['recycled'] != true) 'new-child',
-    'rename',
-    if (group['parent'] != null && group['recycle_bin'] != true) 'move',
-    if (group['recycle_bin'] == true)
-      'empty_recycle_bin'
-    else if (group['parent'] != null && group['recycled'] == true) ...[
-      'restore_group',
-      'delete_group',
-    ] else if (group['parent'] != null)
-      'trash_group',
-  ];
-  bool groupMenuAvailable(Map<String, dynamic> group) =>
-      visibleGroupMenuActions(group)
-          .any((action) => groupMenuEnabled(action, group));
-
   BridgeStructuralHistory? structuralHistory;
   Map<String, dynamic>? structuralHistorySession;
   StructuralUndoSaveCoordinator? pendingStructuralUndo;
@@ -5894,7 +5851,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         ),
         child: Draggable<GroupDragData>(
           data: (id: targetID, operation: operation, session: token),
-          maxSimultaneousDrags: groupMenuEnabled('move', group) ? 1 : 0,
+          maxSimultaneousDrags: commands.isArgumentEnabled(
+            groupOperationCommand,
+            GroupOperationRequest(group['id'] as String, GroupOperation.move),
+          ) ? 1 : 0,
           feedback: Material(
             elevation: 4,
             borderRadius: BorderRadius.circular(8),
@@ -5908,18 +5868,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         ),
       ),
     );
-  }
-
-  Future<void> dispatchGroupOperation(
-    String action,
-    Map<String, dynamic> group,
-  ) async {
-    final operation = groupOperationForAction(action);
-    if (operation != null)
-      await commands.invokeArgument(
-        groupOperationCommand,
-        GroupOperationRequest(group['id'] as String, operation),
-      );
   }
 
   Future<void> dispatchGroupEditor({
@@ -7869,161 +7817,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         }
                                                       })
                                                     : null,
-                                                trailing:
-                                                    token?['editable'] ==
-                                                            true &&
-                                                        (((group['depth']
-                                                                        as int?) ??
-                                                                    0) <=
-                                                                1 ||
-                                                            selectedGroup ==
-                                                                group['id'])
-                                                    ? KMenu<
-                                                        String
-                                                      >(
-                                                        tooltip:
-                                                            '分组操作',
-                                                        icon: const Icon(
-                                                          Icons
-                                                              .more_vert,
-                                                          semanticLabel:
-                                                              '分组操作',
-                                                        ),
-                                                        enabled:
-                                                            groupMenuAvailable(
-                                                              group,
-                                                            ),
-                                                        itemBuilder: (_) => [
-                                                          if (group['recycle_bin'] !=
-                                                                  true &&
-                                                              group['recycled'] !=
-                                                                  true)
-                                                            KMenuItem(
-                                                              value: 'new-child',
-                                                              enabled:
-                                                                  groupMenuEnabled(
-                                                                    'new-child',
-                                                                    group,
-                                                                  ),
-                                                              child:
-                                                                  Text(
-                                                                    '新建子分组…',
-                                                                  ),
-                                                            ),
-                                                          KMenuItem(
-                                                            value: 'rename',
-                                                            enabled:
-                                                                groupMenuEnabled(
-                                                                  'rename',
-                                                                  group,
-                                                                ),
-                                                            child:
-                                                                Text(
-                                                                  '重命名',
-                                                                ),
-                                                          ),
-                                                          if (group['parent'] !=
-                                                                  null &&
-                                                              group['recycle_bin'] !=
-                                                                  true)
-                                                            KMenuItem(
-                                                              value: 'move',
-                                                              enabled:
-                                                                  groupMenuEnabled(
-                                                                    'move',
-                                                                    group,
-                                                                  ),
-                                                              child:
-                                                                  Text(
-                                                                    '移动到…',
-                                                                  ),
-                                                            ),
-                                                          if (group['recycle_bin'] ==
-                                                              true)
-                                                            KMenuItem(
-                                                              value: 'empty_recycle_bin',
-                                                              enabled:
-                                                                  groupMenuEnabled(
-                                                                    'empty_recycle_bin',
-                                                                    group,
-                                                                  ),
-                                                              child:
-                                                                  Text(
-                                                                    '清空回收站…',
-                                                                  ),
-                                                            )
-                                                          else if (group['parent'] !=
-                                                                  null &&
-                                                              group['recycled'] ==
-                                                                  true) ...[
-                                                            KMenuItem(
-                                                              value: 'restore_group',
-                                                              enabled:
-                                                                  groupMenuEnabled(
-                                                                    'restore_group',
-                                                                    group,
-                                                                  ),
-                                                              child:
-                                                                  Text(
-                                                                    '恢复分组',
-                                                                  ),
-                                                            ),
-                                                            KMenuItem(
-                                                              value: 'delete_group',
-                                                              enabled:
-                                                                  groupMenuEnabled(
-                                                                    'delete_group',
-                                                                    group,
-                                                                  ),
-                                                              child:
-                                                                  Text(
-                                                                    '永久删除…',
-                                                                  ),
-                                                            ),
-                                                          ] else if (group['parent'] !=
-                                                              null)
-                                                            KMenuItem(
-                                                              value: 'trash_group',
-                                                              enabled:
-                                                                  groupMenuEnabled(
-                                                                    'trash_group',
-                                                                    group,
-                                                                  ),
-                                                              child:
-                                                                  Text(
-                                                                    '移入回收站',
-                                                                  ),
-                                                            ),
-                                                        ],
-                                                        onSelected: (action) =>
-                                                            action ==
-                                                                'new-child'
-                                                            ? dispatchGroupEditor(
-                                                                parent:
-                                                                    group['id'] as String,
-                                                              )
-                                                            : action == 'move'
-                                                            ? dispatchGroupOperation(
-                                                                'move',
-                                                                group,
-                                                              )
-                                                            : action == 'rename'
-                                                            ? dispatchGroupEditor(
-                                                                group:
-                                                                    group,
-                                                              )
-                                                            : dispatchGroupOperation(
-                                                                action,
-                                                                group,
-                                                              ),
-                                                        iconSize: 16,
-                                                      )
-                                                    : null,
-                                                onLongPress:
-                                                    groupMenuEnabled(
-                                                      'rename',
-                                                      group,
-                                                    )
+                                                trailing: vaultSidebarGroupActions(
+                                                  commands: commands,
+                                                  id: group['id'] as String,
+                                                  root: group['parent'] == null,
+                                                  recycleBin: group['recycle_bin'] == true,
+                                                  recycled: group['recycled'] == true,
+                                                  writable: token?['editable'] == true,
+                                                  depth: group['depth'] as int,
+                                                  selected: selectedGroup == group['id'],
+                                                ),
+                                                onLongPress: commands.isArgumentEnabled(
+                                                  groupEditorCommand,
+                                                  GroupEditorRequest(id: group['id'] as String),
+                                                )
                                                     ? () =>
                                                           dispatchGroupEditor(
                                                             group:

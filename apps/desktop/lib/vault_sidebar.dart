@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'application/vault_navigation_location.dart';
+import 'application/action_registry.dart';
 
 class VaultSidebarPane extends StatelessWidget {
   const VaultSidebarPane({
@@ -186,6 +189,66 @@ class VaultRecentEntriesItem extends StatelessWidget {
     title: const Text('最近使用'),
     trailing: count == 0 ? null : Text('$count'),
     onTap: onTap,
+  );
+}
+
+Widget? vaultSidebarGroupActions({
+  required ActionRegistry commands,
+  required String id,
+  required bool root,
+  required bool recycleBin,
+  required bool recycled,
+  required bool writable,
+  required int depth,
+  required bool selected,
+}) {
+  if (!writable || (depth > 1 && !selected)) return null;
+  final actions = <Object, String>{
+    if (!recycleBin && !recycled)
+      GroupEditorRequest(parent: id): '新建子分组…',
+    GroupEditorRequest(id: id): '重命名',
+    if (!root && !recycleBin) GroupOperation.move: '移动到…',
+    if (recycleBin)
+      GroupOperation.emptyRecycleBin: '清空回收站…'
+    else if (!root && recycled) ...{
+      GroupOperation.restore: '恢复分组',
+      GroupOperation.delete: '永久删除…',
+    } else if (!root)
+      GroupOperation.trash: '移入回收站',
+  };
+
+  bool enabled(Object action) => switch (action) {
+    GroupEditorRequest() => commands.isArgumentEnabled(groupEditorCommand, action),
+    GroupOperation() => commands.isArgumentEnabled(
+      groupOperationCommand,
+      GroupOperationRequest(id, action),
+    ),
+    _ => false,
+  };
+
+  return KMenu<Object>(
+    tooltip: '分组操作',
+    icon: const Icon(Icons.more_vert, semanticLabel: '分组操作'),
+    iconSize: 16,
+    enabled: actions.keys.any(enabled),
+    itemBuilder: (_) => [
+      for (final action in actions.entries)
+        KMenuItem(
+          value: action.key,
+          enabled: enabled(action.key),
+          child: Text(action.value),
+        ),
+    ],
+    onSelected: (action) {
+      if (action is GroupEditorRequest) {
+        unawaited(commands.invokeArgument(groupEditorCommand, action));
+      } else if (action is GroupOperation) {
+        unawaited(commands.invokeArgument(
+          groupOperationCommand,
+          GroupOperationRequest(id, action),
+        ));
+      }
+    },
   );
 }
 
