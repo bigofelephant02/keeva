@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/entry_website_action.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -70,7 +72,56 @@ class WebsiteCore extends SyntheticCore {
   }
 }
 
+class _PendingWebsiteAccess implements VaultWorkspaceAccess {
+  final requests = <(bool Function(), Completer<bool>)>[];
+
+  @override
+  bool get canOpenWebsite => true;
+
+  @override
+  Future<bool> openWebsite(
+    String id,
+    int revision, {
+    required bool Function() isSelected,
+  }) {
+    final result = Completer<bool>();
+    requests.add((isSelected, result));
+    return result.future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  test('a retired launch cannot clear or report failure over a new launch', () async {
+    final action = EntryWebsiteAction();
+    final access = _PendingWebsiteAccess();
+    final errors = <PlatformException>[];
+    var selection = 'old';
+    Future<void> open(String id) => action.open(
+      access: access,
+      id: id,
+      revision: 1,
+      isCurrent: () => selection == id,
+      onChanged: () {},
+      onFailure: errors.add,
+    );
+
+    final old = open('old');
+    selection = 'new';
+    final current = open('new');
+    expect(access.requests.first.$1(), isFalse);
+    access.requests.first.$2.completeError(PlatformException(code: 'website'));
+    await old;
+    expect(action.busy, isTrue);
+    expect(errors, isEmpty);
+
+    access.requests.last.$2.complete(true);
+    await current;
+    expect(action.busy, isFalse);
+  });
+
   for (final readOnly in [false, true]) {
     testWidgets(
       'macOS inspector action icons share one center: readOnly=$readOnly',

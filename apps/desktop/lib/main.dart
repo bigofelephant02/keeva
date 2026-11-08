@@ -18,6 +18,7 @@ import 'application/vault_open_flow.dart';
 import 'application/vault_navigation_location.dart';
 import 'application/vault_workspace_layout.dart';
 import 'application/vault_workspace_access.dart';
+import 'application/entry_website_action.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
 import 'platform/safe_write_access.dart';
@@ -251,7 +252,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   int groupTotal = 0, groupRequest = 0;
   String? selectedGroup;
   bool selectedRecycled = false;
-  bool openingURL = false;
+  final websiteAction = EntryWebsiteAction();
   int? detailRevision;
   String? selectedEntryGroup,
       selectedEntryGroupName,
@@ -1701,7 +1702,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     revealTimers.clear();
     loadingDetail = false;
     detailError = null;
-    openingURL = false;
+    websiteAction.reset();
     detailRevision = null;
   }
 
@@ -3953,8 +3954,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         revision == null ||
         busy ||
         editing ||
-        leaving ||
-        openingURL)
+        leaving)
       return;
     final started = operation, request = selectionRequest;
     bool sessionCurrent() =>
@@ -3966,17 +3966,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       sessionCurrent,
       websiteLauncher: ref.read(platformServicesProvider).websiteLauncher,
     );
-    if (!access.canOpenWebsite) return;
-    setState(() => openingURL = true);
-    try {
-      await access.openWebsite(id, revision, isSelected: isSelected);
-    } on PlatformException catch (e) {
-      if (mounted && started == operation && request == selectionRequest)
-        setState(() => failure(e));
-    } finally {
-      if (mounted && started == operation && request == selectionRequest)
-        setState(() => openingURL = false);
-    }
+    await websiteAction.open(
+      access: access,
+      id: id,
+      revision: revision,
+      isCurrent: () => sessionCurrent() && isSelected(),
+      onChanged: () => setState(() {}),
+      onFailure: (error) => setState(() => failure(error)),
+    );
   }
 
   Future<void> fieldAction(String field, {bool copy = false}) async {
@@ -8131,7 +8128,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       revealedValue: value,
       showWebsite: name == 'URL' &&
           ref.watch(platformServicesProvider).websiteLauncher != null,
-      onOpenWebsite: busy || editing || leaving || openingURL ? null : openWebsite,
+      onOpenWebsite: busy || editing || leaving || websiteAction.busy ? null : openWebsite,
       onToggle: () => fieldAction(name),
       onCopy: () => fieldAction(name, copy: true),
     );

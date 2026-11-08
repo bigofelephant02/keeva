@@ -32,6 +32,7 @@ import 'entry_shortcuts.dart';
 import 'action_registry.dart';
 import 'manual_backup_flow.dart';
 import 'vault_workspace_access.dart';
+import 'entry_website_action.dart';
 import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
 import 'window_navigation.dart';
@@ -774,7 +775,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   final Set<String> reading = {};
   final Map<String, Timer> timers = {};
   bool busy = true;
-  bool openingWebsite = false;
+  final websiteAction = EntryWebsiteAction();
   int copyRequest = 0, detailRequest = 0;
 
   bool get detailCurrent =>
@@ -937,27 +938,21 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
 
   Future<void> openWebsite() async {
     final metadata = detail;
-    if (openingWebsite || metadata == null || !detailCurrent) return;
+    if (metadata == null || !detailCurrent) return;
     final access = widget.access;
-    bool isSelected() =>
-        detailCurrent && identical(access, widget.access) &&
-        identical(metadata, detail);
-    setState(() => openingWebsite = true);
-    try {
-      await access.openWebsite(
-        widget.id,
-        metadata.revision.toInt(),
-        isSelected: isSelected,
-      );
-    } on PlatformException catch (failure) {
-      if (isSelected()) {
-        setState(() => error = failure.message ?? '暂时无法打开网址，请重试');
-      }
-    } catch (_) {
-      if (isSelected()) setState(() => error = '暂时无法打开网址，请重试');
-    } finally {
-      if (mounted) setState(() => openingWebsite = false);
-    }
+    final id = widget.id;
+    await websiteAction.open(
+      access: access,
+      id: id,
+      revision: metadata.revision.toInt(),
+      isCurrent: () =>
+          detailCurrent &&
+          id == widget.id &&
+          identical(access, widget.access) &&
+          identical(metadata, detail),
+      onChanged: () => setState(() {}),
+      onFailure: (failure) => setState(() => error = failure.message),
+    );
   }
 
   Widget fieldRow(core.BridgeEntryField field) {
@@ -980,7 +975,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
               }
             },
       showWebsite: name == 'URL' && widget.access.canOpenWebsite,
-      onOpenWebsite: openingWebsite ? null : openWebsite,
+      onOpenWebsite: websiteAction.busy ? null : openWebsite,
       onCopy: widget.access.canCopy ? () => copy(field) : null,
     );
   }
