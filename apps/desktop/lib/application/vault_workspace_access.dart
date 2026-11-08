@@ -5,6 +5,7 @@ import '../bridge/local_entry_metadata.dart';
 import '../bridge/website.dart';
 import '../bridge/vault_settings.dart';
 import '../bridge/attachments.dart';
+import '../bridge/history.dart';
 import '../platform/content_actions.dart';
 import '../bridge/totp.dart';
 import '../bridge/password_generation.dart';
@@ -235,64 +236,34 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       _read(() => readVaultSettings(session));
   @override
   Future<core.BridgeHistoryPage> history(String id, int revision, int offset) =>
-      _read(
-        () => core.queryEntryHistoryPage(
-          hostHandle: BigInt.from(session.host),
-          sessionHandle: BigInt.from(session.handle),
-          epoch: BigInt.from(session.epoch),
-          entryId: id,
-          expectedRevision: BigInt.from(revision),
-          offset: BigInt.from(offset),
-          limit: 100,
-        ),
-      );
+      readHistoryPage(session, id, revision, offset, isCurrent: isCurrent);
+
   @override
   Future<core.BridgeHistoryDetail> historyDetail(
     String id,
     int revision,
     int index,
-  ) => _read(
-    () => core.queryHistoryDetail(
-      hostHandle: BigInt.from(session.host),
-      sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch),
-      entryId: id,
-      expectedRevision: BigInt.from(revision),
-      index: BigInt.from(index),
-    ),
-  );
+  ) => readHistoryDetail(session, id, revision, index, isCurrent: isCurrent);
+
   @override
   Future<String> historyField(
     String id,
     int revision,
     int index,
     String name,
-  ) => _read(() async {
-    final value = await core.queryHistoryField(
-      hostHandle: BigInt.from(session.host),
-      sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch),
-      entryId: id,
-      expectedRevision: BigInt.from(revision),
-      index: BigInt.from(index),
-      fieldName: name,
-    );
-    return value.value;
-  });
+  ) => readHistoryField(
+    session,
+    id,
+    revision,
+    index,
+    name,
+    isCurrent: isCurrent,
+  );
+
   @override
   Future<core.BridgeAttachmentPage> attachments(
     String id,
     int revision,
     int offset,
-  ) => _read(
-    () => core.queryEntryAttachments(
-      hostHandle: BigInt.from(session.host),
-      sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch),
-      entryId: id,
-      expectedRevision: BigInt.from(revision),
-      offset: BigInt.from(offset),
-      limit: 100,
-    ),
-  );
+  ) => readEntryAttachments(session, id, revision, offset, isCurrent: isCurrent);
 }

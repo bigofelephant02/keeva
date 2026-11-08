@@ -1,3 +1,7 @@
+## 2026-11-08 共用历史与附件查询
+
+RustVaultWorkspaceAccess 通过 bridge/history.dart 与 bridge/attachments.dart 读取历史和附件。文档宿主仍有独立历史和附件展示，后续应复用 Mac 面板。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用当前密码库设置表单
 
 VaultWorkspaceAccess.settings 返回和 Mac 相同的 VaultSettingsSnapshot。文档宿主把设置弹窗放在会话导航器内，锁定时随会话销毁。安全写入资格尚未接入。Linux 只构建，不开窗。
