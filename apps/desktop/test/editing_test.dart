@@ -12,6 +12,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/main.dart';
+import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/entry_detail_layout.dart';
 import 'package:keeplune/vault_sidebar.dart';
@@ -1786,13 +1787,13 @@ void main() {
     },
   );
 
-  for (final systemEvent in [false, true]) {
+  for (final trigger in ['command', 'system', 'detach']) {
     testWidgets(
-      'lock presentation retains readable database name: system=$systemEvent',
+      'lock presentation retains readable database name: trigger=$trigger',
       (tester) async {
         final core = SyntheticCore()..unlockVaultName = 'Personal.kdbx';
         await prepare(tester, core, selectEntry: false);
-        if (systemEvent) {
+        if (trigger == 'system') {
           await TestDefaultBinaryMessengerBinding
               .instance
               .defaultBinaryMessenger
@@ -1803,6 +1804,15 @@ void main() {
                 ),
                 (_) {},
               );
+        } else if (trigger == 'detach') {
+          final scope = ProviderScope.containerOf(
+            tester.element(find.byKey(const Key('lock'))), listen: false,
+          );
+          final session = scope.read(windowSessionProvider);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+          final retired = session.value.session == null;
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          expect(retired, isTrue);
         } else {
           await tester.tap(find.byKey(const Key('lock')));
         }

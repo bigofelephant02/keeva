@@ -6841,8 +6841,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(synchronize());
         unawaited(refreshQuickUnlock());
       },
-      onDetach: () =>
-          unawaited(workspaceWindow?.revokeSession().catchError((Object _) {})),
+      onDetach: () {
+        retireToAuthentication();
+        unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
+      },
       useMetaForShortcuts: useMeta,
       appBar: nativeWindow
           ? null
