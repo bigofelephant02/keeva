@@ -356,6 +356,8 @@ mod tests {
         drop(unsafe {
             <flutter_rust_bridge::for_generated::Rust2DartMessageSse as Rust2DartMessageTrait>::from_raw_wire_sync(wire)
         });
+        future_poll_boundary_is_not_kept_between_polls();
+        private_sanitized_marker_prevents_a_second_drain_but_text_does_not();
         let _ = catch_unwind(|| panic!("outside boundary"));
     }
     #[test]
@@ -390,7 +392,6 @@ mod tests {
             "protected panic invoked embedding hook"
         );
     }
-    #[test]
     fn future_poll_boundary_is_not_kept_between_polls() {
         struct PendingOnce(bool);
         impl Future for PendingOnce {
@@ -408,7 +409,6 @@ mod tests {
         impl std::task::Wake for Wake {
             fn wake(self: std::sync::Arc<Self>) {}
         }
-        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         let future = ScopedFuture::new(PendingOnce(false));
         let mut future = Box::pin(future);
         let waker = std::task::Waker::from(std::sync::Arc::new(Wake));
@@ -420,9 +420,7 @@ mod tests {
         assert_revoked(host);
         assert_eq!(crate::panic_boundary::active_depth(), 0);
     }
-    #[test]
     fn private_sanitized_marker_prevents_a_second_drain_but_text_does_not() {
-        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         let original = new_host();
         let marker = catch_unwind(|| -> () { task(|| secret_panic()) })
             .expect_err("synthetic panic expected");

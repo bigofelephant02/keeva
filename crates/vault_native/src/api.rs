@@ -1669,7 +1669,11 @@ mod tests {
             } else {
                 super::BridgeReadError::StaleEpoch
             };
-            assert!(matches!(reading.join().unwrap(), Err(error) if error == expected));
+            assert_eq!(
+                reading.join().unwrap().err(),
+                Some(expected),
+                "shutdown={shutdown}"
+            );
             host.shutdown();
             super::super::hosts().remove(id).unwrap();
         }
@@ -1823,7 +1827,11 @@ mod tests {
             } else {
                 super::BridgeReadError::StaleEpoch
             };
-            assert!(matches!(reading.join().unwrap(), Err(error) if error == expected));
+            assert_eq!(
+                reading.join().unwrap().err(),
+                Some(expected),
+                "shutdown={shutdown}"
+            );
             host.shutdown();
             super::super::hosts().remove(id).unwrap();
         }
@@ -1955,7 +1963,11 @@ mod tests {
                 } else {
                     super::BridgeReadError::StaleEpoch
                 };
-                assert!(matches!(reading.join().unwrap(), Err(error) if error == expected));
+                assert_eq!(
+                    reading.join().unwrap().err(),
+                    Some(expected),
+                    "shutdown={shutdown}"
+                );
                 assert!(
                     super::query_entry_page(
                         host_handle,
