@@ -218,7 +218,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             mounted && access.active && identical(access, widget.access) &&
             !navigationChosen && search.text.isEmpty &&
             ref.read(appPreferencesProvider).restoreNavigation,
-        hasGroup: (id) => groupIndex.containsKey(id),
+        hasGroup: groupIndex.containsKey,
+        loadMoreGroups: loadMoreGroups,
       );
     }
     await metadataLoaded;
@@ -252,23 +253,42 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     super.dispose();
   }
 
-  int groupRequest = 0;
+  int groupRequest = 0, groupTotal = 0;
+  BigInt? groupRevision;
 
-  Future<void> loadGroups() async {
+  Future<bool> loadMoreGroups() async {
+    if (groups.length >= groupTotal) return false;
+    final previous = groups.length;
+    await loadGroups(more: true);
+    return groups.length > previous;
+  }
+
+  Future<void> loadGroups({bool more = false}) async {
     final access = widget.access;
     final request = ++groupRequest;
     bool current() => mounted && access.active &&
         identical(access, widget.access) && request == groupRequest;
+    // The editable destination pickers still need a complete tree.
+    final needsFullTree = access is RustVaultWorkspaceAccess &&
+        access.documentWriteAccess != null;
+    final count = more || groups.length < workspaceGroupPageSize
+        ? workspaceGroupPageSize
+        : groups.length;
     try {
       final result = await readWorkspaceGroups(
         read: access.groups,
         isCurrent: current,
-        count: 50000,
-        maximumTotal: 50000,
+        count: needsFullTree ? 50000 : count,
+        maximumTotal: needsFullTree ? 50000 : null,
+        previousIDs: more ? groupIndex.keys.toSet() : const {},
+        previousRevision: more ? groupRevision : null,
+        previousTotal: more ? groupTotal : null,
       );
       if (result == null || !current()) return;
       setState(() {
-        groups = result.groups;
+        groups = result.append ? [...groups, ...result.groups] : result.groups;
+        groupRevision = result.revision;
+        groupTotal = result.total;
         groupIndex = {for (final group in groups) group.id: group};
       });
     } catch (_) {
@@ -770,6 +790,11 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                     }
                   })
                 : null,
+          ),
+        if (groups.length < groupTotal)
+          KTextAction(
+            onPressed: loadMoreGroups,
+            child: const Text('更多分组'),
           ),
         const Divider(height: 32),
         if (ref.watch(platformServicesProvider).preferences != null)

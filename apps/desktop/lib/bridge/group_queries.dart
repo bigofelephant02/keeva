@@ -52,6 +52,8 @@ Future<frb.BridgeGroupPage> readGroupPage(
   }
 }
 
+const workspaceGroupPageSize = 100;
+
 /// A coherent slice of the Rust group tree. Never publish a partially read
 /// slice when a later page belongs to a different revision or request.
 Future<({List<frb.BridgeGroupSummary> groups, BigInt revision, int total})?>

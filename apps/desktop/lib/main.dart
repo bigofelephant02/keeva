@@ -5590,7 +5590,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final data = await readWorkspaceGroups(
         read: access.groups,
         isCurrent: current,
-        count: more || previousCount < 100 ? 100 : previousCount,
+        count: more || previousCount < workspaceGroupPageSize
+            ? workspaceGroupPageSize
+            : previousCount,
         previousIDs: more ? groupIndex.keys.toSet() : const {},
         previousRevision: more ? groupRevision : null,
         previousTotal: more ? groupTotal : null,
