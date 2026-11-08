@@ -38,11 +38,11 @@ class PreferencesBackend {
   String? vaultName;
   int writes = 0, backupReads = 0, backupIdentityReads = 0;
   bool dirtyAfterVerification = false;
-  Completer<Object?>? pending, pendingVerification;
+  Completer<Object?>? pending, pendingVerification, pendingRead;
   Future<Object?> handle(MethodCall call) async {
     switch (call.method) {
       case 'preferences':
-        return preferences;
+        return pendingRead?.future ?? preferences;
       case 'setPreferences':
         writes++;
         final value = Map<String, dynamic>.from(call.arguments as Map);
@@ -402,6 +402,27 @@ void main() {
     expect(backend.writes, 2);
     expect(backend.preferences['appearance'], 'light');
   });
+  testWidgets('a native update wins over a late startup preferences read', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend()..pendingRead = Completer<Object?>();
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(coreChannel, backend.handle);
+    addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
+    await tester.pumpWidget(preferencesFixtureApp());
+    await tester.pump();
+    await native('preferencesChanged', {
+      ...backend.preferences,
+      'appearance': 'dark',
+      'listDensity': 'compact',
+    });
+    backend.pendingRead!.complete(backend.preferences);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.dark);
+    expect(tester.widget<VaultWindow>(find.byType(VaultWindow)).listDensity, 'compact');
+  });
+
   testWidgets('saved appearance is loaded by a new application state', (
     tester,
   ) async {

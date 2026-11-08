@@ -108,7 +108,6 @@ import 'src/rust/api.dart'
         BridgeEntrySummary;
 
 import 'bridge/host_state.dart';
-import 'platform/preference_storage.dart';
 import 'application/app_entry.dart';
 import 'application/vault_access_page.dart';
 import 'keelune_theme.dart';
@@ -126,8 +125,6 @@ void discardNativeAttachmentTokens(Iterable<String> tokens) {
 
 DraftAttachmentsController createDraftAttachmentsController() =>
     DraftAttachmentsController(discard: discardNativeAttachmentTokens);
-
-const _legacyPreferenceStorage = ChannelPreferenceStorage(coreChannel);
 
 Future<void> main() async {
   ProtectedClipboardBinding();
@@ -151,58 +148,27 @@ void settingsMain() {
   runApp(const SettingsWindowApp());
 }
 
-class KeepluneApp extends StatefulWidget {
+class KeepluneApp extends StatelessWidget {
   const KeepluneApp({super.key});
-  @override
-  State<KeepluneApp> createState() => _KeepluneAppState();
-}
-
-class _KeepluneAppState extends State<KeepluneApp> {
-  ThemeMode appearance = ThemeMode.system;
-  String listDensity = 'standard';
-  int appearanceRevision = 0;
-  @override
-  void initState() {
-    super.initState();
-    final revision = appearanceRevision;
-    _legacyPreferenceStorage
-        .read()
-        .then((value) {
-          if (mounted && revision == appearanceRevision)
-            setState(() {
-              final preferences = AppPreferences.fromMap(value);
-              appearance = preferences.themeMode;
-              listDensity = preferences.listDensity;
-            });
-        })
-        .catchError((Object _) {});
-  }
-
-  void changePreferences(AppPreferences preferences) {
-    if (!mounted) return;
-    setState(() {
-      appearanceRevision++;
-      appearance = preferences.themeMode;
-      listDensity = preferences.listDensity;
-    });
-  }
 
   @override
-  Widget build(BuildContext context) => KeeluneAppShell(
-    themeMode: appearance,
-    home: VaultWindow(
-      onPreferencesChanged: changePreferences,
-      listDensity: listDensity,
+  Widget build(BuildContext context) => ProviderScope(
+    child: Consumer(
+      builder: (context, ref, _) {
+        final preferences = ref.watch(appPreferencesProvider);
+        return KeeluneAppShell(
+          themeMode: preferences.themeMode,
+          home: VaultWindow(listDensity: preferences.listDensity),
+        );
+      },
     ),
   );
 }
 
 class VaultWindow extends StatelessWidget {
-  final ValueChanged<AppPreferences>? onPreferencesChanged;
   final String listDensity;
   const VaultWindow({
     super.key,
-    this.onPreferencesChanged,
     this.listDensity = 'standard',
   });
   @override
@@ -216,7 +182,6 @@ class VaultWindow extends StatelessWidget {
       draftAttachmentsProvider.overrideWith(createDraftAttachmentsController),
     ],
     child: _VaultWindowBody(
-      onPreferencesChanged: onPreferencesChanged,
       listDensity: listDensity,
     ),
   );
@@ -224,10 +189,8 @@ class VaultWindow extends StatelessWidget {
 
 class _VaultWindowBody extends ConsumerStatefulWidget {
   const _VaultWindowBody({
-    this.onPreferencesChanged,
     required this.listDensity,
   });
-  final ValueChanged<AppPreferences>? onPreferencesChanged;
   final String listDensity;
   @override
   ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
@@ -1601,7 +1564,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (call.method == 'preferencesChanged' &&
           mounted &&
           call.arguments is Map) {
-        widget.onPreferencesChanged?.call(
+        ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(
           AppPreferences.fromMap(
             Map<String, dynamic>.from(call.arguments as Map),
           ),
@@ -1993,25 +1956,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       editing = true;
     });
     try {
-      final initial = await _legacyPreferenceStorage.read();
+      final preferences = ref.read(appPreferencesProvider.notifier);
+      await preferences.loaded;
       if (!mounted || started != operation) return;
-      final saved = await showDialog<AppPreferences>(
+      final initial = ref.read(appPreferencesProvider);
+      await showDialog<AppPreferences>(
         context: context,
         barrierDismissible: false,
         builder: (context) {
           editorContext = context;
           return PreferencesDialog(
-            initial: AppPreferences.fromMap(initial),
-            save: (value) async {
-              final result = await _legacyPreferenceStorage.write(value.toMap());
-              return AppPreferences.fromMap(result);
-            },
+            initial: initial,
+            save: preferences.save,
           );
         },
       );
       editorContext = null;
-      if (mounted && started == operation && saved != null)
-        widget.onPreferencesChanged?.call(saved);
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {

@@ -38,6 +38,12 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     return !disposed && state.restoreRecentVault;
   }
 
+  void acceptPlatformUpdate(AppPreferences value) {
+    if (disposed) return;
+    revision++;
+    state = value;
+  }
+
   Future<AppPreferences> save(AppPreferences value) async {
     final port = ref.read(platformServicesProvider).preferences;
     if (port == null) throw StateError('Preference storage unavailable');
