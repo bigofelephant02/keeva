@@ -7090,8 +7090,10 @@ void main() {
   testWidgets(
     'new vault confirms credentials, switches source and unlocks without persisting password',
     (tester) async {
-      final core = SyntheticCore();
+      final core = SyntheticCore()..metadataUnavailable = true;
       await prepare(tester, core);
+      expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
+      core.metadataUnavailable = false;
       await tester.tap(find.byKey(const Key('new-vault')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -7106,6 +7108,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.creates, 1);
       expect(core.unlocks, 2);
+      expect(find.byKey(const Key('read-only-notice')), findsNothing);
       expect(find.text('Synthetic Vault'), findsOneWidget);
       expect(find.byKey(const Key('vault-password')), findsNothing);
       expect(find.textContaining('· 未保存'), findsNothing);

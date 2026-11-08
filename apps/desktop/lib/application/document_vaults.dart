@@ -485,7 +485,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (identical(_creationAttempt, creation)) cancelCreation();
         return false;
       }
-      final selected = await vaultOpenFlow.reload(location['selection'] as String);
+      final selected = await vaultOpenFlow.reload(location.selection);
       await _adopt(selected, generation);
     } catch (_) {
       if (!creation.created) rethrow;

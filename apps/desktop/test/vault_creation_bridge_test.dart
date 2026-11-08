@@ -279,7 +279,11 @@ void main() {
   test('creation sends secrets only to Rust and chooses one target', () async {
     final request = (await prepare())!;
     expect(await request.createOrCheck(), true);
-    expect((await request.openCreated())['selection'], 'created-source');
+    opened!['readOnlyNotice'] = 'Synthetic read-only notice';
+    final location = await request.openCreated();
+    expect(location.selection, 'created-source');
+    expect(location.recovery, 0);
+    expect(location.readOnlyNotice, 'Synthetic read-only notice');
     await request.close();
     await request.close();
     expect(api.events, ['prepare', 'create', 'cancel']);
@@ -294,7 +298,7 @@ void main() {
       scope['selection'] = null;
       final request = (await prepare())!;
       expect(await request.createOrCheck(), true);
-      expect((await request.openCreated())['selection'], 'created-source');
+      expect((await request.openCreated()).selection, 'created-source');
       await request.close();
     },
   );
@@ -324,7 +328,7 @@ void main() {
     expect(await request.createAndOpen(canOpen: () => false), isNull);
     expect(request.created, isTrue);
     expect(calls('activateCreatedVault'), 0);
-    expect((await request.createAndOpen(canOpen: () => true))?['selection'], 'created-source');
+    expect((await request.createAndOpen(canOpen: () => true))?.selection, 'created-source');
     expect(calls('activateCreatedVault'), 1);
     await request.close();
     expect(api.events, ['prepare', 'create', 'cancel']);
@@ -514,7 +518,7 @@ void main() {
     duringOpen = () async {
       current = false;
     };
-    expect((await request.openCreated())['selection'], 'created-source');
+    expect((await request.openCreated()).selection, 'created-source');
     await request.close();
   });
   test('a saved file that cannot be opened remains explicitly saved', () async {

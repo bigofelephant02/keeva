@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../platform/contracts.dart' show VaultLocation;
 import '../platform/vault_creation_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'reconcile_output.dart';
@@ -151,7 +152,7 @@ class VaultCreationRequest {
   }
 
   /// Confirm the write before opening, and leave a retired request unopened.
-  Future<Map<String, dynamic>?> createAndOpen({
+  Future<VaultLocation?> createAndOpen({
     required bool Function() canOpen,
   }) async {
     final confirmed = await createOrCheck();
@@ -185,7 +186,7 @@ class VaultCreationRequest {
     _phase = frb.BridgeVaultCreationPhase.needsReconciliation;
   }
 
-  Future<Map<String, dynamic>> openCreated() async {
+  Future<VaultLocation> openCreated() async {
     _current();
     if (!created) throw _uncertain();
     final raw = await _access.activate(
@@ -201,10 +202,16 @@ class VaultCreationRequest {
         (raw['selection'] as String).isEmpty ||
         raw['selection'] == selection ||
         raw['name'] is! String ||
-        (raw['name'] as String).isEmpty) {
+        (raw['name'] as String).isEmpty ||
+        (raw['readOnlyNotice'] != null && raw['readOnlyNotice'] is! String)) {
       throw vaultCreatedNotOpened();
     }
-    return raw;
+    return VaultLocation(
+      selection: raw['selection'] as String,
+      name: raw['name'] as String,
+      recovery: 0,
+      readOnlyNotice: raw['readOnlyNotice'] as String?,
+    );
   }
 
   Future<void> close() async {
@@ -243,7 +250,7 @@ class VaultCreationAttempt {
   bool get created => _request?.created == true;
   bool get selectAnother => _selectAnother;
 
-  Future<Map<String, dynamic>?> run({
+  Future<VaultLocation?> run({
     required String title,
     required String password,
     required bool Function() canOpen,

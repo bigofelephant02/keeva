@@ -4463,7 +4463,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               : '创建',
         );
 
-    ({String selection, String name, String password})? created;
+    ({VaultLocation location, String password})? created;
     try {
       created = await creationDialog.show(
         context,
@@ -4479,13 +4479,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 started != operation ||
                 !dialog.mounted ||
                 (sourceSelection != originalSelection &&
-                    sourceSelection != result['selection'])) {
+                    sourceSelection != result.selection)) {
               return null;
             }
             creationDialog.clear();
             Navigator.pop(dialog, (
-              selection: result['selection'] as String,
-              name: result['name'] as String,
+              location: result,
               password: entered,
             ));
             return null;
@@ -4510,13 +4509,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing = false;
       }
     }
-    final location = created;
-    if (!mounted || started != operation || location == null) return;
+    final result = created;
+    if (!mounted || started != operation || result == null) return;
     setState(() {
-      clearView(selection: (id: location.selection, filename: location.name));
+      adoptLocation(result.location);
       error = null;
     });
-    await unlockWithRecovery(suppliedSecret: location.password);
+    await unlockWithRecovery(suppliedSecret: result.password);
   }
 
   Future<void> loadGroups({bool more = false}) async {
