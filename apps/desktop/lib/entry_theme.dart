@@ -10,6 +10,7 @@ KDesign entryDesign(BuildContext context) {
       _ => KProfile.desktop,
     },
     brightness: host.brightness,
+    highContrast: MediaQuery.maybeOf(context)?.highContrast ?? false,
   );
 }
 
@@ -19,16 +20,10 @@ class EntryTheme extends StatelessWidget {
   final Widget child;
   final KColorway? colorway;
   @override
-  Widget build(BuildContext context) =>
-      Theme(
-        data: entryDesign(context).copyWith(
-          colorway: colorway,
-          highContrast: colorway == null
-              ? null
-              : MediaQuery.maybeOf(context)?.highContrast,
-        ).theme(),
-        child: child,
-      );
+  Widget build(BuildContext context) => Theme(
+    data: entryDesign(context).copyWith(colorway: colorway).theme(),
+    child: child,
+  );
 }
 
 class EntryFieldLabel extends StatelessWidget {

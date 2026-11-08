@@ -1,19 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/keelune_theme.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
+
+double contrastRatio(Color foreground, Color background) {
+  final a = foreground.computeLuminance() + .05;
+  final b = background.computeLuminance() + .05;
+  return a > b ? a / b : b / a;
+}
 
 void main() {
-  test('high contrast raises secondary contrast and input border width', () {
-    for (final brightness in [Brightness.light, Brightness.dark]) {
-      final normal = KeepluneTheme.create(brightness);
-      final high = KeepluneTheme.create(brightness, highContrast: true);
-      expect(high.colorScheme.onSurfaceVariant,
-          isNot(normal.colorScheme.onSurfaceVariant));
-      expect(
-        high.inputDecorationTheme.enabledBorder!.borderSide.width,
-        greaterThan(normal.inputDecorationTheme.enabledBorder!.borderSide.width),
-      );
-      expect(high.colorScheme.outline, isNot(normal.colorScheme.outline));
+  for (final colorway in [KColorway.indigo, KColorway.slateDraft]) {
+    for (final brightness in Brightness.values) {
+      test('${colorway.name} ${brightness.name} strengthens contrast', () {
+        final normal = KeepluneTheme.create(brightness, colorway: colorway);
+        final high = KeepluneTheme.create(
+          brightness,
+          colorway: colorway,
+          highContrast: true,
+        );
+        for (final role in [
+          (
+            normal.colorScheme.onSurfaceVariant,
+            high.colorScheme.onSurfaceVariant,
+          ),
+          (normal.colorScheme.outline, high.colorScheme.outline),
+        ]) {
+          expect(
+            contrastRatio(role.$2, high.colorScheme.surface),
+            greaterThan(contrastRatio(role.$1, normal.colorScheme.surface)),
+          );
+        }
+        expect(
+          high.inputDecorationTheme.enabledBorder!.borderSide.width,
+          greaterThan(
+            normal.inputDecorationTheme.enabledBorder!.borderSide.width,
+          ),
+        );
+      });
     }
-  });
+  }
 }

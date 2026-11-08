@@ -86,7 +86,9 @@ class KPalette {
     Color neutral(int light, int night) => Color(dark ? night : light);
     final content = neutral(0xffffffff, 0xff1e1e1e);
     final text = neutral(0xff242424, 0xffe7e7e7);
-    final muted = neutral(0xff666666, 0xffb0b0b0);
+    final muted = contrast
+        ? neutral(0xff4a4a4a, 0xffcccccc)
+        : neutral(0xff666666, 0xffb0b0b0);
     return KPalette._(
       Map.unmodifiable({
         KColorRole.background: neutral(0xffeeeeee, 0xff181818),
@@ -98,7 +100,9 @@ class KPalette {
         KColorRole.secondary: muted,
         KColorRole.placeholder: muted,
         KColorRole.disabled: Color.lerp(content, text, .38)!,
-        KColorRole.border: const Color(0xff858585),
+        KColorRole.border: contrast
+            ? neutral(0xff565656, 0xffb0b0b0)
+            : const Color(0xff858585),
         KColorRole.separator: neutral(0xffe3e3e3, 0xff383838),
         KColorRole.accent: c.primary,
         KColorRole.actionFill: button.primary,
@@ -137,7 +141,9 @@ class KPalette {
         if (curated) ...{
           KColorRole.navigation: neutral(0xfff3f6fa, 0xff202832),
           KColorRole.text: neutral(0xff222d3a, 0xffe7edf5),
-          KColorRole.secondary: neutral(0xff536274, 0xffadbacb),
+          KColorRole.secondary: contrast
+              ? neutral(0xff3c4c60, 0xffc7d3e2)
+              : neutral(0xff536274, 0xffadbacb),
           KColorRole.separator: neutral(0xffe1e7ee, 0xff364250),
           KColorRole.selection: primaryTone(
             dark ? (contrast ? 40 : 30) : (contrast ? 85 : 92),

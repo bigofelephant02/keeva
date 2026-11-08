@@ -778,7 +778,9 @@ class KInputSurface extends StatelessWidget {
                     : enabled
                     ? appearance?.enabledBorder?.borderSide.color ?? d.border
                     : d.separator,
-                width: focused || error != null ? KStroke.focus : KStroke.border,
+                width: focused || error != null || (enabled && d.highContrast)
+                    ? KStroke.focus
+                    : KStroke.border,
               ),
             ),
           ),

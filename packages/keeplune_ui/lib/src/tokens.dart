@@ -239,11 +239,17 @@ class KDesign extends ThemeExtension<KDesign> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(KRadius.controlFor(profile)),
-          borderSide: BorderSide(color: border),
+          borderSide: BorderSide(
+            color: border,
+            width: highContrast ? KStroke.focus : KStroke.border,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(KRadius.controlFor(profile)),
-          borderSide: BorderSide(color: border),
+          borderSide: BorderSide(
+            color: border,
+            width: highContrast ? KStroke.focus : KStroke.border,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(KRadius.controlFor(profile)),
