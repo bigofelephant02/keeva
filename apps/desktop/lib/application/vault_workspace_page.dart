@@ -712,44 +712,28 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   Widget navigationPane(VaultWorkspaceLayout layout) {
     final access = widget.access;
-    return VaultSidebarPane(
+    return VaultSidebarPane.workspace(
       onEntries: layout.narrow
           ? () => navigationController.showPane(NavigationPane.entries)
           : null,
-      sections: VaultSidebarSections(
-        section: sidebarLocation.section,
-        tag: tagFilter,
-        favoriteCount: widget.access.canManageEntryMetadata ? favorites.length : null,
-        recentCount: recent.length,
-        onAll: () => chooseGroup(null),
-        onFavorites: () => chooseSection(VaultNavigationSection.favorites),
-        onRecent: () => chooseSection(VaultNavigationSection.recent),
-        onTags: filterByTag,
-      ),
-      groups: [
-        ...vaultSidebarGroupRows(
-          groups: groups,
-          describe: (item) => (
-            id: item.id,
-            name: item.name,
-            path: item.path,
-            depth: item.depth,
-            root: item.parent == null,
-            recycleBin: item.recycleBin,
-            recycled: item.recycled,
-            hasChildren: item.hasChildren,
-          ),
-          width: layout.sidebarPaneWidth,
-          collapsed: collapsedGroups,
-          selected: group,
-          writable: access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
-          commands: workspaceCommands,
-          onSelect: chooseGroup,
-          onToggle: (id) => setState(() {
-            if (!collapsedGroups.add(id)) collapsedGroups.remove(id);
-          }),
-          onLoadMore: hasMoreGroups() ? loadMoreGroups : null,
-        ),
+      location: sidebarLocation,
+      tag: tagFilter,
+      favoriteCount: access.canManageEntryMetadata ? favorites.length : null,
+      recentCount: recent.length,
+      onFavorites: () => chooseSection(VaultNavigationSection.favorites),
+      onRecent: () => chooseSection(VaultNavigationSection.recent),
+      onTags: filterByTag,
+      groups: groups,
+      width: layout.sidebarPaneWidth,
+      collapsed: collapsedGroups,
+      writable: access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
+      commands: workspaceCommands,
+      onSelect: chooseGroup,
+      onToggle: (id) => setState(() {
+        if (!collapsedGroups.add(id)) collapsedGroups.remove(id);
+      }),
+      onLoadMore: hasMoreGroups() ? loadMoreGroups : null,
+      utilities: [
         const Divider(height: 32),
         if (ref.watch(platformServicesProvider).preferences != null)
           KItem(

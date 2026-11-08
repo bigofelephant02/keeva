@@ -5430,8 +5430,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     );
   }
 
-  Widget groupDragSurface(Map<String, dynamic> group, Widget child) {
-    final targetID = group['id'] as String;
+  Widget groupDragSurface(BridgeGroupSummary group, Widget child) {
+    final targetID = group.id;
     bool accepts(GroupDragData data) =>
         data.operation == operation &&
         identical(data.session, token) &&
@@ -5466,14 +5466,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           data: (id: targetID, operation: operation, session: token),
           maxSimultaneousDrags: commands.isArgumentEnabled(
             groupOperationCommand,
-            GroupOperationRequest(group['id'] as String, GroupOperation.move),
+            GroupOperationRequest(group.id, GroupOperation.move),
           ) ? 1 : 0,
           feedback: Material(
             elevation: 4,
             borderRadius: BorderRadius.circular(8),
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(group['name'] as String),
+              child: Text(group.name),
             ),
           ),
           childWhenDragging: Opacity(opacity: 0.45, child: child),
@@ -5483,12 +5483,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     );
   }
 
-  Future<void> dispatchGroupEditor({
-    Map<String, dynamic>? group,
-    String? parent,
-  }) => commands.invokeArgument(
+  Future<void> dispatchGroupEditor({String? id}) => commands.invokeArgument(
     groupEditorCommand,
-    GroupEditorRequest(id: group?['id'] as String?, parent: parent),
+    GroupEditorRequest(id: id),
   );
 
   Future<void> editGroup({Map<String, dynamic>? group, String? parent}) async {
@@ -6958,6 +6955,60 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     onCopy: () => fieldAction(field.name, copy: true),
   );
 
+  Widget sidebarPane(VaultWorkspaceLayout layout, bool nativeWindow) {
+    final writable = token?['editable'] == true;
+    return VaultSidebarPane.workspace(
+      location: sidebarLocation,
+      tag: tagFilter,
+      favoriteCount: favoriteIDs.length,
+      recentCount: recentEntryIDs.length,
+      onEntries: layout.narrow
+          ? () => navigationController.showPane(NavigationPane.entries)
+          : null,
+      onFavorites: busy || editing
+          ? null
+          : () => selectSidebarSection(VaultNavigationSection.favorites),
+      onRecent: busy || editing
+          ? null
+          : () => selectSidebarSection(VaultNavigationSection.recent),
+      onTags: busy || editing ? null : filterByTag,
+      groups: groupList.groups,
+      width: layout.sidebarPaneWidth,
+      collapsed: collapsedGroups,
+      writable: writable,
+      commands: commands,
+      onSelect: chooseGroup,
+      onToggle: (id) => setState(() {
+        if (!collapsedGroups.add(id)) collapsedGroups.remove(id);
+      }),
+      onLongPress: (group) => commands.isArgumentEnabled(
+        groupEditorCommand,
+        GroupEditorRequest(id: group.id),
+      )
+          ? () => dispatchGroupEditor(id: group.id)
+          : null,
+      decorate: groupDragSurface,
+      onLoadMore: groupList.groups.length < groupTotal
+          ? () => loadGroups(more: true)
+          : null,
+      footer: [
+        if (writable && !nativeWindow)
+          KTextAction.icon(
+            key: const Key('new-group'),
+            onPressed: commands.isArgumentEnabled(
+              groupEditorCommand,
+              const GroupEditorRequest(),
+            )
+                ? () => dispatchGroupEditor()
+                : null,
+            icon: const Icon(Icons.create_new_folder_outlined),
+            label: const Text('新建分组'),
+          ),
+        if (dirty || !writable) Text(dirty ? '有未保存的修改' : '只读'),
+      ],
+    );
+  }
+
   Widget entryListPane(VaultWorkspaceLayout layout) {
     final shown = entries;
     return EntryListPane.workspace(
@@ -7439,90 +7490,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     hasSelection: selected != null,
                     editorOpen: workspaceOpen,
                     window: workspaceWindow,
-                    sidebar: (_, layout) => VaultSidebarPane(
-                                key: const Key('sidebar-pane'),
-                                onEntries: layout.narrow
-                                    ? () => navigationController.showPane(
-                                        NavigationPane.entries,
-                                      )
-                                    : null,
-                                sections: VaultSidebarSections(
-                                  section: sidebarLocation.section,
-                                  tag: tagFilter,
-                                  favoriteCount: favoriteIDs.length,
-                                  recentCount: recentEntryIDs.length,
-                                  onAll: () => chooseGroup(null),
-                                  onFavorites: busy || editing
-                                      ? null
-                                      : () => selectSidebarSection(
-                                          VaultNavigationSection.favorites,
-                                        ),
-                                  onRecent: busy || editing
-                                      ? null
-                                      : () => selectSidebarSection(
-                                          VaultNavigationSection.recent,
-                                        ),
-                                  onTags: busy || editing ? null : filterByTag,
-                                ),
-                                groups: vaultSidebarGroupRows(
-                                  groups: groups,
-                                  describe: (group) => (
-                                    id: group['id'] as String,
-                                    name: group['name'] as String,
-                                    path: '${group['path'] ?? group['name']}',
-                                    depth: group['depth'] as int,
-                                    root: group['parent'] == null,
-                                    recycleBin: group['recycle_bin'] == true,
-                                    recycled: group['recycled'] == true,
-                                    hasChildren: group['has_children'] == true,
-                                  ),
-                                  width: layout.sidebarPaneWidth,
-                                  collapsed: collapsedGroups,
-                                  selected: selectedGroup,
-                                  writable: token?['editable'] == true,
-                                  commands: commands,
-                                  onSelect: chooseGroup,
-                                  onToggle: (id) => setState(() {
-                                    if (!collapsedGroups.add(id)) {
-                                      collapsedGroups.remove(id);
-                                    }
-                                  }),
-                                  onLongPress: (group) =>
-                                      commands.isArgumentEnabled(
-                                        groupEditorCommand,
-                                        GroupEditorRequest(id: group['id'] as String),
-                                      )
-                                      ? () => dispatchGroupEditor(group: group)
-                                      : null,
-                                  decorate: groupDragSurface,
-                                  onLoadMore: groups.length < groupTotal
-                                      ? () => loadGroups(more: true)
-                                      : null,
-                                ),
-                                footer: [
-                                  if (token?['editable'] == true &&
-                                      !nativeWindow)
-                                    KTextAction.icon(
-                                      key: const Key('new-group'),
-                                      onPressed:
-                                          commands.isArgumentEnabled(
-                                            groupEditorCommand,
-                                            const GroupEditorRequest(),
-                                          )
-                                          ? () =>
-                                                dispatchGroupEditor()
-                                          : null,
-                                      icon: const Icon(
-                                        Icons
-                                            .create_new_folder_outlined,
-                                      ),
-                                      label: const Text('新建分组'),
-                                    ),
-                                  if (dirty ||
-                                      token?['editable'] != true)
-                                    Text(dirty ? '有未保存的修改' : '只读'),
-                                ],
-                              ),
+                    sidebar: (_, layout) => sidebarPane(layout, nativeWindow),
                       entries: (_, layout) => entryListPane(layout),
                       detail: (context, layout) => Material(
                               color: Theme.of(context)

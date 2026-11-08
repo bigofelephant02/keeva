@@ -6,6 +6,8 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'application/vault_navigation_location.dart';
 import 'application/action_registry.dart';
 
+import 'src/rust/api.dart' show BridgeGroupSummary;
+
 class VaultSidebarPane extends StatelessWidget {
   const VaultSidebarPane({
     super.key,
@@ -14,6 +16,69 @@ class VaultSidebarPane extends StatelessWidget {
     this.onEntries,
     this.footer = const [],
   });
+
+  factory VaultSidebarPane.workspace({
+    required VaultNavigationLocation location,
+    required Iterable<BridgeGroupSummary> groups,
+    required double width,
+    required Set<String> collapsed,
+    required bool writable,
+    required ActionRegistry commands,
+    required ValueChanged<String?> onSelect,
+    required ValueChanged<String> onToggle,
+    required int? favoriteCount,
+    required int recentCount,
+    String? tag,
+    VoidCallback? onFavorites,
+    VoidCallback? onRecent,
+    VoidCallback? onTags,
+    VoidCallback? onEntries,
+    VoidCallback? onLoadMore,
+    VoidCallback? Function(BridgeGroupSummary)? onLongPress,
+    Widget Function(BridgeGroupSummary, Widget)? decorate,
+    List<Widget> utilities = const [],
+    List<Widget> footer = const [],
+  }) => VaultSidebarPane(
+    key: const Key('sidebar-pane'),
+    onEntries: onEntries,
+    sections: VaultSidebarSections(
+      section: location.section,
+      tag: tag,
+      favoriteCount: favoriteCount,
+      recentCount: recentCount,
+      onAll: () => onSelect(null),
+      onFavorites: onFavorites,
+      onRecent: onRecent,
+      onTags: onTags,
+    ),
+    groups: [
+      ...vaultSidebarGroupRows(
+        groups: groups,
+        describe: (group) => (
+          id: group.id,
+          name: group.name,
+          path: group.path,
+          depth: group.depth,
+          root: group.parent == null,
+          recycleBin: group.recycleBin,
+          recycled: group.recycled,
+          hasChildren: group.hasChildren,
+        ),
+        width: width,
+        collapsed: collapsed,
+        selected: location.group,
+        writable: writable,
+        commands: commands,
+        onSelect: onSelect,
+        onToggle: onToggle,
+        onLoadMore: onLoadMore,
+        onLongPress: onLongPress,
+        decorate: decorate,
+      ),
+      ...utilities,
+    ],
+    footer: footer,
+  );
 
   final VaultSidebarSections sections;
   final List<Widget> groups, footer;
