@@ -1,3 +1,4 @@
+import 'package:keeplune/bridge/vault_settings.dart';
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
@@ -303,7 +304,61 @@ class _AttachmentAccess extends _EditableAccess {
   }
 }
 
+class _VaultSettingsAccess extends _GroupMoveAccess {
+  int metadataMutations = 0;
+
+  @override
+  Future<VaultSettingsSnapshot> settings() async => VaultSettingsSnapshot.fromFrb(
+    BridgeVaultSettings(epoch: BigInt.from(3), revision: BigInt.one, name: 'Synthetic'),
+    session,
+  )!;
+
+  @override
+  Future<Map<String, dynamic>> mutateDocumentStructure(
+    Map<String, dynamic> mutation, int revision, {
+    required bool Function() isCurrent,
+  }) async {
+    expect(isCurrent(), isTrue);
+    expect(revision, 1);
+    expect(mutation, {'kind': 'edit_metadata', 'revision': 1, 'name': 'Renamed vault'});
+    metadataMutations++;
+    return {'dirty': true, 'revision': 2};
+  }
+}
+
 void main() {
+  testWidgets('document vault settings retry the accepted metadata revision only', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final access = _VaultSettingsAccess();
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: VaultWorkspacePage(
+          access: access, name: 'Synthetic', windowCommands: ActionRegistry({}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('当前密码库设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('修改主密码…'), findsNothing);
+    await tester.enterText(find.byKey(const Key('vault-settings-name')), 'Renamed vault');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('重试保存'), findsOneWidget);
+    await tester.tap(find.text('重试保存'));
+    await tester.pumpAndSettle();
+    expect(access.metadataMutations, 1);
+    expect(access.saves, 2);
+    expect(find.text('Renamed vault'), findsOneWidget);
+  });
+
   testWidgets('document attachment addition retries without selecting another file', (
     tester,
   ) async {

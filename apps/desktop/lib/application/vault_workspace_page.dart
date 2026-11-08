@@ -168,7 +168,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool loading = true, recentOnly = false, favoritesOnly = false;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
-  String? error, entryListError, selected, group, tagFilter;
+  String? error, entryListError, selected, group, tagFilter, savedVaultName;
   ({String id, Uint8List bytes})? selectedIcon;
 
   void updateSelectedIcon(String id, Uint8List? bytes) {
@@ -464,26 +464,89 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   Future<void> showSettings() async {
     final access = widget.access;
     if (settingsOpen || !access.active) return;
-    settingsOpen = true;
+    setState(() {
+      settingsOpen = true;
+      editingEntry = true;
+    });
     bool current() => mounted && identical(access, widget.access) && access.active;
     try {
       final snapshot = await access.settings();
       if (!current()) return;
       final inputs = VaultSettingsInputs(snapshot);
-      final route = DialogRoute<VaultSettingsExit>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => VaultSettingsDialog(
-          snapshot: snapshot,
-          inputs: inputs,
-          readOnly: true,
-          apply: (_) async =>
-              const VaultSettingsSaveResult(saved: false, staged: false),
-        ),
-      );
+      final writable = access is RustVaultWorkspaceAccess &&
+          access.documentWriteAccess != null ? access : null;
+      final coordinator = MutationSaveCoordinator(onUnconfirmed: writable?.blockDocumentWrites);
+      bool staged() => coordinator.receipt.pendingRevision != null;
       try {
-        await Navigator.of(context).push(route);
-        await route.completed;
+        await groupDialogs.show<VaultSettingsExit>(context, (dialog) {
+          bool dialogCurrent() => current() && dialog.mounted;
+          return VaultSettingsDialog(
+            snapshot: snapshot,
+            inputs: inputs,
+            readOnly: writable == null,
+            canChangeCredentials: false,
+            allowCloseWhileStaged: false,
+            apply: (mutation) async {
+              if (writable == null || !dialogCurrent()) {
+                return VaultSettingsSaveResult(saved: false, staged: staged());
+              }
+              try {
+                final result = await coordinator.run(
+                  staged: staged(),
+                  method: 'mutate',
+                  arguments: const {},
+                  isCurrent: dialogCurrent,
+                  invoke: (method, arguments) async {
+                    if (method == 'mutate') {
+                      if (await writable.documentCleanRevision() != BigInt.from(snapshot.revision)) {
+                        throw PlatformException(code: 'core_10');
+                      }
+                      return writable.mutateDocumentStructure(
+                        mutation, snapshot.revision, isCurrent: dialogCurrent,
+                      );
+                    }
+                    await writable.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
+                    return {'dirty': false};
+                  },
+                  onStaged: (_) {},
+                );
+                final saved = result == MutationSaveResult.saved && dialogCurrent();
+                if (saved) {
+                  setState(() {
+                    if (mutation['name'] case final String name) savedVaultName = name;
+                    selected = null;
+                  });
+                  navigationController.showPane(NavigationPane.entries);
+                  unawaited(loadGroups());
+                  unawaited(load());
+                }
+                return VaultSettingsSaveResult(
+                  saved: saved,
+                  staged: staged(),
+                  retryBlocked: coordinator.retryBlocked,
+                );
+              } on PlatformException catch (failure) {
+                final conflict = staged() && failure.code == 'core_10';
+                if (conflict) writable.blockDocumentWrites();
+                return VaultSettingsSaveResult(
+                  saved: false,
+                  staged: staged(),
+                  retryBlocked: conflict || coordinator.retryBlocked,
+                  error: conflict
+                      ? '文件已改变，请锁定并重新打开密码库核对。'
+                      : failure.message ?? '无法保存密码库设置，请重试。',
+                );
+              } catch (_) {
+                return VaultSettingsSaveResult(
+                  saved: false,
+                  staged: staged(),
+                  retryBlocked: coordinator.retryBlocked,
+                  error: '无法保存密码库设置，请重试。',
+                );
+              }
+            },
+          );
+        });
       } finally {
         inputs.dispose();
       }
@@ -494,7 +557,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     } catch (_) {
       if (current()) setState(() => error = '无法读取密码库设置，请重试。');
     } finally {
-      settingsOpen = false;
+      if (mounted) setState(() {
+        settingsOpen = false;
+        editingEntry = false;
+      });
     }
   }
 
@@ -1059,7 +1125,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           hasSelection: selected != null,
           editorOpen: editingEntry,
           onBack: () => navigationController.showPane(NavigationPane.entries),
-          toolbarTitle: widget.name,
+          toolbarTitle: savedVaultName ?? widget.name,
           toolbarCommands: workspaceCommands,
           sidebar: (_, layout) => navigationWhileEditing(navigationPane(layout)),
           entries: (_, layout) => navigationWhileEditing(listPane(narrow: layout.narrow)),

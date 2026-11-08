@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/vault_settings_dialog.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 
@@ -157,7 +158,7 @@ void main() {
       find.byKey(const Key('vault-settings-name')),
       'Synthetic renamed',
     );
-    await click(tester, find.widgetWithText(FilledButton, '保存'));
+    await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
     expect(core.mutations, 1);
     expect(core.saves, 1);
     expect(core.lastMutation, {
@@ -433,7 +434,7 @@ void main() {
     await prepare(tester, core);
     await nativeSettings(tester);
     expect(find.text('当前密码库为只读，可查看设置。'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '保存'), findsNothing);
+    expect(find.widgetWithText(KPrimaryAction, '保存'), findsNothing);
     expect(core.authorizations, 0);
     await finish(tester);
   });

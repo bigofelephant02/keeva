@@ -10,8 +10,9 @@ class VaultSettingsSaveResult {
     required this.saved,
     required this.staged,
     this.error,
+    this.retryBlocked = false,
   });
-  final bool saved, staged;
+  final bool saved, staged, retryBlocked;
   final String? error;
 }
 
@@ -70,12 +71,14 @@ class VaultSettingsDialog extends StatefulWidget {
     required this.apply,
     this.initialDraft,
     this.onDraftCaptured,
+    this.canChangeCredentials = true,
+    this.allowCloseWhileStaged = true,
   });
   final VaultSettingsSnapshot snapshot;
   final VaultSettingsDraft? initialDraft;
   final ValueChanged<VaultSettingsDraft>? onDraftCaptured;
   final VaultSettingsInputs inputs;
-  final bool readOnly;
+  final bool readOnly, canChangeCredentials, allowCloseWhileStaged;
   final Future<VaultSettingsSaveResult> Function(Map<String, dynamic>) apply;
 
   @override
@@ -88,9 +91,11 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   int sizeUnit = 1;
   bool working = false, staged = false, confirmed = false, discarding = false;
   String? error;
+  bool retryBlocked = false;
   Map<String, dynamic>? pending;
   bool get current => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
-  bool get editable => !widget.readOnly && !working && !staged;
+  bool get editable => !widget.readOnly && !working && !staged && !retryBlocked;
+  bool get holdForSave => staged && !widget.allowCloseWhileStaged && !retryBlocked;
 
   @override
   void initState() {
@@ -160,7 +165,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   });
 
   Future<void> save() async {
-    if (working || widget.readOnly) return;
+    if (working || widget.readOnly || retryBlocked) return;
     if (!staged) {
       final name = widget.inputs.name.text;
       final items = limit(
@@ -249,6 +254,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
       setState(() {
         working = false;
         staged = result.staged;
+        retryBlocked = result.retryBlocked;
         error = result.error ?? '尚未保存，请重试';
       });
     }
@@ -357,13 +363,13 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !working && (!changed || staged),
+    canPop: !working && !holdForSave && (!changed || staged || retryBlocked),
     onPopInvokedWithResult: (popped, _) {
-      if (!popped && !working) setState(() => discarding = true);
+      if (!popped && !working && !holdForSave) setState(() => discarding = true);
     },
     child: KAlertDialog(
       title: const Text('当前密码库设置'),
-      content: confirmed && historyChanged && !staged && !discarding
+      content: confirmed && historyChanged && !staged && !retryBlocked && !discarding
           ? const SizedBox(
               width: 480,
               child: Text('更改历史上限可能永久删除较早的历史版本。保存前会创建安全备份，但历史修剪无法在此撤销。是否继续？'),
@@ -394,18 +400,19 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 ),
               ),
               const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: KTextAction(
-                  onPressed: editable && !changed
-                      ? () => Navigator.pop(
-                          context,
-                          VaultSettingsExit.credentials,
-                        )
-                      : null,
-                  child: const Text('修改主密码…'),
+              if (widget.canChangeCredentials)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: KTextAction(
+                    onPressed: editable && !changed
+                        ? () => Navigator.pop(
+                            context,
+                            VaultSettingsExit.credentials,
+                          )
+                        : null,
+                    child: const Text('修改主密码…'),
+                  ),
                 ),
-              ),
               const Divider(),
               Text('条目历史', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 4),
@@ -485,30 +492,32 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 child: const Text('放弃更改'),
               ),
             ]
-          : confirmed && historyChanged && !staged
+          : confirmed && historyChanged && !staged && !retryBlocked
           ? [
               KTextAction(
                 onPressed: working ? null : () => setState(() => confirmed = false),
                 child: const Text('继续编辑'),
               ),
               KPrimaryAction(
-                onPressed: working ? null : save,
+                onPressed: working || retryBlocked ? null : save,
                 child: Text(working ? '正在保存…' : '确认更改并保存'),
               ),
             ]
           : [
               KTextAction(
-                onPressed: working
+                onPressed: working || holdForSave
                     ? null
                     : () {
-                        if (changed && !staged) {
+                        if (changed && !staged && !retryBlocked) {
                           setState(() => discarding = true);
                         } else {
                           Navigator.pop(context, VaultSettingsExit.close);
                         }
                       },
                 child: Text(
-                  staged
+                  retryBlocked
+                      ? '关闭'
+                      : staged
                       ? '保留修改并关闭'
                       : changed
                       ? '取消'
@@ -517,7 +526,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
               ),
               if (!widget.readOnly)
                 KPrimaryAction(
-                  onPressed: !working && (changed || staged) ? save : null,
+                  onPressed: !working && !retryBlocked && (changed || staged) ? save : null,
                   child: Text(
                     working
                         ? '正在保存…'
