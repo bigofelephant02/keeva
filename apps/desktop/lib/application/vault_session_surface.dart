@@ -19,6 +19,7 @@ class VaultSessionSurface extends StatefulWidget {
     this.moveEntries,
     this.dismiss,
     this.workspace,
+    this.workspaceBusy = false,
     this.workspaceNotices = const [],
     this.appBar,
     this.systemLockEvents,
@@ -35,6 +36,7 @@ class VaultSessionSurface extends StatefulWidget {
   final ({bool Function() enabled, ValueChanged<int> move})? moveEntries;
   final ({bool Function() enabled, VoidCallback run})? dismiss;
   final Widget? workspace;
+  final bool workspaceBusy;
   final List<Widget> workspaceNotices;
   final PreferredSizeWidget? appBar;
 
@@ -109,7 +111,15 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
             : Column(
                 children: [
                   ...widget.workspaceNotices,
-                  Expanded(child: content),
+                  Expanded(
+                    child: IgnorePointer(
+                      ignoring: widget.workspaceBusy,
+                      child: ExcludeFocus(
+                        excluding: widget.workspaceBusy,
+                        child: content,
+                      ),
+                    ),
+                  ),
                 ],
               ),
       ),

@@ -48,6 +48,46 @@ void main() {
     expect(row.groupIndent, 90);
   });
 
+  testWidgets('a busy session keeps content mounted and suspends workspace input', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    final key = GlobalKey();
+    var presses = 0;
+    final button = TextButton(
+      key: key,
+      focusNode: focus,
+      onPressed: () => presses++,
+      child: const Text('操作'),
+    );
+    Future<void> show({required bool busy}) => tester.pumpWidget(MaterialApp(
+      home: VaultSessionSurface(
+        commands: ActionRegistry({}),
+        useMetaForShortcuts: false,
+        accessPage: (_) => const SizedBox.shrink(),
+        workspace: Center(child: button),
+        workspaceBusy: busy,
+      ),
+    ));
+    await show(busy: false);
+    final mountedButton = key.currentContext;
+    focus.requestFocus();
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+
+    await show(busy: true);
+    await tester.pumpAndSettle();
+    expect(focus.canRequestFocus, isFalse);
+    await tester.tap(find.byKey(key), warnIfMissed: false);
+    expect(presses, 0);
+    expect(key.currentContext, same(mountedButton));
+
+    await show(busy: false);
+    await tester.tap(find.byKey(key));
+    expect(presses, 1);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('session surface and login avatar agree in ${brightness.name}', (
       tester,

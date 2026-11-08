@@ -327,6 +327,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         commands: commands,
         useMetaForShortcuts: widget.useMetaForShortcuts,
         workspaceHandlesShortcuts: true,
+        workspaceBusy: model.busy,
         workspaceNotices: [
           if (model.error case final message?)
             KNotice(message, kind: KNoticeKind.error),
@@ -340,6 +341,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         workspace: workspace == null
             ? null
             : NavigatorPopHandler(
+                enabled: !model.busy,
                 onPopWithResult: (_) =>
                     workspaceNavigator.currentState?.maybePop(),
                 child: Navigator(
