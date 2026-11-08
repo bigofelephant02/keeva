@@ -5178,34 +5178,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 onTogglePassword: () => update(() => hidden = !hidden),
               ),
               error: dialogError,
-              actions: [
-                KButton(
-                  createdNotOpened ? '关闭' : '取消',
-                  onPressed: saving
-                      ? null
-                      : () {
-                          for (final c in controllers) {
-                            c.clear();
-                          }
-                          Navigator.pop(dialog);
-                        },
-                ),
-                if (!createdNotOpened) const SizedBox(width: 8),
-                if (!createdNotOpened)
-                  KButton(
-                    creation?.created == true
-                        ? '打开密码库'
-                        : creation != null
-                        ? '重试'
-                        : selectAnother
-                        ? '选择其他位置'
-                        : '创建',
-                    key: const Key('create-vault'),
-                    kind: KButtonKind.primary,
-                    busy: saving,
-                    onPressed: saving ? null : submit,
-                  ),
-              ],
+              busy: saving,
+              closeLabel: createdNotOpened ? '关闭' : '取消',
+              onClose: () {
+                for (final controller in controllers) {
+                  controller.clear();
+                }
+                Navigator.pop(dialog);
+              },
+              submitLabel: creation?.created == true
+                  ? '打开密码库'
+                  : creation != null
+                  ? '重试'
+                  : selectAnother
+                  ? '选择其他位置'
+                  : '创建',
+              onSubmit: createdNotOpened ? null : submit,
             );
           },
         );

@@ -7195,7 +7195,7 @@ void main() {
       await tester.tap(find.byKey(const Key('create-vault')));
       await tester.pumpAndSettle();
       expect(core.creationActivations, 0);
-      expect(find.text('选择其他位置并创建'), findsOneWidget);
+      expect(find.text('选择其他位置'), findsOneWidget);
       expect(
         tester.widget<TextField>(find.byKey(const Key('vault-name'))).enabled,
         true,

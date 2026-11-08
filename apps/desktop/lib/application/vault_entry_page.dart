@@ -166,32 +166,20 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
               });
             }
 
-            return PopScope(
-              canPop: !saving,
-              child: VaultCreationDialog(
-                fields: VaultCreationFields(
-                  title: title,
-                  password: secret,
-                  confirmation: confirmation,
-                  enabled: !saving && !checkDestination,
-                  obscurePassword: hidden,
-                  onTogglePassword: () => update(() => hidden = !hidden),
-                ),
-                error: problem,
-                actions: [
-                  KButton(
-                    checkDestination ? '关闭' : '取消',
-                    onPressed: saving ? null : () => Navigator.pop(dialog),
-                  ),
-                  if (!checkDestination) KButton(
-                    '创建',
-                    key: const Key('create-vault'),
-                    kind: KButtonKind.primary,
-                    busy: saving,
-                    onPressed: saving ? null : create,
-                  ),
-                ],
+            return VaultCreationDialog(
+              fields: VaultCreationFields(
+                title: title,
+                password: secret,
+                confirmation: confirmation,
+                enabled: !saving && !checkDestination,
+                obscurePassword: hidden,
+                onTogglePassword: () => update(() => hidden = !hidden),
               ),
+              error: problem,
+              busy: saving,
+              closeLabel: checkDestination ? '关闭' : '取消',
+              onClose: () => Navigator.pop(dialog),
+              onSubmit: checkDestination ? null : create,
             );
           },
         ),
