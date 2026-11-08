@@ -4661,17 +4661,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     // history or save operation consumes the current form.
     draftFormController.update(
       fields: [
-        for (final field in workspaceFields)
-          DraftFieldState(
-            name: field.name,
-            protected: field.protected,
-            originalProtected: field.originalProtected,
-            originalName: field.originalName,
-            value: field.controller.text,
-            original: field.original,
-            removed: field.removed,
-            isNew: field.isNew,
-          ),
+        for (final field in workspaceFields) field.snapshot(),
       ],
     );
     return draftForm.snapshot;
@@ -4709,16 +4699,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     workspaceRestoring = true;
     setState(() {
       workspaceFields = [
-        for (final field in draft.fields)
-          EntryDraftField(
-            field.name,
-            field.protected,
-            field.value,
-            original: field.original,
-            originalProtected: field.originalProtected,
-            originalName: field.originalName,
-            isNew: field.isNew,
-          )..removed = field.removed,
+        for (final field in draft.fields) EntryDraftField.fromSnapshot(field),
       ];
       workspaceGroup = draft.group;
       workspaceTemplate = draft.template;

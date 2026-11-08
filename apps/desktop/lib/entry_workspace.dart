@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'application/draft_history.dart';
 import 'entry_theme.dart';
 import 'entry_templates.dart';
 import 'entry_presentation.dart';
@@ -22,6 +23,27 @@ class EntryDraftField {
        originalProtected = originalProtected ?? protected,
        originalName = originalName ?? name,
        controller = TextEditingController(text: value);
+
+  DraftFieldState snapshot() => DraftFieldState(
+    name: name,
+    protected: protected,
+    originalProtected: originalProtected,
+    originalName: originalName,
+    value: controller.text,
+    original: original,
+    removed: removed,
+    isNew: isNew,
+  );
+
+  factory EntryDraftField.fromSnapshot(DraftFieldState field) => EntryDraftField(
+    field.name,
+    field.protected,
+    field.value,
+    isNew: field.isNew,
+    original: field.original,
+    originalProtected: field.originalProtected,
+    originalName: field.originalName,
+  )..removed = field.removed;
 
   String name;
   final String originalName;
