@@ -27,9 +27,11 @@ class VaultEntryPage extends ConsumerStatefulWidget {
     this.canCreate = true,
     this.useMetaForShortcuts = false,
     this.systemLockEvents,
+    this.idleLockAfter,
   });
   final bool canCreate, useMetaForShortcuts;
   final Stream<Object?>? systemLockEvents;
+  final Duration? idleLockAfter;
   final VaultEntryUseCase Function() createUseCase;
   @override
   ConsumerState<VaultEntryPage> createState() => _VaultEntryPageState();
@@ -262,6 +264,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
             ),
         ],
         systemLockEvents: widget.systemLockEvents,
+        idleLockAfter: widget.idleLockAfter,
         onSystemLock: () => revokeSession(cancelFileWork: true),
         onDetach: () => revokeSession(cancelFileWork: true),
         // The system picker can briefly hide the app without ending file work.

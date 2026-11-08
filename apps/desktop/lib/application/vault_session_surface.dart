@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../adaptive_page_surface.dart';
@@ -22,6 +24,7 @@ class VaultSessionSurface extends StatefulWidget {
     this.workspaceNotices = const [],
     this.appBar,
     this.systemLockEvents,
+    this.idleLockAfter,
     this.onSystemLock,
     this.onBackground,
     this.onResume,
@@ -38,6 +41,7 @@ class VaultSessionSurface extends StatefulWidget {
   final PreferredSizeWidget? appBar;
 
   final Stream<Object?>? systemLockEvents;
+  final Duration? idleLockAfter;
   final VoidCallback? onSystemLock, onBackground, onResume, onDetach;
 
   @override
@@ -47,6 +51,36 @@ class VaultSessionSurface extends StatefulWidget {
 class VaultSessionSurfaceState extends State<VaultSessionSurface>
     with WidgetsBindingObserver {
   StreamSubscription<Object?>? _systemLocks;
+  Timer? _idleTimer;
+
+  bool get _observesIdle => widget.idleLockAfter != null && widget.workspace != null;
+
+  void _resetIdleTimer() {
+    _idleTimer?.cancel();
+    if (!_observesIdle) return;
+    _idleTimer = Timer(widget.idleLockAfter!, () {
+      if (mounted && _observesIdle) unawaited(widget.commands.invoke(AppCommand.lock));
+    });
+  }
+
+  void _pointerActivity(PointerEvent event) {
+    if (event is PointerDownEvent || event is PointerScrollEvent) _resetIdleTimer();
+  }
+
+  bool _keyActivity(KeyEvent event) {
+    _resetIdleTimer();
+    return false;
+  }
+
+  void _observeIdle(bool enabled) {
+    if (enabled) {
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_pointerActivity);
+      HardwareKeyboard.instance.addHandler(_keyActivity);
+    } else {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointerActivity);
+      HardwareKeyboard.instance.removeHandler(_keyActivity);
+    }
+  }
   final _shortcutFocus = FocusNode(debugLabel: 'vault-window-shortcuts');
   FocusNode? _workspaceFocus;
   var _navigator = GlobalKey<NavigatorState>();
@@ -59,6 +93,8 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _subscribe();
+    if (_observesIdle) _observeIdle(true);
+    _resetIdleTimer();
     if (widget.workspaceBusy) _focusLockShortcut();
   }
 
@@ -86,6 +122,13 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   @override
   void didUpdateWidget(VaultSessionSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final observedIdle = oldWidget.idleLockAfter != null && oldWidget.workspace != null;
+    if (observedIdle != _observesIdle) _observeIdle(_observesIdle);
+    if (observedIdle != _observesIdle ||
+        oldWidget.idleLockAfter != widget.idleLockAfter ||
+        oldWidget.workspaceSessionKey != widget.workspaceSessionKey) {
+      _resetIdleTimer();
+    }
     if (oldWidget.workspaceSessionKey != widget.workspaceSessionKey) {
       _navigator = GlobalKey<NavigatorState>();
       _workspaceFocus = null;
@@ -123,6 +166,8 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_observesIdle) _observeIdle(false);
+    _idleTimer?.cancel();
     unawaited(_systemLocks?.cancel());
     _shortcutFocus.dispose();
     super.dispose();

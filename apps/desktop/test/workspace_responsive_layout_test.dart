@@ -23,6 +23,39 @@ const entries = Key('test-entries');
 const detail = Key('test-detail');
 
 void main() {
+  testWidgets('idle lock is owned by the current workspace session', (tester) async {
+    var locks = 0;
+    final commands = ActionRegistry({
+      AppCommand.lock: CommandBinding(enabled: () => true, execute: () { locks++; }),
+    });
+    Future<void> show(String? session) => tester.pumpWidget(MaterialApp(
+      home: VaultSessionSurface(
+        commands: commands,
+        useMetaForShortcuts: false,
+        accessPage: (_) => const Text('解锁密码库'),
+        workspaceSessionKey: session == null ? null : ValueKey(session),
+        workspace: session == null ? null : const Center(child: Text('工作区')),
+        idleLockAfter: const Duration(seconds: 5),
+      ),
+    ));
+
+    await show('first');
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.text('工作区'));
+    await tester.pump(const Duration(seconds: 4));
+    expect(locks, 0);
+
+    await show('second');
+    await tester.pump(const Duration(seconds: 4));
+    expect(locks, 0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(locks, 1);
+
+    await show(null);
+    await tester.pump(const Duration(seconds: 5));
+    expect(locks, 1);
+  });
+
   testWidgets('deep group indentation uses the actual sidebar pane width', (
     tester,
   ) async {

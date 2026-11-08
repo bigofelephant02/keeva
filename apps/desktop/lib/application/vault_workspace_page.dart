@@ -1,5 +1,4 @@
 import 'workspace_group_list.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -66,30 +65,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   final inspectorFocus = FocusNode(debugLabel: 'workspace-inspector');
   GlobalKey<_VaultEntryDetailPaneState>? inspectorKey;
   int? inspectorStamp;
-  Timer? idle;
-  int idleMinutes = 0;
-  void activityPointer(PointerEvent event) {
-    if (event is PointerDownEvent || event is PointerScrollEvent) activity();
-  }
-
-  bool activityKey(KeyEvent event) {
-    activity();
-    return false;
-  }
-
-  void activity() {
-    if (!widget.access.active) return;
-    idle?.cancel();
-    idle = Timer(
-      Duration(minutes: ref.read(appPreferencesProvider).idleMinutes),
-      () {
-        if (mounted && widget.access.active) {
-          unawaited(workspaceCommands.invoke(AppCommand.lock));
-        }
-      },
-    );
-  }
-
   final entryList = WorkspaceEntryListState(loading: true);
   int get offset => entryList.offset;
   int get total => entryList.total;
@@ -218,9 +193,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   @override
   void initState() {
     super.initState();
-    GestureBinding.instance.pointerRouter.addGlobalRoute(activityPointer);
-    HardwareKeyboard.instance.addHandler(activityKey);
-    activity();
     unawaited(initializeWorkspace());
   }
 
@@ -245,9 +217,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     structuralDialogs.close(afterFrame: true);
     backupDialogs.close(afterFrame: true);
     entryList.reset();
-    idle?.cancel();
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(activityPointer);
-    HardwareKeyboard.instance.removeHandler(activityKey);
     entrySelection.clear();
     searchFocus.dispose();
     entriesFocus.dispose();
@@ -1187,10 +1156,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final preferences = ref.watch(appPreferencesProvider);
     final navigation = ref.watch(windowNavigationProvider);
     listDensity = preferences.listDensity;
-    if (preferences.idleMinutes != idleMinutes) {
-      idleMinutes = preferences.idleMinutes;
-      activity();
-    }
     final services = ref.watch(platformServicesProvider);
     return VaultWorkspaceBody.session(
       useMetaForShortcuts: services.useMetaForShortcuts,
