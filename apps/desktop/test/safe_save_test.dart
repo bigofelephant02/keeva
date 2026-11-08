@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
@@ -318,6 +320,33 @@ void main() {
           : ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
     });
   }
+
+  test('Linux scope reuses one registration and closes a late grant exactly once', () async {
+    const linux = MethodChannel('test/linux-document-scope-race');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final pending = Completer<int>();
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(linux, (call) async {
+      calls.add(call.method);
+      if (call.method == 'prepareDocumentSaveScope') return pending.future;
+      expect(call.arguments, {
+        'host': 2, 'handle': 1, 'epoch': 1, 'writer': 17, 'registration': 23,
+      });
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
+    final access = LinuxDocumentSafeWriteAccess(17, const AppPreferences(), channel: linux);
+    final first = access.scope(session);
+    final second = access.scope(session);
+    final close = access.close(session);
+    pending.complete(23);
+    expect(await first, isNull);
+    expect(await second, isNull);
+    await close;
+    await access.close(session);
+    expect(await access.scope(session), isNull);
+    expect(calls, ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
+  });
 
   for (final outcome in ['saved', 'uncertain', 'revoked', 'close-revoked', 'close-error', 'uncertain-close-error']) {
     test('Linux document save closes the exact registration after $outcome', () async {

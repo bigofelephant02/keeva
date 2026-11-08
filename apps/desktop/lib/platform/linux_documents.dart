@@ -167,9 +167,20 @@ class LinuxDocumentSafeWriteAccess implements DocumentSafeWriteAccess {
   final MethodChannel channel;
   final int writer;
   final AppPreferences preferences;
-  int? registration;
+  ({int host, int handle, int epoch, String selection})? _owner;
+  Future<int?>? _registration;
+  Future<void>? _closing;
 
-  Map<String, dynamic> _identity(BridgeUnlockState session) => {
+  ({int host, int handle, int epoch, String selection}) _identity(
+    BridgeUnlockState session,
+  ) => (
+    host: session.host,
+    handle: session.handle,
+    epoch: session.epoch,
+    selection: session.selection,
+  );
+
+  Map<String, dynamic> _arguments(BridgeUnlockState session) => {
     'host': session.host,
     'handle': session.handle,
     'epoch': session.epoch,
@@ -178,15 +189,18 @@ class LinuxDocumentSafeWriteAccess implements DocumentSafeWriteAccess {
 
   @override
   Future<Map<String, dynamic>?> scope(BridgeUnlockState session) async {
-    final identity = _identity(session);
-    final id = await channel.invokeMethod<int>('prepareDocumentSaveScope', {
-      ...identity,
-      'selection': session.selection,
-    });
-    if (id == null || id <= 0) return null;
-    registration = id;
+    final owner = _identity(session);
+    if (_closing != null || (_owner != null && _owner != owner)) return null;
+    _owner = owner;
+    final arguments = _arguments(session);
+    final request = _registration ??= channel.invokeMethod<int>(
+      'prepareDocumentSaveScope',
+      {...arguments, 'selection': session.selection},
+    );
+    final id = await request;
+    if (_closing != null || id == null || id <= 0) return null;
     return {
-      ...identity,
+      ...arguments,
       'registration': id,
       'backupEnabled': preferences.backupEnabled,
       'backupLimit': preferences.backupLimit,
@@ -194,13 +208,17 @@ class LinuxDocumentSafeWriteAccess implements DocumentSafeWriteAccess {
   }
 
   @override
-  Future<void> close(BridgeUnlockState session) async {
-    final id = registration;
-    if (id == null) return;
-    registration = null;
+  Future<void> close(BridgeUnlockState session) {
+    if (_owner != null && _owner != _identity(session)) return Future.value();
+    return _closing ??= _close(session);
+  }
+
+  Future<void> _close(BridgeUnlockState session) async {
     try {
+      final id = await _registration;
+      if (id == null || id <= 0) return;
       await channel.invokeMethod<bool>('closeDocumentSaveScope', {
-        ..._identity(session),
+        ..._arguments(session),
         'registration': id,
       });
     } catch (_) {
