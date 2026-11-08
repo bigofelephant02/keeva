@@ -1,6 +1,7 @@
 #include "directory_grant.h"
 
 #include <cerrno>
+#include <cstdlib>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -11,11 +12,19 @@ bool IsPrivate(const struct stat& info) {
   return info.st_uid == geteuid() && (info.st_mode & 0777) == 0700;
 }
 
+bool IsCanonical(const std::string& path) {
+  char* resolved = realpath(path.c_str(), nullptr);
+  const bool matches = resolved != nullptr && path == resolved;
+  free(resolved);
+  return matches;
+}
+
 }  // namespace
 
 DirectoryGrant::DirectoryGrant(int descriptor, const char* path,
-                               bool require_private)
-    : descriptor_(descriptor), path_(path), require_private_(require_private) {}
+                               bool require_private, bool require_canonical)
+    : descriptor_(descriptor), path_(path), require_private_(require_private),
+      require_canonical_(require_canonical) {}
 
 DirectoryGrant::~DirectoryGrant() { close(descriptor_); }
 
@@ -24,6 +33,16 @@ DirectoryGrant* DirectoryGrant::Open(const char* path) {
   const int descriptor = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   if (descriptor < 0) return nullptr;
   return new DirectoryGrant(descriptor, path, false);
+}
+
+DirectoryGrant* DirectoryGrant::OpenCanonical(const char* path) {
+  if (path == nullptr) return nullptr;
+  const int descriptor = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+  if (descriptor < 0) return nullptr;
+  auto* grant = new DirectoryGrant(descriptor, path, false, true);
+  if (Check(grant) == KL_OK) return grant;
+  Release(grant);
+  return nullptr;
 }
 
 DirectoryGrant* DirectoryGrant::OpenPrivate(const char* path, bool* missing) {
@@ -59,8 +78,10 @@ void DirectoryGrant::Revoke() {
 uint32_t DirectoryGrant::CheckIdentity() const {
   struct stat opened {}, selected {};
   if (revoked_ || fstat(descriptor_, &opened) != 0 ||
-      (require_private_ ? lstat(path_.c_str(), &selected)
-                        : stat(path_.c_str(), &selected)) != 0 ||
+      (require_canonical_ && !IsCanonical(path_)) ||
+      (require_private_ || require_canonical_
+           ? lstat(path_.c_str(), &selected)
+           : stat(path_.c_str(), &selected)) != 0 ||
       !S_ISDIR(selected.st_mode) ||
       (require_private_ && !IsPrivate(selected)) ||
       opened.st_dev != selected.st_dev || opened.st_ino != selected.st_ino) {

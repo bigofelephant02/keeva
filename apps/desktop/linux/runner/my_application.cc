@@ -336,7 +336,7 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
           auto* store = DirectoryGrant::OpenPrivate(recovery, &missing);
           if (read_only && missing) status = KL_OK;
           if (store != nullptr && save) {
-            if (auto* vault = DirectoryGrant::Open(canonical)) {
+            if (auto* vault = DirectoryGrant::OpenCanonical(canonical)) {
               auto* scopes = new DocumentDirectoryScopes{vault, store, open_backup_directory(true)};
               status = register_save(host, writer, token, scopes->SavePort(), &registration);
               DocumentDirectoryScopes::Release(scopes);
@@ -353,7 +353,7 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
                   {1, 0, port.context, port.retain, port.release, port.with_scope},
                   &registration);
               DirectoryGrant::Release(store);
-            } else if (auto* vault = DirectoryGrant::Open(canonical)) {
+            } else if (auto* vault = DirectoryGrant::OpenCanonical(canonical)) {
               auto* scopes = new DocumentDirectoryScopes{vault, store};
               auto port = scopes->Port();
               status = register_scope(host, source, identity,
