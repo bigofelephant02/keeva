@@ -386,13 +386,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           if (await _createWithDestination(access, title, password, generation)) {
             outcome = VaultCreationOutcome.opened;
           }
-        } on PlatformFailure catch (failure) {
-          if (failure.code == 'created_not_opened') {
-            outcome = VaultCreationOutcome.checkDestination;
-          }
-          rethrow;
         } on PlatformException catch (failure) {
-          if (failure.code == 'core_15') {
+          if (failure.code == vaultCreatedNotOpenedCode) {
+            outcome = VaultCreationOutcome.checkDestination;
+          } else if (failure.code == 'core_15') {
             outcome = VaultCreationOutcome.checkDestination;
             throw const PlatformFailure(
               'creation_unconfirmed',
@@ -432,10 +429,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         try {
           await _adopt(published, generation);
         } catch (_) {
-          throw const PlatformFailure(
-            'created_not_opened',
-            '密码库已创建，请从保存位置重新打开。',
-          );
+          throw vaultCreatedNotOpened();
         }
         if (generation != _generation) return;
         outcome = VaultCreationOutcome.opened;
@@ -481,10 +475,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         await _adopt(selected, generation);
       } catch (_) {
         if (!request.created) rethrow;
-        throw const PlatformFailure(
-          'created_not_opened',
-          '密码库已创建，请从保存位置重新打开。',
-        );
+        throw vaultCreatedNotOpened();
       }
       if (!current()) return false;
       try {

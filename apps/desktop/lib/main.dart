@@ -4972,7 +4972,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 error: e.code == 'cancelled'
                     ? null
                     : e.message ?? '无法创建密码库，请重试',
-                destinationNeedsCheck: e.code == 'created_not_opened',
+                destinationNeedsCheck: e.code == vault_creation.vaultCreatedNotOpenedCode,
               );
             }
           },

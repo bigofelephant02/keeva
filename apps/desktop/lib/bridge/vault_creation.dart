@@ -6,6 +6,13 @@ import '../platform/vault_creation_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'reconcile_output.dart';
 
+const vaultCreatedNotOpenedCode = 'created_not_opened';
+
+PlatformException vaultCreatedNotOpened() => PlatformException(
+  code: vaultCreatedNotOpenedCode,
+  message: '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
+);
+
 const _maximum = 0x7fffffffffffffff;
 int _attempt = 0;
 bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
@@ -195,10 +202,7 @@ class VaultCreationRequest {
         raw['selection'] == selection ||
         raw['name'] is! String ||
         (raw['name'] as String).isEmpty) {
-      throw PlatformException(
-        code: 'created_not_opened',
-        message: '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
-      );
+      throw vaultCreatedNotOpened();
     }
     return raw;
   }
