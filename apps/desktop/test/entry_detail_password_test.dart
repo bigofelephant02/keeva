@@ -957,6 +957,39 @@ void main() {
     expect(find.text('已复制，将自动清除'), findsOneWidget);
   });
 
+  testWidgets('retiring an inspector removes its password generator route', (
+    tester,
+  ) async {
+    final access = _UsernameOnlyAccess();
+    final visible = ValueNotifier(true);
+    addTearDown(visible.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ValueListenableBuilder<bool>(
+          valueListenable: visible,
+          builder: (_, show, _) => show
+              ? VaultEntryDetailPane(
+                  access: access,
+                  id: 'synthetic-entry',
+                  title: 'Synthetic entry',
+                )
+              : const Text('Locked'),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('生成密码'));
+    await tester.pumpAndSettle();
+    expect(find.text('生成密码'), findsOneWidget);
+
+    visible.value = false;
+    await tester.pumpAndSettle();
+    expect(find.text('生成密码'), findsNothing);
+    expect(find.text('Locked'), findsOneWidget);
+  });
+
   testWidgets('shows inherited tags without loading TOTP for a recycled entry', (
     tester,
   ) async {

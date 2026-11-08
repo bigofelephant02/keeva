@@ -1462,25 +1462,29 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     );
   }
 
-  void generator() {
+  Future<void> generator() async {
     final metadata = detail;
-    if (metadata == null) return;
-    showDialog<void>(
-      context: context,
-      builder: (_) => KDialog(
+    if (metadata == null || !detailCurrent) return;
+    final access = widget.access;
+    await structureDialogs.show<void>(
+      context,
+      (_) => KDialog(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: PasswordGenerator(
             inline: true,
             showUseAction: false,
-            generate: (options) =>
-                widget.access.generate(metadata.revision.toInt(), options),
-            copy: widget.access.canCopy ? widget.access.copyGenerated : null,
+            generate: (options) => access.generate(
+              metadata.revision.toInt(),
+              options,
+            ),
+            copy: access.canCopy ? access.copyGenerated : null,
             onGenerated: (_) {},
             onBusyChanged: (_) {},
           ),
         ),
       ),
+      barrierDismissible: true,
     );
   }
 

@@ -243,6 +243,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
 
   @override
   Widget build(BuildContext context) {
+    final workspace = model.workspace;
     final d = entryDesign(context);
     final welcome = !creating && model.name == null;
     final theme = model.unlocked
@@ -290,7 +291,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                               ),
                             ],
                             child: VaultWorkspacePage(
-                              access: model.workspace!,
+                              access: workspace!,
                               name: vaultDisplayName(model.name ?? '密码库'),
                               windowCommands: commands,
                             ),
