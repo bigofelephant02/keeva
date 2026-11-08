@@ -163,7 +163,14 @@ KlSaveScopePort DocumentDirectoryScopes::SavePort() {
       if (requested != required && requested != all) return KL_INVALID_ARGUMENT;
       auto* scopes = static_cast<DocumentDirectoryScopes*>(raw);
       const bool use_backup = requested == all;
-      if (use_backup && scopes->backup == nullptr) return KL_BACKUP_FAILED;
+      if (use_backup) {
+        std::call_once(scopes->backup_opened, [scopes] {
+          if (scopes->open_backup != nullptr) {
+            scopes->backup = scopes->open_backup();
+          }
+        });
+        if (scopes->backup == nullptr) return KL_BACKUP_FAILED;
+      }
 
       struct Call {
         KlSaveScopeAction action;

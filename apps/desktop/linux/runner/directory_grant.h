@@ -48,6 +48,8 @@ struct DocumentDirectoryScopes {
   DirectoryGrant* vault;
   DirectoryGrant* recovery;
   DirectoryGrant* backup = nullptr;
+  DirectoryGrant* (*open_backup)() = nullptr;
+  std::once_flag backup_opened;
   std::atomic_uint references{1};
 
   ~DocumentDirectoryScopes();

@@ -337,7 +337,8 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
           if (read_only && missing) status = KL_OK;
           if (store != nullptr && save) {
             if (auto* vault = DirectoryGrant::OpenCanonical(canonical)) {
-              auto* scopes = new DocumentDirectoryScopes{vault, store, open_backup_directory(true)};
+              auto* scopes = new DocumentDirectoryScopes{
+                  vault, store, nullptr, [] { return open_backup_directory(true); }};
               status = register_save(host, writer, token, scopes->SavePort(), &registration);
               DocumentDirectoryScopes::Release(scopes);
             } else {
