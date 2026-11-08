@@ -26,7 +26,6 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import '../entry_avatar.dart';
 import '../entry_totp_view.dart';
 import '../entry_detail_layout.dart';
-import '../vault_detail_field.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
 import 'entry_shortcuts.dart';
@@ -1506,19 +1505,15 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     );
   }
 
-  Widget fieldRow(core.BridgeEntryField field) {
-    final name = field.name;
-    return VaultDetailField(
-      name: name,
-      protected: field.protected,
-      publicValue: publicValues[name],
-      revealedValue: fieldReveal.value(name),
-      onToggle: fieldReveal.isReading(name) ? null : () => toggleField(field),
-      showWebsite: name == 'URL' && widget.access.canOpenWebsite,
-      onOpenWebsite: websiteAction.busy ? null : openWebsite,
-      onCopy: widget.access.canCopy ? () => copy(field) : null,
-    );
-  }
+  Widget fieldRow(core.BridgeEntryField field) => workspaceEntryField(
+    field: field,
+    access: widget.access,
+    publicValue: publicValues[field.name],
+    reveal: fieldReveal,
+    onToggle: () => toggleField(field),
+    onOpenWebsite: websiteAction.busy ? null : openWebsite,
+    onCopy: () => copy(field),
+  );
 
   Future<void> showEntryAttachments(
     VaultWorkspaceAccess access, String id, int revision,

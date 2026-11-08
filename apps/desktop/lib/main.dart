@@ -13,7 +13,6 @@ import 'vault_creation_fields.dart';
 import 'save_conflict_dialog.dart';
 import 'entry_avatar.dart';
 import 'entry_totp_view.dart';
-import 'vault_detail_field.dart';
 import 'entry_detail_layout.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
@@ -6953,27 +6952,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           modifiedAt: selectedEntrySummary?['modifiedAt'] as int?,
         );
 
-  Widget detailField(BridgeEntryField field) {
-    final name = field.name;
-    final hidden = field.protected;
-    final value = fieldReveal.value(name);
-    final publicValue = switch (name) {
+  Widget detailField(BridgeEntryField field) => workspaceEntryField(
+    field: field,
+    access: workspaceAccess,
+    publicValue: switch (field.name) {
       'UserName' => selectedUsername,
       'URL' => selectedURL,
       _ => null,
-    };
-    return VaultDetailField(
-      name: name,
-      protected: hidden,
-      publicValue: publicValue,
-      revealedValue: value,
-      showWebsite: name == 'URL' &&
-          ref.watch(platformServicesProvider).websiteLauncher != null,
-      onOpenWebsite: busy || editing || leaving || websiteAction.busy ? null : openWebsite,
-      onToggle: fieldReveal.isReading(name) ? null : () => fieldAction(name),
-      onCopy: () => fieldAction(name, copy: true),
-    );
-  }
+    },
+    reveal: fieldReveal,
+    onOpenWebsite: busy || editing || leaving || websiteAction.busy
+        ? null
+        : openWebsite,
+    onToggle: () => fieldAction(field.name),
+    onCopy: () => fieldAction(field.name, copy: true),
+  );
 
   Widget? entryFeedback() {
     final message = error ?? sourceNotice;

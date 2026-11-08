@@ -22,12 +22,13 @@ import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 class _UsernameOnlyAccess implements VaultWorkspaceAccess {
-  _UsernameOnlyAccess({this.recycled = false});
+  _UsernameOnlyAccess({this.recycled = false, this.website = false});
 
-  final bool recycled;
+  final bool recycled, website;
   bool failDetail = false;
   final reads = <String>[];
   final copies = <(String, String, int)>[];
+  final launches = <(String, int)>[];
 
   @override
   bool get active => true;
@@ -36,7 +37,18 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
   bool get canCopy => true;
 
   @override
-  bool get canOpenWebsite => false;
+  bool get canOpenWebsite => website;
+
+  @override
+  Future<bool> openWebsite(
+    String id,
+    int revision, {
+    required bool Function() isSelected,
+  }) async {
+    if (!isSelected()) return false;
+    launches.add((id, revision));
+    return true;
+  }
 
   @override
   Future<BridgeEntryDetail> detail(String id) async {
@@ -48,6 +60,8 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
       fields: [
         const BridgeEntryField(name: 'UserName', protected: false, empty: false),
         const BridgeEntryField(name: 'Password', protected: true, empty: true),
+        if (website)
+          const BridgeEntryField(name: 'URL', protected: false, empty: false),
         const BridgeEntryField(name: entryTypeField, protected: false, empty: false),
         if (recycled)
           const BridgeEntryField(name: 'otp', protected: true, empty: false),
@@ -63,7 +77,7 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
   @override
   Future<String> field(String id, String name, int revision) async {
     reads.add(name);
-    return 'synthetic-user';
+    return name == 'URL' ? 'https://example.invalid' : 'synthetic-user';
   }
 
   @override
@@ -1080,6 +1094,26 @@ void main() {
       'closeDocumentSaveScope',
     ]);
     expect(find.byType(EntryWorkspace), findsNothing);
+  });
+
+  testWidgets('document detail exposes copy and website on the same URL row', (
+    tester,
+  ) async {
+    final access = _UsernameOnlyAccess(website: true);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VaultEntryDetailPane(access: access, id: 'entry', title: 'Synthetic'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('https://example.invalid'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('open-entry-url')));
+    await tester.pumpAndSettle();
+    expect(access.launches, [('entry', 1)]);
+
+    await tester.tap(find.bySemanticsLabel('复制网址'));
+    await tester.pump();
+    expect(access.copies, [('entry', 'URL', 1)]);
   });
 
   testWidgets('shows an unfilled password without reading or offering actions', (

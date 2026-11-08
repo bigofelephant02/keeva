@@ -1,9 +1,12 @@
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
+
 import '../bridge/entry_detail.dart';
-import '../src/rust/api.dart' show BridgeEntryDetail;
+import '../src/rust/api.dart' show BridgeEntryDetail, BridgeEntryField;
 import '../vault_detail_field.dart';
 import 'vault_workspace_access.dart';
+import 'entry_field_reveal.dart';
 
 typedef WorkspaceEntryDetail = ({
   BridgeEntryDetail detail,
@@ -32,4 +35,27 @@ Future<WorkspaceEntryDetail?> readWorkspaceEntryDetail({
     values[field.name] = value;
   }
   return (detail: detail, icon: decodeEntryIcon(detail.icon), publicValues: values);
+}
+
+/// Copy and browser actions depend on the current session's system capabilities.
+Widget workspaceEntryField({
+  required BridgeEntryField field,
+  required VaultWorkspaceAccess? access,
+  required String? publicValue,
+  required EntryFieldReveal reveal,
+  required VoidCallback onToggle,
+  required VoidCallback onCopy,
+  required VoidCallback? onOpenWebsite,
+}) {
+  final name = field.name;
+  return VaultDetailField(
+    name: name,
+    protected: field.protected,
+    publicValue: publicValue,
+    revealedValue: reveal.value(name),
+    onToggle: reveal.isReading(name) ? null : onToggle,
+    showWebsite: name == 'URL' && access?.canOpenWebsite == true,
+    onOpenWebsite: onOpenWebsite,
+    onCopy: access?.canCopy == true ? onCopy : null,
+  );
 }
