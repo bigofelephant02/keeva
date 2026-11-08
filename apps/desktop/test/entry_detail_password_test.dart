@@ -175,6 +175,9 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
 }
 
 class _GroupMoveAccess extends _EditableAccess {
+  _GroupMoveAccess({this.emptyBin = false});
+
+  final bool emptyBin;
   int groupMoves = 0;
 
   @override
@@ -188,13 +191,14 @@ class _GroupMoveAccess extends _EditableAccess {
         BridgeGroupSummary(
           id: id, parent: parent, name: id, path: id, tags: const [],
           depth: depth, hasChildren: id == 'root' || id == 'moving',
-          entries: BigInt.zero, recycleBin: false, recycled: false,
+          entries: BigInt.zero, recycleBin: id == 'bin', recycled: id == 'bin',
         );
     final groups = [
       summary('root', null, 0),
       summary('moving', 'root', 1),
       summary('child', 'moving', 2),
       summary('target', 'root', 1),
+      if (emptyBin) summary('bin', 'root', 1),
     ];
     return BridgeGroupPage(
       epoch: BigInt.from(3), revision: BigInt.one, offset: BigInt.zero,
@@ -210,13 +214,49 @@ class _GroupMoveAccess extends _EditableAccess {
   }) async {
     expect(isCurrent(), isTrue);
     expect(revision, 1);
-    expect(mutation, {'kind': 'move_group', 'id': 'moving', 'parent': 'target'});
+    expect(mutation, emptyBin
+        ? {'kind': 'empty_recycle_bin'}
+        : {'kind': 'move_group', 'id': 'moving', 'parent': 'target'});
     groupMoves++;
     return {'dirty': true, 'revision': 2};
   }
 }
 
 void main() {
+  testWidgets('document sidebar empties the recycle bin through its dedicated command', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final access = _GroupMoveAccess(emptyBin: true)..saves = 1;
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: VaultWorkspacePage(
+          access: access,
+          name: 'Synthetic',
+          windowCommands: ActionRegistry({}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byKey(const Key('group-bin')),
+      matching: find.byTooltip('分组操作'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('永久删除…'), findsNothing);
+    await tester.tap(find.text('清空回收站…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-recycle')));
+    await tester.pumpAndSettle();
+    expect(access.groupMoves, 1);
+    expect(access.saves, 2);
+    expect(find.byKey(const Key('group-bin')), findsOneWidget);
+  });
+
   testWidgets('document sidebar moves a group and retries the same accepted revision', (
     tester,
   ) async {

@@ -150,8 +150,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   })..registerArgument(
     groupOperationCommand,
     ArgumentBinding<GroupOperationRequest>(
-      enabled: canMoveGroup,
-      execute: (request) => moveGroup(request.id),
+      enabled: canOperateGroup,
+      execute: changeGroupStructure,
     ),
   );
   bool navigationChosen = false;
@@ -634,21 +634,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             collapsed: collapsedGroups.contains(item.id),
             selected: group == item.id,
             onSelect: () => chooseGroup(item.id),
-            trailing: canMoveGroup(GroupOperationRequest(item.id, GroupOperation.move))
-                ? KMenu<GroupOperationRequest>(
-                    tooltip: '分组操作',
-                    icon: const Icon(Icons.more_vert),
-                    onSelected: (request) => unawaited(
-                      workspaceCommands.invokeArgument(groupOperationCommand, request),
-                    ),
-                    itemBuilder: (_) => [
-                      KMenuItem(
-                        value: GroupOperationRequest(item.id, GroupOperation.move),
-                        child: const Text('移动到…'),
-                      ),
-                    ],
-                  )
-                : null,
+            trailing: groupActions(item.id),
             onToggle: item.hasChildren
                 ? () => setState(() {
                     if (!collapsedGroups.add(item.id)) {
@@ -678,11 +664,40 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
-  bool canMoveGroup(GroupOperationRequest request) {
+  Widget? groupActions(String id) {
+    const labels = {
+      GroupOperation.move: '移动到…',
+      GroupOperation.trash: '移入回收站',
+      GroupOperation.restore: '恢复分组',
+      GroupOperation.delete: '永久删除…',
+      GroupOperation.emptyRecycleBin: '清空回收站…',
+    };
+    final actions = [
+      for (final operation in labels.keys)
+        if (canOperateGroup(GroupOperationRequest(id, operation))) operation,
+    ];
+    if (actions.isEmpty) return null;
+    return KMenu<GroupOperation>(
+      tooltip: '分组操作',
+      icon: const Icon(Icons.more_vert),
+      onSelected: (operation) => unawaited(
+        workspaceCommands.invokeArgument(
+          groupOperationCommand,
+          GroupOperationRequest(id, operation),
+        ),
+      ),
+      itemBuilder: (_) => [
+        for (final operation in actions)
+          KMenuItem(value: operation, child: Text(labels[operation]!)),
+      ],
+    );
+  }
+
+  bool canOperateGroup(GroupOperationRequest request) {
     final access = widget.access, item = groupIndex[request.id];
     return mounted && access.active && !editingEntry &&
         access is RustVaultWorkspaceAccess && access.documentWriteAccess != null &&
-        request.operation == GroupOperation.move && item != null &&
+        request.destination == null && item != null &&
         request.allowsTarget(
           root: item.parent == null,
           recycleBin: item.recycleBin,
@@ -690,7 +705,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         );
   }
 
-  Future<void> moveGroup(String id) async {
+  Future<void> changeGroupStructure(GroupOperationRequest request) async {
+    final id = request.id;
     final access = widget.access as RustVaultWorkspaceAccess;
     final item = groupIndex[id]!;
     bool current() => mounted && access.active && identical(access, widget.access);
@@ -702,54 +718,102 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       final byId = {for (final candidate in candidates) candidate['id'] as String: candidate};
       final coordinator = MutationSaveCoordinator(onUnconfirmed: access.blockDocumentWrites);
       bool staged() => coordinator.receipt.pendingRevision != null;
-      final dialog = moveMutationDialog(
-        title: '移动分组',
-        groups: () => candidates,
-        allowed: (target) => canMoveGroupTo(id, item.parent, target, (id) => byId[id]),
-        isCurrent: current,
-        isStaged: staged,
-        retryBlocked: () => coordinator.retryBlocked,
-        allowCloseWhileStaged: false,
-        onSaved: (_) {},
-        onConflict: () {
-          access.blockDocumentWrites();
-          setState(() => error = '文件已改变，请锁定并重新打开密码库核对。');
-        },
-        confirm: (destination, isCurrent) => coordinator.run(
-          staged: staged(),
-          method: 'mutate',
-          arguments: const {},
-          isCurrent: isCurrent,
-          invoke: (method, arguments) async {
-            if (method == 'mutate') {
-              return access.mutateDocumentStructure(
-                {
-                  'kind': 'move_group',
-                  'id': id,
-                  'parent': byId[destination]?['parent'] == null ? null : destination,
-                },
-                revision,
-                isCurrent: isCurrent,
-              );
-            }
-            await access.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
-            return {'dirty': false};
-          },
-          onStaged: (_) {},
-        ),
-      );
+      final disabled = request.operation == GroupOperation.trash &&
+          (await access.settings()).recycleBinEnabled == false;
+      if (!current()) return;
+      final kind = switch (request.operation) {
+        GroupOperation.move => 'move_group',
+        GroupOperation.trash => disabled ? 'delete_group' : 'trash_group',
+        GroupOperation.restore => 'restore_group',
+        GroupOperation.delete => 'delete_group',
+        GroupOperation.emptyRecycleBin => 'empty_recycle_bin',
+      };
+      final empty = request.operation == GroupOperation.emptyRecycleBin;
+      final permanent = empty || kind == 'delete_group';
+      final restoring = kind == 'restore_group';
+      final label = empty
+          ? '清空回收站'
+          : permanent
+          ? '永久删除'
+          : restoring
+          ? '恢复'
+          : '移入回收站';
+
+      void conflict() {
+        access.blockDocumentWrites();
+        setState(() => error = '文件已改变，请锁定并重新打开密码库核对。');
+      }
+
+      Future<MutationSaveResult> confirm(bool Function() isCurrent, {String? destination}) =>
+          coordinator.run(
+            staged: staged(),
+            method: 'mutate',
+            arguments: const {},
+            isCurrent: isCurrent,
+            invoke: (method, arguments) async {
+              if (method == 'mutate') {
+                return access.mutateDocumentStructure(
+                  {
+                    'kind': kind,
+                    if (!empty) 'id': id,
+                    if (destination != null)
+                      'parent': byId[destination]?['parent'] == null ? null : destination,
+                  },
+                  revision,
+                  isCurrent: isCurrent,
+                );
+              }
+              await access.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
+              return {'dirty': false};
+            },
+            onStaged: (_) {},
+          );
+
+      final dialog = request.operation == GroupOperation.move
+          ? moveMutationDialog(
+              title: '移动分组',
+              groups: () => candidates,
+              allowed: (target) => canMoveGroupTo(id, item.parent, target, (id) => byId[id]),
+              isCurrent: current,
+              isStaged: staged,
+              retryBlocked: () => coordinator.retryBlocked,
+              allowCloseWhileStaged: false,
+              onSaved: (_) {},
+              onConflict: conflict,
+              confirm: (destination, isCurrent) => confirm(isCurrent, destination: destination),
+            )
+          : recycleMutationDialog(
+              title: empty ? '$label？' : '${label}分组？',
+              label: label,
+              emptyBin: empty,
+              permanent: permanent,
+              restoring: restoring,
+              group: true,
+              recycleDisabled: disabled,
+              batchCount: null,
+              allowCloseWhileStaged: false,
+              isCurrent: current,
+              isStaged: staged,
+              retryBlocked: () => coordinator.retryBlocked,
+              confirm: confirm,
+              onSaved: () {},
+              onConflict: conflict,
+            );
       final saved = await groupDialogs.show<bool>(
         context,
         (_) => PopScope(canPop: false, child: dialog),
       );
       if (saved == true && current()) {
-        setState(() => selected = null);
+        setState(() {
+          selected = null;
+          if (request.operation != GroupOperation.move) group = null;
+        });
         navigationController.showPane(NavigationPane.entries);
         await loadGroups();
         if (current()) await load();
       }
     } on PlatformException catch (failure) {
-      if (current()) setState(() => error = failure.message ?? '无法移动，请重试。');
+      if (current()) setState(() => error = failure.message ?? '无法完成分组操作，请重试。');
     } finally {
       if (mounted) setState(() => editingEntry = false);
     }
