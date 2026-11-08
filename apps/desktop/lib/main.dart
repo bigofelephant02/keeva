@@ -485,6 +485,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   BuildContext? editorContext;
   final draftDialogs = DraftDialogs();
+  final creationDialog = VaultCreationDialogFlow();
   final backupDialogs = DraftDialogs(allowNested: true);
   List<EntryDraftField> workspaceFields = [];
   DraftAttachmentsController get draftAttachmentsController =>
@@ -1448,6 +1449,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   @override
   void dispose() {
     draftDialogs.close(afterFrame: true);
+    creationDialog.close(afterFrame: true);
     settingsDialogs.close(afterFrame: true);
     backupDialogs.close(afterFrame: true);
     FocusManager.instance.removeListener(undoFocusChanged);
@@ -1524,6 +1526,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     pendingWorkspaceSession = null;
     structuralQuery++;
     retireWorkspace();
+    creationDialog.clear();
     for (final controller in structureControllers) {
       controller.clear();
     }
@@ -3275,6 +3278,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void dismissEditor() {
+    creationDialog.close();
     dismissSettingsDialogs();
     releaseUndoTextFocus();
     backupDialogs.close();
@@ -4612,11 +4616,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (busy || editing || creatingVault || !await mayLeave() || !mounted)
       return;
     final started = sessionController.advance();
-    final title = TextEditingController(text: '我的密码库'),
-        secret = TextEditingController(),
-        confirmation = TextEditingController();
-    final controllers = [title, secret, confirmation];
-    structureControllers = controllers;
     creatingVault = true;
     editing = true;
     bool renewScope = false, selectAnother = false;
@@ -4638,78 +4637,63 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               : '创建',
         );
 
-    Map<String, dynamic>? created;
-    final route = DialogRoute<Map<String, dynamic>>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialog) {
-        editorContext = dialog;
-        return VaultCreationForm(
-          title: title,
-          password: secret,
-          confirmation: confirmation,
-          submit: (dialog, title, entered) async {
-            try {
-              creation ??= await vault_creation.prepareVaultCreation(
-                access: access,
-                selection: originalSelection,
-                title: title,
-                password: entered,
-                isCurrent: valid,
-              );
-              if (!valid() || !dialog.mounted) return null;
-              if (creation == null) return retry();
-              if (renewScope) {
-                await creation!.renewScope();
-                renewScope = false;
-              }
-              final result = await creation!.createAndOpen(
-                canOpen: () => valid() && dialog.mounted,
-              );
-              if (result == null) return null;
-              if (!mounted ||
-                  started != operation ||
-                  !dialog.mounted ||
-                  (sourceSelection != originalSelection &&
-                      sourceSelection != result['selection'])) {
-                return null;
-              }
-              for (final controller in controllers) {
-                controller.clear();
-              }
-              Navigator.pop(dialog, {...result, 'entered': entered});
-              return null;
-            } on PlatformException catch (e) {
-              if (e.code == 'core_10' && creation?.created != true) {
-                await creation?.close();
-                creation = null;
-                selectAnother = true;
-              }
-              if (e.code == 'core_13' || e.code == 'file_access') {
-                renewScope = true;
-              }
-              if (!mounted || started != operation || !dialog.mounted) return null;
-              return retry(
-                error: e.code == 'cancelled'
-                    ? null
-                    : e.message ?? '无法创建密码库，请重试',
-                destinationNeedsCheck: e.code == vault_creation.vaultCreatedNotOpenedCode,
-              );
-            }
-          },
-        );
-      },
-    );
+    ({String selection, String name, String password})? created;
     try {
-      created = await Navigator.of(context).push(route);
-      await route.completed;
+      created = await creationDialog.show(
+        context,
+        (dialog, title, entered) async {
+          try {
+            creation ??= await vault_creation.prepareVaultCreation(
+              access: access,
+              selection: originalSelection,
+              title: title,
+              password: entered,
+              isCurrent: valid,
+            );
+            if (!valid() || !dialog.mounted) return null;
+            if (creation == null) return retry();
+            if (renewScope) {
+              await creation!.renewScope();
+              renewScope = false;
+            }
+            final result = await creation!.createAndOpen(
+              canOpen: () => valid() && dialog.mounted,
+            );
+            if (result == null) return null;
+            if (!mounted ||
+                started != operation ||
+                !dialog.mounted ||
+                (sourceSelection != originalSelection &&
+                    sourceSelection != result['selection'])) {
+              return null;
+            }
+            creationDialog.clear();
+            Navigator.pop(dialog, (
+              selection: result['selection'] as String,
+              name: result['name'] as String,
+              password: entered,
+            ));
+            return null;
+          } on PlatformException catch (e) {
+            if (e.code == 'core_10' && creation?.created != true) {
+              await creation?.close();
+              creation = null;
+              selectAnother = true;
+            }
+            if (e.code == 'core_13' || e.code == 'file_access') {
+              renewScope = true;
+            }
+            if (!mounted || started != operation || !dialog.mounted) return null;
+            return retry(
+              error: e.code == 'cancelled'
+                  ? null
+                  : e.message ?? '无法创建密码库，请重试',
+              destinationNeedsCheck: e.code == vault_creation.vaultCreatedNotOpenedCode,
+            );
+          }
+        },
+      );
     } finally {
-      editorContext = null;
-      structureControllers = [];
-      for (final controller in controllers) {
-        controller.clear();
-        controller.dispose();
-      }
       await creation?.close();
       creatingVault = false;
       if (mounted) await loadRecentVaults();
@@ -4719,16 +4703,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing = false;
       }
     }
-    if (!mounted || started != operation || created == null) return;
+    final location = created;
+    if (!mounted || started != operation || location == null) return;
     setState(() {
       clearView();
-      sessionController.selectSource(
-        created!['selection'] as String,
-        filename: created['name'] as String,
-      );
+      sessionController.selectSource(location.selection, filename: location.name);
       error = null;
     });
-    await unlockWithRecovery(suppliedSecret: created['entered'] as String);
+    await unlockWithRecovery(suppliedSecret: location.password);
   }
 
   Future<void> loadGroups({bool more = false}) async {

@@ -14,7 +14,6 @@ import '../bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'app_preferences.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
-import 'draft_dialogs.dart';
 import 'vault_access_page.dart';
 import 'vault_open_flow.dart';
 import 'vault_workspace_access.dart';
@@ -41,7 +40,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   final surfaceKey = GlobalKey<VaultSessionSurfaceState>();
   VaultWorkspaceAccess? shownWorkspace;
   final password = TextEditingController();
-  final creationDialogs = DraftDialogs();
+  final creationDialog = VaultCreationDialogFlow();
   final recentPicker = RecentVaultPickerFlow();
   bool creating = false;
   Object? authentication;
@@ -72,7 +71,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     authentication = null;
     if (shouldLock) model.lock();
     password.clear();
-    if (shouldLock) creationDialogs.close();
+    if (shouldLock) creationDialog.close();
   }
 
   @override
@@ -80,7 +79,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     model.removeListener(changed);
     model.dispose();
     password.dispose();
-    creationDialogs.close(afterFrame: true);
+    creationDialog.close(afterFrame: true);
     super.dispose();
   }
 
@@ -105,37 +104,22 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   Future<void> createVault() async {
     back();
     setState(() => creating = true);
-    final title = TextEditingController(text: '我的密码库');
-    final secret = TextEditingController();
-    final confirmation = TextEditingController();
     try {
-      await creationDialogs.show<void>(
-        context,
-        (_) => VaultCreationForm(
-          title: title,
-          password: secret,
-          confirmation: confirmation,
-          submit: (dialog, title, password) async {
-            final outcome = await model.create(title, password);
-            if (!mounted || !dialog.mounted || ModalRoute.of(dialog)?.isActive != true) {
-              return null;
-            }
-            if (outcome == VaultCreationOutcome.opened) {
-              creationDialogs.close();
-              return null;
-            }
-            return VaultCreationFormResult(
-              error: model.error,
-              destinationNeedsCheck: outcome == VaultCreationOutcome.checkDestination,
-            );
-          },
-        ),
-      );
+      await creationDialog.show<void>(context, (dialog, title, password) async {
+        final outcome = await model.create(title, password);
+        if (!mounted || !dialog.mounted || ModalRoute.of(dialog)?.isActive != true) {
+          return null;
+        }
+        if (outcome == VaultCreationOutcome.opened) {
+          creationDialog.close();
+          return null;
+        }
+        return VaultCreationFormResult(
+          error: model.error,
+          destinationNeedsCheck: outcome == VaultCreationOutcome.checkDestination,
+        );
+      });
     } finally {
-      for (final controller in [title, secret, confirmation]) {
-        controller.clear();
-        controller.dispose();
-      }
       if (mounted) setState(() => creating = false);
     }
   }

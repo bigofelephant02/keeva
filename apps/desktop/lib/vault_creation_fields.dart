@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'application/draft_dialogs.dart';
 import 'entry_theme.dart';
 import 'secure_input.dart';
 
@@ -115,6 +116,54 @@ class VaultCreationFormResult {
   final bool fieldsEditable, destinationNeedsCheck;
 }
 
+typedef VaultCreationSubmit = Future<VaultCreationFormResult?> Function(
+  BuildContext dialog,
+  String title,
+  String password,
+);
+
+/// Owns one creation form and retires its credentials with its route.
+class VaultCreationDialogFlow {
+  final _dialogs = DraftDialogs();
+  List<TextEditingController> _controllers = const [];
+
+  Future<T?> show<T>(BuildContext context, VaultCreationSubmit submit) async {
+    if (_controllers.isNotEmpty) return null;
+    final title = TextEditingController(text: '我的密码库');
+    final password = TextEditingController();
+    final confirmation = TextEditingController();
+    _controllers = [title, password, confirmation];
+    try {
+      return await _dialogs.show<T>(
+        context,
+        (_) => VaultCreationForm(
+          title: title,
+          password: password,
+          confirmation: confirmation,
+          submit: submit,
+        ),
+      );
+    } finally {
+      clear();
+      for (final controller in _controllers) {
+        controller.dispose();
+      }
+      _controllers = const [];
+    }
+  }
+
+  void clear() {
+    for (final controller in _controllers) {
+      controller.clear();
+    }
+  }
+
+  void close({bool afterFrame = false}) {
+    if (!afterFrame) clear();
+    _dialogs.close(afterFrame: afterFrame);
+  }
+}
+
 /// Owns form interaction while the host performs the file transaction.
 class VaultCreationForm extends StatefulWidget {
   const VaultCreationForm({
@@ -126,11 +175,7 @@ class VaultCreationForm extends StatefulWidget {
   });
 
   final TextEditingController title, password, confirmation;
-  final Future<VaultCreationFormResult?> Function(
-    BuildContext dialog,
-    String title,
-    String password,
-  ) submit;
+  final VaultCreationSubmit submit;
 
   @override
   State<VaultCreationForm> createState() => _VaultCreationFormState();
