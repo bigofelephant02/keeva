@@ -61,6 +61,50 @@ void main() {
     expect(flow.records, [latest]);
   });
 
+  test('clearing records cancels pending startup restore before storage responds', () async {
+    const old = RecentLocation(id: 'old', name: 'Old.kdbx');
+    final preference = Completer<bool>(), storage = Completer<void>();
+    var records = [old];
+    var clears = 0;
+    final flow = VaultOpenFlow<String>(
+      choose: () async => null,
+      reopen: (id) async => id,
+      reload: (id) async => id,
+      readRecent: () async => records,
+    );
+    await flow.refresh(active: () => true, changed: () {});
+    final restoration = flow.restore(
+      readPreference: () => preference.future,
+      active: () => true,
+      isCurrent: () => true,
+      changed: () {},
+      canReopen: () => true,
+      open: (_) async => fail('clearing must supersede automatic reopening'),
+    );
+    Future<void> clear() => flow.clear(
+      removeAll: () async {
+        clears++;
+        await storage.future;
+        records = [];
+      },
+      active: () => true,
+      changed: () {},
+    );
+
+    final clearing = clear();
+    await clear();
+    expect(clears, 1);
+    preference.complete(true);
+    await restoration;
+    expect(flow.clearing, isTrue);
+    expect(flow.records, [old]);
+
+    storage.complete();
+    await clearing;
+    expect(flow.clearing, isFalse);
+    expect(flow.records, isEmpty);
+  });
+
   test('forget closes the selected vault without reopening stale records', () async {
     const forgotten = RecentLocation(id: 'old', name: 'Old.kdbx');
     const next = RecentLocation(id: 'next', name: 'Next.kdbx');

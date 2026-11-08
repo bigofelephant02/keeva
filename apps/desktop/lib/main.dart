@@ -1223,7 +1223,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             AppCommand.clearRecent: CommandBinding(
               enabled: () => mounted && !busy && !editing && !leaving &&
-                  recentVaults.isNotEmpty && recentError == null,
+                  !vaultOpenFlow.clearing && recentVaults.isNotEmpty && recentError == null,
               execute: clearRecentVaults,
             ),
             AppCommand.openRecent: CommandBinding(
@@ -2142,8 +2142,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> clearRecentVaults() async {
     try {
-      await platformCall((locations) => locations.clearRecent());
-      await loadRecentVaults();
+      await vaultOpenFlow.clear(
+        removeAll: () => platformCall((locations) => locations.clearRecent()),
+        active: () => mounted,
+        changed: () => setState(() {}),
+      );
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
     }

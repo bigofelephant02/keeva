@@ -169,12 +169,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   Future<void> clearRecent() async {
-    await _run((generation) async {
-      await files.clearRecent();
-      if (_disposed || generation != _generation) return;
-      _activeRecentId = null;
-      await loadRecent();
-    });
+    await _run((generation) => vaultOpenFlow.clear(
+      removeAll: files.clearRecent,
+      active: () => !_disposed && generation == _generation,
+      changed: notifyListeners,
+      onCleared: () {
+        _activeRecentId = null;
+        _recentWriteError = null;
+      },
+    ));
   }
 
   bool busy = false;

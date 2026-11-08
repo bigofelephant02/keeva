@@ -23,6 +23,8 @@ class VaultOpenFlow<T> {
   int _revision = 0;
   bool _restoring = true;
   bool get restoring => _restoring;
+  bool _clearing = false;
+  bool get clearing => _clearing;
   List<RecentLocation> records = const [];
   String? error;
 
@@ -70,6 +72,28 @@ class VaultOpenFlow<T> {
     return true;
   }
 
+  Future<void> clear({
+    required Future<void> Function() removeAll,
+    required bool Function() active,
+    required void Function() changed,
+    void Function()? onCleared,
+  }) async {
+    if (_clearing || !active()) return;
+    _clearing = true;
+    // A restore started before this explicit action must never reopen an old record.
+    _revision++;
+    changed();
+    try {
+      await removeAll();
+      if (!active()) return;
+      onCleared?.call();
+      await refresh(active: active, changed: changed);
+    } finally {
+      _clearing = false;
+      if (active()) changed();
+    }
+  }
+
   Future<void> forget({
     required Future<bool> Function() remove,
     required bool Function() active,
@@ -99,7 +123,7 @@ class VaultOpenFlow<T> {
     try {
       final revision = _revision;
       final restore = await readPreference();
-      if (!current() || revision != _revision) return;
+      if (_clearing || !current() || revision != _revision) return;
       final refreshRevision = _revision + 1;
       final refreshed = await refresh(active: current, changed: changed);
       if (!refreshed ||
