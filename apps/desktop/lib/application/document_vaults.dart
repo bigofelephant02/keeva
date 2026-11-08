@@ -26,7 +26,7 @@ class DocumentEntry {
 abstract interface class VaultEntryUseCase implements Listenable {
   List<RecentLocation> get recent;
   String? get recentError;
-  Future<void> loadRecent();
+  Future<void> loadRecent({bool restoreOnStartup = false});
   Future<bool> openRecent(String id);
   Future<void> forgetRecent(String id);
   bool get busy;
@@ -53,8 +53,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.attachmentExportAccess,
     this.creationAccess,
     this.preferences,
+    this.restoreRecentOnStartup,
   });
   final AppPreferences Function()? preferences;
+  final Future<bool> Function()? restoreRecentOnStartup;
   final SensitiveClipboard? clipboard;
   final Future<String> Function()? entryMetadataDirectory;
   final EntryWebsiteLauncher? websiteLauncher;
@@ -80,13 +82,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   String? _recentWriteError;
   bool _disposed = false;
 
-  Future<void> loadRecent() {
+  Future<void> loadRecent({bool restoreOnStartup = false}) async {
     _recentWriteError = null;
     final generation = _generation;
-    return vaultOpenFlow.restore(
+    final restore = restoreOnStartup &&
+        (await restoreRecentOnStartup?.call() ?? true);
+    if (_disposed || generation != _generation) return;
+    await vaultOpenFlow.restore(
       active: () => !_disposed,
       changed: notifyListeners,
-      canReopen: () => !_disposed && generation == _generation &&
+      canReopen: () => restore && !_disposed && generation == _generation &&
           _document == null && !busy,
       open: (id) async { await openRecent(id); },
     );

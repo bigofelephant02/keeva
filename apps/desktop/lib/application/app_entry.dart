@@ -63,6 +63,9 @@ class AppEntry extends ConsumerWidget {
                   attachmentExportAccess: services.attachmentExportAccess,
                   creationAccess: services.vaultCreationAccess,
                   preferences: () => ref.read(appPreferencesProvider),
+                  restoreRecentOnStartup: () => ref
+                      .read(appPreferencesProvider.notifier)
+                      .restoreRecentOnStartup(),
                 ),
               )
             : AdaptivePageSurface(

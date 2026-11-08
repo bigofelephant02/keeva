@@ -55,7 +55,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
       (_) => revokeForSystemEvent(),
       onError: (Object _) {},
     );
-    model.loadRecent().whenComplete(() {
+    model.loadRecent(restoreOnStartup: true).whenComplete(() {
       if (mounted) setState(() => restoring = false);
     });
     WidgetsBinding.instance.addObserver(this);

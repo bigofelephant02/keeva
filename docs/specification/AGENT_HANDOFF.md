@@ -1,3 +1,7 @@
+## 2026-11-08 启动恢复遵循共享偏好
+
+启动恢复通过 AppPreferencesController.restoreRecentOnStartup 等待初始偏好。VaultEntryUseCase.loadRecent 仅在初始入口传 restoreOnStartup。文档设置显示恢复最近库，导航恢复仍由能力区分。Linux 只构建，不开窗。
+
 ## 2026-11-08 Linux 接入 Rust 新建事务
 
 Linux 为 VaultCreationAccess 注入文档通道，使用现有 creation scope C ABI；DocumentVaults 在独立可撤销 host 上运行共享创建事务。Android 当前仍走加密暂存发布。Linux 只构建，不开窗。

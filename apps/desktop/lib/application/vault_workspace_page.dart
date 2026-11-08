@@ -274,7 +274,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     barrierDismissible: false,
     builder: (_) => PreferencesDialog(
       initial: ref.read(appPreferencesProvider),
-      showRestoreOptions: false,
+      showRestoreNavigation: false,
       showBackupOptions: false,
       save: ref.read(appPreferencesProvider.notifier).save,
     ),

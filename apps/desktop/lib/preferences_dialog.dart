@@ -179,6 +179,7 @@ class PreferencesForm extends StatelessWidget {
     this.onPreferenceEdited,
     this.canUseVaultActions = false,
     this.showRestoreOptions = true,
+    this.showRestoreNavigation = true,
     this.showBackupOptions = true,
     this.canManualBackup = false,
     this.canBrowseBackups = false,
@@ -200,7 +201,7 @@ class PreferencesForm extends StatelessWidget {
   final VoidCallback? onChooseBackupLocation, onUseDefaultBackupLocation;
   final AppPreferences value;
   final bool enabled, canUseVaultActions, canManualBackup, canBrowseBackups;
-  final bool showRestoreOptions, showBackupOptions;
+  final bool showRestoreOptions, showRestoreNavigation, showBackupOptions;
   final bool? quickUnlockAvailable;
   final QuickUnlockPresentation? quickUnlock;
   final ValueChanged<bool>? onQuickUnlockChanged;
@@ -228,20 +229,21 @@ class PreferencesForm extends StatelessWidget {
                   'restore-recent-preference',
                 ),
         ),
-        KSwitchRow(
-          key: const Key('restore-navigation-preference'),
-          focusNode: focusNodes?['restore-navigation-preference'],
-          contentPadding: EdgeInsets.zero,
-          title: const Text('恢复上次浏览位置'),
-          subtitle: const Text('解锁后恢复分组或栏目，不恢复搜索和条目详情。'),
-          value: value.restoreNavigation,
-          onChanged: !enabled
-              ? null
-              : (enabled) => change(
-                  value.copyWith(restoreNavigation: enabled),
-                  'restore-navigation-preference',
-                ),
-        ),
+        if (showRestoreNavigation)
+          KSwitchRow(
+            key: const Key('restore-navigation-preference'),
+            focusNode: focusNodes?['restore-navigation-preference'],
+            contentPadding: EdgeInsets.zero,
+            title: const Text('恢复上次浏览位置'),
+            subtitle: const Text('解锁后恢复分组或栏目，不恢复搜索和条目详情。'),
+            value: value.restoreNavigation,
+            onChanged: !enabled
+                ? null
+                : (enabled) => change(
+                    value.copyWith(restoreNavigation: enabled),
+                    'restore-navigation-preference',
+                  ),
+          ),
         const Divider(height: 32),
       ],
       Text('外观', style: Theme.of(context).textTheme.titleSmall),
@@ -492,12 +494,13 @@ class PreferencesForm extends StatelessWidget {
 class PreferencesDialog extends StatefulWidget {
   final AppPreferences initial;
   final Future<AppPreferences> Function(AppPreferences) save;
-  final bool showRestoreOptions, showBackupOptions;
+  final bool showRestoreOptions, showRestoreNavigation, showBackupOptions;
   const PreferencesDialog({
     super.key,
     required this.initial,
     required this.save,
     this.showRestoreOptions = true,
+    this.showRestoreNavigation = true,
     this.showBackupOptions = true,
   });
   @override
@@ -543,6 +546,7 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
               value: value,
               enabled: !saving,
               showRestoreOptions: widget.showRestoreOptions,
+              showRestoreNavigation: widget.showRestoreNavigation,
               showBackupOptions: widget.showBackupOptions,
               onChanged: (next) => setState(() => value = next),
             ),

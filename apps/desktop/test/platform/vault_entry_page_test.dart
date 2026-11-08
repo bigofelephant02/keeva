@@ -12,7 +12,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   String? recentError;
   @override
-  Future<void> loadRecent() async {}
+  Future<void> loadRecent({bool restoreOnStartup = false}) async {}
   @override
   Future<bool> openRecent(String id) => open();
   @override

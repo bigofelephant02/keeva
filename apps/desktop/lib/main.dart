@@ -48,6 +48,7 @@ import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'bridge/reconcile_output.dart';
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
+import 'application/app_preferences.dart';
 import 'application/entry_shortcuts.dart';
 import 'application/window_navigation.dart';
 import 'application/window_session.dart';
@@ -2612,12 +2613,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> restoreStartupVault() {
+  Future<void> restoreStartupVault() async {
     final started = operation;
-    return vaultOpenFlow.restore(
+    final restore = await ref
+        .read(appPreferencesProvider.notifier)
+        .restoreRecentOnStartup();
+    if (!mounted || started != operation) return;
+    await vaultOpenFlow.restore(
       active: () => mounted,
       changed: () => setState(() {}),
-      canReopen: () => mounted && started == operation && name == null &&
+      canReopen: () => restore && mounted && started == operation && name == null &&
           !busy && !editing && !leaving,
       open: (id) async {
         await commands.invokeArgument(selectRecentVaultCommand, id);
