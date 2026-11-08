@@ -14,6 +14,46 @@ import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' show BridgeBackupList, BridgeBackupVerification;
 import 'backup_verification_flow.dart';
 
+/// A failed save leaves the accepted revision in place. A retry prepares the
+/// same session again before a backup read grant is opened.
+Future<bool> prepareBackupBrowser({
+  required Future<BigInt?> Function() prepare,
+  required bool Function() isCurrent,
+  required Future<bool?> Function(WidgetBuilder) presentRetry,
+  ValueChanged<bool>? onBusyChanged,
+}) async {
+  while (isCurrent()) {
+    onBusyChanged?.call(true);
+    try {
+      return await prepare() != null && isCurrent();
+    } on PlatformException catch (error) {
+      if (!isCurrent()) return false;
+      final retry = await presentRetry((dialog) => KAlertDialog(
+        key: const Key('backup-browse-preparation-error'),
+        title: const Text('暂时无法打开备份列表'),
+        content: Text(
+          '${error.message ?? '无法保存当前修改，请稍后重试。'}\n当前修改仍保留，请修复保存问题后重试。',
+        ),
+        actions: [
+          KTextAction(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('取消'),
+          ),
+          KPrimaryAction(
+            key: const Key('backup-browse-preparation-retry'),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('重试'),
+          ),
+        ],
+      ));
+      if (retry != true) return false;
+    } finally {
+      if (isCurrent()) onBusyChanged?.call(false);
+    }
+  }
+  return false;
+}
+
 /// Owns the read grant for one browser and its nested verification dialogs.
 Future<void> browseBackups({
   required BackupReadAccess access,

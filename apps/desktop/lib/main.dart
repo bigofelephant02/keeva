@@ -1853,15 +1853,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final unlocked = BridgeUnlockState.parse(session);
       if (unlocked != null) {
-        while (isCurrent()) {
-          var retryPreparation = false;
-          setState(() {
-            busy = true;
-            error = null;
-          });
-          try {
+        final ready = await prepareBackupBrowser(
+          isCurrent: isCurrent,
+          onBusyChanged: (preparing) => setState(() {
+            busy = preparing;
+            if (preparing) error = null;
+          }),
+          prepare: () {
             requireConfirmedMutationState();
-            final revision = await prepareBackupSession(
+            return prepareBackupSession(
               session: unlocked,
               isCurrent: isCurrent,
               authorize: () => authorizeSelectedEditing({
@@ -1873,38 +1873,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 if (isCurrent()) setState(() => dirty = false);
               },
             );
-            if (revision == null || !isCurrent()) return;
-          } on PlatformException catch (e) {
-            if (!isCurrent()) return;
-            final retry = await showBackupDialog<bool>(
-              context: context,
-              builder: (dialog) => KAlertDialog(
-                key: const Key('backup-browse-preparation-error'),
-                title: const Text('暂时无法打开备份列表'),
-                content: Text(
-                  '${e.message ?? '无法保存当前修改，请稍后重试。'}\n当前修改仍保留，请修复保存问题后重试。',
-                ),
-                actions: [
-                  KTextAction(
-                    onPressed: () => Navigator.pop(dialog, false),
-                    child: const Text('取消'),
-                  ),
-                  KPrimaryAction(
-                    key: const Key('backup-browse-preparation-retry'),
-                    onPressed: () => Navigator.pop(dialog, true),
-                    child: const Text('重试'),
-                  ),
-                ],
-              ),
-            );
-            if (retry != true || !isCurrent()) return;
-            retryPreparation = true;
-          } finally {
-            if (isCurrent()) setState(() => busy = false);
-          }
-          if (!isCurrent()) return;
-          if (!retryPreparation) break;
-        }
+          },
+          presentRetry: (builder) => showBackupDialog<bool>(
+            context: context,
+            builder: builder,
+          ),
+        );
+        if (!ready) return;
       }
       await browseBackups(
         access: access,
