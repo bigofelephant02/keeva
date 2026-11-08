@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../platform/contracts.dart';
 import 'action_registry.dart';
 
@@ -22,8 +24,21 @@ class VaultOpenFlow<T> {
   List<RecentLocation> records = const [];
   String? error;
 
-  Future<T?> select(String? recentId) async =>
-      recentId == null ? await _choose() : await _reopen(recentId);
+  Future<void> open({
+    required String? recentId,
+    required bool Function() isCurrent,
+    required FutureOr<void> Function(T) adopt,
+    required Future<void> Function(T) release,
+  }) async {
+    if (!isCurrent()) return;
+    final selected = recentId == null ? await _choose() : await _reopen(recentId);
+    if (selected == null) return;
+    if (!isCurrent()) {
+      await release(selected);
+      return;
+    }
+    await adopt(selected);
+  }
 
   /// Re-read the exact current selection without consulting recent records.
   Future<T> reload(String selection) async {

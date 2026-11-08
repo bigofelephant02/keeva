@@ -2299,13 +2299,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       vaultReselectionAvailable = false;
     });
     try {
-      final opened = await vaultOpenFlow.select(recentID);
-      if (mounted && started == operation)
-        setState(() {
-          if (opened != null) {
-            adoptLocation(opened);
+      final locations = ref.read(platformServicesProvider).locations;
+      await vaultOpenFlow.open(
+        recentId: recentID,
+        isCurrent: () => mounted && started == operation,
+        adopt: (opened) => setState(() => adoptLocation(opened)),
+        release: (opened) async {
+          // The system may already have moved the window to another selection.
+          if (opened.selection == sourceSelection && name != null) return;
+          try {
+            final closed = await locations.close(opened.selection);
+            if (closed && mounted && sourceSelection == opened.selection &&
+                name == null) {
+              setState(() => sourceSelection = null);
+            }
+          } catch (_) {
+            // The platform may already have retired this selection.
           }
-        });
+        },
+      );
     } on PlatformException catch (e) {
       if (mounted && started == operation)
         setState(() {

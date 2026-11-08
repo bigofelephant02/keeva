@@ -193,11 +193,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<bool> open() => _open(null);
 
-  Future<bool> _open(String? recentId) => _run((generation) async {
-    final selected = await vaultOpenFlow.select(recentId);
-    if (selected == null) return;
-    await _adopt(selected, generation, recentId: recentId);
-  });
+  Future<bool> _open(String? recentId) => _run((generation) =>
+    vaultOpenFlow.open(
+      recentId: recentId,
+      isCurrent: () => !_disposed && generation == _generation,
+      adopt: (selected) => _adopt(selected, generation, recentId: recentId),
+      release: (selected) async {
+        if (_document?.id != selected.id) await files.release(selected.id);
+      },
+    ),
+  );
   Future<void> _adopt(
     SelectedDocument selected,
     int generation, {

@@ -8,6 +8,28 @@ import 'package:keeplune/application/vault_access_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 
 void main() {
+  test('a late open releases the selected file without adopting it', () async {
+    final selection = Completer<String?>();
+    final released = <String>[];
+    var current = true;
+    final flow = VaultOpenFlow<String>(
+      choose: () => selection.future,
+      reopen: (id) async => id,
+      reload: (id) async => id,
+      readRecent: () async => [],
+    );
+    final opening = flow.open(
+      recentId: null,
+      isCurrent: () => current,
+      adopt: (_) => fail('the old selection must never be adopted'),
+      release: (value) async { released.add(value); },
+    );
+    current = false;
+    selection.complete('old-selection');
+    await opening;
+    expect(released, ['old-selection']);
+  });
+
   test('a newer recent refresh supersedes pending startup restoration', () async {
     const latest = RecentLocation(id: 'latest', name: 'Latest.kdbx');
     final preference = Completer<bool>();

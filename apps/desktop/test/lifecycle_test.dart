@@ -20,6 +20,38 @@ Widget macosVault() => ProviderScope(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('lock releases a late native file selection', (tester) async {
+    final pending = Completer<Map<String, Object>>();
+    final closed = <Object?>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(coreChannel, (call) async {
+      switch (call.method) {
+        case 'open':
+          return pending.future;
+        case 'recentVaults':
+          return [];
+        case 'closeSelection':
+          closed.add((call.arguments as Map)['selection']);
+          return true;
+        default:
+          return null;
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
+    await tester.pumpWidget(macosVault());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open')).first);
+    await tester.pump();
+    await nativeEvent(tester, const MethodCall('sourceChanging', 'late-source'));
+    await nativeEvent(tester, const MethodCall('locked'));
+    pending.complete({'name': 'Synthetic late.kdbx', 'selection': 'late-source'});
+    await tester.pumpAndSettle();
+
+    expect(closed, ['late-source']);
+    expect(find.byKey(const Key('password')), findsNothing);
+    expect(find.text('Synthetic late.kdbx'), findsNothing);
+  });
+
   testWidgets('lock discards a late unlock before requesting a page', (
     tester,
   ) async {
