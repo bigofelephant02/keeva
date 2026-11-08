@@ -283,6 +283,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           return true;
         },
         adopt: (selected) => _adopt(selected, generation, recentId: recentId),
+        recentChanged: notifyListeners,
         release: (selected) async {
           if (_document?.id != selected.id) await files.release(selected.id);
         },
@@ -334,10 +335,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (_disposed || generation != _generation) return;
         _activeRecentId = id;
         _recentWriteError = null;
-        await vaultOpenFlow.refresh(
-          active: () => !_disposed,
-          changed: notifyListeners,
-        );
       } catch (_) {
         if (!_disposed && generation == _generation) {
           _recentWriteError = '未能保存最近记录';
@@ -423,7 +420,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         outcome = VaultCreationOutcome.checkDestination;
         try {
-          await _adopt(published, generation);
+          await vaultOpenFlow.adoptSelection(
+            published,
+            isCurrent: () => !_disposed && generation == _generation,
+            adopt: (selected) => _adopt(selected, generation),
+            recentChanged: notifyListeners,
+          );
         } catch (_) {
           throw vaultCreatedNotOpened();
         }
@@ -471,7 +473,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         return false;
       }
       final selected = await vaultOpenFlow.reload(location.selection);
-      await _adopt(selected, generation);
+      await vaultOpenFlow.adoptSelection(
+        selected,
+        isCurrent: current,
+        adopt: (selected) => _adopt(selected, generation),
+        recentChanged: notifyListeners,
+      );
     } catch (_) {
       if (!creation.created) rethrow;
       throw vaultCreatedNotOpened();

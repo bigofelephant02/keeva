@@ -122,6 +122,33 @@ void main() {
     });
   }
 
+  test('a retired selection cannot publish its recent refresh', () async {
+    final started = Completer<void>();
+    final recent = Completer<List<RecentLocation>>();
+    var current = true;
+    final flow = VaultOpenFlow<String>(
+      choose: () async => 'selected',
+      reopen: (id) async => id,
+      reload: (id) async => id,
+      readRecent: () {
+        started.complete();
+        return recent.future;
+      },
+    );
+    final opening = flow.open(
+      recentId: null,
+      isCurrent: () => current,
+      adopt: (selected) => expect(selected, 'selected'),
+      release: (_) async {},
+      recentChanged: () => fail('the old selection must not publish records'),
+    );
+    await started.future;
+    current = false;
+    recent.complete([const RecentLocation(id: 'selected', name: 'Selected.kdbx')]);
+    expect(await opening, isFalse);
+    expect(flow.records, isEmpty);
+  });
+
   test('a newer recent refresh supersedes pending startup restoration', () async {
     const latest = RecentLocation(id: 'latest', name: 'Latest.kdbx');
     final preference = Completer<bool>();

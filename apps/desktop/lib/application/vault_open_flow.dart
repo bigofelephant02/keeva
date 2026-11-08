@@ -33,6 +33,7 @@ class VaultOpenFlow<T> {
     required String? recentId,
     required bool Function() isCurrent,
     Future<bool> Function()? prepare,
+    void Function()? recentChanged,
     required FutureOr<void> Function(T) adopt,
     required Future<void> Function(T) release,
   }) async {
@@ -47,8 +48,25 @@ class VaultOpenFlow<T> {
       await releaseRetiredVaultSelection(() => release(selected));
       return false;
     }
-    await adopt(selected);
+    await adoptSelection(
+      selected,
+      isCurrent: isCurrent,
+      adopt: adopt,
+      recentChanged: recentChanged,
+    );
     return isCurrent();
+  }
+
+  Future<void> adoptSelection(
+    T selected, {
+    required bool Function() isCurrent,
+    required FutureOr<void> Function(T) adopt,
+    void Function()? recentChanged,
+  }) async {
+    await adopt(selected);
+    if (recentChanged != null && isCurrent()) {
+      await refresh(active: isCurrent, changed: recentChanged);
+    }
   }
 
   /// Re-read the exact current selection without consulting recent records.

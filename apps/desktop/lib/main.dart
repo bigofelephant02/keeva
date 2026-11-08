@@ -2167,6 +2167,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return true;
         },
         adopt: (opened) => setState(() => adoptLocation(opened)),
+        recentChanged: () => setState(() {}),
         release: (opened) async {
           // The system may already have moved the window to another selection.
           if (opened.selection == sourceSelection && name != null) return;
@@ -2183,7 +2184,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
       if (selecting && current()) setState(() => busy = false);
-      if (selecting && mounted) await loadRecentVaults();
     }
   }
 
