@@ -987,6 +987,15 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
+  bool get canMoveEntrySelection =>
+      workspaceCurrent && !loading && !editingEntry && entries.isNotEmpty;
+
+  void moveSelectionBy(int delta) {
+    if (!canMoveEntrySelection) return;
+    final entry = adjacentWorkspaceEntry(entries, selected, delta);
+    if (entry != null) select(entry['id'] as String);
+  }
+
   Widget listPane({required bool narrow}) => EntryListPane.workspace(
     onGroups: narrow
         ? () => navigationController.showPane(NavigationPane.groups)
@@ -1004,11 +1013,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       });
       debounce = Timer(workspaceSearchDelay, load);
     },
-    onNavigate: (delta) {
-      if (!workspaceCurrent || loading) return;
-      final entry = adjacentWorkspaceEntry(entries, selected, delta);
-      if (entry != null) select(entry['id'] as String);
-    },
+    onNavigate: moveSelectionBy,
     sort: entrySort,
     onSort: loading ? null : sort,
     commands: error == null
@@ -1134,10 +1139,16 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       activity();
     }
     return CallbackShortcuts(
-      bindings: workspaceShortcutBindings(
-        workspaceCommands,
-        useMeta: ref.watch(platformServicesProvider).useMetaForShortcuts,
-      ),
+      bindings: {
+        ...workspaceShortcutBindings(
+          workspaceCommands,
+          useMeta: ref.watch(platformServicesProvider).useMetaForShortcuts,
+        ),
+        ...workspaceEntryNavigationBindings(
+          enabled: () => canMoveEntrySelection,
+          move: moveSelectionBy,
+        ),
+      },
       child: Focus(
         autofocus: true,
         child: VaultWorkspaceBody(

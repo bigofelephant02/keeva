@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../secure_input.dart';
 import 'action_registry.dart';
 
 /// A disabled entry shortcut is not a match, so text editing and button
@@ -56,7 +57,41 @@ Map<ShortcutActivator, VoidCallback> workspaceShortcutBindings(
         meta: useMeta,
         control: !useMeta,
         enabled: () => commands.isEnabled(command),
-      ): () =>
-          unawaited(commands.invoke(command)),
+      ): () => unawaited(commands.invoke(command)),
+    for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter])
+      EntrySelectionActivator(
+        key,
+        enabled: () => commands.isEnabled(AppCommand.entryEditSelection),
+      ): () => unawaited(commands.invoke(AppCommand.entryEditSelection)),
+    EntrySelectionActivator(
+      LogicalKeyboardKey.backspace,
+      meta: useMeta,
+      control: !useMeta,
+      enabled: () => commands.isEnabled(AppCommand.recycleSelection),
+    ): () => unawaited(commands.invoke(AppCommand.recycleSelection)),
+  };
+}
+
+/// Arrow navigation is shared by both workspace hosts. The search field has
+/// its own intentional result-navigation handlers and retains native focus.
+Map<ShortcutActivator, VoidCallback> workspaceEntryNavigationBindings({
+  required bool Function() enabled,
+  required ValueChanged<int> move,
+}) {
+  bool canMove() {
+    if (!enabled()) return false;
+    final focus = FocusManager.instance.primaryFocus?.context;
+    return focus == null || (focus.mounted &&
+        focus.widget is! EditableText &&
+        focus.findAncestorStateOfType<EditableTextState>() == null &&
+        !nativeSecureInputHasFocus(focus));
+  }
+
+  return {
+    for (final (key, delta) in [
+      (LogicalKeyboardKey.arrowDown, 1),
+      (LogicalKeyboardKey.arrowUp, -1),
+    ])
+      EntrySelectionActivator(key, enabled: canMove): () => move(delta),
   };
 }

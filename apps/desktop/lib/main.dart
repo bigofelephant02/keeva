@@ -3508,11 +3508,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await selectEntry(refreshed ?? {'id': id});
   }
 
+  bool get canMoveEntrySelection =>
+      token != null && !busy && !editing && !batchSelecting && entries.isNotEmpty;
+
   void moveSelectionBy(int delta) {
-    if (token == null || busy || editing || batchSelecting || entries.isEmpty)
-      return;
-    final focused = FocusManager.instance.primaryFocus?.context?.widget;
-    if (focused is EditableText) return;
+    if (!canMoveEntrySelection) return;
     final entry = adjacentWorkspaceEntry(entries, selected, delta);
     if (entry != null) unawaited(selectEntry(entry));
   }
@@ -7079,29 +7079,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     return CallbackShortcuts(
       bindings: {
         ...workspaceShortcutBindings(commands, useMeta: useMeta),
-        EntrySelectionActivator(
-          LogicalKeyboardKey.enter,
-          enabled: () => canActivateEntrySelection,
-        ): () =>
-            unawaited(commands.invoke(AppCommand.entryEditSelection)),
-        EntrySelectionActivator(
-          LogicalKeyboardKey.numpadEnter,
-          enabled: () => canActivateEntrySelection,
-        ): () =>
-            unawaited(commands.invoke(AppCommand.entryEditSelection)),
-        EntrySelectionActivator(
-          LogicalKeyboardKey.backspace,
-          meta: useMeta,
-          control: !useMeta,
-          enabled: () => canRecycleEntrySelection,
-        ): () =>
-            unawaited(commands.invoke(AppCommand.recycleSelection)),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () {
-          moveSelectionBy(1);
-        },
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () {
-          moveSelectionBy(-1);
-        },
+        ...workspaceEntryNavigationBindings(
+          enabled: () => canMoveEntrySelection,
+          move: moveSelectionBy,
+        ),
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (workspaceOpen) {
             unawaited(closeEntryWorkspace());

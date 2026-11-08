@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/application/entry_shortcuts.dart';
 import 'package:keeplune/application/vault_session_surface.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
 import 'package:keeplune/application/vault_navigation_location.dart';
@@ -120,13 +121,27 @@ void main() {
   ) async {
     final entries = <Map<String, dynamic>>[{'id': 'first'}, {'id': 'last'}];
     String? selected;
+    var workspaceMoves = 0;
+    final listFocus = FocusNode();
+    addTearDown(listFocus.dispose);
+    void move(int delta) {
+      final entry = adjacentWorkspaceEntry(entries, selected, delta);
+      if (entry != null) selected = entry['id'] as String;
+    }
+
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: platformSearchField(
-        const TextField(),
-        onNavigate: (delta) {
-          final entry = adjacentWorkspaceEntry(entries, selected, delta);
-          if (entry != null) selected = entry['id'] as String;
-        },
+      home: Scaffold(body: CallbackShortcuts(
+        bindings: workspaceEntryNavigationBindings(
+          enabled: () => true,
+          move: (delta) {
+            workspaceMoves++;
+            move(delta);
+          },
+        ),
+        child: Column(children: [
+          platformSearchField(const TextField(), onNavigate: move),
+          Focus(focusNode: listFocus, child: const SizedBox()),
+        ]),
       )),
     ));
     await tester.tap(find.byType(TextField));
@@ -139,6 +154,13 @@ void main() {
     expect(selected, 'last');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     expect(selected, 'first');
+    expect(workspaceMoves, 0);
+
+    listFocus.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(workspaceMoves, 1);
+    expect(selected, 'last');
   });
 
   testWidgets('toolbar returns from a narrow detail and uses shared commands',
