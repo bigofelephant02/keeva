@@ -955,18 +955,25 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   }
 
   Future<void> openWebsite() async {
-    if (openingWebsite || detail == null) return;
+    final metadata = detail;
+    if (openingWebsite || metadata == null || !detailCurrent) return;
+    final access = widget.access;
+    bool isSelected() =>
+        detailCurrent && identical(access, widget.access) &&
+        identical(metadata, detail);
     setState(() => openingWebsite = true);
     try {
-      final opened = await widget.access.openWebsite(
+      await access.openWebsite(
         widget.id,
-        detail!.revision.toInt(),
+        metadata.revision.toInt(),
+        isSelected: isSelected,
       );
-      if (!opened && mounted && widget.access.active)
-        setState(() => error = '无法打开网址，请检查网址是否完整。');
+    } on PlatformException catch (failure) {
+      if (isSelected()) {
+        setState(() => error = failure.message ?? '暂时无法打开网址，请重试');
+      }
     } catch (_) {
-      if (mounted && widget.access.active)
-        setState(() => error = '无法打开网址，请重试。');
+      if (isSelected()) setState(() => error = '暂时无法打开网址，请重试');
     } finally {
       if (mounted) setState(() => openingWebsite = false);
     }

@@ -96,7 +96,6 @@ import 'bridge/history.dart' as history_bridge;
 import 'bridge/attachments.dart' as attachment_bridge;
 import 'bridge/entry_field.dart' as field_bridge;
 import 'bridge/password_generation.dart' as generator_bridge;
-import 'bridge/website.dart' as website_bridge;
 import 'bridge/session_write_state.dart' as state_bridge;
 import 'bridge/local_entry_metadata.dart';
 import 'src/rust/api.dart'
@@ -4213,24 +4212,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         openingURL)
       return;
     final started = operation, request = selectionRequest;
+    bool sessionCurrent() =>
+        mounted && started == operation && identical(token, current);
+    bool isSelected() =>
+        request == selectionRequest && selected == id && detailRevision == revision;
+    final access = RustVaultWorkspaceAccess(
+      session,
+      sessionCurrent,
+      websiteLauncher: ref.read(platformServicesProvider).websiteLauncher,
+    );
+    if (!access.canOpenWebsite) return;
     setState(() => openingURL = true);
     try {
-      bool isCurrent() =>
-          mounted &&
-          started == operation &&
-          request == selectionRequest &&
-          identical(token, current) &&
-          selected == id &&
-          detailRevision == revision;
-      final launcher = ref.read(platformServicesProvider).websiteLauncher;
-      if (launcher == null) return;
-      await website_bridge.openEntryWebsite(
-        session,
-        id,
-        revision,
-        launcher: launcher,
-        isCurrent: isCurrent,
-      );
+      await access.openWebsite(id, revision, isSelected: isSelected);
     } on PlatformException catch (e) {
       if (mounted && started == operation && request == selectionRequest)
         setState(() => failure(e));
@@ -8467,7 +8461,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       protected: hidden,
       publicValue: publicValue,
       revealedValue: value,
-      showWebsite: name == 'URL',
+      showWebsite: name == 'URL' &&
+          ref.watch(platformServicesProvider).websiteLauncher != null,
       onOpenWebsite: busy || editing || leaving || openingURL ? null : openWebsite,
       onToggle: () => fieldAction(name),
       onCopy: () => fieldAction(name, copy: true),

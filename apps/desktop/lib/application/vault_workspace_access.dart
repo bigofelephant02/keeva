@@ -38,7 +38,11 @@ abstract interface class VaultWorkspaceAccess {
   bool get canOpenWebsite;
   bool get canExportAttachment;
   Future<bool> exportAttachment(String id, int revision, String name);
-  Future<bool> openWebsite(String id, int revision);
+  Future<bool> openWebsite(
+    String id,
+    int revision, {
+    required bool Function() isSelected,
+  });
   Future<bool> copyField(
     String id,
     String name,
@@ -252,7 +256,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   @override
   bool get canOpenWebsite => websiteLauncher != null;
   @override
-  Future<bool> openWebsite(String id, int revision) async {
+  Future<bool> openWebsite(
+    String id,
+    int revision, {
+    required bool Function() isSelected,
+  }) async {
     final launcher = websiteLauncher;
     if (launcher == null) return false;
     await openEntryWebsite(
@@ -260,7 +268,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       id,
       revision,
       launcher: launcher,
-      isCurrent: isCurrent,
+      isCurrent: () => active && isSelected(),
     );
     return true;
   }

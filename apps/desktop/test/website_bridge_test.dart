@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/website.dart';
+import 'package:keeplune/platform/content_actions.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -82,6 +84,30 @@ void main() {
       await expectLater(prepare(), throwsA(isA<PlatformException>()));
     },
   );
+  test('workspace does not launch after the selected entry changes', () async {
+    const channel = MethodChannel('test.keelune/website');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var launches = 0;
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      launches++;
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    var selected = true;
+    api.completing = () => selected = false;
+    final access = RustVaultWorkspaceAccess(
+      session,
+      () => current,
+      websiteLauncher: const ChannelWebsiteLauncher(channel),
+    );
+    await expectLater(
+      access.openWebsite('synthetic-entry', 7, isSelected: () => selected),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(api.calls, 1);
+    expect(launches, 0);
+  });
+
   test('epoch and revision mismatches are rejected', () async {
     api.epoch = 2;
     await expectLater(prepare(), throwsA(isA<PlatformException>()));

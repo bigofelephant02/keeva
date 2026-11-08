@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 import 'secure_input_test.dart' show InputHost;
@@ -181,7 +182,7 @@ void main() {
     await prepare(tester, core);
     final edit = find.byKey(const Key('edit-entry-workspace'));
     expect(edit, findsOneWidget);
-    expect(tester.widget<TextButton>(edit).onPressed, isNull);
+    expect(tester.widget<KButton>(edit).onPressed, isNull);
     expect(find.byTooltip('当前密码库为只读，无法编辑条目'), findsOneWidget);
   });
 
