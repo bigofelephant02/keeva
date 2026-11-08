@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,6 +86,7 @@ class _Runtime implements CoreRuntime {
 
 class _Core extends SyntheticRustApi {
   int opened = 0, closed = 0;
+  String? expectedPath;
   Completer<BigInt>? pendingOpen;
 
   @override
@@ -95,7 +97,7 @@ class _Core extends SyntheticRustApi {
     required BigInt hostHandle,
     required String encryptedPath,
   }) async {
-    expect(encryptedPath, document.encryptedPath);
+    expect(encryptedPath, expectedPath ?? document.encryptedPath);
     opened++;
     final pending = pendingOpen;
     return pending == null ? BigInt.two : await pending.future;
@@ -153,17 +155,6 @@ class _RecoveryCore extends _Core {
   }) async {
     unlocks++;
     throw BridgeReadError.authenticationFailed;
-  }
-}
-
-class _ResumeFiles extends _RecoveryFiles implements DocumentRestoreAccess {
-  int claims = 0;
-
-  @override
-  Future<bool> claimRecovery(BridgeRecoveryUnlock receipt) async {
-    expect(receipt.registration, BigInt.from(4));
-    claims++;
-    return true;
   }
 }
 
@@ -271,42 +262,83 @@ void main() {
     expect(core.unlocks, 1);
   });
 
-  test(
-    'document unlock resumes a submitted save when scoped writing is provided',
-    () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      final core = _ResumeCore();
-      final files = _ResumeFiles();
-      RustLib.dispose();
-      RustLib.initMock(api: core);
-      const channel = MethodChannel('test/document-resume');
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(
-        channel,
-        (call) async => call.method == 'prepareDocumentSaveScope' ? 5 : true,
-      );
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      final model = DocumentVaults(
-        files,
-        _Runtime(),
-        recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-          writer,
-          const AppPreferences(),
-          channel: channel,
-        ),
-      );
-      addTearDown(model.dispose);
+  test('Linux document unlock sends exact recovery and save identities', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final directory = await Directory.systemTemp.createTemp('keelune-resume-');
+    addTearDown(() => directory.delete(recursive: true));
+    final fixture = await File('${directory.path}/synthetic.kdbx').writeAsBytes([0]);
+    final selection = fixture.path;
+    final core = _ResumeCore()..expectedPath = selection;
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    const channel = MethodChannel('dev.keeplune/linux-documents');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+    String? recent;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'choose':
+          return selection;
+        case 'readRecent':
+          return recent;
+        case 'writeRecent':
+          recent = call.arguments as String;
+          return null;
+      }
+      calls.add(call.method);
+      const source = {'host': 1, 'source': 2};
+      const writer = {'host': 1, 'handle': 1, 'epoch': 1, 'writer': 8};
+      switch (call.method) {
+        case 'prepareDocumentRecoveryReadScope':
+          expect(call.arguments, {...source, 'selection': selection});
+          return 3;
+        case 'closeDocumentRecoveryReadScope':
+          expect(call.arguments, {'host': 1, 'registration': 3});
+          return true;
+        case 'prepareDocumentRestoreScope':
+          expect(call.arguments, {...source, 'selection': selection});
+          return 4;
+        case 'claimDocumentRecovery':
+          expect(call.arguments, {...source, ...writer, 'registration': 4, 'authority': 9});
+          return true;
+        case 'prepareDocumentSaveScope':
+          expect(call.arguments, {...writer, 'selection': selection});
+          return 5;
+        case 'closeDocumentSaveScope':
+          expect(call.arguments, {...writer, 'registration': 5});
+          return true;
+        case 'closeDocumentRestoreScope':
+          expect(call.arguments, {'host': 1, 'registration': 4});
+          return true;
+        default:
+          fail('Unexpected document method: ${call.method}');
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final model = DocumentVaults(
+      const LinuxDocumentFiles(),
+      _Runtime(),
+      recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+        writer, const AppPreferences(),
+      ),
+    );
+    addTearDown(model.dispose);
 
-      expect(await model.openRecent(location.id), isTrue);
-      expect(await model.unlock('synthetic-password'), isTrue);
-      expect(model.unlocked, isTrue);
-      expect(core.unlocks, 0);
-      expect(core.saves, 1);
-      expect(files.claims, 1);
-      expect(files.cleanupClosed, 1);
-    },
-  );
+    expect(await model.open(), isTrue);
+    expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
+    expect(model.unlocked, isTrue);
+    expect(core.unlocks, 0);
+    expect(core.saves, 1);
+    expect(calls, [
+      'prepareDocumentRecoveryReadScope',
+      'closeDocumentRecoveryReadScope',
+      'prepareDocumentRestoreScope',
+      'claimDocumentRecovery',
+      'prepareDocumentSaveScope',
+      'closeDocumentSaveScope',
+      'closeDocumentRestoreScope',
+    ]);
+  });
 
   test('lock revokes an in-flight startup source before its result arrives', () async {
     final core = _Core()..pendingOpen = Completer<BigInt>();
