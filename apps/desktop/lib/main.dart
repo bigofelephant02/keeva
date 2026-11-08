@@ -5380,78 +5380,44 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               }
             }
 
-            return EntryTheme(
-              child: KAlertDialog(
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(KRadius.dialog),
-                ),
-                constraints: const BoxConstraints(maxWidth: 420),
-                title: const Text('新建密码库'),
-                titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                buttonPadding: EdgeInsets.zero,
-                actionsOverflowButtonSpacing: 8,
-                actionsAlignment: MainAxisAlignment.end,
-                content: SizedBox(
-                  width: 372,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        VaultCreationFields(
-                          title: title,
-                          password: secret,
-                          confirmation: confirmation,
-                          enabled: !saving && creation == null,
-                          obscurePassword: hidden,
-                          onTogglePassword: () => update(() => hidden = !hidden),
-                        ),
-                        if (dialogError != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              dialogError!,
-                              key: const Key('new-vault-error'),
-                              style: TextStyle(
-                                color: Theme.of(dialog).colorScheme.error,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                actions: [
-                  KButton(
-                    createdNotOpened ? '关闭' : '取消',
-                    onPressed: saving
-                        ? null
-                        : () {
-                            for (final c in controllers) {
-                              c.clear();
-                            }
-                            Navigator.pop(dialog);
-                          },
-                  ),
-                  if (!createdNotOpened) const SizedBox(width: 8),
-                  if (!createdNotOpened)
-                    KButton(
-                      creation?.created == true
-                          ? '打开密码库'
-                          : creation != null
-                          ? '重试'
-                          : selectAnother
-                          ? '选择其他位置'
-                          : '创建',
-                      key: const Key('create-vault'),
-                      kind: KButtonKind.primary,
-                      busy: saving,
-                      onPressed: saving ? null : submit,
-                    ),
-                ],
+            return VaultCreationDialog(
+              fields: VaultCreationFields(
+                title: title,
+                password: secret,
+                confirmation: confirmation,
+                enabled: !saving && creation == null,
+                obscurePassword: hidden,
+                onTogglePassword: () => update(() => hidden = !hidden),
               ),
+              error: dialogError,
+              actions: [
+                KButton(
+                  createdNotOpened ? '关闭' : '取消',
+                  onPressed: saving
+                      ? null
+                      : () {
+                          for (final c in controllers) {
+                            c.clear();
+                          }
+                          Navigator.pop(dialog);
+                        },
+                ),
+                if (!createdNotOpened) const SizedBox(width: 8),
+                if (!createdNotOpened)
+                  KButton(
+                    creation?.created == true
+                        ? '打开密码库'
+                        : creation != null
+                        ? '重试'
+                        : selectAnother
+                        ? '选择其他位置'
+                        : '创建',
+                    key: const Key('create-vault'),
+                    kind: KButtonKind.primary,
+                    busy: saving,
+                    onPressed: saving ? null : submit,
+                  ),
+              ],
             );
           },
         );

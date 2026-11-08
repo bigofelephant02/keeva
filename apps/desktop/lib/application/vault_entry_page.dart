@@ -13,7 +13,9 @@ import '../adaptive_page_surface.dart';
 import '../recent_vault_picker.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
+import 'draft_dialogs.dart';
 import 'vault_access_page.dart';
+import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
 String vaultDisplayName(String value) {
@@ -39,10 +41,10 @@ class VaultEntryPage extends StatefulWidget {
 class _VaultEntryPageState extends State<VaultEntryPage>
     with WidgetsBindingObserver {
   late final VaultEntryUseCase model = widget.createUseCase();
-  final workspaceNavigator = GlobalKey<NavigatorState>();
-  final title = TextEditingController(text: '我的密码库');
+  var workspaceNavigator = GlobalKey<NavigatorState>();
+  VaultWorkspaceAccess? shownWorkspace;
   final password = TextEditingController();
-  final confirmation = TextEditingController();
+  final creationDialogs = DraftDialogs();
   bool creating = false, obscure = true;
   Object? authentication;
   bool restoring = true;
@@ -63,18 +65,25 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   }
 
   void changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final workspace = model.workspace;
+    setState(() {
+      if (!identical(shownWorkspace, workspace)) {
+        shownWorkspace = workspace;
+        workspaceNavigator = GlobalKey<NavigatorState>();
+      }
+    });
   }
 
   void revokeForSystemEvent({bool cancelFileWork = false}) {
     if (!mounted) return;
     final shouldLock = model.unlocked ||
         authentication != null ||
-        (cancelFileWork && (model.busy || restoring));
+        (cancelFileWork && (model.busy || restoring || creating));
     authentication = null;
     if (shouldLock) model.lock();
     password.clear();
-    confirmation.clear();
+    if (shouldLock) creationDialogs.close();
   }
 
   @override
@@ -94,54 +103,107 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     WidgetsBinding.instance.removeObserver(this);
     model.removeListener(changed);
     model.dispose();
-    title.dispose();
     password.dispose();
-    confirmation.dispose();
+    creationDialogs.close(afterFrame: true);
     super.dispose();
   }
 
   Future<void> submit() async {
     setState(() => validation = null);
-    final problem = creating
-        ? validateVaultCreation(title.text, password.text, confirmation.text)
-        : password.text.isEmpty ? '请输入主密码' : null;
-    if (problem != null) {
-      setState(() => validation = problem);
+    if (password.text.isEmpty) {
+      setState(() => validation = '请输入主密码');
       return;
     }
-    if (creating) {
-      final done = await model.create(title.text, password.text);
-      if (!mounted) return;
-      if (done) {
+    final attempt = Object();
+    authentication = attempt;
+    try {
+      await model.unlock(password.text);
+      if (mounted && identical(authentication, attempt) && model.unlocked) {
         password.clear();
-        confirmation.clear();
-        setState(() => creating = false);
       }
-    } else {
-      final attempt = Object();
-      authentication = attempt;
-      try {
-        await model.unlock(password.text);
-        if (mounted && identical(authentication, attempt) && model.unlocked) {
-          password.clear();
-        }
-      } finally {
-        if (identical(authentication, attempt)) authentication = null;
-      }
+    } finally {
+      if (identical(authentication, attempt)) authentication = null;
     }
   }
 
   void back() {
     if (model.busy) return;
     password.clear();
-    confirmation.clear();
     validation = null;
-    if (creating) {
-      setState(() => creating = false);
-    }
   }
 
-  bool get canChangeVault => mounted && !model.busy;
+  bool get canChangeVault => mounted && !model.busy && !creating;
+
+  Future<void> createVault() async {
+    back();
+    setState(() => creating = true);
+    final title = TextEditingController(text: '我的密码库');
+    final secret = TextEditingController();
+    final confirmation = TextEditingController();
+    var saving = false, hidden = true;
+    String? problem;
+    try {
+      await creationDialogs.show<void>(
+        context,
+        (_) => StatefulBuilder(
+          builder: (dialog, update) {
+            Future<void> create() async {
+              final error = validateVaultCreation(title.text, secret.text, confirmation.text);
+              if (error != null) {
+                update(() => problem = error);
+                return;
+              }
+              update(() {
+                saving = true;
+                problem = null;
+              });
+              final created = await model.create(title.text, secret.text);
+              if (!mounted || !dialog.mounted || ModalRoute.of(dialog)?.isActive != true) return;
+              if (created) {
+                creationDialogs.close();
+              } else {
+                update(() {
+                  saving = false;
+                  problem = model.error;
+                });
+              }
+            }
+
+            return PopScope(
+              canPop: !saving,
+              child: VaultCreationDialog(
+                fields: VaultCreationFields(
+                  title: title,
+                  password: secret,
+                  confirmation: confirmation,
+                  enabled: !saving,
+                  obscurePassword: hidden,
+                  onTogglePassword: () => update(() => hidden = !hidden),
+                ),
+                error: problem,
+                actions: [
+                  KButton('取消', onPressed: saving ? null : () => Navigator.pop(dialog)),
+                  KButton(
+                    '创建',
+                    key: const Key('create-vault'),
+                    kind: KButtonKind.primary,
+                    busy: saving,
+                    onPressed: saving ? null : create,
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      for (final controller in [title, secret, confirmation]) {
+        controller.clear();
+        controller.dispose();
+      }
+      if (mounted) setState(() => creating = false);
+    }
+  }
 
   late final commands = ActionRegistry({
     AppCommand.open: CommandBinding(
@@ -164,10 +226,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     ),
     AppCommand.newVault: CommandBinding(
       enabled: () => canChangeVault && widget.canCreate,
-      execute: () {
-        back();
-        setState(() => creating = true);
-      },
+      execute: createVault,
     ),
     AppCommand.lock: CommandBinding(
       enabled: () => mounted && model.unlocked,
@@ -241,11 +300,9 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   @override
   Widget build(BuildContext context) {
     final workspace = model.workspace;
-    final d = entryDesign(context);
-    final welcome = !creating && model.name == null;
-    final theme = model.unlocked
-        ? KeepluneTheme.workspace(context)
-        : d.theme();
+    final theme = workspace == null
+        ? entryDesign(context).theme()
+        : KeepluneTheme.workspace(context);
     return Theme(
       data: theme,
       child: PopScope(
@@ -255,117 +312,26 @@ class _VaultEntryPageState extends State<VaultEntryPage>
         },
         child: AdaptivePageSurface(
           color: theme.colorScheme.surface,
-          child: Column(
-            children: [
-              if (!welcome && creating)
-                Row(
-                  children: [
-                    KIconButton(
-                      tooltip: creating ? '取消' : '切换密码库',
-                      onPressed: model.busy ? null : creating ? back : switchVault,
-                      icon: Icon(creating ? Icons.arrow_back : Icons.folder_open),
-                    ),
-                    const Spacer(),
-                    if (model.unlocked)
-                      KIconButton(
-                        tooltip: '锁定',
-                        onPressed: model.lock,
-                        icon: const Icon(Icons.lock_outline),
-                      ),
-                  ],
-                ),
-              Expanded(
-                child: !creating && !model.unlocked
-                    ? accessPage()
-                    : !creating && model.unlocked
-                    ? NavigatorPopHandler(
-                        onPopWithResult: (_) => workspaceNavigator.currentState?.maybePop(),
-                        child: Navigator(key: workspaceNavigator, onGenerateRoute: (_) => MaterialPageRoute<void>(
-                          builder: (_) => ProviderScope(
-                            overrides: [
-                              windowNavigationProvider.overrideWith(
-                                WindowNavigationController.new,
-                              ),
-                            ],
-                            child: VaultWorkspacePage(
-                              access: workspace!,
-                              name: vaultDisplayName(model.name ?? '密码库'),
-                              windowCommands: commands,
-                            ),
-                          ),
-                        )),
-                      )
-                    : LayoutBuilder(
-                        builder: (context, bounds) => SingleChildScrollView(
-                          padding: const EdgeInsets.all(24),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: (bounds.maxHeight - 48).clamp(
-                                0,
-                                double.infinity,
-                              ),
-                            ),
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 360,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Center(
-                                      child: Image.asset(
-                                        'branding/keeplune-mark.png',
-                                        width: 64,
-                                        height: 64,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 24),
-                                    Text(
-                                      '新建密码库',
-                                      textAlign: TextAlign.center,
-                                      style: d.typography.pageTitle,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    const SizedBox(height: 24),
-                                    VaultCreationFields(
-                                      title: title,
-                                      password: password,
-                                      confirmation: confirmation,
-                                      enabled: !model.busy,
-                                      obscurePassword: obscure,
-                                      onTogglePassword: () => setState(() => obscure = !obscure),
-                                    ),
-                                    if (validation ?? model.error
-                                        case final String error)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 12),
-                                        child: Text(
-                                          error,
-                                          style: d.typography.body.copyWith(
-                                            color: d.theme().colorScheme.error,
-                                          ),
-                                        ),
-                                      ),
-                                    const SizedBox(height: 24),
-                                    KButton(
-                                      '创建',
-                                      busy: model.busy,
-                                      kind: KButtonKind.primary,
-                                      onPressed: model.busy ? null : submit,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+          child: workspace == null
+              ? accessPage()
+              : NavigatorPopHandler(
+                  onPopWithResult: (_) => workspaceNavigator.currentState?.maybePop(),
+                  child: Navigator(
+                    key: workspaceNavigator,
+                    onGenerateRoute: (_) => MaterialPageRoute<void>(
+                      builder: (_) => ProviderScope(
+                        overrides: [
+                          windowNavigationProvider.overrideWith(WindowNavigationController.new),
+                        ],
+                        child: VaultWorkspacePage(
+                          access: workspace,
+                          name: vaultDisplayName(model.name ?? '密码库'),
+                          windowCommands: commands,
                         ),
                       ),
-              ),
-            ],
-          ),
+                    ),
+                  ),
+                ),
         ),
       ),
     );

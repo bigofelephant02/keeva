@@ -101,3 +101,57 @@ class VaultCreationFields extends StatelessWidget {
     );
   }
 }
+
+class VaultCreationDialog extends StatelessWidget {
+  const VaultCreationDialog({
+    super.key,
+    required this.fields,
+    required this.actions,
+    this.error,
+  });
+
+  final VaultCreationFields fields;
+  final List<Widget> actions;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) => EntryTheme(
+    child: Builder(
+      builder: (context) => KAlertDialog(
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(KRadius.dialog),
+        ),
+        constraints: const BoxConstraints(maxWidth: 420),
+        title: const Text('新建密码库'),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        buttonPadding: EdgeInsets.zero,
+        actionsOverflowButtonSpacing: 8,
+        actionsAlignment: MainAxisAlignment.end,
+        content: SizedBox(
+          width: 372,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                fields,
+                if (error case final message?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      message,
+                      key: const Key('new-vault-error'),
+                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: actions,
+      ),
+    ),
+  );
+}

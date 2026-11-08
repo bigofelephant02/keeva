@@ -95,6 +95,27 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
+  testWidgets('system lock closes an unfinished creation dialog', (tester) async {
+    final locks = StreamController<Object?>();
+    addTearDown(locks.close);
+    final entry = Entry();
+    await tester.pumpWidget(MaterialApp(
+      home: VaultEntryPage(
+        createUseCase: () => entry,
+        systemLockEvents: locks.stream,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建密码库'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('vault-password')), 'synthetic-only');
+    locks.add(null);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('vault-password')), findsNothing);
+    expect(entry.creates, 0);
+    expect(entry.locks, 1);
+  });
+
   testWidgets('compact creation validates confirmation and returns to unlock', (
     tester,
   ) async {
