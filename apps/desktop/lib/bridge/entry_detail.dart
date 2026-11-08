@@ -5,6 +5,20 @@ import 'package:flutter/services.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 
+/// Decode only the bounded custom image returned by the detail projection.
+Uint8List? decodeEntryIcon(frb.BridgeEntryIcon? icon) {
+  final encoded = icon?.base64;
+  if (icon?.kind != frb.BridgeEntryIconKind.customPng ||
+      encoded == null || encoded.isEmpty || encoded.length > 176 * 1024) {
+    return null;
+  }
+  try {
+    return base64Decode(encoded);
+  } on FormatException {
+    return null;
+  }
+}
+
 /// Selected metadata from the requesting Rust session, never field values.
 /// The caller must also check its window operation/selection request before use.
 Future<frb.BridgeEntryDetail> readEntryDetail(

@@ -7,6 +7,7 @@ import '../preferences_dialog.dart';
 import 'app_preferences.dart';
 import '../password_generator.dart';
 import '../bridge/totp.dart';
+import '../bridge/entry_detail.dart' show decodeEntryIcon;
 import '../entry_list_row.dart';
 import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
@@ -81,6 +82,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
   String? error, selected, group, groupName, tagFilter;
+  ({String id, Uint8List bytes})? selectedIcon;
+
+  void updateSelectedIcon(String id, Uint8List? bytes) {
+    if (!mounted || selected != id || !widget.access.active) return;
+    final previous = selectedIcon;
+    if (previous != null) unawaited(MemoryImage(previous.bytes).evict());
+    setState(() => selectedIcon = bytes == null ? null : (id: id, bytes: bytes));
+  }
   EntryOrder order = EntryOrder.title;
   bool descending = false;
   String listDensity = 'standard';
@@ -145,6 +154,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     idle?.cancel();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(activityPointer);
     HardwareKeyboard.instance.removeHandler(activityKey);
+    if (selectedIcon case final icon?) {
+      unawaited(MemoryImage(icon.bytes).evict());
+    }
     search.dispose();
     super.dispose();
   }
@@ -541,6 +553,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                             title: title,
                             username: username,
                             entryType: entry['entryType'] as String?,
+                            bytes: selected == entry['id'] &&
+                                    selectedIcon?.id == selected
+                                ? selectedIcon?.bytes
+                                : null,
                             size: d.metrics.workspaceRowIcon,
                           ),
                           compact: listDensity == 'compact',
@@ -584,6 +600,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       key: ValueKey(id),
       access: widget.access,
       id: id,
+      onIconLoaded: (bytes) => updateSelectedIcon(id, bytes),
       title: summary?['title'] as String? ?? '条目',
       locationSegments: entryLocationSegments,
       favorite: favorites.contains(id),
@@ -683,6 +700,7 @@ class VaultEntryDetailPane extends StatefulWidget {
     required this.id,
     required this.title,
     this.entryType,
+    this.onIconLoaded,
     this.username,
     this.locationSegments,
     this.favorite = false,
@@ -692,6 +710,7 @@ class VaultEntryDetailPane extends StatefulWidget {
   final VaultWorkspaceAccess access;
   final String id, title;
   final String? entryType, username;
+  final ValueChanged<Uint8List?>? onIconLoaded;
   final List<String> Function(String)? locationSegments;
   final bool favorite;
   final VoidCallback? onToggleFavorite;
@@ -702,6 +721,7 @@ class VaultEntryDetailPane extends StatefulWidget {
 
 class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   core.BridgeEntryDetail? detail;
+  Uint8List? iconBytes;
   String? error;
   final Map<String, String> values = {};
   final Set<String> reading = {};
@@ -727,11 +747,14 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     try {
       final result = await widget.access.detail(widget.id);
       if (!mounted || !widget.access.active) return;
+      final bytes = decodeEntryIcon(result.icon);
       setState(() {
         detail = result;
+        iconBytes = bytes;
         busy = false;
         error = null;
       });
+      widget.onIconLoaded?.call(bytes);
       for (final field in result.fields.where(
         (f) =>
             !f.empty &&
@@ -938,6 +961,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
             title: widget.title,
             username: widget.username,
             entryType: widget.entryType,
+            bytes: iconBytes,
             size: 40,
           ),
           favorite: widget.favorite,

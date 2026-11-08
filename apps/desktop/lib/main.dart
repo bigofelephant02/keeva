@@ -315,7 +315,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       selectedTitle,
       selectedUsername,
       selectedURL;
-  Map<String, dynamic>? selectedIcon;
   Uint8List? selectedIconBytes;
 
   String? get selectedEntryGroupLabel {
@@ -1765,7 +1764,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     selectedTitle = null;
     selectedUsername = null;
     selectedURL = null;
-    selectedIcon = null;
     if (selectedIconBytes case final bytes?) {
       unawaited(MemoryImage(bytes).evict());
     }
@@ -4131,31 +4129,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             !identical(current, token))
           return;
       }
-      final typedIcon = detail.icon;
-      final Map<String, dynamic>? icon = typedIcon == null
-          ? null
-          : switch (typedIcon.kind) {
-              BridgeEntryIconKind.builtIn => {
-                'kind': 'built_in',
-                'index': typedIcon.index,
-              },
-              BridgeEntryIconKind.customPng => {
-                'kind': 'custom_png',
-                'base64': typedIcon.base64,
-              },
-            };
-      Uint8List? iconBytes;
-      final source = icon?['base64'];
-      if (icon?['kind'] == 'custom_png' &&
-          source is String &&
-          source.isNotEmpty &&
-          source.length <= 176 * 1024) {
-        try {
-          iconBytes = base64Decode(source);
-        } on FormatException {
-          // A damaged icon must not hide the rest of the selected entry.
-        }
-      }
+      final iconBytes = decodeEntryIcon(detail.icon);
       setState(() {
         fields = loaded;
         selectedURL = publicURL;
@@ -4164,7 +4138,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         selectedRecycled = location?.recycled == true;
         selectedEntryGroup = location?.group;
         selectedEntryGroupName = location?.name;
-        selectedIcon = icon;
         selectedIconBytes = iconBytes;
         selectedTags = detail.tags;
         selectedInheritedTags = detail.inheritedTags;
