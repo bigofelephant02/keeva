@@ -1,3 +1,4 @@
+import 'package:keeplune/save_conflict_dialog.dart';
 import 'package:keeplune_ui/keeplune_ui.dart' show KButton;
 import 'package:keeplune/recent_vault_picker.dart';
 import 'dart:async';
@@ -2660,7 +2661,13 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('unlock')));
     if (settle) {
-      await tester.pumpAndSettle();
+      if (core.recoveryDisposition == 3 ||
+          (core.conflictOnRestore && core.restoreConflictDisposition == 3)) {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      } else {
+        await tester.pumpAndSettle();
+      }
     } else {
       await tester.pump();
     }
@@ -2927,7 +2934,7 @@ void main() {
       expect(core.saves, 1);
       expect(core.savedPublications, 0);
       expect(core.abandonedUnlocks + core.revokedUnlocks, 0);
-      expect(find.text('密码库文件已改变'), findsOneWidget);
+      expect(find.byType(SaveConflictDialog), findsOneWidget);
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(core.dirty, true);
@@ -3611,7 +3618,7 @@ void main() {
     core.conflictSave = true;
     await tester.tap(find.byKey(const Key('save')));
     await tester.pumpAndSettle();
-    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(find.byType(SaveConflictDialog), findsOneWidget);
   }
 
   testWidgets(
@@ -3632,7 +3639,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await conflict(tester, core);
-      await tester.tap(find.text('保留修改另存'));
+      await tester.tap(find.text('另存为新文件…'));
       await tester.pumpAndSettle();
       expect(core.saveAsCalls, 1);
       expect(core.discards + core.reloads, 0);
@@ -3651,7 +3658,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..notifyRevocation = true;
       await conflict(tester, core);
-      await tester.tap(find.text('重新载入'));
+      await tester.tap(find.text('放弃修改并重新打开'));
       await tester.pumpAndSettle();
       expect(core.discards, 1);
       expect(core.reloads, 1);
@@ -3665,13 +3672,8 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..denyDiscardInspection = true;
       await conflict(tester, core);
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '重新载入'))
-            .onPressed,
-        isNull,
-      );
-      await tester.tap(find.text('保留修改另存'));
+      expect(find.text('放弃修改并重新打开'), findsNothing);
+      await tester.tap(find.text('另存为新文件…'));
       await tester.pumpAndSettle();
       expect(core.saveAsCalls, 1);
       expect(core.discards + core.reloads, 0);
@@ -3682,7 +3684,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..failDiscard = true;
     await conflict(tester, core);
-    await tester.tap(find.text('重新载入'));
+    await tester.tap(find.text('放弃修改并重新打开'));
     await tester.pumpAndSettle();
     expect(core.reloads, 0);
     expect(core.dirty, isTrue);
@@ -3716,7 +3718,7 @@ void main() {
       await tester.tap(find.byKey(const Key('open')));
       await tester.pumpAndSettle();
       expect(find.text('保存对密码库的修改？'), findsNothing);
-      await tester.tap(find.text('保留修改另存'));
+      await tester.tap(find.text('另存为新文件…'));
       await tester.pumpAndSettle();
       expect(core.saveAsCalls, 1);
       expect(core.opens, 1);
@@ -5571,7 +5573,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
-    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(find.byType(SaveConflictDialog), findsOneWidget);
     expect(core.dirty, isTrue);
     expect(core.fieldEdits, 1);
     expect(core.editedGroup, 'work');
@@ -6127,7 +6129,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
-    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(find.byType(SaveConflictDialog), findsOneWidget);
     expect(core.dirty, isTrue);
     expect(core.fieldEdits, 1);
     await tester.tap(find.text('取消'));
@@ -6198,7 +6200,7 @@ void main() {
     await prepare(tester, core);
     await startEdit(tester);
     await apply(tester);
-    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(find.byType(SaveConflictDialog), findsOneWidget);
     expect(core.dirty, isTrue);
     expect(core.saves, 1);
     await tester.tap(find.text('取消'));
@@ -6805,7 +6807,7 @@ void main() {
     expect(core.mutations, 1);
     expect(core.saves, 1);
     expect(core.dirty, isTrue);
-    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(find.byType(SaveConflictDialog), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(find.textContaining('· 未保存'), findsOneWidget);
@@ -7022,7 +7024,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
-    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(find.byType(SaveConflictDialog), findsOneWidget);
     expect(core.mutations, 1);
     expect(core.saves, 1);
     expect(core.dirty, isTrue);
