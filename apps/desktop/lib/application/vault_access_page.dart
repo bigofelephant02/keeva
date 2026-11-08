@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_theme.dart';
+import '../platform/contracts.dart' show RecentLocation;
+import '../vault_switch_menu.dart';
+import 'action_registry.dart';
 
 /// Presentation projection of the host's entry state.
 enum VaultAccessPhase { loading, unavailable, welcome, unlock }
@@ -46,6 +51,61 @@ class VaultAccessPage extends StatelessWidget {
     this.focusKey,
   });
 
+  factory VaultAccessPage.forSession({
+    required VaultAccessState state,
+    required ActionRegistry commands,
+    required List<RecentLocation> recent,
+    required Widget passwordField,
+    required VoidCallback? onUnlock,
+    String? name,
+    bool showCreate = true,
+    bool busy = false,
+    bool canSwitchSelection = true,
+    VoidCallback? onRetry,
+    Widget? feedback,
+    String? passwordFeedback,
+    Widget? alternative,
+    String title = '解锁密码库',
+    String submitLabel = '解锁',
+    Key? focusKey,
+  }) => VaultAccessPage(
+    state: state,
+    busy: busy,
+    showCreate: showCreate,
+    onOpen: commands.callback(AppCommand.open),
+    onCreate: commands.callback(AppCommand.newVault),
+    onRetry: onRetry,
+    onUnlock: onUnlock,
+    feedback: feedback,
+    passwordFeedback: passwordFeedback,
+    passwordField: passwordField,
+    alternative: alternative,
+    title: title,
+    submitLabel: submitLabel,
+    focusKey: focusKey,
+    selector: VaultSwitchMenu(
+      key: const Key('locked-vault-menu'),
+      name: name ?? recent.firstOrNull?.name ?? '密码库',
+      enabled: canSwitchSelection,
+      recent: recent,
+      canSwitch: commands.isEnabled(AppCommand.open),
+      canClose: commands.isEnabled(AppCommand.closeVault),
+      canCreate: commands.isEnabled(AppCommand.newVault),
+      showCreate: showCreate,
+      onOpenRecent: (id) =>
+          unawaited(commands.invokeArgument(selectRecentVaultCommand, id)),
+      onForgetRecent: (id) =>
+          unawaited(commands.invokeArgument(forgetRecentVaultCommand, id)),
+      onSelected: (action) => unawaited(
+        commands.invoke(switch (action) {
+          VaultMenuAction.switchVault => AppCommand.open,
+          VaultMenuAction.createVault => AppCommand.newVault,
+          VaultMenuAction.closeVault => AppCommand.closeVault,
+        }),
+      ),
+    ),
+  );
+
   final VaultAccessState state;
   final Widget selector, passwordField;
   final Widget? feedback, alternative;
@@ -69,7 +129,10 @@ class VaultAccessPage extends StatelessWidget {
           padding: EdgeInsets.all(inset),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: (bounds.maxHeight - 2 * inset).clamp(0.0, double.infinity),
+              minHeight: (bounds.maxHeight - 2 * inset).clamp(
+                0.0,
+                double.infinity,
+              ),
             ),
             child: Center(
               child: ConstrainedBox(

@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../adaptive_page_surface.dart';
-import '../vault_switch_menu.dart';
 import '../recent_vault_picker.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
@@ -228,7 +227,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     }
   }
 
-  Widget accessPage() => VaultAccessPage(
+  Widget accessPage() => VaultAccessPage.forSession(
     state: VaultAccessState(
       hasRecords: model.recent.isNotEmpty,
       hasSelection: model.name != null,
@@ -236,35 +235,17 @@ class _VaultEntryPageState extends State<VaultEntryPage>
       recordsUnavailable: model.recentError != null,
     ),
     busy: model.busy,
-    onOpen: commands.callback(AppCommand.open),
     showCreate: widget.canCreate,
-    onCreate: commands.callback(AppCommand.newVault),
     onRetry: model.busy ? null : model.loadRecent,
     onUnlock: model.busy || model.name == null ? null : submit,
     passwordFeedback: validation,
     feedback: validation == null && model.error != null
         ? KNotice(model.error!, kind: KNoticeKind.error)
         : null,
-    selector: VaultSwitchMenu(
-      name: model.name ?? model.recent.firstOrNull?.name ?? '密码库',
-      enabled: !model.busy,
-      canSwitch: true,
-      canClose: false,
-      canCreate: widget.canCreate,
-      showCreate: widget.canCreate,
-      recent: model.recent,
-      onOpenRecent: (id) => unawaited(
-        commands.invokeArgument(selectRecentVaultCommand, id),
-      ),
-      onForgetRecent: (id) => unawaited(
-        commands.invokeArgument(forgetRecentVaultCommand, id),
-      ),
-      onSelected: (action) => unawaited(commands.invoke(switch (action) {
-        VaultMenuAction.switchVault => AppCommand.open,
-        VaultMenuAction.createVault => AppCommand.newVault,
-        VaultMenuAction.closeVault => AppCommand.closeVault,
-      })),
-    ),
+    commands: commands,
+    recent: model.recent,
+    name: model.name,
+    canSwitchSelection: !model.busy,
     passwordField: Semantics(
       label: '主密码',
       child: KTextInput(

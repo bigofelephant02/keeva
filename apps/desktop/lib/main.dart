@@ -28,7 +28,6 @@ import 'platform/safe_write_access.dart';
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-import 'vault_switch_menu.dart';
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, listEquals, kDebugMode;
@@ -8759,7 +8758,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                       ),
                                     ),
                         )
-                      : VaultAccessPage(
+                      : VaultAccessPage.forSession(
                           state: VaultAccessState(
                             loading: entryRestoring,
                             hasRecords: recentVaults.isNotEmpty,
@@ -8772,58 +8771,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           feedback: showPasswordError ? null : entryFeedback(),
                           busy: busy,
                           onRetry: loadRecentVaults,
-                          onCreate: commandHandler(AppCommand.newVault),
-                          onOpen: commandHandler(AppCommand.open),
+                          commands: commands,
+                          name: lockedVaultName ?? name,
+                          canSwitchSelection: !busy && !leaving,
+                          recent: [
+                            for (final item in recentVaults)
+                              RecentLocation(
+                                id: item['id'] as String,
+                                name: item['name'] as String,
+                              ),
+                          ],
                           onUnlock: busy || name == null ? null : unlock,
-                          selector: VaultSwitchMenu(
-                                          key: const Key('locked-vault-menu'),
-                                          name:
-                                              lockedVaultName ??
-                                              (name ?? (recentVaults.isNotEmpty ? recentVaults.first['name'] as String : '密码库')).replaceFirst(
-                                                RegExp(
-                                                  r'\.kdbx$',
-                                                  caseSensitive: false,
-                                                ),
-                                                '',
-                                              ),
-                                          enabled: !busy && !leaving,
-                                          recent: [
-                                            for (final item in recentVaults)
-                                              RecentLocation(
-                                                id: item['id'] as String,
-                                                name: item['name'] as String,
-                                              ),
-                                          ],
-                                          onOpenRecent: (id) => unawaited(
-                                            commands.invokeArgument(selectRecentVaultCommand, id),
-                                          ),
-                                          onForgetRecent: (id) => unawaited(
-                                            commands.invokeArgument(forgetRecentVaultCommand, id),
-                                          ),
-                                          canCreate: commands.isEnabled(
-                                            AppCommand.newVault,
-                                          ),
-
-                                          canSwitch: commands.isEnabled(
-                                            AppCommand.open,
-                                          ),
-                                          canClose: commands.isEnabled(
-                                            AppCommand.closeVault,
-                                          ),
-                                          onSelected: (action) => unawaited(
-                                            commands.invoke(
-                                              action ==
-                                                      VaultMenuAction
-                                                          .switchVault
-                                                  ? AppCommand.open
-                                                  : action ==
-                                                        VaultMenuAction
-                                                            .createVault
-                                                  ? AppCommand.newVault
-                                                  : AppCommand.closeVault,
-                                            ),
-                                          ),
-                                        ),
                           passwordField: Semantics(
                                           label: '主密码',
                                           child: protectedTextField(
