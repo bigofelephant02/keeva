@@ -1,3 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+import '../bridge/editing_state.dart';
+import '../platform/attachment_staging_access.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'draft_lifecycle.dart';
@@ -30,6 +36,29 @@ class DraftAttachment {
     'bytes': bytes,
     if (token != null) 'token': token,
   });
+}
+
+/// Retire a picker result that never became part of the current draft.
+Future<DraftAttachment?> stageDraftAttachment({
+  required AttachmentStagingAccess access,
+  required BridgeUnlockState session,
+  required bool Function() isCurrent,
+  bool Function(String token)? alreadyOwned,
+}) async {
+  if (!isCurrent()) return null;
+  final raw = await access.select(session);
+  if (raw == null) return null;
+  final attachment = DraftAttachment.parse(raw, staged: true);
+  if (isCurrent() && attachment != null) return attachment;
+  final token = raw['token'];
+  if (token is String && token.isNotEmpty && !(alreadyOwned?.call(token) ?? false)) {
+    unawaited(access.discard(token).catchError((Object _) {}));
+  }
+  if (!isCurrent()) return null;
+  throw PlatformException(
+    code: 'attachment_unavailable',
+    message: '无法读取附件信息，请重新选择文件',
+  );
 }
 
 /// Metadata and opaque native tokens only; attachment bytes stay outside Dart.

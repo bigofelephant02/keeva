@@ -1,3 +1,4 @@
+import 'platform/attachment_staging_access.dart';
 import 'workspace_group_picker.dart';
 import 'entry_list_header.dart';
 import 'vault_sidebar.dart';
@@ -114,13 +115,11 @@ import 'keelune_theme.dart';
 typedef GroupDragData = ({String id, int operation, Object? session});
 
 const coreChannel = MethodChannel('dev.keeplune/core');
+const attachmentStaging = ChannelAttachmentStagingAccess(coreChannel);
+
 void discardNativeAttachmentTokens(Iterable<String> tokens) {
   for (final token in tokens) {
-    unawaited(
-      coreChannel
-          .invokeMethod<void>('discardStagedAttachment', {'token': token})
-          .catchError((Object _) {}),
-    );
+    unawaited(attachmentStaging.discard(token).catchError((Object _) {}));
   }
 }
 
@@ -3516,39 +3515,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         workspaceStaged) {
       return;
     }
+    final session = BridgeUnlockState.parse(current);
+    if (session == null) return;
+    bool currentDraft() =>
+        mounted &&
+        started == operation &&
+        instance == workspaceInstance &&
+        workspaceOpen &&
+        selected == id &&
+        identical(token, current);
+    bool ownsToken(String token) => mounted &&
+        draftAttachments.added.any((item) => item.token == token);
     try {
-      final value = await coreChannel.invokeMapMethod<String, dynamic>(
-        'stageAttachment',
-        {'handle': current['handle'], 'epoch': current['epoch']},
+      final attachment = await stageDraftAttachment(
+        access: attachmentStaging,
+        session: session,
+        isCurrent: currentDraft,
+        alreadyOwned: ownsToken,
       );
-      if (value == null) return;
-      if (!mounted ||
-          started != operation ||
-          instance != workspaceInstance ||
-          !workspaceOpen ||
-          selected != id ||
-          token != current) {
-        unawaited(
-          coreChannel
-              .invokeMethod<void>('discardStagedAttachment', {
-                'token': value['token'],
-              })
-              .catchError((Object _) {}),
-        );
-        return;
-      }
-      final attachment = DraftAttachment.parse(value, staged: true);
-      if (attachment == null ||
-          !draftAttachmentsController.add(instance, attachment)) {
-        final rejectedToken = value['token'];
-        if (rejectedToken is String &&
-            !draftAttachments.added.any(
-              (item) => item.token == rejectedToken,
-            )) {
-          discardNativeAttachmentTokens([rejectedToken]);
-        }
-        if (attachment == null)
-          throw PlatformException(code: 'invalid', message: '无法读取附件信息，请重新选择文件');
+      if (attachment == null) return;
+      if (!currentDraft() || !draftAttachmentsController.add(instance, attachment)) {
+        final token = attachment.token!;
+        if (!ownsToken(token)) discardNativeAttachmentTokens([token]);
       }
     } on PlatformException catch (e) {
       if (mounted &&
@@ -7399,11 +7387,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         throw PlatformException(code: 'dirty', message: '密码库状态已改变，请刷新附件列表后重试');
       if (state.revision != BigInt.from(revision))
         throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');
-      Map<String, dynamic>? raw;
+      final DraftAttachment? attachment;
       try {
-        raw = await coreChannel.invokeMapMethod<String, dynamic>(
-          'stageAttachment',
-          {'handle': session.handle, 'epoch': session.epoch},
+        attachment = await stageDraftAttachment(
+          access: attachmentStaging,
+          session: session,
+          isCurrent: isCurrent,
+        );
+      } on PlatformException catch (error) {
+        if (error.code == 'attachment_unavailable') rethrow;
+        throw PlatformException(
+          code: 'attachment_unavailable',
+          message: '无法读取所选附件，请重新选择文件后重试',
         );
       } catch (_) {
         throw PlatformException(
@@ -7411,13 +7406,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           message: '无法读取所选附件，请重新选择文件后重试',
         );
       }
-      if (raw == null) return null;
-      final attachment = DraftAttachment.parse(raw, staged: true);
-      if (attachment == null)
-        throw PlatformException(
-          code: 'attachment_unavailable',
-          message: '无法读取附件信息，请重新选择文件',
-        );
+      if (attachment == null) return null;
       ownedToken = attachment.token;
       if (!isCurrent()) return null;
       while (isCurrent()) {

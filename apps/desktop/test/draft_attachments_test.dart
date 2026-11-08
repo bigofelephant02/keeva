@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:keeplune/bridge/editing_state.dart';
+import 'package:keeplune/platform/attachment_staging_access.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/draft_attachments.dart';
@@ -9,7 +14,40 @@ const item = DraftAttachment(
   token: 'synthetic-token',
 );
 
+class _Picker implements AttachmentStagingAccess {
+  final result = Completer<Map<String, dynamic>?>();
+  final discarded = <String>[];
+
+  @override
+  Future<Map<String, dynamic>?> select(BridgeUnlockState session) => result.future;
+
+  @override
+  Future<void> discard(String token) async => discarded.add(token);
+}
+
 void main() {
+  for (final revoked in [false, true]) {
+    test('unusable picker result releases its exact token: revoked=$revoked', () async {
+      final picker = _Picker();
+      var current = true;
+      final selection = stageDraftAttachment(
+        access: picker,
+        session: const BridgeUnlockState(
+          host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
+        ),
+        isCurrent: () => current,
+      );
+      current = !revoked;
+      picker.result.complete({'name': 'fixture', 'bytes': revoked ? 0 : -1, 'token': 'opaque'});
+      if (revoked) {
+        expect(await selection, isNull);
+      } else {
+        await expectLater(selection, throwsA(isA<PlatformException>()));
+      }
+      expect(picker.discarded, ['opaque']);
+    });
+  }
+
   test('metadata projection is immutable and drops content bytes', () {
     final parsed = DraftAttachment.parse({
       'name': 'empty.bin',
