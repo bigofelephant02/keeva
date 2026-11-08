@@ -405,6 +405,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                           username: username,
                           leading: EntryAvatar(
                             title: title,
+                            username: username,
                             entryType: entry['entryType'] as String?,
                             size: d.metrics.workspaceRowIcon,
                           ),
@@ -436,6 +437,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       access: widget.access,
       id: id,
       title: summary?['title'] as String? ?? '条目',
+      username: summary?['username'] as String?,
       entryType: summary?['entryType'] as String?,
       modifiedAt: summary?['modifiedAt'] as int?,
     );
@@ -546,11 +548,12 @@ class VaultEntryDetailPane extends StatefulWidget {
     required this.id,
     required this.title,
     this.entryType,
+    this.username,
     this.modifiedAt,
   });
   final VaultWorkspaceAccess access;
   final String id, title;
-  final String? entryType;
+  final String? entryType, username;
   final int? modifiedAt;
   @override
   State<VaultEntryDetailPane> createState() => _VaultEntryDetailPaneState();
@@ -774,6 +777,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           selectableTitle: false,
           leading: EntryAvatar(
             title: widget.title,
+            username: widget.username,
             entryType: widget.entryType,
             size: 48,
           ),

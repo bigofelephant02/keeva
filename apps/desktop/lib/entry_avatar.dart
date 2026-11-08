@@ -10,16 +10,19 @@ class EntryAvatar extends StatelessWidget {
     this.bytes,
     this.size = 36,
     this.entryType,
+    this.username,
   });
   final String title;
   final Uint8List? bytes;
   final double size;
-  final String? entryType;
+  final String? entryType, username;
 
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    if (entryType == 'login' && (bytes == null || bytes!.isEmpty)) {
+    final login = entryType == 'login' ||
+        (entryType == null && (username?.trim().isNotEmpty ?? false));
+    if (login && (bytes == null || bytes!.isEmpty)) {
       return KCategoryIcon(
         icon: Icons.key_rounded,
         colors: KCategoryIcon.colorsForSeed(design, 0xff1369ff),

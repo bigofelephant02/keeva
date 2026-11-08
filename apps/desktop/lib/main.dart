@@ -8552,6 +8552,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     bytes: selectedIconBytes,
     size: size,
     entryType: selectedEntrySummary?['entryType'] as String?,
+    username: selectedEntrySummary?['username'] as String?,
   );
 
   Widget contextPane(Widget child) => ExcludeFocus(
@@ -10377,6 +10378,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                   : EntryAvatar(
                                                                       title: entry['title'] as String? ?? '',
                                                                       entryType: entry['entryType'] as String?,
+                                                                      username: entry['username'] as String?,
                                                                       bytes: selected == entry['id'] ? selectedIconBytes : null,
                                                                       size: design.metrics.workspaceRowIcon,
                                                                     ),

@@ -30,6 +30,7 @@ class EntryListRow extends StatelessWidget {
         leading ??
         EntryAvatar(
           title: title,
+          username: username,
           size: KDesign.of(context).metrics.workspaceRowIcon,
         ),
     onTap: onTap,
