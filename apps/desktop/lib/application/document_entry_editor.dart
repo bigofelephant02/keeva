@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../bridge/totp.dart';
@@ -15,7 +16,7 @@ import 'draft_submission.dart';
 import 'vault_workspace_access.dart';
 
 /// Binds the shared editor to the confirmed writer of a document session.
-class DocumentEntryEditor extends StatefulWidget {
+class DocumentEntryEditor extends ConsumerStatefulWidget {
   const DocumentEntryEditor({
     super.key,
     required this.access,
@@ -30,11 +31,13 @@ class DocumentEntryEditor extends StatefulWidget {
   final ValueChanged<bool> onClose;
 
   @override
-  State<DocumentEntryEditor> createState() => _DocumentEntryEditorState();
+  ConsumerState<DocumentEntryEditor> createState() =>
+      _DocumentEntryEditorState();
 }
 
-class _DocumentEntryEditorState extends State<DocumentEntryEditor> {
-  final fields = <EntryDraftField>[];
+class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
+  List<EntryDraftField> fields = [];
+  DraftHistoryController get history => ref.read(draftHistoryProvider.notifier);
   final receipt = AcceptedMutationSaveCoordinator();
   final removed = <String>{};
   List<Map<String, dynamic>> attachments = [];
@@ -83,6 +86,7 @@ class _DocumentEntryEditorState extends State<DocumentEntryEditor> {
         attachmentTotal = draft.attachments.total.toInt();
         loaded = true;
       });
+      history.reset(snapshot());
     } on PlatformException catch (failure) {
       if (current) setState(() => error = failure.message ?? '无法读取条目，请重试。');
     } finally {
@@ -90,19 +94,44 @@ class _DocumentEntryEditorState extends State<DocumentEntryEditor> {
     }
   }
 
+  WorkspaceDraft snapshot() => WorkspaceDraft(
+    fields: [for (final field in fields) field.snapshot()],
+    group: widget.detail.location?.group,
+    template: EntryTemplate.login,
+    tags: tags,
+  );
+
+  void record({bool immediate = false}) {
+    if (current && !saving && !staged && !blocked) {
+      history.record(snapshot(), immediate: immediate);
+    }
+  }
+
+  void restore(WorkspaceDraft? draft) {
+    if (draft == null) return;
+    final retired = fields;
+    setState(() {
+      fields = [
+        for (final field in draft.fields) EntryDraftField.fromSnapshot(field),
+      ];
+      tags = List.of(draft.tags);
+      error = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final field in retired) {
+        field.dispose();
+      }
+    });
+  }
+
   DraftSubmission submission() {
-    final group = widget.detail.location?.group;
+    final draft = snapshot();
     return DraftSubmission(
-      draft: WorkspaceDraft(
-        fields: [for (final field in fields) field.snapshot()],
-        group: group,
-        template: EntryTemplate.login,
-        tags: tags,
-      ),
+      draft: draft,
       creating: false,
       id: widget.detail.id,
       revision: revision,
-      initialGroup: group,
+      initialGroup: draft.group,
       initialTags: widget.detail.tags,
       rootGroup: null,
       attachmentTokens: const [],
@@ -205,6 +234,7 @@ class _DocumentEntryEditorState extends State<DocumentEntryEditor> {
         ),
       );
     }
+    final historyState = ref.watch(draftHistoryProvider);
     return EntryWorkspace(
       fields: fields,
       creating: false,
@@ -214,35 +244,41 @@ class _DocumentEntryEditorState extends State<DocumentEntryEditor> {
       error: error,
       onSave: save,
       onCancel: staged || blocked ? null : cancel,
-      onAddField: (name, protected) => setState(() {
-        fields.add(EntryDraftField(name, protected, '', isNew: true));
-      }),
+      onAddField: (name, protected) {
+        setState(
+          () => fields.add(EntryDraftField(name, protected, '', isNew: true)),
+        );
+        record(immediate: true);
+      },
       template: EntryTemplate.login,
       onTemplateSelected: (_) async {},
       generatePassword: (options) => widget.access.generate(revision, options),
       groupName: widget.detail.location?.name ?? '密码库',
       onChooseGroup: null,
-      canUndo: false,
-      canRedo: false,
-      onUndo: () {},
-      onRedo: () {},
-      onDraftChanged: () {},
-      onAddTotp: () => setState(() {
-        final existing = fields
-            .where((field) => field.name == 'otp')
-            .firstOrNull;
-        if (existing == null) {
-          fields.add(EntryDraftField('otp', true, '', isNew: true));
-        } else {
-          existing.removed = false;
-        }
-      }),
-      onMoveField: (index, delta) => setState(() {
+      canUndo: historyState.canUndo,
+      canRedo: historyState.canRedo,
+      onUndo: () => restore(history.undo(snapshot())),
+      onRedo: () => restore(history.redo()),
+      onDraftChanged: record,
+      onAddTotp: () {
+        setState(() {
+          final existing = fields
+              .where((field) => field.name == 'otp')
+              .firstOrNull;
+          if (existing == null) {
+            fields.add(EntryDraftField('otp', true, '', isNew: true));
+          } else {
+            existing.removed = false;
+          }
+        });
+        record(immediate: true);
+      },
+      onMoveField: (index, delta) {
         final next = index + delta;
-        if (next >= 0 && next < fields.length) {
-          fields.insert(next, fields.removeAt(index));
-        }
-      }),
+        if (next < 0 || next >= fields.length) return;
+        setState(() => fields.insert(next, fields.removeAt(index)));
+        record(immediate: true);
+      },
       attachments: attachments,
       attachmentTotal: attachmentTotal,
       addedAttachments: const [],
@@ -253,7 +289,10 @@ class _DocumentEntryEditorState extends State<DocumentEntryEditor> {
         if (!removed.add(name)) removed.remove(name);
       }),
       tags: tags,
-      onTagsChanged: (value) => setState(() => tags = value),
+      onTagsChanged: (value) {
+        setState(() => tags = value);
+        record(immediate: true);
+      },
     );
   }
 }

@@ -35,6 +35,7 @@ import 'vault_workspace_access.dart';
 import 'entry_website_action.dart';
 import 'entry_field_copy_action.dart';
 import 'document_entry_editor.dart';
+import 'draft_history.dart';
 import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
 import 'window_navigation.dart';
@@ -1031,17 +1032,20 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         access.documentWriteAccess != null &&
         access.active && metadata != null && location?.recycled != true;
     if (editing && canEdit && access is RustVaultWorkspaceAccess && metadata != null) {
-      return DocumentEntryEditor(
-        access: access,
-        detail: metadata,
-        isSelected: () => detailCurrent && identical(metadata, detail),
-        onClose: (saved) {
-          setState(() => editing = false);
-          if (saved) {
-            widget.onSaved?.call();
-            unawaited(load());
-          }
-        },
+      return ProviderScope(
+        overrides: [draftHistoryProvider.overrideWith(DraftHistoryController.new)],
+        child: DocumentEntryEditor(
+          access: access,
+          detail: metadata,
+          isSelected: () => detailCurrent && identical(metadata, detail),
+          onClose: (saved) {
+            setState(() => editing = false);
+            if (saved) {
+              widget.onSaved?.call();
+              unawaited(load());
+            }
+          },
+        ),
       );
     }
     return EntryDetailReadingPane(

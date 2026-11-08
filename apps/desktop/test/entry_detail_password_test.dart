@@ -138,6 +138,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EntryWorkspace), findsOneWidget);
     await tester.enterText(find.byKey(const Key('workspace-Title')), 'Edited title');
+    await tester.pump(const Duration(milliseconds: 400));
+    final title = find.byKey(const Key('workspace-Title'));
+    final undo = find.byKey(const Key('workspace-undo'));
+    await tester.ensureVisible(undo);
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(find.descendant(
+      of: title, matching: find.byType(EditableText),
+    )).controller.text, 'Original title');
+    await tester.tap(find.byKey(const Key('workspace-redo')));
+    await tester.pumpAndSettle();
     final save = find.byKey(const Key('workspace-save'));
     await tester.ensureVisible(save);
     await tester.tap(save);
