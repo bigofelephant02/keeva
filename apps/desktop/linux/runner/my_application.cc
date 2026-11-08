@@ -5,6 +5,7 @@
 #include <flutter_linux/flutter_linux.h>
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <atomic>
 #include <cstring>
@@ -76,6 +77,7 @@ static void app_state(FlMethodCall* call, const gchar* filename, bool write) {
 namespace {
 struct OutputDirectory {
   int descriptor;
+  const std::string path;
   std::atomic_uint references{1};
 };
 
@@ -91,16 +93,30 @@ void release_output(void* raw) {
   }
 }
 
-uint32_t output_check(void*) { return KL_OK; }
+uint32_t output_check(void* raw) {
+  const auto* directory = static_cast<const OutputDirectory*>(raw);
+  struct stat opened {}, selected {};
+  if (fstat(directory->descriptor, &opened) != 0 ||
+      stat(directory->path.c_str(), &selected) != 0 ||
+      !S_ISDIR(selected.st_mode) ||
+      opened.st_dev != selected.st_dev || opened.st_ino != selected.st_ino) {
+    return KL_STALE_EPOCH;
+  }
+  return KL_OK;
+}
 
-uint32_t output_publish(void*, KlLocalAction action, void* context) {
-  return action(context);
+uint32_t output_publish(void* raw, KlLocalAction action, void* context) {
+  const auto status = output_check(raw);
+  return status == KL_OK ? action(context) : status;
 }
 
 uint32_t borrow_output(void* raw, KlOutputScopeAction action, void* context) {
   auto* directory = static_cast<OutputDirectory*>(raw);
-  return action(context, KlLocalScope{
-      directory->descriptor, 0, {nullptr, output_check, output_publish, nullptr}});
+  const auto status = output_check(directory);
+  if (status != KL_OK) return status;
+  const auto result = action(context, KlLocalScope{
+      directory->descriptor, 0, {directory, output_check, output_publish, nullptr}});
+  return result == KL_OK ? output_check(directory) : result;
 }
 
 uint64_t output_argument(FlValue* args, const char* key) {
@@ -184,7 +200,7 @@ void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
   uint64_t registration = 0;
   uint32_t status = KL_STORAGE_UNAVAILABLE;
   if (descriptor >= 0) {
-    auto* output = new OutputDirectory{descriptor};
+    auto* output = new OutputDirectory{descriptor, parent};
     status = register_scope(host, token, reinterpret_cast<const uint8_t*>(utf8),
         strlen(utf8), {1, 0, output, retain_output, release_output, borrow_output},
         &registration);
@@ -298,7 +314,7 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
       g_autofree gchar* basename = g_path_get_basename(path);
       const int descriptor = open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
       if (descriptor >= 0) {
-        auto* output = new OutputDirectory{descriptor};
+        auto* output = new OutputDirectory{descriptor, parent};
         uint64_t registration = 0;
         if (register_scope(host, 0, reinterpret_cast<const uint8_t*>(basename),
             strlen(basename), {1, 0, output, retain_output, release_output, borrow_output},
@@ -451,7 +467,7 @@ void backup_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
       const int descriptor = utf8 != nullptr && g_strcmp0(basename, utf8) == 0
           ? open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
       if (descriptor >= 0) {
-        auto* output = new OutputDirectory{descriptor};
+        auto* output = new OutputDirectory{descriptor, parent};
         uint64_t registration = 0;
         if (register_scope(host, token, reinterpret_cast<const uint8_t*>(utf8),
             strlen(utf8), {1, 0, output, retain_output, release_output, borrow_output},
