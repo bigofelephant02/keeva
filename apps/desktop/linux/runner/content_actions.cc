@@ -122,6 +122,15 @@ bool open_website(FlValue* args) {
 
 void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
   const gchar* method = fl_method_call_get_name(call);
+  if (g_strcmp0(method, "clearSensitiveClipboard") == 0) {
+    auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    auto* owner = gtk_clipboard_get_owner(clipboard);
+    if (owner != nullptr && g_object_get_data(owner, clipboard_text) != nullptr) {
+      gtk_clipboard_clear(clipboard);
+    }
+    fl_method_call_respond_success(call, nullptr, nullptr);
+    return;
+  }
   const bool copy = g_strcmp0(method, "copySensitiveText") == 0;
   if (!copy && g_strcmp0(method, "openPreparedWebsite") != 0) {
     fl_method_call_respond_not_implemented(call, nullptr);

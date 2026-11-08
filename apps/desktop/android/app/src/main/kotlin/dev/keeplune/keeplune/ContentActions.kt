@@ -55,9 +55,13 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                     require(encoded.length <= 4096)
                     check(preferences.edit().putString("value", encoded).commit())
                     // The currently owned clipboard is cleared when its policy changes.
-                    if (owned != null) { expires = 0L; clearExpired() }
+                    clearOwned()
                     result.success(value)
                 } catch (_: Exception) { result.error("preferences", "无法保存设置，请重试。", null) }
+                "clearSensitiveClipboard" -> {
+                    clearOwned()
+                    result.success(null)
+                }
                 "copySensitiveText" -> try {
                     val text = call.argument<String>("text") ?: throw IllegalArgumentException()
                     val seconds = call.argument<Int>("seconds") ?: org.json.JSONObject(preferences.getString("value", "{}")).optInt("clipboardSeconds", 30)
@@ -79,6 +83,12 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
             }
         }
     }
+    private fun clearOwned() {
+        if (owned == null) return
+        expires = 0L
+        clearExpired()
+    }
+
     // Background restrictions can prevent observation; retry on resume. Never
     // clear a clip that was replaced by another app or a newer copy gesture.
     fun clearExpired() {

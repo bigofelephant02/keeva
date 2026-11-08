@@ -1593,6 +1593,9 @@ class CoreBridge {
             guard Set(args.keys) == Set(["attempt"]), let attempt = args["attempt"] as? String,
                   let choice = creationSelection, choice.attempt == attempt else { result(false); return }
             creationSelection = nil; choice.close(); result(true)
+        case "clearSensitiveClipboard":
+            clearClipboard()
+            result(nil)
         case "openPreparedWebsite":
             guard Set(args.keys) == Set(["handle", "epoch", "launchToken"]),
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,

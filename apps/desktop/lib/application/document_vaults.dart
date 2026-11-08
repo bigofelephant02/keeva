@@ -181,6 +181,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (generation != _generation) return;
       final previous = _document;
+      if (_session != null) _revokeClipboard();
       if (_host != null) core.closeDocumentHost(hostHandle: _host!);
       _host = candidate;
       candidate = null;
@@ -390,10 +391,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
+  void _revokeClipboard() {
+    final transport = clipboard;
+    if (transport != null) {
+      unawaited(transport.clearOwned().catchError((Object _) {}));
+    }
+  }
+
   @override
   void lock() {
     _generation++;
     _revokeCreation();
+    _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     _host = null;
     _source = null;
@@ -408,6 +417,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<void> close() async {
     _generation++;
     _revokeCreation();
+    _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     _host = null;
     _source = null;
@@ -428,6 +438,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _disposed = true;
     _generation++;
     _revokeCreation();
+    _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     if (_document != null) unawaited(files.release(_document!.id));
     super.dispose();

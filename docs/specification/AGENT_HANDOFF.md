@@ -1,3 +1,7 @@
+## 2026-11-08 锁定撤销系统剪贴板
+
+SensitiveClipboard.clearOwned 是宿主能力。Android 后台访问受系统限制，恢复焦点时重试过期清理。Linux 只构建，不开窗；Android 与 Mac 尚待实机核对。
+
 ## 2026-11-08 共用详情命令菜单
 
 EntryDetailMoreMenu 直接分发 AppCommand。Mac 复用窗口注册表，文档宿主接入同一注册表合同，暂保留密码生成菜单入口。Linux 只构建，不开窗。

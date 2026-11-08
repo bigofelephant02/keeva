@@ -3,11 +3,15 @@ import 'package:flutter/services.dart';
 /// System-owned transient content transport; no vault/session business rules.
 abstract interface class SensitiveClipboard {
   Future<bool> copy(String value, {int? lifetimeSeconds});
+  Future<void> clearOwned();
 }
 
 class ChannelSensitiveClipboard implements SensitiveClipboard {
   const ChannelSensitiveClipboard(this.channel);
   final MethodChannel channel;
+  @override
+  Future<void> clearOwned() => channel.invokeMethod<void>('clearSensitiveClipboard');
+
   @override
   Future<bool> copy(String value, {int? lifetimeSeconds}) async =>
       await channel.invokeMethod<bool>('copySensitiveText', {
@@ -20,6 +24,9 @@ class ChannelSensitiveClipboard implements SensitiveClipboard {
 class MacosSensitiveClipboard implements SensitiveClipboard {
   const MacosSensitiveClipboard(this.channel);
   final MethodChannel channel;
+  @override
+  Future<void> clearOwned() => channel.invokeMethod<void>('clearSensitiveClipboard');
+
   @override
   Future<bool> copy(String value, {int? lifetimeSeconds}) async {
     // Existing native policy owns the expiry and exact window generation.
