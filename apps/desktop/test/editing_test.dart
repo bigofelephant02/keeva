@@ -6249,8 +6249,13 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..openCompletion = Completer<Object?>();
       await prepare(tester, core);
+      final detail = find.byKey(const Key('edit-entry-workspace'));
+      expect(detail.hitTestable(), findsOneWidget);
       await tester.tap(find.byKey(const Key('open')));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text('Synthetic title'), findsWidgets);
+      expect(detail, findsOneWidget);
+      expect(detail.hitTestable(), findsNothing);
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
             coreChannel.name,

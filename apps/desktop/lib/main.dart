@@ -6848,6 +6848,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final useMeta = services.useMetaForShortcuts;
     return VaultSessionSurface(
       commands: commands,
+      workspaceBusy: unlocked && (busy || leaving),
       onResume: () {
         unawaited(synchronize());
         unawaited(refreshQuickUnlock());
