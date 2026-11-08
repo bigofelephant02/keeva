@@ -1,3 +1,9 @@
+## 2026-11-08 共用附件导出授权接口
+
+附件导出通过 AttachmentExportAccess 取得和释放目标文件授权。macOS 与文档宿主接到同一 Rust 导出入口，Rust 保持仅创建及回执校验。Linux 和 Android 尚未注册导出授权适配。已实现，待用户验证。
+
+Linux Release 已构建，未启动。
+
 ## 2026-11-08 备份读取授权接口
 
 备份浏览通过 BackupReadAccess 取得和释放备份读取授权，Rust 继续执行分页与验证。Mac 通过既有通道注册授权；Linux 和 Android 尚未接入备份目录授权。Linux Release 已构建，未启动。已实现，待用户验证。

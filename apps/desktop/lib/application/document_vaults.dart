@@ -1,5 +1,6 @@
 import '../preferences_dialog.dart';
 import '../platform/content_actions.dart';
+import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import '../bridge/editing_state.dart';
@@ -46,12 +47,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.clipboard,
     this.entryMetadataDirectory,
     this.websiteLauncher,
+    this.attachmentExportAccess,
     this.preferences,
   });
   final AppPreferences Function()? preferences;
   final SensitiveClipboard? clipboard;
   final Future<String> Function()? entryMetadataDirectory;
   final EntryWebsiteLauncher? websiteLauncher;
+  final AttachmentExportAccess? attachmentExportAccess;
   final DocumentFiles files;
   final CoreRuntime runtime;
   Future<void>? _initializing;
@@ -283,6 +286,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         clipboard: clipboard,
         entryMetadataDirectory: entryMetadataDirectory,
         websiteLauncher: websiteLauncher,
+        attachmentExportAccess: attachmentExportAccess,
         clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
       );
       entries = [

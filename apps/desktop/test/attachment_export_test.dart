@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/attachment_export_access.dart';
 import 'package:keeplune/bridge/attachment_export.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -98,6 +99,7 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
   Future<bool> export() => exportEntryAttachment(
+    access: const ChannelAttachmentExportAccess(MethodChannel('dev.keeplune/core')),
     session: session,
     entryId: 'synthetic-entry',
     attachmentName: 'synthetic.bin',

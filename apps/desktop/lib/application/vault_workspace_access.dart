@@ -7,6 +7,8 @@ import '../bridge/vault_settings.dart';
 import '../bridge/attachments.dart';
 import '../bridge/history.dart';
 import '../platform/content_actions.dart';
+import '../platform/attachment_export_access.dart';
+import '../bridge/attachment_export.dart';
 import '../bridge/totp.dart';
 import '../bridge/password_generation.dart';
 import '../password_generator.dart' show GeneratedPassword;
@@ -25,6 +27,8 @@ abstract interface class VaultWorkspaceAccess {
   Future<EntryMetadata> entryMetadata({String? record, String? toggle});
   bool get canCopy;
   bool get canOpenWebsite;
+  bool get canExportAttachment;
+  Future<bool> exportAttachment(String id, int revision, String name);
   Future<bool> openWebsite(String id, int revision);
   Future<bool> copyField(String id, String name, int revision);
   Future<EntryTotp?> totp(String id, int revision);
@@ -73,6 +77,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.clipboard,
     this.entryMetadataDirectory,
     this.websiteLauncher,
+    this.attachmentExportAccess,
     this.clipboardSeconds,
   });
   final Future<String> Function()? entryMetadataDirectory;
@@ -105,6 +110,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final int Function()? clipboardSeconds;
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
+  final AttachmentExportAccess? attachmentExportAccess;
   final BridgeUnlockState session;
   final bool Function() isCurrent;
   @override
@@ -189,6 +195,23 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
           isCurrent: isCurrent,
         ),
       );
+  @override
+  bool get canExportAttachment => attachmentExportAccess != null;
+
+  @override
+  Future<bool> exportAttachment(String id, int revision, String name) async {
+    final access = attachmentExportAccess;
+    if (access == null) return false;
+    return exportEntryAttachment(
+      session: session,
+      access: access,
+      entryId: id,
+      attachmentName: name,
+      expectedRevision: BigInt.from(revision),
+      isCurrent: isCurrent,
+    );
+  }
+
   @override
   bool get canOpenWebsite => websiteLauncher != null;
   @override

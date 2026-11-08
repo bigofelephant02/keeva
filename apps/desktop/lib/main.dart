@@ -8222,9 +8222,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             if (!valid()) return false;
             if (method == 'exportAttachment') {
               final unlocked = BridgeUnlockState.parse(current);
-              if (unlocked == null) return false;
+              final access = ref.read(platformServicesProvider).attachmentExportAccess;
+              if (unlocked == null || access == null) return false;
               final exported = await attachment_export.exportEntryAttachment(
                 session: unlocked,
+                access: access,
                 entryId: id,
                 attachmentName: args['name'] as String,
                 expectedRevision: BigInt.from(args['revision'] as int),
