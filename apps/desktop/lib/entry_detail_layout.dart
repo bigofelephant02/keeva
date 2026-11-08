@@ -181,6 +181,44 @@ class EntryDetailMoreMenu extends StatelessWidget {
   }
 }
 
+class EntryDetailTags extends StatelessWidget {
+  const EntryDetailTags({
+    super.key,
+    required this.tags,
+    required this.inheritedTags,
+  });
+
+  final List<String> tags, inheritedTags;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tags.isEmpty && inheritedTags.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final tag in tags)
+            KTag(
+              key: Key('tag-$tag'),
+              label: Text(tag),
+              visualDensity: VisualDensity.compact,
+            ),
+          for (final tag in inheritedTags)
+            KTag(
+              key: Key('inherited-tag-$tag'),
+              avatar: const Icon(Icons.subdirectory_arrow_right, size: 16),
+              label: Text('$tag · 继承'),
+              visualDensity: VisualDensity.compact,
+              side: BorderSide(color: Theme.of(context).colorScheme.outline),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class EntryDetailSurface extends StatelessWidget {
   const EntryDetailSurface({super.key, required this.children});
 

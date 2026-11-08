@@ -8493,35 +8493,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 recycled: selectedRecycled,
               ),
             ),
-            if (selectedTags.isNotEmpty ||
-                selectedInheritedTags.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final tag in selectedTags)
-                    KTag(
-                      key: Key('tag-$tag'),
-                      label: Text(tag),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  for (final tag in selectedInheritedTags)
-                    KTag(
-                      key: Key('inherited-tag-$tag'),
-                      avatar: const Icon(
-                        Icons.subdirectory_arrow_right,
-                        size: 16,
-                      ),
-                      label: Text('$tag · 继承'),
-                      visualDensity: VisualDensity.compact,
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                    ),
-                ],
-              ),
-            ],
+            EntryDetailTags(
+              tags: selectedTags,
+              inheritedTags: selectedInheritedTags,
+            ),
             if (revealed.isNotEmpty) ...[
               const SizedBox(height: 8),
               const Text('已显示的字段将在 30 秒后隐藏'),

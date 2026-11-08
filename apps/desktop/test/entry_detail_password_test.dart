@@ -6,6 +6,9 @@ import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 class _UsernameOnlyAccess implements VaultWorkspaceAccess {
+  _UsernameOnlyAccess({this.recycled = false});
+
+  final bool recycled;
   final reads = <String>[];
 
   @override
@@ -22,12 +25,17 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
     epoch: BigInt.one,
     revision: BigInt.one,
     id: id,
-    fields: const [
-      BridgeEntryField(name: 'UserName', protected: false, empty: false),
-      BridgeEntryField(name: 'Password', protected: true, empty: true),
+    fields: [
+      const BridgeEntryField(name: 'UserName', protected: false, empty: false),
+      const BridgeEntryField(name: 'Password', protected: true, empty: true),
+      if (recycled)
+        const BridgeEntryField(name: 'otp', protected: true, empty: false),
     ],
+    location: recycled
+        ? const BridgeEntryLocation(group: 'trash', name: '回收站', recycled: true)
+        : null,
     tags: const [],
-    inheritedTags: const [],
+    inheritedTags: recycled ? const ['工作'] : const [],
   );
 
   @override
@@ -76,6 +84,32 @@ void main() {
       find.descendant(of: passwordRow, matching: find.byType(KIconButton)),
       findsNothing,
     );
+    expect(access.reads, ['UserName']);
+  });
+
+  testWidgets('shows inherited tags without loading TOTP for a recycled entry', (
+    tester,
+  ) async {
+    final access = _UsernameOnlyAccess(recycled: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: const KDesign(
+          profile: KProfile.desktop,
+          brightness: Brightness.light,
+        ).theme(),
+        home: Scaffold(
+          body: VaultEntryDetailPane(
+            access: access,
+            id: 'recycled-entry',
+            title: 'Recycled entry',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('工作 · 继承'), findsOneWidget);
+    expect(find.text('暂时无法加载验证码。'), findsNothing);
     expect(access.reads, ['UserName']);
   });
 }

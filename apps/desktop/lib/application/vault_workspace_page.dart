@@ -537,7 +537,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             groups,
             depthOf: (item) => item.depth,
             collapsed: (item) => collapsedGroups.contains(item.id),
-          ).where((item) => !item.recycled))
+          ))
             VaultSidebarGroup(
               id: item.id,
               name: item.name,
@@ -1096,6 +1096,11 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
             showGenerator: true,
           ),
         ),
+        if (metadata != null)
+          EntryDetailTags(
+            tags: metadata.tags,
+            inheritedTags: metadata.inheritedTags,
+          ),
         if (error case final message?) ...[
           KNotice(
             message,
@@ -1105,7 +1110,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           const SizedBox(height: KSpace.fieldGap),
         ],
         if (metadata != null && fields != null) ...[
-          if (metadata.fields.any((field) => field.name == 'otp' && !field.empty))
+          if (location?.recycled != true &&
+              metadata.fields.any((field) => field.name == 'otp' && !field.empty))
             _TotpView(
               key: ValueKey(metadata.revision),
               access: widget.access,
@@ -1118,17 +1124,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
             buildField: fieldRow,
             isLogin: widget.entryType == 'login',
           ),
-          if (metadata.tags.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: KSpace.lg),
-              child: Wrap(
-                spacing: KSpace.sm,
-                runSpacing: KSpace.sm,
-                children: [
-                  for (final tag in metadata.tags) KTag(label: Text(tag)),
-                ],
-              ),
-            ),
           EntryDetailModified(widget.modifiedAt),
         ],
       ],
