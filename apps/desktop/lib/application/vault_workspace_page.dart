@@ -641,8 +641,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                   if (!current()) return;
                   final confirmed = await present<bool>(backupRestoreConfirmation);
                   if (confirmed != true || !current()) return;
-                  await access.restoreDocumentBackup(read, verification, password, revision);
-                  if (!current()) return;
+                  final completed = await access.restoreDocumentBackup(
+                    read, verification, password, revision,
+                  );
+                  if (!completed || !current()) return;
                   final messenger = ScaffoldMessenger.maybeOf(context);
                   if (await restored(uncertain: false) && messenger?.mounted == true) {
                     messenger!.showSnackBar(
@@ -654,17 +656,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                   if (failure.code == 'core_15') {
                     await restored(uncertain: true);
                   } else {
-                    await present<void>((dialog) => KAlertDialog(
-                      key: const Key('backup-restore-error'),
-                      title: const Text('无法恢复备份'),
-                      content: Text(failure.message ?? '无法恢复备份，请重新校验。'),
-                      actions: [
-                        KTextAction(
-                          onPressed: () => Navigator.pop(dialog),
-                          child: const Text('关闭'),
-                        ),
-                      ],
-                    ));
+                    await present<void>(
+                      (dialog) => backupRestoreFailureDialog(dialog, failure),
+                    );
                   }
                 }
               }

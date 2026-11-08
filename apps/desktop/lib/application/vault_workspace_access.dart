@@ -1,6 +1,6 @@
 import '../platform/vault_navigation_store.dart';
 import '../bridge/backup_browser.dart';
-import '../bridge/backup_restore.dart';
+import 'backup_browser_flow.dart';
 import '../bridge/session_write_state.dart';
 import 'draft_submission.dart';
 import 'draft_attachments.dart';
@@ -313,7 +313,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return state.revision;
   }
 
-  Future<void> restoreDocumentBackup(
+  Future<bool> restoreDocumentBackup(
     BackupReadScope read,
     core.BridgeBackupVerification verification,
     String password,
@@ -321,20 +321,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   ) async {
     final factory = documentWriteAccess;
     if (factory == null) throw _documentWriteUnavailable();
-    await readCleanSessionWriteState(
-      session,
-      isCurrent: isCurrent,
-      expectedRevision: revision,
-      requireWriter: true,
-      conflictMessage: '密码库状态已改变，请重新确认恢复。',
-    );
-    await restoreVerifiedBackup(
+    return restoreBackupAfterConfirmation(
       session: session,
       read: read,
       verification: verification,
-      expectedRevision: revision,
+      revision: revision,
       password: password,
-      access: factory(),
+      writeAccess: factory,
       isCurrent: isCurrent,
     );
   }

@@ -38,7 +38,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/backup_browser.dart';
-import 'bridge/backup_restore.dart' as backup_restore;
 import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'bridge/recovery_discard.dart' as recovery_discard;
@@ -2043,39 +2042,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     setState(() => busy = true);
     bool restored = false;
     try {
-      final state = await state_bridge.readCleanSessionWriteState(
-        unlocked,
-        isCurrent: isCurrent,
-        expectedRevision: observedRevision,
-        conflictMessage: '密码库状态已改变，请重新确认恢复',
-      );
-      if (!isCurrent()) return;
-      if (!state.canSave) {
-        final granted = await authorizeSelectedEditing({
-          ...session!,
-          'selection': selection,
-        });
-        if (!isCurrent() || granted != true) return;
-        await state_bridge.readCleanSessionWriteState(
-          unlocked,
-          isCurrent: isCurrent,
-          expectedRevision: observedRevision,
-          requireWriter: true,
-          conflictMessage: '授权期间密码库状态已改变，请重新确认恢复',
-        );
-        if (!isCurrent()) return;
-      }
-      await backup_restore.restoreVerifiedBackup(
+      restored = await restoreBackupAfterConfirmation(
         session: unlocked,
         read: scope,
         verification: verification,
-        expectedRevision: observedRevision,
+        revision: observedRevision,
         password: password,
-        access: _safeWriteAccess,
+        writeAccess: () => _safeWriteAccess,
         isCurrent: isCurrent,
+        renewAuthorization: () => authorizeSelectedEditing({
+          ...session!,
+          'selection': selection,
+        }),
       );
-      restored = true;
-      if (!isCurrent()) return;
+      if (!restored || !isCurrent()) return;
       dismissBackupDialogs();
       setState(() {
         clearView();
@@ -2121,32 +2101,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           busy = false;
         });
       }
-      final changed = e.code == 'core_10';
       await showBackupDialog<void>(
         context: context,
-        builder: (dialog) => KAlertDialog(
-          key: const Key('backup-restore-error'),
-          title: Text(
-            uncertain
-                ? '恢复结果需要确认'
-                : changed
-                ? '密码库或备份状态已改变'
-                : '无法恢复备份',
-          ),
-          content: Text(
-            uncertain
-                ? '文件可能已恢复，已关闭密码库。请重新打开并核对内容。'
-                : changed
-                ? '恢复前检测到密码库、备份文件或备份位置发生变化，未执行替换。请重新打开密码库并重新浏览、校验备份。'
-                : e.message ?? '无法完成恢复，请检查备份位置与文件权限后重试',
-          ),
-          actions: [
-            KTextAction(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('关闭'),
-            ),
-          ],
-        ),
+        builder: (dialog) => backupRestoreFailureDialog(dialog, e, uncertain: uncertain),
       );
     } finally {
       if (mounted && request == operation) setState(() => busy = false);

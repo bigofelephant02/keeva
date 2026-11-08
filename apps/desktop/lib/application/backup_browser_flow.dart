@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../backup_browser_dialog.dart';
 import '../bridge/backup_browser.dart';
+import '../bridge/backup_restore.dart';
+import '../bridge/session_write_state.dart';
 import '../bridge/editing_state.dart';
 import '../platform/backup_read_access.dart';
+import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' show BridgeBackupList, BridgeBackupVerification;
 import 'backup_verification_flow.dart';
 
@@ -71,6 +75,82 @@ Future<void> browseBackups({
       }
     }
   }
+}
+
+/// The confirmation is valid only for the exact clean revision it observed.
+Future<bool> restoreBackupAfterConfirmation({
+  required BridgeUnlockState session,
+  required BackupReadScope read,
+  required BridgeBackupVerification verification,
+  required BigInt revision,
+  required String password,
+  required SafeWriteAccess Function() writeAccess,
+  required bool Function() isCurrent,
+  Future<bool> Function()? renewAuthorization,
+}) async {
+  if (!isCurrent()) return false;
+  final state = await readCleanSessionWriteState(
+    session,
+    isCurrent: isCurrent,
+    expectedRevision: revision,
+    requireWriter: renewAuthorization == null,
+    conflictMessage: '密码库状态已改变，请重新确认恢复。',
+  );
+  if (!isCurrent()) return false;
+  if (!state.canSave) {
+    if (renewAuthorization == null || !await renewAuthorization() || !isCurrent()) {
+      return false;
+    }
+    await readCleanSessionWriteState(
+      session,
+      isCurrent: isCurrent,
+      expectedRevision: revision,
+      requireWriter: true,
+      conflictMessage: '授权期间密码库状态已改变，请重新确认恢复。',
+    );
+    if (!isCurrent()) return false;
+  }
+  await restoreVerifiedBackup(
+    session: session,
+    read: read,
+    verification: verification,
+    expectedRevision: revision,
+    password: password,
+    access: writeAccess(),
+    isCurrent: isCurrent,
+  );
+  return true;
+}
+
+Widget backupRestoreFailureDialog(
+  BuildContext context,
+  PlatformException error, {
+  bool uncertain = false,
+}) {
+  final changed = error.code == 'core_10';
+  return KAlertDialog(
+    key: const Key('backup-restore-error'),
+    title: Text(
+      uncertain
+          ? '恢复结果需要确认'
+          : changed
+          ? '密码库或备份状态已改变'
+          : '无法恢复备份',
+    ),
+    content: Text(
+      uncertain
+          ? '文件可能已恢复，已关闭密码库。请重新打开并核对内容。'
+          : changed
+          ? '恢复前检测到密码库、备份文件或备份位置发生变化，未执行替换。请重新打开密码库并重新浏览、校验备份。'
+          : error.message ?? '无法完成恢复，请检查备份位置与文件权限后重试',
+    ),
+    actions: [
+      KTextAction(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('关闭'),
+      ),
+    ],
+  );
 }
 
 PlatformException _stale() => PlatformException(

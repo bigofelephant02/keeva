@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
+import 'package:keeplune/application/backup_browser_flow.dart';
 import 'package:keeplune/bridge/backup_browser.dart';
 import 'package:keeplune/bridge/backup_restore.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -20,6 +21,7 @@ class RestoreApi extends SyntheticRustApi {
   int? retention;
   frb.BridgeBackupRestoreResult? receipt;
   BigInt observedRevision = BigInt.from(8);
+  bool canSave = true;
 
   @override
   Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
@@ -30,7 +32,7 @@ class RestoreApi extends SyntheticRustApi {
     epoch: epoch,
     revision: observedRevision,
     dirty: false,
-    canSave: true,
+    canSave: canSave,
     needsRecovery: false,
     readOnlyReasons: const [],
   );
@@ -168,6 +170,33 @@ void main() {
     expect(api.calls, 1);
     expect(api.revision, confirmed);
     expect(calls, ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
+  });
+
+  test('renewed restore authorization cannot write a revision changed during renewal', () async {
+    final confirmed = api.observedRevision;
+    api.canSave = false;
+    var renewals = 0;
+    await expectLater(
+      restoreBackupAfterConfirmation(
+        session: session,
+        read: read,
+        verification: verification,
+        revision: confirmed,
+        password: 'synthetic-existing-only',
+        writeAccess: () => macosSafeWriteAccess,
+        isCurrent: () => current,
+        renewAuthorization: () async {
+          renewals++;
+          api.canSave = true;
+          api.observedRevision += BigInt.one;
+          return true;
+        },
+      ),
+      code('core_10'),
+    );
+    expect(renewals, 1);
+    expect(scopeCalls, 0);
+    expect(api.calls, 0);
   });
 
   test('typed restore carries frozen revision and retention even when automatic backup disabled', () async {
