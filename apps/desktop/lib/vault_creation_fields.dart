@@ -102,6 +102,94 @@ class VaultCreationFields extends StatelessWidget {
   }
 }
 
+class VaultCreationFormResult {
+  const VaultCreationFormResult({
+    this.error,
+    this.submitLabel = '创建',
+    this.fieldsEditable = true,
+    this.destinationNeedsCheck = false,
+  });
+
+  final String? error;
+  final String submitLabel;
+  final bool fieldsEditable, destinationNeedsCheck;
+}
+
+/// Owns form interaction while the host performs the file transaction.
+class VaultCreationForm extends StatefulWidget {
+  const VaultCreationForm({
+    super.key,
+    required this.title,
+    required this.password,
+    required this.confirmation,
+    required this.submit,
+  });
+
+  final TextEditingController title, password, confirmation;
+  final Future<VaultCreationFormResult?> Function(
+    BuildContext dialog,
+    String title,
+    String password,
+  ) submit;
+
+  @override
+  State<VaultCreationForm> createState() => _VaultCreationFormState();
+}
+
+class _VaultCreationFormState extends State<VaultCreationForm> {
+  var _result = const VaultCreationFormResult();
+  bool _saving = false, _hidden = true;
+  String? _validation;
+
+  Future<void> _submit() async {
+    if (_saving || _result.destinationNeedsCheck) return;
+    final title = widget.title.text;
+    final password = widget.password.text;
+    final validation = validateVaultCreation(title, password, widget.confirmation.text);
+    if (validation != null) {
+      setState(() => _validation = validation);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _validation = null;
+    });
+    final result = await widget.submit(context, title, password);
+    if (!mounted || result == null || ModalRoute.of(context)?.isActive != true) return;
+    if (result.destinationNeedsCheck) {
+      widget.password.clear();
+      widget.confirmation.clear();
+    }
+    setState(() {
+      _result = result;
+      _saving = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => VaultCreationDialog(
+    fields: VaultCreationFields(
+      title: widget.title,
+      password: widget.password,
+      confirmation: widget.confirmation,
+      enabled: !_saving && _result.fieldsEditable && !_result.destinationNeedsCheck,
+      obscurePassword: _hidden,
+      onTogglePassword: () => setState(() => _hidden = !_hidden),
+    ),
+    error: _saving ? null : _validation ?? _result.error,
+    busy: _saving,
+    closeLabel: _result.destinationNeedsCheck ? '关闭' : '取消',
+    onClose: () {
+      widget.title.clear();
+      widget.password.clear();
+      widget.confirmation.clear();
+      Navigator.pop(context);
+    },
+    submitLabel: _result.submitLabel,
+    onSubmit: _result.destinationNeedsCheck ? null : _submit,
+  );
+}
+
 class VaultCreationDialog extends StatelessWidget {
   const VaultCreationDialog({
     super.key,

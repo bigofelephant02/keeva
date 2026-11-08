@@ -117,54 +117,25 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     final title = TextEditingController(text: '我的密码库');
     final secret = TextEditingController();
     final confirmation = TextEditingController();
-    var saving = false, hidden = true, checkDestination = false;
-    String? problem;
     try {
       await creationDialogs.show<void>(
         context,
-        (_) => StatefulBuilder(
-          builder: (dialog, update) {
-            Future<void> create() async {
-              final error = validateVaultCreation(title.text, secret.text, confirmation.text);
-              if (error != null) {
-                update(() => problem = error);
-                return;
-              }
-              update(() {
-                saving = true;
-                problem = null;
-              });
-              final outcome = await model.create(title.text, secret.text);
-              if (!mounted || !dialog.mounted || ModalRoute.of(dialog)?.isActive != true) return;
-              if (outcome == VaultCreationOutcome.opened) {
-                creationDialogs.close();
-                return;
-              }
-              if (outcome == VaultCreationOutcome.checkDestination) {
-                secret.clear();
-                confirmation.clear();
-              }
-              update(() {
-                saving = false;
-                checkDestination = outcome == VaultCreationOutcome.checkDestination;
-                problem = model.error;
-              });
+        (_) => VaultCreationForm(
+          title: title,
+          password: secret,
+          confirmation: confirmation,
+          submit: (dialog, title, password) async {
+            final outcome = await model.create(title, password);
+            if (!mounted || !dialog.mounted || ModalRoute.of(dialog)?.isActive != true) {
+              return null;
             }
-
-            return VaultCreationDialog(
-              fields: VaultCreationFields(
-                title: title,
-                password: secret,
-                confirmation: confirmation,
-                enabled: !saving && !checkDestination,
-                obscurePassword: hidden,
-                onTogglePassword: () => update(() => hidden = !hidden),
-              ),
-              error: problem,
-              busy: saving,
-              closeLabel: checkDestination ? '关闭' : '取消',
-              onClose: () => Navigator.pop(dialog),
-              onSubmit: checkDestination ? null : create,
+            if (outcome == VaultCreationOutcome.opened) {
+              creationDialogs.close();
+              return null;
+            }
+            return VaultCreationFormResult(
+              error: model.error,
+              destinationNeedsCheck: outcome == VaultCreationOutcome.checkDestination,
             );
           },
         ),

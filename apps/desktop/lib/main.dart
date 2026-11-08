@@ -4898,124 +4898,86 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     structureControllers = controllers;
     creatingVault = true;
     editing = true;
-    bool saving = false, hidden = true, renewScope = false;
-    bool selectAnother = false, createdNotOpened = false;
+    bool renewScope = false, selectAnother = false;
     vault_creation.VaultCreationRequest? creation;
     final originalSelection = sourceSelection;
     bool valid() =>
         mounted && started == operation && sourceSelection == originalSelection;
-    String? dialogError;
+    VaultCreationFormResult retry({String? error, bool destinationNeedsCheck = false}) =>
+        VaultCreationFormResult(
+          error: error,
+          fieldsEditable: creation == null,
+          destinationNeedsCheck: destinationNeedsCheck,
+          submitLabel: creation?.created == true
+              ? '打开密码库'
+              : creation != null
+              ? '重试'
+              : selectAnother
+              ? '选择其他位置'
+              : '创建',
+        );
+
     Map<String, dynamic>? created;
     final route = DialogRoute<Map<String, dynamic>>(
       context: context,
       barrierDismissible: false,
       builder: (dialog) {
         editorContext = dialog;
-        return StatefulBuilder(
-          builder: (dialog, update) {
-            Future<void> submit() async {
-              final validation = validateVaultCreation(
-                title.text, secret.text, confirmation.text,
-              );
-              if (validation != null) {
-                update(() => dialogError = validation);
-                return;
-              }
-              final entered = secret.text;
-              update(() {
-                saving = true;
-                dialogError = null;
-              });
-              try {
-                creation ??= await vault_creation.prepareVaultCreation(
-                  access: access,
-                  selection: originalSelection,
-                  title: title.text,
-                  password: entered,
-                  isCurrent: valid,
-                );
-                if (!valid() || !dialog.mounted) return;
-                if (creation == null) {
-                  update(() => saving = false);
-                  return;
-                }
-                if (renewScope) {
-                  await creation!.renewScope();
-                  renewScope = false;
-                }
-                final result = await creation!.createAndOpen(
-                  canOpen: () => valid() && dialog.mounted,
-                );
-                if (result == null) {
-                  if (!valid() || !dialog.mounted) return;
-                  update(() {
-                    saving = false;
-                    dialogError = '文件尚未创建，可以重试。现有文件不会被覆盖。';
-                  });
-                  return;
-                }
-                if (!mounted ||
-                    started != operation ||
-                    !dialog.mounted ||
-                    (sourceSelection != originalSelection &&
-                        sourceSelection != result['selection']))
-                  return;
-                for (final controller in controllers) {
-                  controller.clear();
-                }
-                Navigator.pop(dialog, {...result, 'entered': entered});
-              } on PlatformException catch (e) {
-                if (e.code == 'core_10' && creation?.created != true) {
-                  await creation?.close();
-                  creation = null;
-                  selectAnother = true;
-                }
-                if (e.code == 'core_13' || e.code == 'file_access') {
-                  renewScope = true;
-                }
-                if (e.code == 'created_not_opened') {
-                  createdNotOpened = true;
-                  secret.clear();
-                  confirmation.clear();
-                }
-                if (mounted && started == operation && dialog.mounted) {
-                  update(() {
-                    saving = false;
-                    dialogError = e.code == 'cancelled'
-                        ? null
-                        : e.message ?? '无法创建密码库，请重试';
-                  });
-                }
-              }
-            }
-
-            return VaultCreationDialog(
-              fields: VaultCreationFields(
+        return VaultCreationForm(
+          title: title,
+          password: secret,
+          confirmation: confirmation,
+          submit: (dialog, title, entered) async {
+            try {
+              creation ??= await vault_creation.prepareVaultCreation(
+                access: access,
+                selection: originalSelection,
                 title: title,
-                password: secret,
-                confirmation: confirmation,
-                enabled: !saving && creation == null,
-                obscurePassword: hidden,
-                onTogglePassword: () => update(() => hidden = !hidden),
-              ),
-              error: dialogError,
-              busy: saving,
-              closeLabel: createdNotOpened ? '关闭' : '取消',
-              onClose: () {
-                for (final controller in controllers) {
-                  controller.clear();
-                }
-                Navigator.pop(dialog);
-              },
-              submitLabel: creation?.created == true
-                  ? '打开密码库'
-                  : creation != null
-                  ? '重试'
-                  : selectAnother
-                  ? '选择其他位置'
-                  : '创建',
-              onSubmit: createdNotOpened ? null : submit,
-            );
+                password: entered,
+                isCurrent: valid,
+              );
+              if (!valid() || !dialog.mounted) return null;
+              if (creation == null) return retry();
+              if (renewScope) {
+                await creation!.renewScope();
+                renewScope = false;
+              }
+              final result = await creation!.createAndOpen(
+                canOpen: () => valid() && dialog.mounted,
+              );
+              if (result == null) {
+                if (!valid() || !dialog.mounted) return null;
+                return retry(error: '文件尚未创建，可以重试。现有文件不会被覆盖。');
+              }
+              if (!mounted ||
+                  started != operation ||
+                  !dialog.mounted ||
+                  (sourceSelection != originalSelection &&
+                      sourceSelection != result['selection'])) {
+                return null;
+              }
+              for (final controller in controllers) {
+                controller.clear();
+              }
+              Navigator.pop(dialog, {...result, 'entered': entered});
+              return null;
+            } on PlatformException catch (e) {
+              if (e.code == 'core_10' && creation?.created != true) {
+                await creation?.close();
+                creation = null;
+                selectAnother = true;
+              }
+              if (e.code == 'core_13' || e.code == 'file_access') {
+                renewScope = true;
+              }
+              if (!mounted || started != operation || !dialog.mounted) return null;
+              return retry(
+                error: e.code == 'cancelled'
+                    ? null
+                    : e.message ?? '无法创建密码库，请重试',
+                destinationNeedsCheck: e.code == 'created_not_opened',
+              );
+            }
           },
         );
       },
