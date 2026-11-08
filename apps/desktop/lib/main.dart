@@ -262,53 +262,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   final groupList = WorkspaceGroupList();
-  List<BridgeGroupSummary>? mappedGroupSource;
-  List<Map<String, dynamic>> mappedGroups = const [];
-
-  List<Map<String, dynamic>> get groups {
-    final source = groupList.groups;
-    if (!identical(mappedGroupSource, source)) {
-      mappedGroupSource = source;
-      mappedGroups = [
-        for (final group in source)
-          {
-            'id': group.id,
-            'parent': group.parent,
-            'name': group.name,
-            'path': group.path,
-            'tags': group.tags,
-            'depth': group.depth,
-            'has_children': group.hasChildren,
-            'entries': group.entries.toInt(),
-            'recycle_bin': group.recycleBin,
-            'recycled': group.recycled,
-          },
-      ];
-    }
-    return mappedGroups;
-  }
-  List<Map<String, dynamic>>? indexedGroupSource;
-  Map<String, Map<String, dynamic>> cachedGroupIndex = const {};
-  Map<String, Map<String, dynamic>> get groupIndex {
-    if (!identical(indexedGroupSource, groups)) {
-      cachedGroupIndex = {
-        for (final group in groups) group['id'] as String: group,
-      };
-      indexedGroupSource = groups;
-    }
-    return cachedGroupIndex;
-  }
-
-  GroupLocationNode? groupLocationNode(String id) {
-    final group = groupIndex[id];
-    if (group == null) return null;
-    return (
-      parent: group['parent'] as String?,
-      name: group['name'] as String?,
-      path: group['path'] as String?,
-      depth: group['depth'] as int?,
-    );
-  }
+  List<Map<String, dynamic>> get groups => groupList.pickerGroups;
+  Map<String, Map<String, dynamic>> get groupIndex => groupList.pickerIndex;
+  GroupLocationNode? groupLocationNode(String id) => groupList.locationNode(id);
 
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     choose: () => platformCall(
@@ -1635,10 +1591,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       preserveVaultTitle: preserveVaultTitle,
     );
     groupList.reset();
-    mappedGroupSource = null;
-    mappedGroups = const [];
-    indexedGroupSource = null;
-    cachedGroupIndex = const {};
     favoriteIDs.clear();
     recentEntryIDs = [];
 
@@ -3265,13 +3217,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       read: access.navigationLocation,
       isCurrent: () => access.active && started == operation,
       enabled: () => ref.read(appPreferencesProvider).restoreNavigation,
-      hasGroup: (id) => groups.any((item) => item['id'] == id),
-      loadMoreGroups: () async {
-        if (groups.length >= groupTotal) return false;
-        final previous = groups.length;
-        await loadGroups(more: true);
-        return groups.length > previous;
-      },
+      hasGroup: groupList.index.containsKey,
+      loadMoreGroups: () => groupList.loadMore(() => loadGroups(more: true)),
     );
   }
 
@@ -3672,7 +3619,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         initial: workspaceGroup,
         groups: () => groups,
         isCurrent: () => mounted && started == operation,
-        hasMore: () => groups.length < groupTotal,
+        hasMore: () => groupList.hasMore,
         loadMore: () => loadGroups(more: true),
       ),
     );
@@ -5087,7 +5034,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       title: group == null ? '移动条目' : '移动分组',
       groups: () => groups,
       allowed: allowed,
-      hasMore: () => groups.length < groupTotal,
+      hasMore: () => groupList.hasMore,
       loadMore: () => loadGroups(more: true),
       isCurrent: valid,
       isStaged: () => staged,
@@ -6393,7 +6340,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onSelect: chooseGroup,
       onToggle: navigationController.toggleGroup,
       dragScope: () => (operation: operation, session: token),
-      onLoadMore: groupList.groups.length < groupTotal
+      onLoadMore: groupList.hasMore
           ? () => loadGroups(more: true)
           : null,
       footer: [

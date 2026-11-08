@@ -8077,7 +8077,10 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    expect(find.text('密码库根目录'), findsOneWidget);
+    expect(find.descendant(
+      of: find.byKey(const Key('workspace-group')),
+      matching: find.text('密码库根目录'),
+    ), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

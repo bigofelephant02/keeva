@@ -1,4 +1,5 @@
 import '../bridge/group_queries.dart';
+import '../group_labels.dart';
 import '../src/rust/api.dart';
 
 /// Session-scoped group projection shared by the sidebar and destination pickers.
@@ -8,6 +9,43 @@ class WorkspaceGroupList {
   int total = 0;
   BigInt? _revision;
   int _request = 0;
+
+  Map<String, Map<String, dynamic>>? _pickerIndex;
+  List<Map<String, dynamic>>? _pickerGroups;
+  Map<String, Map<String, dynamic>> get pickerIndex => _pickerIndex ??= {
+    for (final group in groups)
+      group.id: Map.unmodifiable({
+        'id': group.id,
+        'parent': group.parent,
+        'name': group.name,
+        'path': group.path,
+        'tags': group.tags,
+        'depth': group.depth,
+        'has_children': group.hasChildren,
+        'entries': group.entries.toInt(),
+        'recycle_bin': group.recycleBin,
+        'recycled': group.recycled,
+      }),
+  };
+
+  List<Map<String, dynamic>> get pickerGroups =>
+      _pickerGroups ??= List.unmodifiable(pickerIndex.values);
+
+  GroupLocationNode? locationNode(String id) {
+    final group = index[id];
+    if (group == null) return null;
+    return (parent: group.parent, name: group.name, path: group.path, depth: group.depth);
+  }
+
+  bool get hasMore => groups.length < total;
+
+  Future<bool> loadMore(Future<void> Function() loadPage) async {
+    if (!hasMore) return false;
+    final previous = groups.length;
+    await loadPage();
+    return groups.length > previous;
+  }
+
 
   Future<void> load({
     required Future<BridgeGroupPage> Function(int) read,
@@ -35,6 +73,8 @@ class WorkspaceGroupList {
       update(() {
         groups = page.append ? [...groups, ...page.groups] : page.groups;
         index = {for (final group in groups) group.id: group};
+        _pickerIndex = null;
+        _pickerGroups = null;
         total = page.total;
         _revision = page.revision;
       });
@@ -47,6 +87,8 @@ class WorkspaceGroupList {
     _request++;
     groups = const [];
     index = const {};
+    _pickerIndex = null;
+    _pickerGroups = null;
     total = 0;
     _revision = null;
   }

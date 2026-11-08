@@ -250,14 +250,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     super.dispose();
   }
 
-  bool hasMoreGroups() => groups.length < groupList.total;
+  bool hasMoreGroups() => groupList.hasMore;
 
-  Future<bool> loadMoreGroups() async {
-    if (!hasMoreGroups()) return false;
-    final previous = groups.length;
-    await loadGroups(more: true);
-    return groups.length > previous;
-  }
+  Future<bool> loadMoreGroups() =>
+      groupList.loadMore(() => loadGroups(more: true));
 
   Future<void> loadGroups({bool more = false}) async {
     final access = widget.access;
@@ -806,10 +802,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
-  Map<String, dynamic>? draftGroupById(String id) {
-    final item = groupIndex[id];
-    return item == null ? null : draftGroup(item);
-  }
+  Map<String, dynamic>? draftGroupById(String id) => groupList.pickerIndex[id];
 
   bool canOperateGroup(GroupOperationRequest request) {
     final access = widget.access, item = groupIndex[request.id];
@@ -1030,27 +1023,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     onPage: loading ? null : changePage,
   );
 
-  GroupLocationNode? groupLocationNode(String id) {
-    final group = groupIndex[id];
-    if (group == null) return null;
-    return (
-      parent: group.parent,
-      name: group.name,
-      path: group.path,
-      depth: group.depth,
-    );
-  }
+  GroupLocationNode? groupLocationNode(String id) => groupList.locationNode(id);
 
-  Map<String, dynamic> draftGroup(core.BridgeGroupSummary item) => {
-    'id': item.id,
-    'name': item.name,
-    'path': item.path,
-    'parent': item.parent,
-    'recycle_bin': item.recycleBin,
-    'recycled': item.recycled,
-  };
-
-  List<Map<String, dynamic>> draftGroups() => groups.map(draftGroup).toList();
+  List<Map<String, dynamic>> draftGroups() => groupList.pickerGroups;
 
   Widget detailPane() {
     final access = widget.access;
