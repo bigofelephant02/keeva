@@ -354,16 +354,32 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     unawaited(load(next));
   }
 
-  void appSettings() => showDialog<AppPreferences>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => PreferencesDialog(
-      initial: ref.read(appPreferencesProvider),
-      showRestoreNavigation: widget.access.canManageEntryMetadata,
-      showBackupOptions: false,
-      save: ref.read(appPreferencesProvider.notifier).save,
-    ),
-  );
+  Future<void> appSettings() async {
+    final access = widget.access;
+    final canBackup = workspaceCommands.isEnabled(AppCommand.manualBackup);
+    var requestedBackup = false;
+    await showDialog<AppPreferences>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (dialog) => PreferencesDialog(
+        initial: ref.read(appPreferencesProvider),
+        showRestoreNavigation: access.canManageEntryMetadata,
+        showBackupOptions: false,
+        save: ref.read(appPreferencesProvider.notifier).save,
+        onManualBackup: canBackup
+            ? () {
+                requestedBackup = true;
+                Navigator.pop(dialog);
+              }
+            : null,
+      ),
+    );
+    if (requestedBackup && mounted && identical(access, widget.access)) {
+      await workspaceCommands.invoke(AppCommand.manualBackup);
+    }
+  }
+
   Future<void> showSettings() async {
     final access = widget.access;
     if (settingsOpen || !access.active) return;
@@ -523,12 +539,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               leading: const Icon(Icons.settings_outlined),
               title: const Text('设置'),
               onTap: appSettings,
-            ),
-          if (ref.watch(platformServicesProvider).manualBackupAccess != null)
-            KItem(
-              leading: const Icon(Icons.backup_outlined),
-              title: const Text('手动备份密码库'),
-              onTap: workspaceCommands.callback(AppCommand.manualBackup),
             ),
           KItem(
             leading: const Icon(Icons.info_outline),

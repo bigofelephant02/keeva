@@ -1,3 +1,7 @@
+## 2026-11-08 共享设置里的手动备份入口
+
+PreferencesForm 可以独立显示手动备份动作。文档宿主在会话导航器内打开设置，退出后通过 ActionRegistry 分发备份。自动备份及备份浏览仍待接入。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用备份浏览与授权生命周期
 
 browseBackups 持有 BackupReadAccess 授权，连接 BackupBrowserDialog 和 verifyBackupFlow。Mac 已接入；文档宿主还需要 Rust 来源绑定及受信备份索引，手动备份目标不等同于受管理的索引。Linux 只构建，不开窗。

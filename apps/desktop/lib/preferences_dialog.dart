@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -337,7 +338,7 @@ class PreferencesForm extends StatelessWidget {
       const Text('只清理由 Keelune 复制且未被替换的内容。修改此选项会立即清除仍属于 Keelune 的复制内容。'),
       const SizedBox(height: 24),
       const Divider(height: 24),
-      if (showBackupOptions) ...[
+      if (showBackupOptions || onManualBackup != null || onBrowseBackups != null) ...[
         Text('备份', style: Theme.of(context).textTheme.titleSmall),
         if (backupLocation case final location?) ...[
           const SizedBox(height: 12),
@@ -387,41 +388,42 @@ class PreferencesForm extends StatelessWidget {
             ],
           ),
         ],
-        KSwitchRow(
-          key: const Key('backup-enabled'),
-          focusNode: focusNodes?['backup-enabled'],
-          contentPadding: EdgeInsets.zero,
-          title: const Text('自动备份'),
-          subtitle: const Text('开启后每日首次保存时备份；高风险操作前始终备份。'),
-          value: value.backupEnabled,
-          onChanged: !enabled
-              ? null
-              : (enabled) => change(
-                  value.copyWith(backupEnabled: enabled),
-                  'backup-enabled',
-                ),
-        ),
-        if (value.backupEnabled)
-          DropdownButtonFormField<int>(
-            key: const Key('backup-limit'),
-            focusNode: focusNodes?['backup-limit'],
-            initialValue: value.backupLimit,
-            decoration: const InputDecoration(labelText: '自动备份份数'),
-            items: [
-              for (final count in AppPreferences.backupChoices)
-                DropdownMenuItem(value: count, child: Text('$count 份')),
-            ],
+        if (showBackupOptions) ...[
+          KSwitchRow(
+            key: const Key('backup-enabled'),
+            focusNode: focusNodes?['backup-enabled'],
+            contentPadding: EdgeInsets.zero,
+            title: const Text('自动备份'),
+            subtitle: const Text('开启后每日首次保存时备份；高风险操作前始终备份。'),
+            value: value.backupEnabled,
             onChanged: !enabled
                 ? null
-                : (choice) {
-                    if (choice != null)
-                      change(
-                        value.copyWith(backupLimit: choice),
-                        'backup-limit',
-                      );
-                  },
+                : (enabled) => change(
+                    value.copyWith(backupEnabled: enabled),
+                    'backup-enabled',
+                  ),
           ),
-
+          if (value.backupEnabled)
+            DropdownButtonFormField<int>(
+              key: const Key('backup-limit'),
+              focusNode: focusNodes?['backup-limit'],
+              initialValue: value.backupLimit,
+              decoration: const InputDecoration(labelText: '自动备份份数'),
+              items: [
+                for (final count in AppPreferences.backupChoices)
+                  DropdownMenuItem(value: count, child: Text('$count 份')),
+              ],
+              onChanged: !enabled
+                  ? null
+                  : (choice) {
+                      if (choice != null)
+                        change(
+                          value.copyWith(backupLimit: choice),
+                          'backup-limit',
+                        );
+                    },
+            ),
+        ],
         if (onManualBackup != null || onBrowseBackups != null) ...[
           const SizedBox(height: 12),
           Wrap(
@@ -495,6 +497,7 @@ class PreferencesDialog extends StatefulWidget {
   final AppPreferences initial;
   final Future<AppPreferences> Function(AppPreferences) save;
   final bool showRestoreOptions, showRestoreNavigation, showBackupOptions;
+  final VoidCallback? onManualBackup;
   const PreferencesDialog({
     super.key,
     required this.initial,
@@ -502,6 +505,7 @@ class PreferencesDialog extends StatefulWidget {
     this.showRestoreOptions = true,
     this.showRestoreNavigation = true,
     this.showBackupOptions = true,
+    this.onManualBackup,
   });
   @override
   State<PreferencesDialog> createState() => _PreferencesDialogState();
@@ -548,6 +552,8 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
               showRestoreOptions: widget.showRestoreOptions,
               showRestoreNavigation: widget.showRestoreNavigation,
               showBackupOptions: widget.showBackupOptions,
+              onManualBackup: widget.onManualBackup,
+              canManualBackup: mapEquals(value.toMap(), widget.initial.toMap()),
               onChanged: (next) => setState(() => value = next),
             ),
             if (error != null)
