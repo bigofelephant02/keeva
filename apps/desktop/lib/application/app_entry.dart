@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../bridge_bootstrap.dart';
+import '../entry_theme.dart';
 import 'document_vaults.dart';
 import 'vault_entry_page.dart';
 import 'window_session.dart';
@@ -89,10 +90,7 @@ class AppEntry extends ConsumerWidget {
     }
 
     return AdaptivePageSurface(
-      color: KDesign(
-        profile: KProfile.desktop,
-        brightness: Theme.of(context).brightness,
-      ).surface,
+      color: entryDesign(context).surface,
       child: WelcomePage(
         onOpen: () => unavailable(context),
         onCreate: () => unavailable(context),
@@ -101,14 +99,7 @@ class AppEntry extends ConsumerWidget {
   }
 
   void unavailable(BuildContext context) {
-    final d = KDesign(
-      profile: switch (Theme.of(context).platform) {
-        TargetPlatform.iOS => KProfile.ios,
-        TargetPlatform.android => KProfile.android,
-        _ => KProfile.desktop,
-      },
-      brightness: Theme.of(context).brightness,
-    );
+    final d = entryDesign(context);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       KToast(

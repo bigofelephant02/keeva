@@ -53,7 +53,7 @@ abstract final class KeepluneTheme {
     Brightness brightness, {
     Color accent = fallbackAccent,
     bool highContrast = false,
-    KColorway colorway = KColorway.indigo,
+    KColorway colorway = KColorway.slateDraft,
     TargetPlatform? platform,
   }) {
     final hostPlatform = platform ?? defaultTargetPlatform;

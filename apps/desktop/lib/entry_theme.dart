@@ -10,6 +10,7 @@ KDesign entryDesign(BuildContext context) {
       _ => KProfile.desktop,
     },
     brightness: host.brightness,
+    colorway: host.extension<KDesign>()?.colorway ?? KColorway.slateDraft,
     highContrast: MediaQuery.maybeOf(context)?.highContrast ?? false,
   );
 }

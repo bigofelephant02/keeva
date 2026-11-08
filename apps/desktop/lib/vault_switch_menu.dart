@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'entry_theme.dart';
 import 'platform/contracts.dart';
 import 'vault_name_label.dart';
 
@@ -54,16 +55,10 @@ class VaultSwitchMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final host = Theme.of(context);
-    final profile = switch (host.platform) {
-      TargetPlatform.iOS => KProfile.ios,
-      TargetPlatform.android => KProfile.android,
-      _ => KProfile.desktop,
-    };
-    final d = KDesign(profile: profile, brightness: host.brightness);
-    final menu = KMenuMetrics(profile);
+    final design = entryDesign(context);
+    final menu = KMenuMetrics(design.profile);
     return Theme(
-      data: d.theme(),
+      data: design.theme().copyWith(platform: Theme.of(context).platform),
       child: KMenu<Object>(
         tooltip: _recentOnly ? '最近打开' : '切换密码库',
         icon: _recentOnly
@@ -77,13 +72,13 @@ class VaultSwitchMenu extends StatelessWidget {
           maxWidth: menu.width + 80,
         ),
         menuPadding: const EdgeInsets.all(KMenuMetrics.inset),
-        color: d.elevated,
+        color: design.elevated,
         surfaceTintColor: Colors.transparent,
         elevation: KMenuMetrics.elevation,
-        shadowColor: d.shadow,
+        shadowColor: design.shadow,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(KRadius.popover),
-          side: BorderSide(color: d.separator),
+          side: BorderSide(color: design.separator),
         ),
         onSelected: (value) {
           if (value is String) {
@@ -116,7 +111,7 @@ class VaultSwitchMenu extends StatelessWidget {
                   Icon(
                     Icons.folder_outlined,
                     size: menu.icon,
-                    color: d.secondary,
+                    color: design.secondary,
                   ),
                   const SizedBox(width: KMenuMetrics.iconGap),
                   Expanded(
@@ -129,7 +124,7 @@ class VaultSwitchMenu extends StatelessWidget {
                             ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: d.typography.control,
+                      style: design.typography.control,
                     ),
                   ),
                   if (!_recentOnly)
@@ -159,7 +154,7 @@ class VaultSwitchMenu extends StatelessWidget {
           if (!_recentOnly) ...[
             if (recent.isNotEmpty) const KMenuDivider(),
             item(
-              d,
+              design,
               menu,
               VaultMenuAction.switchVault,
               Icons.folder_open_outlined,
@@ -168,7 +163,7 @@ class VaultSwitchMenu extends StatelessWidget {
             ),
             if (showCreate)
               item(
-                d,
+                design,
                 menu,
                 VaultMenuAction.createVault,
                 Icons.add,
@@ -177,7 +172,7 @@ class VaultSwitchMenu extends StatelessWidget {
               ),
             if (canClose)
               item(
-                d,
+                design,
                 menu,
                 VaultMenuAction.closeVault,
                 Icons.close,
@@ -189,7 +184,7 @@ class VaultSwitchMenu extends StatelessWidget {
         child: _recentOnly
             ? null
             : ConstrainedBox(
-                constraints: BoxConstraints(minHeight: d.metrics.target),
+                constraints: BoxConstraints(minHeight: design.metrics.target),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,

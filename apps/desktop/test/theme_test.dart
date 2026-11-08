@@ -30,6 +30,33 @@ void main() {
     ));
   });
 
+  testWidgets('window and entry routes share the slate palette', (tester) async {
+    for (final platform in [
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+      TargetPlatform.android,
+    ]) {
+      for (final brightness in Brightness.values) {
+        final theme = KeepluneTheme.create(brightness, platform: platform);
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          darkTheme: theme,
+          themeAnimationDuration: Duration.zero,
+          themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+          home: Builder(builder: (context) {
+            expect(KDesign.of(context).colorway, KColorway.slateDraft);
+            final entry = entryTheme(context);
+            expect(entry.platform, platform);
+            expect(entry.extension<KDesign>()?.colorway, KColorway.slateDraft);
+            expect(entry.extension<KDesign>()?.selection,
+                KeepluneTheme.workspace(context).extension<KDesign>()?.selection);
+            return const SizedBox.shrink();
+          }),
+        ));
+      }
+    }
+  });
+
   for (final colorway in [KColorway.indigo, KColorway.slateDraft]) {
     for (final brightness in Brightness.values) {
       test('${colorway.name} ${brightness.name} strengthens contrast', () {
