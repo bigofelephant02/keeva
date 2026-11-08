@@ -3,6 +3,7 @@ import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, vaultAuthenticatio
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
+import '../platform/recovery_read_access.dart';
 import '../bridge/recovery_cleanup.dart';
 import '../bridge/document_restore.dart';
 import '../platform/safe_write_access.dart';
@@ -530,20 +531,20 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             _host == owner && _source == source;
         final disposition = await prepareRecoveryForUnlock(
           isCurrent: current,
-          inspect: () async {
-            final registration = await recovery.openRecoveryRead(selection, owner, source);
-            if (registration == null) return VaultRecoveryStatus.none;
-            try {
-              return await queryRecoveryDisposition(
+          inspect: () => readRecoveryState(
+            selection: selection,
+            isCurrent: current,
+            access: (selection) async {
+              final registration = await recovery.openRecoveryRead(selection, owner, source);
+              if (registration == null) return null;
+              return RecoveryReadLease(
                 host: owner,
                 source: source,
                 registration: BigInt.from(registration),
-                isCurrent: current,
+                release: () => recovery.closeRecoveryRead(owner, registration),
               );
-            } finally {
-              await recovery.closeRecoveryRead(owner, registration);
-            }
-          },
+            },
+          ),
           cleanup: () async {
             final registration = await recovery.openRestoreScope(selection, owner, source);
             try {

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/recovery_state.dart';
+import 'package:keeplune/platform/recovery_read_access.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -104,7 +105,11 @@ void main() {
     RustLib.initMock(api: SyntheticRustApi());
   });
   Future<VaultRecoveryStatus> read() =>
-      readRecoveryState(selection: 'synthetic', isCurrent: () => current);
+      readRecoveryState(
+        selection: 'synthetic',
+        access: const ChannelRecoveryReadAccess(channel).borrow,
+        isCurrent: () => current,
+      );
   for (final (disposition, expected) in [
     (frb.BridgeRecoveryDisposition.none, VaultRecoveryStatus.none),
     (frb.BridgeRecoveryDisposition.unsaved, VaultRecoveryStatus.unsaved),
@@ -163,6 +168,28 @@ void main() {
     expect(api.calls, 0);
     expect(closed, [4]);
   });
+  test('lock while returning a document lease discards its recovery result', () async {
+    var releases = 0;
+    await expectLater(
+      readRecoveryState(
+        selection: 'synthetic',
+        access: (_) async => RecoveryReadLease(
+          host: BigInt.two,
+          source: BigInt.from(3),
+          registration: BigInt.from(4),
+          release: () async {
+            releases++;
+            current = false;
+          },
+        ),
+        isCurrent: () => current,
+      ),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
+    );
+    expect(api.calls, 1);
+    expect(releases, 1);
+  });
+
   test('foreign selection is not queried', () async {
     scope['selection'] = 'new-selection';
     await expectLater(read(), throwsA(isA<PlatformException>()));

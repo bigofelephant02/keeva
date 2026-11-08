@@ -13,6 +13,7 @@ import 'preference_storage.dart';
 import 'content_actions.dart';
 import 'document_files.dart';
 import 'vault_unlock_access.dart';
+import 'recovery_read_access.dart';
 
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
@@ -102,6 +103,7 @@ class PlatformServices {
     required this.runtime,
     this.documentFiles,
     this.vaultUnlockAccess,
+    this.recoveryReadAccess,
     this.readQuickUnlockContext,
     this.clipboard,
     this.websiteLauncher,
@@ -131,6 +133,7 @@ class PlatformServices {
   final CoreRuntime runtime;
   final DocumentFiles? documentFiles;
   final VaultUnlockAccess? vaultUnlockAccess;
+  final RecoveryReadAccess? recoveryReadAccess;
   final Future<Map<String, dynamic>?> Function(String selection)? readQuickUnlockContext;
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;

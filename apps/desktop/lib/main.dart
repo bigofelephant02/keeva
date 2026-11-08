@@ -2215,6 +2215,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           isCurrent: openedCurrent,
           inspect: () => readRecoveryState(
             selection: selection,
+            access: ref.read(platformServicesProvider).recoveryReadAccess,
             isCurrent: openedCurrent,
           ),
           cleanup: () async {
@@ -3290,6 +3291,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final disposition = await readRecoveryState(
         selection: selection,
+        access: ref.read(platformServicesProvider).recoveryReadAccess,
         isCurrent: isCurrent,
       );
       if (isCurrent()) {

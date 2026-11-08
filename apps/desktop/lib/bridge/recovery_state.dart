@@ -1,11 +1,9 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import '../platform/recovery_read_access.dart';
 
-const _platform = MethodChannel('dev.keeplune/core');
 const _maxInteger = 0x7fffffffffffffff;
-bool _identity(Object? value) =>
-    value is int && value > 0 && value <= _maxInteger;
 
 PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
@@ -41,48 +39,48 @@ Future<VaultRecoveryStatus?> prepareRecoveryForUnlock({
 /// A failed inspection must never be interpreted as "no recovery record".
 Future<VaultRecoveryStatus> readRecoveryState({
   required String? selection,
+  required RecoveryReadAccess? access,
   required bool Function() isCurrent,
 }) async {
   if (selection == null || !isCurrent()) throw _stale();
-  Map<String, dynamic>? scope;
+  if (access == null) throw _unavailable();
+  RecoveryReadLease? lease;
   try {
-    scope = await _platform.invokeMapMethod<String, dynamic>(
-      'prepareRecoveryReadScope',
-      {'selection': selection},
-    );
+    lease = await access(selection);
+  } on PlatformException catch (failure) {
+    if (!isCurrent() || failure.code == 'core_4') throw _stale();
+    throw _unavailable();
   } catch (_) {
+    if (!isCurrent()) throw _stale();
     throw _unavailable();
   }
-  if (!isCurrent()) {
-    if (_identity(scope?['registration'])) {
-      await _close(scope!['registration'] as int);
-    }
-    throw _stale();
+  if (lease == null) {
+    if (!isCurrent()) throw _stale();
+    return VaultRecoveryStatus.none;
   }
-  // No app-private location: the existing platform open result explicitly
-  // explains read-only access. This is not a failed Rust record inspection.
-  if (scope == null) return VaultRecoveryStatus.none;
-  if (!_identity(scope['registration'])) throw _unavailable();
-  final registration = scope['registration'] as int;
+  final VaultRecoveryStatus status;
   try {
-    if (scope['selection'] != selection ||
-        !_identity(scope['host']) ||
-        !_identity(scope['source'])) {
-      throw _stale();
-    }
-    final host = scope['host'] as int, source = scope['source'] as int;
-    return await queryRecoveryDisposition(
-      host: BigInt.from(host),
-      source: BigInt.from(source),
-      registration: BigInt.from(registration),
+    if (!isCurrent()) throw _stale();
+    if (lease.registration <= BigInt.zero ||
+        lease.registration > BigInt.from(_maxInteger)) throw _unavailable();
+    status = await _queryRecoveryDisposition(
+      host: lease.host,
+      source: lease.source,
+      registration: lease.registration,
       isCurrent: isCurrent,
     );
   } finally {
-    await _close(registration);
+    try {
+      await lease.release();
+    } catch (_) {
+      // A stale grant cannot alter the result of the current inspection.
+    }
   }
+  if (!isCurrent()) throw _stale();
+  return status;
 }
 
-Future<VaultRecoveryStatus> queryRecoveryDisposition({
+Future<VaultRecoveryStatus> _queryRecoveryDisposition({
   required BigInt host,
   required BigInt source,
   required BigInt registration,
@@ -120,14 +118,4 @@ Future<VaultRecoveryStatus> queryRecoveryDisposition({
     frb.BridgeRecoveryDisposition.alreadySaved => VaultRecoveryStatus.alreadySaved,
     frb.BridgeRecoveryDisposition.conflict => VaultRecoveryStatus.conflict,
   };
-}
-
-Future<void> _close(int registration) async {
-  try {
-    await _platform.invokeMethod<bool>('closeRecoveryReadScope', {
-      'registration': registration,
-    });
-  } catch (_) {
-    // A source reset may already have closed this exact registration.
-  }
 }
