@@ -50,12 +50,15 @@ class VaultSessionSurface extends StatefulWidget {
 class _VaultSessionSurfaceState extends State<VaultSessionSurface>
     with WidgetsBindingObserver {
   StreamSubscription<Object?>? _systemLocks;
+  final _shortcutFocus = FocusNode(debugLabel: 'vault-window-shortcuts');
+  FocusNode? _workspaceFocus;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _subscribe();
+    if (widget.workspaceBusy) _focusLockShortcut();
   }
 
   @override
@@ -86,12 +89,37 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
       unawaited(_systemLocks?.cancel());
       _subscribe();
     }
+    if (oldWidget.workspaceBusy != widget.workspaceBusy) {
+      if (widget.workspaceBusy) {
+        final current = FocusManager.instance.primaryFocus;
+        if (current?.ancestors.contains(_shortcutFocus) == true) {
+          _workspaceFocus = current;
+        }
+        _focusLockShortcut();
+      } else {
+        final previous = _workspaceFocus;
+        _workspaceFocus = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !widget.workspaceBusy &&
+              previous?.context?.mounted == true && previous!.canRequestFocus) {
+            previous.requestFocus();
+          }
+        });
+      }
+    }
+  }
+
+  void _focusLockShortcut() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.workspaceBusy) _shortcutFocus.requestFocus();
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_systemLocks?.cancel());
+    _shortcutFocus.dispose();
     super.dispose();
   }
 
@@ -124,8 +152,10 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
               ),
       ),
     );
-    if (content != null && widget.workspaceHandlesShortcuts) return surface;
     return VaultPageShortcuts(
+      lockOnly: content != null &&
+          (widget.workspaceHandlesShortcuts || widget.workspaceBusy),
+      focusNode: _shortcutFocus,
       commands: widget.commands,
       useMeta: widget.useMetaForShortcuts,
       moveEntries: widget.moveEntries,

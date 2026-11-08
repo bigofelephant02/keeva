@@ -54,7 +54,7 @@ void main() {
     final focus = FocusNode();
     addTearDown(focus.dispose);
     final key = GlobalKey();
-    var presses = 0;
+    var presses = 0, locks = 0, opens = 0;
     final button = TextButton(
       key: key,
       focusNode: focus,
@@ -63,8 +63,12 @@ void main() {
     );
     Future<void> show({required bool busy}) => tester.pumpWidget(MaterialApp(
       home: VaultSessionSurface(
-        commands: ActionRegistry({}),
+        commands: ActionRegistry({
+          AppCommand.lock: CommandBinding(enabled: () => true, execute: () => locks++),
+          AppCommand.open: CommandBinding(enabled: () => true, execute: () => opens++),
+        }),
         useMetaForShortcuts: false,
+        workspaceHandlesShortcuts: true,
         accessPage: (_) => const SizedBox.shrink(),
         workspace: Center(child: button),
         workspaceBusy: busy,
@@ -82,8 +86,16 @@ void main() {
     await tester.tap(find.byKey(key), warnIfMissed: false);
     expect(presses, 0);
     expect(key.currentContext, same(mountedButton));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(opens, 0);
+    expect(locks, 1);
 
     await show(busy: false);
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
     await tester.tap(find.byKey(key));
     expect(presses, 1);
   });

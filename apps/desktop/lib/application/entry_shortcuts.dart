@@ -36,6 +36,7 @@ class EntrySelectionActivator extends ShortcutActivator {
 Map<ShortcutActivator, VoidCallback> workspaceShortcutBindings(
   ActionRegistry commands, {
   required bool useMeta,
+  bool lockOnly = false,
 }) {
   const bindings = [
     (LogicalKeyboardKey.keyF, false, AppCommand.find),
@@ -51,24 +52,27 @@ Map<ShortcutActivator, VoidCallback> workspaceShortcutBindings(
   ];
   return {
     for (final (key, shift, command) in bindings)
+      if (!lockOnly || command == AppCommand.lock)
+        EntrySelectionActivator(
+          key,
+          shift: shift,
+          meta: useMeta,
+          control: !useMeta,
+          enabled: () => commands.isEnabled(command),
+        ): () => unawaited(commands.invoke(command)),
+    if (!lockOnly) ...{
+      for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter])
+        EntrySelectionActivator(
+          key,
+          enabled: () => commands.isEnabled(AppCommand.entryEditSelection),
+        ): () => unawaited(commands.invoke(AppCommand.entryEditSelection)),
       EntrySelectionActivator(
-        key,
-        shift: shift,
+        LogicalKeyboardKey.backspace,
         meta: useMeta,
         control: !useMeta,
-        enabled: () => commands.isEnabled(command),
-      ): () => unawaited(commands.invoke(command)),
-    for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter])
-      EntrySelectionActivator(
-        key,
-        enabled: () => commands.isEnabled(AppCommand.entryEditSelection),
-      ): () => unawaited(commands.invoke(AppCommand.entryEditSelection)),
-    EntrySelectionActivator(
-      LogicalKeyboardKey.backspace,
-      meta: useMeta,
-      control: !useMeta,
-      enabled: () => commands.isEnabled(AppCommand.recycleSelection),
-    ): () => unawaited(commands.invoke(AppCommand.recycleSelection)),
+        enabled: () => commands.isEnabled(AppCommand.recycleSelection),
+      ): () => unawaited(commands.invoke(AppCommand.recycleSelection)),
+    },
   };
 }
 
@@ -81,11 +85,15 @@ class VaultPageShortcuts extends StatelessWidget {
     required this.child,
     this.moveEntries,
     this.dismiss,
+    this.lockOnly = false,
+    this.focusNode,
   });
 
   final ActionRegistry commands;
   final bool useMeta;
   final Widget child;
+  final bool lockOnly;
+  final FocusNode? focusNode;
   final ({bool Function() enabled, ValueChanged<int> move})? moveEntries;
   final ({bool Function() enabled, VoidCallback run})? dismiss;
 
@@ -95,19 +103,19 @@ class VaultPageShortcuts extends StatelessWidget {
     final cancel = dismiss;
     return CallbackShortcuts(
       bindings: {
-        ...workspaceShortcutBindings(commands, useMeta: useMeta),
-        if (navigation != null)
+        ...workspaceShortcutBindings(commands, useMeta: useMeta, lockOnly: lockOnly),
+        if (!lockOnly && navigation != null)
           ...workspaceEntryNavigationBindings(
             enabled: navigation.enabled,
             move: navigation.move,
           ),
-        if (cancel != null)
+        if (!lockOnly && cancel != null)
           EntrySelectionActivator(
             LogicalKeyboardKey.escape,
             enabled: cancel.enabled,
           ): cancel.run,
       },
-      child: Focus(autofocus: true, child: child),
+      child: Focus(focusNode: focusNode, autofocus: !lockOnly, child: child),
     );
   }
 }
