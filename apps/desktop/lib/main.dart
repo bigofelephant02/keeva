@@ -232,8 +232,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       vaultName,
       error,
       selected,
-      sourceSelection,
       sourceNotice;
+  String? get sourceSelection => mounted ? sessionController.selectedSource : null;
+  set sourceSelection(String? value) => sessionController.selectedSource = value;
   int recovery = 0;
   int get groupTotal => groupList.total;
   String? get selectedGroup => sidebarLocation.group;

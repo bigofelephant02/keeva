@@ -53,6 +53,9 @@ final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
 class WindowSessionController extends ValueNotifier<WindowSession> {
   WindowSessionController() : super(WindowSession(operation: 0));
 
+  /// Opaque selection identity retained while a vault is locked.
+  String? selectedSource;
+
   int advance() {
     value = value.advance();
     return value.operation;
@@ -64,7 +67,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool Function() isCurrent,
     bool restoringSubmittedSave = false,
   }) async {
-    bool current() => isCurrent() && value.accepts(operation);
+    bool current() => isCurrent() &&
+        value.accepts(operation) && selectedSource == session.selection;
     if (!current()) return false;
     // An accepted recovery must finish its pending save before the regular
     // session readback. Its caller still checks the recovery revision.

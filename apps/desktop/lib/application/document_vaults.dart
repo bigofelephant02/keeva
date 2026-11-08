@@ -229,6 +229,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _windowSession.clearSession();
       _workspace = null;
       _document = selected;
+      _windowSession.selectedSource = selected.id;
       _authenticatedName = null;
       if (recentId != null || previous?.id != selected.id) {
         _activeRecentId = recentId;
@@ -616,6 +617,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _workspace = null;
     final old = _document;
     _document = null;
+    _windowSession.selectedSource = null;
     _activeRecentId = null;
     _authenticatedName = null;
     busy = false;
@@ -633,6 +635,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     if (_document != null) unawaited(files.release(_document!.id));
+    _windowSession.selectedSource = null;
     if (_ownsWindowSession) _windowSession.dispose();
     super.dispose();
   }
