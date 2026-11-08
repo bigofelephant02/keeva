@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
-import '../platform/recovery_read_access.dart';
+import '../platform/recovery_directory_access.dart';
 
 const _maxInteger = 0x7fffffffffffffff;
 
@@ -39,12 +39,12 @@ Future<VaultRecoveryStatus?> prepareRecoveryForUnlock({
 /// A failed inspection must never be interpreted as "no recovery record".
 Future<VaultRecoveryStatus> readRecoveryState({
   required String? selection,
-  required RecoveryReadAccess? access,
+  required RecoveryDirectoryAccess? access,
   required bool Function() isCurrent,
 }) async {
   if (selection == null || !isCurrent()) throw _stale();
   if (access == null) throw _unavailable();
-  RecoveryReadLease? lease;
+  RecoveryDirectoryLease? lease;
   try {
     lease = await access(selection);
   } on PlatformException catch (failure) {

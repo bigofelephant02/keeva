@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/recovery_cleanup.dart';
+import 'package:keeplune/platform/recovery_directory_access.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -73,8 +74,11 @@ void main() {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null),
   );
-  Future<void> cleanup() =>
-      cleanupSavedRecovery(selection: 'synthetic', isCurrent: () => current);
+  Future<void> cleanup() => cleanupSavedRecovery(
+    selection: 'synthetic',
+    access: const ChannelRecoveryDirectoryAccess(channel).borrowCleanup,
+    isCurrent: () => current,
+  );
   Matcher code(String value) =>
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', value));
   test(

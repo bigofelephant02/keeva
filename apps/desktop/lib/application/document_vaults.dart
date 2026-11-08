@@ -3,7 +3,7 @@ import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, vaultAuthenticatio
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
-import '../platform/recovery_read_access.dart';
+import '../platform/recovery_directory_access.dart';
 import '../bridge/recovery_cleanup.dart';
 import '../bridge/document_restore.dart';
 import '../platform/safe_write_access.dart';
@@ -537,7 +537,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             access: (selection) async {
               final registration = await recovery.openRecoveryRead(selection, owner, source);
               if (registration == null) return null;
-              return RecoveryReadLease(
+              return RecoveryDirectoryLease(
                 host: owner,
                 source: source,
                 registration: BigInt.from(registration),
@@ -545,19 +545,19 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               );
             },
           ),
-          cleanup: () async {
-            final registration = await recovery.openRestoreScope(selection, owner, source);
-            try {
-              await cleanupSavedRecoveryWithScope(
+          cleanup: () => cleanupSavedRecovery(
+            selection: selection,
+            isCurrent: current,
+            access: (selection) async {
+              final registration = await recovery.openRestoreScope(selection, owner, source);
+              return RecoveryDirectoryLease(
                 host: owner,
                 source: source,
                 registration: BigInt.from(registration),
-                isCurrent: current,
+                release: () => recovery.closeRestoreScope(owner, registration),
               );
-            } finally {
-              await recovery.closeRestoreScope(owner, registration);
-            }
-          },
+            },
+          ),
         );
         if (disposition == null || !current()) return;
         if (disposition == VaultRecoveryStatus.unsaved &&

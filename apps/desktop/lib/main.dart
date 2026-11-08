@@ -2222,6 +2222,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             try {
               await recovery_cleanup.cleanupSavedRecovery(
                 selection: selection,
+                access: ref.read(platformServicesProvider).recoveryCleanupAccess,
                 isCurrent: openedCurrent,
               );
             } on PlatformException {

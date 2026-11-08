@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/recovery_state.dart';
-import 'package:keeplune/platform/recovery_read_access.dart';
+import 'package:keeplune/platform/recovery_directory_access.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -107,7 +107,7 @@ void main() {
   Future<VaultRecoveryStatus> read() =>
       readRecoveryState(
         selection: 'synthetic',
-        access: const ChannelRecoveryReadAccess(channel).borrow,
+        access: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
         isCurrent: () => current,
       );
   for (final (disposition, expected) in [
@@ -173,7 +173,7 @@ void main() {
     await expectLater(
       readRecoveryState(
         selection: 'synthetic',
-        access: (_) async => RecoveryReadLease(
+        access: (_) async => RecoveryDirectoryLease(
           host: BigInt.two,
           source: BigInt.from(3),
           registration: BigInt.from(4),

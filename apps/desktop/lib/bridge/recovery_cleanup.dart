@@ -1,11 +1,13 @@
 import 'package:flutter/services.dart';
 
+import '../platform/recovery_directory_access.dart';
 import '../src/rust/api.dart' as frb;
 
-const _platform = MethodChannel('dev.keeplune/core');
 const _maxInteger = 0x7fffffffffffffff;
-bool _identity(Object? value) =>
-    value is int && value > 0 && value <= _maxInteger;
+bool _identity(BigInt value) =>
+    value > BigInt.zero && value <= BigInt.from(_maxInteger);
+PlatformException _invalidScope() =>
+    PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
 PlatformException _uncertain() =>
     PlatformException(code: 'core_15', message: '无法确认恢复记录的清理结果，请重新打开密码库后核对。');
 
@@ -13,55 +15,40 @@ PlatformException _uncertain() =>
 /// Native only lends the persisted same-directory grant and private scope.
 Future<void> cleanupSavedRecovery({
   required String? selection,
+  required RecoveryDirectoryAccess? access,
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent() || selection == null) {
     throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
   }
-  final scope = await _platform.invokeMapMethod<String, dynamic>(
-    'prepareCleanupRecoveryScope',
-    {'selection': selection},
-  );
-  if (scope == null || !_identity(scope['registration'])) {
-    throw PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
-  }
-  final registration = scope['registration'] as int;
+  final lease = await access?.call(selection);
+  if (lease == null) throw _invalidScope();
   try {
-    if (!_identity(scope['host']) || !_identity(scope['source'])) {
-      throw PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
-    }
-    final host = scope['host'] as int, source = scope['source'] as int;
-    if (!isCurrent() || scope['selection'] != selection) {
+    if (!isCurrent()) {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
     }
-    await cleanupSavedRecoveryWithScope(
-      host: BigInt.from(host),
-      source: BigInt.from(source),
-      registration: BigInt.from(registration),
-      isCurrent: isCurrent,
-    );
+    if (!_identity(lease.host) ||
+        !_identity(lease.source) ||
+        !_identity(lease.registration))
+      throw _invalidScope();
+    await _cleanupWithScope(lease, isCurrent);
   } finally {
-    // A late close only withdraws this exact registration, never a newer source.
     try {
-      await _platform.invokeMethod<bool>('closeCleanupRecoveryScope', {
-        'registration': registration,
-      });
+      await lease.release();
     } catch (_) {
-      /* Source reset may already have withdrawn the capability. */
+      // The exact source may already have been retired.
     }
   }
+  if (!isCurrent()) throw _uncertain();
 }
 
-
-Future<void> cleanupSavedRecoveryWithScope({
-  required BigInt host,
-  required BigInt source,
-  required BigInt registration,
-  required bool Function() isCurrent,
-}) async {
-  if (!isCurrent()) {
-    throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
-  }
+Future<void> _cleanupWithScope(
+  RecoveryDirectoryLease lease,
+  bool Function() isCurrent,
+) async {
+  final host = lease.host,
+      source = lease.source,
+      registration = lease.registration;
   try {
     final result = await frb.cleanupSavedRecovery(
       hostHandle: host,
