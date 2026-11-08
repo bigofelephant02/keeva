@@ -16,6 +16,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_avatar.dart';
 import '../entry_detail_layout.dart';
+import '../vault_detail_field.dart';
 import '../entry_presentation.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
@@ -691,41 +692,26 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   Widget fieldRow(core.BridgeEntryField field) {
     final name = field.name;
     final value = values[name];
-    return KDetailField(
-      label: name == 'Notes' ? null : label(name),
-      monospace: name == 'Password',
-      value: Text(value ?? (field.protected && name != 'Notes' ? '••••••••' : '未显示')),
-      actions: [
-        if (field.protected && name != 'URL')
-          KIconButton(
-            tooltip: '${value == null ? '显示' : '隐藏'}${label(name)}',
-            onPressed: reading.contains(name)
-                ? null
-                : () {
-                    if (value == null) {
-                      read(field);
-                    } else {
-                      timers.remove(name)?.cancel();
-                      setState(() => values.remove(name));
-                    }
-                  },
-            icon: Icon(
-              value == null ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-            ),
-          ),
-        if (name == 'URL' && widget.access.canOpenWebsite)
-          KIconButton(
-            tooltip: '打开网址',
-            onPressed: openingWebsite ? null : openWebsite,
-            icon: const Icon(Icons.open_in_new),
-          ),
-        if (widget.access.canCopy)
-          KIconButton(
-            tooltip: '复制${label(name)}',
-            onPressed: () => copy(field),
-            icon: const Icon(Icons.copy_outlined),
-          ),
-      ],
+    return VaultDetailField(
+      name: name,
+      label: label(name),
+      protected: field.protected,
+      publicValue: value,
+      revealedValue: field.protected ? value : null,
+      showToggle: field.protected && name != 'URL',
+      onToggle: reading.contains(name)
+          ? null
+          : () {
+              if (value == null) {
+                read(field);
+              } else {
+                timers.remove(name)?.cancel();
+                setState(() => values.remove(name));
+              }
+            },
+      showWebsite: name == 'URL' && widget.access.canOpenWebsite,
+      onOpenWebsite: openingWebsite ? null : openWebsite,
+      onCopy: widget.access.canCopy ? () => copy(field) : null,
     );
   }
 

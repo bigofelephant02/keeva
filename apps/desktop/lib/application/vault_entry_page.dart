@@ -1,5 +1,6 @@
 import 'vault_workspace_page.dart';
 import '../entry_theme.dart';
+import '../keelune_theme.dart';
 
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -248,15 +249,16 @@ class _VaultEntryPageState extends State<VaultEntryPage>
       brightness: Theme.of(context).brightness,
     );
     final welcome = !creating && model.name == null;
+    final theme = model.unlocked ? KeepluneTheme.workspace(context) : d.theme();
     return Theme(
-      data: d.theme(),
+      data: theme,
       child: PopScope(
         canPop: !creating && !model.busy,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) back();
         },
         child: AdaptivePageSurface(
-          color: d.surface,
+          color: theme.colorScheme.surface,
           child: Column(
             children: [
               if (!welcome && creating)

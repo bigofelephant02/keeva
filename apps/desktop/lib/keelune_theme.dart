@@ -7,6 +7,12 @@ abstract final class KeepluneTheme {
   static const spacing = (xs: 4.0, sm: 8.0, md: 12.0, lg: 16.0, xl: 24.0);
   static const fallbackAccent = Color(0xFF4F5BD5);
 
+  static ThemeData workspace(BuildContext context) => create(
+    Theme.of(context).brightness,
+    highContrast: MediaQuery.highContrastOf(context),
+    colorway: KColorway.slateDraft,
+  );
+
   static ThemeData create(
     Brightness brightness, {
     Color accent = fallbackAccent,

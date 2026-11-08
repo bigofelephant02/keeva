@@ -6,6 +6,7 @@ import 'welcome_page.dart';
 import 'entry_theme.dart';
 import 'save_conflict_dialog.dart';
 import 'entry_avatar.dart';
+import 'vault_detail_field.dart';
 import 'entry_detail_layout.dart';
 import 'entry_presentation.dart';
 import 'application/entry_order.dart';
@@ -8971,42 +8972,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       'URL' => selectedURL,
       _ => null,
     };
-    return KDetailField(
-      label: name == 'Notes' ? null : label,
-      monospace: name == 'Password',
-      value: !hidden && publicValue != null
-          ? SelectableText(publicValue)
-          : Text(value ?? (hidden && name != 'Notes' ? '••••••••' : '未显示')),
-      actions: [
-        if (name == 'URL')
-          KIconButton(
-            key: const Key('open-entry-url'),
-            tooltip: '打开网址',
-            onPressed: busy || editing || leaving || openingURL
-                ? null
-                : openWebsite,
-            icon: const Icon(Icons.open_in_new, semanticLabel: '打开网址'),
-          ),
-        if (hidden ||
-            (name != 'URL' &&
-                (defaultTargetPlatform != TargetPlatform.macOS ||
-                    name != 'UserName')))
-          KIconButton(
-            tooltip: value == null ? '查看' : '隐藏',
-            onPressed: () => fieldAction(name),
-            icon: Icon(
-              value == null
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-              semanticLabel: '${value == null ? '查看' : '隐藏'}$label',
-            ),
-          ),
-        KIconButton(
-          tooltip: '复制',
-          onPressed: () => fieldAction(name, copy: true),
-          icon: Icon(Icons.copy_outlined, semanticLabel: '复制$label'),
-        ),
-      ],
+    return VaultDetailField(
+      name: name,
+      label: label,
+      protected: hidden,
+      publicValue: publicValue,
+      revealedValue: value,
+      showWebsite: name == 'URL',
+      onOpenWebsite: busy || editing || leaving || openingURL ? null : openWebsite,
+      showToggle: hidden ||
+          (name != 'URL' &&
+              (defaultTargetPlatform != TargetPlatform.macOS || name != 'UserName')),
+      onToggle: () => fieldAction(name),
+      onCopy: () => fieldAction(name, copy: true),
     );
   }
 
@@ -9215,11 +9193,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         autofocus: true,
         child: Theme(
           data: unlocked
-              ? KeepluneTheme.create(
-                  Theme.of(context).brightness,
-                  highContrast: KDesign.of(context).highContrast,
-                  colorway: KColorway.slateDraft,
-                )
+              ? KeepluneTheme.workspace(context)
               : token == null
               ? entryDesign(context).theme()
               : Theme.of(context),
