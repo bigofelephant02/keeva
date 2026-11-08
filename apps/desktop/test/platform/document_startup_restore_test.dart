@@ -512,6 +512,9 @@ void main() {
       recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer, const AppPreferences(),
       ),
+      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+        writer, const AppPreferences(),
+      ),
     );
     addTearDown(model.dispose);
 
@@ -529,6 +532,11 @@ void main() {
       'closeDocumentSaveScope',
       'closeDocumentRestoreScope',
     ]);
+
+    final workspace = model.workspace as RustVaultWorkspaceAccess;
+    await workspace.saveDocument(BigInt.one);
+    expect(core.saves, 2);
+    expect(calls.skip(7), ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
   });
 
   test('lock revokes an in-flight startup source before its result arrives', () async {

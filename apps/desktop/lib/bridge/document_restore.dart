@@ -8,8 +8,10 @@ import 'safe_save.dart';
 import 'session_write_state.dart';
 import 'vault_unlock.dart' show recoveryUnlockError;
 
+typedef RestoredDocument = ({core.BridgeVaultUnlock unlock, int writer});
+
 /// Resume a submitted save using the Rust recovery receipt and scoped writer.
-Future<core.BridgeVaultUnlock> restoreDocumentAndSave({
+Future<RestoredDocument> restoreDocumentAndSave({
   required BigInt host,
   required BigInt source,
   required String selection,
@@ -23,7 +25,7 @@ Future<core.BridgeVaultUnlock> restoreDocumentAndSave({
   if (!isCurrent()) throw stale();
   final registration = await access.openRestoreScope(selection, host, source);
   core.BridgeRecoveryUnlock? accepted;
-  late final core.BridgeVaultUnlock unlocked;
+  late final RestoredDocument restored;
   try {
     if (!isCurrent()) throw stale();
     final receipt = await core.restoreVault(
@@ -66,13 +68,16 @@ Future<core.BridgeVaultUnlock> restoreDocumentAndSave({
       isCurrent: isCurrent,
       access: saveAccess(receipt.writer.toInt()),
     );
-    unlocked = core.BridgeVaultUnlock(
-      host: host,
-      source: source,
-      sessionHandle: receipt.sessionHandle,
-      epoch: receipt.epoch,
-      editable: true,
-      vaultName: receipt.vaultName,
+    restored = (
+      unlock: core.BridgeVaultUnlock(
+        host: host,
+        source: source,
+        sessionHandle: receipt.sessionHandle,
+        epoch: receipt.epoch,
+        editable: true,
+        vaultName: receipt.vaultName,
+      ),
+      writer: receipt.writer.toInt(),
     );
   } on core.BridgeRecoveryUnlockError catch (error) {
     throw recoveryUnlockError(error);
@@ -98,5 +103,5 @@ Future<core.BridgeVaultUnlock> restoreDocumentAndSave({
     }
   }
   if (!isCurrent()) throw stale();
-  return unlocked;
+  return restored;
 }

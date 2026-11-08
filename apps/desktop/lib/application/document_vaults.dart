@@ -347,7 +347,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (generation != _generation) return;
     }
     final owner = _host!;
-    core.BridgeVaultUnlock? restored;
+    RestoredDocument? restored;
     try {
       if (files case final DocumentRecoveryAccess recovery) {
         final source = _source!;
@@ -410,7 +410,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _ => null,
       };
       final saveAccess = editingSaveAccess;
-      final result = restored ?? await core.unlockDocumentSource(
+      final result = restored?.unlock ?? await core.unlockDocumentSource(
         hostHandle: owner,
         sourceHandle: source,
         password: password,
@@ -439,6 +439,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               isCurrent: openingCurrent,
             )
           : null;
+      final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
       bool sessionCurrent() => openingCurrent() && identical(_windowSession.session, session);
       final page = await core.queryEntryPage(
@@ -456,9 +457,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _workspace = RustVaultWorkspaceAccess(
         session,
         sessionCurrent,
-        documentWriteAccess: authorization == null
+        documentWriteAccess: writer == null || saveAccess == null
             ? null
-            : () => saveAccess!(authorization.writer.toInt()),
+            : () => saveAccess(writer),
         backupReadAccess: backupReadAccess?.call(source.toInt()),
         onBackupRestored: ({required uncertain}) {
           if (!sessionCurrent()) return;

@@ -299,7 +299,9 @@ void main() {
         isCurrent: () => current,
       );
       if (outcome == 'saved') {
-        expect((await restore).sessionHandle, BigInt.one);
+        final restored = await restore;
+        expect(restored.unlock.sessionHandle, BigInt.one);
+        expect(restored.writer, 17);
       } else {
         final code = switch (outcome) {
           'password' => 'core_5',
