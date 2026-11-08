@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
 import '../bridge/recovery_cleanup.dart';
+import '../bridge/document_restore.dart';
+import '../platform/safe_write_access.dart';
 import '../platform/vault_creation_access.dart';
 import '../preferences_dialog.dart';
 import '../platform/content_actions.dart';
@@ -56,8 +58,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.creationAccess,
     this.preferences,
     this.restoreRecentOnStartup,
+    this.recoverySaveAccess,
   });
   final AppPreferences Function()? preferences;
+  final DocumentSafeWriteAccess Function(int writer)? recoverySaveAccess;
   final Future<bool> Function()? restoreRecentOnStartup;
   final SensitiveClipboard? clipboard;
   final Future<String> Function()? entryMetadataDirectory;
@@ -336,6 +340,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (generation != _generation) return;
     }
     final owner = _host!;
+    core.BridgeVaultUnlock? restored;
     try {
       if (files case final DocumentRecoveryAccess recovery) {
         final source = _source!;
@@ -369,6 +374,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           } finally {
             await recovery.closeRestoreScope(owner, cleanup);
           }
+        } else if (disposition == 1 &&
+            recovery is DocumentRestoreAccess &&
+            recoverySaveAccess != null) {
+          restored = await restoreDocumentAndSave(
+            host: owner,
+            source: source,
+            selection: selection,
+            password: password,
+            access: recovery,
+            saveAccess: recoverySaveAccess!,
+            isCurrent: current,
+          );
         } else if (disposition != 0) {
           throw PlatformException(
             code: 'recovery_required',
@@ -377,7 +394,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         if (!current()) return;
       }
-      final result = await core.unlockDocumentSource(
+      final result = restored ?? await core.unlockDocumentSource(
         hostHandle: _host!,
         sourceHandle: _source!,
         password: password,

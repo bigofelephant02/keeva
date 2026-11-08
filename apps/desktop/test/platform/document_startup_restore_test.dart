@@ -6,6 +6,9 @@ import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
+import 'package:flutter/services.dart';
+import 'package:keeplune/platform/linux_documents.dart';
+import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -153,6 +156,86 @@ class _RecoveryCore extends _Core {
   }
 }
 
+class _ResumeFiles extends _RecoveryFiles implements DocumentRestoreAccess {
+  int claims = 0;
+
+  @override
+  Future<bool> claimRecovery(BridgeRecoveryUnlock receipt) async {
+    expect(receipt.registration, BigInt.from(4));
+    claims++;
+    return true;
+  }
+}
+
+class _ResumeCore extends _RecoveryCore {
+  int saves = 0;
+
+  @override
+  Future<BridgeRecoveryUnlock> crateApiRestoreVault({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required String password,
+  }) async => BridgeRecoveryUnlock(
+    host: hostHandle,
+    source: sourceHandle,
+    registration: registration,
+    sessionHandle: BigInt.one,
+    epoch: BigInt.one,
+    writer: BigInt.from(8),
+    authority: BigInt.from(9),
+  );
+
+  @override
+  Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async => BridgeSessionWriteState(
+    epoch: epoch,
+    revision: BigInt.one,
+    dirty: true,
+    canSave: true,
+    needsRecovery: false,
+    readOnlyReasons: const [],
+  );
+
+  @override
+  Future<BridgeSaveState> crateApiSafeSave({
+    required BridgeSafeSaveRequest request,
+    required BridgeSafeSavePolicy policy,
+    required BigInt expectedRevision,
+  }) async {
+    expect(request.writer, BigInt.from(8));
+    expect(expectedRevision, BigInt.one);
+    saves++;
+    return BridgeSaveState(
+      epoch: request.epoch,
+      revision: expectedRevision,
+      savedRevision: expectedRevision,
+      phase: BridgeSavePhase.clean,
+    );
+  }
+
+  @override
+  Future<BridgeEntryPage> crateApiQueryEntryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+    required BridgeEntryQuery query,
+  }) async {
+    expect(saves, 1);
+    return BridgeEntryPage(
+      epoch: epoch,
+      revision: BigInt.one,
+      offset: offset,
+      total: BigInt.zero,
+      entries: const [],
+    );
+  }
+}
+
 void main() {
   test('pending recovery prevents ordinary unlock and closes its read grant', () async {
     final core = _RecoveryCore();
@@ -187,6 +270,43 @@ void main() {
     expect(files.cleanupClosed, 1);
     expect(core.unlocks, 1);
   });
+
+  test(
+    'document unlock resumes a submitted save when scoped writing is provided',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final core = _ResumeCore();
+      final files = _ResumeFiles();
+      RustLib.dispose();
+      RustLib.initMock(api: core);
+      const channel = MethodChannel('test/document-resume');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'prepareDocumentSaveScope' ? 5 : true,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final model = DocumentVaults(
+        files,
+        _Runtime(),
+        recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+          writer,
+          const AppPreferences(),
+          channel: channel,
+        ),
+      );
+      addTearDown(model.dispose);
+
+      expect(await model.openRecent(location.id), isTrue);
+      expect(await model.unlock('synthetic-password'), isTrue);
+      expect(model.unlocked, isTrue);
+      expect(core.unlocks, 0);
+      expect(core.saves, 1);
+      expect(files.claims, 1);
+      expect(files.cleanupClosed, 1);
+    },
+  );
 
   test('lock revokes an in-flight startup source before its result arrives', () async {
     final core = _Core()..pendingOpen = Completer<BigInt>();
