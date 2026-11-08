@@ -445,21 +445,12 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) unawaited(cancel());
-    },
-    child: CallbackShortcuts(
-      bindings: {
-        ...workspaceShortcutBindings(
-          draftCommands,
-          useMeta: ref.watch(platformServicesProvider).useMetaForShortcuts,
-        ),
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            unawaited(cancel()),
-      },
-      child: Focus(autofocus: true, child: editor(context)),
+  Widget build(BuildContext context) => VaultBackAction(
+    onBack: () => unawaited(cancel()),
+    child: VaultPageShortcuts(
+      commands: draftCommands,
+      useMeta: ref.watch(platformServicesProvider).useMetaForShortcuts,
+      child: editor(context),
     ),
   );
 

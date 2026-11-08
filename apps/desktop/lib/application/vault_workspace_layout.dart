@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../platform/contracts.dart';
@@ -343,19 +342,7 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
       if (back == null && widget.onEditorBack == null) return body;
       // Keep the content mounted when a resize or editor transition changes
       // whether back belongs to the pane or the enclosing route.
-      return CallbackShortcuts(
-        bindings: {
-          if (routeBack != null)
-            const SingleActivator(LogicalKeyboardKey.escape): routeBack,
-        },
-        child: PopScope(
-          canPop: routeBack == null,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) routeBack?.call();
-          },
-          child: body,
-        ),
-      );
+      return VaultBackAction(onBack: routeBack, child: body);
     },
   );
 }

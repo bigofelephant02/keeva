@@ -120,6 +120,31 @@ class VaultPageShortcuts extends StatelessWidget {
   }
 }
 
+/// Routes Escape and system back to the same mounted workspace action.
+class VaultBackAction extends StatelessWidget {
+  const VaultBackAction({super.key, required this.onBack, required this.child});
+
+  final VoidCallback? onBack;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final back = onBack;
+    return CallbackShortcuts(
+      bindings: {
+        if (back != null) const SingleActivator(LogicalKeyboardKey.escape): back,
+      },
+      child: PopScope(
+        canPop: back == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) back?.call();
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
 bool workspaceEntrySelectionHasFocus({
   required FocusNode search,
   required FocusNode entries,
