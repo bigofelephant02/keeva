@@ -175,6 +175,12 @@ class UnsupportedRuntime implements CoreRuntime {
 
 class UnsupportedLocations implements VaultLocations {
   @override
+  Future<VaultLocation?> selectRecovery(
+    String id, {
+    required String? currentSelection,
+  }) async => unavailable();
+
+  @override
   Future<VaultLocation?> choose({required String? currentSelection}) async =>
       unavailable();
   @override

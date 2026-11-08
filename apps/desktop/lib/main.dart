@@ -1608,7 +1608,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       unawaited(refreshQuickUnlock());
     }
     if (state == AppLifecycleState.detached)
-      unawaited(coreChannel.invokeMethod<void>('lock'));
+      unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
   }
 
   void clearSelection() {
@@ -2083,9 +2083,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final uncertain = restored || e.code == 'core_15';
       if (uncertain) {
         try {
-          await coreChannel.invokeMethod<bool>('closeSelection', {
-            'selection': sourceSelection,
-          });
+          final location = sourceSelection;
+          if (location != null) {
+            await platformCall((locations) => locations.close(location));
+          }
         } catch (_) {
           /* Reopening may already have reset the platform source. */
         }
@@ -2165,26 +2166,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     setState(() {
       editing = false;
     });
-    if (id == null) return;
+    final recoveryId = id;
+    if (recoveryId == null) return;
     final request = sessionController.advance();
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      final opened = await coreChannel.invokeMapMethod<String, dynamic>(
-        'selectRecoveryLocation',
-        {'selection': selection, 'id': id},
+      final opened = await platformCall(
+        (locations) => locations.selectRecovery(recoveryId, currentSelection: selection),
       );
       if (!mounted || request != operation || opened == null) return;
-      setState(() {
-        clearView();
-        name = opened['name'] as String?;
-        sourceSelection = opened['selection'] as String?;
-        // This is the selected recovery screen, not a validity judgment.
-        // Rust authenticates the record before any recovery or output.
-        recovery = 4;
-      });
+      setState(() => adoptLocation(opened));
     } on PlatformException catch (e) {
       if (mounted && request == operation) setState(() => failure(e));
     } finally {
@@ -2859,8 +2853,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     Map<String, dynamic> current,
     String mutation, {
     required bool Function() isCurrent,
-    String method = 'mutate',
-    Map<String, dynamic>? arguments,
   }) async {
     final coordinator = mutationCoordinator(current, operation);
     var staged = false;
@@ -2869,8 +2861,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       try {
         final result = await coordinator.run(
           staged: staged,
-          method: method,
-          arguments: arguments ?? {'mutation': mutation},
+          method: 'mutate',
+          arguments: {'mutation': mutation},
           isCurrent: isCurrent,
           invoke: (method, arguments) =>
               invokeSessionCommand(current, method, arguments),
@@ -2885,9 +2877,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           setState(() => dirty = false);
           return {'dirty': false, 'authorized': true};
         }
-        if (result == MutationSaveResult.editUnconfirmed &&
-            method == 'addAttachment')
-          return null;
         throw PlatformException(
           code: 'save_unconfirmed',
           message: '无法确认保存结果，请重新打开密码库核对',
@@ -2908,14 +2897,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         ].contains(error.code)) {
           rethrow;
         }
-        if (!staged) {
-          if (method == 'addAttachment')
-            throw PlatformException(
-              code: error.code,
-              message: '无法添加附件，请检查文件与保存权限后重试',
-            );
-          rethrow;
-        }
+        if (!staged) rethrow;
         problem = '修改已保留，尚未写入密码库。请检查空间与权限后重试保存。';
       }
       if (!isCurrent()) return null;
@@ -3676,7 +3658,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     retireToAuthentication();
     final started = operation;
     try {
-      await coreChannel.invokeMethod<void>('lock');
+      await workspaceWindow?.revokeSession();
       await refreshLockedRecovery();
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
@@ -4373,10 +4355,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       return accepted;
     }
-    return coreChannel.invokeMapMethod<String, dynamic>(method, {
-      ...current,
-      ...arguments,
-    });
+    throw StateError('Unsupported mutation coordinator action: $method');
   }
 
   SafeWriteAccess get _safeWriteAccess =>

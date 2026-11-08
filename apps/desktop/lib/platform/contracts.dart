@@ -56,6 +56,8 @@ abstract interface class VaultLocations {
 
   Future<VaultLocation> reload(String selection);
 
+  Future<VaultLocation?> selectRecovery(String id, {required String? currentSelection});
+
   /// Must compare the exact selection. False means it was already replaced.
   /// Release access only: never delete a vault, recovery record or key.
   Future<bool> close(String selection);
@@ -86,6 +88,7 @@ abstract interface class WorkspacePaneWidthStorage {
 /// Native window integration. The workspace owns command decisions and state.
 abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
   Future<Map<String, bool>?> pointerModifiers();
+  Future<void> revokeSession();
   Future<void> present(Map<String, Object?> state);
   void handleEvents(Future<Object?> Function(String, Object?)? handler);
 }

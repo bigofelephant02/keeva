@@ -67,6 +67,29 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   @override
+  Future<VaultLocation?> selectRecovery(
+    String id, {
+    required String? currentSelection,
+  }) async {
+    final raw = await call<Object>('selectRecoveryLocation', {
+      'selection': currentSelection,
+      'id': id,
+    });
+    if (raw == null) return null;
+    if (raw is Map &&
+        raw['selection'] is String && (raw['selection'] as String).isNotEmpty &&
+        raw['name'] is String && (raw['name'] as String).isNotEmpty) {
+      return VaultLocation(
+        selection: raw['selection'] as String,
+        name: raw['name'] as String,
+        // A selected recovery source still requires Rust authentication.
+        recovery: 4,
+      );
+    }
+    throw const PlatformFailure('invalid', '恢复位置无效，请重新选择');
+  }
+
+  @override
   Future<bool> close(String selection) async =>
       await call<bool>('closeSelection', {'selection': selection}) == true;
   @override
@@ -142,6 +165,9 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   @override
   Future<Map<String, bool>?> pointerModifiers() =>
       channel.invokeMapMethod<String, bool>('pointerModifiers');
+
+  @override
+  Future<void> revokeSession() => channel.invokeMethod<void>('lock');
 
   @override
   Future<void> present(Map<String, Object?> state) =>

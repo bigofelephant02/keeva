@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/main.dart';
+import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/recovery_picker.dart';
 
 import 'editing_test.dart' show SyntheticCore;
@@ -48,7 +50,11 @@ class RecoveryCore extends SyntheticCore {
   }
 }
 
-Future<void> setup(WidgetTester tester, RecoveryCore core) async {
+Future<void> setup(
+  WidgetTester tester,
+  RecoveryCore core, {
+  bool waitForCatalog = true,
+}) async {
   tester.view.physicalSize = const Size(900, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -59,11 +65,27 @@ Future<void> setup(WidgetTester tester, RecoveryCore core) async {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, null),
   );
-  await tester.pumpWidget(const KeepluneApp());
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      platformServicesProvider.overrideWithValue(
+        createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false),
+      ),
+    ],
+    child: const KeepluneApp(),
+  ));
   await tester.pumpAndSettle();
-  await tester.ensureVisible(find.byKey(const Key('recover-drafts')));
-  await tester.tap(find.byKey(const Key('recover-drafts')));
-  await tester.pumpAndSettle();
+  unawaited(
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('recoveryRequested'),
+          ),
+          (_) {},
+        ),
+  );
+  await tester.pump();
+  if (waitForCatalog) await tester.pumpAndSettle();
 }
 
 Future<void> lock(WidgetTester tester) async {
@@ -140,20 +162,7 @@ void main() {
     (tester) async {
       final core = RecoveryCore()..listing = Completer<Object?>();
       // Avoid waiting for an intentional loading spinner to settle.
-      tester.view.physicalSize = const Size(1120, 760);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(coreChannel, core.handle);
-      addTearDown(
-        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(coreChannel, null),
-      );
-      await tester.pumpWidget(const KeepluneApp());
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('recover-drafts')));
-      await tester.pump();
+      await setup(tester, core, waitForCatalog: false);
       await lock(tester);
       core.listing!.complete({
         'items': [
