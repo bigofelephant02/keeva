@@ -3,6 +3,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+/// Product density follows the same width boundary as the workspace panes.
+KProfile keeluneProfile(BuildContext context) {
+  final media = MediaQuery.maybeOf(context);
+  if (media == null) return KProfile.desktop;
+  final width = media.size.width - media.padding.horizontal;
+  return width < KLayout.medium ? KProfile.compact : KProfile.desktop;
+}
+
 /// Common application frame for startup, vault access and workspace routes.
 class KeeluneAppShell extends StatelessWidget {
   const KeeluneAppShell({
@@ -33,6 +41,18 @@ class KeeluneAppShell extends StatelessWidget {
       Brightness.dark,
       highContrast: true,
     ),
+    builder: (context, child) {
+      final host = Theme.of(context);
+      return Theme(
+        data: KeepluneTheme.create(
+          host.brightness,
+          highContrast: MediaQuery.highContrastOf(context),
+          platform: host.platform,
+          profile: keeluneProfile(context),
+        ),
+        child: child!,
+      );
+    },
     home: home,
   );
 }
@@ -47,6 +67,7 @@ abstract final class KeepluneTheme {
     highContrast: MediaQuery.highContrastOf(context),
     colorway: KColorway.slateDraft,
     platform: Theme.of(context).platform,
+    profile: keeluneProfile(context),
   );
 
   static ThemeData create(
@@ -55,14 +76,12 @@ abstract final class KeepluneTheme {
     bool highContrast = false,
     KColorway colorway = KColorway.slateDraft,
     TargetPlatform? platform,
+    KProfile profile = KProfile.desktop,
   }) {
     final hostPlatform = platform ?? defaultTargetPlatform;
     final d = KDesign(
-      profile: switch (hostPlatform) {
-        TargetPlatform.iOS => KProfile.ios,
-        TargetPlatform.android => KProfile.android,
-        _ => KProfile.desktop,
-      },
+      profile: profile,
+      typographyPlatform: hostPlatform,
       brightness: brightness,
       highContrast: highContrast,
       colorway: colorway,
@@ -128,27 +147,23 @@ abstract final class KeepluneTheme {
   }
 }
 
-/// Flat desktop thumb; avoids the adaptive Cupertino thumb's shadow.
+/// The workspace uses a flat thumb in wide layouts.
 class KeepluneScrollBehavior extends MaterialScrollBehavior {
   const KeepluneScrollBehavior();
 
   @override
   Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
-    if (axisDirectionToAxis(details.direction) != Axis.vertical) return child;
-    switch (getPlatform(context)) {
-      case TargetPlatform.macOS:
-      case TargetPlatform.windows:
-      case TargetPlatform.linux:
-        return RawScrollbar(
-          controller: details.controller,
-          thickness: 4,
-          radius: const Radius.circular(2),
-          crossAxisMargin: 4,
-          thumbColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .5),
-          child: child,
-        );
-      default:
-        return child;
+    if (axisDirectionToAxis(details.direction) != Axis.vertical ||
+        keeluneProfile(context).touch) {
+      return child;
     }
+    return RawScrollbar(
+      controller: details.controller,
+      thickness: 4,
+      radius: const Radius.circular(2),
+      crossAxisMargin: 4,
+      thumbColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .5),
+      child: child,
+    );
   }
 }

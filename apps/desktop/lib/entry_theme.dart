@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'keelune_theme.dart' show keeluneProfile;
+
 KDesign entryDesign(BuildContext context) {
   final host = Theme.of(context);
   return KDesign(
-    profile: switch (host.platform) {
-      TargetPlatform.iOS => KProfile.ios,
-      TargetPlatform.android => KProfile.android,
-      _ => KProfile.desktop,
-    },
+    profile: keeluneProfile(context),
+    typographyPlatform: host.platform,
     brightness: host.brightness,
     colorway: host.extension<KDesign>()?.colorway ?? KColorway.slateDraft,
     highContrast: MediaQuery.maybeOf(context)?.highContrast ?? false,

@@ -24,7 +24,7 @@ class VaultWorkspaceLayout {
 
   WorkspacePaneMode get mode => width >= threeColumnMinimum
       ? WorkspacePaneMode.wide
-      : width >= 820
+      : width >= KLayout.medium
       ? WorkspacePaneMode.medium
       : WorkspacePaneMode.narrow;
 

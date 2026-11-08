@@ -475,7 +475,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       typographyPlatform: switch (profile) {
         KProfile.desktop => defaultTargetPlatform,
         KProfile.ios => TargetPlatform.iOS,
-        KProfile.android => TargetPlatform.android,
+        KProfile.android || KProfile.compact => TargetPlatform.android,
       },
     );
     return MaterialApp(

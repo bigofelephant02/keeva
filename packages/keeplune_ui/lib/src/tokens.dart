@@ -179,7 +179,7 @@ class KDesign extends ThemeExtension<KDesign> {
       platform: switch (profile) {
         KProfile.desktop => TargetPlatform.macOS,
         KProfile.ios => TargetPlatform.iOS,
-        KProfile.android => TargetPlatform.android,
+        KProfile.android || KProfile.compact => TargetPlatform.android,
       },
       fontFamily: family,
       scaffoldBackgroundColor: background,

@@ -11,7 +11,11 @@ double contrastRatio(Color foreground, Color background) {
 }
 
 void main() {
-  testWidgets('Linux uses desktop metrics with its own input platform', (tester) async {
+  testWidgets('wide Linux uses desktop metrics with its own input platform', (tester) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final mac = KeepluneTheme.create(
       Brightness.dark,
       platform: TargetPlatform.macOS,
@@ -53,6 +57,37 @@ void main() {
             return const SizedBox.shrink();
           }),
         ));
+      }
+    }
+  });
+
+  testWidgets('matching viewport widths use matching product geometry on all hosts', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final platform in [TargetPlatform.macOS, TargetPlatform.linux, TargetPlatform.android]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: KeepluneTheme.create(Brightness.light, platform: platform),
+        themeAnimationDuration: Duration.zero,
+        home: Builder(builder: (context) {
+          final profile = MediaQuery.sizeOf(context).width < KLayout.medium
+              ? KProfile.compact
+              : KProfile.desktop;
+          final workspace = KeepluneTheme.workspace(context);
+          final entry = entryTheme(context);
+          for (final theme in [workspace, entry]) {
+            expect(theme.platform, platform);
+            final design = theme.extension<KDesign>()!;
+            expect(design.profile, profile);
+            expect(design.metrics.workspaceRowHeight, profile.touch ? 64 : 52);
+            expect(design.metrics.target, profile.touch ? 48 : 36);
+          }
+          return const SizedBox.shrink();
+        }),
+      ));
+      for (final width in [400.0, 1100.0]) {
+        tester.view.physicalSize = Size(width, 760);
+        await tester.pumpAndSettle();
       }
     }
   });

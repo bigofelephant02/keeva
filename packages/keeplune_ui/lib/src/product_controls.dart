@@ -16,7 +16,10 @@ KDesign _design(BuildContext context) => Theme.of(context).extension<KDesign>() 
     TargetPlatform.iOS => KProfile.ios,
     _ => KProfile.desktop,
   }, brightness: Theme.of(context).brightness);
-Widget _surface(BuildContext context, Widget child) => Theme(data: _design(context).theme(), child: child);
+Widget _surface(BuildContext context, Widget child) => Theme(
+  data: _design(context).theme().copyWith(platform: Theme.of(context).platform),
+  child: child,
+);
 
 ButtonStyle kActionStyle(BuildContext context, String role, ButtonStyle? custom) {
   final d = _design(context);
