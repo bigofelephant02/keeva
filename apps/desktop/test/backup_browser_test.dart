@@ -176,8 +176,10 @@ void main() {
         PlatformException(code: 'storage', message: '磁盘暂时不可用'),
       );
       await tester.pumpAndSettle();
-      expect(find.text('磁盘暂时不可用'), findsOneWidget);
-      await tester.scrollUntilVisible(more, 250);
+      expect(find.text('暂时无法加载备份，请重试。'), findsOneWidget);
+      expect(find.text('磁盘暂时不可用'), findsNothing);
+      await tester.ensureVisible(more);
+      await tester.pumpAndSettle();
       await tester.tap(more);
       await tester.pumpAndSettle();
       expect(calls, 2);

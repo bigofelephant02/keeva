@@ -1,5 +1,5 @@
 import '../bridge/manual_backup.dart';
-import '../bridge/session_write_state.dart';
+import 'manual_backup_flow.dart';
 import '../platform/manual_backup_access.dart';
 import 'dart:io';
 
@@ -315,17 +315,15 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   );
   @override
   Future<ManualBackupRequest?> prepareBackup(ManualBackupAccess access) async {
-    final state = await readSessionWriteState(session, isCurrent: isCurrent);
-    if (state.dirty || state.needsRecovery) {
-      throw PlatformException(
-        code: 'backup',
-        message: '请先完成当前密码库的保存，再创建备份。',
-      );
-    }
+    final revision = await prepareBackupSession(
+      session: session,
+      isCurrent: isCurrent,
+    );
+    if (revision == null) return null;
     return prepareManualBackup(
       access: access,
       session: session,
-      expectedRevision: state.revision,
+      expectedRevision: revision,
       isCurrent: isCurrent,
     );
   }

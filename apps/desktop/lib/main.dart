@@ -2097,56 +2097,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           });
           try {
             requireConfirmedMutationState();
-            var state = await state_bridge.readSessionWriteState(
-              unlocked,
+            final revision = await prepareBackupSession(
+              session: unlocked,
               isCurrent: isCurrent,
+              authorize: () => authorizeSelectedEditing({
+                ...session!,
+                'selection': selection,
+              }),
+              save: (revision) async {
+                await saveBoundSession(session!, expectedRevision: revision.toInt());
+                if (isCurrent()) setState(() => dirty = false);
+              },
             );
-            if (!isCurrent()) return;
-            if (state.needsRecovery)
-              throw PlatformException(
-                code: 'core_14',
-                message: '请重新打开密码库以完成上次保存，再恢复备份。',
-              );
-            final revision = state.revision;
-            if (state.dirty) {
-              if (!state.canSave) {
-                final granted = await authorizeSelectedEditing({
-                  ...session!,
-                  'selection': selection,
-                });
-                if (!isCurrent() || !granted) return;
-                state = await state_bridge.readSessionWriteState(
-                  unlocked,
-                  isCurrent: isCurrent,
-                );
-                if (!isCurrent()) return;
-                if (!state.canSave ||
-                    state.needsRecovery ||
-                    state.revision != revision)
-                  throw PlatformException(
-                    code: 'core_10',
-                    message: '密码库状态已改变，请重新确认恢复。',
-                  );
-              }
-              await saveBoundSession(
-                session!,
-                expectedRevision: revision.toInt(),
-              );
-              if (!isCurrent()) return;
-              setState(() => dirty = false);
-              state = await state_bridge.readSessionWriteState(
-                unlocked,
-                isCurrent: isCurrent,
-              );
-              if (!isCurrent()) return;
-              if (state.dirty ||
-                  state.needsRecovery ||
-                  state.revision != revision)
-                throw PlatformException(
-                  code: 'core_10',
-                  message: '密码库状态已改变，请重新确认恢复。',
-                );
-            }
+            if (revision == null || !isCurrent()) return;
           } on PlatformException catch (e) {
             if (!isCurrent()) return;
             final retry = await showBackupDialog<bool>(
@@ -5383,50 +5346,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       error = null;
     });
     try {
-      var state = await state_bridge.readSessionWriteState(
-        session,
-        isCurrent: isCurrent,
-      );
-      if (!isCurrent() || editing || leaving) return;
       requireConfirmedMutationState();
-      if (state.needsRecovery)
-        throw PlatformException(
-          code: 'backup',
-          message: '暂时无法创建备份，请重新打开密码库以完成上次保存。',
-        );
-      if (state.dirty) {
-        final revision = state.revision;
-        if (!state.canSave) {
-          final granted = await authorizeSelectedEditing(current);
-          if (!isCurrent() || !granted) return;
-          state = await state_bridge.readSessionWriteState(
-            session,
-            isCurrent: isCurrent,
-          );
-          if (!isCurrent()) return;
-          if (!state.canSave ||
-              state.needsRecovery ||
-              state.revision != revision)
-            throw PlatformException(
-              code: 'backup',
-              message: '密码库状态已改变，修改仍保留，请稍后重试备份。',
-            );
-        }
-        await saveBoundSession(current!, expectedRevision: revision.toInt());
-        if (!isCurrent()) return;
-        setState(() => dirty = false);
-        state = await state_bridge.readSessionWriteState(
-          session,
-          isCurrent: isCurrent,
-        );
-        if (!isCurrent()) return;
-        if (state.dirty || state.needsRecovery || state.revision != revision)
-          throw PlatformException(
-            code: 'backup',
-            message: '修改已保存，但暂时无法创建备份，请稍后重试。',
-          );
-      }
-      final revision = state.revision;
+      final revision = await prepareBackupSession(
+        session: session,
+        isCurrent: isCurrent,
+        authorize: () => authorizeSelectedEditing(current),
+        save: (revision) async {
+          await saveBoundSession(current!, expectedRevision: revision.toInt());
+          if (isCurrent()) setState(() => dirty = false);
+        },
+      );
+      if (revision == null || !isCurrent() || editing || leaving) return;
       final saved = await runManualBackupFlow(
         prepare: () => manual_backup.prepareManualBackup(
           access: access,
