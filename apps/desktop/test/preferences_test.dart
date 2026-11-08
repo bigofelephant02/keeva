@@ -194,6 +194,7 @@ Widget preferencesFixtureApp() {
         preferences: host.preferences,
         safeWriteAccess: host.safeWriteAccess,
         backupReadAccess: host.backupReadAccess,
+        workspaceWindow: host.workspaceWindow,
       )),
     ],
     child: const KeepluneApp(),
@@ -366,7 +367,7 @@ void main() {
         tester.widget<VaultWindow>(find.byType(VaultWindow)).listDensity,
         'compact',
       );
-      expect(find.byType(PreferencesDialog), findsNothing);
+      expect(find.byType(PreferencesAutosaveDialog), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -464,7 +465,7 @@ void main() {
       await tester.pump();
       await native('locked');
       await tester.pumpAndSettle();
-      expect(find.byType(PreferencesDialog), findsNothing);
+      expect(find.byType(PreferencesAutosaveDialog), findsNothing);
       await openPreferences(tester);
       backend.pending!.complete({
         'appearance': 'dark',
@@ -477,7 +478,7 @@ void main() {
         'backupLimit': 12,
       });
       await tester.pumpAndSettle();
-      expect(find.byType(PreferencesDialog), findsOneWidget);
+      expect(find.byType(PreferencesAutosaveDialog), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
@@ -489,7 +490,7 @@ void main() {
     await setup(tester, PreferencesBackend());
     final settings = native('settingsRequested');
     await tester.pumpAndSettle();
-    expect(find.byType(PreferencesDialog), findsOneWidget);
+    expect(find.byType(PreferencesAutosaveDialog), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     await settings;

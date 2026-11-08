@@ -41,7 +41,7 @@ class RecoveryCore extends SyntheticCore {
     }
     if (call.method == 'selectRecoveryLocation') {
       selected++;
-      expect((call.arguments as Map)['id'], base64Encode(List.filled(32, 7)));
+      expectSync((call.arguments as Map)['id'], base64Encode(List.filled(32, 7)));
       if (selection != null) return selection!.future;
       expectedSource = 'detached-source';
       return {'name': 'retained.kdbx', 'selection': expectedSource};
