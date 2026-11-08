@@ -64,7 +64,13 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   }
 
   void _pointerActivity(PointerEvent event) {
-    if (event is PointerDownEvent || event is PointerScrollEvent) _resetIdleTimer();
+    if (event is PointerDownEvent ||
+        event is PointerHoverEvent ||
+        event is PointerMoveEvent ||
+        event is PointerScrollEvent ||
+        event is PointerPanZoomUpdateEvent) {
+      _resetIdleTimer();
+    }
   }
 
   bool _keyActivity(KeyEvent event) {

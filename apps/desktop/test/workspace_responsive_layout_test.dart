@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,7 +42,10 @@ void main() {
 
     await show('first');
     await tester.pump(const Duration(seconds: 4));
-    await tester.tap(find.text('工作区'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.text('工作区')));
+    addTearDown(mouse.removePointer);
+    await mouse.moveBy(const Offset(8, 0));
     await tester.pump(const Duration(seconds: 4));
     expect(locks, 0);
 
