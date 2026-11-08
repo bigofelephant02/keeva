@@ -14,6 +14,20 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test('only the native window host opens a separate settings window', () async {
+    const core = MethodChannel('dev.keeplune/core');
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(core, (call) async {
+      calls.add(call.method);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(core, null));
+    await createPlatformServices(TargetPlatform.macOS).openPreferencesWindow!();
+    expect(calls, ['showSettingsWindow']);
+    expect(createPlatformServices(TargetPlatform.linux).openPreferencesWindow, isNull);
+    expect(createPlatformServices(TargetPlatform.android).openPreferencesWindow, isNull);
+  });
+
   test('clipboard adapter forwards the absolute write window', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'copySensitiveText');

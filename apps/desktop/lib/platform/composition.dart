@@ -117,6 +117,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       clipboard: const MacosSensitiveClipboard(
         MethodChannel('dev.keeplune/core'),
       ),
+      openPreferencesWindow: () => const MethodChannel('dev.keeplune/core')
+          .invokeMethod<void>('showSettingsWindow'),
       preferences: const ChannelPreferenceStorage(
         MethodChannel('dev.keeplune/core'),
       ),

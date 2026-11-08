@@ -72,6 +72,7 @@ class PlatformServices {
     this.clipboard,
     this.websiteLauncher,
     this.preferences,
+    this.openPreferencesWindow,
     this.documentPublication,
     this.safeWriteAccess,
     this.documentRecoverySaveAccess,
@@ -91,6 +92,7 @@ class PlatformServices {
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
   final PreferenceStorage? preferences;
+  final Future<void> Function()? openPreferencesWindow;
   final DocumentPublication? documentPublication;
   final SafeWriteAccess? safeWriteAccess;
   final DocumentSaveAccessFactory? documentRecoverySaveAccess;

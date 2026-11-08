@@ -108,6 +108,7 @@ import 'src/rust/api.dart'
         BridgeEntrySummary;
 
 import 'bridge/host_state.dart';
+import 'platform/preference_storage.dart';
 import 'application/app_entry.dart';
 import 'application/vault_access_page.dart';
 import 'keelune_theme.dart';
@@ -125,6 +126,8 @@ void discardNativeAttachmentTokens(Iterable<String> tokens) {
 
 DraftAttachmentsController createDraftAttachmentsController() =>
     DraftAttachmentsController(discard: discardNativeAttachmentTokens);
+
+const _legacyPreferenceStorage = ChannelPreferenceStorage(coreChannel);
 
 Future<void> main() async {
   ProtectedClipboardBinding();
@@ -162,8 +165,8 @@ class _KeepluneAppState extends State<KeepluneApp> {
   void initState() {
     super.initState();
     final revision = appearanceRevision;
-    coreChannel
-        .invokeMapMethod<String, dynamic>('preferences')
+    _legacyPreferenceStorage
+        .read()
         .then((value) {
           if (mounted && revision == appearanceRevision)
             setState(() {
@@ -1331,7 +1334,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             AppCommand.settings: CommandBinding(
               enabled: () =>
                   mounted &&
-                  (defaultTargetPlatform == TargetPlatform.macOS ||
+                  (ref.read(platformServicesProvider).openPreferencesWindow != null ||
                       (!busy && !editing && !leaving)),
               execute: showPreferences,
             ),
@@ -1975,9 +1978,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> showPreferences() async {
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
+    final openWindow = ref.read(platformServicesProvider).openPreferencesWindow;
+    if (openWindow != null) {
       try {
-        await coreChannel.invokeMethod<bool>('showSettingsWindow');
+        await openWindow();
       } on PlatformException catch (e) {
         if (mounted) setState(() => failure(e));
       }
@@ -1989,9 +1993,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       editing = true;
     });
     try {
-      final initial = await coreChannel.invokeMapMethod<String, dynamic>(
-        'preferences',
-      );
+      final initial = await _legacyPreferenceStorage.read();
       if (!mounted || started != operation) return;
       final saved = await showDialog<AppPreferences>(
         context: context,
@@ -2001,15 +2003,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           return PreferencesDialog(
             initial: AppPreferences.fromMap(initial),
             save: (value) async {
-              final result = await coreChannel.invokeMapMethod<String, dynamic>(
-                'setPreferences',
-                value.toMap(),
-              );
-              if (result == null)
-                throw PlatformException(
-                  code: 'preferences',
-                  message: '无法保存设置，请重试',
-                );
+              final result = await _legacyPreferenceStorage.write(value.toMap());
               return AppPreferences.fromMap(result);
             },
           );
