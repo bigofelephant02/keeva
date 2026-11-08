@@ -1869,8 +1869,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: currentLocation,
         reopen: () async {
           setState(() => clearView(selection: (id: selection, filename: null)));
-          final result = await reloadLocation(selection);
-          if (!currentLocation()) return false;
+          final result = await reloadLocation(selection, request);
+          if (result == null || !currentLocation()) return false;
           setState(() {
             adoptLocation(result);
             busy = false;
@@ -2121,11 +2121,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     sourceNotice = location.readOnlyNotice;
   }
 
-  Future<VaultLocation> reloadLocation(String? selection) {
-    if (selection == null || selection.isEmpty) {
-      throw PlatformException(code: 'core_4', message: '文件位置已改变，请重新打开密码库');
+  Future<VaultLocation?> reloadLocation(String? selection, int started) =>
+      platformCall((locations) => vaultOpenFlow.reloadCurrent(
+        selection,
+        isCurrent: () => mounted && started == operation,
+        release: (opened) => releaseLateLocation(locations, opened),
+      ));
+
+  Future<void> releaseLateLocation(VaultLocations locations, VaultLocation opened) async {
+    // The system may already have moved the window to another selection.
+    if (opened.selection == sourceSelection && name != null) return;
+    final closed = await locations.close(opened.selection);
+    if (closed && mounted && sourceSelection == opened.selection && name == null) {
+      setState(() => sessionController.clearSession(
+        selection: (id: null, filename: null),
+      ));
     }
-    return platformCall((_) => vaultOpenFlow.reload(selection));
   }
 
   Future<void> open({String? recentID, String? recoveryID}) async {
@@ -2153,17 +2164,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
         adopt: (opened) => setState(() => adoptLocation(opened)),
         recentChanged: recoveryID == null ? () => setState(() {}) : null,
-        release: (opened) async {
-          // The system may already have moved the window to another selection.
-          if (opened.selection == sourceSelection && name != null) return;
-          final closed = await locations.close(opened.selection);
-          if (closed && mounted && sourceSelection == opened.selection &&
-              name == null) {
-            setState(() => sessionController.clearSession(
-              selection: (id: null, filename: null),
-            ));
-          }
-        },
+        release: (opened) => releaseLateLocation(locations, opened),
       ));
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
@@ -2268,8 +2269,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           try {
             await discardConfirmation!.execute();
             if (!openedCurrent()) return;
-            final reopened = await reloadLocation(selection);
-            if (!mounted || opened != operation) return;
+            final reopened = await reloadLocation(selection, opened);
+            if (reopened == null || !mounted || opened != operation) return;
             if (sourceSelection != selection && sourceSelection != reopened.selection) {
               throw PlatformException(
                 code: 'core_4',
@@ -4066,8 +4067,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           await discardConfirmation.execute();
           if (!mounted || started != operation || sourceSelection != selection)
             return;
-          final reopened = await reloadLocation(selection);
-          if (!mounted || started != operation) return;
+          final reopened = await reloadLocation(selection, started);
+          if (reopened == null || !mounted || started != operation) return;
           setState(() {
             adoptLocation(reopened);
           });
@@ -5270,8 +5271,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 sourceSelection != originalSelection)
               return;
           }
-          final reopened = await reloadLocation(originalSelection);
-          if (!mounted || started != operation) return;
+          final reopened = await reloadLocation(originalSelection, started);
+          if (reopened == null || !mounted || started != operation) return;
           setState(() {
             adoptLocation(reopened);
           });

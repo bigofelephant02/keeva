@@ -493,12 +493,22 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     return current();
   }
 
+  Future<SelectedDocument?> _reloadCurrent(String selection, int generation) =>
+      vaultOpenFlow.reloadCurrent(
+        selection,
+        isCurrent: () => !_disposed && generation == _generation,
+        release: (selected) async {
+          if (_document?.id != selected.id) await files.release(selected.id);
+        },
+      );
+
   Future<bool> unlock(String password) =>
       _run((generation) async {
         final document = _document;
         if (document == null) return;
         final recentId = _activeRecentId;
-        final refreshed = await vaultOpenFlow.reload(document.id);
+        final refreshed = await _reloadCurrent(document.id, generation);
+        if (refreshed == null) return;
         await _adopt(refreshed, generation, remember: false, recentId: recentId);
         if (generation == _generation) await _unlock(password, generation);
       });
@@ -635,7 +645,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               isCurrent: () => !_disposed && retiredGeneration == _generation,
               reopen: () => _run((generation) async {
                 final recentId = _activeRecentId;
-                final refreshed = await vaultOpenFlow.reload(selection);
+                final refreshed = await _reloadCurrent(selection, generation);
+                if (refreshed == null) return;
                 await _adopt(refreshed, generation, remember: false, recentId: recentId);
               }),
               closeUncertain: () async {

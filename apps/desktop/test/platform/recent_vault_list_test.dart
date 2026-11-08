@@ -122,6 +122,30 @@ void main() {
     });
   }
 
+  test('a late reload releases the retired file authority', () async {
+    final candidate = Completer<String>();
+    final released = <String>[];
+    var current = true;
+    final flow = VaultOpenFlow<String>(
+      choose: () async => null,
+      reopen: (id) async => id,
+      reload: (id) {
+        expect(id, 'original');
+        return candidate.future;
+      },
+      readRecent: () async => [],
+    );
+    final reopening = flow.reloadCurrent(
+      'original',
+      isCurrent: () => current,
+      release: (value) async => released.add(value),
+    );
+    current = false;
+    candidate.complete('reloaded');
+    expect(await reopening, isNull);
+    expect(released, ['reloaded']);
+  });
+
   test('a retired selection cannot publish its recent refresh', () async {
     final started = Completer<void>();
     final recent = Completer<List<RecentLocation>>();

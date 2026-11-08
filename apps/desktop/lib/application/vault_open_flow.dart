@@ -71,8 +71,8 @@ class VaultOpenFlow<T> {
   }
 
   /// Re-read the exact current selection without consulting recent records.
-  Future<T> reload(String selection) async {
-    if (selection.isEmpty) {
+  Future<T> reload(String? selection) async {
+    if (selection == null || selection.isEmpty) {
       throw const PlatformFailure(
         'file_access',
         '文件位置已失效，请重新选择密码库。',
@@ -80,6 +80,18 @@ class VaultOpenFlow<T> {
       );
     }
     return _readExisting(() => _reload(selection));
+  }
+
+  Future<T?> reloadCurrent(
+    String? selection, {
+    required bool Function() isCurrent,
+    required Future<void> Function(T) release,
+  }) async {
+    if (!isCurrent()) return null;
+    final selected = await reload(selection);
+    if (isCurrent()) return selected;
+    await releaseRetiredVaultSelection(() => release(selected));
+    return null;
   }
 
   Future<T> _readExisting(Future<T> Function() read) async {
