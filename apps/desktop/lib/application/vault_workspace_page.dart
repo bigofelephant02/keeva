@@ -50,13 +50,11 @@ class VaultWorkspacePage extends ConsumerStatefulWidget {
     super.key,
     required this.access,
     required this.name,
-    required this.onSwitch,
-    required this.onOpen,
-    required this.onLock,
+    required this.windowCommands,
   });
   final VaultWorkspaceAccess access;
   final String name;
-  final VoidCallback onSwitch, onOpen, onLock;
+  final ActionRegistry windowCommands;
   @override
   ConsumerState<VaultWorkspacePage> createState() => _VaultWorkspacePageState();
 }
@@ -81,7 +79,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     idle = Timer(
       Duration(minutes: ref.read(appPreferencesProvider).idleMinutes),
       () {
-        if (mounted && widget.access.active) widget.onLock();
+        if (mounted && widget.access.active) {
+          unawaited(workspaceCommands.invoke(AppCommand.lock));
+        }
       },
     );
   }
@@ -93,18 +93,17 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       enabled: () => workspaceCurrent,
       execute: focusSearch,
     ),
-    AppCommand.open: CommandBinding(
-      enabled: () => workspaceCurrent,
-      execute: () => widget.onOpen(),
-    ),
-    AppCommand.openRecent: CommandBinding(
-      enabled: () => mounted && widget.access.active,
-      execute: () => widget.onSwitch(),
-    ),
-    AppCommand.lock: CommandBinding(
-      enabled: () => mounted && widget.access.active,
-      execute: () => widget.onLock(),
-    ),
+    for (final command in [
+      AppCommand.open,
+      AppCommand.openRecent,
+      AppCommand.lock,
+    ])
+      if (widget.windowCommands.bindings[command] case final binding?)
+        command: binding.guardedBy(
+          () => command == AppCommand.open
+              ? workspaceCurrent
+              : mounted && widget.access.active,
+        ),
     AppCommand.settings: CommandBinding(
       enabled: () => mounted && widget.access.active &&
           ref.read(platformServicesProvider).preferences != null,
