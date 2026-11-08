@@ -189,6 +189,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
       access: access,
     );
   }
+  if (!isCurrent()) throw _revoked();
   final frb.BridgeSaveState saved;
   if (kDebugMode) debugPrint('[save] stage=write begin');
   try {
@@ -259,14 +260,21 @@ Future<frb.BridgeSaveState> saveDocumentWithScope(
   required bool Function() isCurrent,
   required DocumentSafeWriteAccess access,
 }) async {
+  final frb.BridgeSaveState saved;
   try {
-    return await safeSaveVault(
+    saved = await safeSaveVault(
       session,
       isCurrent: isCurrent,
       access: access,
       expectedRevision: revision,
     );
   } finally {
-    await access.close(session);
+    try {
+      await access.close(session);
+    } catch (_) {
+      // Scope cleanup cannot change the outcome of a Rust save transaction.
+    }
   }
+  if (!isCurrent()) throw _revoked();
+  return saved;
 }

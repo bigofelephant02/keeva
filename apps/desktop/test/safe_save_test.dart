@@ -12,6 +12,36 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
+class _FailingClose implements DocumentSafeWriteAccess {
+  _FailingClose(this.access);
+  final DocumentSafeWriteAccess access;
+
+  @override
+  Future<Map<String, dynamic>?> scope(BridgeUnlockState session) =>
+      access.scope(session);
+
+  @override
+  Future<void> close(BridgeUnlockState session) async {
+    await access.close(session);
+    throw PlatformException(code: 'close_ack_lost');
+  }
+
+  @override
+  Future<void> refresh(
+    BridgeUnlockState session, {
+    required int writer,
+    required int revision,
+    required String? name,
+    required bool nameVerified,
+  }) => access.refresh(
+    session,
+    writer: writer,
+    revision: revision,
+    name: name,
+    nameVerified: nameVerified,
+  );
+}
+
 class SaveApi extends SyntheticRustApi {
   int calls = 0, revisionReads = 0;
   BigInt? expected;
@@ -289,7 +319,7 @@ void main() {
     });
   }
 
-  for (final outcome in ['saved', 'uncertain', 'revoked']) {
+  for (final outcome in ['saved', 'uncertain', 'revoked', 'close-revoked', 'close-error', 'uncertain-close-error']) {
     test('Linux document save closes the exact registration after $outcome', () async {
       const linux = MethodChannel('test/linux-document-save');
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -304,28 +334,31 @@ void main() {
         }
         expect(call.method, 'closeDocumentSaveScope');
         expect(call.arguments, {...identity, 'registration': 23});
+        if (outcome == 'close-revoked') current = false;
         return true;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
-      if (outcome == 'uncertain') api.failure = frb.BridgeSaveError.commitUncertain;
-
+      final uncertain = outcome.startsWith('uncertain');
+      if (uncertain) api.failure = frb.BridgeSaveError.commitUncertain;
+      final revoked = outcome.endsWith('revoked');
+      final scope = LinuxDocumentSafeWriteAccess(
+        17,
+        const AppPreferences(backupLimit: 6),
+        channel: linux,
+      );
       final saving = saveDocumentWithScope(
         session,
         revision: 4,
         isCurrent: () => current,
-        access: LinuxDocumentSafeWriteAccess(
-          17,
-          const AppPreferences(backupLimit: 6),
-          channel: linux,
-        ),
+        access: outcome.endsWith('close-error') ? _FailingClose(scope) : scope,
       );
-      if (outcome == 'saved') {
+      if (!revoked && !uncertain) {
         expect((await saving).savedRevision, BigInt.from(4));
       } else {
         await expectLater(
           saving,
           throwsA(isA<PlatformException>().having(
-            (error) => error.code, 'code', outcome == 'revoked' ? 'core_4' : 'core_15',
+            (error) => error.code, 'code', revoked ? 'core_4' : 'core_15',
           )),
         );
       }
