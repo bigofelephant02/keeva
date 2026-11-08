@@ -9843,25 +9843,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                               : '没有匹配的条目',
                                                         ),
                                                       );
-                                                    return ListView.builder(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 12,
-                                                          ),
-                                                      itemCount: shown.length,
-                                                      itemBuilder: (context, index) {
-                                                        final entry =
-                                                            shown[index];
-                                                        final section = entryOrderGroup(entry, entryOrder, displayedRecentOrder);
-                                                        final beginsSection = index == 0 || section != entryOrderGroup(shown[index - 1], entryOrder, displayedRecentOrder);
-                                                        return Column(
-                                                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                                                          children: [
-                                                            if (beginsSection) Padding(
-                                                              padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
-                                                              child: Text(section, style: design.typography.workspaceFieldLabel.copyWith(color: design.secondary)),
-                                                            ),
-                                                            GestureDetector(
+                                                    return GroupedEntryList(
+                                                      entries: shown,
+                                                      order: entryOrder,
+                                                      recent: displayedRecentOrder,
+                                                      buildRow: (index, entry) => GestureDetector(
                                                           onSecondaryTapDown:
                                                               (
                                                                 details,
@@ -9940,9 +9926,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                             ),
                                                           ),
                                                         ),
-                                                          ],
-                                                        );
-                                                      },
                                                     );
                                                   },
                                                 ),
@@ -9964,22 +9947,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       semanticLabel: '上一页条目',
                                                     ),
                                                   ),
-                                                Expanded(
-                                                  child: Padding(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 16,
-                                                          vertical: 8,
-                                                        ),
-                                                    child: Text(
-                                                      '$total 个条目',
-                                                      textAlign: TextAlign.left,
-                                                      style: Theme.of(context)
-                                                          .textTheme
-                                                          .bodySmall,
-                                                    ),
-                                                  ),
-                                                ),
+                                                Expanded(child: EntryListCount(total)),
                                                 if (offset > 0 ||
                                                     offset + entries.length <
                                                         total)

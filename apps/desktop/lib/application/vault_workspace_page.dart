@@ -520,60 +520,34 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                     style: d.typography.body.copyWith(color: d.secondary),
                   ),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: entries.length,
-                  itemBuilder: (_, index) {
-                    final entry = entries[index];
+              : GroupedEntryList(
+                  entries: entries,
+                  order: order,
+                  recent: recent,
+                  buildRow: (_, entry) {
                     final title = entry['title'] as String? ?? '未命名条目';
                     final username = entry['username'] as String? ?? '';
-                    final section = entryOrderGroup(entry, order, recent);
-                    final heading =
-                        index == 0 ||
-                        entryOrderGroup(entries[index - 1], order, recent) !=
-                            section;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (heading)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
-                            child: Text(
-                              section,
-                              style: d.typography.caption.copyWith(
-                                color: d.secondary,
-                              ),
-                            ),
-                          ),
-                        EntryListRow(
-                          selected: selected == entry['id'],
-                          title: title,
-                          username: username,
-                          leading: EntryAvatar(
-                            title: title,
-                            username: username,
-                            entryType: entry['entryType'] as String?,
-                            bytes: selected == entry['id'] &&
-                                    selectedIcon?.id == selected
-                                ? selectedIcon?.bytes
-                                : null,
-                            size: d.metrics.workspaceRowIcon,
-                          ),
-                          compact: listDensity == 'compact',
-                          onTap: () => select(entry['id'] as String),
-                        ),
-                      ],
+                    return EntryListRow(
+                      selected: selected == entry['id'],
+                      title: title,
+                      username: username,
+                      leading: EntryAvatar(
+                        title: title,
+                        username: username,
+                        entryType: entry['entryType'] as String?,
+                        bytes: selected == entry['id'] &&
+                                selectedIcon?.id == selected
+                            ? selectedIcon?.bytes
+                            : null,
+                        size: d.metrics.workspaceRowIcon,
+                      ),
+                      compact: listDensity == 'compact',
+                      onTap: () => select(entry['id'] as String),
                     );
                   },
                 ),
         ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            '${entries.length} 个条目',
-            style: d.typography.caption.copyWith(color: d.secondary),
-          ),
-        ),
+        EntryListCount(entries.length),
       ],
     );
   }
