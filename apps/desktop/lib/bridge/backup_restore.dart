@@ -20,7 +20,7 @@ Future<void> restoreVerifiedBackup({
   required String password,
   required SafeWriteAccess access,
   required bool Function() isCurrent,
-}) async {
+}) => withWriteAccess(session, access, () async {
   if (!isCurrent()) throw PlatformException(code: 'core_4', message: '恢复操作已失效');
   if (read.request.hostHandle != BigInt.from(session.host) ||
       read.request.sessionHandle != BigInt.from(session.handle) ||
@@ -106,4 +106,4 @@ Future<void> restoreVerifiedBackup({
     // Once dispatched, an unknown transport failure cannot prove no write.
     throw _uncertain();
   }
-}
+});

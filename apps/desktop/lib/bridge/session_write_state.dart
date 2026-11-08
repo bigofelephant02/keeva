@@ -38,3 +38,20 @@ Future<frb.BridgeSessionWriteState> readSessionWriteState(
     throw PlatformException(code: 'state', message: '无法读取密码库状态，请重试');
   }
 }
+
+Future<frb.BridgeSessionWriteState> readCleanSessionWriteState(
+  BridgeUnlockState session, {
+  required bool Function() isCurrent,
+  BigInt? expectedRevision,
+  bool requireWriter = false,
+  required String conflictMessage,
+}) async {
+  final state = await readSessionWriteState(session, isCurrent: isCurrent);
+  if (state.dirty ||
+      state.needsRecovery ||
+      (requireWriter && !state.canSave) ||
+      (expectedRevision != null && state.revision != expectedRevision)) {
+    throw PlatformException(code: 'core_10', message: conflictMessage);
+  }
+  return state;
+}

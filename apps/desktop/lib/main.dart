@@ -2115,16 +2115,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     BigInt observedRevision;
     try {
       requireConfirmedMutationState();
-      final state = await state_bridge.readSessionWriteState(
+      final state = await state_bridge.readCleanSessionWriteState(
         unlocked,
         isCurrent: isCurrent,
+        conflictMessage: '当前密码库状态已改变，请重新浏览备份。',
       );
       if (!isCurrent()) return;
-      if (state.dirty || state.needsRecovery)
-        throw PlatformException(
-          code: 'core_10',
-          message: '当前密码库状态已改变，请重新浏览备份。',
-        );
       observedRevision = state.revision;
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));
@@ -2145,33 +2141,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     setState(() => busy = true);
     bool restored = false;
     try {
-      var state = await state_bridge.readSessionWriteState(
+      final state = await state_bridge.readCleanSessionWriteState(
         unlocked,
         isCurrent: isCurrent,
+        expectedRevision: observedRevision,
+        conflictMessage: '密码库状态已改变，请重新确认恢复',
       );
       if (!isCurrent()) return;
-      if (state.dirty ||
-          state.needsRecovery ||
-          state.revision != observedRevision)
-        throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新确认恢复');
       if (!state.canSave) {
         final granted = await authorizeSelectedEditing({
           ...session!,
           'selection': selection,
         });
         if (!isCurrent() || granted != true) return;
-        state = await state_bridge.readSessionWriteState(
+        await state_bridge.readCleanSessionWriteState(
           unlocked,
           isCurrent: isCurrent,
+          expectedRevision: observedRevision,
+          requireWriter: true,
+          conflictMessage: '授权期间密码库状态已改变，请重新确认恢复',
         );
         if (!isCurrent()) return;
-        if (state.dirty ||
-            state.needsRecovery ||
-            state.revision != observedRevision)
-          throw PlatformException(
-            code: 'core_10',
-            message: '授权期间密码库状态已改变，请重新确认恢复',
-          );
       }
       await backup_restore.restoreVerifiedBackup(
         session: unlocked,

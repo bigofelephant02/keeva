@@ -165,10 +165,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final void Function({required bool uncertain})? onBackupRestored;
 
   Future<BigInt> documentCleanRevision() async {
-    final state = await readSessionWriteState(session, isCurrent: isCurrent);
-    if (state.dirty || state.needsRecovery || !state.canSave) {
-      throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新打开后重试。');
-    }
+    final state = await readCleanSessionWriteState(
+      session,
+      isCurrent: isCurrent,
+      requireWriter: true,
+      conflictMessage: '密码库状态已改变，请重新打开后重试。',
+    );
     return state.revision;
   }
 
@@ -180,22 +182,21 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   ) async {
     final factory = documentWriteAccess;
     if (factory == null) throw _documentWriteUnavailable();
-    if (await documentCleanRevision() != revision) {
-      throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新确认恢复。');
-    }
-    final access = factory();
-    await withWriteAccess(
+    await readCleanSessionWriteState(
       session,
-      access,
-      () => restoreVerifiedBackup(
-        session: session,
-        read: read,
-        verification: verification,
-        expectedRevision: revision,
-        password: password,
-        access: access,
-        isCurrent: isCurrent,
-      ),
+      isCurrent: isCurrent,
+      expectedRevision: revision,
+      requireWriter: true,
+      conflictMessage: '密码库状态已改变，请重新确认恢复。',
+    );
+    await restoreVerifiedBackup(
+      session: session,
+      read: read,
+      verification: verification,
+      expectedRevision: revision,
+      password: password,
+      access: factory(),
+      isCurrent: isCurrent,
     );
   }
 
