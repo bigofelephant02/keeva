@@ -2310,6 +2310,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> chooseRecentVault() async {
     if (!mounted || busy || editing || leaving) return;
     final started = operation;
+    final canClose = commands.isEnabled(AppCommand.closeVault);
     RecentVaultChoice? choice;
     setState(() => busy = true);
     try {
@@ -2321,6 +2322,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         unavailable: () => recentError != null,
         refresh: loadRecentVaults,
         isCurrent: () => mounted && started == operation,
+        allowClose: canClose,
         onDialogOpened: (dialog) => editorContext = dialog,
       );
     } finally {

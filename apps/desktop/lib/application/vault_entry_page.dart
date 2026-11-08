@@ -209,6 +209,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
       allowOpen: true,
       allowCreate: widget.canCreate,
       allowForget: true,
+      allowClose: commands.isEnabled(AppCommand.closeVault),
     );
     if (!isCurrent() || choice == null) return;
     await dispatchRecentVaultChoice(choice, commands);

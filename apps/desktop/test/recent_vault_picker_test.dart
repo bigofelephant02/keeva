@@ -4,8 +4,42 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/recent_vault_picker.dart';
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/application/action_registry.dart';
 
 void main() {
+  testWidgets('close dispatches only the current window close command', (tester) async {
+    var closed = 0;
+    var opened = 0;
+    final commands = ActionRegistry({
+      AppCommand.closeVault: CommandBinding(enabled: () => true, execute: () { closed++; }),
+      AppCommand.open: CommandBinding(enabled: () => true, execute: () { opened++; }),
+    });
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () async {
+            final choice = await showRecentVaultPicker(
+              context: context,
+              records: () => const [],
+              unavailable: () => false,
+              refresh: () async {},
+              isCurrent: () => context.mounted,
+              allowClose: true,
+            );
+            if (choice != null) await dispatchRecentVaultChoice(choice, commands);
+          },
+          child: const Text('Recent'),
+        ),
+      )),
+    ));
+    await tester.tap(find.text('Recent'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('关闭密码库'));
+    await tester.pumpAndSettle();
+    expect(closed, 1);
+    expect(opened, 0);
+  });
+
   testWidgets('retry refreshes the same recent picker without dispatching a choice', (tester) async {
     final pending = Completer<void>();
     var failed = true;

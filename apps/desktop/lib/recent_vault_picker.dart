@@ -10,14 +10,16 @@ class RecentVaultChoice {
     this.chooseFile = false,
     this.create = false,
     this.forget = false,
+    this.close = false,
   });
   const RecentVaultChoice.open(String id) : this._(id: id);
   const RecentVaultChoice.chooseFile() : this._(chooseFile: true);
   const RecentVaultChoice.create() : this._(create: true);
   const RecentVaultChoice.forget(String id) : this._(id: id, forget: true);
+  const RecentVaultChoice.close() : this._(close: true);
 
   final String? id;
-  final bool chooseFile, create, forget;
+  final bool chooseFile, create, forget, close;
 }
 
 Future<RecentVaultChoice?> showRecentVaultPicker({
@@ -30,6 +32,7 @@ Future<RecentVaultChoice?> showRecentVaultPicker({
   bool allowOpen = false,
   bool allowCreate = false,
   bool allowForget = false,
+  bool allowClose = false,
   ValueChanged<BuildContext>? onDialogOpened,
 }) => showDialog<RecentVaultChoice>(
   context: context,
@@ -47,6 +50,7 @@ Future<RecentVaultChoice?> showRecentVaultPicker({
         allowOpen: allowOpen,
         allowCreate: allowCreate,
         allowForget: allowForget,
+        allowClose: allowClose,
         onRetry: () async {
           if (loading || !isCurrent()) return;
           update(() => loading = true);
@@ -74,6 +78,8 @@ Future<void> dispatchRecentVaultChoice(
     await commands.invoke(AppCommand.open);
   } else if (choice.create) {
     await commands.invoke(AppCommand.newVault);
+  } else if (choice.close) {
+    await commands.invoke(AppCommand.closeVault);
   } else if (choice.id case final id?) {
     await commands.invokeArgument(
       choice.forget ? forgetRecentVaultCommand : selectRecentVaultCommand,
@@ -92,10 +98,11 @@ class RecentVaultPicker extends StatelessWidget {
     this.allowOpen = false,
     this.allowCreate = false,
     this.allowForget = false,
+    this.allowClose = false,
   });
   final List<({String id, String name})> vaults;
   final bool failed;
-  final bool loading, allowOpen, allowCreate, allowForget;
+  final bool loading, allowOpen, allowCreate, allowForget, allowClose;
   final VoidCallback? onRetry;
 
   @override
@@ -157,6 +164,13 @@ class RecentVaultPicker extends StatelessWidget {
             context, const RecentVaultChoice.create(),
           ),
           child: const Text('新建密码库'),
+        ),
+      if (allowClose)
+        KTextAction(
+          onPressed: loading ? null : () => Navigator.pop(
+            context, const RecentVaultChoice.close(),
+          ),
+          child: const Text('关闭密码库'),
         ),
       KTextAction(
         onPressed: () => Navigator.pop(context),
