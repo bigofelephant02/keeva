@@ -448,7 +448,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                       if (await writable.documentCleanRevision() != BigInt.from(snapshot.revision)) {
                         throw PlatformException(code: 'core_10');
                       }
-                      return writable.mutateDocumentStructure(
+                      return writable.mutateStructure(
                         mutation, snapshot.revision, isCurrent: dialogCurrent,
                       );
                     }
@@ -774,7 +774,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           isCurrent: isCurrent,
           invoke: (method, arguments) async {
             if (method == 'mutate') {
-              return access.mutateDocumentStructure(mutation, revision, isCurrent: isCurrent);
+              return access.mutateStructure(mutation, revision, isCurrent: isCurrent);
             }
             await access.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
             return {'dirty': false};
@@ -872,7 +872,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             isCurrent: isCurrent,
             invoke: (method, arguments) async {
               if (method == 'mutate') {
-                return access.mutateDocumentStructure(
+                return access.mutateStructure(
                   {
                     'kind': kind,
                     if (!empty) 'id': id,
@@ -1440,7 +1440,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
                     if (accepted == null) throw PlatformException(code: 'attachment_cancelled');
                     return {'dirty': true, 'revision': accepted};
                   }
-                  return writable.mutateDocumentStructure(
+                  return writable.mutateStructure(
                     {'kind': 'remove_attachment', 'id': id, 'name': name, 'revision': expected},
                     expected,
                     isCurrent: dialogCurrent,

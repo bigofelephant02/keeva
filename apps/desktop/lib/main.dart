@@ -3,7 +3,7 @@ import 'workspace_group_picker.dart';
 import 'vault_sidebar.dart';
 import 'entry_list_row.dart';
 import 'dart:async';
-import 'dart:convert';
+import 'dart:convert' show utf8;
 
 import 'welcome_page.dart';
 import 'application/vault_session_surface.dart';
@@ -87,7 +87,6 @@ import 'bridge/editing_state.dart';
 import 'bridge/entry_queries.dart';
 import 'bridge/entry_detail.dart';
 import 'bridge/safe_save.dart';
-import 'bridge/mutations.dart';
 import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
@@ -2689,7 +2688,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<Map<String, dynamic>?> saveConfirmedMutation(
     Map<String, dynamic> current,
-    String mutation, {
+    Map<String, dynamic> mutation, {
     required bool Function() isCurrent,
   }) async {
     final coordinator = mutationCoordinator(current, operation);
@@ -2804,7 +2803,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onStart: () => setState(() => busy = true),
         mutate: () => saveConfirmedMutation(
           current!,
-          submission.encoded,
+          submission.payload,
           isCurrent: () => isCurrent() && matchesSelection(),
         ),
       );
@@ -4047,22 +4046,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
     if (method == 'mutate') {
       final started = operation;
-      final session = BridgeUnlockState.parse(current);
-      final raw = arguments['mutation'];
-      if (session == null || raw is! String)
-        throw PlatformException(code: 'core_1', message: '修改参数无效，请重新打开后重试');
-      final Object? decoded;
-      try {
-        decoded = jsonDecode(raw);
-      } catch (_) {
+      final workspace = workspaceAccess;
+      final mutation = arguments['mutation'];
+      if (workspace == null || mutation is! Map<String, dynamic>) {
         throw PlatformException(code: 'core_1', message: '修改参数无效，请重新打开后重试');
       }
-      if (decoded is! Map<String, dynamic>)
-        throw PlatformException(code: 'core_1', message: '修改参数无效，请重新打开后重试');
-      final accepted = await mutateVault(
-        session,
-        decoded,
-        access: _safeWriteAccess,
+      final accepted = await workspace.mutateStructure(
+        mutation,
+        null,
         isCurrent: () =>
             mounted && started == operation && identical(current, token),
       );
@@ -4999,7 +4990,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       confirm: (mutation, isCurrent) => coordinator.run(
         staged: staged,
         method: 'mutate',
-        arguments: {'mutation': jsonEncode(mutation)},
+        arguments: {'mutation': mutation},
         isCurrent: isCurrent,
         invoke: (method, arguments) => invokeSessionCommand(current!, method, arguments),
         onStaged: (candidateDirty) {
@@ -5082,11 +5073,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       try {
         final result = await saveConfirmedMutation(
           current!,
-          jsonEncode({
+          {
             'kind': 'move_group',
             'id': id,
             'parent': target['parent'] == null ? null : dropTarget,
-          }),
+          },
           isCurrent: valid,
         );
         if (!valid() || result == null) return;
@@ -5132,11 +5123,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         staged: staged,
         method: 'mutate',
         arguments: {
-          'mutation': jsonEncode({
+          'mutation': {
             'kind': group == null ? 'move_entry' : 'move_group',
             'id': id,
             group == null ? 'group' : 'parent': target,
-          }),
+          },
         },
         isCurrent: isCurrent,
         invoke: (method, arguments) => invokeSessionCommand(current!, method, arguments),
@@ -5288,7 +5279,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return coordinator.run(
             staged: staged,
             method: 'mutate',
-            arguments: {'mutation': jsonEncode(mutation)},
+            arguments: {'mutation': mutation},
             isCurrent: isCurrent,
             invoke: (method, arguments) =>
                 invokeSessionCommand(current!, method, arguments),
@@ -5419,7 +5410,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   final result = await coordinator.run(
                     staged: staged,
                     method: 'mutate',
-                    arguments: {'mutation': jsonEncode(mutation)},
+                    arguments: {'mutation': mutation},
                     isCurrent: () => valid() && dialog.mounted,
                     invoke: (method, arguments) =>
                         invokeSessionCommand(current!, method, arguments),
@@ -6084,11 +6075,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             )
           : await saveConfirmedMutation(
               current,
-              jsonEncode({
+              {
                 'kind': 'remove_attachment',
                 'id': id,
                 ...args,
-              }),
+              },
               isCurrent: valid,
             );
       if (!valid() || result == null) return false;

@@ -277,9 +277,9 @@ class _GroupMoveAccess extends _EditableAccess {
   }
 
   @override
-  Future<Map<String, dynamic>> mutateDocumentStructure(
+  Future<Map<String, dynamic>> mutateStructure(
     Map<String, dynamic> mutation,
-    int revision, {
+    int? revision, {
     required bool Function() isCurrent,
   }) async {
     expect(isCurrent(), isTrue);
@@ -358,8 +358,8 @@ class _AttachmentAccess extends _EditableAccess {
       );
 
   @override
-  Future<Map<String, dynamic>> mutateDocumentStructure(
-    Map<String, dynamic> mutation, int revision, {
+  Future<Map<String, dynamic>> mutateStructure(
+    Map<String, dynamic> mutation, int? revision, {
     required bool Function() isCurrent,
   }) async {
     expect(isCurrent(), isTrue);
@@ -407,8 +407,8 @@ class _VaultSettingsAccess extends _GroupMoveAccess {
   )!;
 
   @override
-  Future<Map<String, dynamic>> mutateDocumentStructure(
-    Map<String, dynamic> mutation, int revision, {
+  Future<Map<String, dynamic>> mutateStructure(
+    Map<String, dynamic> mutation, int? revision, {
     required bool Function() isCurrent,
   }) async {
     expect(isCurrent(), isTrue);

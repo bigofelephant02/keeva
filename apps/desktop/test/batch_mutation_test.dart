@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/batch_mutation.dart';
 
@@ -13,7 +11,7 @@ void main() {
     final batch = BatchMutation(operations);
     tags.clear();
     operations.clear();
-    expect((jsonDecode(batch.encoded)['operations'] as List).single['tags'], [
+    expect((batch.payload['operations'] as List).single['tags'], [
       'synthetic',
     ]);
     expect(
