@@ -3,12 +3,14 @@ import '../entry_theme.dart';
 import '../keelune_theme.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../adaptive_page_surface.dart';
 import '../vault_switch_menu.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
+import 'window_navigation.dart';
 
 String vaultDisplayName(String value) {
   final label = value.replaceFirst(RegExp(r'\.kdbx$', caseSensitive: false), '');
@@ -285,11 +287,18 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                     ? NavigatorPopHandler(
                         onPopWithResult: (_) => workspaceNavigator.currentState?.maybePop(),
                         child: Navigator(key: workspaceNavigator, onGenerateRoute: (_) => MaterialPageRoute<void>(
-                          builder: (_) => VaultWorkspacePage(
-                            access: model.workspace!,
-                            name: vaultDisplayName(model.name ?? '密码库'),
-                            onSwitch: switchVault,
-                            onLock: model.lock,
+                          builder: (_) => ProviderScope(
+                            overrides: [
+                              windowNavigationProvider.overrideWith(
+                                WindowNavigationController.new,
+                              ),
+                            ],
+                            child: VaultWorkspacePage(
+                              access: model.workspace!,
+                              name: vaultDisplayName(model.name ?? '密码库'),
+                              onSwitch: switchVault,
+                              onLock: model.lock,
+                            ),
                           ),
                         )),
                       )

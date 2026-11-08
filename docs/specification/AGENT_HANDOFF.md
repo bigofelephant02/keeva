@@ -1,3 +1,7 @@
+## 2026-11-08 共享工作区导航
+
+工作区可见分栏由 VaultWorkspaceLayout.visiblePanes 决定，WindowNavigationController 管理展示导航。文档会话对导航提供独立 ProviderScope，锁定后销毁。Linux 使用 --build-only。
+
 ## 2026-11-08 共享条目列表入口
 
 列表标题和搜索排序由 EntryListHeader 共用，Mac 原生搜索输入通过注入的包装器接入。后续构建使用 scripts/run_linux.sh --build-only，不启动到前台。

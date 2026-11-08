@@ -23,6 +23,7 @@ import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
 import 'vault_workspace_access.dart';
 import 'vault_workspace_layout.dart';
+import 'window_navigation.dart';
 
 /// One content tree: narrow navigation, two panes and three panes are selected
 /// by available space. No platform-specific page or duplicate business model.
@@ -66,7 +67,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   int request = 0;
-  bool loading = true, navigation = false;
+  bool loading = true;
+  WindowNavigationController get navigationController =>
+      ref.read(windowNavigationProvider.notifier);
   String? error, selected, group, groupName;
   EntryOrder order = EntryOrder.title;
   bool descending = false;
@@ -162,13 +165,18 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     recent.remove(id);
     recent.insert(0, id);
     if (recent.length > 100) recent.removeLast();
+    navigationController.showContent(
+      NavigationPane.detail, MediaQuery.sizeOf(context).width,
+    );
   });
   void chooseGroup(String? id, String? name) {
     setState(() {
       group = id;
       groupName = name;
       selected = null;
-      navigation = false;
+      navigationController.showContent(
+        NavigationPane.entries, MediaQuery.sizeOf(context).width,
+      );
       search.clear();
     });
     load();
@@ -423,6 +431,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   @override
   Widget build(BuildContext context) {
     final preferences = ref.watch(appPreferencesProvider);
+    final navigation = ref.watch(windowNavigationProvider);
     listDensity = preferences.listDensity;
     if (preferences.idleMinutes != idleMinutes) {
       idleMinutes = preferences.idleMinutes;
@@ -431,30 +440,21 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     return LayoutBuilder(
       builder: (context, bounds) {
         final layout = VaultWorkspaceLayout(bounds.maxWidth);
-        final wide = layout.wide;
-        final split = !layout.narrow;
-        final detail = selected != null;
-        final showSidebar = wide ? !navigation : navigation;
-        final showList = split || (!navigation && !detail);
-        final showDetail = wide || (layout.medium && !navigation) ||
-            (layout.narrow && !navigation && detail);
-        final heading = !split && detail
+        final panes = layout.visiblePanes(
+          navigation,
+          hasSelection: selected != null,
+        );
+        final back = layout.narrow && navigation.pane != NavigationPane.entries;
+        final heading = layout.narrow && panes.detail
             ? '条目'
-            : navigation && !wide
+            : layout.narrow && panes.sidebar
             ? '密码库'
             : groupName ?? '全部条目';
-        final back = !split && (detail || navigation);
+        void showEntries() => navigationController.showPane(NavigationPane.entries);
         return PopScope(
           canPop: !back,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop)
-              setState(() {
-                if (detail) {
-                  selected = null;
-                } else {
-                  navigation = false;
-                }
-              });
+            if (!didPop && back) showEntries();
           },
           child: Column(
             children: [
@@ -465,13 +465,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                     KIconButton(
                       tooltip: back ? '返回' : '密码库',
                       icon: Icon(back ? Icons.arrow_back : Icons.menu),
-                      onPressed: () => setState(() {
-                        if (back && detail) {
-                          selected = null;
-                        } else {
-                          navigation = !navigation;
-                        }
-                      }),
+                      onPressed: back
+                          ? showEntries
+                          : () => navigationController.toggleSidebar(
+                              layout.width,
+                              hasSelection: selected != null,
+                              threeColumnMin: layout.threeColumnMinimum,
+                            ),
                     ),
                     Expanded(
                       child: Text(
@@ -492,22 +492,22 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               const Divider(height: 1),
               Expanded(
                 child: VaultWorkspacePanes(
-                  sidebar: showSidebar
+                  sidebar: panes.sidebar
                       ? SizedBox(
                           width: layout.narrow ? layout.width : layout.sidebarWidth,
                           child: navigationPane(),
                         )
                       : null,
-                  entries: showList
+                  entries: panes.entries
                       ? SizedBox(
                           width: layout.listPaneWidth(
                             VaultWorkspaceLayout.defaultListWidth,
-                            sidebarVisible: showSidebar,
+                            sidebarVisible: panes.sidebar,
                           ),
                           child: listPane(),
                         )
                       : null,
-                  detail: showDetail ? detailPane() : null,
+                  detail: panes.detail ? detailPane() : null,
                 ),
               ),
             ],

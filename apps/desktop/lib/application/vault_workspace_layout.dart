@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'window_navigation.dart';
+
 /// The desktop layout baseline, evaluated against the available content width.
 class VaultWorkspaceLayout {
   const VaultWorkspaceLayout(this.width, {this.sidebarWidth = 236});
@@ -17,6 +19,31 @@ class VaultWorkspaceLayout {
   bool get wide => width >= threeColumnMinimum;
   bool get medium => !wide && width >= 820;
   bool get narrow => !wide && !medium;
+
+  ({bool sidebar, bool entries, bool detail}) visiblePanes(
+    WindowNavigation navigation, {
+    required bool hasSelection,
+    bool editorOpen = false,
+  }) {
+    final sidebar = editorOpen && narrow
+        ? false
+        : narrow
+        ? navigation.pane == NavigationPane.groups
+        : medium && hasSelection
+        ? navigation.mediumSidebarRequested
+        : navigation.sidebarVisible;
+    return (
+      sidebar: sidebar,
+      entries:
+          (!editorOpen || !narrow) &&
+          (!narrow || navigation.pane == NavigationPane.entries),
+      detail:
+          editorOpen ||
+          wide ||
+          (medium && !sidebar) ||
+          (narrow && navigation.pane == NavigationPane.detail),
+    );
+  }
 
   double maxListWidth({required bool sidebarVisible}) =>
       (width -

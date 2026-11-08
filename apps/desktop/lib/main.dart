@@ -9393,26 +9393,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             final layout = VaultWorkspaceLayout(
                               width, sidebarWidth: sidebarWidth,
                             );
-                            final wide = layout.wide;
-                            final medium = layout.medium;
                             final narrow = layout.narrow;
-                            final showSidebar = workspaceOpen && narrow
-                                ? false
-                                : narrow
-                                ? navigation.pane == NavigationPane.groups
-                                : medium && selected != null
-                                ? navigation.mediumSidebarRequested
-                                : navigation.sidebarVisible;
-                            final showList =
-                                (!workspaceOpen || !narrow) &&
-                                (!narrow ||
-                                    navigation.pane == NavigationPane.entries);
-                            final showDetail =
-                                workspaceOpen ||
-                                wide ||
-                                (medium && !showSidebar) ||
-                                (narrow &&
-                                    navigation.pane == NavigationPane.detail);
+                            final panes = layout.visiblePanes(
+                              navigation,
+                              hasSelection: selected != null,
+                              editorOpen: workspaceOpen,
+                            );
+                            final showSidebar = panes.sidebar;
+                            final showList = panes.entries;
+                            final showDetail = panes.detail;
                             final maxListWidth = layout.maxListWidth(
                               sidebarVisible: showSidebar,
                             );
