@@ -159,6 +159,43 @@ Future<void> releaseRetiredVaultSelection(Future<void> Function() release) async
 }
 
 extension RecentVaultCommands on ActionRegistry {
+  /// The content workspace borrows its window's selection commands without
+  /// rebuilding their policy or falling back to another file provider.
+  void bindVaultSelectionOwner(
+    ActionRegistry? window, {
+    required bool Function() canChangeSelection,
+    required bool Function() canLock,
+  }) {
+    if (window == null) return;
+    for (final command in [
+      AppCommand.open,
+      AppCommand.closeVault,
+      AppCommand.newVault,
+      AppCommand.lock,
+      AppCommand.openRecent,
+      AppCommand.clearRecent,
+    ]) {
+      bindings.remove(command);
+      if (!window.bindings.containsKey(command)) continue;
+      bindings[command] = CommandBinding.withResult(
+        enabled: () =>
+            (command == AppCommand.lock ? canLock() : canChangeSelection()) &&
+            window.isEnabled(command),
+        execute: () => window.invoke(command),
+      );
+    }
+
+    for (final command in [selectRecentVaultCommand, forgetRecentVaultCommand]) {
+      registerArgument(
+        command,
+        ArgumentBinding<String>.withResult(
+          enabled: (id) => canChangeSelection() && window.isArgumentEnabled(command, id),
+          execute: (id) => window.invokeArgument(command, id),
+        ),
+      );
+    }
+  }
+
   void registerRecentVaultCommands({
     required bool Function() enabled,
     required Future<void> Function(String id) select,

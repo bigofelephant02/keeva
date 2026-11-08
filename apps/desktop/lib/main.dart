@@ -1252,18 +1252,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 }
               },
             ),
-            if (widget.windowCommands case final window?)
-              for (final command in [
-                AppCommand.open,
-                AppCommand.closeVault,
-                AppCommand.newVault,
-                AppCommand.lock,
-              ])
-                if (window.bindings[command] case final binding?)
-                  command: binding.guardedBy(
-                    () => mounted && (command == AppCommand.lock ||
-                        (!busy && !editing && !leaving && !workspaceOpen)),
-                  ),
           },
           captureContext: () => (operation, token, selectionRequest),
           isContextCurrent: (stamp) =>
@@ -1275,43 +1263,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
         )
         ..registerRecentVaultCommands(
-          enabled: () => mounted && !busy && !editing && !leaving &&
-              (widget.windowCommands?.isEnabled(AppCommand.openRecent) ?? true),
-          select: (id) async {
-            final window = widget.windowCommands;
-            if (window == null) {
-              await open(recentID: id);
-            } else {
-              await window.invokeArgument(selectRecentVaultCommand, id);
-            }
-          },
-          forget: (id) async {
-            final window = widget.windowCommands;
-            if (window == null) {
-              await forgetRecentVault(id);
-            } else {
-              await window.invokeArgument(forgetRecentVaultCommand, id);
-            }
-          },
-          showPicker: () async {
-            final window = widget.windowCommands;
-            if (window == null) {
-              await chooseRecentVault();
-            } else {
-              await window.invoke(AppCommand.openRecent);
-            }
-          },
-          clear: () async {
-            final window = widget.windowCommands;
-            if (window == null) {
-              await clearRecentVaults();
-            } else {
-              await window.invoke(AppCommand.clearRecent);
-            }
-          },
+          enabled: () => mounted && !busy && !editing && !leaving,
+          select: (id) => open(recentID: id),
+          forget: forgetRecentVault,
+          showPicker: chooseRecentVault,
+          clear: clearRecentVaults,
           hasReadableRecords: () =>
-              widget.windowCommands?.isEnabled(AppCommand.clearRecent) ??
-              (!vaultOpenFlow.clearing && recentVaults.isNotEmpty && recentError == null),
+              !vaultOpenFlow.clearing && recentVaults.isNotEmpty && recentError == null,
+        )
+        ..bindVaultSelectionOwner(
+          widget.windowCommands,
+          canChangeSelection: () => mounted && !busy && !editing && !leaving && !workspaceOpen,
+          canLock: () => mounted,
         )
         ..registerArgument(
           groupEditorCommand,

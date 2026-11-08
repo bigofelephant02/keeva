@@ -8,6 +8,46 @@ import 'package:keeplune/application/vault_access_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 
 void main() {
+  test('content uses the active window selection commands and their result', () async {
+    final selections = <String>[];
+    var allowSelection = true;
+    var locks = 0;
+    final owner = ActionRegistry({
+      AppCommand.open: CommandBinding.withResult(
+        enabled: () => true,
+        execute: () => const CommandResult.cancelled(),
+      ),
+      AppCommand.lock: CommandBinding(enabled: () => true, execute: () => locks++),
+    })..registerRecentVaultCommands(
+        enabled: () => true,
+        select: (id) async => selections.add(id),
+        forget: (_) async {},
+        showPicker: () async {},
+        clear: () async {},
+        hasReadableRecords: () => true,
+      );
+    final content = ActionRegistry({
+      AppCommand.newVault: CommandBinding(
+        enabled: () => true,
+        execute: () => fail('the owner does not provide vault creation'),
+      ),
+    })..bindVaultSelectionOwner(
+        owner,
+        canChangeSelection: () => allowSelection,
+        canLock: () => true,
+      );
+
+    expect((await content.invoke(AppCommand.open)).disposition, CommandDisposition.cancelled);
+    expect(content.isEnabled(AppCommand.newVault), isFalse);
+    await content.invokeArgument(selectRecentVaultCommand, 'synthetic');
+    allowSelection = false;
+    await content.invokeArgument(selectRecentVaultCommand, 'late');
+    expect(selections, ['synthetic']);
+    expect(content.isEnabled(AppCommand.openRecent), isFalse);
+    await content.invoke(AppCommand.lock);
+    expect(locks, 1);
+  });
+
   test('a late open tries to release the file without adopting it or surfacing cleanup errors', () async {
     final selection = Completer<String?>();
     final released = <String>[];
