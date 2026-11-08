@@ -252,32 +252,59 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String id,
     int revision, {
     required bool Function() isSelected,
+  }) => withStagedEntryAttachment(
+    id,
+    revision,
+    isSelected: isSelected,
+    use: (accept) => accept(),
+  );
+
+  Future<T?> withStagedEntryAttachment<T>(
+    String id,
+    int revision, {
+    required bool Function() isSelected,
+    required Future<T?> Function(Future<int> Function() accept) use,
   }) async {
     final access = writeAccess?.call();
     if (access is! AttachmentWriteAccess) throw _documentWriteUnavailable();
     bool current() => active && isSelected();
+    if (!current()) return null;
     return withWriteAccess(session, access, () async {
       final staging = await access.attachmentStaging(session);
       if (!current()) return null;
       if (staging == null) throw _documentWriteUnavailable();
-      final attachment = await stageDraftAttachment(
-        access: staging, session: session, isCurrent: current,
-      );
+      final DraftAttachment? attachment;
+      try {
+        attachment = await stageDraftAttachment(
+          access: staging, session: session, isCurrent: current,
+        );
+      } catch (error) {
+        if (error is PlatformException && error.code == 'attachment_unavailable') {
+          rethrow;
+        }
+        throw PlatformException(
+          code: 'attachment_unavailable',
+          message: '无法读取所选附件，请重新选择文件后重试',
+        );
+      }
       if (attachment == null) return null;
       final token = attachment.token!;
       var accepted = false;
       try {
-        final revisionAccepted = await addEntryAttachment(
-          session, revision, id, token, access: access, isCurrent: current,
-        );
-        accepted = true;
-        return revisionAccepted;
+        if (!current()) return null;
+        return await use(() async {
+          final revisionAccepted = await addEntryAttachment(
+            session, revision, id, token, access: access, isCurrent: current,
+          );
+          accepted = true;
+          return revisionAccepted;
+        });
       } finally {
         if (!accepted) {
           try {
             await staging.discard(token);
           } catch (_) {
-            // Retiring the grant also retires its unused tokens.
+            // Retiring the grant or session also retires its unused tokens.
           }
         }
       }

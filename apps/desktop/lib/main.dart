@@ -5730,156 +5730,107 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     int revision,
     bool Function() isCurrent,
   ) async {
-    final session = BridgeUnlockState.parse(current);
-    if (session == null) return null;
-    String? ownedToken;
+    final workspace = workspaceAccess;
+    if (workspace == null || !isCurrent()) return null;
     final receipt = AcceptedMutationSaveCoordinator();
-    try {
-      final state = await readSaveState(
-        session,
-        access: _safeWriteAccess,
-        isCurrent: isCurrent,
-      );
-      if (!isCurrent()) return null;
-      if (state.phase != BridgeSavePhase.clean ||
-          state.revision != state.savedRevision)
-        throw PlatformException(code: 'dirty', message: '密码库状态已改变，请刷新附件列表后重试');
-      if (state.revision != BigInt.from(revision))
-        throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');
-      final DraftAttachment? attachment;
-      try {
-        attachment = await stageDraftAttachment(
-          access: attachmentStaging,
-          session: session,
-          isCurrent: isCurrent,
-        );
-      } on PlatformException catch (error) {
-        if (error.code == 'attachment_unavailable') rethrow;
-        throw PlatformException(
-          code: 'attachment_unavailable',
-          message: '无法读取所选附件，请重新选择文件后重试',
-        );
-      } catch (_) {
-        throw PlatformException(
-          code: 'attachment_unavailable',
-          message: '无法读取所选附件，请重新选择文件后重试',
-        );
-      }
-      if (attachment == null) return null;
-      ownedToken = attachment.token;
-      if (!isCurrent()) return null;
-      while (isCurrent()) {
-        try {
-          final saved = await receipt.run(
-            isCurrent: isCurrent,
-            execute: () => workspace_bridge.addEntryAttachment(
-              session,
-              revision,
-              id,
-              ownedToken!,
-              access: _safeWriteAccess,
-              isCurrent: isCurrent,
-            ),
-            onAccepted: (_) {
-              ownedToken = null;
-              pendingStructuralUndo = null;
-              pendingCredentialSave = null;
-              pendingCredentialSession = null;
-              pendingWorkspaceSave = receipt;
-              pendingWorkspaceSession = current;
-              setState(() => dirty = true);
-            },
-            save: (accepted) async {
-              await saveCurrentSession(
-                session,
-                expectedRevision: accepted,
-                isCurrent: isCurrent,
-              );
-            },
-          );
-          if (!saved || !isCurrent()) return null;
-          pendingWorkspaceSave = null;
-          pendingWorkspaceSession = null;
-          setState(() => dirty = false);
-          unawaited(refreshStructuralHistory());
-          return {'dirty': false, 'authorized': true};
-        } on PlatformException catch (error) {
-          if (!isCurrent()) return null;
-          if (['core_2', 'core_3', 'core_4', 'core_10'].contains(error.code) ||
-              (receipt.pendingRevision == null &&
-                  [
-                    'workspace_unconfirmed',
-                    'core_14',
-                    'core_15',
-                  ].contains(error.code))) {
-            rethrow;
-          }
-          final staged = receipt.pendingRevision != null;
-          final uncertain =
-              staged && ['core_15', 'save_unconfirmed'].contains(error.code);
-          final previous = editorContext;
-          BuildContext? retryContext;
-          final retry = await showDialog<bool>(
-            context: context,
-            barrierDismissible: false,
-            builder: (dialog) {
-              retryContext = dialog;
-              editorContext = dialog;
-              return KAlertDialog(
-                title: Text(
-                  uncertain
-                      ? '尚未确认保存结果'
-                      : staged
-                      ? '尚未保存'
-                      : '尚未添加附件',
-                ),
-                content: Text(
-                  uncertain
-                      ? '附件修改已保留，但无法确认是否完成保存，请重试保存。'
-                      : staged
-                      ? '附件修改已保留，尚未写入密码库。请检查备份位置、磁盘连接、空间与权限后重试保存。'
-                      : '无法保留附件修改，请检查密码库与存储空间后重试。',
-                ),
-                actions: [
-                  KTextAction(
-                    onPressed: () => Navigator.pop(dialog, false),
-                    child: Text(staged ? '保留并关闭' : '取消'),
-                  ),
-                  KPrimaryAction(
-                    onPressed: () => Navigator.pop(dialog, true),
-                    child: Text(staged ? '重试保存' : '重试添加'),
-                  ),
-                ],
-              );
-            },
-          );
-          if (identical(editorContext, retryContext)) editorContext = previous;
-          if (!isCurrent() &&
-              previous != null &&
-              previous.mounted &&
-              (ModalRoute.of(previous)?.isCurrent ?? false))
-            Navigator.of(previous).pop();
-          if (!isCurrent() || retry != true) return null;
-        }
-      }
-    } finally {
-      final token = ownedToken;
-      if (token != null) {
-        if (isCurrent()) {
+    final state = await workspace.credentialState(isCommandCurrent: isCurrent);
+    if (!isCurrent()) return null;
+    if (state.phase != BridgeSavePhase.clean ||
+        state.revision != state.savedRevision)
+      throw PlatformException(code: 'dirty', message: '密码库状态已改变，请刷新附件列表后重试');
+    if (state.revision != BigInt.from(revision))
+      throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');
+    return workspace.withStagedEntryAttachment<Map<String, dynamic>>(
+      id,
+      revision,
+      isSelected: isCurrent,
+      use: (accept) async {
+        while (isCurrent()) {
           try {
-            await workspace_bridge.discardWorkspaceAttachmentTokens(
-              session,
-              [token],
-              access: _safeWriteAccess,
+            final saved = await receipt.run(
               isCurrent: isCurrent,
+              execute: accept,
+              onAccepted: (_) {
+                pendingStructuralUndo = null;
+                pendingCredentialSave = null;
+                pendingCredentialSession = null;
+                pendingWorkspaceSave = receipt;
+                pendingWorkspaceSession = current;
+                setState(() => dirty = true);
+              },
+              save: (accepted) => workspace.saveDocument(
+                BigInt.from(accepted),
+                isCommandCurrent: isCurrent,
+              ),
             );
-          } catch (_) {}
-        } else {
-          discardNativeAttachmentTokens([token]);
+            if (!saved || !isCurrent()) return null;
+            pendingWorkspaceSave = null;
+            pendingWorkspaceSession = null;
+            setState(() => dirty = false);
+            unawaited(refreshStructuralHistory());
+            return {'dirty': false, 'authorized': true};
+          } on PlatformException catch (error) {
+            if (!isCurrent()) return null;
+            if (['core_2', 'core_3', 'core_4', 'core_10'].contains(error.code) ||
+                (receipt.pendingRevision == null &&
+                    [
+                      'workspace_unconfirmed',
+                      'core_14',
+                      'core_15',
+                    ].contains(error.code))) {
+              rethrow;
+            }
+            final staged = receipt.pendingRevision != null;
+            final uncertain =
+                staged && ['core_15', 'save_unconfirmed'].contains(error.code);
+            final previous = editorContext;
+            BuildContext? retryContext;
+            final retry = await showDialog<bool>(
+              context: context,
+              barrierDismissible: false,
+              builder: (dialog) {
+                retryContext = dialog;
+                editorContext = dialog;
+                return KAlertDialog(
+                  title: Text(
+                    uncertain
+                        ? '尚未确认保存结果'
+                        : staged
+                        ? '尚未保存'
+                        : '尚未添加附件',
+                  ),
+                  content: Text(
+                    uncertain
+                        ? '附件修改已保留，但无法确认是否完成保存，请重试保存。'
+                        : staged
+                        ? '附件修改已保留，尚未写入密码库。请检查备份位置、磁盘连接、空间与权限后重试保存。'
+                        : '无法保留附件修改，请检查密码库与存储空间后重试。',
+                  ),
+                  actions: [
+                    KTextAction(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: Text(staged ? '保留并关闭' : '取消'),
+                    ),
+                    KPrimaryAction(
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: Text(staged ? '重试保存' : '重试添加'),
+                    ),
+                  ],
+                );
+              },
+            );
+            if (identical(editorContext, retryContext)) editorContext = previous;
+            if (!isCurrent() &&
+                previous != null &&
+                previous.mounted &&
+                (ModalRoute.of(previous)?.isCurrent ?? false))
+              Navigator.of(previous).pop();
+            if (!isCurrent() || retry != true) return null;
+          }
         }
-      }
-    }
-    return null;
+        return null;
+      },
+    );
   }
 
   Future<void> showAttachments() async {

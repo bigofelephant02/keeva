@@ -1414,7 +1414,10 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
                     isCurrent: dialogCurrent,
                   );
                 }
-                await writable!.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
+                await writable!.saveDocument(
+                  BigInt.from(arguments['expectedRevision'] as int),
+                  isCommandCurrent: dialogCurrent,
+                );
                 return {'dirty': false};
               },
               onStaged: (_) => pendingAttachment = (method, name, expected),
