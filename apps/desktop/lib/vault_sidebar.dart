@@ -3,6 +3,57 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'application/vault_navigation_location.dart';
 
+class VaultSidebarPane extends StatelessWidget {
+  const VaultSidebarPane({
+    super.key,
+    required this.sections,
+    required this.groups,
+    this.onEntries,
+    this.footer = const [],
+  });
+
+  final VaultSidebarSections sections;
+  final List<Widget> groups, footer;
+  final VoidCallback? onEntries;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surfaceContainer,
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final header = [
+            if (onEntries != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: KTextAction.icon(
+                  key: const Key('groups-to-list'),
+                  onPressed: onEntries,
+                  icon: const Icon(Icons.arrow_back),
+                  label: const Text('条目'),
+                ),
+              ),
+            sections,
+          ];
+          final minimumHeight = MediaQuery.textScalerOf(context).scale(320);
+          if (bounds.maxHeight < minimumHeight) {
+            return ListView(children: [...header, ...groups, ...footer]);
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ...header,
+              Expanded(child: ListView(children: groups)),
+              ...footer,
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
 class VaultSidebarItem extends StatelessWidget {
   const VaultSidebarItem({
     super.key,

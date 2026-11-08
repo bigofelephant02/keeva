@@ -507,64 +507,63 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
-  Widget navigationPane(double width) {
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      child: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          VaultSidebarSections(
-            section: sidebarLocation.section,
-            tag: tagFilter,
-            favoriteCount: widget.access.canManageEntryMetadata ? favorites.length : null,
-            recentCount: recent.length,
-            onAll: () => chooseGroup(null),
-            onFavorites: () => chooseSection(VaultNavigationSection.favorites),
-            onRecent: () => chooseSection(VaultNavigationSection.recent),
-            onTags: filterByTag,
-          ),
-          for (final item in visibleSidebarGroups(
-            groups,
-            depthOf: (item) => item.depth,
-            collapsed: (item) => collapsedGroups.contains(item.id),
-          ))
-            VaultSidebarGroup(
-              id: item.id,
-              name: item.name,
-              path: item.path,
-              indent: sidebarGroupIndent(item.depth, width),
-              root: item.parent == null,
-              recycleBin: item.recycleBin,
-              collapsed: collapsedGroups.contains(item.id),
-              selected: group == item.id,
-              onSelect: () => chooseGroup(item.id),
-              onToggle: item.hasChildren
-                  ? () => setState(() {
-                      if (!collapsedGroups.add(item.id)) {
-                        collapsedGroups.remove(item.id);
-                      }
-                    })
-                  : null,
-            ),
-          const Divider(height: 32),
-          if (ref.watch(platformServicesProvider).preferences != null)
-            KItem(
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text('设置'),
-              onTap: workspaceCommands.callback(AppCommand.settings),
-            ),
-          KItem(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('当前密码库设置'),
-            onTap: workspaceCommands.callback(AppCommand.vaultSettings),
-          ),
-          KItem(
-            leading: const Icon(Icons.folder_open_outlined),
-            title: const Text('切换密码库'),
-            onTap: workspaceCommands.callback(AppCommand.openRecent),
-          ),
-        ],
+  Widget navigationPane(VaultWorkspaceLayout layout) {
+    return VaultSidebarPane(
+      onEntries: layout.narrow
+          ? () => navigationController.showPane(NavigationPane.entries)
+          : null,
+      sections: VaultSidebarSections(
+        section: sidebarLocation.section,
+        tag: tagFilter,
+        favoriteCount: widget.access.canManageEntryMetadata ? favorites.length : null,
+        recentCount: recent.length,
+        onAll: () => chooseGroup(null),
+        onFavorites: () => chooseSection(VaultNavigationSection.favorites),
+        onRecent: () => chooseSection(VaultNavigationSection.recent),
+        onTags: filterByTag,
       ),
+      groups: [
+        for (final item in visibleSidebarGroups(
+          groups,
+          depthOf: (item) => item.depth,
+          collapsed: (item) => collapsedGroups.contains(item.id),
+        ))
+          VaultSidebarGroup(
+            id: item.id,
+            name: item.name,
+            path: item.path,
+            indent: sidebarGroupIndent(item.depth, layout.sidebarPaneWidth),
+            root: item.parent == null,
+            recycleBin: item.recycleBin,
+            collapsed: collapsedGroups.contains(item.id),
+            selected: group == item.id,
+            onSelect: () => chooseGroup(item.id),
+            onToggle: item.hasChildren
+                ? () => setState(() {
+                    if (!collapsedGroups.add(item.id)) {
+                      collapsedGroups.remove(item.id);
+                    }
+                  })
+                : null,
+          ),
+        const Divider(height: 32),
+        if (ref.watch(platformServicesProvider).preferences != null)
+          KItem(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('设置'),
+            onTap: workspaceCommands.callback(AppCommand.settings),
+          ),
+        KItem(
+          leading: const Icon(Icons.info_outline),
+          title: const Text('当前密码库设置'),
+          onTap: workspaceCommands.callback(AppCommand.vaultSettings),
+        ),
+        KItem(
+          leading: const Icon(Icons.folder_open_outlined),
+          title: const Text('切换密码库'),
+          onTap: workspaceCommands.callback(AppCommand.openRecent),
+        ),
+      ],
     );
   }
 
@@ -725,7 +724,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                     child: VaultWorkspacePanes(
                       layout: layout,
                       sidebar: panes.sidebar
-                          ? navigationPane(layout.sidebarPaneWidth)
+                          ? navigationPane(layout)
                           : null,
                       entries: panes.entries ? listPane(narrow: layout.narrow) : null,
                       detail: panes.detail ? detailPane() : null,

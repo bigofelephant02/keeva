@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
+import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/entry_list_row.dart';
 import 'package:keeplune/keelune_theme.dart';
+import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 const sidebar = Key('test-sidebar');
@@ -74,6 +76,43 @@ void main() {
     expect(tester.getTopLeft(groups).dy, lessThan(tester.getTopLeft(find.text('搜索')).dy));
     await tester.tap(groups);
     expect(groupsOpened, isTrue);
+  });
+
+  testWidgets('short sidebar scrolls and keeps the entries action available', (
+    tester,
+  ) async {
+    var returned = false;
+    await tester.pumpWidget(KeeluneAppShell(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            height: 180,
+            width: 236,
+            child: VaultSidebarPane(
+              onEntries: () => returned = true,
+              sections: const VaultSidebarSections(
+                section: VaultNavigationSection.all,
+                tag: null,
+                favoriteCount: 0,
+                recentCount: 0,
+                onAll: null,
+                onFavorites: null,
+                onRecent: null,
+                onTags: null,
+              ),
+              groups: const [Text('测试分组')],
+            ),
+          ),
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('groups-to-list')));
+    expect(returned, isTrue);
+    await tester.drag(find.byType(ListView), const Offset(0, -140));
+    await tester.pumpAndSettle();
+    expect(find.text('测试分组').hitTestable(), findsOneWidget);
   });
 
   for (final brightness in Brightness.values) {
