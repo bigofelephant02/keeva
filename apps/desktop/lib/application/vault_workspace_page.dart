@@ -8,6 +8,7 @@ import 'app_preferences.dart';
 import '../password_generator.dart';
 import '../bridge/totp.dart';
 import '../entry_list_row.dart';
+import '../entry_list_header.dart';
 
 import 'dart:async';
 
@@ -296,58 +297,18 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-          child: Text(groupName ?? '全部条目', style: d.typography.section),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: KTextInput(
-                  controller: search,
-                  onChanged: (_) {
-                    debounce?.cancel();
-                    debounce = Timer(const Duration(milliseconds: 250), load);
-                  },
-                  decoration: const InputDecoration(
-                    hintText: '搜索条目',
-                    prefixIcon: Icon(Icons.search, size: 20),
-                  ),
-                ),
-              ),
-              KMenu<EntryOrder>(
-                tooltip: '排序：${order.label}',
-                icon: const Icon(Icons.sort, size: 20),
-                onSelected: sort,
-                itemBuilder: (_) => [
-                  for (final value in EntryOrder.values)
-                    KMenuItem(
-                      value: value,
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            child: value == order
-                                ? const Icon(Icons.check, size: 18)
-                                : null,
-                          ),
-                          Expanded(child: Text(value.label)),
-                          if (value == order)
-                            Icon(
-                              descending
-                                  ? Icons.arrow_downward
-                                  : Icons.arrow_upward,
-                              size: 18,
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
+        EntryListHeader(
+          title: search.text.isNotEmpty
+              ? '搜索结果'
+              : group == null ? '全部条目' : '分组条目',
+          search: search,
+          onSearch: (_) {
+            debounce?.cancel();
+            debounce = Timer(const Duration(milliseconds: 250), load);
+          },
+          order: order,
+          descending: descending,
+          onSort: sort,
         ),
         if (error != null)
           Padding(

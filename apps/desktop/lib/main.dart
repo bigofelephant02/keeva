@@ -1,3 +1,4 @@
+import 'entry_list_header.dart';
 import 'entry_list_row.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -9975,97 +9976,39 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                   label: const Text('分组'),
                                                 ),
                                               ),
-                                            Padding(
-                                              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-                                              child: Align(
-                                                alignment: Alignment.centerLeft,
-                                                child: Text(
-                                                  filter.text.isNotEmpty ? '搜索结果' : favoritesOnly ? '收藏' : recentOnly ? '最近使用' : tagFilter != null ? '标签条目' : selectedGroup != null ? '分组条目' : '全部条目',
-                                                  style: design.typography.workspaceHeading,
-                                                ),
+                                            EntryListHeader(
+                                              title: filter.text.isNotEmpty
+                                                  ? '搜索结果'
+                                                  : favoritesOnly
+                                                  ? '收藏'
+                                                  : recentOnly
+                                                  ? '最近使用'
+                                                  : tagFilter != null
+                                                  ? '标签条目'
+                                                  : selectedGroup != null
+                                                  ? '分组条目'
+                                                  : '全部条目',
+                                              search: filter,
+                                              searchFocus: searchFocus,
+                                              onSearch: searchChanged,
+                                              wrapSearch: (input) => platformSearchField(
+                                                input, onNavigate: moveSelectionBy,
                                               ),
-                                            ),
-                                            Padding(
-                                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-                                              child: Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: platformSearchField(
-                                                      KTextInput(
-                                                        autofillHints: null,
-                                                        enableIMEPersonalizedLearning:
-                                                            false,
-                                                        enableSuggestions:
-                                                            false,
-                                                        autocorrect: false,
-                                                        smartDashesType:
-                                                            SmartDashesType
-                                                                .disabled,
-                                                        smartQuotesType:
-                                                            SmartQuotesType
-                                                                .disabled,
-                                                        spellCheckConfiguration:
-                                                            const SpellCheckConfiguration.disabled(),
-                                                        key: const Key(
-                                                          'filter',
-                                                        ),
-                                                        controller: filter,
-                                                        focusNode: searchFocus,
-                                                        onChanged:
-                                                            searchChanged,
-                                                        decoration:
-                                                            const InputDecoration(
-                                                              prefixIcon: Icon(
-                                                                Icons.search,
-                                                              ),
-                                                              hintText: '搜索标题、用户名、网址或分组',
-                                                              border:
-                                                                  OutlineInputBorder(),
-                                                            ),
-                                                      ),
-                                                      onNavigate:
-                                                          moveSelectionBy,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 8),
-                                                  KMenu<String>(
-                                                    tooltip: '排序：${entryOrder.label}',
-                                                    style: ButtonStyle(
-                                                      fixedSize: const WidgetStatePropertyAll(Size(36, 36)),
-                                                      padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
-                                                      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-                                                      overlayColor: WidgetStatePropertyAll(entryDesign(context).text.withValues(alpha: .04)),
-                                                    ),
-                                                    splashRadius: 18,
-                                                    icon: const Icon(Icons.sort, size: 18),
-                                                    enabled: !busy && !editing && !loadingFilteredEntries,
-                                                    onSelected: (value) {
+                                              order: entryOrder,
+                                              descending: orderDescending,
+                                              onSort: busy || editing || loadingFilteredEntries
+                                                  ? null
+                                                  : (value) {
                                                       setState(() {
-                                                        if (value == entryOrder.name) {
+                                                        if (value == entryOrder) {
                                                           orderDescending = !orderDescending;
                                                         } else {
-                                                          entryOrder = EntryOrder.values.byName(value);
-                                                          orderDescending = entryOrder != EntryOrder.title;
+                                                          entryOrder = value;
+                                                          orderDescending = value != EntryOrder.title;
                                                         }
                                                       });
                                                       unawaited(page(0));
                                                     },
-                                                    itemBuilder: (_) => [
-                                                      for (final order in EntryOrder.values)
-                                                        KCheckedMenuItem(
-                                                          value: order.name,
-                                                          checked: entryOrder == order,
-                                                          child: Row(children: [
-                                                            Expanded(child: Text(order.label)),
-                                                            if (entryOrder == order)
-                                                              Icon(orderDescending ? Icons.arrow_downward : Icons.arrow_upward,
-                                                                size: 16, semanticLabel: orderDescending ? '倒序，再次选择切换正序' : '正序，再次选择切换倒序'),
-                                                          ]),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
                                             ),
                                             Padding(
                                               padding:
