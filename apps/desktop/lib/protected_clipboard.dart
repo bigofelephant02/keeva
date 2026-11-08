@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 
 // Captures a Native platform generation at each synchronous copy gesture. No
 // vault projection, session authority or copied text is retained in this relay.
-class ClipboardRelay {
+class ClipboardRelay implements SensitiveClipboard {
   ClipboardRelay(this.channel);
   final MethodChannel channel;
   SensitiveClipboard? platformTransport;
@@ -41,17 +41,37 @@ class ClipboardRelay {
     }
   }
 
+  @override
+  Future<void> clearOwned() async {
+    invalidate();
+    final transport = platformTransport;
+    if (transport != null) {
+      await transport.clearOwned();
+    } else {
+      await channel.invokeMethod<void>('clearSensitiveClipboard');
+    }
+  }
+
+  @override
   Future<bool> copy(
     String text, {
+    int? lifetimeSeconds,
     int? notBeforeUnixSeconds,
     int? notAfterUnixSeconds,
   }) async {
     final revision = _revision, context = _context;
     bool copied = false;
     try {
+      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+      final usesLifetime = lifetimeSeconds != null &&
+          notBeforeUnixSeconds == null &&
+          notAfterUnixSeconds == null;
+      if (usesLifetime) {
+        notBeforeUnixSeconds = now;
+        notAfterUnixSeconds = now + lifetimeSeconds.clamp(1, 300);
+      }
       final hasWindow =
           notBeforeUnixSeconds != null || notAfterUnixSeconds != null;
-      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
       final windowValid =
           !hasWindow ||
           (notBeforeUnixSeconds != null &&
@@ -70,7 +90,7 @@ class ClipboardRelay {
                 text,
                 lifetimeSeconds: notAfterUnixSeconds == null
                     ? null
-                    : (notAfterUnixSeconds - now).clamp(1, 30),
+                    : (notAfterUnixSeconds - now).clamp(1, usesLifetime ? 300 : 30),
               )
             : await channel.invokeMethod<bool>('copyText', {
                     'context': context,

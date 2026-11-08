@@ -902,7 +902,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
 
   Future<void> copy(core.BridgeEntryField field) async {
     final metadata = detail;
-    if (metadata == null) return;
+    if (metadata == null || !detailCurrent) return;
     final access = widget.access;
     final request = ++copyRequest;
     bool current() =>

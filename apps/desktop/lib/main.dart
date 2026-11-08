@@ -4278,13 +4278,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         protectedClipboard.accepts(clipboardContext);
     try {
       if (copy) {
-        final copied = await field_bridge.copyEntryField(
+        final access = RustVaultWorkspaceAccess(
           session,
+          clipboardCurrent,
+          clipboard: protectedClipboard,
+        );
+        final copied = await access.copyField(
           id,
           field,
           revision,
-          isCurrent: () => valid() && clipboardCurrent(),
-          copy: (value) => protectedClipboard.copy(value),
+          isSelected: valid,
         );
         if (valid() && clipboardCurrent() && copied)
           ScaffoldMessenger.of(context).showSnackBar(
