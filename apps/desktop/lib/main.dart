@@ -2452,6 +2452,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           session,
           operation: started,
           isCurrent: current,
+          authenticatedTitle: result['vaultName'] as String?,
           restoringSubmittedSave: resumeSubmittedSave,
         );
         if (!published || !current()) {
@@ -2459,7 +2460,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return;
         }
         setState(() {
-          sessionController.vaultTitle = result['vaultName'] as String?;
           if (resumeSubmittedSave) {
             dirty = true;
             authorized = false;

@@ -621,15 +621,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           : null;
       final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
-      final published = await _windowSession.confirmAndPublish(
+      await _windowSession.confirmAndPublish(
         session,
         operation: generation,
         isCurrent: openingCurrent,
-      );
-      if (!published || !openingCurrent()) return;
-      _windowSession.vaultTitle = result.vaultName;
-      _windowSession.bindWorkspace(
-        (session, sessionCurrent) => RustVaultWorkspaceAccess(
+        authenticatedTitle: result.vaultName,
+        createWorkspace: (session, sessionCurrent) => RustVaultWorkspaceAccess(
           session,
           sessionCurrent,
           documentWriteAccess: writer == null || saveAccess == null
@@ -673,7 +670,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           attachmentExportAccess: attachmentExportAccess,
           clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
         ),
-        isOwnerCurrent: openingCurrent,
       );
     } catch (_) {
       core.closeDocumentHost(hostHandle: owner);

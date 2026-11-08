@@ -50,6 +50,11 @@ final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
   (_) => WindowSessionController(),
 );
 
+typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
+  BridgeUnlockState,
+  bool Function(),
+);
+
 /// Owns the current reference and generation for one vault window.
 class WindowSessionController extends ValueNotifier<WindowSession> {
   WindowSessionController() : super(WindowSession(operation: 0));
@@ -79,7 +84,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   RustVaultWorkspaceAccess? bindWorkspace(
-    RustVaultWorkspaceAccess Function(BridgeUnlockState, bool Function()) create, {
+    WorkspaceAccessFactory create, {
     required bool Function() isOwnerCurrent,
   }) {
     final window = value, session = value.session;
@@ -104,6 +109,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     BridgeUnlockState session, {
     required int operation,
     required bool Function() isCurrent,
+    required String? authenticatedTitle,
+    WorkspaceAccessFactory? createWorkspace,
     bool restoringSubmittedSave = false,
   }) async {
     bool current() => isCurrent() &&
@@ -119,7 +126,17 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         rethrow;
       }
     }
-    return current() && publish(session, operation: operation);
+    if (!current()) return false;
+    final next = value.withSession(session);
+    final access = createWorkspace?.call(
+      session,
+      () => isCurrent() && identical(value, next),
+    );
+    if (!current()) return false;
+    vaultTitle = authenticatedTitle;
+    _workspace = access == null ? null : (window: next, access: access);
+    value = next;
+    return true;
   }
 
   bool publish(BridgeUnlockState session, {required int operation}) {

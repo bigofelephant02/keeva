@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/session_write_state.dart';
 import 'package:keeplune/application/window_session.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
@@ -79,7 +80,16 @@ void main() {
       session,
       operation: controller.advance(),
       isCurrent: () => current,
+      authenticatedTitle: 'Synthetic',
+      createWorkspace: RustVaultWorkspaceAccess.new,
     );
+    var published = false;
+    controller.addListener(() {
+      if (controller.value.session == null) return;
+      published = true;
+      expect(controller.vaultTitle, 'Synthetic');
+      expect(controller.workspace?.active, isTrue);
+    });
 
     api.completing = () => controller.clearSession(revokePending: true);
     expect(await confirm(), isFalse);
@@ -93,6 +103,7 @@ void main() {
     api.completing = null;
     expect(await confirm(), isTrue);
     expect(controller.value.session, same(session));
+    expect(published, isTrue);
 
     controller.clearSession(revokePending: true);
     api.failure = frb.BridgeReadError.internal;
