@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/protected_clipboard.dart';
+import 'package:keeplune/platform/content_actions.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare, startEdit;
 
@@ -57,6 +58,36 @@ Future<void> editingCommand(String action, String context) =>
           (_) {},
         );
 void main() {
+  test('clearing the platform clipboard revokes a pending field copy', () async {
+    const codec = StandardMethodCodec();
+    final calls = <String>[];
+    final channel = MethodChannel(
+      'platform-clipboard',
+      codec,
+      Transport((_, data) async {
+        calls.add(codec.decodeMethodCall(data!).method);
+        return codec.encodeSuccessEnvelope(true);
+      }),
+    );
+    final relay = ClipboardRelay(channel)
+      ..platformTransport = ChannelSensitiveClipboard(channel);
+    final readStarted = Completer<void>();
+    final fieldReady = Completer<void>();
+    final pending = relay.withCopyAuthority((current) async {
+      readStarted.complete();
+      await fieldReady.future;
+      return current() && await relay.copy('stale');
+    });
+    await readStarted.future;
+    await relay.clearOwned();
+    fieldReady.complete();
+    expect(await pending, isNull);
+    expect(calls, ['clearSensitiveClipboard']);
+
+    expect(await relay.copy('new'), isTrue);
+    expect(calls, ['clearSensitiveClipboard', 'copySensitiveText']);
+  });
+
   test('time-bounded copy forwards one window and refuses expired or incomplete bounds', () async {
     const codec = StandardMethodCodec();
     final writes = <Map>[];

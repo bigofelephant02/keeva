@@ -9,6 +9,7 @@ import 'document_vaults.dart';
 import 'vault_entry_page.dart';
 import '../platform/composition.dart';
 import '../platform/contracts.dart';
+import '../platform/content_actions.dart';
 import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' show BridgeSafeSavePolicy;
 import '../welcome_page.dart';
@@ -17,8 +18,13 @@ import '../adaptive_page_surface.dart';
 /// Shared entry routing by declared capability, never by operating system.
 /// The welcome page for unsupported builds never initializes the runtime.
 class AppEntry extends ConsumerWidget {
-  const AppEntry({super.key, required this.readyWorkspace});
+  const AppEntry({
+    super.key,
+    required this.readyWorkspace,
+    this.clipboard,
+  });
   final Widget readyWorkspace;
+  final SensitiveClipboard? clipboard;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,7 +57,7 @@ class AppEntry extends ConsumerWidget {
                 createUseCase: () => DocumentVaults(
                   files,
                   runtime,
-                  clipboard: services.clipboard,
+                  clipboard: clipboard ?? services.clipboard,
                   entryMetadataDirectory: services.entryMetadataDirectory,
                   websiteLauncher: services.websiteLauncher,
                   attachmentExportAccess: services.attachmentExportAccess,

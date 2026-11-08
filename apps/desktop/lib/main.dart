@@ -130,15 +130,21 @@ Future<void> main() async {
   ProtectedClipboardBinding();
   registerKeepluneFontLicenses();
   final services = createPlatformServices(defaultTargetPlatform);
-  if (services.documentFiles != null && services.clipboard != null) {
-    protectedClipboard.platformTransport = services.clipboard;
+  final documentClipboard = services.documentFiles == null
+      ? null
+      : services.clipboard;
+  if (documentClipboard != null) {
+    protectedClipboard.platformTransport = documentClipboard;
     await protectedClipboard.refresh();
   }
   runApp(
     ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
-      child: const KeepluneApp(
-        home: AppEntry(readyWorkspace: _PreferenceVaultWindow()),
+      child: KeepluneApp(
+        home: AppEntry(
+          readyWorkspace: const _PreferenceVaultWindow(),
+          clipboard: documentClipboard == null ? null : protectedClipboard,
+        ),
       ),
     ),
   );
