@@ -86,7 +86,10 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   ];
 
   @override
-  Future<void> remember(String selectionId) => _history.remember(selectionId);
+  Future<String> remember(String selectionId) async {
+    await _history.remember(selectionId);
+    return selectionId;
+  }
 
   @override
   Future<void> release(String id) async {}

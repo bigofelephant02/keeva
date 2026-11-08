@@ -102,7 +102,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 val updated = (listOf(record) + old.filter { it.uri != uri }).take(10)
                 store(updated)
                 old.filter { entry -> updated.none { it.uri == entry.uri } }.forEach { releaseGrant(it.uri) }
-                result.success(null)
+                result.success(mapOf("id" to record.id))
             } catch (_: Exception) { result.error("recent", "未能保存最近记录", null) }
             "forget" -> try {
                 val id = call.argument<String>("id") ?: throw IllegalArgumentException()

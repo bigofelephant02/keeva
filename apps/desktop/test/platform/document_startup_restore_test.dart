@@ -41,7 +41,7 @@ class _Files implements DocumentFiles {
   }
 
   @override
-  Future<void> remember(String selectionId) async {}
+  Future<String> remember(String selectionId) async => selectionId;
 
   @override
   Future<void> release(String id) async {}
@@ -59,6 +59,15 @@ class _TwoRecentFiles extends _Files {
 
   @override
   Future<List<RecentLocation>> recent() async => List.of(records);
+
+  @override
+  Future<SelectedDocument?> choose() async =>
+      SelectedDocument('temporary-grant', next.name, document.encryptedPath);
+
+  @override
+  Future<String> remember(String selectionId) async =>
+      selectionId == 'temporary-grant' ? next.id : selectionId;
+
 
   @override
   Future<SelectedDocument> reopen(String id) async {
@@ -415,6 +424,21 @@ void main() {
     workspace.onVaultRenamed?.call('Retired title');
     expect(model.name, 'Renamed synthetic');
     expect(await model.openRecent(location.id), isTrue);
+    expect(model.name, location.name);
+  });
+
+  test('forget uses the persisted identity even when the recent list has a different first item', () async {
+    RustLib.dispose();
+    RustLib.initMock(api: _Core());
+    final files = _TwoRecentFiles();
+    final model = DocumentVaults(files, _Runtime());
+    addTearDown(model.dispose);
+
+    expect(await model.open(), isTrue);
+    expect(model.recent.first, location);
+    await model.forgetRecent(_TwoRecentFiles.next.id);
+    expect(files.releasedIds, ['temporary-grant']);
+    expect(files.openedIds, [location.id]);
     expect(model.name, location.name);
   });
 

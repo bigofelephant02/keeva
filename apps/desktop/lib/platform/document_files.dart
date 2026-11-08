@@ -7,7 +7,7 @@ abstract interface class DocumentFiles {
   Future<StagedDocument> stage();
   Future<SelectedDocument?> publish(StagedDocument stage, String name);
   Future<void> release(String id);
-  Future<void> remember(String selectionId);
+  Future<String> remember(String selectionId);
   Future<List<RecentLocation>> recent();
   Future<SelectedDocument> reopen(String id);
   Future<SelectedDocument> refresh(String selectionId);

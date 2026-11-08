@@ -188,15 +188,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<bool> _open(String? recentId) => _run((generation) async {
     final selected = await vaultOpenFlow.select(recentId);
     if (selected == null) return;
-    await _adopt(selected, generation);
-    if (generation == _generation && recentId != null) {
-      _activeRecentId = recentId;
-    }
+    await _adopt(selected, generation, recentId: recentId);
   });
   Future<void> _adopt(
     SelectedDocument selected,
     int generation, {
     bool remember = true,
+    String? recentId,
   }) async {
     BigInt? candidate;
     try {
@@ -219,23 +217,24 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _workspace = null;
       _document = selected;
       _authenticatedName = null;
-      if (previous?.id != selected.id) _activeRecentId = null;
+      if (recentId != null || previous?.id != selected.id) {
+        _activeRecentId = recentId;
+      }
       if (previous != null && previous.id != selected.id) {
         await files.release(previous.id);
       }
       if (!remember || generation != _generation) return;
       try {
-        await files.remember(selected.id);
+        final id = await files.remember(selected.id);
+        if (_disposed || generation != _generation) return;
+        _activeRecentId = id;
         _recentWriteError = null;
         await vaultOpenFlow.refresh(
           active: () => !_disposed,
           changed: notifyListeners,
         );
-        if (generation == _generation && recent.isNotEmpty) {
-          _activeRecentId = recent.first.id;
-        }
       } catch (_) {
-        if (!_disposed) {
+        if (!_disposed && generation == _generation) {
           _recentWriteError = '未能保存最近记录';
           notifyListeners();
         }
@@ -372,8 +371,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _run((generation) async {
         final document = _document;
         if (document == null) return;
+        final recentId = _activeRecentId;
         final refreshed = await vaultOpenFlow.reload(document.id);
-        await _adopt(refreshed, generation, remember: false);
+        await _adopt(refreshed, generation, remember: false, recentId: recentId);
         if (generation == _generation) await _unlock(password, generation);
       });
   Future<void> _unlock(String password, int generation) async {
@@ -514,8 +514,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           }
           return _run((generation) async {
             try {
+              final recentId = _activeRecentId;
               final refreshed = await vaultOpenFlow.reload(selection);
-              await _adopt(refreshed, generation, remember: false);
+              await _adopt(refreshed, generation, remember: false, recentId: recentId);
             } catch (_) {
               throw const PlatformFailure(
                 'file_access',
