@@ -73,7 +73,7 @@ void main() {
   });
   test('workspace publication cancels a revoked unlock but reports live failure', () async {
     final controller = WindowSessionController()
-      ..selectedSource = session.selection;
+      ..selectSource(session.selection);
     addTearDown(controller.dispose);
     Future<bool> confirm() => controller.confirmAndPublish(
       session,
@@ -85,11 +85,11 @@ void main() {
     expect(await confirm(), isFalse);
     expect(controller.value.session, isNull);
 
-    api.completing = () => controller.selectedSource = 'other-source';
+    api.completing = () => controller.selectSource('other-source');
     expect(await confirm(), isFalse);
     expect(controller.value.session, isNull);
 
-    controller.selectedSource = session.selection;
+    controller.selectSource(session.selection);
     api.completing = null;
     expect(await confirm(), isTrue);
     expect(controller.value.session, same(session));

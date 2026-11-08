@@ -53,8 +53,14 @@ final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
 class WindowSessionController extends ValueNotifier<WindowSession> {
   WindowSessionController() : super(WindowSession(operation: 0));
 
-  /// Opaque selection identity retained while a vault is locked.
-  String? selectedSource;
+  /// Opaque selection identity and its file label, retained while locked.
+  ({String id, String? filename})? _selection;
+  String? get selectedSource => _selection?.id;
+  String? get selectedFilename => _selection?.filename;
+
+  void selectSource(String? id, {String? filename}) {
+    _selection = id == null ? null : (id: id, filename: filename);
+  }
 
   String? _vaultTitle;
   String? get vaultTitle => _vaultTitle;

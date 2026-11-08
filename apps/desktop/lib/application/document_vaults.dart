@@ -223,7 +223,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   bool canReselect = false;
   String? get vaultTitle => _windowSession.vaultTitle;
   String? get selectedSource => _windowSession.selectedSource;
-  String? get name => vaultTitle ?? _document?.name;
+  String? get name => vaultTitle ?? _windowSession.selectedFilename;
   bool get unlocked => _windowSession.value.session != null;
   VaultWorkspaceAccess? _workspace;
   VaultWorkspaceAccess? get workspace => _workspace;
@@ -345,7 +345,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _windowSession.clearSession();
       _workspace = null;
       _document = selected;
-      _windowSession.selectedSource = selected.id;
+      _windowSession.selectSource(selected.id, filename: selected.name);
       if (recentId != null || previous?.id != selected.id) {
         _activeRecentId = recentId;
       }
@@ -742,7 +742,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _workspace = null;
     final old = _document;
     _document = null;
-    _windowSession.selectedSource = null;
+    _windowSession.selectSource(null);
     _activeRecentId = null;
     busy = false;
     error = null;
@@ -760,7 +760,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     if (_document != null) unawaited(files.release(_document!.id));
-    _windowSession.selectedSource = null;
+    _windowSession.selectSource(null);
     if (_ownsWindowSession) _windowSession.dispose();
     super.dispose();
   }
