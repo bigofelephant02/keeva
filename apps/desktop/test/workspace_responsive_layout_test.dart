@@ -59,9 +59,9 @@ void main() {
       ]) {
         await tester.pumpWidget(MaterialApp(
           theme: KeepluneTheme.create(brightness, platform: platform),
-          home: const VaultSessionSurface(
-            unlocked: true,
-            child: EntryListRow(entry: {'id': 'entry', 'username': 'synthetic'}),
+          home: VaultSessionSurface(
+            accessPage: (_) => const SizedBox.shrink(),
+            workspace: const EntryListRow(entry: {'id': 'entry', 'username': 'synthetic'}),
           ),
         ));
         await tester.pumpAndSettle();

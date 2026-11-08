@@ -8,18 +8,21 @@ import '../keelune_theme.dart';
 class VaultSessionSurface extends StatelessWidget {
   const VaultSessionSurface({
     super.key,
-    required this.unlocked,
-    required this.child,
+    required this.accessPage,
+    this.workspace,
+    this.workspaceNotices = const [],
     this.appBar,
   });
 
-  final bool unlocked;
-  final Widget child;
+  final WidgetBuilder accessPage;
+  final Widget? workspace;
+  final List<Widget> workspaceNotices;
   final PreferredSizeWidget? appBar;
 
   @override
   Widget build(BuildContext context) {
-    final theme = unlocked
+    final content = workspace;
+    final theme = content != null
         ? KeepluneTheme.workspace(context)
         : entryTheme(context);
     return Theme(
@@ -27,7 +30,14 @@ class VaultSessionSurface extends StatelessWidget {
       child: AdaptivePageSurface(
         color: theme.colorScheme.surface,
         appBar: appBar,
-        child: child,
+        child: content == null
+            ? Builder(builder: accessPage)
+            : Column(
+                children: [
+                  ...workspaceNotices,
+                  Expanded(child: content),
+                ],
+              ),
       ),
     );
   }

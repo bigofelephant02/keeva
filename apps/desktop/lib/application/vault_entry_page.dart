@@ -306,23 +306,26 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   @override
   Widget build(BuildContext context) {
     final workspace = model.workspace;
-    return VaultSessionSurface(
-      unlocked: workspace != null,
-      child: PopScope(
-        canPop: !creating && !model.busy,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) back();
-        },
-        child: workspace == null
-            ? accessPage()
+    return PopScope(
+      canPop: !creating && !model.busy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) back();
+      },
+      child: VaultSessionSurface(
+        accessPage: (_) => accessPage(),
+        workspace: workspace == null
+            ? null
             : NavigatorPopHandler(
-                onPopWithResult: (_) => workspaceNavigator.currentState?.maybePop(),
+                onPopWithResult: (_) =>
+                    workspaceNavigator.currentState?.maybePop(),
                 child: Navigator(
                   key: workspaceNavigator,
                   onGenerateRoute: (_) => MaterialPageRoute<void>(
                     builder: (_) => ProviderScope(
                       overrides: [
-                        windowNavigationProvider.overrideWith(WindowNavigationController.new),
+                        windowNavigationProvider.overrideWith(
+                          WindowNavigationController.new,
+                        ),
                       ],
                       child: VaultWorkspacePage(
                         access: workspace,
