@@ -404,6 +404,31 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
   fl_method_call_respond_success(call, value, nullptr);
 }
 
+void claim_document_recovery(FlMethodCall* call) {
+  auto* args = fl_method_call_get_args(call);
+  bool claimed = false;
+  if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+    const auto host = output_argument(args, "host");
+    const auto source = output_argument(args, "source");
+    const auto registration = output_argument(args, "registration");
+    const auto writer = output_argument(args, "writer");
+    const auto authority = output_argument(args, "authority");
+    const KlSessionToken token{output_argument(args, "handle"), output_argument(args, "epoch")};
+    if (host != 0 && source != 0 && registration != 0 && writer != 0 &&
+        authority != 0 && token.handle != 0 && token.epoch != 0) {
+      if (void* library = loaded_vault_library()) {
+        auto claim = reinterpret_cast<decltype(&kl_restore_scope_unlock_claim)>(
+            dlsym(library, "kl_restore_scope_unlock_claim"));
+        claimed = claim != nullptr &&
+            claim(host, source, registration, token, writer, authority) == KL_OK;
+        dlclose(library);
+      }
+    }
+  }
+  g_autoptr(FlValue) value = fl_value_new_bool(claimed);
+  fl_method_call_respond_success(call, value, nullptr);
+}
+
 void respond_creation_scope(FlMethodCall* call, const CreationDestination& target) {
   g_autoptr(FlValue) value = fl_value_new_map();
   fl_value_set_string_take(value, "host", fl_value_new_int(target.host));
@@ -656,6 +681,10 @@ void backup_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
                              gpointer user_data) {
   const gchar* method = fl_method_call_get_name(call);
+  if (g_strcmp0(method, "claimDocumentRecovery") == 0) {
+    claim_document_recovery(call);
+    return;
+  }
   const bool prepare_save = g_strcmp0(method, "prepareDocumentSaveScope") == 0;
   if (prepare_save || g_strcmp0(method, "closeDocumentSaveScope") == 0) {
     document_scope(call, prepare_save, DocumentScopeKind::Save);
