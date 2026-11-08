@@ -1129,8 +1129,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         id: id,
         revision: revision,
         controllers: controllers,
-        canCopy: access.canCopy,
-        copyValue: access.copyGenerated,
       ),
     );
     try {

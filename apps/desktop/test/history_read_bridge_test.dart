@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
+import 'package:keeplune/platform/content_actions.dart';
 import 'package:keeplune/bridge/history.dart';
 import 'package:keeplune/bridge/attachments.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -197,6 +199,36 @@ void main() {
     expect(detail.fields.single.protected, true);
     expect(detail.fields.single.name, 'Password');
   });
+  test('copy only hands off a still selected history field', () async {
+    const channel = MethodChannel('test/history-clipboard');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final copies = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      copies.add(call);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final access = RustVaultWorkspaceAccess(
+      session,
+      () => current,
+      clipboard: const ChannelSensitiveClipboard(channel),
+      clipboardSeconds: () => 25,
+    );
+    var selected = true;
+    Future<bool> copy() => access.copyHistoryField(
+      'entry', 7, 2, 'Password', isSelected: () => selected,
+    );
+
+    api.completing = () => selected = false;
+    expect(await copy(), isFalse);
+    expect(copies, isEmpty);
+    api.completing = null;
+    selected = true;
+    expect(await copy(), isTrue);
+    expect(copies.single.method, 'copySensitiveText');
+    expect(copies.single.arguments, {'text': api.value, 'seconds': 25});
+  });
+
   test('explicit field access alone returns bounded content', () async {
     expect(await field(), 'synthetic protected history');
   });

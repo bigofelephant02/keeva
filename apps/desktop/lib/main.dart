@@ -7587,7 +7587,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     bool sameSession() => mounted && started == operation && token == current;
     bool valid() =>
         sameSession() && selected == id && selectionRequest == selection;
-    final access = RustVaultWorkspaceAccess(session, valid);
+    final access = RustVaultWorkspaceAccess(
+      session,
+      valid,
+      clipboard: protectedClipboard,
+    );
     final route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,

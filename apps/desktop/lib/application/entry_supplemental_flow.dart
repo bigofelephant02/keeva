@@ -37,8 +37,6 @@ HistoryDialog entryHistoryDialog({
   required List<TextEditingController> controllers,
   Future<HistoryRestoreSaveResult> Function(int, int)? restore,
   Future<HistoryRestoreSaveResult> Function(int, int)? remove,
-  bool canCopy = true,
-  Future<bool> Function(String)? copyValue,
 }) => HistoryDialog(
   controllers: controllers,
   initialRevision: revision,
@@ -53,6 +51,13 @@ HistoryDialog entryHistoryDialog({
           const HistoryRestoreSaveResult(saved: false, staged: false),
   remove: remove,
   editable: restore != null,
-  canCopy: canCopy,
-  copyValue: copyValue,
+  copyField: access.canCopy
+      ? (index, revision, name, isCurrent) => access.copyHistoryField(
+          id,
+          revision,
+          index,
+          name,
+          isSelected: isCurrent,
+        )
+      : null,
 );

@@ -70,8 +70,9 @@ abstract interface class VaultWorkspaceAccess {
     String id,
     int revision,
     int index,
-    String name,
-  );
+    String name, {
+    required bool Function() isSelected,
+  });
   Future<TotpCopyResult> copyTotp(
     String id,
     int revision, {
@@ -321,16 +322,18 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String id,
     int revision,
     int index,
-    String name,
-  ) async {
+    String name, {
+    required bool Function() isSelected,
+  }) async {
+    final transport = clipboard;
+    if (transport == null || !active || !isSelected()) return false;
     final value = await historyField(id, revision, index, name);
-    _current();
-    return clipboard == null
-        ? false
-        : clipboard!.copy(
-            value,
-            lifetimeSeconds: clipboardSeconds?.call() ?? 30,
-          );
+    if (!active || !isSelected()) return false;
+    final copied = await transport.copy(
+      value,
+      lifetimeSeconds: clipboardSeconds?.call(),
+    );
+    return active && isSelected() && copied;
   }
 
   @override

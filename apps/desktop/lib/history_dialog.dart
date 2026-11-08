@@ -10,7 +10,6 @@ import 'src/rust/api.dart'
         BridgeHistoryDetail,
         BridgeHistorySummary,
         BridgeEntryField;
-import 'protected_clipboard.dart';
 
 class HistoryRestoreSaveResult {
   const HistoryRestoreSaveResult({
@@ -80,8 +79,7 @@ class HistoryDialog extends StatefulWidget {
     required this.restore,
     this.remove,
     required this.editable,
-    this.copyValue,
-    this.canCopy = true,
+    this.copyField,
   });
   final List<TextEditingController> controllers;
   final int initialRevision;
@@ -91,8 +89,13 @@ class HistoryDialog extends StatefulWidget {
   final Future<int?> Function() refreshRevision;
   final Future<HistoryRestoreSaveResult> Function(int, int) restore;
   final Future<HistoryRestoreSaveResult> Function(int, int)? remove;
-  final bool editable, canCopy;
-  final Future<bool> Function(String)? copyValue;
+  final bool editable;
+  final Future<bool> Function(
+    int index,
+    int revision,
+    String name,
+    bool Function() isCurrent,
+  )? copyField;
   @override
   State<HistoryDialog> createState() => _HistoryDialogState();
 }
@@ -102,6 +105,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
   List<BridgeEntryField> fields = [];
   int offset = 0, total = 0, revision = 0, view = 0;
   int? selected;
+  int copyRequest = 0;
   bool loading = true,
       restoring = false,
       confirm = false,
@@ -264,18 +268,30 @@ class _HistoryDialogState extends State<HistoryDialog> {
   }
 
   Future<void> copy(int position) async {
-    final request = view, index = selected;
-    if (index == null || restoring || staged || retryBlocked) return;
+    final request = view, index = selected, copyField = widget.copyField;
+    if (index == null || copyField == null || restoring || staged || retryBlocked) {
+      return;
+    }
+    final attempt = ++copyRequest;
+    bool isCurrent() => current(request) &&
+        copyRequest == attempt &&
+        selected == index &&
+        !restoring &&
+        !staged &&
+        !retryBlocked;
     try {
-      final value = await widget.field(index, revision, fields[position].name);
-      if (!current(request) || value == null) return;
-      final copied = await (widget.copyValue?.call(value) ??
-          protectedClipboard.copy(value));
-      if (current(request) && copied)
+      final copied = await copyField(
+        index,
+        revision,
+        fields[position].name,
+        isCurrent,
+      );
+      if (isCurrent() && copied) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const KToast(content: Text('已复制历史字段，将自动清除')));
+      }
     } catch (e) {
-      if (current(request)) setState(() => error = message(e));
+      if (isCurrent()) setState(() => error = message(e));
     }
   }
 
@@ -416,7 +432,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                           ),
                                           tooltip: '复制历史字段',
                                           onPressed:
-                                              !widget.canCopy ||
+                                              widget.copyField == null ||
                                                   restoring ||
                                                   staged ||
                                                   retryBlocked
