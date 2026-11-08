@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import '../platform/document_files.dart';
 import 'editing_state.dart';
 import 'session_write_state.dart';
 
@@ -216,16 +217,70 @@ Future<frb.BridgeEditingAuthorization> authorizeUnlockVaultEditing({
   required int registration,
   required String ticket,
   required bool Function() isCurrent,
+}) {
+  if (ticket.isEmpty || ticket.length > 256) return Future.error(_stale());
+  return _authorizeFreshEditing(
+    session: session,
+    source: source,
+    registration: registration,
+    isCurrent: isCurrent,
+    adopt: (value) async =>
+        await channel.invokeMethod<bool>('adoptUnlockEditing', {
+          'selection': session.selection,
+          'ticket': ticket,
+          'host': session.host,
+          'source': source,
+          'registration': registration,
+          'handle': session.handle,
+          'epoch': session.epoch,
+          'writer': value.writer.toInt(),
+          'authority': value.authority.toInt(),
+          'reusedWriter': false,
+        }) == true,
+  );
+}
+
+/// Bind a fresh document session using the already selected file's directory.
+Future<frb.BridgeEditingAuthorization> authorizeDocumentEditing({
+  required DocumentEditingAccess access,
+  required BridgeUnlockState session,
+  required int source,
+  required bool Function() isCurrent,
+}) async {
+  if (!session.editable || !isCurrent() || !_positive(source)) throw _stale();
+  final host = BigInt.from(session.host);
+  final registration = await access.openRestoreScope(
+    session.selection,
+    host,
+    BigInt.from(source),
+  );
+  try {
+    return await _authorizeFreshEditing(
+      session: session,
+      source: source,
+      registration: registration,
+      isCurrent: isCurrent,
+      claim: access.claimEditing,
+    );
+  } finally {
+    await access.closeRestoreScope(host, registration);
+  }
+}
+
+Future<frb.BridgeEditingAuthorization> _authorizeFreshEditing({
+  required BridgeUnlockState session,
+  required int source,
+  required int registration,
+  required bool Function() isCurrent,
+  Future<bool> Function(frb.BridgeEditingAuthorization)? adopt,
+  Future<bool> Function(frb.BridgeEditingAuthorization)? claim,
 }) async {
   frb.BridgeEditingAuthorization? value;
   var validReceipt = false, confirmed = false;
   try {
-    if (!isCurrent() ||
-        !_positive(source) ||
-        !_positive(registration) ||
-        ticket.isEmpty ||
-        ticket.length > 256)
+    if (!isCurrent() || !_positive(source) || !_positive(registration)) {
       throw _stale();
+    }
     final before = await readSessionWriteState(session, isCurrent: isCurrent);
     if (!isCurrent()) throw _stale();
     try {
@@ -260,19 +315,7 @@ Future<frb.BridgeEditingAuthorization> authorizeUnlockVaultEditing({
         !value.reusedWriter;
     if (!validReceipt) throw _uncertain();
     if (!isCurrent()) throw _stale();
-    final adopted = await channel.invokeMethod<bool>('adoptUnlockEditing', {
-      'selection': session.selection,
-      'ticket': ticket,
-      'host': session.host,
-      'source': source,
-      'registration': registration,
-      'handle': session.handle,
-      'epoch': session.epoch,
-      'writer': value.writer.toInt(),
-      'authority': value.authority.toInt(),
-      'reusedWriter': false,
-    });
-    if (adopted != true || !isCurrent()) throw _stale();
+    if (adopt != null && (!await adopt(value) || !isCurrent())) throw _stale();
     try {
       await frb.confirmEditingAuthorization(
         hostHandle: BigInt.from(session.host),
@@ -289,6 +332,7 @@ Future<frb.BridgeEditingAuthorization> authorizeUnlockVaultEditing({
       throw _uncertain();
     }
     if (!isCurrent()) throw _stale();
+    if (claim != null && (!await claim(value) || !isCurrent())) throw _stale();
     confirmed = true;
     return value;
   } on frb.BridgeEditingAuthorizationError catch (error) {

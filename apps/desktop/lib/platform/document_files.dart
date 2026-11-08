@@ -1,4 +1,4 @@
-import '../src/rust/api.dart' show BridgeRecoveryUnlock;
+import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
 import 'contracts.dart' show RecentLocation;
 
 /// File transport is injected; only encrypted staging locators enter this layer.
@@ -24,6 +24,10 @@ abstract interface class DocumentRecoveryAccess {
 
 abstract interface class DocumentRestoreAccess implements DocumentRecoveryAccess {
   Future<bool> claimRecovery(BridgeRecoveryUnlock receipt);
+}
+
+abstract interface class DocumentEditingAccess implements DocumentRecoveryAccess {
+  Future<bool> claimEditing(BridgeEditingAuthorization receipt);
 }
 
 class SelectedDocument {

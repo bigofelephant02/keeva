@@ -333,7 +333,7 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
   fl_method_call_respond_success(call, value, nullptr);
 }
 
-void claim_document_recovery(FlMethodCall* call) {
+void claim_document_scope(FlMethodCall* call, bool editing) {
   auto* args = fl_method_call_get_args(call);
   bool claimed = false;
   if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
@@ -347,7 +347,8 @@ void claim_document_recovery(FlMethodCall* call) {
         authority != 0 && token.handle != 0 && token.epoch != 0) {
       if (void* library = loaded_vault_library()) {
         auto claim = reinterpret_cast<decltype(&kl_restore_scope_unlock_claim)>(
-            dlsym(library, "kl_restore_scope_unlock_claim"));
+            dlsym(library, editing ? "kl_restore_scope_editing_claim"
+                                   : "kl_restore_scope_unlock_claim"));
         claimed = claim != nullptr &&
             claim(host, source, registration, token, writer, authority) == KL_OK;
         dlclose(library);
@@ -610,8 +611,9 @@ void backup_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
                              gpointer user_data) {
   const gchar* method = fl_method_call_get_name(call);
-  if (g_strcmp0(method, "claimDocumentRecovery") == 0) {
-    claim_document_recovery(call);
+  const bool claim_editing = g_strcmp0(method, "claimDocumentEditing") == 0;
+  if (claim_editing || g_strcmp0(method, "claimDocumentRecovery") == 0) {
+    claim_document_scope(call, claim_editing);
     return;
   }
   const bool prepare_save = g_strcmp0(method, "prepareDocumentSaveScope") == 0;

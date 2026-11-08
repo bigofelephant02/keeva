@@ -6,7 +6,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import '../application/recent_file_history.dart';
 import '../bridge/editing_state.dart';
 import '../preferences_dialog.dart';
-import '../src/rust/api.dart' show BridgeRecoveryUnlock;
+import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
 import '../src/rust/frb_generated.dart';
 import 'contracts.dart';
 import 'document_files.dart';
@@ -22,7 +22,7 @@ class LinuxDocumentRuntime implements CoreRuntime {
   }
 }
 
-class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess {
+class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, DocumentEditingAccess {
   const LinuxDocumentFiles();
 
   static const _channel = MethodChannel('dev.keeplune/linux-documents');
@@ -123,6 +123,18 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess {
   @override
   Future<bool> claimRecovery(BridgeRecoveryUnlock receipt) async =>
       await _channel.invokeMethod<bool>('claimDocumentRecovery', {
+        'host': receipt.host.toInt(),
+        'source': receipt.source.toInt(),
+        'registration': receipt.registration.toInt(),
+        'writer': receipt.writer.toInt(),
+        'authority': receipt.authority.toInt(),
+        'handle': receipt.sessionHandle.toInt(),
+        'epoch': receipt.epoch.toInt(),
+      }) == true;
+
+  @override
+  Future<bool> claimEditing(BridgeEditingAuthorization receipt) async =>
+      await _channel.invokeMethod<bool>('claimDocumentEditing', {
         'host': receipt.host.toInt(),
         'source': receipt.source.toInt(),
         'registration': receipt.registration.toInt(),
