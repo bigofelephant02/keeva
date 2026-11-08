@@ -23,7 +23,6 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_avatar.dart';
-import '../entry_totp_view.dart';
 import '../entry_detail_layout.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
@@ -1723,23 +1722,21 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         ),
       );
     }
-    return EntryDetailReadingPane(
-      header: EntryDetailHeader(
-        title: widget.title,
-        subtitle: groupLocation.label,
-        locationSegments: groupLocation.segments,
-        leading: avatar,
-        commands: detailCommands,
-        editable: canWrite,
-        recycled: location?.recycled == true,
-        editTooltip: canEdit ? '编辑条目' : '当前密码库为只读，无法编辑条目',
-        favorite: widget.favorite,
-        showFavorite: widget.onToggleFavorite != null,
-        showGenerator: true,
-      ),
-      tags: metadata.tags,
-      inheritedTags: metadata.inheritedTags,
+    return EntryDetailReadingPane.forSession(
+      title: widget.title,
+      location: groupLocation,
+      leading: avatar,
+      commands: detailCommands,
+      editable: canWrite,
+      editTooltip: canEdit ? '编辑条目' : '当前密码库为只读，无法编辑条目',
+      favorite: widget.favorite,
+      showFavorite: widget.onToggleFavorite != null,
       hasRevealedFields: fieldReveal.hasRevealedFields,
+      detail: metadata,
+      access: access,
+      entryId: widget.id,
+      selectionStamp: widget.id,
+      isCurrent: () => detailCurrent && identical(metadata, detail),
       notice: switch (error) {
         final message? => KNotice(
           message,
@@ -1748,18 +1745,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         ),
         null => null,
       },
-      totp: EntryTotpView.forEntry(
-        key: ValueKey((widget.id, metadata.revision)),
-        access: access,
-        id: widget.id,
-        revision: metadata.revision.toInt(),
-        fields: metadata.fields,
-        recycled: location?.recycled == true,
-        isCurrent: () => detailCurrent && identical(metadata, detail),
-      ),
-      fields: metadata.fields,
       buildField: fieldRow,
-      isLogin: widget.entryType == 'login',
+      entryType: widget.entryType,
       modifiedAt: widget.modifiedAt,
     );
   }

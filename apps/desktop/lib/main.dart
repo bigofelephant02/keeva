@@ -11,7 +11,6 @@ import 'application/vault_session_surface.dart';
 import 'vault_creation_fields.dart';
 import 'save_conflict_dialog.dart';
 import 'entry_avatar.dart';
-import 'entry_totp_view.dart';
 import 'entry_detail_layout.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
@@ -3552,26 +3551,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     );
   }
 
-  Widget? entryTotp() {
-    final current = token, id = selected, revision = detailRevision;
-    final access = workspaceAccess;
-    if (access == null || id == null || revision == null) return null;
-    final request = selectionRequest, started = operation;
-    bool valid() =>
-        mounted && started == operation && identical(token, current) &&
-        request == selectionRequest && selected == id && detailRevision == revision;
-    return EntryTotpView.forEntry(
-      key: ValueKey((request, revision)),
-      access: access,
-      id: id,
-      revision: revision,
-      fields: fields,
-      recycled: selectedRecycled,
-      isCurrent: valid,
-      actionsEnabled: !busy && !editing && !leaving,
-    );
-  }
-
   Future<void> openWebsite() async {
     final current = token, id = selected, revision = detailRevision;
     final access = workspaceAccess;
@@ -6765,29 +6744,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   'username': selectedSummaryUsername,
                 }),
         )
-      : EntryDetailReadingPane(
-          header: EntryDetailHeader(
-            leading: entryIcon(),
-            title: selectedTitle?.isNotEmpty == true ? selectedTitle! : '条目',
-            subtitle: selectedGroupLocation.label,
-            locationSegments: selectedGroupLocation.segments,
-            favorite: favoriteIDs.contains(selected),
-            commands: commands,
-            editable: token?['editable'] == true,
-            recycled: selectedRecycled,
-            editTooltip: token?['editable'] == true
-                ? '编辑条目'
-                : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-          ),
-          tags: selectedDetail?.tags ?? const [],
-          inheritedTags: selectedDetail?.inheritedTags ?? const [],
-          hasRevealedFields: fieldReveal.hasRevealedFields,
-          totp: entryTotp(),
-          fields: fields,
-          buildField: detailField,
-          isLogin: selectedEntrySummary?['entryType'] == 'login',
-          modifiedAt: selectedEntrySummary?['modifiedAt'] as int?,
-        );
+      : selectedReadingPane();
+
+  Widget selectedReadingPane() {
+    final current = token, id = selected!, detail = selectedDetail;
+    final request = selectionRequest, started = operation;
+    return EntryDetailReadingPane.forSession(
+      leading: entryIcon(),
+      title: selectedTitle ?? '',
+      location: selectedGroupLocation,
+      favorite: favoriteIDs.contains(id),
+      commands: commands,
+      editable: current?['editable'] == true,
+      editTooltip: current?['editable'] == true
+          ? '编辑条目'
+          : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
+      hasRevealedFields: fieldReveal.hasRevealedFields,
+      detail: detail,
+      access: workspaceAccess,
+      entryId: id,
+      selectionStamp: request,
+      isCurrent: () => mounted && started == operation &&
+          identical(token, current) && request == selectionRequest &&
+          selected == id && identical(selectedDetail, detail),
+      totpActionsEnabled: !busy && !editing && !leaving,
+      buildField: detailField,
+      entryType: selectedEntrySummary?['entryType'] as String?,
+      modifiedAt: selectedEntrySummary?['modifiedAt'] as int?,
+    );
+  }
 
   Widget detailField(BridgeEntryField field) => workspaceEntryField(
     field: field,

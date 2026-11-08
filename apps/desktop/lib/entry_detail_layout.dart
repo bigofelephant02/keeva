@@ -5,7 +5,10 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_theme.dart';
 import 'entry_presentation.dart';
-import 'src/rust/api.dart' show BridgeEntryField;
+import 'src/rust/api.dart' show BridgeEntryDetail, BridgeEntryField;
+import 'application/vault_workspace_access.dart';
+import 'entry_totp_view.dart';
+import 'group_labels.dart';
 import 'application/action_registry.dart';
 
 class EntryDetailLoadStatus extends StatelessWidget {
@@ -280,25 +283,85 @@ class EntryDetailSurface extends StatelessWidget {
 /// Reading layout shared by the vault workspace hosts. Commands and data
 /// come from the active session, while layout and styling stay here.
 class EntryDetailReadingPane extends StatelessWidget {
-  const EntryDetailReadingPane({
-    super.key,
+  const EntryDetailReadingPane._({
     required this.header,
     this.tags = const [],
     this.inheritedTags = const [],
     this.hasRevealedFields = false,
     this.notice,
     this.totp,
-    this.fields,
+    required this.fields,
     required this.buildField,
     required this.isLogin,
     this.modifiedAt,
   });
 
+  factory EntryDetailReadingPane.forSession({
+    required String title,
+    required GroupLocation location,
+    required Widget leading,
+    required ActionRegistry commands,
+    required bool favorite,
+    required bool editable,
+    required String editTooltip,
+    required bool hasRevealedFields,
+    required BridgeEntryDetail? detail,
+    required VaultWorkspaceAccess? access,
+    required String entryId,
+    required Object selectionStamp,
+    required bool Function() isCurrent,
+    required Widget Function(BridgeEntryField) buildField,
+    required String? entryType,
+    required int? modifiedAt,
+    bool showFavorite = true,
+    bool totpActionsEnabled = true,
+    Widget? notice,
+  }) {
+    final fields = detail?.fields ?? const [];
+    final revision = detail?.revision.toInt();
+    final recycled = detail?.location?.recycled == true;
+    return EntryDetailReadingPane._(
+      header: EntryDetailHeader(
+        leading: leading,
+        title: title.isEmpty ? '条目' : title,
+        subtitle: location.label,
+        locationSegments: location.segments,
+        favorite: favorite,
+        showFavorite: showFavorite,
+        commands: commands,
+        editable: editable,
+        recycled: recycled,
+        editTooltip: editTooltip,
+        showGenerator: commands.bindings.containsKey(AppCommand.generatePassword),
+      ),
+      tags: detail?.tags ?? const [],
+      inheritedTags: detail?.inheritedTags ?? const [],
+      hasRevealedFields: hasRevealedFields,
+      notice: notice,
+      totp: access == null || revision == null
+          ? null
+          : EntryTotpView.forEntry(
+              key: ValueKey((selectionStamp, revision)),
+              access: access,
+              id: entryId,
+              revision: revision,
+              fields: fields,
+              recycled: recycled,
+              isCurrent: isCurrent,
+              actionsEnabled: totpActionsEnabled,
+            ),
+      fields: fields,
+      buildField: buildField,
+      isLogin: entryType == 'login',
+      modifiedAt: modifiedAt,
+    );
+  }
+
   final EntryDetailHeader header;
   final List<String> tags, inheritedTags;
   final bool hasRevealedFields;
   final Widget? notice, totp;
-  final List<BridgeEntryField>? fields;
+  final List<BridgeEntryField> fields;
   final Widget Function(BridgeEntryField) buildField;
   final bool isLogin;
   final int? modifiedAt;
@@ -313,16 +376,14 @@ class EntryDetailReadingPane extends StatelessWidget {
         const Text('已显示的字段将在 30 秒后隐藏'),
       ],
       if (notice != null) ...[const SizedBox(height: KSpace.fieldGap), notice!],
-      if (fields != null) ...[
-        const SizedBox(height: KSpace.xl),
-        if (totp != null) totp!,
-        EntryDetailSections(
-          fields: fields!,
-          buildField: buildField,
-          isLogin: isLogin,
-        ),
-        EntryDetailModified(modifiedAt),
-      ],
+      const SizedBox(height: KSpace.xl),
+      if (totp != null) totp!,
+      EntryDetailSections(
+        fields: fields,
+        buildField: buildField,
+        isLogin: isLogin,
+      ),
+      EntryDetailModified(modifiedAt),
     ],
   );
 }
