@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
 import '../platform/document_files.dart';
+import '../platform/contracts.dart' show PlatformFailure;
 import 'editing_state.dart';
 import 'session_write_state.dart';
 
@@ -240,8 +241,9 @@ Future<frb.BridgeEditingAuthorization> authorizeUnlockVaultEditing({
   );
 }
 
-/// Bind a fresh document session using the already selected file's directory.
-Future<frb.BridgeEditingAuthorization> authorizeDocumentEditing({
+/// A missing file grant leaves the authenticated session available for browsing.
+/// Once Rust authorization begins, an uncertain result must be reconciled.
+Future<frb.BridgeEditingAuthorization?> authorizeDocumentEditing({
   required DocumentEditingAccess access,
   required BridgeUnlockState session,
   required int source,
@@ -249,11 +251,22 @@ Future<frb.BridgeEditingAuthorization> authorizeDocumentEditing({
 }) async {
   if (!session.editable || !isCurrent() || !_positive(source)) throw _stale();
   final host = BigInt.from(session.host);
-  final registration = await access.openRestoreScope(
-    session.selection,
-    host,
-    BigInt.from(source),
-  );
+  final int registration;
+  try {
+    registration = await access.openRestoreScope(
+      session.selection,
+      host,
+      BigInt.from(source),
+    );
+  } on PlatformFailure catch (error) {
+    if (error.code != 'file_access') rethrow;
+    if (!isCurrent()) throw _stale();
+    return null;
+  } on PlatformException catch (error) {
+    if (error.code != 'file_access') rethrow;
+    if (!isCurrent()) throw _stale();
+    return null;
+  }
   try {
     return await _authorizeFreshEditing(
       session: session,

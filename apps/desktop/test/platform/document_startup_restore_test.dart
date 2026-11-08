@@ -234,6 +234,16 @@ class _ResumeCore extends _RecoveryCore {
 }
 
 class _EditingFiles extends _RecoveryFiles implements DocumentEditingAccess {
+  bool denyWriteScope = false;
+
+  @override
+  Future<int> openRestoreScope(String selection, BigInt host, BigInt source) {
+    if (denyWriteScope) {
+      throw PlatformException(code: 'file_access');
+    }
+    return super.openRestoreScope(selection, host, source);
+  }
+
   @override
   Future<bool> claimEditing(BridgeEditingAuthorization receipt) async {
     expect(receipt.registration, BigInt.from(4));
@@ -341,6 +351,26 @@ class _EditingCore extends _ResumeCore {
 }
 
 void main() {
+  test('missing write scope preserves the unlocked browsing session', () async {
+    final core = _EditingCore();
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    final files = _EditingFiles()..denyWriteScope = true;
+    final model = DocumentVaults(
+      files,
+      _Runtime(),
+      editingSaveAccess: (_) => throw StateError('No writer was authorized'),
+    );
+    addTearDown(model.dispose);
+
+    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
+    expect(model.unlocked, isTrue);
+    final access = model.workspace! as RustVaultWorkspaceAccess;
+    expect(access.active, isTrue);
+    expect(access.documentWriteAccess, isNull);
+  });
+
   test('document workspace saves only with its confirmed writer and live session', () async {
     final core = _EditingCore();
     RustLib.dispose();
