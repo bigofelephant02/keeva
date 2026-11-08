@@ -74,6 +74,21 @@ List<EntryDraftField> newEntryDraftFields(EntryTemplate template) => [
   EntryDraftField(entryTypeField, false, template.name, isNew: true),
 ];
 
+List<EntryDraftField> updateEntryDraftPresentation(
+  List<EntryDraftField> fields,
+  String name,
+  String value,
+) {
+  final existing = fields.where((field) => field.name == name).firstOrNull;
+  if (existing == null) {
+    return [...fields, EntryDraftField(name, false, value, isNew: true)];
+  }
+  existing.controller.text = value;
+  existing.protected = false;
+  existing.removed = false;
+  return fields;
+}
+
 Widget discardEntryDraftDialog(BuildContext context) => KAlertDialog(
   title: const Text('放弃未保存的草稿？'),
   content: const Text('输入的修改尚未写入密码库。'),
@@ -565,6 +580,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         Text(label, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(width: 12),
         KChoice<String>(
+          key: ValueKey('workspace-presentation-$name'),
           value: current,
           hint: const Text('类型'),
           underline: const SizedBox.shrink(),

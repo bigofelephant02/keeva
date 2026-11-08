@@ -25,6 +25,7 @@ class DocumentEntryEditor extends ConsumerStatefulWidget {
     super.key,
     required this.access,
     this.detail,
+    this.leading,
     this.initialGroupId,
     this.onCreated,
     required this.isSelected,
@@ -35,6 +36,7 @@ class DocumentEntryEditor extends ConsumerStatefulWidget {
 
   final RustVaultWorkspaceAccess access;
   final BridgeEntryDetail? detail;
+  final Widget? leading;
   final String? initialGroupId;
   final ValueChanged<String>? onCreated;
   final bool Function() isSelected;
@@ -396,6 +398,12 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     );
     return EntryWorkspace(
       fields: fields,
+      leading: widget.leading,
+      onPresentationChanged: (name, value) {
+        history.flush(snapshot());
+        setState(() => fields = updateEntryDraftPresentation(fields, name, value));
+        record(immediate: true);
+      },
       creating: creating,
       saving: saving || selectingAttachment,
       staged: staged,

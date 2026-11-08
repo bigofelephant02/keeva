@@ -126,7 +126,10 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
       expect(submission.draft.fields.singleWhere((field) => field.name == entryTypeField).value, 'login');
       return const WorkspaceCommitReceipt(2, 'created-entry');
     }
-    expect(submission.changed.single.value, 'Edited title');
+    expect(
+      {for (final field in submission.changed) field.name: field.value},
+      {'Title': 'Edited title', entryTypeField: 'login'},
+    );
     expect(submission.groupChanged, isTrue);
     expect(submission.draft.group, 'target');
     expect(submission.attachmentTokens, ['opaque']);
@@ -235,6 +238,20 @@ void main() {
     )).controller.text, 'Original title');
     await tester.tap(find.byKey(const Key('workspace-redo')));
     await tester.pumpAndSettle();
+    final type = find.byKey(const ValueKey('workspace-presentation-$entryTypeField'));
+    await tester.ensureVisible(type);
+    await tester.tap(type);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('登录信息').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<DropdownButton<String>>(type).value, 'login');
+    await tester.ensureVisible(undo);
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(tester.widget<DropdownButton<String>>(type).value, 'generic');
+    await tester.tap(find.byKey(const Key('workspace-redo')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<DropdownButton<String>>(type).value, 'login');
     final group = find.byKey(const Key('workspace-group'));
     await tester.ensureVisible(group);
     await tester.tap(group);

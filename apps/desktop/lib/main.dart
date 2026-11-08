@@ -7773,14 +7773,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           onPresentationChanged: (name, value) {
             _pushWorkspaceDraft();
             setState(() {
-              final existing = workspaceFields.where((field) => field.name == name).firstOrNull;
-              if (existing != null) {
-                existing.controller.text = value;
-                existing.protected = false;
-                existing.removed = false;
-              } else {
-                workspaceFields = [...workspaceFields, EntryDraftField(name, false, value, isNew: true)];
-              }
+              workspaceFields = updateEntryDraftPresentation(workspaceFields, name, value);
             });
             recordWorkspaceChange(immediate: true);
           },

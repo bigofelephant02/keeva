@@ -1165,6 +1165,13 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       widget.groupLocationNode ?? (_) => null,
       fallbackName: location?.name,
     );
+    final avatar = EntryAvatar(
+      title: widget.title,
+      username: widget.username,
+      entryType: widget.entryType,
+      bytes: iconBytes,
+      size: 40,
+    );
     final access = widget.access;
     final canEdit = access is RustVaultWorkspaceAccess &&
         access.documentWriteAccess != null &&
@@ -1175,6 +1182,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         child: DocumentEntryEditor(
           access: access,
           detail: metadata,
+          leading: avatar,
           groups: widget.draftGroups?.call() ?? const [],
           groupLocationNode: widget.groupLocationNode ?? (_) => null,
           isSelected: () => detailCurrent && identical(metadata, detail),
@@ -1194,13 +1202,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         title: widget.title,
         subtitle: groupLocation.label,
         locationSegments: groupLocation.segments,
-        leading: EntryAvatar(
-          title: widget.title,
-          username: widget.username,
-          entryType: widget.entryType,
-          bytes: iconBytes,
-          size: 40,
-        ),
+        leading: avatar,
         showEdit: canEdit,
         onEdit: canEdit
             ? () {
