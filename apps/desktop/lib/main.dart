@@ -4405,16 +4405,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (kDebugMode) {
         debugPrint('[save] stage=editor error=${e.code} staged=$workspaceStaged');
       }
-      if (workspaceReceipt.pendingRevision == null &&
-          ['workspace_unconfirmed', 'core_14', 'core_15'].contains(e.code)) {
+      final kind = classifyDraftSaveFailure(e, accepted: workspaceStaged);
+      if (kind == DraftSaveFailureKind.submissionUnconfirmed) {
         setState(() {
           draftLifecycleController.saveFailed(instance);
           workspaceSubmissionBlocked = true;
-          workspaceError = '无法确认提交结果，请关闭后重新打开密码库核对';
+          workspaceError = draftSaveFailureMessage(kind, e);
         });
         return;
       }
-      if (e.code == 'core_10' && workspaceStaged) {
+      if (kind == DraftSaveFailureKind.sourceConflict) {
         final created = workspaceCreating;
         setState(() {
           retireWorkspace();
@@ -4429,11 +4429,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       } else {
         setState(() {
           draftLifecycleController.saveFailed(instance);
-          workspaceError = workspaceStaged
-              ? ['core_15', 'save_unconfirmed'].contains(e.code)
-                    ? '修改已保留，但无法确认是否完成保存，请重试保存'
-                    : '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
-              : e.message ?? '无法保留修改，请重试';
+          workspaceError = draftSaveFailureMessage(kind, e);
         });
       }
     }

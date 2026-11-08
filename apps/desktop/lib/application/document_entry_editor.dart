@@ -351,15 +351,11 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       }
     } on PlatformException catch (failure) {
       if (current) {
+        final kind = classifyDraftSaveFailure(failure, accepted: staged);
         setState(() {
-          blocked =
-              !staged &&
-              [
-                'workspace_unconfirmed',
-                'core_14',
-                'core_15',
-              ].contains(failure.code);
-          error = failure.message ?? '无法保存修改，请重试。';
+          blocked = kind == DraftSaveFailureKind.submissionUnconfirmed ||
+              kind == DraftSaveFailureKind.sourceConflict;
+          error = draftSaveFailureMessage(kind, failure);
         });
       }
     } finally {

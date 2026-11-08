@@ -1,7 +1,41 @@
+import 'package:flutter/services.dart';
+
 import 'draft_submission.dart';
 import 'accepted_mutation_save.dart';
 
 enum DraftSaveResult { saved, revoked, invalidTotp }
+
+enum DraftSaveFailureKind {
+  submissionUnconfirmed,
+  sourceConflict,
+  acceptedSaveUnconfirmed,
+  acceptedSaveFailed,
+  submissionFailed,
+}
+
+DraftSaveFailureKind classifyDraftSaveFailure(
+  PlatformException failure, {
+  required bool accepted,
+}) => switch ((accepted, failure.code)) {
+  (false, 'workspace_unconfirmed' || 'core_14' || 'core_15') =>
+    DraftSaveFailureKind.submissionUnconfirmed,
+  (true, 'core_10') => DraftSaveFailureKind.sourceConflict,
+  (true, 'core_15' || 'save_unconfirmed') => DraftSaveFailureKind.acceptedSaveUnconfirmed,
+  (true, _) => DraftSaveFailureKind.acceptedSaveFailed,
+  _ => DraftSaveFailureKind.submissionFailed,
+};
+
+String draftSaveFailureMessage(
+  DraftSaveFailureKind kind,
+  PlatformException failure,
+) => switch (kind) {
+  DraftSaveFailureKind.submissionUnconfirmed => '无法确认提交结果，请关闭后重新打开密码库核对',
+  DraftSaveFailureKind.sourceConflict => '密码库文件已改变，未覆盖原文件。请锁定并重新打开密码库核对。',
+  DraftSaveFailureKind.acceptedSaveUnconfirmed => '修改已保留，但无法确认是否完成保存，请重试保存',
+  DraftSaveFailureKind.acceptedSaveFailed =>
+    '修改已保留，但尚未写入密码库。${failure.message ?? '请重试保存'}',
+  DraftSaveFailureKind.submissionFailed => failure.message ?? '无法保留修改，请重试',
+};
 
 /// Presentation submission checks plus the same accepted-revision lifecycle
 /// used by other mutations. This class never constructs a business command.

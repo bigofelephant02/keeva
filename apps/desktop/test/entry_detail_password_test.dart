@@ -93,6 +93,7 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
 
   final bool recycled;
   int commits = 0, saves = 0, recycleMutations = 0;
+  bool saveConflict = false;
 
   @override
   Future<BigInt> documentCleanRevision() async => BigInt.one;
@@ -173,7 +174,9 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
   @override
   Future<void> saveDocument(BigInt revision) async {
     expect(revision, BigInt.two);
-    if (++saves == 1) throw PlatformException(code: 'save', message: '请重试保存');
+    saves++;
+    if (saveConflict) throw PlatformException(code: 'core_10');
+    if (saves == 1) throw PlatformException(code: 'save', message: '请重试保存');
   }
 }
 
@@ -876,6 +879,33 @@ void main() {
     expect(created, 'created-entry');
     expect(access.commits, 1);
     expect(access.saves, 2);
+  });
+
+  testWidgets('document draft retains accepted input after a source conflict', (tester) async {
+    final access = _EditableAccess()..saveConflict = true;
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: Scaffold(body: DocumentEntryEditor(
+          access: access,
+          initialGroupId: 'target',
+          groups: const [],
+          groupLocationNode: (_) => null,
+          isSelected: () => true,
+          onClose: (_) => fail('Conflicting draft must stay open'),
+        )),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('workspace-Title')), 'New title');
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('未覆盖原文件'), findsOneWidget);
+    expect(find.text('New title'), findsOneWidget);
+    expect(tester.widget<KButton>(find.byKey(const Key('workspace-save'))).onPressed, isNull);
+    expect(access.commits, 1);
+    expect(access.saves, 1);
   });
 
   testWidgets('writable document uses the shared editor and retries only the save', (
