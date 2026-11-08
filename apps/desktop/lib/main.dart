@@ -4202,7 +4202,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onClosing: () => setState(clearView),
         presentRetry: showVaultCopyRetry,
       );
-      adoptSavedVaultCopy(result, session.selection, started, onCopied: onCopied);
+      await adoptSavedVaultCopy(result, session.selection, started, onCopied: onCopied);
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
@@ -4210,7 +4210,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (mounted && started == operation) {
         setState(() => busy = false);
         await synchronize();
-        await loadRecentVaults();
       }
     }
   }
@@ -4239,7 +4238,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onClosing: () => setState(clearView),
         presentRetry: showVaultCopyRetry,
       );
-      adoptSavedVaultCopy(result, originalSelection, started);
+      await adoptSavedVaultCopy(result, originalSelection, started);
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
@@ -4247,7 +4246,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (mounted && started == operation) {
         setState(() => busy = false);
         await synchronize();
-        await loadRecentVaults();
       }
     }
   }
@@ -4263,12 +4261,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  void adoptSavedVaultCopy(
+  Future<void> adoptSavedVaultCopy(
     VaultLocation? result,
     String originalSelection,
     int started, {
     void Function(String selection)? onCopied,
-  }) {
+  }) async {
     if (result == null || !mounted || started != operation) return;
     final selection = result.selection;
     if (sourceSelection != originalSelection && sourceSelection != selection) {
@@ -4277,8 +4275,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         message: '无法确认副本位置，请重新打开密码库核对',
       );
     }
-    setState(() => adoptLocation(result));
-    onCopied?.call(selection);
+    await vaultOpenFlow.adoptSelection(
+      result,
+      isCurrent: () => mounted && started == operation && sourceSelection == selection,
+      adopt: (opened) {
+        setState(() => adoptLocation(opened));
+        onCopied?.call(selection);
+      },
+      recentChanged: () => setState(() {}),
+    );
+    if (!mounted || started != operation || sourceSelection != selection) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));
   }
@@ -4505,7 +4511,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } finally {
       await creation.close();
       creatingVault = false;
-      if (mounted) await loadRecentVaults();
       if (mounted) {
         setState(() => editing = false);
       } else {
@@ -4514,11 +4519,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final result = created;
     if (!mounted || started != operation || result == null) return;
-    setState(() {
-      adoptLocation(result.location);
-      error = null;
-    });
-    await unlockWithRecovery(suppliedSecret: result.password);
+    final selection = result.location.selection;
+    bool current() => mounted && started == operation && sourceSelection == selection;
+    await vaultOpenFlow.adoptSelection(
+      result.location,
+      isCurrent: current,
+      adopt: (opened) => setState(() {
+        adoptLocation(opened);
+        error = null;
+      }),
+      recentChanged: () => setState(() {}),
+    );
+    if (current()) await unlockWithRecovery(suppliedSecret: result.password);
   }
 
   Future<void> loadGroups({bool more = false}) async {
