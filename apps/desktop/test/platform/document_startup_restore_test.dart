@@ -608,6 +608,29 @@ class _RejectPublicationCore extends _EditingCore {
 }
 
 void main() {
+  test('Android temporary access opens a vault without advertising a recent record', () async {
+    RustLib.dispose();
+    RustLib.initMock(api: _Core());
+    const channel = MethodChannel('dev.keeplune/documents');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => switch (call.method) {
+      'choose' => {'id': document.id, 'name': document.name, 'path': document.encryptedPath},
+      'remember' => throw PlatformException(code: 'recent', message: '未能保存最近记录'),
+      'recent' => <Object?>[],
+      'release' => null,
+      _ => fail('Unexpected Android document command'),
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final model = DocumentVaults(const AndroidDocumentFiles(), _Runtime());
+    addTearDown(model.dispose);
+
+    expect(await model.open(), isTrue);
+    expect(model.name, document.name);
+    expect(model.error, isNull);
+    expect(model.recent, isEmpty);
+    expect(model.recentError, '未能保存最近记录');
+  });
+
   test('uncertain Android publication closes creation without offering a second write', () async {
     RustLib.dispose();
     final core = _CreationCore();

@@ -97,6 +97,9 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             "remember" -> try {
                 val selected = selections[call.argument<String>("id")] ?: throw IllegalArgumentException()
                 val uri = selected.uri ?: throw IllegalArgumentException()
+                check(activity.contentResolver.persistedUriPermissions.any {
+                    it.uri == uri && it.isReadPermission
+                })
                 val old = history()
                 val record = Recent(old.firstOrNull { it.uri == uri }?.id ?: UUID.randomUUID().toString(), selected.name, uri)
                 val updated = (listOf(record) + old.filter { it.uri != uri }).take(10)
@@ -146,52 +149,52 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             (request == 4702 && (staged == null || staged.revoked.get()))
         ) { result.success(null); return true }
         try {
-            if (data!!.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0) {
+            val flags = data?.flags ?: 0
+            val required = Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
+            if ((flags and required) == required) {
                 activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        } catch (_: Exception) { /* Keep a record; unavailable grants ask for reselection on reopen. */ }
+        } catch (_: Exception) {
+            // A temporary grant can still open the selected document now.
+        }
+        if (request == 4701) {
+            readDocument(uri, result)
+            return true
+        }
         worker.execute {
-            var temporary: File? = null
             try {
                 val resolver = activity.contentResolver
                 val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
                 } ?: "密码库.kdbx"
-                if (request == 4702) {
-                    require(staged != null && stagedId != null && !staged.revoked.get())
-                    // ACTION_CREATE_DOCUMENT creates a new document; never expose an overwrite operation.
-                    resolver.openInputStream(uri)?.use { require(it.read() == -1) }
-                        ?: throw IllegalStateException()
-                    staged.file.inputStream().use { input ->
-                        require(!staged.revoked.get())
-                        resolver.openOutputStream(uri, "w")?.use { output ->
-                            input.copyTo(output)
-                            output.flush()
-                        } ?: throw IllegalStateException()
+                require(staged != null && stagedId != null && !staged.revoked.get())
+                // ACTION_CREATE_DOCUMENT creates a new document; never expose an overwrite operation.
+                resolver.openInputStream(uri)?.use { require(it.read() == -1) }
+                    ?: throw IllegalStateException()
+                staged.file.inputStream().use { input ->
+                    require(!staged.revoked.get())
+                    resolver.openOutputStream(uri, "w")?.use { output ->
+                        input.copyTo(output)
+                        output.flush()
+                    } ?: throw IllegalStateException()
+                }
+                val expected = staged.file.inputStream().use { hash(it) }
+                val actual = resolver.openInputStream(uri)?.use { hash(it) } ?: throw IllegalStateException()
+                require(MessageDigest.isEqual(expected, actual))
+                val selected = Selection(staged.file, name, uri)
+                activity.runOnUiThread {
+                    if (staged.revoked.get() || selections[stagedId] !== staged) {
+                        releaseUnrecordedGrant(uri)
+                        result.success(null)
+                    } else {
+                        selections[stagedId] = selected
+                        result.success(transport(stagedId, selected))
                     }
-                    val expected = staged.file.inputStream().use { hash(it) }
-                    val actual = resolver.openInputStream(uri)?.use { hash(it) } ?: throw IllegalStateException()
-                    require(MessageDigest.isEqual(expected, actual))
-                    val selected = Selection(staged.file, name, uri)
-                    activity.runOnUiThread {
-                        if (staged.revoked.get() || selections[stagedId] !== staged) {
-                            releaseUnrecordedGrant(uri)
-                            result.success(null)
-                        } else {
-                            selections[stagedId] = selected
-                            result.success(transport(stagedId, selected))
-                        }
-                    }
-                } else {
-                    readDocument(uri, result)
-
                 }
             } catch (_: Exception) {
-                temporary?.deleteRecursively()
                 activity.runOnUiThread {
                     releaseUnrecordedGrant(uri)
-                    if (request == 4702) result.error("publication_uncertain", "未能确认文件保存成功，请检查所选位置后再试", null)
-                    else fail(result)
+                    result.error("publication_uncertain", "未能确认文件保存成功，请检查所选位置后再试", null)
                 }
             }
         }
