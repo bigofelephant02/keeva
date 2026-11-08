@@ -68,6 +68,12 @@ class EntryDraftField {
   }
 }
 
+List<EntryDraftField> newEntryDraftFields(EntryTemplate template) => [
+  for (final field in template.fields)
+    EntryDraftField(field.name, field.protected, ''),
+  EntryDraftField(entryTypeField, false, template.name, isNew: true),
+];
+
 Widget discardEntryDraftDialog(BuildContext context) => KAlertDialog(
   title: const Text('放弃未保存的草稿？'),
   content: const Text('输入的修改尚未写入密码库。'),

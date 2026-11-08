@@ -156,7 +156,7 @@ void main() {
         17, const AppPreferences(backupLimit: 6), channel: linux,
       ),
     );
-    final confirmed = await access.documentBackupRevision();
+    final confirmed = await access.documentCleanRevision();
     Future<void> run() => access.restoreDocumentBackup(
       read, verification, 'synthetic-existing-only', confirmed,
     );

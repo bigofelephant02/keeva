@@ -88,7 +88,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   int request = 0, offset = 0, total = 0;
   bool settingsOpen = false, backingUp = false, browsingBackups = false;
-  bool editingEntry = false;
+  bool editingEntry = false, creatingEntry = false;
   late final workspaceCommands = ActionRegistry({
     AppCommand.find: CommandBinding(
       enabled: () => workspaceCurrent && !editingEntry,
@@ -105,6 +105,18 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               (command == AppCommand.lock ||
                   (!editingEntry && (command != AppCommand.open || workspaceCurrent))),
         ),
+    AppCommand.newEntry: CommandBinding(
+      enabled: () {
+        final access = widget.access;
+        return workspaceCurrent && !editingEntry &&
+            access is RustVaultWorkspaceAccess && access.documentWriteAccess != null &&
+            groupIndex[group]?.recycled != true && groupIndex[group]?.recycleBin != true;
+      },
+      execute: () => setState(() {
+        editingEntry = true;
+        creatingEntry = true;
+      }),
+    ),
     AppCommand.settings: CommandBinding(
       enabled: () => mounted && widget.access.active && !editingEntry &&
           ref.read(platformServicesProvider).preferences != null,
@@ -489,7 +501,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         restore: canRestore
             ? (read, verification, password) async {
                 try {
-                  final revision = await access.documentBackupRevision();
+                  final revision = await access.documentCleanRevision();
                   if (!current()) return;
                   final confirmed = await present<bool>(backupRestoreConfirmation);
                   if (confirmed != true || !current()) return;
@@ -739,7 +751,43 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
+  List<Map<String, dynamic>> draftGroups() => [
+        for (final item in groups)
+          {
+            'id': item.id,
+            'name': item.name,
+            'path': item.path,
+            'parent': item.parent,
+            'recycle_bin': item.recycleBin,
+            'recycled': item.recycled,
+          },
+  ];
+
   Widget detailPane() {
+    final access = widget.access;
+    if (creatingEntry && access is RustVaultWorkspaceAccess) {
+      void close() => setState(() {
+        creatingEntry = false;
+        editingEntry = false;
+      });
+      return ProviderScope(
+        key: const Key('new-document-entry'),
+        overrides: [draftHistoryProvider.overrideWith(DraftHistoryController.new)],
+        child: DocumentEntryEditor(
+          access: access,
+          initialGroupId: group,
+          groups: draftGroups(),
+          groupLocationNode: groupLocationNode,
+          isSelected: () => mounted && creatingEntry && identical(access, widget.access),
+          onClose: (_) => close(),
+          onCreated: (id) {
+            close();
+            select(id);
+            unawaited(load(offset));
+          },
+        ),
+      );
+    }
     final id = selected;
     if (id == null) return const Center(child: Text('选择条目查看详情'));
     final summary = entries.where((entry) => entry['id'] == id).firstOrNull;
@@ -753,17 +801,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       isSelected: () => mounted && selected == id,
       title: summary?['title'] as String? ?? '条目',
       groupLocationNode: groupLocationNode,
-      draftGroups: () => [
-        for (final item in groups)
-          {
-            'id': item.id,
-            'name': item.name,
-            'path': item.path,
-            'parent': item.parent,
-            'recycle_bin': item.recycleBin,
-            'recycled': item.recycled,
-          },
-      ],
+      draftGroups: draftGroups,
       favorite: favorites.contains(id),
       onToggleFavorite: widget.access.canManageEntryMetadata
           ? () => unawaited(refreshEntryMetadata(toggle: id))

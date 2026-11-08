@@ -4337,10 +4337,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     draftAttachmentsController.begin(instance);
     setState(() {
       workspaceTemplate = EntryTemplate.login;
-      workspaceFields = [
-        ...workspaceTemplate.fields.map((field) => EntryDraftField(field.name, field.protected, '')),
-        EntryDraftField(entryTypeField, false, workspaceTemplate.name, isNew: true),
-      ];
+      workspaceFields = newEntryDraftFields(workspaceTemplate);
       workspaceGroup = selectedGroup;
       workspaceInitialGroup = selectedGroup;
       workspaceTags = [];
@@ -4393,10 +4390,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     _pushWorkspaceDraft();
     setState(() {
       workspaceTemplate = choice;
-      workspaceFields = [
-        ...choice.fields.map((field) => EntryDraftField(field.name, field.protected, '')),
-        EntryDraftField(entryTypeField, false, choice.name, isNew: true),
-      ];
+      workspaceFields = newEntryDraftFields(choice);
     });
     _pushWorkspaceDraft();
     for (final field in retired) {

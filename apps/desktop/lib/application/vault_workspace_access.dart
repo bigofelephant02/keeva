@@ -163,10 +163,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   final void Function({required bool uncertain})? onBackupRestored;
 
-  Future<BigInt> documentBackupRevision() async {
+  Future<BigInt> documentCleanRevision() async {
     final state = await readSessionWriteState(session, isCurrent: isCurrent);
     if (state.dirty || state.needsRecovery || !state.canSave) {
-      throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新确认恢复。');
+      throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新打开后重试。');
     }
     return state.revision;
   }
@@ -179,7 +179,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   ) async {
     final factory = documentWriteAccess;
     if (factory == null) throw _documentWriteUnavailable();
-    if (await documentBackupRevision() != revision) {
+    if (await documentCleanRevision() != revision) {
       throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新确认恢复。');
     }
     final access = factory();

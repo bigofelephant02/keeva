@@ -8,6 +8,9 @@ import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/preferences_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune/application/document_entry_editor.dart';
+import 'package:keeplune/entry_presentation.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/vault_workspace_page.dart';
 import 'package:keeplune/src/rust/api.dart';
@@ -81,6 +84,9 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
   int commits = 0, saves = 0;
 
   @override
+  Future<BigInt> documentCleanRevision() async => BigInt.one;
+
+  @override
   Future<BridgeEntryDetail> detail(String id) async => BridgeEntryDetail(
     epoch: BigInt.from(3),
     revision: BigInt.one,
@@ -113,6 +119,13 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
   }) async {
     commits++;
     expect(revision, 1);
+    if (submission.creating) {
+      expect(submission.id, isNull);
+      expect(submission.draft.group, 'target');
+      expect(submission.draft.fields.singleWhere((field) => field.name == 'Title').value, 'New title');
+      expect(submission.draft.fields.singleWhere((field) => field.name == entryTypeField).value, 'login');
+      return const WorkspaceCommitReceipt(2, 'created-entry');
+    }
     expect(submission.changed.single.value, 'Edited title');
     expect(submission.groupChanged, isTrue);
     expect(submission.draft.group, 'target');
@@ -130,6 +143,35 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
 }
 
 void main() {
+  testWidgets('new document entry uses the shared login draft and returns the created ID', (
+    tester,
+  ) async {
+    final access = _EditableAccess()..saves = 1;
+    String? created;
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: Scaffold(body: DocumentEntryEditor(
+          access: access,
+          initialGroupId: 'target',
+          groups: const [],
+          groupLocationNode: (_) => null,
+          isSelected: () => true,
+          onClose: (_) => fail('Expected the created ID'),
+          onCreated: (id) => created = id,
+        )),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.widget<EntryWorkspace>(find.byType(EntryWorkspace)).creating, isTrue);
+    await tester.enterText(find.byKey(const Key('workspace-Title')), 'New title');
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(created, 'created-entry');
+    expect(access.commits, 1);
+    expect(access.saves, 2);
+  });
+
   testWidgets('writable document uses the shared editor and retries only the save', (
     tester,
   ) async {

@@ -24,7 +24,9 @@ class DocumentEntryEditor extends ConsumerStatefulWidget {
   const DocumentEntryEditor({
     super.key,
     required this.access,
-    required this.detail,
+    this.detail,
+    this.initialGroupId,
+    this.onCreated,
     required this.isSelected,
     required this.onClose,
     required this.groups,
@@ -32,7 +34,9 @@ class DocumentEntryEditor extends ConsumerStatefulWidget {
   });
 
   final RustVaultWorkspaceAccess access;
-  final BridgeEntryDetail detail;
+  final BridgeEntryDetail? detail;
+  final String? initialGroupId;
+  final ValueChanged<String>? onCreated;
   final bool Function() isSelected;
   final ValueChanged<bool> onClose;
   final List<Map<String, dynamic>> groups;
@@ -64,15 +68,20 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
               )
               .firstOrNull?['id']
           as String?;
-  late final String? initialGroup = widget.detail.location?.group == rootGroup
+  String? get originalGroup =>
+      widget.detail?.location?.group ?? widget.initialGroupId;
+  late final String? initialGroup = originalGroup == rootGroup
       ? null
-      : widget.detail.location?.group;
+      : originalGroup;
   late String? group = initialGroup;
-  late List<String> tags = List.of(widget.detail.tags);
+  List<String> get initialTags => widget.detail?.tags ?? const [];
+  late List<String> tags = List.of(initialTags);
+  late WorkspaceDraft initialDraft;
   bool loading = true, loaded = false, saving = false, blocked = false;
-  String? error;
+  String? error, createdId;
   int attachmentTotal = 0;
-  int get revision => widget.detail.revision.toInt();
+  late int revision;
+  bool get creating => widget.detail == null;
   bool get current => mounted && widget.access.active && widget.isSelected();
   bool get staged => receipt.pendingRevision != null;
 
@@ -98,8 +107,22 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       error = null;
     });
     try {
-      final draft = await widget.access.loadDraft(widget.detail.id, revision, [
-        for (final field in widget.detail.fields)
+      final detail = widget.detail;
+      if (detail == null) {
+        final observed = await widget.access.documentCleanRevision();
+        if (!current) return;
+        setState(() {
+          revision = observed.toInt();
+          fields = newEntryDraftFields(EntryTemplate.login);
+          loaded = true;
+        });
+        initialDraft = snapshot();
+        history.reset(initialDraft);
+        return;
+      }
+      revision = detail.revision.toInt();
+      final draft = await widget.access.loadDraft(detail.id, revision, [
+        for (final field in detail.fields)
           (name: field.name, protected: field.protected),
       ], isSelected: () => current);
       if (draft == null || !current) return;
@@ -114,7 +137,8 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         attachmentTotal = draft.attachments.total.toInt();
         loaded = true;
       });
-      history.reset(snapshot());
+      initialDraft = snapshot();
+      history.reset(initialDraft);
     } on PlatformException catch (failure) {
       if (current) setState(() => error = failure.message ?? '无法读取条目，请重试。');
     } finally {
@@ -157,11 +181,11 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     final draft = snapshot();
     return DraftSubmission(
       draft: draft,
-      creating: false,
-      id: widget.detail.id,
+      creating: creating,
+      id: widget.detail?.id,
       revision: revision,
       initialGroup: initialGroup,
-      initialTags: widget.detail.tags,
+      initialTags: initialTags,
       rootGroup: rootGroup,
       attachmentTokens: [for (final attachment in added) attachment.token!],
       removedAttachments: removed.toList(),
@@ -255,14 +279,18 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         receipt: receipt,
         isCurrent: () => current,
         validateTotp: validateTotpUri,
-        accept: (draft) async => (await widget.access.commitDocumentDraft(
-          revision,
-          draft,
-          isSelected: () => current,
-          attachmentAccess: added.isEmpty
-              ? null
-              : draftWriteAccess as DocumentAttachmentWriteAccess,
-        )).revision,
+        accept: (draft) async {
+          final accepted = await widget.access.commitDocumentDraft(
+            revision,
+            draft,
+            isSelected: () => current,
+            attachmentAccess: added.isEmpty
+                ? null
+                : draftWriteAccess as DocumentAttachmentWriteAccess,
+          );
+          if (creating) createdId = accepted.entryId;
+          return accepted.revision;
+        },
         save: (revision) => widget.access.saveDocument(BigInt.from(revision)),
         onAccepted: (_) {
           closeAttachmentScope();
@@ -270,7 +298,14 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         },
       );
       if (!current) return;
-      if (result == DraftSaveResult.saved) widget.onClose(true);
+      if (result == DraftSaveResult.saved) {
+        final id = createdId;
+        if (id != null && widget.onCreated != null) {
+          widget.onCreated!(id);
+        } else {
+          widget.onClose(true);
+        }
+      }
       if (result == DraftSaveResult.invalidTotp) {
         setState(() => error = '一次性密码 URI 无效，请粘贴标准 otpauth://totp/ 地址');
       }
@@ -303,7 +338,8 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         confirmingDiscard) {
       return;
     }
-    if (!loaded || !submission().hasChanges) {
+    if (!loaded ||
+        (snapshot().sameAs(initialDraft) && added.isEmpty && removed.isEmpty)) {
       widget.onClose(false);
       return;
     }
@@ -354,11 +390,13 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     final location = entryGroupLocation(
       group,
       widget.groupLocationNode,
-      fallbackName: group == initialGroup ? widget.detail.location?.name : null,
+      fallbackName: group == initialGroup
+          ? widget.detail?.location?.name
+          : null,
     );
     return EntryWorkspace(
       fields: fields,
-      creating: false,
+      creating: creating,
       saving: saving || selectingAttachment,
       staged: staged,
       submissionBlocked: blocked,
