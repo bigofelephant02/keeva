@@ -1,13 +1,47 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/entry_order.dart';
+import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/workspace_entry_query.dart';
 import 'package:keeplune/bridge/entry_page.dart';
 
 void main() {
+  test('metadata filters keep search and ignore the previous tag', () async {
+    final result = await readWorkspaceEntryPage(
+      location: const VaultNavigationLocation(VaultNavigationSection.favorites),
+      query: 'match',
+      tag: 'previous-tag',
+      favorites: const ['favorite'],
+      read: (offset, {query = '', group, tag}) async {
+        expect(query, 'match');
+        expect(group, isNull);
+        expect(tag, isNull);
+        return BridgeEntryPage(
+          epoch: 1,
+          revision: 1,
+          total: 2,
+          offset: offset,
+          entries: const [
+            {'id': 'favorite', 'title': 'Favorite'},
+            {'id': 'other', 'title': 'Other'},
+          ],
+        );
+      },
+      isCurrent: () => true,
+      order: EntryOrder.title,
+      descending: false,
+      recent: const [],
+      offset: 0,
+    );
+    expect(result?.entries.single['id'], 'favorite');
+    expect(result?.total, 1);
+  });
+
   test('a changed Rust snapshot restarts at the first visible page', () async {
     final offsets = <int>[];
     final result = await readWorkspaceEntryPage(
-      read: (offset) async {
+      location: const VaultNavigationLocation(VaultNavigationSection.all),
+      query: '',
+      read: (offset, {query = '', group, tag}) async {
         offsets.add(offset);
         final revision = offsets.length == 1 ? 1 : 2;
         return BridgeEntryPage(

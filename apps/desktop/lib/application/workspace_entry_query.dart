@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../bridge/entry_page.dart';
 import 'entry_order.dart';
+import 'vault_navigation_location.dart';
 
 /// Collects one stable, bounded Rust projection for sorting and local filters.
 Future<List<Map<String, dynamic>>?> _collectWorkspaceEntries({
@@ -72,21 +73,42 @@ typedef WorkspaceEntryPage = ({
   int offset,
 });
 
+typedef WorkspaceEntryReader = Future<BridgeEntryPage> Function(
+  int offset, {
+  String query,
+  String? group,
+  String? tag,
+});
+
 /// Retry once from the start when the Rust snapshot changes mid-query.
 Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
-  required Future<BridgeEntryPage> Function(int offset) read,
+  required WorkspaceEntryReader read,
+  required VaultNavigationLocation location,
+  required String query,
+  String? tag,
+  Iterable<String> favorites = const [],
   required bool Function() isCurrent,
   required EntryOrder order,
   required bool descending,
   required List<String> recent,
   required int offset,
   int? expectedEpoch,
-  Set<String>? wanted,
 }) async {
+  final metadataFilter = location.favorites || location.recent;
+  final wanted = location.recent
+      ? recent.toSet()
+      : location.favorites
+      ? favorites.toSet()
+      : null;
   for (var attempt = 0; attempt < 2 && isCurrent(); attempt++) {
     try {
       final matches = await _collectWorkspaceEntries(
-        read: read,
+        read: (offset) => read(
+          offset,
+          query: query,
+          group: metadataFilter ? null : location.group,
+          tag: metadataFilter ? null : tag,
+        ),
         isCurrent: isCurrent,
         expectedEpoch: expectedEpoch,
         wanted: wanted,

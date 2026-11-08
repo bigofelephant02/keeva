@@ -265,26 +265,28 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   Future<void> load([int next = 0]) async {
     debounce?.cancel();
     final token = ++request;
-    final query = search.text, selectedGroup = group, selectedTag = tagFilter;
+    final access = widget.access;
     final recentOrder = List<String>.of(recent);
+    bool isCurrent() => current(token) && identical(access, widget.access);
     setState(() {
       loading = true;
       entryListError = null;
     });
     try {
       final page = await readWorkspaceEntryPage(
-        read: (offset) => widget.access.entries(
-          offset, query: query, group: selectedGroup, tag: selectedTag,
-        ),
-        isCurrent: () => current(token),
-        wanted: recentOnly ? recentOrder.toSet() : favoritesOnly ? favorites.toSet() : null,
+        read: access.entries,
+        location: sidebarLocation,
+        query: search.text,
+        tag: tagFilter,
+        favorites: favorites,
+        isCurrent: isCurrent,
         order: order,
         descending: descending,
         recent: recentOrder,
         offset: next,
       );
       if (page == null) return;
-      if (current(token)) {
+      if (isCurrent()) {
         setState(() {
           entries = page.entries;
           total = page.total;
@@ -293,11 +295,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           loading = false;
         });
       }
-    } catch (_) {
-      if (current(token))
+    } catch (failure) {
+      if (isCurrent())
         setState(() {
           loading = false;
-          entryListError = '无法读取条目，请重试。';
+          entryListError = failure is PlatformException
+              ? failure.message ?? '暂时无法加载条目，请重试。'
+              : '暂时无法加载条目，请重试。';
         });
     }
   }

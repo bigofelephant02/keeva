@@ -3743,17 +3743,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
     try {
       final recentOrder = List<String>.of(recentEntryIDs);
-      final metadataFilter = favoritesOnly || recentOnly;
-      final tag = metadataFilter ? null : tagFilter;
-      final group = metadataFilter ? null : selectedGroup;
       final result = await readWorkspaceEntryPage(
-        read: (offset) => access.entries(
-          offset, query: query, tag: tag, group: group,
-        ),
+        read: access.entries,
+        location: sidebarLocation,
+        query: query,
+        tag: tagFilter,
+        favorites: favoriteIDs,
         isCurrent: () => mounted && generation == operation &&
             request == searchRequest && access.active,
         expectedEpoch: current['epoch'] as int,
-        wanted: recentOnly ? recentOrder.toSet() : favoritesOnly ? favoriteIDs.toSet() : null,
         order: entryOrder,
         descending: orderDescending,
         recent: recentOrder,
