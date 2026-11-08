@@ -9,7 +9,6 @@ import '../password_generator.dart';
 import '../entry_list_row.dart';
 import '../group_labels.dart';
 import '../group_editor_dialog.dart';
-import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
 import '../vault_settings_dialog.dart';
 import '../credentials_dialog.dart';
@@ -975,77 +974,61 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
-  Widget listPane({required bool narrow}) {
-    return EntryListPane(
-      onGroups: narrow
-          ? () => navigationController.showPane(NavigationPane.groups)
-          : null,
-      header: EntryListHeader(
-        section: sidebarLocation.section,
-        tag: tagFilter,
-        search: search,
-        searchFocus: searchFocus,
-        onSearch: (_) {
-          debounce?.cancel();
-          setState(() {
-            tagFilter = null;
-            selected = null;
-            entryList.beginSearch();
-          });
-          debounce = Timer(workspaceSearchDelay, load);
-        },
-        onNavigate: (delta) {
-          if (!workspaceCurrent || loading) return;
-          final entry = adjacentWorkspaceEntry(entries, selected, delta);
-          if (entry != null) select(entry['id'] as String);
-        },
-        sort: entrySort,
-        onSort: loading ? null : sort,
-      ),
-      commands: error == null
-          ? null
-          : Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Text(error!),
-                  KTextAction(
-                    onPressed: () {
-                      setState(() => error = null);
-                      unawaited(load());
-                      unawaited(loadGroups());
-                    },
-                    child: const Text('重试'),
-                  ),
-                ],
-              ),
+  Widget listPane({required bool narrow}) => EntryListPane.workspace(
+    onGroups: narrow
+        ? () => navigationController.showPane(NavigationPane.groups)
+        : null,
+    section: sidebarLocation.section,
+    tag: tagFilter,
+    search: search,
+    searchFocus: searchFocus,
+    onSearch: (_) {
+      debounce?.cancel();
+      setState(() {
+        tagFilter = null;
+        selected = null;
+        entryList.beginSearch();
+      });
+      debounce = Timer(workspaceSearchDelay, load);
+    },
+    onNavigate: (delta) {
+      if (!workspaceCurrent || loading) return;
+      final entry = adjacentWorkspaceEntry(entries, selected, delta);
+      if (entry != null) select(entry['id'] as String);
+    },
+    sort: entrySort,
+    onSort: loading ? null : sort,
+    commands: error == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Text(error!),
+                KTextAction(
+                  onPressed: () {
+                    setState(() => error = null);
+                    unawaited(load());
+                    unawaited(loadGroups());
+                  },
+                  child: const Text('重试'),
+                ),
+              ],
             ),
-      content: EntryListContent(
-        loading: loading,
-        section: sidebarLocation.section,
-        error: entryListError,
-        onRetry: () => unawaited(load()),
-        entries: entries,
-        order: entrySort.order,
-        recent: displayedRecent,
-        buildRow: (_, entry) => EntryListRow(
-          entry: entry,
-          selected: selected == entry['id'],
-          iconBytes: selected == entry['id'] && selectedIcon?.id == selected
-              ? selectedIcon?.bytes
-              : null,
-          compact: listDensity == 'compact',
-          onTap: () => select(entry['id'] as String),
-        ),
-      ),
-      footer: EntryListFooter(
-        total: total,
-        offset: offset,
-        visibleCount: entries.length,
-        onPage: loading ? null : changePage,
-      ),
-    );
-  }
+          ),
+    loading: loading,
+    error: entryListError,
+    onRetry: () => unawaited(load()),
+    entries: entries,
+    recent: displayedRecent,
+    selected: selected,
+    selectedIcon: selectedIcon?.id == selected ? selectedIcon?.bytes : null,
+    compact: listDensity == 'compact',
+    onSelect: (entry) => select(entry['id'] as String),
+    total: total,
+    offset: offset,
+    onPage: loading ? null : changePage,
+  );
 
   GroupLocationNode? groupLocationNode(String id) {
     final group = groupIndex[id];

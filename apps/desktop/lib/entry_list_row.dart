@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_avatar.dart';
+import 'entry_list_header.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
 import 'application/vault_navigation_location.dart';
@@ -18,6 +19,78 @@ class EntryListPane extends StatelessWidget {
     this.commands,
     this.onGroups,
   });
+
+  factory EntryListPane.workspace({
+    required VaultNavigationSection section,
+    required TextEditingController search,
+    required FocusNode searchFocus,
+    required ValueChanged<String> onSearch,
+    required ValueChanged<int> onNavigate,
+    required EntryListSort sort,
+    required bool loading,
+    required List<Map<String, dynamic>> entries,
+    required List<String> recent,
+    required int total,
+    required int offset,
+    required bool compact,
+    String? tag,
+    String? error,
+    String? selected,
+    Uint8List? selectedIcon,
+    Widget? commands,
+    VoidCallback? onGroups,
+    VoidCallback? onRetry,
+    ValueChanged<EntryOrder>? onSort,
+    ValueChanged<int>? onPage,
+    ValueChanged<Map<String, dynamic>>? onSelect,
+    Widget? Function(Map<String, dynamic>)? rowLeading,
+    Widget Function(Map<String, dynamic>, Widget)? wrapRow,
+    Widget Function(Widget)? wrapContent,
+  }) {
+    final content = EntryListContent(
+      loading: loading,
+      section: section,
+      error: error,
+      onRetry: onRetry,
+      entries: entries,
+      order: sort.order,
+      recent: recent,
+      buildRow: (index, entry) {
+        final isSelected = selected == entry['id'];
+        final row = EntryListRow(
+          key: Key('entry-$index'),
+          entry: entry,
+          selected: isSelected,
+          compact: compact,
+          iconBytes: isSelected ? selectedIcon : null,
+          leading: rowLeading?.call(entry),
+          onTap: onSelect == null ? null : () => onSelect(entry),
+        );
+        return wrapRow?.call(entry, row) ?? row;
+      },
+    );
+    return EntryListPane(
+      onGroups: onGroups,
+      commands: commands,
+      header: EntryListHeader(
+        section: section,
+        tag: tag,
+        search: search,
+        searchFocus: searchFocus,
+        onSearch: onSearch,
+        onNavigate: onNavigate,
+        sort: sort,
+        onSort: onSort,
+      ),
+      content: wrapContent?.call(content) ?? content,
+      footer: EntryListFooter(
+        total: total,
+        offset: offset,
+        visibleCount: entries.length,
+        onPage: onPage,
+      ),
+    );
+  }
 
   final Widget header, content, footer;
   final Widget? commands;
