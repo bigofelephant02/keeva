@@ -17,15 +17,50 @@ fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
     Ok(file)
 }
 
+#[cfg(unix)]
+fn same_document(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+
+    after.is_file()
+        && before.dev() == after.dev()
+        && before.ino() == after.ino()
+        && before.len() == after.len()
+        && before.mtime() == after.mtime()
+        && before.mtime_nsec() == after.mtime_nsec()
+        && before.ctime() == after.ctime()
+        && before.ctime_nsec() == after.ctime_nsec()
+}
+
+#[cfg(not(unix))]
+fn same_document(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool {
+    after.is_file()
+        && before.len() == after.len()
+        && before.modified().is_ok_and(|time| after.modified().ok() == Some(time))
+}
+
 pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
+    let mut file = open_regular_document(path)?;
+    let before = file.metadata().map_err(|_| Error::NotFound)?;
+    let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
+    if before.len() > maximum as u64 {
+        return Err(Error::ResourceLimit);
+    }
     let mut bytes = Vec::new();
-    open_regular_document(path)?
-        .take((vault_application::storage::MAX_SNAPSHOT_BYTES + 1) as u64)
+    file.by_ref()
+        .take(maximum as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| Error::Internal)?;
-    if bytes.len() > vault_application::storage::MAX_SNAPSHOT_BYTES {
+    if bytes.len() > maximum {
         return Err(Error::ResourceLimit);
+    }
+    let after = file.metadata().map_err(|_| Error::Conflict)?;
+    let selected = std::fs::metadata(path).map_err(|_| Error::Conflict)?;
+    if bytes.len() as u64 != before.len()
+        || !same_document(&before, &after)
+        || !same_document(&after, &selected)
+    {
+        return Err(Error::Conflict);
     }
     // Reject unrelated documents before presenting an authentication form.
     if bytes.len() < 12 || bytes[..8] != [0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5] {
