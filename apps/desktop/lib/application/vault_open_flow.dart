@@ -21,6 +21,7 @@ class VaultOpenFlow<T> {
   final Future<List<RecentLocation>> Function() _readRecent;
 
   int _revision = 0;
+  int _selectionIntent = 0;
   bool _restoring = true;
   bool get restoring => _restoring;
   bool _clearing = false;
@@ -35,6 +36,7 @@ class VaultOpenFlow<T> {
     required Future<void> Function(T) release,
   }) async {
     if (!isCurrent()) return;
+    _selectionIntent++;
     final selected = recentId == null ? await _choose() : await _reopen(recentId);
     if (selected == null) return;
     if (!isCurrent()) {
@@ -120,6 +122,7 @@ class VaultOpenFlow<T> {
     required Future<void> Function(String) open,
   }) async {
     bool current() => active() && isCurrent();
+    final selectionIntent = _selectionIntent;
     try {
       final revision = _revision;
       final restore = await readPreference();
@@ -129,6 +132,7 @@ class VaultOpenFlow<T> {
       if (!refreshed ||
           refreshRevision != _revision ||
           !restore ||
+          selectionIntent != _selectionIntent ||
           !current() ||
           !canReopen()) {
         return;
@@ -156,7 +160,18 @@ extension RecentVaultCommands on ActionRegistry {
     required bool Function() enabled,
     required Future<void> Function(String id) select,
     required Future<void> Function(String id) forget,
+    required Future<void> Function() showPicker,
+    required Future<void> Function() clear,
+    required bool Function() hasReadableRecords,
   }) {
+    bindings[AppCommand.openRecent] = CommandBinding(
+      enabled: enabled,
+      execute: showPicker,
+    );
+    bindings[AppCommand.clearRecent] = CommandBinding(
+      enabled: () => enabled() && hasReadableRecords(),
+      execute: clear,
+    );
     bool accepts(String id) => id.isNotEmpty && enabled();
     registerArgument(
       selectRecentVaultCommand,

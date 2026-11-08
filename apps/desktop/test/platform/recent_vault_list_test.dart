@@ -64,6 +64,35 @@ void main() {
     expect(flow.records, [latest]);
   });
 
+  test('a cancelled manual selection supersedes reopening but still loads recent records', () async {
+    const record = RecentLocation(id: 'old', name: 'Old.kdbx');
+    final preference = Completer<bool>();
+    final flow = VaultOpenFlow<String>(
+      choose: () async => null,
+      reopen: (id) async => id,
+      reload: (id) async => id,
+      readRecent: () async => [record],
+    );
+    final restoring = flow.restore(
+      readPreference: () => preference.future,
+      active: () => true,
+      isCurrent: () => true,
+      changed: () {},
+      canReopen: () => true,
+      open: (_) async => fail('the cancelled manual selection supersedes reopening'),
+    );
+    await flow.open(
+      recentId: null,
+      isCurrent: () => true,
+      adopt: (_) => fail('the picker was cancelled'),
+      release: (_) async {},
+    );
+    preference.complete(true);
+    await restoring;
+    expect(flow.records, [record]);
+    expect(flow.restoring, isFalse);
+  });
+
   test('clearing records cancels pending startup restore before storage responds', () async {
     const old = RecentLocation(id: 'old', name: 'Old.kdbx');
     final preference = Completer<bool>(), storage = Completer<void>();
@@ -156,7 +185,7 @@ void main() {
       String? opened, forgotten;
       final password = TextEditingController();
       addTearDown(password.dispose);
-      var closed = false;
+      var closed = false, readable = true, clears = 0;
       final commands = ActionRegistry({
         AppCommand.closeVault: CommandBinding(
           enabled: () => true,
@@ -167,6 +196,9 @@ void main() {
           enabled: () => true,
           select: (id) async { opened = id; },
           forget: (id) async { forgotten = id; },
+          showPicker: () async {},
+          clear: () async { clears++; },
+          hasReadableRecords: () => readable,
         );
       await tester.pumpWidget(
         MaterialApp(
@@ -203,6 +235,12 @@ void main() {
       await tester.tap(find.text('关闭密码库'));
       await tester.pumpAndSettle();
       expect(closed, isTrue);
+      readable = false;
+      await commands.invoke(AppCommand.clearRecent);
+      expect(clears, 0);
+      readable = true;
+      await commands.invoke(AppCommand.clearRecent);
+      expect(clears, 1);
       expect(opened, isNull);
       expect(tester.takeException(), isNull);
     },

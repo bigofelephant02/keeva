@@ -178,14 +178,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         await model.open();
       },
     ),
-    AppCommand.clearRecent: CommandBinding(
-      enabled: () => canChangeVault && model.recent.isNotEmpty,
-      execute: model.clearRecent,
-    ),
-    AppCommand.openRecent: CommandBinding(
-      enabled: () => canChangeVault,
-      execute: switchVault,
-    ),
     AppCommand.closeVault: CommandBinding(
       enabled: () => canChangeVault && model.name != null,
       execute: () async {
@@ -209,6 +201,9 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         await model.openRecent(id);
       },
       forget: model.forgetRecent,
+      showPicker: switchVault,
+      clear: model.clearRecent,
+      hasReadableRecords: () => model.recent.isNotEmpty && model.recentError == null,
     );
 
   Future<void> switchVault() async {

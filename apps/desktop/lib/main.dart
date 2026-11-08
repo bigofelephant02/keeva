@@ -1221,15 +1221,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   (!editing || workspaceOpen),
               execute: closeCurrentVault,
             ),
-            AppCommand.clearRecent: CommandBinding(
-              enabled: () => mounted && !busy && !editing && !leaving &&
-                  !vaultOpenFlow.clearing && recentVaults.isNotEmpty && recentError == null,
-              execute: clearRecentVaults,
-            ),
-            AppCommand.openRecent: CommandBinding(
-              enabled: () => mounted && !busy && !editing && !leaving,
-              execute: chooseRecentVault,
-            ),
             AppCommand.newVault: CommandBinding(
               enabled: () =>
                   mounted && !busy && !editing && !leaving && !creatingVault,
@@ -1338,6 +1329,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           enabled: () => mounted && !busy && !editing && !leaving,
           select: (id) => open(recentID: id),
           forget: forgetRecentVault,
+          showPicker: chooseRecentVault,
+          clear: clearRecentVaults,
+          hasReadableRecords: () =>
+              !vaultOpenFlow.clearing && recentVaults.isNotEmpty && recentError == null,
         )
         ..registerArgument(
           groupEditorCommand,
