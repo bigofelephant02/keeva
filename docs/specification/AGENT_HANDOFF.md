@@ -1,3 +1,7 @@
+## 2026-11-08 Linux 系统锁定事件
+
+Linux session_events.cc 只负责订阅 logind 并转发信号，Flutter 文档入口和 Android 可见性事件共用撤销方法。实际桌面锁屏、休眠尚待验证。Linux 只构建，不开窗。
+
 ## 2026-11-08 收藏与最近使用持久化
 
 文档宿主复用 LocalEntryMetadataRepository。DirectoryEntryMetadataStore 在平台提供的私有目录进行版本核对、原子更新和会话检查；macOS 保留原安全书签身份及旧记录读取。Linux 只构建，不开窗。

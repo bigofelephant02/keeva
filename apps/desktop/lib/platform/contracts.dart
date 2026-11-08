@@ -69,6 +69,7 @@ class PlatformServices {
     this.preferences,
     this.documentPublication,
     this.entryMetadataDirectory,
+    this.systemLockEvents,
   }) : capabilities = Set.unmodifiable(capabilities);
   final Set<PlatformCapability> capabilities;
   final VaultLocations locations;
@@ -79,6 +80,7 @@ class PlatformServices {
   final PreferenceStorage? preferences;
   final DocumentPublication? documentPublication;
   final Future<String> Function()? entryMetadataDirectory;
+  final Stream<Object?>? systemLockEvents;
   bool supports(PlatformCapability capability) =>
       capabilities.contains(capability);
 }

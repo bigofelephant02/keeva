@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'vault_workspace_page.dart';
 import '../entry_theme.dart';
 import '../keelune_theme.dart';
@@ -23,8 +25,10 @@ class VaultEntryPage extends StatefulWidget {
     super.key,
     required this.createUseCase,
     this.canCreate = true,
+    this.systemLockEvents,
   });
   final bool canCreate;
+  final Stream<Object?>? systemLockEvents;
   final VaultEntryUseCase Function() createUseCase;
   @override
   State<VaultEntryPage> createState() => _VaultEntryPageState();
@@ -40,10 +44,15 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   bool creating = false, obscure = true, authenticating = false;
   bool restoring = true;
   String? validation;
+  StreamSubscription<Object?>? systemLockSubscription;
   @override
   void initState() {
     super.initState();
     model.addListener(changed);
+    systemLockSubscription = widget.systemLockEvents?.listen(
+      (_) => revokeForSystemEvent(),
+      onError: (Object _) {},
+    );
     model.loadRecent().whenComplete(() {
       if (mounted) setState(() => restoring = false);
     });
@@ -54,18 +63,23 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     if (mounted) setState(() {});
   }
 
+  void revokeForSystemEvent() {
+    if (!mounted) return;
+    if (model.unlocked || authenticating) model.lock();
+    password.clear();
+    confirmation.clear();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if ((state == AppLifecycleState.paused || state == AppLifecycleState.hidden) &&
-        (model.unlocked || authenticating)) {
-      model.lock();
-      password.clear();
-      confirmation.clear();
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      revokeForSystemEvent();
     }
   }
 
   @override
   void dispose() {
+    unawaited(systemLockSubscription?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     model.removeListener(changed);
     model.dispose();

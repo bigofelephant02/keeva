@@ -54,6 +54,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         PlatformCapability.documentEntry,
       },
       locations: UnsupportedLocations(),
+      systemLockEvents: const EventChannel(
+        'dev.keeplune/session-lock',
+      ).receiveBroadcastStream(),
       runtime: LinuxDocumentRuntime(),
       documentFiles: const LinuxDocumentFiles(),
       websiteLauncher: const ChannelWebsiteLauncher(
