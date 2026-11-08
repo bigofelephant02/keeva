@@ -4195,7 +4195,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   int get totpUnixNow => totp_bridge.totpUnixSeconds();
 
-  Future<void> loadTotp({bool retryExpired = true}) async {
+  Future<void> loadTotp() async {
     final current = token,
         id = selected,
         started = operation,
@@ -4220,41 +4220,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       totpRemaining = 0;
     });
     try {
-      final value = await totp_bridge.readEntryTotp(
-        session,
-        id,
-        revision,
+      final value = await totp_bridge.readCurrentTotp(
         isCurrent: valid,
+        read: () => totp_bridge.readEntryTotp(
+          session,
+          id,
+          revision,
+          isCurrent: valid,
+        ),
       );
       if (!valid()) return;
-      final now = totpUnixNow;
       setState(() {
-        totp = value?.validAt(now) == true ? value : null;
-        totpRemaining = totp?.remainingAt(now) ?? 0;
+        totp = value;
+        totpRemaining = value?.remainingAt(totpUnixNow) ?? 0;
       });
-      if (totp == null) {
-        if (value != null && retryExpired)
-          unawaited(loadTotp(retryExpired: false));
-        return;
-      }
-      totpTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (!valid() || totp == null) {
-          timer.cancel();
-          return;
-        }
-        final now = totpUnixNow;
-        final remaining = totp!.remainingAt(now);
-        if (!totp!.validAt(now)) {
-          timer.cancel();
-          setState(() {
-            totp = null;
-            totpRemaining = 0;
-          });
-          unawaited(loadTotp());
-        } else {
-          setState(() => totpRemaining = remaining);
-        }
-      });
+      if (value == null) return;
+      totpTimer = totp_bridge.watchTotp(
+        value,
+        isCurrent: () => valid() && identical(totp, value),
+        onTick: (remaining) => setState(() => totpRemaining = remaining),
+        onExpire: () => unawaited(loadTotp()),
+      );
     } on PlatformException {
       // An absent or invalid optional OTP must not hide the entry itself.
       if (valid())

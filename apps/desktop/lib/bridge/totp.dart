@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
@@ -157,3 +158,36 @@ Future<TotpCopyResult> copyEntryTotp(
   if (!value.validAt(totpUnixSeconds())) return TotpCopyResult.expired;
   return copied ? TotpCopyResult.copied : TotpCopyResult.unavailable;
 }
+
+/// A read can straddle the boundary between two codes. Retry once while the
+/// same entry is active, and never publish an already expired value.
+Future<EntryTotp?> readCurrentTotp({
+  required Future<EntryTotp?> Function() read,
+  required bool Function() isCurrent,
+}) async {
+  for (var attempt = 0; attempt < 2 && isCurrent(); attempt++) {
+    final value = await read();
+    if (!isCurrent() || value == null) return null;
+    if (value.validAt(totpUnixSeconds())) return value;
+  }
+  return null;
+}
+
+Timer watchTotp(
+  EntryTotp value, {
+  required bool Function() isCurrent,
+  required void Function(int) onTick,
+  required void Function() onExpire,
+}) => Timer.periodic(const Duration(seconds: 1), (timer) {
+  if (!isCurrent()) {
+    timer.cancel();
+    return;
+  }
+  final now = totpUnixSeconds();
+  if (value.validAt(now)) {
+    onTick(value.remainingAt(now));
+  } else {
+    timer.cancel();
+    onExpire();
+  }
+});

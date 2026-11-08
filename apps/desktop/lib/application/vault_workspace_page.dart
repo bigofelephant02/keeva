@@ -992,7 +992,7 @@ class _TotpView extends StatefulWidget {
   State<_TotpView> createState() => _TotpViewState();
 }
 
-class _TotpViewState extends State<_TotpView> {
+class _TotpViewState extends State<_TotpView> with WidgetsBindingObserver {
   EntryTotp? value;
   Timer? clock;
   bool reading = false, copying = false, copyFailed = false;
@@ -1001,39 +1001,52 @@ class _TotpViewState extends State<_TotpView> {
   @override
   void initState() {
     super.initState();
-    refresh();
-    clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || !widget.access.active) return;
-      if (value != null && !value!.validAt(now)) {
-        setState(() => value = null);
-        refresh();
-      } else if (value != null) {
-        setState(() {});
-      }
-    });
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(refresh());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(refresh());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     clock?.cancel();
     value = null;
     super.dispose();
   }
 
   Future<void> refresh() async {
-    if (reading) return;
+    if (reading || !widget.access.active) return;
     reading = true;
+    clock?.cancel();
+    bool current() => mounted && widget.access.active;
+    setState(() {
+      value = null;
+      copyFailed = false;
+      error = null;
+    });
     try {
-      final result = await widget.access.totp(widget.id, widget.revision);
-      if (mounted && widget.access.active)
-        setState(() {
-          value = result;
-          copyFailed = false;
-          error = result == null ? '无法生成一次性密码。' : null;
-        });
+      final result = await readCurrentTotp(
+        read: () => widget.access.totp(widget.id, widget.revision),
+        isCurrent: current,
+      );
+      if (!current()) return;
+      setState(() {
+        value = result;
+        error = result == null ? '暂时无法加载验证码。' : null;
+      });
+      if (result == null) return;
+      clock = watchTotp(
+        result,
+        isCurrent: () => current() && identical(value, result),
+        onTick: (_) => setState(() {}),
+        onExpire: () => unawaited(refresh()),
+      );
     } catch (_) {
-      if (mounted && widget.access.active)
-        setState(() => error = '无法生成一次性密码，请重试。');
+      if (current()) setState(() => error = '暂时无法加载验证码。');
     } finally {
       reading = false;
     }
