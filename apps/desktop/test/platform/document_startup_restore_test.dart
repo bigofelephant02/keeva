@@ -449,6 +449,27 @@ class _EditingCore extends _ResumeCore {
   );
 }
 
+class _RejectPublicationCore extends _EditingCore {
+  _RejectPublicationCore(this.window);
+
+  final WindowSessionController window;
+  bool reject = true;
+
+  @override
+  Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) {
+    if (reject) window.selectSource('different-selection');
+    return super.crateApiQuerySessionWriteState(
+      hostHandle: hostHandle,
+      sessionHandle: sessionHandle,
+      epoch: epoch,
+    );
+  }
+}
+
 void main() {
   test('uncertain Android publication closes creation without offering a second write', () async {
     RustLib.dispose();
@@ -483,6 +504,37 @@ void main() {
     expect(core.closed, 1);
     expect(core.opened, 0);
     expect(calls, ['stage', 'publish', 'release']);
+  });
+
+  test('rejected document unlock closes its Rust host and can be retried', () async {
+    final window = WindowSessionController();
+    addTearDown(window.dispose);
+    RustLib.dispose();
+    final core = _RejectPublicationCore(window);
+    RustLib.initMock(api: core);
+    final files = _EditingFiles();
+    final model = DocumentVaults(
+      files,
+      _Runtime(),
+      windowSession: window,
+      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+        writer,
+        () => const BridgeSafeSavePolicy(automaticEnabled: false, retentionLimit: 5),
+      ),
+    );
+    addTearDown(model.dispose);
+    expect(await model.openRecent(location.id), isTrue);
+
+    expect(await model.unlock('synthetic-only'), isFalse);
+    expect(model.workspace, isNull);
+    expect(model.error, '解锁操作已失效，请重试');
+    expect(core.closed, 2);
+    files.closed = 0;
+    core.reject = false;
+    final reopened = await model.unlock('synthetic-only');
+    expect(reopened, isTrue, reason: model.error);
+    expect(model.workspace?.active, isTrue);
+    expect(core.closed, 2);
   });
 
   test('clearing recent records leaves the selected vault available', () async {

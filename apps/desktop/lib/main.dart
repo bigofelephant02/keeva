@@ -2285,10 +2285,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           isCurrent: current,
         );
         acceptedUnlock = result;
-        if (!current()) {
-          await revokeVaultUnlockResult(unlockAccess, result);
-          return;
-        }
         final session = result.session;
         if (quick) password.clear();
         final published = await sessionController.confirmAndPublish(
@@ -2297,9 +2293,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           isCurrent: current,
           authenticatedTitle: result.vaultName,
           createWorkspace: createWorkspaceAccess,
+          onRejected: () => revokeVaultUnlockResult(unlockAccess, result),
           restoringSubmittedSave: resumeSubmittedSave,
         );
-        if (!published || !current()) {
+        if (!published) return;
+        if (!current()) {
           await revokeVaultUnlockResult(unlockAccess, result);
           return;
         }

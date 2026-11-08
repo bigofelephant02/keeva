@@ -76,12 +76,16 @@ void main() {
     final controller = WindowSessionController()
       ..selectSource(session.selection);
     addTearDown(controller.dispose);
+    var rejected = 0;
     Future<bool> confirm() => controller.confirmAndPublish(
       session,
       operation: controller.advance(),
       isCurrent: () => current,
       authenticatedTitle: 'Synthetic',
       createWorkspace: RustVaultWorkspaceAccess.new,
+      onRejected: () async {
+        rejected++;
+      },
     );
     var published = false;
     controller.addListener(() {
@@ -104,11 +108,13 @@ void main() {
     expect(await confirm(), isTrue);
     expect(controller.value.session, same(session));
     expect(published, isTrue);
+    expect(rejected, 2);
 
     controller.clearSession(revokePending: true);
     api.failure = frb.BridgeReadError.internal;
     await expectLater(confirm(), throwsA(isA<PlatformException>()));
     expect(controller.value.session, isNull);
+    expect(rejected, 2);
   });
   test(
     'epoch mismatch and inconsistent save/restrictions refuse results',

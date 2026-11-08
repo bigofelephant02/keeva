@@ -604,11 +604,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           : null;
       final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
-      await _windowSession.confirmAndPublish(
+      final published = await _windowSession.confirmAndPublish(
         session,
         operation: generation,
         isCurrent: openingCurrent,
         authenticatedTitle: result.vaultName,
+        onRejected: () async {
+          if (_host != owner || generation != _generation) return;
+          _host = null;
+          _source = null;
+          core.closeDocumentHost(hostHandle: owner);
+        },
         createWorkspace: (session, sessionCurrent) => RustVaultWorkspaceAccess(
           session,
           sessionCurrent,
@@ -654,9 +660,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
         ),
       );
+      if (!published && !_disposed && generation == _generation) {
+        throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
+      }
     } catch (_) {
-      core.closeDocumentHost(hostHandle: owner);
       if (_host == owner) {
+        core.closeDocumentHost(hostHandle: owner);
         _host = null;
         _source = null;
         _windowSession.clearSession(preserveVaultTitle: true);

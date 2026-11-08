@@ -111,32 +111,41 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool Function() isCurrent,
     required String? authenticatedTitle,
     WorkspaceAccessFactory? createWorkspace,
+    Future<void> Function()? onRejected,
     bool restoringSubmittedSave = false,
   }) async {
     bool current() => isCurrent() &&
         value.accepts(operation) && selectedSource == session.selection;
-    if (!current()) return false;
+    Future<bool> reject() async {
+      await onRejected?.call();
+      return false;
+    }
+    if (!current()) return reject();
     // An accepted recovery must finish its pending save before the regular
     // session readback. Its caller still checks the recovery revision.
     if (!restoringSubmittedSave) {
       try {
         await readSessionWriteState(session, isCurrent: current);
       } on PlatformException {
-        if (!current()) return false;
+        if (!current()) return reject();
         rethrow;
       }
     }
-    if (!current()) return false;
+    if (!current()) return reject();
     final next = value.withSession(session);
     final access = createWorkspace?.call(
       session,
-      () => isCurrent() && identical(value, next),
+      () => current() && identical(value, next),
     );
-    if (!current()) return false;
+    if (!current()) return reject();
     vaultTitle = authenticatedTitle;
     _workspace = access == null ? null : (window: next, access: access);
     value = next;
-    return true;
+    if (identical(value, next)) {
+      if (current()) return true;
+      clearSession();
+    }
+    return reject();
   }
 
   bool publish(BridgeUnlockState session, {required int operation}) {
