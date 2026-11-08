@@ -1711,7 +1711,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool savedContentReloadAvailable = false;
   bool vaultReselectionAvailable = false;
   bool get showPasswordError =>
-      token == null && name != null && error == invalidVaultPassword;
+      token == null && name != null &&
+      (error == invalidVaultPassword || error == missingVaultPassword);
 
   void failure(PlatformException e) {
     vaultReselectionAvailable = false;
@@ -2246,10 +2247,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> unlock() async {
+  Future<void> unlock(String secret) async {
     if (busy || editing) return;
     try {
-      await unlockWithRecovery();
+      await unlockWithRecovery(suppliedSecret: secret);
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
     }
@@ -2397,10 +2398,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         copyTicket = discardConfirmation.ticket;
       }
       final started = sessionController.advance(),
-          secret = quick ? '' : suppliedSecret ?? password.text;
+          secret = quick ? '' : suppliedSecret ?? '';
       bool current() =>
           mounted && started == operation && sourceSelection == selection;
-      if (!quick) password.clear();
       setState(() {
         busy = true;
         error = null;
@@ -7102,7 +7102,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           name: lockedVaultName ?? name,
           canSwitchSelection: !busy && !leaving,
           recent: recentVaults,
-          onUnlock: busy || name == null ? null : unlock,
+          onUnlock: busy || editing || name == null ? null : unlock,
+          onEmptyPassword: () => setState(() => error = missingVaultPassword),
           password: password,
           autofocusPassword: true,
           passwordError: showPasswordError ? error : null,

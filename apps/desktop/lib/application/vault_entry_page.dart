@@ -94,19 +94,13 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     super.dispose();
   }
 
-  Future<void> submit() async {
+  Future<void> submit(String secret) async {
     setState(() {
       validation = null;
       hidePasswordError = false;
     });
-    if (password.text.isEmpty) {
-      setState(() => validation = '请输入主密码');
-      return;
-    }
     final attempt = Object();
     authentication = attempt;
-    final secret = password.text;
-    password.clear();
     try {
       await model.unlock(secret);
     } finally {
@@ -280,6 +274,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     showCreate: widget.canCreate,
     onRetry: model.busy ? null : model.loadRecent,
     onUnlock: model.busy || model.name == null ? null : submit,
+    onEmptyPassword: () => setState(() => validation = missingVaultPassword),
     passwordError: validation ?? (showPasswordError ? model.error : null),
     feedback: validation != null || model.error == invalidVaultPassword
         ? null

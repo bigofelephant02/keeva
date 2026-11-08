@@ -9,6 +9,8 @@ import '../secure_input.dart';
 import '../vault_switch_menu.dart';
 import 'action_registry.dart';
 
+const missingVaultPassword = '请输入主密码';
+
 /// Presentation projection of the host's entry state.
 enum VaultAccessPhase { loading, unavailable, welcome, unlock }
 
@@ -74,7 +76,8 @@ class VaultAccessPage extends StatelessWidget {
     required ActionRegistry commands,
     required List<RecentLocation> recent,
     required TextEditingController password,
-    required VoidCallback? onUnlock,
+    required ValueChanged<String>? onUnlock,
+    VoidCallback? onEmptyPassword,
     String? name,
     bool showCreate = true,
     bool showSettings = true,
@@ -91,87 +94,99 @@ class VaultAccessPage extends StatelessWidget {
     String title = '解锁密码库',
     String submitLabel = '解锁',
     Key? focusKey,
-  }) => VaultAccessPage(
-    state: state,
-    busy: busy,
-    showCreate: showCreate,
-    onOpen: commands.callback(AppCommand.open),
-    onCreate: commands.callback(AppCommand.newVault),
-    onRetry: onRetry,
-    onSettings: showSettings ? commands.callback(AppCommand.settings) : null,
-    onUnlock: onUnlock,
-    feedback: feedback,
-    passwordField: Builder(
-      builder: (context) => Semantics(
-        label: '主密码',
-        child: protectedTextField(
-          KTextInput(
-            key: const Key('password'),
-            style: KDesign.of(context).typography.body,
-            textAlignVertical: TextAlignVertical.center,
-            controller: password,
-            autofocus: autofocusPassword,
-            enabled: onUnlock != null,
-            obscureText: obscurePassword,
-            autofillHints: null,
-            autocorrect: false,
-            enableSuggestions: false,
-            enableIMEPersonalizedLearning: false,
-            smartDashesType: SmartDashesType.disabled,
-            smartQuotesType: SmartQuotesType.disabled,
-            spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => onUnlock?.call(),
-            onChanged: onPasswordChanged,
-            decoration: InputDecoration(
-              errorText: passwordError,
-              errorMaxLines: 2,
-              suffixIcon: onPasswordVisibilityChanged == null
-                  ? null
-                  : KIconButton(
-                      tooltip: obscurePassword ? '显示主密码' : '隐藏主密码',
-                      onPressed: onUnlock == null
-                          ? null
-                          : onPasswordVisibilityChanged,
-                      icon: Icon(
-                        obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+  }) {
+    void submit() {
+      final secret = password.text;
+      if (secret.isEmpty) {
+        onEmptyPassword?.call();
+        return;
+      }
+      password.clear();
+      onUnlock?.call(secret);
+    }
+
+    return VaultAccessPage(
+      state: state,
+      busy: busy,
+      showCreate: showCreate,
+      onOpen: commands.callback(AppCommand.open),
+      onCreate: commands.callback(AppCommand.newVault),
+      onRetry: onRetry,
+      onSettings: showSettings ? commands.callback(AppCommand.settings) : null,
+      onUnlock: onUnlock == null ? null : submit,
+      feedback: feedback,
+      passwordField: Builder(
+        builder: (context) => Semantics(
+          label: '主密码',
+          child: protectedTextField(
+            KTextInput(
+              key: const Key('password'),
+              style: KDesign.of(context).typography.body,
+              textAlignVertical: TextAlignVertical.center,
+              controller: password,
+              autofocus: autofocusPassword,
+              enabled: onUnlock != null,
+              obscureText: obscurePassword,
+              autofillHints: null,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              smartDashesType: SmartDashesType.disabled,
+              smartQuotesType: SmartQuotesType.disabled,
+              spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
+              textInputAction: TextInputAction.done,
+              onSubmitted: onUnlock == null ? null : (_) => submit(),
+              onChanged: onPasswordChanged,
+              decoration: InputDecoration(
+                errorText: passwordError,
+                errorMaxLines: 2,
+                suffixIcon: onPasswordVisibilityChanged == null
+                    ? null
+                    : KIconButton(
+                        tooltip: obscurePassword ? '显示主密码' : '隐藏主密码',
+                        onPressed: onUnlock == null
+                            ? null
+                            : onPasswordVisibilityChanged,
+                        icon: Icon(
+                          obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
-                    ),
+              ),
             ),
+            semanticLabel: '主密码',
           ),
-          semanticLabel: '主密码',
         ),
       ),
-    ),
-    alternative: alternative,
-    title: title,
-    submitLabel: submitLabel,
-    focusKey: focusKey,
-    selector: VaultSwitchMenu(
-      key: const Key('locked-vault-menu'),
-      name: name ?? recent.firstOrNull?.name ?? '密码库',
-      enabled: canSwitchSelection,
-      recent: recent,
-      onClear: commands.callback(AppCommand.clearRecent),
-      canSwitch: commands.isEnabled(AppCommand.open),
-      canClose: commands.isEnabled(AppCommand.closeVault),
-      canCreate: commands.isEnabled(AppCommand.newVault),
-      showCreate: showCreate,
-      onOpenRecent: (id) =>
-          unawaited(commands.invokeArgument(selectRecentVaultCommand, id)),
-      onForgetRecent: (id) =>
-          unawaited(commands.invokeArgument(forgetRecentVaultCommand, id)),
-      onSelected: (action) => unawaited(
-        commands.invoke(switch (action) {
-          VaultMenuAction.switchVault => AppCommand.open,
-          VaultMenuAction.createVault => AppCommand.newVault,
-          VaultMenuAction.closeVault => AppCommand.closeVault,
-        }),
+      alternative: alternative,
+      title: title,
+      submitLabel: submitLabel,
+      focusKey: focusKey,
+      selector: VaultSwitchMenu(
+        key: const Key('locked-vault-menu'),
+        name: name ?? recent.firstOrNull?.name ?? '密码库',
+        enabled: canSwitchSelection,
+        recent: recent,
+        onClear: commands.callback(AppCommand.clearRecent),
+        canSwitch: commands.isEnabled(AppCommand.open),
+        canClose: commands.isEnabled(AppCommand.closeVault),
+        canCreate: commands.isEnabled(AppCommand.newVault),
+        showCreate: showCreate,
+        onOpenRecent: (id) =>
+            unawaited(commands.invokeArgument(selectRecentVaultCommand, id)),
+        onForgetRecent: (id) =>
+            unawaited(commands.invokeArgument(forgetRecentVaultCommand, id)),
+        onSelected: (action) => unawaited(
+          commands.invoke(switch (action) {
+            VaultMenuAction.switchVault => AppCommand.open,
+            VaultMenuAction.createVault => AppCommand.newVault,
+            VaultMenuAction.closeVault => AppCommand.closeVault,
+          }),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   final VaultAccessState state;
   final Widget selector, passwordField;

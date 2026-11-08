@@ -44,7 +44,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   String? name;
   @override
   bool unlocked = false;
-  int creates = 0, locks = 0;
+  int creates = 0, locks = 0, unlocks = 0;
   bool rejectPassword = false;
   var creationOutcome = VaultCreationOutcome.opened;
   @override
@@ -68,6 +68,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   Future<bool> unlock(String password) async {
+    unlocks++;
     if (rejectPassword) {
       error = invalidVaultPassword;
       notifyListeners();
@@ -122,10 +123,16 @@ void main() {
     ));
     await tester.pumpAndSettle();
     final field = find.byType(EditableText);
-    await tester.enterText(field, 'synthetic-wrong-password');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
+    expect(find.text('请输入主密码'), findsOneWidget);
+    expect(entry.unlocks, 0);
 
+    await tester.enterText(field, 'synthetic-wrong-password');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(entry.unlocks, 1);
     expect(tester.widget<EditableText>(field).controller.text, isEmpty);
     expect(find.text(invalidVaultPassword), findsOneWidget);
     expect(entry.unlocked, isFalse);
