@@ -38,6 +38,7 @@ abstract interface class VaultWorkspaceAccess {
     int offset, {
     String query = '',
     String? group,
+    String? tag,
   });
   Future<core.BridgeGroupPage> groups(int offset);
   Future<core.BridgeEntryDetail> detail(String id);
@@ -187,7 +188,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int offset, {
     String query = '',
     String? group,
-  }) => _read(() => readEntryPage(session, offset, query: query, group: group));
+    String? tag,
+  }) => _read(() => readEntryPage(session, offset, query: query, group: group, tag: tag));
   @override
   Future<core.BridgeGroupPage> groups(int offset) =>
       _read(() => readGroupPage(session, offset));

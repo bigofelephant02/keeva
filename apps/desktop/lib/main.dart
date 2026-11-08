@@ -3769,39 +3769,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> filterByTag() async {
-    final controller = TextEditingController(text: tagFilter ?? '');
-    final tag = await showDialog<String>(
-      context: context,
-      builder: (dialog) => KAlertDialog(
-        key: const Key('tag-filter-dialog'),
-        title: const Text('按标签筛选'),
-        content: KTextInput(
-          key: const Key('tag-filter-input'),
-          controller: controller,
-          autofocus: true,
-          autofillHints: null,
-          enableIMEPersonalizedLearning: false,
-          decoration: const InputDecoration(
-            labelText: '标签',
-            border: OutlineInputBorder(),
-          ),
-          onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
-        ),
-        actions: [
-          KTextAction(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('取消'),
-          ),
-          KPrimaryAction(
-            key: const Key('tag-filter-apply'),
-            onPressed: () => Navigator.pop(dialog, controller.text.trim()),
-            child: const Text('筛选'),
-          ),
-        ],
-      ),
-    );
-    Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
-    if (!mounted || tag == null) return;
+    final started = operation;
+    final tag = await chooseVaultTag(context, tagFilter);
+    if (!mounted || started != operation || tag == null) return;
     setState(() {
       tagFilter = tag.isEmpty ? null : tag;
       selectedGroup = null;
@@ -9471,22 +9441,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         await page(0);
                                                       },
                                               ),
-                                              VaultSidebarItem(
-                                                key: const Key('tag-filter'),
-                                                selected: tagFilter != null,
-                                                leading: const Icon(
-                                                  Icons.label_outline,
-                                                ),
-                                                title: Text(
-                                                  tagFilter == null
-                                                      ? '标签'
-                                                      : '标签：$tagFilter',
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                                onTap: busy || editing
-                                                    ? null
-                                                    : filterByTag,
+                                              VaultTagFilterItem(
+                                                tag: tagFilter,
+                                                onTap: busy || editing ? null : filterByTag,
                                               ),
                                               const SizedBox(height: 8),
                                               const Divider(height: 1),

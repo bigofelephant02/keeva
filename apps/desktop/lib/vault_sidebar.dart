@@ -85,3 +85,59 @@ Iterable<T> visibleSidebarGroups<T>(
     hiddenAtDepth.add(hidden || collapsed(group));
   }
 }
+
+Future<String?> chooseVaultTag(BuildContext context, String? current) async {
+  final controller = TextEditingController(text: current ?? '');
+  final tag = await showDialog<String>(
+    useRootNavigator: false,
+    context: context,
+    builder: (dialog) => KAlertDialog(
+      key: const Key('tag-filter-dialog'),
+      title: const Text('按标签筛选'),
+      content: KTextInput(
+        key: const Key('tag-filter-input'),
+        controller: controller,
+        autofocus: true,
+        autofillHints: null,
+        enableIMEPersonalizedLearning: false,
+        decoration: const InputDecoration(
+          labelText: '标签',
+          border: OutlineInputBorder(),
+        ),
+        onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
+      ),
+      actions: [
+        KTextAction(
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('取消'),
+        ),
+        KPrimaryAction(
+          key: const Key('tag-filter-apply'),
+          onPressed: () => Navigator.pop(dialog, controller.text.trim()),
+          child: const Text('筛选'),
+        ),
+      ],
+    ),
+  );
+  Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
+  return tag;
+}
+
+class VaultTagFilterItem extends StatelessWidget {
+  const VaultTagFilterItem({super.key, required this.tag, required this.onTap});
+
+  final String? tag;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => VaultSidebarItem(
+    key: const Key('tag-filter'),
+    selected: tag != null,
+    leading: const Icon(Icons.label_outline),
+    title: Text(
+      tag == null ? '标签' : '标签：$tag',
+      overflow: TextOverflow.ellipsis,
+    ),
+    onTap: onTap,
+  );
+}

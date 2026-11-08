@@ -72,7 +72,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool loading = true, recentOnly = false;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
-  String? error, selected, group, groupName;
+  String? error, selected, group, groupName, tagFilter;
   EntryOrder order = EntryOrder.title;
   bool descending = false;
   String listDensity = 'standard';
@@ -125,7 +125,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   Future<void> load() async {
     final token = ++request;
-    final query = search.text, selectedGroup = group;
+    final query = search.text, selectedGroup = group, selectedTag = tagFilter;
     setState(() {
       loading = true;
       error = null;
@@ -133,7 +133,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     try {
       final result = await collectWorkspaceEntries(
         read: (offset) => widget.access.entries(
-          offset, query: query, group: selectedGroup,
+          offset, query: query, group: selectedGroup, tag: selectedTag,
         ),
         isCurrent: () => current(token),
         wanted: recentOnly ? recent.toSet() : null,
@@ -168,6 +168,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       group = id;
       groupName = name;
       recentOnly = false;
+      tagFilter = null;
       selected = null;
       navigationController.showContent(
         NavigationPane.entries, MediaQuery.sizeOf(context).width,
@@ -180,12 +181,31 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   void toggleRecent() {
     setState(() {
       recentOnly = !recentOnly;
+      tagFilter = null;
       group = null;
       groupName = null;
       selected = null;
       navigationController.showPane(NavigationPane.entries);
     });
     load();
+  }
+
+  Future<void> filterByTag() async {
+    final access = widget.access;
+    final tag = await chooseVaultTag(context, tagFilter);
+    if (!mounted || !access.active || !identical(access, widget.access) || tag == null) {
+      return;
+    }
+    setState(() {
+      tagFilter = tag.isEmpty ? null : tag;
+      group = null;
+      groupName = null;
+      recentOnly = false;
+      selected = null;
+      search.clear();
+      navigationController.showPane(NavigationPane.entries);
+    });
+    await load();
   }
 
   void sort(EntryOrder next) => setState(() {
@@ -260,7 +280,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           VaultSidebarItem(
             leading: const Icon(Icons.key_outlined),
             title: const Text('全部条目'),
-            selected: group == null && !recentOnly,
+            selected: group == null && !recentOnly && tagFilter == null,
             onTap: () => chooseGroup(null, null),
           ),
           VaultRecentEntriesItem(
@@ -268,6 +288,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             count: recent.length,
             onTap: toggleRecent,
           ),
+          VaultTagFilterItem(tag: tagFilter, onTap: filterByTag),
           const SizedBox(height: 8),
           const Divider(height: 1),
           const SizedBox(height: 8),
@@ -345,7 +366,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         EntryListHeader(
           title: search.text.isNotEmpty
               ? '搜索结果'
-              : recentOnly ? '最近使用' : group == null ? '全部条目' : '分组条目',
+              : recentOnly ? '最近使用' : tagFilter != null ? '标签条目' : group == null ? '全部条目' : '分组条目',
           search: search,
           onSearch: (_) {
             debounce?.cancel();
