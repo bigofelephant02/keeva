@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/app_entry.dart';
 import 'package:keeplune/platform/composition.dart';
-import 'package:keeplune/main.dart' show KeepluneApp;
+import 'package:keeplune/main.dart' show KeepluneApp, buildUnlockedVaultWorkspace;
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
 
@@ -44,7 +44,10 @@ void main() {
       ProviderScope(
         overrides: [platformServicesProvider.overrideWithValue(services)],
         child: const KeepluneApp(
-          home: AppEntry(readyWorkspace: Text('session UI')),
+          home: AppEntry(
+            readyWorkspace: Text('session UI'),
+            buildWorkspace: buildUnlockedVaultWorkspace,
+          ),
         ),
       ),
     );
@@ -78,7 +81,10 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
       child: const KeepluneApp(
-        home: AppEntry(readyWorkspace: Text('native session UI')),
+        home: AppEntry(
+            readyWorkspace: Text('native session UI'),
+            buildWorkspace: buildUnlockedVaultWorkspace,
+          ),
       ),
     ));
     expect(find.text('正在启动…'), findsOneWidget);
@@ -102,7 +108,10 @@ void main() {
       ProviderScope(
         overrides: [platformServicesProvider.overrideWithValue(services)],
         child: const KeepluneApp(
-          home: AppEntry(readyWorkspace: Text('session UI')),
+          home: AppEntry(
+            readyWorkspace: Text('session UI'),
+            buildWorkspace: buildUnlockedVaultWorkspace,
+          ),
         ),
       ),
     );

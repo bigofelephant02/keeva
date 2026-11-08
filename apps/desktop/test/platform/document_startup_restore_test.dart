@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/app_entry.dart';
+import 'package:keeplune/main.dart' show VaultWindow, buildUnlockedVaultWorkspace;
 import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/vault_workspace_page.dart';
 import 'package:keeplune/application/window_navigation.dart';
@@ -1038,7 +1039,12 @@ void main() {
     );
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
-      child: const MaterialApp(home: AppEntry(readyWorkspace: SizedBox.shrink())),
+      child: const MaterialApp(
+        home: AppEntry(
+          readyWorkspace: SizedBox.shrink(),
+          buildWorkspace: buildUnlockedVaultWorkspace,
+        ),
+      ),
     ));
     await tester.pumpAndSettle();
 
@@ -1048,7 +1054,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
-    final workspace = find.byType(VaultWorkspacePage);
+    final workspace = find.byType(VaultWindow);
+    expect(workspace, findsOneWidget);
+    expect(find.byType(VaultWorkspacePage), findsNothing);
     expect(find.byKey(const Key('list-to-groups')), findsNothing);
     await tester.tap(find.byKey(const Key('workspace-sidebar')));
     await tester.pumpAndSettle();
@@ -1059,11 +1067,11 @@ void main() {
     expect(find.byKey(const Key('filter')), findsOneWidget);
     final contentScope = ProviderScope.containerOf(tester.element(workspace), listen: false);
     expect(contentScope.read(windowNavigationProvider.notifier), same(navigation));
-    final view = tester.widget<VaultWorkspacePage>(workspace);
-    final access = view.access as RustVaultWorkspaceAccess;
+    final view = tester.widget<VaultWindow>(workspace);
+    final access = view.unlockedAccess as RustVaultWorkspaceAccess;
     access.onVaultRenamed?.call('Renamed synthetic');
     await tester.pumpAndSettle();
-    expect(tester.widget<VaultWorkspacePage>(workspace).name, 'Renamed synthetic');
+    expect(tester.widget<VaultWindow>(workspace).unlockedTitle, 'Renamed synthetic');
     expect(find.text('Renamed synthetic'), findsWidgets);
 
     navigation.toggleSidebar(WorkspacePaneMode.wide, hasSelection: false);

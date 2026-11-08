@@ -19,6 +19,12 @@ import 'vault_open_flow.dart';
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
+typedef UnlockedVaultBuilder = Widget Function(
+  VaultWorkspaceAccess access,
+  String name,
+  ActionRegistry commands,
+);
+
 /// Shared entry presentation. The injected use case owns all work and state.
 class VaultEntryPage extends ConsumerStatefulWidget {
   const VaultEntryPage({
@@ -28,11 +34,13 @@ class VaultEntryPage extends ConsumerStatefulWidget {
     this.useMetaForShortcuts = false,
     this.systemLockEvents,
     this.idleLockAfter,
+    this.buildWorkspace,
   });
   final bool canCreate, useMetaForShortcuts;
   final Stream<Object?>? systemLockEvents;
   final Duration? idleLockAfter;
   final VaultEntryUseCase Function() createUseCase;
+  final UnlockedVaultBuilder? buildWorkspace;
   @override
   ConsumerState<VaultEntryPage> createState() => _VaultEntryPageState();
 }
@@ -238,6 +246,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   @override
   Widget build(BuildContext context) {
     final workspace = model.workspace;
+    final name = model.vaultTitle ?? vaultFileLabel(model.name ?? '密码库');
     return PopScope(
       canPop: !creating && !model.busy,
       onPopInvokedWithResult: (didPop, _) {
@@ -273,11 +282,12 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         workspaceSessionKey: workspace == null ? null : ObjectKey(workspace),
         workspace: workspace == null
             ? null
-            : VaultWorkspacePage(
-                access: workspace,
-                name: model.vaultTitle ?? vaultFileLabel(model.name ?? '密码库'),
-                windowCommands: commands,
-              ),
+            : widget.buildWorkspace?.call(workspace, name, commands) ??
+                VaultWorkspacePage(
+                  access: workspace,
+                  name: name,
+                  windowCommands: commands,
+                ),
       ),
     );
   }

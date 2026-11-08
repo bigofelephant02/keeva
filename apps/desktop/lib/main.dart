@@ -131,6 +131,7 @@ void main() {
       child: const KeepluneApp(
         home: AppEntry(
           readyWorkspace: _PreferenceVaultWindow(inheritSession: true),
+          buildWorkspace: buildUnlockedVaultWorkspace,
         ),
       ),
     ),
@@ -160,24 +161,52 @@ class KeepluneApp extends StatelessWidget {
 }
 
 class _PreferenceVaultWindow extends ConsumerWidget {
-  const _PreferenceVaultWindow({this.inheritSession = false});
+  const _PreferenceVaultWindow({
+    this.inheritSession = false,
+    this.unlockedAccess,
+    this.unlockedTitle,
+    this.windowCommands,
+  });
 
   final bool inheritSession;
+  final VaultWorkspaceAccess? unlockedAccess;
+  final String? unlockedTitle;
+  final ActionRegistry? windowCommands;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => VaultWindow(
     listDensity: ref.watch(appPreferencesProvider).listDensity,
     inheritSession: inheritSession,
+    unlockedAccess: unlockedAccess,
+    unlockedTitle: unlockedTitle,
+    windowCommands: windowCommands,
   );
 }
+
+Widget buildUnlockedVaultWorkspace(
+  VaultWorkspaceAccess access,
+  String name,
+  ActionRegistry commands,
+) => _PreferenceVaultWindow(
+  inheritSession: true,
+  unlockedAccess: access,
+  unlockedTitle: name,
+  windowCommands: commands,
+);
 
 class VaultWindow extends StatelessWidget {
   final String listDensity;
   final bool inheritSession;
+  final VaultWorkspaceAccess? unlockedAccess;
+  final String? unlockedTitle;
+  final ActionRegistry? windowCommands;
   const VaultWindow({
     super.key,
     this.listDensity = 'standard',
     this.inheritSession = false,
+    this.unlockedAccess,
+    this.unlockedTitle,
+    this.windowCommands,
   });
   @override
   Widget build(BuildContext context) {
@@ -188,7 +217,12 @@ class VaultWindow extends StatelessWidget {
         draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
         draftAttachmentsProvider.overrideWith(createDraftAttachmentsController),
       ],
-      child: _VaultWindowBody(listDensity: listDensity),
+      child: _VaultWindowBody(
+        listDensity: listDensity,
+        unlockedAccess: unlockedAccess,
+        unlockedTitle: unlockedTitle,
+        windowCommands: windowCommands,
+      ),
     );
     return inheritSession ? content : VaultWindowScope(child: content);
   }
@@ -197,8 +231,14 @@ class VaultWindow extends StatelessWidget {
 class _VaultWindowBody extends ConsumerStatefulWidget {
   const _VaultWindowBody({
     required this.listDensity,
+    this.unlockedAccess,
+    this.unlockedTitle,
+    this.windowCommands,
   });
   final String listDensity;
+  final VaultWorkspaceAccess? unlockedAccess;
+  final String? unlockedTitle;
+  final ActionRegistry? windowCommands;
   @override
   ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
 }
@@ -613,12 +653,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  RustVaultWorkspaceAccess? get workspaceAccess => mounted
-      ? sessionController.bindWorkspace(
-          createWorkspaceAccess,
-          isOwnerCurrent: () => mounted,
-        )
-      : null;
+  bool get ownsSession => widget.unlockedAccess == null;
+  bool navigationChosen = false;
+
+  RustVaultWorkspaceAccess? get workspaceAccess {
+    if (!mounted) return null;
+    if (!ownsSession) return sessionController.workspace;
+    return sessionController.bindWorkspace(
+      createWorkspaceAccess,
+      isOwnerCurrent: () => mounted,
+    );
+  }
 
   List<Map<String, dynamic>> get entries => entryList.entries;
   final Set<String> favoriteIDs = {};
@@ -1132,7 +1177,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             AppCommand.backupList: CommandBinding(
               enabled: () => mounted && !busy && !editing && !leaving &&
-                  ref.read(platformServicesProvider).backupReadAccess != null,
+                  (workspaceAccess?.backupReadAccess != null ||
+                      ref.read(platformServicesProvider).backupReadAccess != null),
               execute: showBackupList,
             ),
             AppCommand.manualBackup: CommandBinding(
@@ -1210,6 +1256,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 }
               },
             ),
+            if (widget.windowCommands case final window?)
+              for (final command in [
+                AppCommand.open,
+                AppCommand.openRecent,
+                AppCommand.closeVault,
+                AppCommand.newVault,
+                AppCommand.lock,
+              ])
+                if (window.bindings[command] case final binding?)
+                  command: binding.guardedBy(
+                    () => mounted && (command == AppCommand.lock ||
+                        (!busy && !editing && !leaving && !workspaceOpen)),
+                  ),
           },
           captureContext: () => (operation, token, selectionRequest),
           isContextCurrent: (stamp) =>
@@ -1290,6 +1349,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void initState() {
     super.initState();
     FocusManager.instance.addListener(undoFocusChanged);
+    if (widget.unlockedAccess case final access?) {
+      unawaited(navigationController.initializeWorkspace(
+        access: access,
+        groups: groupList,
+        isCurrent: () => mounted && identical(workspaceAccess, access),
+        prepare: loadEntryMetadata,
+        loadGroups: loadGroups,
+        loadEntries: () => page(0),
+        restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
+        hasExplicitNavigation: () => navigationChosen || filter.text.isNotEmpty,
+      ));
+      return;
+    }
     protectedClipboard.invalidate();
     unawaited(protectedClipboard.refresh());
     protectedClipboard.onFailure = () {
@@ -1428,9 +1500,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     entryList.reset();
     entrySelection.clear();
     inspector.reset();
-    workspaceWindow?.handleEvents(null);
-    protectedClipboard.invalidate();
-    protectedClipboard.onFailure = null;
+    if (ownsSession) {
+      workspaceWindow?.handleEvents(null);
+      protectedClipboard.invalidate();
+      protectedClipboard.onFailure = null;
+    }
     for (final field in workspaceFields) {
       field.dispose();
     }
@@ -1631,6 +1705,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool clearSearch = false,
   }) async {
     if (busy || editing || leaving) return;
+    navigationChosen = true;
     await navigationController.navigateToLocation(
       location: location,
       update: setState,
@@ -1655,8 +1730,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ref: ref,
         commands: commands,
         isCurrent: current,
-        showRestoreNavigation: true,
-        showBackupOptions: true,
+        showRestoreNavigation: ownsSession || workspaceAccess?.canManageEntryMetadata == true,
+        showBackupOptions: ownsSession || workspaceAccess?.writeAccess != null,
         onDialogOpened: (dialog) => editorContext = dialog,
         onOpenChanged: (open) {
           if (!current()) return;
@@ -1671,7 +1746,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> showBackupList() async {
     if (busy || editing || leaving) return;
-    final access = ref.read(platformServicesProvider).backupReadAccess;
+    final access = workspaceAccess?.backupReadAccess ??
+        ref.read(platformServicesProvider).backupReadAccess;
     if (access == null) return;
     final started = operation, selection = sourceSelection;
     final session = token;
@@ -1716,7 +1792,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           context: context,
           builder: builder,
         ),
-        restore: workspace?.writeAccess == null ? null : restoreBackup,
+        restore: workspace?.writeAccess == null ||
+                (!ownsSession && workspace?.onBackupRestored == null)
+            ? null
+            : restoreBackup,
         unavailableRestoreHint: workspace == null
             ? '解锁当前密码库后，可重新浏览并恢复备份。'
             : workspace.writeAccess == null
@@ -1760,6 +1839,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       restored = await confirmAndRestoreBackup(
         session: workspace.session,
+        requireWriter: !ownsSession && workspace.authorizeWrite == null,
         isCurrent: isCurrent,
         present: (builder) => showBackupDialog<bool>(
           context: context,
@@ -1786,6 +1866,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         context: context,
         reopen: () async {
           backupDialogs.close();
+          final reopenDocument = workspace.onBackupRestored;
+          if (reopenDocument != null) return reopenDocument(uncertain: false);
           setState(() {
             clearView();
             sessionController.selectSource(sourceSelection);
@@ -1811,6 +1893,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } on PlatformException catch (e) {
       if (!mounted || request != operation) return;
       final uncertain = restored || e.code == 'core_15';
+      if ((uncertain, workspace.onBackupRestored) case (true, final reopenDocument?)) {
+        backupDialogs.close();
+        await reopenDocument(uncertain: true);
+        return;
+      }
       if (uncertain) {
         try {
           final location = sourceSelection;
@@ -5997,8 +6084,89 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     reselect: vaultReselectionAvailable ? commandHandler(AppCommand.open) : null,
   );
 
+  Widget unlockedWorkspace(
+    WindowNavigation navigation,
+    PlatformServices services, {
+    required bool nativeWindow,
+  }) => VaultWorkspaceBody.session(
+    key: workspaceNavigationCommands.bodyKey,
+    navigation: navigation,
+    navigationController: navigationController,
+    hasSelection: selected != null,
+    editorOpen: workspaceOpen,
+    title: vaultTitle ?? widget.unlockedTitle ?? '密码库',
+    commands: commands,
+    notices: [
+      if (sourceNotice != null)
+        VaultWorkspaceNotice(
+          sourceNotice!,
+          key: const Key('read-only-notice'),
+          actions: [(label: '重新打开', run: commandHandler(AppCommand.open))],
+        ),
+      if (error != null && !showPasswordError)
+        VaultWorkspaceNotice(
+          error!,
+          key: const Key('error'),
+          error: true,
+          actions: [
+            if (vaultReselectionAvailable)
+              (label: '重新选择密码库', run: commandHandler(AppCommand.open)),
+            if (savedContentReloadAvailable)
+              (
+                label: '重新加载',
+                run: busy || editing ? null : () => unawaited(reloadSavedContent()),
+              ),
+            (
+              label: '关闭',
+              run: () => setState(() {
+                error = null;
+                vaultReselectionAvailable = false;
+                savedContentReloadAvailable = false;
+              }),
+            ),
+          ],
+        ),
+    ],
+    useMetaForShortcuts: services.useMetaForShortcuts,
+    moveEntries: (
+      enabled: () => canMoveEntrySelection,
+      move: moveSelectionBy,
+    ),
+    dismiss: (
+      enabled: () => workspaceOpen || editing,
+      run: () {
+        if (workspaceOpen) {
+          unawaited(closeEntryWorkspace());
+        } else if (editing) {
+          dismissEditor();
+        }
+      },
+    ),
+    showToolbar: nativeWindow || !ownsSession,
+    paneWidthStorage: services.paneWidthStorage ?? workspaceWindow,
+    onEditorBack: () => unawaited(closeEntryWorkspace()),
+    sidebar: (_, layout, onEntries) => sidebarPane(
+      layout, nativeWindow || !ownsSession, navigation.collapsedGroups, onEntries,
+    ),
+    entries: (_, _, onGroups) => entryListPane(onGroups),
+    inspectorFocus: inspectorActionFocus,
+    inspector: (_) => workspaceOpen ? entryEditor() : detailPanel(),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (!ownsSession) {
+      ref.watch(windowSessionProvider);
+      ref.watch(draftFormProvider);
+      ref.watch(draftHistoryProvider);
+      ref.watch(draftLifecycleProvider);
+      ref.watch(draftAttachmentsProvider);
+      return unlockedWorkspace(
+        ref.watch(windowNavigationProvider),
+        ref.watch(platformServicesProvider),
+        nativeWindow: false,
+      );
+    }
     final showQuickUnlock =
         quickStatusCurrent &&
         quickStatus?.available == true &&
@@ -6256,69 +6424,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
       workspaceSessionKey: ValueKey((token?['handle'], token?['epoch'])),
       workspace: unlocked
-          ? VaultWorkspaceBody.session(
-              key: workspaceNavigationCommands.bodyKey,
-              navigation: navigation,
-              navigationController: navigationController,
-              hasSelection: selected != null,
-              editorOpen: workspaceOpen,
-              title: vaultTitle ?? '密码库',
-              commands: commands,
-              notices: [
-                if (sourceNotice != null)
-                  VaultWorkspaceNotice(
-                    sourceNotice!,
-                    key: const Key('read-only-notice'),
-                    actions: [(label: '重新打开', run: commandHandler(AppCommand.open))],
-                  ),
-                if (error != null && !showPasswordError)
-                  VaultWorkspaceNotice(
-                    error!,
-                    key: const Key('error'),
-                    error: true,
-                    actions: [
-                      if (vaultReselectionAvailable)
-                        (label: '重新选择密码库', run: commandHandler(AppCommand.open)),
-                      if (savedContentReloadAvailable)
-                        (
-                          label: '重新加载',
-                          run: busy || editing ? null : () => unawaited(reloadSavedContent()),
-                        ),
-                      (
-                        label: '关闭',
-                        run: () => setState(() {
-                          error = null;
-                          vaultReselectionAvailable = false;
-                          savedContentReloadAvailable = false;
-                        }),
-                      ),
-                    ],
-                  ),
-              ],
-              useMetaForShortcuts: useMeta,
-              moveEntries: (
-                enabled: () => canMoveEntrySelection,
-                move: moveSelectionBy,
-              ),
-              dismiss: (
-                enabled: () => workspaceOpen || editing,
-                run: () {
-                  if (workspaceOpen) {
-                    unawaited(closeEntryWorkspace());
-                  } else if (editing) {
-                    dismissEditor();
-                  }
-                },
-              ),
-              showToolbar: nativeWindow,
-              paneWidthStorage: workspaceWindow,
-              onEditorBack: () => unawaited(closeEntryWorkspace()),
-              sidebar: (_, layout, onEntries) =>
-                  sidebarPane(layout, nativeWindow, navigation.collapsedGroups, onEntries),
-              entries: (_, _, onGroups) => entryListPane(onGroups),
-              inspectorFocus: inspectorActionFocus,
-              inspector: (_) => workspaceOpen ? entryEditor() : detailPanel(),
-            )
+          ? unlockedWorkspace(navigation, services, nativeWindow: nativeWindow)
           : null,
       accessPage: (_) => VaultAccessPage.forSession(
           state: VaultAccessState(
