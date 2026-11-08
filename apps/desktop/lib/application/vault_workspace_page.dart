@@ -929,6 +929,20 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   }
 
   Future<void> load() async {
+    if (!busy) {
+      for (final timer in timers.values) {
+        timer.cancel();
+      }
+      setState(() {
+        busy = true;
+        error = null;
+        detail = null;
+        iconBytes = null;
+        values.clear();
+        reading.clear();
+        timers.clear();
+      });
+    }
     final access = widget.access;
     final id = widget.id;
     final request = ++detailRequest;
@@ -939,13 +953,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       final result = await access.detail(id);
       if (!current()) return;
       final bytes = decodeEntryIcon(result.icon);
-      for (final timer in timers.values) {
-        timer.cancel();
-      }
       setState(() {
-        values.clear();
-        reading.clear();
-        timers.clear();
         detail = result;
         iconBytes = bytes;
         busy = false;
@@ -961,7 +969,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       if (current()) {
         setState(() {
           busy = false;
-          error = '无法读取条目，请重试。';
+          error = '暂时无法加载条目详情，请重试。';
         });
       }
     }
@@ -1129,9 +1137,11 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
 
   @override
   Widget build(BuildContext context) {
-    if (busy) return const Center(child: CircularProgressIndicator());
     final metadata = detail;
-    final location = metadata?.location;
+    if (busy || metadata == null) {
+      return EntryDetailLoadStatus(loading: busy, error: error, onRetry: load);
+    }
+    final location = metadata.location;
     final groupLocation = entryGroupLocation(
       location?.group,
       widget.groupLocationNode ?? (_) => null,
@@ -1145,7 +1155,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       size: 40,
     );
     final access = widget.access;
-    if (editing && canEdit && access is RustVaultWorkspaceAccess && metadata != null) {
+    if (editing && canEdit && access is RustVaultWorkspaceAccess) {
       return ProviderScope(
         overrides: [draftHistoryProvider.overrideWith(DraftHistoryController.new)],
         child: DocumentEntryEditor(
@@ -1179,8 +1189,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         showFavorite: widget.onToggleFavorite != null,
         showGenerator: true,
       ),
-      tags: metadata?.tags ?? const [],
-      inheritedTags: metadata?.inheritedTags ?? const [],
+      tags: metadata.tags,
+      inheritedTags: metadata.inheritedTags,
       hasRevealedFields: timers.isNotEmpty,
       notice: switch (error) {
         final message? => KNotice(
@@ -1190,18 +1200,16 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         ),
         null => null,
       },
-      totp: metadata == null
-          ? null
-          : EntryTotpView.forEntry(
-              key: ValueKey((widget.id, metadata.revision)),
-              access: access,
-              id: widget.id,
-              revision: metadata.revision.toInt(),
-              fields: metadata.fields,
-              recycled: location?.recycled == true,
-              isCurrent: () => detailCurrent && identical(metadata, detail),
-            ),
-      fields: metadata?.fields,
+      totp: EntryTotpView.forEntry(
+        key: ValueKey((widget.id, metadata.revision)),
+        access: access,
+        id: widget.id,
+        revision: metadata.revision.toInt(),
+        fields: metadata.fields,
+        recycled: location?.recycled == true,
+        isCurrent: () => detailCurrent && identical(metadata, detail),
+      ),
+      fields: metadata.fields,
       buildField: fieldRow,
       isLogin: widget.entryType == 'login',
       modifiedAt: widget.modifiedAt,

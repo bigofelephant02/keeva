@@ -8,6 +8,36 @@ import 'entry_presentation.dart';
 import 'src/rust/api.dart' show BridgeEntryField;
 import 'application/action_registry.dart';
 
+class EntryDetailLoadStatus extends StatelessWidget {
+  const EntryDetailLoadStatus({
+    super.key,
+    required this.loading,
+    this.error,
+    this.onRetry,
+  });
+
+  final bool loading;
+  final String? error;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => loading
+      ? const Center(child: CircularProgressIndicator())
+      : Center(
+          child: Padding(
+            padding: const EdgeInsets.all(KSpace.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(error ?? '暂时无法加载条目详情，请重试。', textAlign: TextAlign.center),
+                const SizedBox(height: KSpace.sm),
+                KTextAction(onPressed: onRetry, child: const Text('重试加载')),
+              ],
+            ),
+          ),
+        );
+}
+
 const entryDetailCredentialNames = {'UserName', 'Password', 'URL'};
 
 Widget? entryDetailCredentials({
@@ -181,7 +211,10 @@ class EntryDetailMoreMenu extends StatelessWidget {
     return KMenu<AppCommand>(
       key: const Key('entry-more-actions'),
       tooltip: '更多条目操作',
-      enabled: [...readActions.keys, ...editActions.keys].any(commands.isEnabled),
+      enabled: [
+        ...readActions.keys,
+        ...editActions.keys,
+      ].any(commands.isEnabled),
       icon: const Icon(Icons.more_horiz, semanticLabel: '更多条目操作'),
       onSelected: (command) => unawaited(commands.invoke(command)),
       itemBuilder: (_) => [
@@ -278,14 +311,15 @@ class EntryDetailReadingPane extends StatelessWidget {
         const SizedBox(height: 8),
         const Text('已显示的字段将在 30 秒后隐藏'),
       ],
-      if (notice != null) ...[
-        const SizedBox(height: KSpace.fieldGap),
-        notice!,
-      ],
+      if (notice != null) ...[const SizedBox(height: KSpace.fieldGap), notice!],
       if (fields != null) ...[
         const SizedBox(height: KSpace.xl),
         if (totp != null) totp!,
-        EntryDetailSections(fields: fields!, buildField: buildField, isLogin: isLogin),
+        EntryDetailSections(
+          fields: fields!,
+          buildField: buildField,
+          isLogin: isLogin,
+        ),
         EntryDetailModified(modifiedAt),
       ],
     ],

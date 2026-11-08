@@ -20,6 +20,7 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
   _UsernameOnlyAccess({this.recycled = false});
 
   final bool recycled;
+  bool failDetail = false;
   final reads = <String>[];
   final copies = <(String, String, int)>[];
 
@@ -33,23 +34,26 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
   bool get canOpenWebsite => false;
 
   @override
-  Future<BridgeEntryDetail> detail(String id) async => BridgeEntryDetail(
-    epoch: BigInt.one,
-    revision: BigInt.one,
-    id: id,
-    fields: [
-      const BridgeEntryField(name: 'UserName', protected: false, empty: false),
-      const BridgeEntryField(name: 'Password', protected: true, empty: true),
-      const BridgeEntryField(name: entryTypeField, protected: false, empty: false),
-      if (recycled)
-        const BridgeEntryField(name: 'otp', protected: true, empty: false),
-    ],
-    location: recycled
-        ? const BridgeEntryLocation(group: 'trash', name: '回收站', recycled: true)
-        : null,
-    tags: const [],
-    inheritedTags: recycled ? const ['工作'] : const [],
-  );
+  Future<BridgeEntryDetail> detail(String id) async {
+    if (failDetail) throw PlatformException(code: 'unavailable');
+    return BridgeEntryDetail(
+      epoch: BigInt.one,
+      revision: BigInt.one,
+      id: id,
+      fields: [
+        const BridgeEntryField(name: 'UserName', protected: false, empty: false),
+        const BridgeEntryField(name: 'Password', protected: true, empty: true),
+        const BridgeEntryField(name: entryTypeField, protected: false, empty: false),
+        if (recycled)
+          const BridgeEntryField(name: 'otp', protected: true, empty: false),
+      ],
+      location: recycled
+          ? const BridgeEntryLocation(group: 'trash', name: '回收站', recycled: true)
+          : null,
+      tags: const [],
+      inheritedTags: recycled ? const ['工作'] : const [],
+    );
+  }
 
   @override
   Future<String> field(String id, String name, int revision) async {
@@ -147,6 +151,28 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
 }
 
 void main() {
+  testWidgets('unavailable detail exposes the shared retry before field actions', (
+    tester,
+  ) async {
+    final access = _UsernameOnlyAccess()..failDetail = true;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VaultEntryDetailPane(
+          access: access, id: 'synthetic-entry', title: 'Synthetic entry',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('重试加载'), findsOneWidget);
+    expect(access.reads, isEmpty);
+
+    access.failDetail = false;
+    await tester.tap(find.text('重试加载'));
+    await tester.pumpAndSettle();
+    expect(find.text('重试加载'), findsNothing);
+    expect(find.text('synthetic-user'), findsOneWidget);
+  });
+
   testWidgets('retiring a draft removes its TOTP route beneath another dialog', (
     tester,
   ) async {

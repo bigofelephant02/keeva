@@ -226,20 +226,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   int recovery = 0;
   int groupTotal = 0, groupRequest = 0;
   String? selectedGroup;
-  bool selectedRecycled = false;
   final websiteAction = EntryWebsiteAction();
-  int? detailRevision;
-  String? selectedEntryGroup,
-      selectedEntryGroupName,
-      selectedTitle,
-      selectedUsername,
-      selectedURL;
+  BridgeEntryDetail? selectedDetail;
+  int? get detailRevision => selectedDetail?.revision.toInt();
+  bool get selectedRecycled => selectedDetail?.location?.recycled == true;
+  String? get selectedEntryGroup => selectedDetail?.location?.group;
+  List<BridgeEntryField> get fields => selectedDetail?.fields ?? const [];
+  String? selectedTitle, selectedUsername, selectedURL;
   Uint8List? selectedIconBytes;
 
   GroupLocation get selectedGroupLocation => entryGroupLocation(
     selectedEntryGroup,
     groupLocationNode,
-    fallbackName: selectedEntryGroupName,
+    fallbackName: selectedDetail?.location?.name,
   );
 
   bool get recycledGroup =>
@@ -589,7 +588,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Map<String, dynamic>? pendingWorkspaceSession;
 
   bool get workspaceCreating => draftLifecycle.creating;
-  List<String> selectedTags = [], selectedInheritedTags = [];
   DraftForm get draftForm => ref.read(draftFormProvider);
   DraftFormController get draftFormController =>
       ref.read(draftFormProvider.notifier);
@@ -643,7 +641,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   List<Map<String, dynamic>> entries = [];
-  List<BridgeEntryField> fields = const [];
   final Set<String> favoriteIDs = {};
   bool favoritesOnly = false;
   String? tagFilter;
@@ -1689,12 +1686,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       unawaited(MemoryImage(bytes).evict());
     }
     selectedIconBytes = null;
-    selectedRecycled = false;
-    selectedEntryGroup = null;
-    selectedEntryGroupName = null;
-    selectedTags = [];
-    selectedInheritedTags = [];
-    fields = [];
+    selectedDetail = null;
     revealed.clear();
     for (final timer in revealTimers.values) {
       timer.cancel();
@@ -1703,7 +1695,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     loadingDetail = false;
     detailError = null;
     websiteAction.reset();
-    detailRevision = null;
   }
 
   ({String selection, VaultSettingsDraft draft})? pendingVaultSettingsDraft;
@@ -3799,16 +3790,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       final iconBytes = decodeEntryIcon(detail.icon);
       setState(() {
-        fields = detail.fields;
+        selectedDetail = detail;
         selectedURL = publicURL;
-        detailRevision = detail.revision.toInt();
-        final location = detail.location;
-        selectedRecycled = location?.recycled == true;
-        selectedEntryGroup = location?.group;
-        selectedEntryGroupName = location?.name;
         selectedIconBytes = iconBytes;
-        selectedTags = detail.tags;
-        selectedInheritedTags = detail.inheritedTags;
       });
       unawaited(recordRecentEntry(id));
     } on PlatformException catch (e) {
@@ -4146,8 +4130,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         workspaceFields = loaded;
         workspaceGroup = selectedEntryGroup;
         workspaceInitialGroup = selectedEntryGroup;
-        workspaceTags = List.of(selectedTags);
-        workspaceInitialTags = List.of(selectedTags);
+        workspaceTags = List.of(selectedDetail?.tags ?? const []);
+        workspaceInitialTags = List.of(selectedDetail?.tags ?? const []);
         draftLifecycleController.loaded(instance);
         _resetWorkspaceHistory();
       });
@@ -7712,30 +7696,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ? Center(
           child: Text('选择条目查看详情', style: Theme.of(context).textTheme.bodySmall),
         )
-      : loadingDetail
-      ? const Center(child: CircularProgressIndicator())
-      : detailError != null
-      ? Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(detailError!, textAlign: TextAlign.center),
-                const SizedBox(height: 8),
-                KTextAction(
-                  onPressed: busy || editing || leaving || selected == null
-                      ? null
-                      : () => selectEntry({
-                          'id': selected,
-                          'title': selectedTitle,
-                          'username': selectedUsername,
-                        }),
-                  child: const Text('重试加载'),
-                ),
-              ],
-            ),
-          ),
+      : loadingDetail || detailError != null
+      ? EntryDetailLoadStatus(
+          loading: loadingDetail,
+          error: detailError,
+          onRetry: busy || editing || leaving || selected == null
+              ? null
+              : () => selectEntry({
+                  'id': selected,
+                  'title': selectedTitle,
+                  'username': selectedUsername,
+                }),
         )
       : EntryDetailReadingPane(
           header: EntryDetailHeader(
@@ -7751,8 +7722,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 ? '编辑条目'
                 : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
           ),
-          tags: selectedTags,
-          inheritedTags: selectedInheritedTags,
+          tags: selectedDetail?.tags ?? const [],
+          inheritedTags: selectedDetail?.inheritedTags ?? const [],
           hasRevealedFields: revealed.isNotEmpty,
           totp: entryTotp(),
           fields: fields,
