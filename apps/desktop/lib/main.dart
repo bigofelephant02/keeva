@@ -8863,286 +8863,261 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                   ),
                               entries: showList
                                   ? contextPane(
-                                    Container(
-                                      child: Material(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .surface,
-                                        child: Column(
-                                          children: [
-                                            if (narrow)
-                                              Align(
-                                                alignment: Alignment.centerLeft,
-                                                child: KTextAction.icon(
-                                                  key: const Key(
-                                                    'list-to-groups',
-                                                  ),
-                                                  onPressed: () =>
-                                                      navigationController
-                                                          .showPane(
-                                                            NavigationPane
-                                                                .groups,
-                                                          ),
-                                                  icon: const Icon(
-                                                    Icons.arrow_back,
-                                                  ),
-                                                  label: const Text('分组'),
-                                                ),
-                                              ),
-                                            EntryListHeader(
-                                              section: sidebarLocation.section,
-                                              tag: tagFilter,
-                                              search: filter,
-                                              searchFocus: searchFocus,
-                                              onSearch: searchChanged,
-                                              wrapSearch: (input) => platformSearchField(
-                                                input, onNavigate: moveSelectionBy,
-                                              ),
-                                              order: entryOrder,
-                                              descending: orderDescending,
-                                              onSort: busy || editing || loadingFilteredEntries
-                                                  ? null
-                                                  : (value) {
-                                                      setState(() {
-                                                        if (value == entryOrder) {
-                                                          orderDescending = !orderDescending;
-                                                        } else {
-                                                          entryOrder = value;
-                                                          orderDescending = value.defaultDescending;
-                                                        }
-                                                      });
-                                                      unawaited(page(0));
-                                                    },
-                                            ),
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 16,
-                                                  ),
-                                              child: Row(
-                                                children: [
-                                                  if (batchSelecting) ...[
-                                                    Text(
-                                                      batchIDs.isEmpty
-                                                          ? '选择条目'
-                                                          : '已选 ${batchIDs.length}',
-                                                    ),
-                                                    const Spacer(),
-                                                    if (batchIDs.isNotEmpty &&
-                                                        !recycledGroup)
-                                                      KIconButton(
-                                                        key: const Key(
-                                                          'batch-move',
-                                                        ),
-                                                        tooltip: '移动所选条目',
-                                                        onPressed:
-                                                            commandHandler(
-                                                              AppCommand
-                                                                  .batchMove,
-                                                            ),
-                                                        icon: const Icon(
-                                                          Icons
-                                                              .drive_file_move_outlined,
-                                                          semanticLabel:
-                                                              '移动所选条目',
-                                                        ),
-                                                      ),
-                                                    if (batchIDs.isNotEmpty)
-                                                      KIconButton(
-                                                        key: const Key(
-                                                          'batch-tags',
-                                                        ),
-                                                        tooltip: '添加标签',
-                                                        onPressed:
-                                                            commandHandler(
-                                                              AppCommand
-                                                                  .batchTags,
-                                                            ),
-                                                        icon: const Icon(
-                                                          Icons.label_outline,
-                                                          semanticLabel:
-                                                              '为所选条目添加标签',
-                                                        ),
-                                                      ),
-                                                    if (batchIDs.isNotEmpty)
-                                                      KIconButton(
-                                                        key: const Key(
-                                                          'batch-recycle',
-                                                        ),
-                                                        tooltip: recycledGroup
-                                                            ? '恢复所选条目'
-                                                            : '移入回收站',
-                                                        onPressed: commandHandler(
-                                                          recycledGroup
-                                                              ? AppCommand
-                                                                    .batchRestore
-                                                              : AppCommand
-                                                                    .batchTrash,
-                                                        ),
-                                                        icon: Icon(
-                                                          recycledGroup
-                                                              ? Icons
-                                                                    .restore_outlined
-                                                              : Icons
-                                                                    .delete_outline,
-                                                          semanticLabel:
-                                                              recycledGroup
-                                                              ? '恢复所选条目'
-                                                              : '移入回收站',
-                                                        ),
-                                                      ),
-                                                    KTextAction(
-                                                      key: const Key(
-                                                        'batch-cancel',
-                                                      ),
-                                                      onPressed: busy
-                                                          ? null
-                                                          : () => setState(() {
-                                                              batchSelecting =
-                                                                  false;
-                                                              batchIDs.clear();
-                                                              batchAnchorID =
-                                                                  null;
-                                                              selectionRequest++;
-                                                            }),
-                                                      child: const Text('取消'),
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                            ),
-                                            Expanded(
-                                              child: Focus(
-                                                focusNode: entryListFocus,
-                                                onKeyEvent: (node, event) {
-                                                  if (event is! KeyDownEvent ||
-                                                      event.logicalKey !=
-                                                          LogicalKeyboardKey
-                                                              .keyA ||
-                                                      !HardwareKeyboard
-                                                          .instance
-                                                          .isMetaPressed ||
-                                                      token?['editable'] !=
-                                                          true ||
-                                                      busy ||
-                                                      editing ||
-                                                      entries.isEmpty) {
-                                                    return KeyEventResult
-                                                        .ignored;
-                                                  }
-                                                  selectAllVisibleEntries();
-                                                  return KeyEventResult.handled;
+                                      EntryListPane(
+                                        onGroups: narrow
+                                            ? () => navigationController.showPane(
+                                                NavigationPane.groups,
+                                              )
+                                            : null,
+                                        header: EntryListHeader(
+                                          section: sidebarLocation.section,
+                                          tag: tagFilter,
+                                          search: filter,
+                                          searchFocus: searchFocus,
+                                          onSearch: searchChanged,
+                                          wrapSearch: (input) => platformSearchField(
+                                            input, onNavigate: moveSelectionBy,
+                                          ),
+                                          order: entryOrder,
+                                          descending: orderDescending,
+                                          onSort: busy || editing || loadingFilteredEntries
+                                              ? null
+                                              : (value) {
+                                                  setState(() {
+                                                    if (value == entryOrder) {
+                                                      orderDescending = !orderDescending;
+                                                    } else {
+                                                      entryOrder = value;
+                                                      orderDescending = value.defaultDescending;
+                                                    }
+                                                  });
+                                                  unawaited(page(0));
                                                 },
-                                                child: Builder(
-                                                  builder: (context) {
-                                                    final shown = entries;
-                                                    return EntryListContent(
-                                                      loading: loadingFilteredEntries,
-                                                      section: sidebarLocation.section,
-                                                      error: entryListError,
-                                                      onRetry: busy || editing || leaving
-                                                          ? null
-                                                          : () => unawaited(page(0)),
-                                                      entries: shown,
-                                                      order: entryOrder,
-                                                      recent: displayedRecentOrder,
-                                                      buildRow: (index, entry) => GestureDetector(
-                                                          onSecondaryTapDown:
-                                                              (
-                                                                details,
-                                                              ) => unawaited(
-                                                                showEntryContextMenu(
+                                        ),
+                                        commands: Padding(
+                                          padding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 16,
+                                              ),
+                                          child: Row(
+                                            children: [
+                                              if (batchSelecting) ...[
+                                                Text(
+                                                  batchIDs.isEmpty
+                                                      ? '选择条目'
+                                                      : '已选 ${batchIDs.length}',
+                                                ),
+                                                const Spacer(),
+                                                if (batchIDs.isNotEmpty &&
+                                                    !recycledGroup)
+                                                  KIconButton(
+                                                    key: const Key(
+                                                      'batch-move',
+                                                    ),
+                                                    tooltip: '移动所选条目',
+                                                    onPressed:
+                                                        commandHandler(
+                                                          AppCommand
+                                                              .batchMove,
+                                                        ),
+                                                    icon: const Icon(
+                                                      Icons
+                                                          .drive_file_move_outlined,
+                                                      semanticLabel:
+                                                          '移动所选条目',
+                                                    ),
+                                                  ),
+                                                if (batchIDs.isNotEmpty)
+                                                  KIconButton(
+                                                    key: const Key(
+                                                      'batch-tags',
+                                                    ),
+                                                    tooltip: '添加标签',
+                                                    onPressed:
+                                                        commandHandler(
+                                                          AppCommand
+                                                              .batchTags,
+                                                        ),
+                                                    icon: const Icon(
+                                                      Icons.label_outline,
+                                                      semanticLabel:
+                                                          '为所选条目添加标签',
+                                                    ),
+                                                  ),
+                                                if (batchIDs.isNotEmpty)
+                                                  KIconButton(
+                                                    key: const Key(
+                                                      'batch-recycle',
+                                                    ),
+                                                    tooltip: recycledGroup
+                                                        ? '恢复所选条目'
+                                                        : '移入回收站',
+                                                    onPressed: commandHandler(
+                                                      recycledGroup
+                                                          ? AppCommand
+                                                                .batchRestore
+                                                          : AppCommand
+                                                                .batchTrash,
+                                                    ),
+                                                    icon: Icon(
+                                                      recycledGroup
+                                                          ? Icons
+                                                                .restore_outlined
+                                                          : Icons
+                                                                .delete_outline,
+                                                      semanticLabel:
+                                                          recycledGroup
+                                                          ? '恢复所选条目'
+                                                          : '移入回收站',
+                                                    ),
+                                                  ),
+                                                KTextAction(
+                                                  key: const Key(
+                                                    'batch-cancel',
+                                                  ),
+                                                  onPressed: busy
+                                                      ? null
+                                                      : () => setState(() {
+                                                          batchSelecting =
+                                                              false;
+                                                          batchIDs.clear();
+                                                          batchAnchorID =
+                                                              null;
+                                                          selectionRequest++;
+                                                        }),
+                                                  child: const Text('取消'),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                        content: Focus(
+                                          focusNode: entryListFocus,
+                                          onKeyEvent: (node, event) {
+                                            if (event is! KeyDownEvent ||
+                                                event.logicalKey !=
+                                                    LogicalKeyboardKey
+                                                        .keyA ||
+                                                !HardwareKeyboard
+                                                    .instance
+                                                    .isMetaPressed ||
+                                                token?['editable'] !=
+                                                    true ||
+                                                busy ||
+                                                editing ||
+                                                entries.isEmpty) {
+                                              return KeyEventResult
+                                                  .ignored;
+                                            }
+                                            selectAllVisibleEntries();
+                                            return KeyEventResult.handled;
+                                          },
+                                          child: Builder(
+                                            builder: (context) {
+                                              final shown = entries;
+                                              return EntryListContent(
+                                                loading: loadingFilteredEntries,
+                                                section: sidebarLocation.section,
+                                                error: entryListError,
+                                                onRetry: busy || editing || leaving
+                                                    ? null
+                                                    : () => unawaited(page(0)),
+                                                entries: shown,
+                                                order: entryOrder,
+                                                recent: displayedRecentOrder,
+                                                buildRow: (index, entry) => GestureDetector(
+                                                    onSecondaryTapDown:
+                                                        (
+                                                          details,
+                                                        ) => unawaited(
+                                                          showEntryContextMenu(
+                                                            entry,
+                                                            details
+                                                                .globalPosition,
+                                                          ),
+                                                        ),
+                                                    child: Listener(
+                                                      onPointerDown: (_) {
+                                                        pointerEntryID =
+                                                            entry['id']
+                                                                as String;
+                                                        pointerModifiers =
+                                                            coreChannel
+                                                                .invokeMapMethod<
+                                                                  String,
+                                                                  bool
+                                                                >(
+                                                                  'pointerModifiers',
+                                                                )
+                                                                .catchError(
+                                                                  (
+                                                                    Object
+                                                                    _,
+                                                                  ) =>
+                                                                      null,
+                                                                );
+                                                      },
+                                                      child: EntryListRow(
+                                                        key: Key('entry-$index'),
+                                                        compact: widget.listDensity == 'compact',
+                                                        selected: selected == entry['id'],
+                                                        title: entry['title'] as String? ?? '条目',
+                                                        username: entry['username'] as String?,
+                                                        leading:
+                                                            batchSelecting
+                                                            ? KCheckbox(
+                                                                key: Key(
+                                                                  'batch-check-${entry['id']}',
+                                                                ),
+                                                                value: batchIDs
+                                                                    .contains(
+                                                                      entry['id'],
+                                                                    ),
+                                                                onChanged:
+                                                                    busy
+                                                                    ? null
+                                                                    : (
+                                                                        _,
+                                                                      ) {
+                                                                        pointerEntryID = null;
+                                                                        pointerModifiers = null;
+                                                                        toggleBatchSelection(
+                                                                          entry['id'] as String,
+                                                                        );
+                                                                      },
+                                                              )
+                                                            : EntryAvatar(
+                                                                title: entry['title'] as String? ?? '',
+                                                                entryType: entry['entryType'] as String?,
+                                                                username: entry['username'] as String?,
+                                                                bytes: selected == entry['id'] ? selectedIconBytes : null,
+                                                                size: design.metrics.workspaceRowIcon,
+                                                              ),
+                                                        onTap: busy
+                                                            ? null
+                                                            : () => unawaited(
+                                                                activateEntry(
                                                                   entry,
-                                                                  details
-                                                                      .globalPosition,
+                                                                  shown,
                                                                 ),
                                                               ),
-                                                          child: Listener(
-                                                            onPointerDown: (_) {
-                                                              pointerEntryID =
-                                                                  entry['id']
-                                                                      as String;
-                                                              pointerModifiers =
-                                                                  coreChannel
-                                                                      .invokeMapMethod<
-                                                                        String,
-                                                                        bool
-                                                                      >(
-                                                                        'pointerModifiers',
-                                                                      )
-                                                                      .catchError(
-                                                                        (
-                                                                          Object
-                                                                          _,
-                                                                        ) =>
-                                                                            null,
-                                                                      );
-                                                            },
-                                                            child: EntryListRow(
-                                                              key: Key('entry-$index'),
-                                                              compact: widget.listDensity == 'compact',
-                                                              selected: selected == entry['id'],
-                                                              title: entry['title'] as String? ?? '条目',
-                                                              username: entry['username'] as String?,
-                                                              leading:
-                                                                  batchSelecting
-                                                                  ? KCheckbox(
-                                                                      key: Key(
-                                                                        'batch-check-${entry['id']}',
-                                                                      ),
-                                                                      value: batchIDs
-                                                                          .contains(
-                                                                            entry['id'],
-                                                                          ),
-                                                                      onChanged:
-                                                                          busy
-                                                                          ? null
-                                                                          : (
-                                                                              _,
-                                                                            ) {
-                                                                              pointerEntryID = null;
-                                                                              pointerModifiers = null;
-                                                                              toggleBatchSelection(
-                                                                                entry['id'] as String,
-                                                                              );
-                                                                            },
-                                                                    )
-                                                                  : EntryAvatar(
-                                                                      title: entry['title'] as String? ?? '',
-                                                                      entryType: entry['entryType'] as String?,
-                                                                      username: entry['username'] as String?,
-                                                                      bytes: selected == entry['id'] ? selectedIconBytes : null,
-                                                                      size: design.metrics.workspaceRowIcon,
-                                                                    ),
-                                                              onTap: busy
-                                                                  ? null
-                                                                  : () => unawaited(
-                                                                      activateEntry(
-                                                                        entry,
-                                                                        shown,
-                                                                      ),
-                                                                    ),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                    );
-                                                  },
-                                                ),
-                                              ),
-                                            ),
-                                            EntryListFooter(
-                                              total: total,
-                                              offset: offset,
-                                              visibleCount: entries.length,
-                                              onPage: busy || editing || loadingFilteredEntries
-                                                  ? null
-                                                  : (next) => unawaited(page(next)),
-                                            ),
-                                          ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        footer: EntryListFooter(
+                                          total: total,
+                                          offset: offset,
+                                          visibleCount: entries.length,
+                                          onPage: busy || editing || loadingFilteredEntries
+                                              ? null
+                                              : (next) => unawaited(page(next)),
                                         ),
                                       ),
-                                    ),
-                                  )
+                                    )
                                   : null,
                               detailDivider: MouseRegion(
                                     cursor: SystemMouseCursors.resizeColumn,

@@ -6,6 +6,46 @@ import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
 import 'application/vault_navigation_location.dart';
 
+/// The list column keeps the same navigation and reading order in every host.
+class EntryListPane extends StatelessWidget {
+  const EntryListPane({
+    super.key,
+    required this.header,
+    required this.content,
+    required this.footer,
+    this.commands,
+    this.onGroups,
+  });
+
+  final Widget header, content, footer;
+  final Widget? commands;
+  final VoidCallback? onGroups;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surface,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (onGroups != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: KTextAction.icon(
+              key: const Key('list-to-groups'),
+              onPressed: onGroups,
+              icon: const Icon(Icons.arrow_back),
+              label: const Text('分组'),
+            ),
+          ),
+        header,
+        if (commands case final actions?) actions,
+        Expanded(child: content),
+        footer,
+      ],
+    ),
+  );
+}
+
 /// Shared identity and density for desktop panes and compact navigation.
 class EntryListRow extends StatelessWidget {
   const EntryListRow({

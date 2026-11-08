@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
 import 'package:keeplune/application/window_navigation.dart';
+import 'package:keeplune/entry_list_row.dart';
 import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -53,6 +54,26 @@ void main() {
     await tester.tap(find.byTooltip('锁定密码库'));
     await tester.pump();
     expect(invoked, [AppCommand.toggleSidebar, AppCommand.lock]);
+  });
+
+  testWidgets('shared list keeps the groups action above its content', (
+    tester,
+  ) async {
+    var groupsOpened = false;
+    await tester.pumpWidget(KeeluneAppShell(
+      home: Scaffold(
+        body: EntryListPane(
+          header: const Text('搜索'),
+          content: const Text('条目内容'),
+          footer: const Text('共 1 个条目'),
+          onGroups: () => groupsOpened = true,
+        ),
+      ),
+    ));
+    final groups = find.byKey(const Key('list-to-groups'));
+    expect(tester.getTopLeft(groups).dy, lessThan(tester.getTopLeft(find.text('搜索')).dy));
+    await tester.tap(groups);
+    expect(groupsOpened, isTrue);
   });
 
   for (final brightness in Brightness.values) {
