@@ -5165,14 +5165,16 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('历史记录'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('历史记录…'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('history-0')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('restore-history')));
       await tester.pumpAndSettle();
       expect(core.mutations, 0);
-      expect(find.textContaining('恢复前的内容会另存为一份历史'), findsOneWidget);
+      expect(find.textContaining('当前内容会先保留为历史'), findsOneWidget);
       await tester.tap(find.text('确认恢复'));
       await tester.pumpAndSettle();
       expect(core.lastMutation, {
@@ -5192,7 +5194,9 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failMutation = true;
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('历史记录'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('历史记录…'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('history-0')));
       await tester.pumpAndSettle();

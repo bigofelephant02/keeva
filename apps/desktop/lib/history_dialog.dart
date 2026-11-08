@@ -80,6 +80,7 @@ class HistoryDialog extends StatefulWidget {
     this.remove,
     required this.editable,
     this.copyField,
+    this.allowCloseWhileStaged = true,
   });
   final List<TextEditingController> controllers;
   final int initialRevision;
@@ -89,7 +90,7 @@ class HistoryDialog extends StatefulWidget {
   final Future<int?> Function() refreshRevision;
   final Future<HistoryRestoreSaveResult> Function(int, int) restore;
   final Future<HistoryRestoreSaveResult> Function(int, int)? remove;
-  final bool editable;
+  final bool editable, allowCloseWhileStaged;
   final Future<bool> Function(
     int index,
     int revision,
@@ -598,7 +599,9 @@ class _HistoryDialogState extends State<HistoryDialog> {
           child: const Text('取消操作'),
         ),
       KTextAction(
-        onPressed: restoring ? null : () => Navigator.pop(context, false),
+        onPressed: restoring || (staged && !widget.allowCloseWhileStaged)
+            ? null
+            : () => Navigator.pop(context, false),
         child: const Text('关闭'),
       ),
       if (widget.editable && widget.remove != null)

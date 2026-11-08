@@ -70,6 +70,7 @@ import 'password_generator.dart';
 import 'totp_setup_dialog.dart';
 import 'history_dialog.dart';
 import 'application/entry_supplemental_flow.dart';
+import 'application/history_mutation.dart';
 import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
 import 'settings_window.dart';
@@ -7063,10 +7064,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       return;
     final session = BridgeUnlockState.parse(current)!;
     final initialRevision = detailRevision!;
-    final receipt = AcceptedMutationSaveCoordinator();
+    final history = HistoryMutation();
     editing = true;
-    bool staged = false, conflict = false;
-    (bool, int, int)? stagedHistory;
+    bool conflict = false;
     BuildContext? historyContext;
     final controllers = List.generate(256, (_) => TextEditingController());
     historyControllers = controllers;
@@ -7085,106 +7085,64 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       builder: (dialog) {
         historyContext = dialog;
         editorContext = dialog;
+        bool currentHistory() => valid() && dialog.mounted;
         Future<HistoryRestoreSaveResult> applyHistory(
           int index,
           int revision, {
           bool deleting = false,
-        }) async {
-          HistoryRestoreSaveResult failed([
-            String? error,
-            bool retryBlocked = false,
-          ]) => HistoryRestoreSaveResult(
-            saved: false,
-            staged: staged,
-            error: error,
-            retryBlocked: retryBlocked,
-          );
-          if (!valid() || !dialog.mounted) return failed();
-          if (staged && stagedHistory != (deleting, index, revision))
-            return failed('上次历史修改尚未完成，请重试保存');
-          try {
+        }) => history.apply(
+          index: index,
+          revision: revision,
+          deleting: deleting,
+          isCurrent: currentHistory,
+          prepare: (staged) async {
             if (!staged) {
-              await saveSubmittedChangesForTask(
-                current,
-                revision,
-                () => valid() && dialog.mounted,
-              );
-              if (!valid() || !dialog.mounted) return failed();
+              await saveSubmittedChangesForTask(current, revision, currentHistory);
+              if (!currentHistory()) return null;
             }
             if (!authorized) {
               final granted = await authorizeSelectedEditing(current);
-              if (!valid() || !dialog.mounted) return failed();
-              if (granted != true)
-                return failed(deleting ? '尚未授权保存，未删除历史版本' : '尚未授权保存，未恢复历史版本');
-              await refreshEditingState();
-              if (!valid() || !dialog.mounted || !authorized)
-                return failed(deleting ? '尚未授权保存，未删除历史版本' : '尚未授权保存，未恢复历史版本');
+              if (!currentHistory()) return null;
+              if (granted == true) {
+                await refreshEditingState();
+                if (!currentHistory()) return null;
+              }
+              if (granted != true || !authorized) {
+                return deleting ? '尚未授权保存，未删除历史版本' : '尚未授权保存，未恢复历史版本';
+              }
             }
-            final saved = await receipt.run(
-              isCurrent: () => valid() && dialog.mounted,
-              execute: () => history_bridge.mutateHistoryVersion(
-                session,
-                id,
-                revision,
-                index,
-                deleting: deleting,
-                access: _safeWriteAccess,
-                isCurrent: () => valid() && dialog.mounted,
-              ),
-              onAccepted: (_) {
-                staged = true;
-                stagedHistory = (deleting, index, revision);
-                for (final controller in controllers) {
-                  controller.clear();
-                }
-                pendingStructuralUndo = null;
-                pendingCredentialSave = null;
-                pendingCredentialSession = null;
-                pendingWorkspaceSave = receipt;
-                pendingWorkspaceSession = current;
-                setState(() => dirty = true);
-              },
-              save: (accepted) async {
-                await saveCurrentSession(
-                  session,
-                  expectedRevision: accepted,
-                  isCurrent: () => valid() && dialog.mounted,
-                );
-              },
+            return null;
+          },
+          execute: () => history_bridge.mutateHistoryVersion(
+            session, id, revision, index,
+            deleting: deleting, access: _safeWriteAccess, isCurrent: currentHistory,
+          ),
+          onAccepted: () {
+            for (final controller in controllers) {
+              controller.clear();
+            }
+            pendingStructuralUndo = null;
+            pendingCredentialSave = null;
+            pendingCredentialSession = null;
+            pendingWorkspaceSave = history.receipt;
+            pendingWorkspaceSession = current;
+            setState(() => dirty = true);
+          },
+          save: (accepted) async {
+            await saveCurrentSession(
+              session, expectedRevision: accepted, isCurrent: currentHistory,
             );
-            if (!valid() || !dialog.mounted) return failed();
-            if (saved) {
-              pendingWorkspaceSave = null;
-              pendingWorkspaceSession = null;
-              setState(() => dirty = false);
-              return const HistoryRestoreSaveResult(saved: true, staged: true);
-            }
-            return failed(staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试');
-          } on PlatformException catch (error) {
-            if (receipt.pendingRevision == null &&
-                [
-                  'mutation_unconfirmed',
-                  'core_14',
-                  'core_15',
-                ].contains(error.code)) {
-              return failed('无法确认历史修改结果，请关闭后重新打开密码库核对', true);
-            }
-            if (valid() &&
-                dialog.mounted &&
-                staged &&
-                error.code == 'core_10') {
-              conflict = true;
-              Navigator.pop(dialog, false);
-            }
-            return failed(
-              historyErrorMessage(error, staged: staged, deleting: deleting),
-            );
-          } catch (error) {
-            return failed(
-              historyErrorMessage(error, staged: staged, deleting: deleting),
-            );
-          }
-        }
+          },
+          onSaved: () {
+            pendingWorkspaceSave = null;
+            pendingWorkspaceSession = null;
+            setState(() => dirty = false);
+          },
+          onConflict: () {
+            conflict = true;
+            Navigator.pop(dialog, false);
+          },
+        );
 
         final editable = current['editable'] == true;
         return entryHistoryDialog(
@@ -7202,7 +7160,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       await Navigator.of(context).push(route);
       await route.completed;
-      if (staged && valid() && !conflict) {
+      if (history.staged && valid() && !conflict) {
         await page(0);
         if (sameSession()) await selectRefreshedEntry(id);
       }

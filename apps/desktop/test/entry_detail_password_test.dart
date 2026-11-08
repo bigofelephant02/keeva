@@ -224,7 +224,78 @@ class _GroupMoveAccess extends _EditableAccess {
   }
 }
 
+class _HistoryAccess extends _EditableAccess {
+  int historyMutations = 0;
+
+  @override
+  Future<BridgeHistoryPage> history(String id, int revision, int offset) async =>
+      BridgeHistoryPage(
+        epoch: BigInt.from(3), revision: BigInt.one, total: BigInt.one,
+        offset: BigInt.zero,
+        history: [
+          BridgeHistorySummary(
+            index: BigInt.zero, modified: null, fields: BigInt.zero,
+            attachments: BigInt.zero,
+          ),
+        ],
+      );
+
+  @override
+  Future<BridgeHistoryDetail> historyDetail(String id, int revision, int index) async =>
+      BridgeHistoryDetail(
+        epoch: BigInt.from(3), revision: BigInt.one, index: BigInt.zero, fields: const [],
+      );
+
+  @override
+  Future<int> mutateDocumentHistory(
+    String id, int revision, int index, {
+    required bool deleting,
+    required bool Function() isSelected,
+  }) async {
+    expect((id, revision, index, deleting), ('synthetic-entry', 1, 0, false));
+    expect(isSelected(), isTrue);
+    historyMutations++;
+    return 2;
+  }
+}
+
 void main() {
+  testWidgets('document history restore retries its accepted revision without repeating the mutation', (
+    tester,
+  ) async {
+    final access = _HistoryAccess();
+    var saved = false;
+    await tester.pumpWidget(MaterialApp(
+      theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+      home: Scaffold(
+        body: VaultEntryDetailPane(
+          access: access, id: 'synthetic-entry', title: 'Synthetic entry',
+          onSaved: () => saved = true,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('历史记录…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('history-0')));
+    await tester.pumpAndSettle();
+    final restore = find.byKey(const Key('restore-history'));
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    expect(access.historyMutations, 0);
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    expect(saved, isFalse);
+    expect(find.text('重试保存'), findsOneWidget);
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    expect(saved, isTrue);
+    expect(access.historyMutations, 1);
+    expect(access.saves, 2);
+  });
+
   testWidgets('document group rename shares name validation and tag normalization', (
     tester,
   ) async {

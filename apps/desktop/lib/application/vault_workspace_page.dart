@@ -15,6 +15,8 @@ import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
 import '../vault_settings_dialog.dart';
 import 'entry_supplemental_flow.dart';
+import 'history_mutation.dart';
+import '../history_dialog.dart' show HistoryRestoreSaveResult;
 
 import 'dart:async';
 
@@ -1468,23 +1470,62 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       return;
     }
     final controllers = List.generate(256, (_) => TextEditingController());
-    final route = DialogRoute<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => entryHistoryDialog(
-        access: access,
-        id: id,
-        revision: revision,
-        controllers: controllers,
-      ),
-    );
+    final mutation = HistoryMutation();
+    final writable = canEdit && access is RustVaultWorkspaceAccess ? access : null;
+    bool current() => detailCurrent && identical(access, widget.access) &&
+        identical(metadata, detail) && widget.id == id;
+    widget.onEditingChanged?.call(true);
     try {
-      await Navigator.of(context).push(route);
-      await route.completed;
+      final saved = await structureDialogs.show<bool>(context, (dialog) {
+        bool dialogCurrent() => current() && dialog.mounted;
+        Future<HistoryRestoreSaveResult> apply(int index, int revision, {bool deleting = false}) =>
+            mutation.apply(
+              index: index,
+              revision: revision,
+              deleting: deleting,
+              isCurrent: dialogCurrent,
+              prepare: (staged) async {
+                if (!staged && await writable!.documentCleanRevision() != BigInt.from(revision)) {
+                  throw PlatformException(code: 'core_10');
+                }
+                return null;
+              },
+              execute: () => writable!.mutateDocumentHistory(
+                id, revision, index, deleting: deleting, isSelected: dialogCurrent,
+              ),
+              save: (revision) => writable!.saveDocument(BigInt.from(revision)),
+              onAccepted: () {
+                for (final controller in controllers) {
+                  controller.clear();
+                }
+              },
+              onSaved: () {},
+              onUnconfirmed: () => writable!.blockDocumentWrites(),
+              onConflict: () {
+                writable!.blockDocumentWrites();
+                setState(() => error = '文件已改变，请锁定并重新打开密码库核对。');
+                Navigator.pop(dialog, false);
+              },
+            );
+        return PopScope(
+          canPop: writable == null,
+          child: entryHistoryDialog(
+            access: access, id: id, revision: revision, controllers: controllers,
+            allowCloseWhileStaged: false,
+            restore: writable == null ? null : apply,
+            remove: writable == null ? null : (index, revision) => apply(index, revision, deleting: true),
+          ),
+        );
+      });
+      if (saved == true && current()) {
+        widget.onSaved?.call();
+        await load();
+      }
     } finally {
       for (final controller in controllers) {
         controller.dispose();
       }
+      if (mounted) widget.onEditingChanged?.call(false);
     }
   }
 

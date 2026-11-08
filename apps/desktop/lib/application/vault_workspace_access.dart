@@ -225,6 +225,20 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   final Future<bool> Function({required bool uncertain})? onBackupRestored;
 
+  Future<int> mutateDocumentHistory(
+    String id, int revision, int index, {
+    required bool deleting,
+    required bool Function() isSelected,
+  }) async {
+    final access = documentWriteAccess?.call();
+    if (access == null) throw _documentWriteUnavailable();
+    return withWriteAccess(session, access, () => mutateHistoryVersion(
+      session, id, revision, index,
+      deleting: deleting, access: access,
+      isCurrent: () => active && isSelected(),
+    ));
+  }
+
   Future<BigInt> documentCleanRevision() async {
     final state = await readCleanSessionWriteState(
       session,

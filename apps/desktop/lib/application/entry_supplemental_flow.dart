@@ -35,6 +35,7 @@ HistoryDialog entryHistoryDialog({
   required String id,
   required int revision,
   required List<TextEditingController> controllers,
+  bool allowCloseWhileStaged = true,
   Future<HistoryRestoreSaveResult> Function(int, int)? restore,
   Future<HistoryRestoreSaveResult> Function(int, int)? remove,
 }) => HistoryDialog(
@@ -51,6 +52,7 @@ HistoryDialog entryHistoryDialog({
           const HistoryRestoreSaveResult(saved: false, staged: false),
   remove: remove,
   editable: restore != null,
+  allowCloseWhileStaged: allowCloseWhileStaged,
   copyField: access.canCopy
       ? (index, revision, name, isCurrent) => access.copyHistoryField(
           id,
