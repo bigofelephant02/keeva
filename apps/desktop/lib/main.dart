@@ -4276,25 +4276,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void adoptSavedVaultCopy(
-    Map<String, dynamic>? result,
+    VaultLocation? result,
     String originalSelection,
     int started, {
     void Function(String selection)? onCopied,
   }) {
     if (result == null || !mounted || started != operation) return;
-    final selection = result['selection'] as String;
+    final selection = result.selection;
     if (sourceSelection != originalSelection && sourceSelection != selection) {
       throw PlatformException(
         code: 'saved_not_opened',
         message: '无法确认副本位置，请重新打开密码库核对',
       );
     }
-    setState(() {
-      clearView();
-      sessionController.selectSource(selection, filename: result['name'] as String);
-      recovery = result['recovery'] as int? ?? 0;
-      sourceNotice = result['readOnlyNotice'] as String?;
-    });
+    setState(() => adoptLocation(result));
     onCopied?.call(selection);
     ScaffoldMessenger.of(context)
         .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));

@@ -560,7 +560,7 @@ void main() {
         expect(api.events.last, 'finish');
         expect(request.copyAvailable, isTrue);
         expect(routes(), isNot(contains('openRecoveryCopy')));
-        expect((await request.openSavedCopy())['selection'], 'saved-copy');
+        expect((await request.openSavedCopy()).selection, 'saved-copy');
         await request.close();
         await request.close();
         expect(api.events.where((e) => e == 'cancel').length, 1);
@@ -587,7 +587,7 @@ void main() {
       },
       presentRetry: (_) async => fail('Unexpected retry'),
     );
-    expect(result?['selection'], 'saved-copy');
+    expect(result?.selection, 'saved-copy');
     expect(closing, 1);
     expect(api.events, ['prepare', 'confirm', 'create', 'finish']);
   });
@@ -711,7 +711,7 @@ void main() {
         );
         expect(request.copyAvailable, isTrue);
         expect(routes(), isNot(contains('openRecoveryCopy')));
-        expect((await request.openSavedCopy())['selection'], 'saved-copy');
+        expect((await request.openSavedCopy()).selection, 'saved-copy');
         await request.close();
         expect(api.events.where((e) => e == 'create').length, 1);
       },
@@ -761,7 +761,7 @@ void main() {
     duringOpen = () async {
       current = false;
     };
-    expect((await request.openSavedCopy())['selection'], 'saved-copy');
+    expect((await request.openSavedCopy()).selection, 'saved-copy');
     expect(api.events, ['prepare', 'confirm', 'create', 'finish']);
     await request.close();
   });
@@ -843,7 +843,7 @@ void main() {
           2,
         );
         expect(routes(), isNot(contains('prepareRecoveryCopyCheckScope')));
-        expect((await request.openSavedCopy())['selection'], 'saved-copy');
+        expect((await request.openSavedCopy()).selection, 'saved-copy');
         await request.close();
       },
     );
@@ -890,7 +890,7 @@ void main() {
     expect(api.events.where((event) => event == 'finish').length, 2);
     expect(api.events.where((event) => event == 'create').length, 1);
     expect(request.copyAvailable, true);
-    expect((await request.openSavedCopy())['selection'], 'saved-copy');
+    expect((await request.openSavedCopy()).selection, 'saved-copy');
     await request.close();
   });
   test('persistent preflight failure never invents a completed private scope or opens a copy', () async {

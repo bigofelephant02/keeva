@@ -493,7 +493,7 @@ void main() {
     expect(request.copyAvailable, isTrue);
     expect(native, isNot(contains('openSessionCopy')));
     final value = await request.openSavedCopy();
-    expect(value['selection'], 'saved-copy-selection');
+    expect(value.selection, 'saved-copy-selection');
     await request.close();
     await request.close();
     expect(api.events.where((e) => e == 'cancel').length, 1);
@@ -600,7 +600,7 @@ void main() {
         expect(native, isNot(contains('openSessionCopy')));
         expect(api.events.where((e) => e == 'finish').length, 1);
         final value = await request.openSavedCopy();
-        expect(value['selection'], 'saved-copy-selection');
+        expect(value.selection, 'saved-copy-selection');
         expect(native.where((e) => e == 'openSessionCopy').length, 1);
         await request.close();
         expect(api.events.last, 'cancel');
@@ -663,6 +663,22 @@ void main() {
       await request.close();
     },
   );
+  test('copy acknowledgement rejects invalid recovery metadata before adoption', () async {
+    final request = (await prepare())!;
+    addTearDown(request.close);
+    await request.run(reconcile: false);
+    await request.finish(onClosing: () {});
+    opened = {
+      'selection': 'saved-copy-selection',
+      'name': 'Synthetic saved copy',
+      'recovery': 'invalid',
+    };
+    await expectLater(
+      request.openSavedCopy(),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'saved_not_opened')),
+    );
+  });
+
   test('open acknowledgement cannot reuse original selection and source handoff is allowed', () async {
     final request = (await prepare())!;
     await request.run(reconcile: false);
@@ -688,7 +704,7 @@ void main() {
     // Native deliberately retires the old source while opening the new one.
     // Main owns the separate operation stamp that rejects actual late locks.
     expect(
-      (await request.openSavedCopy())['selection'],
+      (await request.openSavedCopy()).selection,
       'saved-copy-selection',
     );
     await request.close();

@@ -4,6 +4,7 @@ import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 
 import '../platform/session_copy_access.dart';
+import '../platform/contracts.dart' show VaultLocation;
 
 const _maxInteger = 0x7fffffffffffffff;
 bool _positive(Object? value) =>
@@ -16,6 +17,31 @@ PlatformException _pending() => PlatformException(
 );
 PlatformException _prepareFailed() =>
     PlatformException(code: 'save_as', message: '无法准备另存，请检查所选位置或重新打开密码库后重试');
+
+VaultLocation verifiedCopyLocation(
+  Map<String, dynamic>? receipt, {
+  required String? originalSelection,
+}) {
+  final selection = receipt?['selection'];
+  final name = receipt?['name'];
+  final recovery = receipt?['recovery'] ?? 0;
+  final notice = receipt?['readOnlyNotice'];
+  if (selection is! String || selection.isEmpty || selection == originalSelection ||
+      name is! String || name.isEmpty ||
+      recovery is! int || recovery < 0 || recovery > 4 ||
+      (notice != null && notice is! String)) {
+    throw PlatformException(
+      code: 'saved_not_opened',
+      message: '副本已写入，但未能打开。请使用“打开密码库”重新选择副本。',
+    );
+  }
+  return VaultLocation(
+    selection: selection,
+    name: name,
+    recovery: recovery,
+    readOnlyNotice: notice as String?,
+  );
+}
 
 class _Scope {
   const _Scope(this.registration, this.ticket);
@@ -164,20 +190,11 @@ class SessionCopyRequest {
     }
   }
 
-  Future<Map<String, dynamic>> openSavedCopy() async {
+  Future<VaultLocation> openSavedCopy() async {
     if (_closed || !_isCurrent() || !_copyAvailable) throw _stale();
-    final value = await _access.open(_scope.ticket, request);
-    if (value == null ||
-        value['selection'] is! String ||
-        (value['selection'] as String).isEmpty ||
-        value['selection'] == session.selection ||
-        value['name'] is! String ||
-        (value['name'] as String).isEmpty)
-      throw PlatformException(
-        code: 'saved_not_opened',
-        message: '副本已写入，但未能打开。请使用“打开密码库”重新选择副本。',
-      );
-    return value;
+    final receipt = await _access.open(_scope.ticket, request);
+    if (_closed) throw _stale();
+    return verifiedCopyLocation(receipt, originalSelection: session.selection);
   }
 
   Future<void> close() async {

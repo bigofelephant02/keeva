@@ -3,15 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../bridge/reconcile_output.dart';
+import '../platform/contracts.dart' show VaultLocation;
 
 enum VaultCopyChoice { retry, open }
 
 /// Runs a pinned copy candidate and rechecks its destination before any retry.
-Future<Map<String, dynamic>?> runVaultCopy<T>({
+Future<VaultLocation?> runVaultCopy<T>({
   required Future<T> Function(bool reconcile) run,
   required T readyToCreate,
   required Future<void> Function({required void Function() onClosing}) finish,
-  required Future<Map<String, dynamic>> Function() open,
+  required Future<VaultLocation> Function() open,
   required Future<bool> Function() regrant,
   required bool Function() copyAvailable,
   required bool Function() isCurrent,

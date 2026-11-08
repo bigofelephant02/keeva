@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import '../platform/contracts.dart' show VaultLocation;
+import 'session_copy.dart' show verifiedCopyLocation;
 
 const _maximum = 0x7fffffffffffffff;
 int _attempt = 0;
@@ -234,7 +236,7 @@ class RecoveryCopyRequest {
     }
   }
 
-  Future<Map<String, dynamic>> openSavedCopy() async {
+  Future<VaultLocation> openSavedCopy() async {
     _current();
     final scope = _scope;
     if (!_copyAvailable || scope == null) throw _stale();
@@ -244,17 +246,8 @@ class RecoveryCopyRequest {
     );
     // Opening deliberately retires the old source. Main validates its separate
     // operation stamp and permits only the old or returned new selection.
-    if (raw == null ||
-        raw['selection'] is! String ||
-        (raw['selection'] as String).isEmpty ||
-        raw['selection'] == selection ||
-        raw['name'] is! String ||
-        (raw['name'] as String).isEmpty)
-      throw PlatformException(
-        code: 'saved_not_opened',
-        message: '副本已写入，但未能打开。请重新选择副本打开。',
-      );
-    return raw;
+    if (_closed) throw _stale();
+    return verifiedCopyLocation(raw, originalSelection: selection);
   }
 
   Future<void> close() async {
