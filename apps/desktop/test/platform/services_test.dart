@@ -28,6 +28,23 @@ void main() {
     expect(createPlatformServices(TargetPlatform.android).openPreferencesWindow, isNull);
   });
 
+  test('reload borrows the exact selection and requires a valid replacement', () async {
+    var reply = <String, Object>{
+      'selection': 'fresh',
+      'name': 'Synthetic.kdbx',
+      'recovery': 0,
+    };
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'reload');
+      expect(call.arguments, {'selection': 'previous'});
+      return reply;
+    });
+
+    expect((await adapter.reload('previous')).selection, 'fresh');
+    reply = {'selection': '', 'name': 'Synthetic.kdbx'};
+    await expectLater(adapter.reload('previous'), throwsA(isA<PlatformFailure>()));
+  });
+
   test('clipboard adapter forwards the absolute write window', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'copySensitiveText');

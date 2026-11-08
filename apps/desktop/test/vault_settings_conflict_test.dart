@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/vault_settings_dialog.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'editing_test.dart' show prepare;
 import 'preferences_test.dart' show native;
@@ -55,9 +56,9 @@ Future<void> conflict(
   );
   if (history) {
     await tester.enterText(find.byKey(const Key('history-size')), '2');
-    await click(tester, find.byType(CheckboxListTile));
   }
-  await click(tester, find.widgetWithText(FilledButton, '保存'));
+  await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
+  if (history) await click(tester, find.text('确认更改并保存'));
   expect(find.byKey(const Key('settings-preaccept-conflict')), findsOneWidget);
   expect(core.saves, 0);
 }
@@ -68,7 +69,7 @@ void main() {
     (tester) async {
       final core = PreacceptConflictCore();
       await conflict(tester, core);
-      await click(tester, find.widgetWithText(TextButton, '取消').last);
+      await click(tester, find.widgetWithText(KTextAction, '取消').last);
       expect(find.byType(VaultSettingsDialog), findsOneWidget);
       expect(find.text('Kept settings intent'), findsOneWidget);
       expect(core.mutations, 1);
@@ -82,12 +83,12 @@ void main() {
     (tester) async {
       final core = PreacceptConflictCore();
       await conflict(tester, core);
-      await click(tester, find.widgetWithText(TextButton, '重新载入'));
+      await click(tester, find.widgetWithText(KTextAction, '重新载入'));
       await click(tester, find.text('继续编辑'));
       expect(find.text('Kept settings intent'), findsOneWidget);
       expect(core.reloads, 0);
-      await click(tester, find.widgetWithText(FilledButton, '保存'));
-      await click(tester, find.widgetWithText(TextButton, '重新载入'));
+      await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
+      await click(tester, find.widgetWithText(KTextAction, '重新载入'));
       core.needsRecovery =
           true; // Conflict without an accepted dirty candidate.
       await click(tester, find.text('放弃并重新载入'));
@@ -108,7 +109,7 @@ void main() {
         ..reloadExpectedDiscards = 1
         ..notifyRevocation = true;
       await conflict(tester, core);
-      await click(tester, find.widgetWithText(TextButton, '重新载入'));
+      await click(tester, find.widgetWithText(KTextAction, '重新载入'));
       await click(tester, find.text('放弃并重新载入'));
       expect(core.discardInspections, 1);
       expect(core.discards, 1);
@@ -160,15 +161,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(VaultSettingsDialog), findsOneWidget);
       expect(find.text('Kept settings intent'), findsOneWidget);
-      expect(
-        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-        isFalse,
-      );
-      await click(tester, find.widgetWithText(FilledButton, '保存'));
-      expect(find.text('请先确认历史版本可能被永久删除'), findsOneWidget);
+      expect(find.text('确认更改并保存'), findsNothing);
+      await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
+      expect(find.textContaining('更改历史上限可能永久删除'), findsOneWidget);
       expect(core.attempts.length, 1);
-      await click(tester, find.byType(CheckboxListTile));
-      await click(tester, find.widgetWithText(FilledButton, '保存'));
+      await click(tester, find.text('确认更改并保存'));
       expect(core.attempts, ['synthetic-source', 'copied-source']);
       expect(core.lastMutation!['revision'], 7);
       expect(core.lastMutation!['name'], 'Kept settings intent');
@@ -197,7 +194,7 @@ void main() {
       (tester) async {
         final core = PreacceptConflictCore();
         await conflict(tester, core);
-        await click(tester, find.widgetWithText(TextButton, '重新载入'));
+        await click(tester, find.widgetWithText(KTextAction, '重新载入'));
         if (changed == 'dirty') {
           core.dirty = true;
         } else {
@@ -264,7 +261,7 @@ void main() {
       await tester.tap(find.byKey(const Key('unlock')));
       await tester.pumpAndSettle();
       expect(find.text('Kept settings intent'), findsOneWidget);
-      await click(tester, find.widgetWithText(FilledButton, '保存'));
+      await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
       expect(core.lastMutation, {
         'kind': 'edit_metadata',
         'revision': 13,
@@ -280,7 +277,7 @@ void main() {
     (tester) async {
       final core = PreacceptConflictCore();
       await conflict(tester, core);
-      await click(tester, find.widgetWithText(TextButton, '重新载入'));
+      await click(tester, find.widgetWithText(KTextAction, '重新载入'));
       await native('locked');
       await tester.pumpAndSettle();
       expect(find.byType(VaultSettingsDialog), findsNothing);

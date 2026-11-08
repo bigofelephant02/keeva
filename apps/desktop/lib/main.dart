@@ -2179,27 +2179,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         clearView();
         name = null;
       });
-      Map<String, dynamic>? result;
+      final VaultLocation result;
       try {
-        result = await coreChannel.invokeMapMethod<String, dynamic>('reload', {
-          'selection': selection,
-        });
-        if (result?['name'] is! String || result?['selection'] is! String)
-          throw PlatformException(code: 'core_15');
+        result = await reloadLocation(selection);
       } catch (_) {
         throw PlatformException(
           code: 'core_15',
           message: '文件可能已恢复，但无法重新打开。请重新打开密码库并核对内容。',
         );
       }
-      if (!mounted || request != operation || result?['name'] == null) return;
+      if (!mounted || request != operation) return;
       dismissBackupDialogs();
       setState(() {
-        clearView();
-        name = result?['name'] as String?;
-        sourceSelection = result?['selection'] as String?;
-        recovery = result?['recovery'] as int? ?? 0;
-        sourceNotice = result?['readOnlyNotice'] as String?;
+        adoptLocation(result);
         busy = false;
       });
       ScaffoldMessenger.of(context)
@@ -2502,6 +2494,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     ],
   );
 
+  void adoptLocation(VaultLocation location) {
+    clearView();
+    name = location.name;
+    sourceSelection = location.selection;
+    recovery = location.recovery;
+    sourceNotice = location.readOnlyNotice;
+  }
+
+  Future<VaultLocation> reloadLocation(String? selection) {
+    if (selection == null || selection.isEmpty) {
+      throw PlatformException(code: 'core_4', message: '文件位置已改变，请重新打开密码库');
+    }
+    return platformCall((locations) => locations.reload(selection));
+  }
+
   Future<void> open({String? recentID}) async {
     if (!await mayLeave() || !mounted) return;
     final started = sessionController.advance();
@@ -2515,11 +2522,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (mounted && started == operation)
         setState(() {
           if (opened != null) {
-            clearView();
-            name = opened.name;
-            sourceSelection = opened.selection;
-            recovery = opened.recovery;
-            sourceNotice = opened.readOnlyNotice;
+            adoptLocation(opened);
           }
         });
     } on PlatformException catch (e) {
@@ -2657,27 +2660,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           try {
             await discardConfirmation!.execute();
             if (!openedCurrent()) return;
-            final reopened = await coreChannel.invokeMapMethod<String, dynamic>(
-              'reload',
-              {'selection': selection},
-            );
-            if (!mounted || opened != operation || reopened == null) return;
-            final reloadedSelection = reopened['selection'];
-            if (reloadedSelection is! String ||
-                reloadedSelection.isEmpty ||
-                (sourceSelection != selection &&
-                    sourceSelection != reloadedSelection)) {
+            final reopened = await reloadLocation(selection);
+            if (!mounted || opened != operation) return;
+            if (sourceSelection != selection && sourceSelection != reopened.selection) {
               throw PlatformException(
                 code: 'core_4',
                 message: '文件位置已改变，请重新打开密码库',
               );
             }
             setState(() {
-              clearView();
-              name = reopened['name'] as String?;
-              sourceSelection = reopened['selection'] as String?;
-              recovery = reopened['recovery'] as int? ?? 0;
-              sourceNotice = reopened['readOnlyNotice'] as String?;
+              adoptLocation(reopened);
             });
             ScaffoldMessenger.of(context)
                 .showSnackBar(const KToast(content: Text('已重新载入，请解锁后继续。')));
@@ -4982,17 +4974,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           await discardConfirmation.execute();
           if (!mounted || started != operation || sourceSelection != selection)
             return;
-          final reopened = await coreChannel.invokeMapMethod<String, dynamic>(
-            'reload',
-            {'selection': selection},
-          );
-          if (!mounted || started != operation || reopened == null) return;
+          final reopened = await reloadLocation(selection);
+          if (!mounted || started != operation) return;
           setState(() {
-            clearView();
-            name = reopened['name'] as String?;
-            sourceSelection = reopened['selection'] as String?;
-            recovery = reopened['recovery'] as int? ?? 0;
-            sourceNotice = reopened['readOnlyNotice'] as String?;
+            adoptLocation(reopened);
           });
         } on PlatformException catch (e) {
           if (mounted && started == operation) setState(() => failure(e));
@@ -7011,17 +6996,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 sourceSelection != originalSelection)
               return;
           }
-          final reopened = await coreChannel.invokeMapMethod<String, dynamic>(
-            'reload',
-            {'selection': originalSelection},
-          );
-          if (!mounted || started != operation || reopened == null) return;
+          final reopened = await reloadLocation(originalSelection);
+          if (!mounted || started != operation) return;
           setState(() {
-            clearView();
-            name = reopened['name'] as String?;
-            sourceSelection = reopened['selection'] as String?;
-            recovery = reopened['recovery'] as int? ?? 0;
-            sourceNotice = reopened['readOnlyNotice'] as String?;
+            adoptLocation(reopened);
           });
         } on PlatformException catch (e) {
           if (mounted && started == operation) setState(() => failure(e));

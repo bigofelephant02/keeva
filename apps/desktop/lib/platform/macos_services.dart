@@ -59,6 +59,15 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   @override
+  Future<VaultLocation> reload(String selection) async {
+    final raw = await call<Object>('reload', {'selection': selection});
+    if (raw == null) {
+      throw const PlatformFailure('invalid', '重新打开结果无效，请重试');
+    }
+    return decode(raw);
+  }
+
+  @override
   Future<bool> close(String selection) async =>
       await call<bool>('closeSelection', {'selection': selection}) == true;
   @override
