@@ -32,11 +32,9 @@ class VaultEntryPage extends ConsumerStatefulWidget {
     this.canCreate = true,
     this.useMetaForShortcuts = false,
     this.systemLockEvents,
-    this.windowNavigation,
   });
   final bool canCreate, useMetaForShortcuts;
   final Stream<Object?>? systemLockEvents;
-  final WindowNavigationController? windowNavigation;
   final VaultEntryUseCase Function() createUseCase;
   @override
   ConsumerState<VaultEntryPage> createState() => _VaultEntryPageState();
@@ -69,7 +67,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     if (!mounted) return;
     final workspace = model.workspace;
     if (!identical(shownWorkspace, workspace)) {
-      widget.windowNavigation?.resetSession();
+      ref.read(windowNavigationProvider.notifier).resetSession();
       shownWorkspace = workspace;
       workspaceNavigator = GlobalKey<NavigatorState>();
     }
@@ -348,22 +346,11 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
                 child: Navigator(
                   key: workspaceNavigator,
                   onGenerateRoute: (_) => MaterialPageRoute<void>(
-                    builder: (_) {
-                      final page = VaultWorkspacePage(
-                        access: workspace,
-                        name: vaultDisplayName(model.name ?? '密码库'),
-                        windowCommands: commands,
-                      );
-                      if (widget.windowNavigation != null) return page;
-                      return ProviderScope(
-                        overrides: [
-                          windowNavigationProvider.overrideWith(
-                            WindowNavigationController.new,
-                          ),
-                        ],
-                        child: page,
-                      );
-                    },
+                    builder: (_) => VaultWorkspacePage(
+                      access: workspace,
+                      name: vaultDisplayName(model.name ?? '密码库'),
+                      windowCommands: commands,
+                    ),
                   ),
                 ),
               ),

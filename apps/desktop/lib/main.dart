@@ -109,6 +109,7 @@ import 'src/rust/api.dart'
 import 'bridge/host_state.dart';
 import 'application/app_entry.dart';
 import 'application/vault_access_page.dart';
+import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
@@ -190,21 +191,18 @@ class VaultWindow extends StatelessWidget {
     this.inheritSession = false,
   });
   @override
-  Widget build(BuildContext context) => ProviderScope(
-    overrides: [
-      if (!inheritSession) ...[
-        windowNavigationProvider.overrideWith(WindowNavigationController.new),
-        windowSessionProvider.overrideWith((_) => WindowSessionController()),
+  Widget build(BuildContext context) {
+    final content = ProviderScope(
+      overrides: [
+        draftHistoryProvider.overrideWith(DraftHistoryController.new),
+        draftFormProvider.overrideWith(DraftFormController.new),
+        draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
+        draftAttachmentsProvider.overrideWith(createDraftAttachmentsController),
       ],
-      draftHistoryProvider.overrideWith(DraftHistoryController.new),
-      draftFormProvider.overrideWith(DraftFormController.new),
-      draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
-      draftAttachmentsProvider.overrideWith(createDraftAttachmentsController),
-    ],
-    child: _VaultWindowBody(
-      listDensity: listDensity,
-    ),
-  );
+      child: _VaultWindowBody(listDensity: listDensity),
+    );
+    return inheritSession ? content : VaultWindowScope(child: content);
+  }
 }
 
 class _VaultWindowBody extends ConsumerStatefulWidget {
