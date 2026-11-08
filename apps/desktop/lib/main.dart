@@ -1444,7 +1444,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (!creatingVault) dismissEditor();
         setState(() {
           clearView(selection: (
-            id: arguments is String ? arguments : sourceSelection,
+            id: arguments is String ? arguments : null,
             filename: null,
           ));
         });

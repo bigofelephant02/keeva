@@ -52,6 +52,50 @@ void main() {
     expect(find.text('Synthetic late.kdbx'), findsNothing);
   });
 
+  testWidgets('a failed native source handoff clears the retired selection', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1120, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final pending = Completer<Object?>();
+    final selections = <Object?>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(coreChannel, (call) async {
+      switch (call.method) {
+        case 'open':
+          selections.add((call.arguments as Map)['selection']);
+          return switch (selections.length) {
+            1 => {'name': 'Original.kdbx', 'selection': 'original'},
+            2 => pending.future,
+            _ => null,
+          };
+        case 'recentVaults':
+          return [];
+        default:
+          return null;
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
+    await tester.pumpWidget(macosVault());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open')).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Original.kdbx'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('open')).first);
+    await tester.pump();
+    await nativeEvent(tester, const MethodCall('sourceChanging'));
+    pending.completeError(PlatformException(code: 'core_9', message: '候选文件超出限制'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('password')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('open')).first);
+    await tester.pumpAndSettle();
+    expect(selections, [null, 'original', null]);
+  });
+
   testWidgets('lock discards a late unlock before requesting a page', (
     tester,
   ) async {

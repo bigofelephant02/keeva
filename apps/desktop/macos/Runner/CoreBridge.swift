@@ -516,15 +516,18 @@ class CoreBridge {
                                fileAccess: NativeFileAccess, capability: FileCapability,
                                snapshot: EncryptedFileRead, result: @escaping FlutterResult) throws {
         reset()
-        let selection = UUID().uuidString; selectionID = selection
-        channel?.invokeMethod("sourceChanging", arguments: selection)
+        channel?.invokeMethod("sourceChanging", arguments: nil)
         let source = try NativeReadSourceBinding(host: host, access: fileAccess, capability: capability)
-        access = fileAccess; binding = source; readCapability = capability
-        vaultURL = url; readBookmark = bookmark; writeAccess = selectedWrites?.access ?? NativeWriteDirectoryAccess()
-        writeCapability = selectedWrites?.capability
         work(result, publish: { payload in
             guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
+            let selection = UUID().uuidString
+            self.selectionID = selection
+            self.access = fileAccess; self.binding = source; self.readCapability = capability
+            self.vaultURL = url; self.readBookmark = bookmark
+            self.writeAccess = selectedWrites?.access ?? NativeWriteDirectoryAccess()
+            self.writeCapability = selectedWrites?.capability
             self.workspace = value.workspace; self.sourceID = value.id
+            self.channel?.invokeMethod("sourceChanging", arguments: selection)
             var opened: [String: Any] = ["name": url.lastPathComponent, "selection": selection]
             if let notice = value.readOnlyNotice { opened["readOnlyNotice"] = notice }
             return opened
