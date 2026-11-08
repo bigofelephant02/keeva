@@ -486,44 +486,66 @@ class CoreBridge {
     private func openLocation(url: URL, bookmark: Data, expectedSource: Data? = nil, selectedWrites: NewLocation? = nil, result: @escaping FlutterResult) {
         let fileAccess = NativeFileAccess(backend: SecurityScopedBookmarks())
         do {
-            // Resolve the new file authority before retiring the current selection.
             let capability = try fileAccess.openBookmark(bookmark)
-            reset()
-            let selection = UUID().uuidString; selectionID = selection
-            channel?.invokeMethod("sourceChanging", arguments: selection)
-            let source = try NativeReadSourceBinding(host: host, access: fileAccess, capability: capability)
-            access = fileAccess; binding = source; readCapability = capability
-            vaultURL = url; readBookmark = bookmark; writeAccess = selectedWrites?.access ?? NativeWriteDirectoryAccess()
-            writeCapability = selectedWrites?.capability
-            work(result, publish: { payload in
-                guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
-                self.workspace = value.workspace; self.sourceID = value.id
-                var opened: [String: Any] = ["name": url.lastPathComponent, "selection": selection]
-                if let notice = value.readOnlyNotice { opened["readOnlyNotice"] = notice }
-                return opened
-            }) {
-                _ = try source.refresh()
-                // File errors stay file errors. Only app-private metadata may
-                // degrade an explicit selection to the ordinary reader.
-                do {
-                    let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                    let id = try workspace.sourceIdentity(forVaultAt: url)
-                    if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
-                    let previous = try workspace.location(sourceID: id)
-                    try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
-                        writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
-                    try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
-                    return OpenPayload(workspace: workspace, id: id)
-                } catch {
-                    // A recent-item identity check must never be bypassed.
-                    if expectedSource != nil { throw error }
-                    return OpenPayload(workspace: nil, id: nil)
+            // Keep the current selection until the candidate can be read.
+            // work checks the current generation before handing off the bytes.
+            let finish: FlutterResult = { value in
+                if self.access !== fileAccess {
+                    fileAccess.shutdown()
+                    selectedWrites?.access.shutdown()
                 }
+                result(value)
+            }
+            work(finish, publish: { payload in
+                guard let snapshot = payload as? EncryptedFileRead else { throw FileAccessFailure.unavailable }
+                try self.adoptLocation(url: url, bookmark: bookmark, expectedSource: expectedSource,
+                    selectedWrites: selectedWrites, fileAccess: fileAccess, capability: capability,
+                    snapshot: snapshot, result: finish)
+                return DeferredResult.pending
+            }) {
+                try fileAccess.read(capability)
             }
         } catch {
             fileAccess.shutdown()
             selectedWrites?.access.shutdown()
             result(failure(error))
+        }
+    }
+
+    private func adoptLocation(url: URL, bookmark: Data, expectedSource: Data?, selectedWrites: NewLocation?,
+                               fileAccess: NativeFileAccess, capability: FileCapability,
+                               snapshot: EncryptedFileRead, result: @escaping FlutterResult) throws {
+        reset()
+        let selection = UUID().uuidString; selectionID = selection
+        channel?.invokeMethod("sourceChanging", arguments: selection)
+        let source = try NativeReadSourceBinding(host: host, access: fileAccess, capability: capability)
+        access = fileAccess; binding = source; readCapability = capability
+        vaultURL = url; readBookmark = bookmark; writeAccess = selectedWrites?.access ?? NativeWriteDirectoryAccess()
+        writeCapability = selectedWrites?.capability
+        work(result, publish: { payload in
+            guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
+            self.workspace = value.workspace; self.sourceID = value.id
+            var opened: [String: Any] = ["name": url.lastPathComponent, "selection": selection]
+            if let notice = value.readOnlyNotice { opened["readOnlyNotice"] = notice }
+            return opened
+        }) {
+            _ = try source.publishInitialSnapshot(snapshot)
+            // File errors stay file errors. Only app-private metadata may
+            // degrade an explicit selection to the ordinary reader.
+            do {
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                let id = try workspace.sourceIdentity(forVaultAt: url)
+                if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
+                let previous = try workspace.location(sourceID: id)
+                try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
+                    writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
+                try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
+                return OpenPayload(workspace: workspace, id: id)
+            } catch {
+                // A recent-item identity check must never be bypassed.
+                if expectedSource != nil { throw error }
+                return OpenPayload(workspace: nil, id: nil)
+            }
         }
     }
 

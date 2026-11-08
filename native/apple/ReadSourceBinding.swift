@@ -35,11 +35,20 @@ final class NativeReadSourceBinding: @unchecked Sendable {
 
     @discardableResult
     func refresh() throws -> UInt64 {
+        try publish { try access.read(capability) }
+    }
+
+    @discardableResult
+    func publishInitialSnapshot(_ snapshot: EncryptedFileRead) throws -> UInt64 {
+        try publish { snapshot }
+    }
+
+    private func publish(_ read: () throws -> EncryptedFileRead) throws -> UInt64 {
         var ticket = KlSourceReadTicket(source: 0, request: 0)
         let status = kl_source_read_begin(host, source, &ticket)
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
         defer { _ = kl_source_read_cancel(host, ticket) }
-        let snapshot = try access.read(capability)
+        let snapshot = try read()
         var version: UInt64 = 0
         let published = snapshot.bytes.withUnsafeBytes {
             kl_source_read_publish(host, ticket, $0.bindMemory(to: UInt8.self).baseAddress, snapshot.bytes.count, &version)
