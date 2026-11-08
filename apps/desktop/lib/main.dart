@@ -138,7 +138,9 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
-      child: const AppEntry(readyApplication: KeepluneApp()),
+      child: const KeepluneApp(
+        home: AppEntry(readyWorkspace: _PreferenceVaultWindow()),
+      ),
     ),
   );
 }
@@ -150,19 +152,27 @@ void settingsMain() {
 }
 
 class KeepluneApp extends StatelessWidget {
-  const KeepluneApp({super.key});
+  const KeepluneApp({super.key, this.home = const _PreferenceVaultWindow()});
+
+  final Widget home;
 
   @override
   Widget build(BuildContext context) => ProviderScope(
     child: Consumer(
-      builder: (context, ref, _) {
-        final preferences = ref.watch(appPreferencesProvider);
-        return KeeluneAppShell(
-          themeMode: preferences.themeMode,
-          home: VaultWindow(listDensity: preferences.listDensity),
-        );
-      },
+      builder: (context, ref, _) => KeeluneAppShell(
+        themeMode: ref.watch(appPreferencesProvider).themeMode,
+        home: home,
+      ),
     ),
+  );
+}
+
+class _PreferenceVaultWindow extends ConsumerWidget {
+  const _PreferenceVaultWindow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => VaultWindow(
+    listDensity: ref.watch(appPreferencesProvider).listDensity,
   );
 }
 

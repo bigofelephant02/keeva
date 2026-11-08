@@ -1,19 +1,60 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/app_entry.dart';
 import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/main.dart' show KeepluneApp;
 import 'package:keeplune/platform/contracts.dart';
 
 class CountingRuntime implements CoreRuntime {
+  CountingRuntime({this.pending});
+
+  final Future<void>? pending;
   int starts = 0;
   @override
   Future<void> initialize() async {
     starts++;
+    await pending;
   }
 }
 
 void main() {
+  testWidgets('runtime startup and ready workspace share the same navigator', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    final runtime = CountingRuntime(pending: pending.future);
+    final services = PlatformServices(
+      capabilities: {PlatformCapability.coreRuntime},
+      locations: UnsupportedLocations(),
+      runtime: runtime,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [platformServicesProvider.overrideWithValue(services)],
+        child: const KeepluneApp(
+          home: AppEntry(readyWorkspace: Text('session UI')),
+        ),
+      ),
+    );
+    expect(find.text('正在启动…'), findsOneWidget);
+    expect(find.byType(MaterialApp), findsOneWidget);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+
+    pending.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('session UI'), findsOneWidget);
+    expect(find.byType(MaterialApp), findsOneWidget);
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator)),
+      same(navigator),
+    );
+    expect(runtime.starts, 1);
+  });
+
   testWidgets('welcome renders without initializing unavailable runtime', (
     tester,
   ) async {
@@ -26,7 +67,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [platformServicesProvider.overrideWithValue(services)],
-        child: const AppEntry(readyApplication: Text('session UI')),
+        child: const KeepluneApp(
+          home: AppEntry(readyWorkspace: Text('session UI')),
+        ),
       ),
     );
     await tester.pumpAndSettle();

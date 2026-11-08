@@ -1,8 +1,6 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 
-import 'keelune_theme.dart';
-
 /// Keeps all vault UI unmounted until the required service has initialized.
 class BridgeBootstrap extends StatefulWidget {
   const BridgeBootstrap({
@@ -41,40 +39,38 @@ class _BridgeBootstrapState extends State<BridgeBootstrap> {
   @override
   Widget build(BuildContext context) {
     if (ready) return widget.child;
-    return KeeluneAppShell(
-      home: Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!failed) ...[
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 16),
-                    const Text('正在启动…'),
-                  ] else ...[
-                    Builder(
-                      builder: (context) => Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          '暂时无法打开 Keelune',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!failed) ...[
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  const Text('正在启动…'),
+                ] else ...[
+                  Builder(
+                    builder: (context) => Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        '暂时无法打开 Keelune',
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      '请重试；如果仍无法启动，请退出后重新打开。',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    KPrimaryAction(onPressed: start, child: const Text('重试')),
-                  ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    '请重试；如果仍无法启动，请退出后重新打开。',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  KPrimaryAction(onPressed: start, child: const Text('重试')),
                 ],
-              ),
+              ],
             ),
           ),
         ),

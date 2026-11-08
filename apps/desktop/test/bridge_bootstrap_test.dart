@@ -12,13 +12,15 @@ void main() {
     final pending = Completer<void>();
     var builds = 0;
     await tester.pumpWidget(
-      BridgeBootstrap(
-        initialize: () => pending.future,
-        child: Builder(
-          builder: (_) {
-            builds++;
-            return const SizedBox();
-          },
+      KeeluneAppShell(
+        home: BridgeBootstrap(
+          initialize: () => pending.future,
+          child: Builder(
+            builder: (_) {
+              builds++;
+              return const SizedBox();
+            },
+          ),
         ),
       ),
     );
@@ -35,15 +37,17 @@ void main() {
   ) async {
     var attempts = 0, builds = 0;
     await tester.pumpWidget(
-      BridgeBootstrap(
-        initialize: () async {
-          if (++attempts == 1) throw StateError('synthetic internal failure');
-        },
-        child: Builder(
-          builder: (_) {
-            builds++;
-            return const SizedBox();
+      KeeluneAppShell(
+        home: BridgeBootstrap(
+          initialize: () async {
+            if (++attempts == 1) throw StateError('synthetic internal failure');
           },
+          child: Builder(
+            builder: (_) {
+              builds++;
+              return const SizedBox();
+            },
+          ),
         ),
       ),
     );
@@ -66,9 +70,11 @@ void main() {
       tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
     );
     await tester.pumpWidget(
-      BridgeBootstrap(
-        initialize: () async => throw StateError('synthetic'),
-        child: const SizedBox(),
+      KeeluneAppShell(
+        home: BridgeBootstrap(
+          initialize: () async => throw StateError('synthetic'),
+          child: const SizedBox(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -82,9 +88,11 @@ void main() {
   testWidgets('unmount ignores a late initialization result', (tester) async {
     final pending = Completer<void>();
     await tester.pumpWidget(
-      BridgeBootstrap(
-        initialize: () => pending.future,
-        child: const SizedBox(),
+      KeeluneAppShell(
+        home: BridgeBootstrap(
+          initialize: () => pending.future,
+          child: const SizedBox(),
+        ),
       ),
     );
     await tester.pumpWidget(const SizedBox());

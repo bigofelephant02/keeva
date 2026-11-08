@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../bridge_bootstrap.dart';
-import '../keelune_theme.dart';
 import 'document_vaults.dart';
 import 'vault_entry_page.dart';
 import '../platform/composition.dart';
@@ -18,8 +17,8 @@ import '../adaptive_page_surface.dart';
 /// Shared entry routing by declared capability, never by operating system.
 /// Welcome rendering requires no database or native runtime initialization.
 class AppEntry extends ConsumerWidget {
-  const AppEntry({super.key, required this.readyApplication});
-  final Widget readyApplication;
+  const AppEntry({super.key, required this.readyWorkspace});
+  final Widget readyWorkspace;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,10 +27,9 @@ class AppEntry extends ConsumerWidget {
         services.documentFiles == null) {
       return BridgeBootstrap(
         initialize: services.runtime.initialize,
-        child: readyApplication,
+        child: readyWorkspace,
       );
     }
-    final preferences = ref.watch(appPreferencesProvider);
     DocumentSafeWriteAccess Function(int)? bindSaveAccess(
       DocumentSaveAccessFactory? factory,
     ) {
@@ -45,40 +43,40 @@ class AppEntry extends ConsumerWidget {
       });
     }
 
-    return KeeluneAppShell(
-      themeMode: preferences.themeMode,
-      home: Builder(
-        builder: (context) => services.documentFiles != null
-            ? VaultEntryPage(
-                systemLockEvents: services.systemLockEvents,
-                canCreate: services.supports(PlatformCapability.documentCreation),
-                createUseCase: () => DocumentVaults(
-                  services.documentFiles!,
-                  services.runtime,
-                  clipboard: services.clipboard,
-                  entryMetadataDirectory: services.entryMetadataDirectory,
-                  websiteLauncher: services.websiteLauncher,
-                  attachmentExportAccess: services.attachmentExportAccess,
-                  creationAccess: services.vaultCreationAccess,
-                  recoverySaveAccess: bindSaveAccess(services.documentRecoverySaveAccess),
-                  editingSaveAccess: bindSaveAccess(services.documentEditingSaveAccess),
-                  backupReadAccess: services.documentBackupReadAccess,
-                  preferences: () => ref.read(appPreferencesProvider),
-                  restoreRecentOnStartup: () => ref
-                      .read(appPreferencesProvider.notifier)
-                      .restoreRecentOnStartup(),
-                ),
-              )
-            : AdaptivePageSurface(
-                color: KDesign(
-                  profile: KProfile.desktop,
-                  brightness: Theme.of(context).brightness,
-                ).surface,
-                child: WelcomePage(
-                  onOpen: () => unavailable(context),
-                  onCreate: () => unavailable(context),
-                ),
-              ),
+    final files = services.documentFiles;
+    if (files != null) {
+      return VaultEntryPage(
+        systemLockEvents: services.systemLockEvents,
+        canCreate: services.supports(PlatformCapability.documentCreation),
+        createUseCase: () => DocumentVaults(
+          files,
+          services.runtime,
+          clipboard: services.clipboard,
+          entryMetadataDirectory: services.entryMetadataDirectory,
+          websiteLauncher: services.websiteLauncher,
+          attachmentExportAccess: services.attachmentExportAccess,
+          creationAccess: services.vaultCreationAccess,
+          recoverySaveAccess: bindSaveAccess(
+            services.documentRecoverySaveAccess,
+          ),
+          editingSaveAccess: bindSaveAccess(services.documentEditingSaveAccess),
+          backupReadAccess: services.documentBackupReadAccess,
+          preferences: () => ref.read(appPreferencesProvider),
+          restoreRecentOnStartup: () => ref
+              .read(appPreferencesProvider.notifier)
+              .restoreRecentOnStartup(),
+        ),
+      );
+    }
+
+    return AdaptivePageSurface(
+      color: KDesign(
+        profile: KProfile.desktop,
+        brightness: Theme.of(context).brightness,
+      ).surface,
+      child: WelcomePage(
+        onOpen: () => unavailable(context),
+        onCreate: () => unavailable(context),
       ),
     );
   }
