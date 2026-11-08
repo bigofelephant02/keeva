@@ -1,3 +1,4 @@
+import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'manual_backup_access.dart';
 import 'vault_creation_access.dart';
@@ -116,6 +117,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         MethodChannel('dev.keeplune/core'),
       ),
       clipboard: const MacosSensitiveClipboard(
+        MethodChannel('dev.keeplune/core'),
+      ),
+      vaultNavigationStore: const ChannelVaultNavigationStore(
         MethodChannel('dev.keeplune/core'),
       ),
       entryMetadataStore: const PlatformEntryMetadataStore(

@@ -1,3 +1,4 @@
+import '../platform/vault_navigation_store.dart';
 import '../bridge/backup_browser.dart';
 import '../bridge/backup_restore.dart';
 import '../bridge/session_write_state.dart';
@@ -112,6 +113,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.clipboard,
     this.entryMetadataDirectory,
     this.platformEntryMetadata,
+    this.vaultNavigationStore,
     this.websiteLauncher,
     this.attachmentExportAccess,
     this.clipboardSeconds,
@@ -121,6 +123,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   });
   final Future<String> Function()? entryMetadataDirectory;
   final LocalEntryMetadataRepository? platformEntryMetadata;
+  final ChannelVaultNavigationStore? vaultNavigationStore;
   Future<LocalEntryMetadataRepository>? _metadataRepository;
   Future<DirectoryEntryMetadataStore>? _directoryStore;
 
@@ -145,12 +148,22 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       platformEntryMetadata ?? LocalEntryMetadataRepository(await _store());
 
   @override
-  Future<VaultNavigationLocation?> navigationLocation() async =>
-      entryMetadataDirectory != null ? (await _store()).readNavigation() : null;
+  Future<VaultNavigationLocation?> navigationLocation() async {
+    _current();
+    final store = vaultNavigationStore;
+    if (store != null) return _read(() => store.read(session));
+    return entryMetadataDirectory != null ? (await _store()).readNavigation() : null;
+  }
 
   @override
   Future<void> rememberNavigation(VaultNavigationLocation location) async {
-    if (entryMetadataDirectory != null) await (await _store()).writeNavigation(location);
+    _current();
+    final store = vaultNavigationStore;
+    if (store != null) {
+      await store.write(session, location);
+    } else if (entryMetadataDirectory != null) {
+      await (await _store()).writeNavigation(location);
+    }
   }
 
   @override

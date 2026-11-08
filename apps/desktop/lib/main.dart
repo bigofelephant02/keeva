@@ -624,6 +624,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       () => mounted && identical(ref.read(windowSessionProvider), window),
       clipboard: protectedClipboard,
       platformEntryMetadata: entryMetadataRepository,
+      vaultNavigationStore: ref.read(platformServicesProvider).vaultNavigationStore,
       websiteLauncher: ref.read(platformServicesProvider).websiteLauncher,
     );
     _workspaceAccess = (window: window, access: access);
@@ -3613,18 +3614,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> restoreNavigationLocation(int started) async {
-    final session = token;
-    if (session == null) return;
-    bool isCurrent() =>
-        mounted && started == operation && identical(session, token);
+    final access = workspaceAccess;
+    if (access == null) return;
+    bool isCurrent() => access.active && started == operation;
     try {
       final destination = await restoreVaultNavigation(
-        read: () async => VaultNavigationLocation.parse(
-          await coreChannel.invokeMapMethod<String, dynamic>(
-            'navigationLocation',
-            session,
-          ),
-        ),
+        read: access.navigationLocation,
         isCurrent: isCurrent,
         hasGroup: (id) => groups.any((item) => item['id'] == id),
         loadMoreGroups: () async {
@@ -3645,12 +3640,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> rememberNavigationLocation(Map<String, dynamic> session) async {
+  Future<void> rememberNavigationLocation(RustVaultWorkspaceAccess access) async {
     try {
-      await coreChannel.invokeMethod<void>('rememberNavigation', {
-        ...session,
-        'location': sidebarLocation.toMap(),
-      });
+      await access.rememberNavigation(sidebarLocation);
     } on PlatformException {
       // Browsing remains available when optional local metadata cannot be saved.
     }
@@ -3665,7 +3657,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final access = workspaceAccess;
     if (current == null || access == null) return;
     if (generation != operation) return;
-    unawaited(rememberNavigationLocation(current));
+    unawaited(rememberNavigationLocation(access));
     unawaited(refreshStructuralHistory());
     setState(() {
       loadingFilteredEntries = true;

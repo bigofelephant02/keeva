@@ -1,3 +1,4 @@
+import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'manual_backup_access.dart';
 import 'vault_creation_access.dart';
@@ -87,6 +88,7 @@ class PlatformServices {
     this.vaultCreationAccess,
     this.entryMetadataDirectory,
     this.entryMetadataStore,
+    this.vaultNavigationStore,
     this.systemLockEvents,
   }) : capabilities = Set.unmodifiable(capabilities);
   final Set<PlatformCapability> capabilities;
@@ -108,6 +110,7 @@ class PlatformServices {
   final VaultCreationAccess? vaultCreationAccess;
   final Future<String> Function()? entryMetadataDirectory;
   final EntryMetadataStore? entryMetadataStore;
+  final ChannelVaultNavigationStore? vaultNavigationStore;
   final Stream<Object?>? systemLockEvents;
   bool supports(PlatformCapability capability) =>
       capabilities.contains(capability);

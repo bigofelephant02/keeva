@@ -1854,7 +1854,7 @@ void main() {
     expect(core.lastGroup, 'root');
     expect(find.byKey(const Key('entry-workspace')), findsNothing);
     expect(core.navigationWrites.last, {'section': 'group', 'group': 'root'});
-    await tester.tap(find.widgetWithText(ListTile, '全部条目'));
+    await tester.tap(find.widgetWithText(VaultSidebarItem, '全部条目'));
     await tester.pumpAndSettle();
     expect(core.navigationWrites.last, {'section': 'all'});
     await tester.pumpWidget(const SizedBox.shrink());
@@ -1868,7 +1868,7 @@ void main() {
     expect(core.lastGroup, isNull);
     expect(core.navigationWrites.last, {'section': 'all'});
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '全部条目')).selected,
+      tester.widget<VaultSidebarItem>(find.widgetWithText(VaultSidebarItem, '全部条目')).selected,
       isTrue,
     );
     await tester.pumpWidget(const SizedBox.shrink());
