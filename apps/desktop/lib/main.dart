@@ -3994,13 +3994,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       );
     });
     final request = selectionRequest, id = entry['id'] as String;
+    bool valid() =>
+        mounted &&
+        generation == operation &&
+        request == selectionRequest &&
+        identical(token, current);
+    final access = RustVaultWorkspaceAccess(session, valid);
     try {
-      final detail = await readEntryDetail(session, id);
-      if (!mounted ||
-          generation != operation ||
-          request != selectionRequest ||
-          token != current)
-        return;
+      final detail = await access.detail(id);
+      if (!valid()) return;
       final loaded = <Map<String, dynamic>>[
         for (final field in detail.fields)
           {
@@ -4016,22 +4018,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             field['protected'] != true &&
             field['empty'] != true,
       )) {
-        publicURL = await field_bridge.readEntryField(
-          session,
-          id,
-          'URL',
-          detail.revision.toInt(),
-          isCurrent: () =>
-              mounted &&
-              generation == operation &&
-              request == selectionRequest &&
-              identical(current, token),
-        );
-        if (!mounted ||
-            generation != operation ||
-            request != selectionRequest ||
-            !identical(current, token))
-          return;
+        publicURL = await access.field(id, 'URL', detail.revision.toInt());
+        if (!valid()) return;
       }
       final iconBytes = decodeEntryIcon(detail.icon);
       setState(() {
@@ -4051,7 +4039,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         unawaited(loadTotp());
       }
     } on PlatformException catch (e) {
-      if (mounted && generation == operation && request == selectionRequest)
+      if (valid())
         setState(() {
           presentationFailureGeneration++;
           savedContentReloadAvailable = false;
@@ -4298,13 +4286,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           );
         return;
       }
-      final value = await field_bridge.readEntryField(
-        session,
-        id,
-        field,
-        revision,
-        isCurrent: valid,
-      );
+      final access = RustVaultWorkspaceAccess(session, valid);
+      final value = await access.field(id, field, revision);
       if (!valid()) return;
       setState(() => revealed[field] = value);
       revealTimers.remove(field)?.cancel();

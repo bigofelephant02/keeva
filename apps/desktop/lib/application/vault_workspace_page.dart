@@ -812,7 +812,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   final Map<String, Timer> timers = {};
   bool busy = true;
   bool openingWebsite = false;
-  int copyRequest = 0;
+  int copyRequest = 0, detailRequest = 0;
 
   bool get detailCurrent =>
       mounted && detail != null && widget.access.active &&
@@ -848,11 +848,23 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   }
 
   Future<void> load() async {
+    final access = widget.access;
+    final id = widget.id;
+    final request = ++detailRequest;
+    bool current() =>
+        mounted && access.active && identical(access, widget.access) &&
+        request == detailRequest && id == widget.id && (widget.isSelected?.call() ?? true);
     try {
-      final result = await widget.access.detail(widget.id);
-      if (!mounted || !widget.access.active) return;
+      final result = await access.detail(id);
+      if (!current()) return;
       final bytes = decodeEntryIcon(result.icon);
+      for (final timer in timers.values) {
+        timer.cancel();
+      }
       setState(() {
+        values.clear();
+        reading.clear();
+        timers.clear();
         detail = result;
         iconBytes = bytes;
         busy = false;
@@ -860,43 +872,49 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       });
       widget.onIconLoaded?.call(bytes);
       for (final field in result.fields.where(
-        (f) =>
-            !f.empty &&
-            showsEntryFieldByDefault(f.name, protected: f.protected),
+        (f) => !f.empty && showsEntryFieldByDefault(f.name, protected: f.protected),
       )) {
         unawaited(read(field));
       }
     } catch (_) {
-      if (mounted && widget.access.active)
+      if (current()) {
         setState(() {
           busy = false;
           error = '无法读取条目，请重试。';
         });
+      }
     }
   }
 
   Future<void> read(core.BridgeEntryField field) async {
-    if (reading.contains(field.name) || detail == null) return;
+    final metadata = detail;
+    if (reading.contains(field.name) || metadata == null || !detailCurrent) return;
+    final access = widget.access;
+    bool current() =>
+        detailCurrent && identical(access, widget.access) &&
+        identical(metadata, detail);
     setState(() => reading.add(field.name));
     try {
-      final value = await widget.access.field(
-        widget.id,
-        field.name,
-        detail!.revision.toInt(),
-      );
-      if (!mounted || !widget.access.active) return;
+      final value = await access.field(widget.id, field.name, metadata.revision.toInt());
+      if (!current()) return;
       setState(() => values[field.name] = value);
       if (!showsEntryFieldByDefault(field.name, protected: field.protected)) {
         timers[field.name]?.cancel();
         timers[field.name] = Timer(entryFieldRevealDuration, () {
-          if (mounted) setState(() => values.remove(field.name));
+          if (current()) {
+            setState(() {
+              values.remove(field.name);
+              timers.remove(field.name);
+            });
+          }
         });
       }
     } catch (_) {
-      if (mounted && widget.access.active)
-        setState(() => error = '无法读取字段，请重试。');
+      if (current()) setState(() => error = '无法读取字段，请重试。');
     } finally {
-      if (mounted) setState(() => reading.remove(field.name));
+      if (mounted && identical(metadata, detail)) {
+        setState(() => reading.remove(field.name));
+      }
     }
   }
 

@@ -274,7 +274,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   void _current() {
-    if (!active) throw StateError('Session revoked');
+    if (!active) {
+      throw PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁');
+    }
   }
 
   Future<T> _read<T>(Future<T> Function() read) async {
