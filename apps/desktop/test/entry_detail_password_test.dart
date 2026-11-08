@@ -349,10 +349,13 @@ class _VaultSettingsAccess extends _GroupMoveAccess {
 }
 
 class _PagedGroupAccess extends _GroupMoveAccess {
+  _PagedGroupAccess({required this.writable});
+  final bool writable;
   final offsets = <int>[];
 
   @override
-  DocumentSafeWriteAccess Function()? get documentWriteAccess => null;
+  DocumentSafeWriteAccess Function()? get documentWriteAccess =>
+      writable ? super.documentWriteAccess : null;
 
   @override
   Future<BridgeGroupPage> groups(int offset) async {
@@ -382,44 +385,46 @@ class _PagedGroupAccess extends _GroupMoveAccess {
 }
 
 void main() {
-  testWidgets('read-only workspace requests further groups only on demand', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1200, 760);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final access = _PagedGroupAccess();
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: const KDesign(
-          profile: KProfile.desktop,
-          brightness: Brightness.light,
-        ).theme(),
-        home: VaultWorkspacePage(
-          access: access, name: 'Synthetic', windowCommands: ActionRegistry({}),
+  for (final writable in [false, true]) {
+    testWidgets('workspace requests further groups only on demand: writable=$writable', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final access = _PagedGroupAccess(writable: writable);
+      await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+          theme: const KDesign(
+            profile: KProfile.desktop,
+            brightness: Brightness.light,
+          ).theme(),
+          home: VaultWorkspacePage(
+            access: access, name: 'Synthetic', windowCommands: ActionRegistry({}),
+          ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    expect(access.offsets, [0]);
-    expect(find.text('Group 100'), findsNothing);
-    final more = find.text('更多分组');
-    await tester.scrollUntilVisible(
-      more,
-      450,
-      scrollable: find.descendant(
-        of: find.byType(VaultSidebarPane),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(more);
-    await tester.pumpAndSettle();
-    expect(access.offsets, [0, 100]);
-    expect(find.text('Group 100'), findsOneWidget);
-    expect(more, findsNothing);
-  });
+      ));
+      await tester.pumpAndSettle();
+      expect(access.offsets, [0]);
+      expect(find.text('Group 100'), findsNothing);
+      final more = find.text('更多分组');
+      await tester.scrollUntilVisible(
+        more,
+        450,
+        scrollable: find.descendant(
+          of: find.byType(VaultSidebarPane),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(access.offsets, [0, 100]);
+      expect(find.text('Group 100'), findsOneWidget);
+      expect(more, findsNothing);
+    });
+  }
 
   testWidgets('document credentials clear inputs and retry only the accepted save', (
     tester,

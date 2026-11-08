@@ -37,6 +37,9 @@ class DocumentEntryEditor extends ConsumerStatefulWidget {
     required this.isSelected,
     required this.onClose,
     required this.groups,
+    this.readGroups,
+    this.hasMoreGroups,
+    this.loadMoreGroups,
     required this.groupLocationNode,
   });
 
@@ -48,6 +51,9 @@ class DocumentEntryEditor extends ConsumerStatefulWidget {
   final bool Function() isSelected;
   final ValueChanged<bool> onClose;
   final List<Map<String, dynamic>> groups;
+  final List<Map<String, dynamic>> Function()? readGroups;
+  final bool Function()? hasMoreGroups;
+  final Future<void> Function()? loadMoreGroups;
   final GroupLocationNode? Function(String) groupLocationNode;
 
   @override
@@ -225,7 +231,9 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       context,
       (_) => workspaceGroupPicker(
         initial: group,
-        groups: () => widget.groups,
+        groups: widget.readGroups ?? () => widget.groups,
+        hasMore: widget.hasMoreGroups,
+        loadMore: widget.loadMoreGroups,
         isCurrent: () => current,
       ),
     );

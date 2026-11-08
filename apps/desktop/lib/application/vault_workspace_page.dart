@@ -256,8 +256,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   int groupRequest = 0, groupTotal = 0;
   BigInt? groupRevision;
 
+  bool hasMoreGroups() => groups.length < groupTotal;
+
   Future<bool> loadMoreGroups() async {
-    if (groups.length >= groupTotal) return false;
+    if (!hasMoreGroups()) return false;
     final previous = groups.length;
     await loadGroups(more: true);
     return groups.length > previous;
@@ -268,9 +270,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final request = ++groupRequest;
     bool current() => mounted && access.active &&
         identical(access, widget.access) && request == groupRequest;
-    // The editable destination pickers still need a complete tree.
-    final needsFullTree = access is RustVaultWorkspaceAccess &&
-        access.documentWriteAccess != null;
     final count = more || groups.length < workspaceGroupPageSize
         ? workspaceGroupPageSize
         : groups.length;
@@ -278,8 +277,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       final result = await readWorkspaceGroups(
         read: access.groups,
         isCurrent: current,
-        count: needsFullTree ? 50000 : count,
-        maximumTotal: needsFullTree ? 50000 : null,
+        count: count,
         previousIDs: more ? groupIndex.keys.toSet() : const {},
         previousRevision: more ? groupRevision : null,
         previousTotal: more ? groupTotal : null,
@@ -911,8 +909,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     try {
       final revision = (await access.documentCleanRevision()).toInt();
       if (!current()) return;
-      final candidates = draftGroups();
-      final byId = {for (final candidate in candidates) candidate['id'] as String: candidate};
+      Map<String, dynamic>? groupById(String id) {
+        final item = groupIndex[id];
+        return item == null ? null : draftGroup(item);
+      }
       final coordinator = MutationSaveCoordinator(onUnconfirmed: access.blockDocumentWrites);
       bool staged() => coordinator.receipt.pendingRevision != null;
       final disabled = request.operation == GroupOperation.trash &&
@@ -954,7 +954,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                     'kind': kind,
                     if (!empty) 'id': id,
                     if (destination != null)
-                      'parent': byId[destination]?['parent'] == null ? null : destination,
+                      'parent': groupIndex[destination]?.parent == null ? null : destination,
                   },
                   revision,
                   isCurrent: isCurrent,
@@ -969,8 +969,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       final dialog = request.operation == GroupOperation.move
           ? moveMutationDialog(
               title: '移动分组',
-              groups: () => candidates,
-              allowed: (target) => canMoveGroupTo(id, item.parent, target, (id) => byId[id]),
+              groups: draftGroups,
+              hasMore: hasMoreGroups,
+              loadMore: loadMoreGroups,
+              allowed: (target) => canMoveGroupTo(id, item.parent, target, groupById),
               isCurrent: current,
               isStaged: staged,
               retryBlocked: () => coordinator.retryBlocked,
@@ -1099,17 +1101,16 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
-  List<Map<String, dynamic>> draftGroups() => [
-        for (final item in groups)
-          {
-            'id': item.id,
-            'name': item.name,
-            'path': item.path,
-            'parent': item.parent,
-            'recycle_bin': item.recycleBin,
-            'recycled': item.recycled,
-          },
-  ];
+  Map<String, dynamic> draftGroup(core.BridgeGroupSummary item) => {
+    'id': item.id,
+    'name': item.name,
+    'path': item.path,
+    'parent': item.parent,
+    'recycle_bin': item.recycleBin,
+    'recycled': item.recycled,
+  };
+
+  List<Map<String, dynamic>> draftGroups() => groups.map(draftGroup).toList();
 
   Widget detailPane() {
     final access = widget.access;
@@ -1125,6 +1126,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           access: access,
           initialGroupId: group,
           groups: draftGroups(),
+          readGroups: draftGroups,
+          hasMoreGroups: hasMoreGroups,
+          loadMoreGroups: loadMoreGroups,
           groupLocationNode: groupLocationNode,
           isSelected: () => mounted && creatingEntry && identical(access, widget.access),
           onClose: (_) => close(),
@@ -1155,6 +1159,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       title: summary?['title'] as String? ?? '条目',
       groupLocationNode: groupLocationNode,
       draftGroups: draftGroups,
+      hasMoreGroups: hasMoreGroups,
+      loadMoreGroups: loadMoreGroups,
       favorite: favorites.contains(id),
       onToggleFavorite: widget.access.canManageEntryMetadata
           ? () => unawaited(refreshEntryMetadata(toggle: id))
@@ -1212,6 +1218,8 @@ class VaultEntryDetailPane extends StatefulWidget {
     this.username,
     this.groupLocationNode,
     this.draftGroups,
+    this.hasMoreGroups,
+    this.loadMoreGroups,
     this.favorite = false,
     this.onToggleFavorite,
     this.modifiedAt,
@@ -1223,6 +1231,8 @@ class VaultEntryDetailPane extends StatefulWidget {
   final bool Function()? isSelected;
   final GroupLocationNode? Function(String)? groupLocationNode;
   final List<Map<String, dynamic>> Function()? draftGroups;
+  final bool Function()? hasMoreGroups;
+  final Future<void> Function()? loadMoreGroups;
   final bool favorite;
   final VoidCallback? onToggleFavorite, onSaved, onStructureChanged;
   final ValueChanged<bool>? onEditingChanged;
@@ -1359,6 +1369,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           ? moveMutationDialog(
               title: '移动条目',
               groups: widget.draftGroups!,
+              hasMore: widget.hasMoreGroups,
+              loadMore: widget.loadMoreGroups,
               allowed: (group) => canMoveEntryTo(group, metadata.location?.group),
               allowCloseWhileStaged: false,
               isCurrent: current,
@@ -1743,6 +1755,9 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           detail: metadata,
           leading: avatar,
           groups: widget.draftGroups?.call() ?? const [],
+          readGroups: widget.draftGroups,
+          hasMoreGroups: widget.hasMoreGroups,
+          loadMoreGroups: widget.loadMoreGroups,
           groupLocationNode: widget.groupLocationNode ?? (_) => null,
           isSelected: () => detailCurrent && identical(metadata, detail),
           onClose: (saved) {
