@@ -153,7 +153,7 @@ void main() {
     final access = RustVaultWorkspaceAccess(
       session,
       () => current,
-      documentWriteAccess: () => LinuxDocumentSafeWriteAccess(
+      writeAccess: () => LinuxDocumentSafeWriteAccess(
         17, () => const frb.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 6), channel: linux,
       ),
     );

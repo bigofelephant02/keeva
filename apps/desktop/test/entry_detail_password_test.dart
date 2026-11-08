@@ -116,12 +116,12 @@ class _DelayedDetailAccess extends _UsernameOnlyAccess {
 }
 
 class _EditableAccess extends RustVaultWorkspaceAccess {
-  _EditableAccess({this.recycled = false}) : super(
+  _EditableAccess({this.recycled = false, SafeWriteAccess? access}) : super(
     const BridgeUnlockState(
       host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
     ),
     () => true,
-    documentWriteAccess: () => LinuxDocumentSafeWriteAccess(4, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
+    writeAccess: () => access ?? LinuxDocumentSafeWriteAccess(4, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
   );
 
   final bool recycled;
@@ -163,7 +163,7 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
     int revision,
     DraftSubmission submission, {
     required bool Function() isSelected,
-    DocumentAttachmentWriteAccess? attachmentAccess,
+    AttachmentWriteAccess? attachmentAccess,
   }) async {
     commits++;
     expect(revision, 1);
@@ -425,8 +425,8 @@ class _ShortcutEntryAccess extends _VaultSettingsAccess {
   final bool writable;
 
   @override
-  DocumentSafeWriteAccess Function()? get documentWriteAccess =>
-      writable ? super.documentWriteAccess : null;
+  SafeWriteAccess Function()? get writeAccess =>
+      writable ? super.writeAccess : null;
 
   @override
   Future<page.BridgeEntryPage> entries(
@@ -445,8 +445,8 @@ class _PagedGroupAccess extends _GroupMoveAccess {
   final offsets = <int>[];
 
   @override
-  DocumentSafeWriteAccess Function()? get documentWriteAccess =>
-      writable ? super.documentWriteAccess : null;
+  SafeWriteAccess Function()? get writeAccess =>
+      writable ? super.writeAccess : null;
 
   @override
   Future<BridgeGroupPage> groups(int offset) async {
@@ -656,6 +656,55 @@ void main() {
     expect(access.metadataMutations, 1);
     expect(access.saves, 2);
     expect(access.savedTitle, 'Renamed vault');
+  });
+
+  testWidgets('the shared editor discards pending Mac attachment tokens on retirement', (tester) async {
+    tester.view.physicalSize = const Size(1100, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const channel = MethodChannel('synthetic/mac-attachment');
+    final calls = <MethodCall>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'stageAttachment') {
+        return {'name': 'fixture.bin', 'bytes': 1, 'token': 'pending'};
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final access = _EditableAccess(access: const MacosSafeWriteAccess(channel));
+    final detail = await access.detail('synthetic-entry');
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: DocumentEntryEditor(
+            access: access,
+            detail: detail,
+            groups: const [],
+            groupLocationNode: (_) => null,
+            isSelected: () => true,
+            onClose: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final extras = find.text('补充信息');
+    await tester.ensureVisible(extras);
+    await tester.tap(extras);
+    await tester.pumpAndSettle();
+    final add = find.byKey(const Key('workspace-add-attachment'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-added-fixture.bin')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(calls.map((call) => call.method), ['stageAttachment', 'discardStagedAttachment']);
+    expect(calls.last.arguments, {'token': 'pending'});
   });
 
   testWidgets('document attachment addition retries without selecting another file', (

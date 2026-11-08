@@ -10,6 +10,7 @@ import '../entry_templates.dart';
 import '../entry_workspace.dart';
 import '../group_labels.dart';
 import '../platform/safe_write_access.dart';
+import '../platform/attachment_staging_access.dart';
 import '../platform/composition.dart';
 import '../totp_setup_dialog.dart';
 import 'draft_attachments.dart';
@@ -70,10 +71,11 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   Set<String> get removed => draftAttachments.removed;
   List<DraftAttachment> get added => draftAttachments.added;
   List<DraftAttachment> get attachments => draftAttachments.existing;
-  late final DocumentSafeWriteAccess? draftWriteAccess = widget
+  late final SafeWriteAccess? draftWriteAccess = widget
       .access
-      .documentWriteAccess
+      .writeAccess
       ?.call();
+  AttachmentStagingAccess? attachmentStaging;
   bool selectingAttachment = false, generating = false;
   final draftDialogs = DraftDialogs();
 
@@ -124,6 +126,15 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   @override
   void dispose() {
     closeAttachmentScope();
+    final staging = attachmentStaging;
+    if (draftWriteAccess is! DocumentSafeWriteAccess && staging != null) {
+      for (final attachment in added) {
+        final token = attachment.token;
+        if (token != null) {
+          unawaited(staging.discard(token).catchError((Object _) {}));
+        }
+      }
+    }
     draftDialogs.close(afterFrame: true);
     for (final field in fields) {
       field.dispose();
@@ -288,7 +299,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
 
   void closeAttachmentScope() {
     final access = draftWriteAccess;
-    if (access is DocumentAttachmentWriteAccess) {
+    if (access is DocumentSafeWriteAccess) {
       unawaited(access.close(widget.access.session).catchError((Object _) {}));
     }
   }
@@ -300,7 +311,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         staged ||
         blocked ||
         selectingAttachment ||
-        access is! DocumentAttachmentWriteAccess)
+        access is! AttachmentWriteAccess)
       return;
     setState(() => selectingAttachment = true);
     try {
@@ -309,6 +320,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       if (!current) return;
       if (staging == null)
         throw PlatformException(code: 'attachment_unavailable');
+      attachmentStaging = staging;
       if (removeToken != null) {
         await staging.discard(removeToken);
         if (current)
@@ -373,7 +385,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
             isSelected: () => current,
             attachmentAccess: draft.attachmentTokens.isEmpty
                 ? null
-                : draftWriteAccess as DocumentAttachmentWriteAccess,
+                : draftWriteAccess as AttachmentWriteAccess,
           );
           if (creating) createdId = accepted.entryId;
           return accepted.revision;
@@ -519,7 +531,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       loadingMoreAttachments: loadingMoreAttachments,
       onLoadMoreAttachments: loadMoreAttachments,
       addedAttachments: [for (final attachment in added) attachment.toMap()],
-      onAddAttachment: draftWriteAccess is DocumentAttachmentWriteAccess
+      onAddAttachment: draftWriteAccess is AttachmentWriteAccess
           ? () => changeAttachment()
           : null,
       onRemoveAddedAttachment: (token) => changeAttachment(removeToken: token),

@@ -614,7 +614,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         createWorkspace: (session, sessionCurrent) => RustVaultWorkspaceAccess(
           session,
           sessionCurrent,
-          documentWriteAccess: writer == null || saveAccess == null
+          writeAccess: writer == null || saveAccess == null
               ? null
               : () => saveAccess(writer),
           backupReadAccess: backupReadAccess?.call(source.toInt()),

@@ -139,7 +139,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       enabled: () {
         final access = widget.access;
         return workspaceCurrent && !editingEntry &&
-            access is RustVaultWorkspaceAccess && access.documentWriteAccess != null &&
+            access is RustVaultWorkspaceAccess && access.writeAccess != null &&
             groupIndex[group]?.recycled != true && groupIndex[group]?.recycleBin != true;
       },
       execute: () => setState(() {
@@ -415,7 +415,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       useRootNavigator: false,
       showRestoreNavigation: access.canManageEntryMetadata,
       showBackupOptions:
-          access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
+          access is RustVaultWorkspaceAccess && access.writeAccess != null,
     );
   }
 
@@ -432,7 +432,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       if (!current()) return;
       final inputs = VaultSettingsInputs(snapshot);
       final writable = access is RustVaultWorkspaceAccess &&
-          access.documentWriteAccess != null ? access : null;
+          access.writeAccess != null ? access : null;
       final coordinator = MutationSaveCoordinator(onUnconfirmed: writable?.blockDocumentWrites);
       bool staged() => coordinator.receipt.pendingRevision != null;
       try {
@@ -628,7 +628,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       builder: builder,
     );
     final restored = access.onBackupRestored;
-    final canRestore = access.documentWriteAccess != null && restored != null;
+    final canRestore = access.writeAccess != null && restored != null;
     setState(() => browsingBackups = true);
     try {
       final ready = await prepareBackupBrowser(
@@ -636,7 +636,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         prepare: () => prepareBackupSession(
           session: access.session,
           isCurrent: current,
-          save: access.documentWriteAccess == null ? null : access.saveDocument,
+          save: access.writeAccess == null ? null : access.saveDocument,
         ),
         presentRetry: present<bool>,
       );
@@ -739,7 +739,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       groups: groups,
       width: layout.sidebarPaneWidth,
       collapsed: collapsedGroups,
-      writable: access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
+      writable: access is RustVaultWorkspaceAccess && access.writeAccess != null,
       commands: workspaceCommands,
       onSelect: chooseGroup,
       onToggle: navigationController.toggleGroup,
@@ -751,7 +751,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool canEditGroup(GroupEditorRequest request) {
     final access = widget.access;
     if (!mounted || !access.active || editingEntry ||
-        access is! RustVaultWorkspaceAccess || access.documentWriteAccess == null) {
+        access is! RustVaultWorkspaceAccess || access.writeAccess == null) {
       return false;
     }
     final item = groupIndex[request.id ?? request.parent ?? group];
@@ -829,7 +829,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool canOperateGroup(GroupOperationRequest request) {
     final access = widget.access, item = groupIndex[request.id];
     if (!mounted || !access.active || editingEntry ||
-        access is! RustVaultWorkspaceAccess || access.documentWriteAccess == null ||
+        access is! RustVaultWorkspaceAccess || access.writeAccess == null ||
         item == null || !request.allowsTarget(
           root: item.parent == null,
           recycleBin: item.recycleBin,
@@ -1216,7 +1216,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   bool changingStructure = false;
   bool get canWrite => detailCurrent &&
       widget.access is RustVaultWorkspaceAccess &&
-      (widget.access as RustVaultWorkspaceAccess).documentWriteAccess != null;
+      (widget.access as RustVaultWorkspaceAccess).writeAccess != null;
   bool get recycled => detail?.location?.recycled == true;
   bool get canEdit => canWrite && !recycled && !changingStructure;
 

@@ -600,7 +600,7 @@ void main() {
     expect(model.unlocked, isTrue);
     final access = model.workspace! as RustVaultWorkspaceAccess;
     expect(access.active, isTrue);
-    expect(access.documentWriteAccess, isNull);
+    expect(access.writeAccess, isNull);
   });
 
   test('switching a document vault saves the submitted revision before choosing a file', () async {

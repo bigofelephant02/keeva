@@ -28,8 +28,7 @@ typedef DocumentSaveAccessFactory = DocumentSafeWriteAccess Function(
   BridgeSafeSavePolicy Function() readPolicy,
 );
 
-abstract interface class DocumentAttachmentWriteAccess
-    implements DocumentSafeWriteAccess {
+abstract interface class AttachmentWriteAccess implements SafeWriteAccess {
   Future<AttachmentStagingAccess?> attachmentStaging(BridgeUnlockState session);
 }
 
@@ -65,6 +64,18 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
   }
 }
 
-const macosSafeWriteAccess = ChannelSafeWriteAccess(
+abstract interface class DocumentAttachmentWriteAccess
+    implements DocumentSafeWriteAccess, AttachmentWriteAccess {}
+
+class MacosSafeWriteAccess extends ChannelSafeWriteAccess
+    implements AttachmentWriteAccess {
+  const MacosSafeWriteAccess(super.channel);
+
+  @override
+  Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async =>
+      ChannelAttachmentStagingAccess(channel);
+}
+
+const macosSafeWriteAccess = MacosSafeWriteAccess(
   MethodChannel('dev.keeplune/core'),
 );

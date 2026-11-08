@@ -655,6 +655,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       platformEntryMetadata: entryMetadataRepository,
       vaultNavigationStore: services.vaultNavigationStore,
       websiteLauncher: services.websiteLauncher,
+      attachmentExportAccess: services.attachmentExportAccess,
+      backupReadAccess: services.backupReadAccess,
+      writeAccess: session.editable && services.safeWriteAccess != null
+          ? () => services.safeWriteAccess!
+          : null,
     );
   }
 

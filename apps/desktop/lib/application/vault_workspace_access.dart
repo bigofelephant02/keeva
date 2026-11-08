@@ -128,11 +128,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.websiteLauncher,
     this.attachmentExportAccess,
     this.clipboardSeconds,
-    DocumentSafeWriteAccess Function()? documentWriteAccess,
+    SafeWriteAccess Function()? writeAccess,
     this.backupReadAccess,
     this.onBackupRestored,
     this.onVaultRenamed,
-  }) : _documentWriteAccess = documentWriteAccess;
+  }) : _writeAccess = writeAccess;
   final Future<String> Function()? entryMetadataDirectory;
   final LocalEntryMetadataRepository? platformEntryMetadata;
   final ChannelVaultNavigationStore? vaultNavigationStore;
@@ -198,10 +198,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
   }
 
-  final DocumentSafeWriteAccess Function()? _documentWriteAccess;
+  final SafeWriteAccess Function()? _writeAccess;
   bool _documentWritesBlocked = false;
-  DocumentSafeWriteAccess Function()? get documentWriteAccess =>
-      _documentWritesBlocked ? null : _documentWriteAccess;
+  SafeWriteAccess Function()? get writeAccess =>
+      _documentWritesBlocked ? null : _writeAccess;
 
   void blockDocumentWrites() => _documentWritesBlocked = true;
 
@@ -222,7 +222,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int revision, {
     required bool Function() isCurrent,
   }) async {
-    final access = documentWriteAccess?.call();
+    final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     return withWriteAccess(session, access, () => mutateVault(
       session,
@@ -238,15 +238,15 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final void Function(String name)? onVaultRenamed;
 
   bool get canStageDocumentAttachment =>
-      documentWriteAccess?.call() is DocumentAttachmentWriteAccess;
+      writeAccess?.call() is AttachmentWriteAccess;
 
   Future<int?> addDocumentAttachment(
     String id,
     int revision, {
     required bool Function() isSelected,
   }) async {
-    final access = documentWriteAccess?.call();
-    if (access is! DocumentAttachmentWriteAccess) throw _documentWriteUnavailable();
+    final access = writeAccess?.call();
+    if (access is! AttachmentWriteAccess) throw _documentWriteUnavailable();
     bool current() => active && isSelected();
     return withWriteAccess(session, access, () async {
       final staging = await access.attachmentStaging(session);
@@ -281,7 +281,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool deleting,
     required bool Function() isSelected,
   }) async {
-    final access = documentWriteAccess?.call();
+    final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     return withWriteAccess(session, access, () => mutateHistoryVersion(
       session, id, revision, index,
@@ -291,7 +291,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   Future<core.BridgeSaveState> documentCredentialState() async {
-    final access = documentWriteAccess?.call();
+    final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     return withWriteAccess(session, access, () => readSaveState(
       session, access: access, isCurrent: isCurrent,
@@ -303,7 +303,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String password, {
     required bool Function() isSelected,
   }) async {
-    final access = documentWriteAccess?.call();
+    final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     return withWriteAccess(session, access, () => changeMasterPasswordCandidate(
       session, expected, password,
@@ -328,7 +328,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     BigInt revision, {
     required bool Function() isCommandCurrent,
   }) async {
-    final factory = documentWriteAccess;
+    final factory = writeAccess;
     if (factory == null) throw _documentWriteUnavailable();
     return restoreBackupAfterConfirmation(
       session: session,
@@ -342,7 +342,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   Future<void> saveDocument(BigInt revision) async {
-    final access = documentWriteAccess;
+    final access = writeAccess;
     if (access == null) throw _documentWriteUnavailable();
     await safeSaveVault(
       session,
@@ -381,9 +381,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int revision,
     DraftSubmission submission, {
     required bool Function() isSelected,
-    DocumentAttachmentWriteAccess? attachmentAccess,
+    AttachmentWriteAccess? attachmentAccess,
   }) {
-    final access = documentWriteAccess;
+    final access = writeAccess;
     if (access == null) throw _documentWriteUnavailable();
     return commitEntryWorkspace(
       session,
@@ -616,7 +616,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       session: session,
       isCurrent: current,
       authorize: authorize,
-      save: save ?? (documentWriteAccess == null ? null : saveDocument),
+      save: save ?? (writeAccess == null ? null : saveDocument),
     );
     if (revision == null || !current()) return null;
     return prepareManualBackup(
