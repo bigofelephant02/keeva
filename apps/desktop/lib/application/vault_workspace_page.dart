@@ -658,7 +658,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             loading = true;
             entryListError = null;
           });
-          debounce = Timer(const Duration(milliseconds: 250), load);
+          debounce = Timer(workspaceSearchDelay, load);
+        },
+        onNavigate: (delta) {
+          if (!workspaceCurrent || loading) return;
+          final entry = adjacentWorkspaceEntry(entries, selected, delta);
+          if (entry != null) select(entry['id'] as String);
         },
         order: order,
         descending: descending,

@@ -73,7 +73,15 @@ Widget _protectedTextField(TextField field, {String? semanticLabel}) {
 // proxy. Use our public AppKit input transport for the single search control.
 Widget platformSearchField(TextField field, {ValueChanged<int>? onNavigate}) {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS) {
-    return Semantics(label: '搜索条目', child: field);
+    final input = Semantics(label: '搜索条目', child: field);
+    if (onNavigate == null) return input;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => onNavigate(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => onNavigate(1),
+      },
+      child: input,
+    );
   }
   return KeyedSubtree(
     key: ValueKey(protectedClipboard.revision),

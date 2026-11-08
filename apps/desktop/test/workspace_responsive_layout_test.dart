@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
 import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/entry_list_row.dart';
+import 'package:keeplune/application/workspace_entry_query.dart';
+import 'package:keeplune/secure_input.dart';
 import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -14,6 +17,32 @@ const entries = Key('test-entries');
 const detail = Key('test-detail');
 
 void main() {
+  testWidgets('search arrow keys use the shared result selection boundaries', (
+    tester,
+  ) async {
+    final entries = <Map<String, dynamic>>[{'id': 'first'}, {'id': 'last'}];
+    String? selected;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: platformSearchField(
+        const TextField(),
+        onNavigate: (delta) {
+          final entry = adjacentWorkspaceEntry(entries, selected, delta);
+          if (entry != null) selected = entry['id'] as String;
+        },
+      )),
+    ));
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(selected, 'first');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(selected, 'last');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(selected, 'last');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    expect(selected, 'first');
+  });
+
   testWidgets('toolbar returns from a narrow detail and uses shared commands',
       (tester) async {
     const navigation = WindowNavigation(pane: NavigationPane.detail);

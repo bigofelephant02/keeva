@@ -49,6 +49,21 @@ Future<List<Map<String, dynamic>>?> _collectWorkspaceEntries({
   return matches;
 }
 
+const workspaceSearchDelay = Duration(milliseconds: 250);
+
+Map<String, dynamic>? adjacentWorkspaceEntry(
+  List<Map<String, dynamic>> entries,
+  String? selection,
+  int delta,
+) {
+  if (entries.isEmpty || delta == 0) return null;
+  final index = entries.indexWhere((entry) => entry['id'] == selection);
+  final next = index < 0
+      ? (delta > 0 ? 0 : entries.length - 1)
+      : (index + delta).clamp(0, entries.length - 1);
+  return next == index ? null : entries[next];
+}
+
 const workspaceEntryPageSize = 100;
 
 typedef WorkspaceEntryPage = ({

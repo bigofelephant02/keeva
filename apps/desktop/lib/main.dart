@@ -3818,7 +3818,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       clearSelection();
     });
     searchTimer = Timer(
-      const Duration(milliseconds: 250),
+      workspaceSearchDelay,
       () => unawaited(page(0)),
     );
   }
@@ -3834,12 +3834,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       return;
     final focused = FocusManager.instance.primaryFocus?.context?.widget;
     if (focused is EditableText) return;
-    final index = entries.indexWhere((entry) => entry['id'] == selected);
-    final next = index < 0
-        ? (delta > 0 ? 0 : entries.length - 1)
-        : (index + delta).clamp(0, entries.length - 1);
-    if (next == index) return;
-    unawaited(selectEntry(entries[next]));
+    final entry = adjacentWorkspaceEntry(entries, selected, delta);
+    if (entry != null) unawaited(selectEntry(entry));
   }
 
   Future<void> selectEntry(Map<String, dynamic> entry) async {
@@ -8662,9 +8658,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           search: filter,
                                           searchFocus: searchFocus,
                                           onSearch: searchChanged,
-                                          wrapSearch: (input) => platformSearchField(
-                                            input, onNavigate: moveSelectionBy,
-                                          ),
+                                          onNavigate: moveSelectionBy,
                                           order: entryOrder,
                                           descending: orderDescending,
                                           onSort: busy || editing || loadingFilteredEntries

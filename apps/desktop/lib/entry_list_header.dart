@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'application/entry_order.dart';
+import 'secure_input.dart';
 import 'application/vault_navigation_location.dart';
 
 class EntryListHeader extends StatelessWidget {
@@ -16,7 +17,7 @@ class EntryListHeader extends StatelessWidget {
     required this.descending,
     required this.onSort,
     this.searchFocus,
-    this.wrapSearch,
+    this.onNavigate,
   });
 
   final VaultNavigationSection section;
@@ -27,7 +28,7 @@ class EntryListHeader extends StatelessWidget {
   final bool descending;
   final ValueChanged<EntryOrder>? onSort;
   final FocusNode? searchFocus;
-  final Widget Function(TextField)? wrapSearch;
+  final ValueChanged<int>? onNavigate;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +72,7 @@ class EntryListHeader extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
           child: Row(
             children: [
-              Expanded(child: wrapSearch?.call(input) ?? input),
+              Expanded(child: platformSearchField(input, onNavigate: onNavigate)),
               const SizedBox(width: 8),
               KMenu<EntryOrder>(
                 tooltip: '排序：${order.label}',
