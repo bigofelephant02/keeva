@@ -7,10 +7,10 @@ import '../application/recent_file_history.dart';
 import '../bridge/editing_state.dart';
 import '../bridge/backup_browser.dart';
 import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSavePolicy;
-import '../src/rust/frb_generated.dart';
 import 'attachment_staging_access.dart';
 import 'backup_read_access.dart';
 import 'contracts.dart';
+import 'core_runtime.dart';
 import 'document_files.dart';
 import 'safe_write_access.dart';
 
@@ -20,7 +20,7 @@ class LinuxDocumentRuntime implements CoreRuntime {
     final library = File(Platform.resolvedExecutable).parent.uri
         .resolve('lib/libvault_native.so')
         .toFilePath();
-    return RustLib.init(externalLibrary: ExternalLibrary.open(library));
+    return initializeRustRuntime(ExternalLibrary.open(library));
   }
 }
 

@@ -2,9 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../bridge/open_result.dart';
-import '../src/rust/frb_generated.dart';
-import '../src/rust/api.dart';
 import 'contracts.dart';
+import 'core_runtime.dart';
 
 /// Compatibility adapter around the existing macOS capability bridge. Business
 /// admission and recovery remain in Rust; this adapter validates transport only.
@@ -108,18 +107,9 @@ class MacosVaultLocations implements VaultLocations {
 
 class MacosCoreRuntime implements CoreRuntime {
   @override
-  Future<void> initialize() async {
-    try {
-      await RustLib.init(
-        externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
-      );
-      if (await bridgeAbiVersion() != 2)
-        throw StateError('Unsupported bridge ABI');
-    } catch (_) {
-      RustLib.dispose();
-      rethrow;
-    }
-  }
+  Future<void> initialize() => initializeRustRuntime(
+    ExternalLibrary.process(iKnowHowToUseIt: true),
+  );
 }
 
 /// Adapts the AppKit title bar, menus and pointer state to the Flutter window.

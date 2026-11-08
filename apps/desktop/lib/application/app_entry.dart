@@ -15,7 +15,7 @@ import '../welcome_page.dart';
 import '../adaptive_page_surface.dart';
 
 /// Shared entry routing by declared capability, never by operating system.
-/// Welcome rendering requires no database or native runtime initialization.
+/// The welcome page for unsupported builds never initializes the runtime.
 class AppEntry extends ConsumerWidget {
   const AppEntry({super.key, required this.readyWorkspace});
   final Widget readyWorkspace;
@@ -23,13 +23,6 @@ class AppEntry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ref.watch(platformServicesProvider);
-    if (services.supports(PlatformCapability.coreRuntime) &&
-        services.documentFiles == null) {
-      return BridgeBootstrap(
-        initialize: services.runtime.initialize,
-        child: readyWorkspace,
-      );
-    }
     DocumentSafeWriteAccess Function(int)? bindSaveAccess(
       DocumentSaveAccessFactory? factory,
     ) {
@@ -44,28 +37,35 @@ class AppEntry extends ConsumerWidget {
     }
 
     final files = services.documentFiles;
-    if (files != null) {
-      return VaultEntryPage(
-        systemLockEvents: services.systemLockEvents,
-        canCreate: services.supports(PlatformCapability.documentCreation),
-        createUseCase: () => DocumentVaults(
-          files,
-          services.runtime,
-          clipboard: services.clipboard,
-          entryMetadataDirectory: services.entryMetadataDirectory,
-          websiteLauncher: services.websiteLauncher,
-          attachmentExportAccess: services.attachmentExportAccess,
-          creationAccess: services.vaultCreationAccess,
-          recoverySaveAccess: bindSaveAccess(
-            services.documentRecoverySaveAccess,
-          ),
-          editingSaveAccess: bindSaveAccess(services.documentEditingSaveAccess),
-          backupReadAccess: services.documentBackupReadAccess,
-          preferences: () => ref.read(appPreferencesProvider),
-          restoreRecentOnStartup: () => ref
-              .read(appPreferencesProvider.notifier)
-              .restoreRecentOnStartup(),
-        ),
+    if (services.supports(PlatformCapability.coreRuntime)) {
+      final runtime = ref.watch(sharedCoreRuntimeProvider);
+      return BridgeBootstrap(
+        key: ObjectKey(runtime),
+        initialize: runtime.initialize,
+        child: files == null
+            ? readyWorkspace
+            : VaultEntryPage(
+                systemLockEvents: services.systemLockEvents,
+                canCreate: services.supports(PlatformCapability.documentCreation),
+                createUseCase: () => DocumentVaults(
+                  files,
+                  runtime,
+                  clipboard: services.clipboard,
+                  entryMetadataDirectory: services.entryMetadataDirectory,
+                  websiteLauncher: services.websiteLauncher,
+                  attachmentExportAccess: services.attachmentExportAccess,
+                  creationAccess: services.vaultCreationAccess,
+                  recoverySaveAccess: bindSaveAccess(
+                    services.documentRecoverySaveAccess,
+                  ),
+                  editingSaveAccess: bindSaveAccess(services.documentEditingSaveAccess),
+                  backupReadAccess: services.documentBackupReadAccess,
+                  preferences: () => ref.read(appPreferencesProvider),
+                  restoreRecentOnStartup: () => ref
+                      .read(appPreferencesProvider.notifier)
+                      .restoreRecentOnStartup(),
+                ),
+              ),
       );
     }
 

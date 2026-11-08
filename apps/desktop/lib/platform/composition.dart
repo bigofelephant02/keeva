@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
+import 'core_runtime.dart';
 import 'android_documents.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
@@ -22,6 +23,10 @@ import 'macos_services.dart';
 /// provider with synthetic implementations, not production channel mocks.
 final platformServicesProvider = Provider<PlatformServices>(
   (ref) => createPlatformServices(defaultTargetPlatform),
+);
+
+final sharedCoreRuntimeProvider = Provider<SharedCoreRuntime>(
+  (ref) => SharedCoreRuntime(ref.watch(platformServicesProvider).runtime),
 );
 
 Future<String> _entryMetadataDirectory(MethodChannel channel) async {

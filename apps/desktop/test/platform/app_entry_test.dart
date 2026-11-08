@@ -7,6 +7,7 @@ import 'package:keeplune/application/app_entry.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/main.dart' show KeepluneApp;
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/platform/document_files.dart';
 
 class CountingRuntime implements CoreRuntime {
   CountingRuntime({this.pending});
@@ -18,6 +19,14 @@ class CountingRuntime implements CoreRuntime {
     starts++;
     await pending;
   }
+}
+
+class EmptyDocuments implements DocumentFiles {
+  @override
+  Future<List<RecentLocation>> recent() async => [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -52,6 +61,31 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator)),
       same(navigator),
     );
+    expect(runtime.starts, 1);
+  });
+
+  testWidgets('document entry waits for the shared runtime exactly once', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    final runtime = CountingRuntime(pending: pending.future);
+    final services = PlatformServices(
+      capabilities: {PlatformCapability.coreRuntime},
+      locations: UnsupportedLocations(),
+      runtime: runtime,
+      documentFiles: EmptyDocuments(),
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [platformServicesProvider.overrideWithValue(services)],
+      child: const KeepluneApp(
+        home: AppEntry(readyWorkspace: Text('native session UI')),
+      ),
+    ));
+    expect(find.text('正在启动…'), findsOneWidget);
+    expect(find.text('打开密码库'), findsNothing);
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('打开密码库'), findsOneWidget);
     expect(runtime.starts, 1);
   });
 
