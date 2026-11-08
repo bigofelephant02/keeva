@@ -8496,7 +8496,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     ),
                                   ),
                               entries: (context, layout) {
-                                final design = KDesign.of(context);
                                 return contextPane(
                                       EntryListPane(
                                         onGroups: layout.narrow
@@ -8694,8 +8693,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         key: Key('entry-$index'),
                                                         compact: widget.listDensity == 'compact',
                                                         selected: selected == entry['id'],
-                                                        title: entry['title'] as String? ?? '条目',
-                                                        username: entry['username'] as String?,
+                                                        entry: entry,
+                                                        iconBytes: selected == entry['id'] ? selectedIconBytes : null,
                                                         leading:
                                                             batchSelecting
                                                             ? KCheckbox(
@@ -8719,13 +8718,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                         );
                                                                       },
                                                               )
-                                                            : EntryAvatar(
-                                                                title: entry['title'] as String? ?? '',
-                                                                entryType: entry['entryType'] as String?,
-                                                                username: entry['username'] as String?,
-                                                                bytes: selected == entry['id'] ? selectedIconBytes : null,
-                                                                size: design.metrics.workspaceRowIcon,
-                                                              ),
+                                                            : null,
                                                         onTap: busy
                                                             ? null
                                                             : () => unawaited(

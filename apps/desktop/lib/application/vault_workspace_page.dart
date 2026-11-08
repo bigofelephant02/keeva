@@ -658,7 +658,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   Widget listPane({required bool narrow}) {
-    final d = KDesign.of(context);
     return EntryListPane(
       onGroups: narrow
           ? () => navigationController.showPane(NavigationPane.groups)
@@ -716,27 +715,15 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         entries: entries,
         order: order,
         recent: displayedRecent,
-        buildRow: (_, entry) {
-          final title = entry['title'] as String? ?? '未命名条目';
-          final username = entry['username'] as String? ?? '';
-          return EntryListRow(
-            selected: selected == entry['id'],
-            title: title,
-            username: username,
-            leading: EntryAvatar(
-              title: title,
-              username: username,
-              entryType: entry['entryType'] as String?,
-              bytes: selected == entry['id'] &&
-                      selectedIcon?.id == selected
-                  ? selectedIcon?.bytes
-                  : null,
-              size: d.metrics.workspaceRowIcon,
-            ),
-            compact: listDensity == 'compact',
-            onTap: () => select(entry['id'] as String),
-          );
-        },
+        buildRow: (_, entry) => EntryListRow(
+          entry: entry,
+          selected: selected == entry['id'],
+          iconBytes: selected == entry['id'] && selectedIcon?.id == selected
+              ? selectedIcon?.bytes
+              : null,
+          compact: listDensity == 'compact',
+          onTap: () => select(entry['id'] as String),
+        ),
       ),
       footer: EntryListFooter(
         total: total,

@@ -17,6 +17,21 @@ const entries = Key('test-entries');
 const detail = Key('test-detail');
 
 void main() {
+  testWidgets('shared row uses the login avatar and preserves a missing title', (
+    tester,
+  ) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: KeepluneTheme.create(Brightness.light),
+      home: const Scaffold(
+        body: EntryListRow(entry: {'id': 'entry', 'username': 'synthetic'}),
+      ),
+    ));
+
+    expect(find.text('条目'), findsOneWidget);
+    expect(find.text('synthetic'), findsOneWidget);
+    expect(find.byIcon(Icons.key_rounded), findsOneWidget);
+  });
+
   testWidgets('search arrow keys use the shared result selection boundaries', (
     tester,
   ) async {

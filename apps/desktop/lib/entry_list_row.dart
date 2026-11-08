@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -50,34 +52,40 @@ class EntryListPane extends StatelessWidget {
 class EntryListRow extends StatelessWidget {
   const EntryListRow({
     super.key,
-    required this.title,
-    this.username,
+    required this.entry,
     this.selected = false,
     this.compact = false,
     this.leading,
+    this.iconBytes,
     this.onTap,
   });
 
-  final String title;
-  final String? username;
+  final Map<String, dynamic> entry;
   final bool selected, compact;
   final Widget? leading;
+  final Uint8List? iconBytes;
   final VoidCallback? onTap;
+
   @override
-  Widget build(BuildContext context) => KEntryListItem(
-    title: title,
-    subtitle: username,
-    selected: selected,
-    compact: compact,
-    leading:
-        leading ??
-        EntryAvatar(
-          title: title,
-          username: username,
-          size: KDesign.of(context).metrics.workspaceRowIcon,
-        ),
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) {
+    final title = entry['title'] as String?;
+    final username = entry['username'] as String?;
+    return KEntryListItem(
+      title: title ?? '条目',
+      subtitle: username,
+      selected: selected,
+      compact: compact,
+      leading: leading ??
+          EntryAvatar(
+            title: title ?? '',
+            username: username,
+            entryType: entry['entryType'] as String?,
+            bytes: iconBytes,
+            size: KDesign.of(context).metrics.workspaceRowIcon,
+          ),
+      onTap: onTap,
+    );
+  }
 }
 
 /// Shared list chrome. The caller provides the row and its input behavior.
