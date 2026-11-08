@@ -35,9 +35,6 @@ import 'recycle_mutation_dialog.dart';
 import 'manual_backup_flow.dart';
 import 'backup_browser_flow.dart';
 import 'vault_workspace_access.dart';
-import 'entry_website_action.dart';
-import 'entry_field_copy_action.dart';
-import 'entry_field_reveal.dart';
 import 'document_entry_editor.dart';
 import 'draft_history.dart';
 import 'vault_navigation_location.dart';
@@ -1217,10 +1214,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   core.BridgeEntryDetail? get detail => inspector.snapshot?.detail;
   String? actionError;
   String? get error => inspector.error ?? actionError;
-  final fieldReveal = EntryFieldReveal();
   bool editing = false;
-  final websiteAction = EntryWebsiteAction();
-  final fieldCopyAction = EntryFieldCopyAction();
 
   bool get detailCurrent =>
       mounted && detail != null && widget.access.active &&
@@ -1285,7 +1279,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   @override
   void dispose() {
     structureDialogs.close(afterFrame: true);
-    fieldReveal.reset();
     inspector.reset();
     super.dispose();
   }
@@ -1400,47 +1393,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       update: setState,
       onBegin: () {
         actionError = null;
-        fieldReveal.reset();
-        websiteAction.reset();
-        fieldCopyAction.reset();
       },
       onLoaded: (result) => widget.onIconLoaded?.call(result.icon),
-    );
-  }
-
-  Future<void> toggleField(core.BridgeEntryField field) async {
-    final metadata = detail;
-    if (metadata == null || !detailCurrent) return;
-    final access = widget.access;
-    final id = widget.id;
-    await fieldReveal.toggle(
-      field.name,
-      isCurrent: () => detailCurrent && id == widget.id &&
-          identical(access, widget.access) && identical(metadata, detail),
-      read: (_) => access.field(id, field.name, metadata.revision.toInt()),
-      update: setState,
-      onFailure: (_) => actionError = '无法读取字段，请重试。',
-    );
-  }
-
-  Future<void> copy(core.BridgeEntryField field) async {
-    final metadata = detail;
-    if (metadata == null || !detailCurrent) return;
-    final access = widget.access;
-    final id = widget.id;
-    await fieldCopyAction.run(
-      context: context,
-      isCurrent: () =>
-          detailCurrent &&
-          id == widget.id &&
-          identical(access, widget.access) &&
-          identical(metadata, detail),
-      access: access,
-      id: id,
-      field: field.name,
-      revision: metadata.revision.toInt(),
-      onFailure: (failure) =>
-          setState(() => actionError = failure.message ?? '未能复制，请重试。'),
     );
   }
 
@@ -1469,36 +1423,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       barrierDismissible: true,
     );
   }
-
-  Future<void> openWebsite() async {
-    final metadata = detail;
-    if (metadata == null || !detailCurrent) return;
-    final access = widget.access;
-    final id = widget.id;
-    await websiteAction.open(
-      access: access,
-      id: id,
-      revision: metadata.revision.toInt(),
-      isCurrent: () =>
-          detailCurrent &&
-          !editing &&
-          id == widget.id &&
-          identical(access, widget.access) &&
-          identical(metadata, detail),
-      onChanged: () => setState(() {}),
-      onFailure: (failure) => setState(() => actionError = failure.message),
-    );
-  }
-
-  Widget fieldRow(core.BridgeEntryField field) => workspaceEntryField(
-    field: field,
-    access: widget.access,
-    publicValue: inspector.snapshot?.publicValues[field.name],
-    reveal: fieldReveal,
-    onToggle: () => toggleField(field),
-    onOpenWebsite: websiteAction.busy ? null : openWebsite,
-    onCopy: () => copy(field),
-  );
 
   Future<void> showEntryAttachments(
     VaultWorkspaceAccess access, String id, int revision,
@@ -1712,6 +1636,9 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         ),
       );
     }
+    final id = widget.id, snapshot = inspector.snapshot;
+    bool isCurrent() => detailCurrent && identical(metadata, detail) &&
+        identical(access, widget.access) && widget.id == id;
     return EntryDetailReadingPane.forSession(
       title: widget.title,
       location: groupLocation,
@@ -1721,12 +1648,12 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       editTooltip: canEdit ? '编辑条目' : '当前密码库为只读，无法编辑条目',
       favorite: widget.favorite,
       showFavorite: widget.onToggleFavorite != null,
-      hasRevealedFields: fieldReveal.hasRevealedFields,
+      hasRevealedFields: inspector.fields.hasRevealedFields,
       detail: metadata,
       access: access,
       entryId: widget.id,
       selectionStamp: widget.id,
-      isCurrent: () => detailCurrent && identical(metadata, detail),
+      isCurrent: isCurrent,
       notice: switch (error) {
         final message? => KNotice(
           message,
@@ -1735,7 +1662,17 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         ),
         null => null,
       },
-      buildField: fieldRow,
+      buildField: (field) => inspector.fields.row(
+        context: context,
+        field: field,
+        snapshot: snapshot,
+        access: access,
+        id: id,
+        isCurrent: isCurrent,
+        canOpenWebsite: () => !editing,
+        update: setState,
+        onFailure: (failure) => actionError = failure.message ?? '暂时无法操作，请重试。',
+      ),
       entryType: widget.entryType,
       modifiedAt: widget.modifiedAt,
     );

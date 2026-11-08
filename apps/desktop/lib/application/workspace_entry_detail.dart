@@ -7,7 +7,9 @@ import '../bridge/entry_detail.dart';
 import '../src/rust/api.dart' show BridgeEntryDetail, BridgeEntryField;
 import '../vault_detail_field.dart';
 import 'vault_workspace_access.dart';
+import 'entry_field_copy_action.dart';
 import 'entry_field_reveal.dart';
+import 'entry_website_action.dart';
 
 typedef WorkspaceEntryDetail = ({
   BridgeEntryDetail detail,
@@ -31,7 +33,12 @@ Future<WorkspaceEntryDetail?> _readWorkspaceEntryDetail({
         !showsEntryFieldByDefault(field.name, protected: field.protected)) {
       continue;
     }
-    final value = await access.field(id, field.name, detail.revision.toInt());
+    final value = await access.field(
+      id,
+      field.name,
+      detail.revision.toInt(),
+      isSelected: current,
+    );
     if (!current()) return null;
     values[field.name] = value;
   }
@@ -40,6 +47,7 @@ Future<WorkspaceEntryDetail?> _readWorkspaceEntryDetail({
 
 /// Holds one inspector snapshot. Only the latest active read can publish it.
 class WorkspaceEntryDetailState {
+  final fields = WorkspaceEntryFieldActions();
   WorkspaceEntryDetail? snapshot;
   bool loading = false;
   String? error;
@@ -47,6 +55,7 @@ class WorkspaceEntryDetailState {
 
   void reset() {
     _request++;
+    fields.reset();
     snapshot = null;
     loading = false;
     error = null;
@@ -96,25 +105,76 @@ class WorkspaceEntryDetailState {
   }
 }
 
-/// Copy and browser actions depend on the current session's system capabilities.
-Widget workspaceEntryField({
-  required BridgeEntryField field,
-  required VaultWorkspaceAccess? access,
-  required String? publicValue,
-  required EntryFieldReveal reveal,
-  required VoidCallback onToggle,
-  required VoidCallback onCopy,
-  required VoidCallback? onOpenWebsite,
-}) {
-  final name = field.name;
-  return VaultDetailField(
-    name: name,
-    protected: field.protected,
-    publicValue: publicValue,
-    revealedValue: reveal.value(name),
-    onToggle: reveal.isReading(name) ? null : onToggle,
-    showWebsite: name == 'URL' && access?.canOpenWebsite == true,
-    onOpenWebsite: onOpenWebsite,
-    onCopy: access?.canCopy == true ? onCopy : null,
-  );
+/// Transient field actions are tied to the inspector selection that rendered them.
+class WorkspaceEntryFieldActions {
+  final _reveal = EntryFieldReveal();
+  final _copy = EntryFieldCopyAction();
+  final _website = EntryWebsiteAction();
+
+  bool get hasRevealedFields => _reveal.hasRevealedFields;
+
+  void reset() {
+    _reveal.reset();
+    _copy.reset();
+    _website.reset();
+  }
+
+  Widget row({
+    required BuildContext context,
+    required BridgeEntryField field,
+    required WorkspaceEntryDetail? snapshot,
+    required VaultWorkspaceAccess? access,
+    required String id,
+    required bool Function() isCurrent,
+    required bool Function() canOpenWebsite,
+    required void Function(VoidCallback) update,
+    required ValueChanged<PlatformException> onFailure,
+  }) {
+    final name = field.name;
+    final revision = snapshot?.detail.revision.toInt();
+    final canAct = access != null && revision != null;
+    final showWebsite = name == 'URL' && access?.canOpenWebsite == true;
+    bool current() => context.mounted && access?.active == true && isCurrent();
+    void report(PlatformException failure) => update(() => onFailure(failure));
+
+    return VaultDetailField(
+      name: name,
+      protected: field.protected,
+      publicValue: snapshot?.publicValues[name],
+      revealedValue: _reveal.value(name),
+      onToggle: canAct && !_reveal.isReading(name)
+          ? () => _reveal.toggle(
+                name,
+                isCurrent: current,
+                read: (selected) => access.field(id, name, revision, isSelected: selected),
+                update: update,
+                onFailure: (failure) => onFailure(failure is PlatformException && failure.message != null
+                    ? failure
+                    : PlatformException(code: 'field', message: '无法读取字段，请重试。')),
+              )
+          : null,
+      onCopy: canAct && access.canCopy
+          ? () => _copy.run(
+                context: context,
+                isCurrent: current,
+                access: access,
+                id: id,
+                field: name,
+                revision: revision,
+                onFailure: report,
+              )
+          : null,
+      showWebsite: showWebsite,
+      onOpenWebsite: canAct && showWebsite && canOpenWebsite() && !_website.busy
+          ? () => _website.open(
+                access: access,
+                id: id,
+                revision: revision,
+                isCurrent: () => current() && canOpenWebsite(),
+                onChanged: () => update(() {}),
+                onFailure: report,
+              )
+          : null,
+    );
+  }
 }

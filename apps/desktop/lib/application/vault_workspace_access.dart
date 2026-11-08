@@ -92,7 +92,12 @@ abstract interface class VaultWorkspaceAccess {
   });
   Future<core.BridgeGroupPage> groups(int offset);
   Future<core.BridgeEntryDetail> detail(String id);
-  Future<String> field(String id, String name, int revision);
+  Future<String> field(
+    String id,
+    String name,
+    int revision, {
+    bool Function()? isSelected,
+  });
   Future<VaultSettingsSnapshot> settings();
   Future<ManualBackupRequest?> prepareBackup(ManualBackupAccess access);
   Future<core.BridgeHistoryPage> history(String id, int revision, int offset);

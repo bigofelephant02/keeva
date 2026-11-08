@@ -20,9 +20,6 @@ import 'application/vault_open_flow.dart';
 import 'application/vault_navigation_location.dart';
 import 'application/vault_workspace_layout.dart';
 import 'application/vault_workspace_access.dart';
-import 'application/entry_website_action.dart';
-import 'application/entry_field_copy_action.dart';
-import 'application/entry_field_reveal.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
 import 'platform/safe_write_access.dart';
@@ -225,8 +222,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final entryListFocus = FocusNode();
   final inspectorActionFocus = FocusNode();
   Timer? timer, searchTimer;
-  final fieldReveal = EntryFieldReveal();
-  final fieldCopyAction = EntryFieldCopyAction();
   String? name,
       lockedVaultName,
       vaultName,
@@ -238,7 +233,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   int recovery = 0;
   int get groupTotal => groupList.total;
   String? get selectedGroup => sidebarLocation.group;
-  final websiteAction = EntryWebsiteAction();
   final inspector = WorkspaceEntryDetailState();
   BridgeEntryDetail? get selectedDetail => inspector.snapshot?.detail;
   int? get detailRevision => selectedDetail?.revision.toInt();
@@ -1555,7 +1549,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
     searchTimer?.cancel();
-    fieldReveal.reset();
+    inspector.reset();
     workspaceWindow?.handleEvents(null);
     protectedClipboard.invalidate();
     protectedClipboard.onFailure = null;
@@ -1576,7 +1570,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       controller.clear();
     }
     selectionRequest++;
-    fieldCopyAction.reset();
     selected = null;
     selectedTitle = null;
     selectedSummaryUsername = null;
@@ -1584,8 +1577,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       unawaited(MemoryImage(bytes).evict());
     }
     inspector.reset();
-    fieldReveal.reset();
-    websiteAction.reset();
   }
 
   ({String selection, VaultSettingsDraft draft})? pendingVaultSettingsDraft;
@@ -3444,76 +3435,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         savedContentReloadAvailable = false;
       },
       onLoaded: (_) => unawaited(recordRecentEntry(id)),
-    );
-  }
-
-  Future<void> openWebsite() async {
-    final current = token, id = selected, revision = detailRevision;
-    final access = workspaceAccess;
-    if (current == null ||
-        access == null ||
-        id == null ||
-        revision == null ||
-        busy ||
-        editing ||
-        leaving)
-      return;
-    final started = operation, request = selectionRequest;
-    bool sessionCurrent() =>
-        mounted && started == operation && identical(token, current);
-    bool isSelected() =>
-        request == selectionRequest &&
-        selected == id &&
-        detailRevision == revision &&
-        !busy &&
-        !editing &&
-        !leaving;
-    await websiteAction.open(
-      access: access,
-      id: id,
-      revision: revision,
-      isCurrent: () => sessionCurrent() && isSelected(),
-      onChanged: () => setState(() {}),
-      onFailure: (error) => setState(() => failure(error)),
-    );
-  }
-
-  Future<void> fieldAction(String field, {bool copy = false}) async {
-    final current = token,
-        id = selected,
-        generation = operation,
-        request = selectionRequest,
-        revision = detailRevision;
-    final access = workspaceAccess;
-    if (access == null || id == null || revision == null) return;
-    bool inspectorCurrent() =>
-        mounted &&
-        generation == operation &&
-        request == selectionRequest &&
-        identical(current, token) &&
-        selected == id &&
-        detailRevision == revision;
-    if (copy) {
-      await fieldCopyAction.run(
-        context: context,
-        isCurrent: inspectorCurrent,
-        access: access,
-        id: id,
-        field: field,
-        revision: revision,
-        onFailure: (error) => setState(() => failure(error)),
-      );
-      return;
-    }
-
-    await fieldReveal.toggle(
-      field,
-      isCurrent: inspectorCurrent,
-      read: (current) => access.field(id, field, revision, isSelected: current),
-      update: setState,
-      onFailure: (error) => failure(error is PlatformException
-          ? error
-          : PlatformException(code: 'field', message: '无法读取字段，请重试。')),
     );
   }
 
@@ -6634,6 +6555,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Widget selectedReadingPane() {
     final current = token, id = selected!, detail = selectedDetail;
     final request = selectionRequest, started = operation;
+    final access = workspaceAccess, snapshot = inspector.snapshot;
+    bool isCurrent() => mounted && started == operation &&
+        identical(token, current) && request == selectionRequest &&
+        selected == id && identical(selectedDetail, detail);
     return EntryDetailReadingPane.forSession(
       leading: entryIcon(),
       title: selectedTitle ?? '',
@@ -6644,32 +6569,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       editTooltip: current?['editable'] == true
           ? '编辑条目'
           : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-      hasRevealedFields: fieldReveal.hasRevealedFields,
+      hasRevealedFields: inspector.fields.hasRevealedFields,
       detail: detail,
-      access: workspaceAccess,
+      access: access,
       entryId: id,
       selectionStamp: request,
-      isCurrent: () => mounted && started == operation &&
-          identical(token, current) && request == selectionRequest &&
-          selected == id && identical(selectedDetail, detail),
+      isCurrent: isCurrent,
       totpActionsEnabled: !busy && !editing && !leaving,
-      buildField: detailField,
+      buildField: (field) => inspector.fields.row(
+        context: context,
+        field: field,
+        snapshot: snapshot,
+        access: access,
+        id: id,
+        isCurrent: isCurrent,
+        canOpenWebsite: () => !busy && !editing && !leaving,
+        update: setState,
+        onFailure: failure,
+      ),
       entryType: selectedEntrySummary?['entryType'] as String?,
       modifiedAt: selectedEntrySummary?['modifiedAt'] as int?,
     );
   }
-
-  Widget detailField(BridgeEntryField field) => workspaceEntryField(
-    field: field,
-    access: workspaceAccess,
-    publicValue: inspector.snapshot?.publicValues[field.name],
-    reveal: fieldReveal,
-    onOpenWebsite: busy || editing || leaving || websiteAction.busy
-        ? null
-        : openWebsite,
-    onToggle: () => fieldAction(field.name),
-    onCopy: () => fieldAction(field.name, copy: true),
-  );
 
   Widget sidebarPane(VaultWorkspaceLayout layout, bool nativeWindow, Set<String> collapsedGroups) {
     final writable = token?['editable'] == true;

@@ -79,7 +79,12 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
   }
 
   @override
-  Future<String> field(String id, String name, int revision) async {
+  Future<String> field(
+    String id,
+    String name,
+    int revision, {
+    bool Function()? isSelected,
+  }) async {
     reads.add(name);
     return name == 'URL' ? 'https://example.invalid' : 'synthetic-user';
   }
