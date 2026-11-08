@@ -261,8 +261,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     super.dispose();
   }
 
-  bool current(int token) =>
-      mounted && token == entryList.request && widget.access.active;
   int groupRequest = 0;
 
   Future<void> loadGroups() async {
@@ -289,35 +287,22 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   Future<void> load([int next = 0]) async {
     debounce?.cancel();
-    late final int token;
     final access = widget.access;
-    final recentOrder = List<String>.of(recent);
-    bool isCurrent() => current(token) && identical(access, widget.access);
-    setState(() => token = entryList.begin());
-    try {
-      final page = await readWorkspaceEntryPage(
-        read: access.entries,
-        location: sidebarLocation,
-        query: search.text,
-        tag: tagFilter,
-        favorites: favorites,
-        isCurrent: isCurrent,
-        order: entrySort.order,
-        descending: entrySort.descending,
-        recent: recentOrder,
-        offset: next,
-      );
-      if (page != null && isCurrent()) {
-        setState(() => entryList.publish(page, recentOrder));
-      }
-    } catch (failure) {
-      if (isCurrent()) setState(() {
-        entryList.fail(failure);
-        selected = null;
-      });
-    } finally {
-      if (isCurrent()) setState(() => entryList.loading = false);
-    }
+    await entryList.load(
+      read: access.entries,
+      location: sidebarLocation,
+      query: search.text,
+      tag: tagFilter,
+      favorites: favorites,
+      order: entrySort.order,
+      descending: entrySort.descending,
+      recent: List<String>.of(recent),
+      offset: next,
+      sessionIsCurrent: () =>
+          mounted && access.active && identical(access, widget.access),
+      update: setState,
+      onFailure: () => selected = null,
+    );
   }
 
   Future<void> refreshEntryMetadata({String? record, String? toggle}) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/entry_order.dart';
 import 'package:keeplune/application/vault_navigation_location.dart';
@@ -18,6 +20,42 @@ void main() {
     list.reset();
     expect(list.request, request + 2);
     expect(list.displayedRecent, isEmpty);
+    expect(list.loading, isFalse);
+  });
+
+  test('an older query failure cannot clear a newer pending or visible page', () async {
+    final list = WorkspaceEntryListState();
+    final older = Completer<BridgeEntryPage>();
+    final newer = Completer<BridgeEntryPage>();
+    Future<void> load(Completer<BridgeEntryPage> result) => list.load(
+      read: (_, {query = '', group, tag}) => result.future,
+      location: const VaultNavigationLocation(VaultNavigationSection.all),
+      query: '',
+      order: EntryOrder.title,
+      descending: false,
+      recent: const [],
+      offset: 0,
+      sessionIsCurrent: () => true,
+      update: (change) => change(),
+      onFailure: () => fail('a superseded query reported an error'),
+    );
+
+    final first = load(older);
+    final second = load(newer);
+    older.completeError(StateError('superseded'));
+    await first;
+    expect(list.loading, isTrue);
+    expect(list.error, isNull);
+
+    newer.complete(BridgeEntryPage(
+      epoch: 1,
+      revision: 1,
+      total: 1,
+      offset: 0,
+      entries: [{'id': 'new', 'title': 'New'}],
+    ));
+    await second;
+    expect(list.entries.single['id'], 'new');
     expect(list.loading, isFalse);
   });
 

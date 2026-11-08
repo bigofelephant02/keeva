@@ -3608,58 +3608,38 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (generation != operation) return;
     unawaited(rememberNavigationLocation(access));
     unawaited(refreshStructuralHistory());
-    late final int request;
-    setState(() {
-      request = entryList.begin(clearVisible: true);
+    void clearBatch() {
       batchSelecting = false;
       batchIDs.clear();
       batchAnchorID = null;
-    });
-    try {
-      final recentOrder = List<String>.of(recentEntryIDs);
-      final result = await readWorkspaceEntryPage(
-        read: access.entries,
-        location: sidebarLocation,
-        query: query,
-        tag: tagFilter,
-        favorites: favoriteIDs,
-        isCurrent: () => mounted && generation == operation &&
-            request == searchRequest && access.active,
-        expectedEpoch: current['epoch'] as int,
-        order: entrySort.order,
-        descending: entrySort.descending,
-        recent: recentOrder,
-        offset: next,
-      );
-      if (result == null || !mounted || generation != operation || request != searchRequest) {
-        return;
-      }
-      setState(() {
-        entryList.publish(result, recentOrder);
-        batchSelecting = false;
-        batchIDs.clear();
-        batchAnchorID = null;
-        clearSelection();
-      });
-    } on PlatformException catch (e) {
-      if (mounted && generation == operation && request == searchRequest)
-        setState(() {
-          entryList.fail(e);
-          batchSelecting = false;
-          batchIDs.clear();
-          batchAnchorID = null;
-          clearSelection();
-          presentationFailureGeneration++;
-          savedContentReloadAvailable = false;
-        });
-    } finally {
-      if (mounted &&
-          generation == operation &&
-          request == searchRequest &&
-          loadingFilteredEntries) {
-        setState(() => entryList.loading = false);
-      }
     }
+
+    await entryList.load(
+      read: access.entries,
+      location: sidebarLocation,
+      query: query,
+      tag: tagFilter,
+      favorites: favoriteIDs,
+      expectedEpoch: current['epoch'] as int,
+      order: entrySort.order,
+      descending: entrySort.descending,
+      recent: List<String>.of(recentEntryIDs),
+      offset: next,
+      sessionIsCurrent: () => mounted && generation == operation && access.active,
+      update: setState,
+      clearVisible: true,
+      onBegin: clearBatch,
+      onPublished: () {
+        clearBatch();
+        clearSelection();
+      },
+      onFailure: () {
+        clearBatch();
+        clearSelection();
+        presentationFailureGeneration++;
+        savedContentReloadAvailable = false;
+      },
+    );
   }
 
   void searchChanged(String _) {

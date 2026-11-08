@@ -90,6 +90,65 @@ class WorkspaceEntryListState {
     return ++request;
   }
 
+  Future<void> load({
+    required WorkspaceEntryReader read,
+    required VaultNavigationLocation location,
+    required String query,
+    String? tag,
+    Iterable<String> favorites = const [],
+    required EntryOrder order,
+    required bool descending,
+    required List<String> recent,
+    required int offset,
+    int? expectedEpoch,
+    required bool Function() sessionIsCurrent,
+    required void Function(void Function()) update,
+    bool clearVisible = false,
+    void Function()? onBegin,
+    void Function()? onPublished,
+    void Function()? onFailure,
+  }) async {
+    if (!sessionIsCurrent()) return;
+    late final int generation;
+    update(() {
+      generation = begin(clearVisible: clearVisible);
+      onBegin?.call();
+    });
+    bool isCurrent() => request == generation && sessionIsCurrent();
+    WorkspaceEntryPage? page;
+    try {
+      page = await readWorkspaceEntryPage(
+        read: read,
+        location: location,
+        query: query,
+        tag: tag,
+        favorites: favorites,
+        isCurrent: isCurrent,
+        order: order,
+        descending: descending,
+        recent: recent,
+        offset: offset,
+        expectedEpoch: expectedEpoch,
+      );
+    } catch (failure) {
+      if (!isCurrent()) return;
+      update(() {
+        fail(failure);
+        loading = false;
+        onFailure?.call();
+      });
+      return;
+    }
+    if (!isCurrent()) return;
+    final result = page;
+    update(() {
+      loading = false;
+      if (result == null) return;
+      publish(result, recent);
+      onPublished?.call();
+    });
+  }
+
   void beginSearch() {
     begin(clearVisible: true);
     total = 0;
