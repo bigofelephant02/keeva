@@ -178,12 +178,13 @@ class VaultWorkspacePanes extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       if (sidebar case final pane?)
-        SizedBox(width: layout.sidebarPaneWidth, child: pane),
+        SizedBox(key: const ValueKey(NavigationPane.groups), width: layout.sidebarPaneWidth, child: pane),
       if (sidebar != null && entries != null)
         sidebarDivider ??
             const VerticalDivider(width: VaultWorkspaceLayout.dividerWidth),
       if (entries case final pane?)
         SizedBox(
+          key: const ValueKey(NavigationPane.entries),
           width: layout.listPaneWidth(
             preferredListWidth,
             sidebarVisible: sidebar != null,
@@ -193,7 +194,7 @@ class VaultWorkspacePanes extends StatelessWidget {
       if (entries != null && detail != null)
         detailDivider ??
             const VerticalDivider(width: VaultWorkspaceLayout.dividerWidth),
-      if (detail case final pane?) Expanded(child: pane),
+      if (detail case final pane?) Expanded(key: const ValueKey(NavigationPane.detail), child: pane),
     ],
   );
 }

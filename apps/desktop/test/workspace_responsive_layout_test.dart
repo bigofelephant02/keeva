@@ -144,6 +144,50 @@ void main() {
     expect(find.text('测试分组').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('active detail keeps its mounted element across pane changes', (
+    tester,
+  ) async {
+    const editor = Key('active-editor');
+    const navigation = WindowNavigation(pane: NavigationPane.detail);
+    final width = ValueNotifier<double>(1100);
+    addTearDown(width.dispose);
+    tester.view.physicalSize = const Size(1200, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(KeeluneAppShell(
+      home: Scaffold(
+        body: ValueListenableBuilder<double>(
+          valueListenable: width,
+          builder: (_, value, _) => Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: value,
+              height: 450,
+              child: VaultWorkspaceBody(
+                navigation: navigation,
+                hasSelection: true,
+                editorOpen: true,
+                sidebar: (_, _) => const SizedBox(key: sidebar),
+                entries: (_, _) => const SizedBox(key: entries),
+                detail: (_, _) => const TextField(key: editor),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    final element = tester.element(find.byKey(editor));
+    await tester.enterText(find.byKey(editor), 'synthetic unsaved draft');
+    for (final value in [850.0, 600.0, 1100.0]) {
+      width.value = value;
+      await tester.pumpAndSettle();
+      expect(tester.element(find.byKey(editor)), same(element));
+      expect(find.text('synthetic unsaved draft'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('shared panes fit their constraints in ${brightness.name}', (
       tester,

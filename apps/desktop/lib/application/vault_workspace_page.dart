@@ -88,9 +88,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   int request = 0, offset = 0, total = 0;
   bool settingsOpen = false, backingUp = false, browsingBackups = false;
+  bool editingEntry = false;
   late final workspaceCommands = ActionRegistry({
     AppCommand.find: CommandBinding(
-      enabled: () => workspaceCurrent,
+      enabled: () => workspaceCurrent && !editingEntry,
       execute: focusSearch,
     ),
     for (final command in [
@@ -100,33 +101,33 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     ])
       if (widget.windowCommands.bindings[command] case final binding?)
         command: binding.guardedBy(
-          () => command == AppCommand.open
-              ? workspaceCurrent
-              : mounted && widget.access.active,
+          () => mounted && widget.access.active &&
+              (command == AppCommand.lock ||
+                  (!editingEntry && (command != AppCommand.open || workspaceCurrent))),
         ),
     AppCommand.settings: CommandBinding(
-      enabled: () => mounted && widget.access.active &&
+      enabled: () => mounted && widget.access.active && !editingEntry &&
           ref.read(platformServicesProvider).preferences != null,
       execute: appSettings,
     ),
     AppCommand.vaultSettings: CommandBinding(
-      enabled: () => mounted && widget.access.active && !settingsOpen,
+      enabled: () => mounted && widget.access.active && !editingEntry && !settingsOpen,
       execute: showSettings,
     ),
     AppCommand.toggleSidebar: CommandBinding(
-      enabled: () => mounted && widget.access.active,
+      enabled: () => mounted && widget.access.active && !editingEntry,
       execute: toggleSidebar,
     ),
     AppCommand.backupList: CommandBinding(
       enabled: () {
         final access = widget.access;
-        return mounted && access is RustVaultWorkspaceAccess &&
+        return mounted && !editingEntry && access is RustVaultWorkspaceAccess &&
             access.active && access.backupReadAccess != null && !browsingBackups;
       },
       execute: showBackupList,
     ),
     AppCommand.manualBackup: CommandBinding(
-      enabled: () => mounted && widget.access.active && !backingUp &&
+      enabled: () => mounted && widget.access.active && !editingEntry && !backingUp &&
           ref.read(platformServicesProvider).manualBackupAccess != null,
       execute: manualBackup,
     ),
@@ -304,6 +305,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   void select(String id) {
+    if (editingEntry) return;
     setState(() {
       selected = id;
       if (!widget.access.canManageEntryMetadata) {
@@ -747,6 +749,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       id: id,
       onIconLoaded: (bytes) => updateSelectedIcon(id, bytes),
       onSaved: () => unawaited(load(offset)),
+      onEditingChanged: (editing) => setState(() => editingEntry = editing),
       isSelected: () => mounted && selected == id,
       title: summary?['title'] as String? ?? '条目',
       groupLocationNode: groupLocationNode,
@@ -771,6 +774,11 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
+  Widget navigationWhileEditing(Widget child) => ExcludeFocus(
+    excluding: editingEntry,
+    child: IgnorePointer(ignoring: editingEntry, child: child),
+  );
+
   @override
   Widget build(BuildContext context) {
     final preferences = ref.watch(appPreferencesProvider);
@@ -787,9 +795,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         child: VaultWorkspaceBody(
           navigation: navigation,
           hasSelection: selected != null,
+          editorOpen: editingEntry,
           onBack: () => navigationController.showPane(NavigationPane.entries),
           toolbar: (context, layout) {
-            final returnFrom = layout.returnFrom(navigation);
+            final returnFrom = layout.returnFrom(navigation, editorOpen: editingEntry);
             return VaultWorkspaceToolbar(
               title: widget.name,
               returnFrom: returnFrom,
@@ -799,8 +808,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               commands: workspaceCommands,
             );
           },
-          sidebar: (_, layout) => navigationPane(layout),
-          entries: (_, layout) => listPane(narrow: layout.narrow),
+          sidebar: (_, layout) => navigationWhileEditing(navigationPane(layout)),
+          entries: (_, layout) => navigationWhileEditing(listPane(narrow: layout.narrow)),
           detail: (_, _) => detailPane(),
         ),
       ),
@@ -817,6 +826,7 @@ class VaultEntryDetailPane extends StatefulWidget {
     this.entryType,
     this.onIconLoaded,
     this.onSaved,
+    this.onEditingChanged,
     this.isSelected,
     this.username,
     this.groupLocationNode,
@@ -834,6 +844,7 @@ class VaultEntryDetailPane extends StatefulWidget {
   final List<Map<String, dynamic>> Function()? draftGroups;
   final bool favorite;
   final VoidCallback? onToggleFavorite, onSaved;
+  final ValueChanged<bool>? onEditingChanged;
   final int? modifiedAt;
   @override
   State<VaultEntryDetailPane> createState() => _VaultEntryDetailPaneState();
@@ -1131,6 +1142,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           isSelected: () => detailCurrent && identical(metadata, detail),
           onClose: (saved) {
             setState(() => editing = false);
+            widget.onEditingChanged?.call(false);
             if (saved) {
               widget.onSaved?.call();
               unawaited(load());
@@ -1152,7 +1164,12 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           size: 40,
         ),
         showEdit: canEdit,
-        onEdit: canEdit ? () => setState(() => editing = true) : null,
+        onEdit: canEdit
+            ? () {
+                setState(() => editing = true);
+                widget.onEditingChanged?.call(true);
+              }
+            : null,
         favorite: widget.favorite,
         showFavorite: widget.onToggleFavorite != null,
         onFavorite: widget.onToggleFavorite,
