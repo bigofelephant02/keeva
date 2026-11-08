@@ -1,3 +1,5 @@
+import 'accepted_mutation_save.dart';
+import '../bridge/session_write_state.dart';
 import 'backup_browser_flow.dart' show backupRestoreNeedsReopen;
 import '../bridge/vault_unlock.dart' show vaultAuthenticationFailure;
 import 'package:flutter/services.dart';
@@ -43,7 +45,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   Future<bool> open();
   Future<VaultCreationOutcome> create(String title, String password);
   Future<bool> unlock(String password);
-  Future<void> close();
+  Future<void> close({bool finishSubmittedChanges = false});
   void lock();
   void dispose();
 }
@@ -130,7 +132,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         canClose: () => !_disposed && !busy && generation == _generation &&
             identical(selection, _document) && _activeRecentId == id,
         close: () async {
-          await close();
+          await close(finishSubmittedChanges: true);
           return !_disposed && _generation == generation + 1 && _document == null;
         },
         open: (next) async { await openRecent(next); },
@@ -169,7 +171,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     core.BridgeDocumentStageError.invalidArgument => '请检查密码库名称和主密码。',
     _ => '无法完成操作，请重试。',
   };
-  Future<bool> _run(Future<void> Function(int generation) action) async {
+  Future<bool> _run(
+    Future<void> Function(int generation) action, {
+    bool beforeReplacing = false,
+  }) async {
     if (busy) return false;
     final generation = _generation;
     busy = true;
@@ -177,6 +182,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     notifyListeners();
     try {
       await _initialize();
+      if (generation != _generation) return false;
+      if (beforeReplacing && !await _finishSubmittedChanges(generation)) return false;
       if (generation != _generation) return false;
       await action(generation);
       return generation == _generation;
@@ -191,6 +198,32 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
+  Future<bool> _finishSubmittedChanges(int generation) async {
+    final access = _workspace;
+    if (access is! RustVaultWorkspaceAccess) return true;
+    bool current() => !_disposed && generation == _generation &&
+        access.active && identical(access, _workspace);
+    late BigInt revision;
+    return finishSubmittedVaultChanges(
+      isCurrent: current,
+      hasSubmittedChanges: () async {
+        final state = await readSessionWriteState(access.session, isCurrent: current);
+        if (state.needsRecovery) {
+          throw PlatformException(
+            code: 'core_14',
+            message: '上次修改仍需恢复，请锁定后重新解锁密码库。',
+          );
+        }
+        revision = state.revision;
+        return state.dirty;
+      },
+      save: () async {
+        await access.saveDocument(revision);
+        return true;
+      },
+    );
+  }
+
   Future<bool> open() => _open(null);
 
   Future<bool> _open(String? recentId) => _run((generation) =>
@@ -202,6 +235,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (_document?.id != selected.id) await files.release(selected.id);
       },
     ),
+    beforeReplacing: true,
   );
   Future<void> _adopt(
     SelectedDocument selected,
@@ -329,7 +363,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           if (_document?.id != staging.id) await files.release(staging.id);
         }
       }
-    });
+    }, beforeReplacing: true);
     return outcome;
   }
 
@@ -606,7 +640,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     notifyListeners();
   }
 
-  Future<void> close() async {
+  Future<void> close({bool finishSubmittedChanges = false}) async {
+    final generation = _generation;
+    if (finishSubmittedChanges &&
+        (!await _run((_) async {}, beforeReplacing: true) ||
+            generation != _generation)) {
+      return;
+    }
     _windowSession.clearSession(revokePending: true);
     _revokeOpening();
     _revokeCreation();

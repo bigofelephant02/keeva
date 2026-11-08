@@ -4964,15 +4964,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         identical(current, token);
     setState(() => leaving = true);
     try {
-      requireConfirmedMutationState();
-      await refreshEditingState();
-      if (!isCurrent()) return false;
-      if (!dirty) return true;
-      // These edits were already submitted by the user. Complete the existing
-      // Rust safe-save task before navigating; unsubmitted forms stay separate.
-      // Failure or conflict keeps this navigation canceled and retains content.
-      final saved = await save();
-      return saved && isCurrent();
+      return await finishSubmittedVaultChanges(
+        isCurrent: isCurrent,
+        hasSubmittedChanges: () async {
+          requireConfirmedMutationState();
+          await refreshEditingState();
+          return dirty;
+        },
+        save: save,
+      );
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));
       return false;

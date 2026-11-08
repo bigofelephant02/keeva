@@ -563,6 +563,52 @@ void main() {
     expect(access.documentWriteAccess, isNull);
   });
 
+  test('switching a document vault saves the submitted revision before choosing a file', () async {
+    final core = _EditingCore();
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    final files = _EditingFiles();
+    const channel = MethodChannel('test/document-switch-save');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var canSave = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'prepareDocumentSaveScope':
+          return canSave ? 6 : null;
+        case 'closeDocumentSaveScope':
+          return true;
+        default:
+          fail('unexpected save scope method');
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final model = DocumentVaults(
+      files,
+      _Runtime(),
+      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+        writer,
+        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
+        channel: channel,
+      ),
+    );
+    addTearDown(model.dispose);
+
+    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
+    final access = model.workspace;
+    final previous = files.reopened;
+    expect(await model.openRecent(location.id), isFalse);
+    expect(files.reopened, previous);
+    expect(model.workspace, same(access));
+    expect(core.saves, 0);
+
+    canSave = true;
+    expect(await model.openRecent(location.id), isTrue, reason: model.error);
+    expect(core.saves, 1);
+    expect(files.reopened, previous + 1);
+    expect(model.unlocked, isFalse);
+  });
+
   test('document workspace saves only with its confirmed writer and live session', () async {
     final core = _EditingCore();
     RustLib.dispose();

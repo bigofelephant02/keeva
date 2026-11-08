@@ -71,7 +71,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   @override
-  Future<void> close() async {
+  Future<void> close({bool finishSubmittedChanges = false}) async {
     name = null;
     notifyListeners();
   }

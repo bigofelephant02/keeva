@@ -245,7 +245,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       enabled: () => canChangeVault && model.name != null,
       execute: () async {
         back();
-        await model.close();
+        await model.close(finishSubmittedChanges: true);
       },
     ),
     AppCommand.newVault: CommandBinding(
@@ -327,6 +327,10 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         commands: commands,
         useMetaForShortcuts: widget.useMetaForShortcuts,
         workspaceHandlesShortcuts: true,
+        workspaceNotices: [
+          if (model.error case final message?)
+            KNotice(message, kind: KNoticeKind.error),
+        ],
         systemLockEvents: widget.systemLockEvents,
         onSystemLock: () => revokeForSystemEvent(cancelFileWork: true),
         onDetach: () => revokeForSystemEvent(cancelFileWork: true),
