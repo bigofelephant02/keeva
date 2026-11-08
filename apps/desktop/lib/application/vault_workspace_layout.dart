@@ -88,6 +88,12 @@ typedef WorkspacePaneBuilder = Widget Function(
   VaultWorkspaceLayout layout,
 );
 
+typedef WorkspaceNavigationPaneBuilder = Widget Function(
+  BuildContext context,
+  VaultWorkspaceLayout layout,
+  VoidCallback? navigate,
+);
+
 /// Routes window, toolbar and keyboard navigation to the mounted workspace.
 class WorkspaceNavigationCommands {
   final bodyKey = GlobalKey<VaultWorkspaceBodyState>();
@@ -152,8 +158,8 @@ class VaultWorkspaceBody extends StatefulWidget {
     required bool useMetaForShortcuts,
     required ({bool Function() enabled, ValueChanged<int> move}) moveEntries,
     ({bool Function() enabled, VoidCallback run})? dismiss,
-    required WorkspacePaneBuilder sidebar,
-    required WorkspacePaneBuilder entries,
+    required WorkspaceNavigationPaneBuilder sidebar,
+    required WorkspaceNavigationPaneBuilder entries,
     required FocusNode inspectorFocus,
     required WidgetBuilder inspector,
     WorkspacePaneWidthStorage? paneWidthStorage,
@@ -177,8 +183,18 @@ class VaultWorkspaceBody extends StatefulWidget {
           paneWidthStorage: paneWidthStorage,
           onBack: back,
           onEditorBack: onEditorBack,
-          sidebar: sidebar,
-          entries: entries,
+          sidebar: (context, layout) => sidebar(
+            context,
+            layout,
+            layout.narrow && !showToolbar ? back : null,
+          ),
+          entries: (context, layout) => entries(
+            context,
+            layout,
+            layout.narrow && !showToolbar
+                ? () => navigationController.showPane(NavigationPane.groups)
+                : null,
+          ),
           detail: (context, layout) => Material(
             color: Theme.of(context).colorScheme.surface,
             child: Column(

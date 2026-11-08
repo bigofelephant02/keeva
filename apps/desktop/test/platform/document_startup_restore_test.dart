@@ -900,6 +900,10 @@ void main() {
   testWidgets('the application window retains sidebar preference after locking a document', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(700, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     RustLib.dispose();
     RustLib.initMock(api: _EditingCore());
     final locks = StreamController<Object?>();
@@ -925,6 +929,14 @@ void main() {
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
     final workspace = find.byType(VaultWorkspacePage);
+    expect(find.byKey(const Key('list-to-groups')), findsNothing);
+    await tester.tap(find.byKey(const Key('workspace-sidebar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sidebar-pane')), findsOneWidget);
+    expect(find.byKey(const Key('groups-to-list')), findsNothing);
+    await tester.tap(find.byKey(const Key('workspace-sidebar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('filter')), findsOneWidget);
     final contentScope = ProviderScope.containerOf(tester.element(workspace), listen: false);
     expect(contentScope.read(windowNavigationProvider.notifier), same(navigation));
     final view = tester.widget<VaultWorkspacePage>(workspace);

@@ -727,12 +727,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   final workspaceNavigationCommands = WorkspaceNavigationCommands();
 
-  Widget navigationPane(VaultWorkspaceLayout layout, Set<String> collapsedGroups) {
+  Widget navigationPane(
+    VaultWorkspaceLayout layout,
+    Set<String> collapsedGroups,
+    VoidCallback? onEntries,
+  ) {
     final access = widget.access;
     return VaultSidebarPane.workspace(
-      onEntries: layout.narrow
-          ? () => navigationController.showPane(NavigationPane.entries)
-          : null,
+      onEntries: onEntries,
       location: sidebarLocation,
       tag: tagFilter,
       favoriteCount: access.canManageEntryMetadata ? favorites.length : null,
@@ -998,10 +1000,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     if (entry != null) select(entry['id'] as String);
   }
 
-  Widget listPane({required bool narrow}) => EntryListPane.workspace(
-    onGroups: narrow
-        ? () => navigationController.showPane(NavigationPane.groups)
-        : null,
+  Widget listPane(VoidCallback? onGroups) => EntryListPane.workspace(
+    onGroups: onGroups,
     section: sidebarLocation.section,
     tag: tagFilter,
     search: search,
@@ -1160,8 +1160,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       title: widget.name,
       commands: workspaceCommands,
       paneWidthStorage: services.paneWidthStorage,
-      sidebar: (_, layout) => navigationPane(layout, navigation.collapsedGroups),
-      entries: (_, layout) => listPane(narrow: layout.narrow),
+      sidebar: (_, layout, onEntries) =>
+          navigationPane(layout, navigation.collapsedGroups, onEntries),
+      entries: (_, _, onGroups) => listPane(onGroups),
       inspectorFocus: inspectorFocus,
       inspector: (_) => detailPane(),
     );

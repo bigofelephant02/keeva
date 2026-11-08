@@ -6575,16 +6575,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  Widget sidebarPane(VaultWorkspaceLayout layout, bool nativeWindow, Set<String> collapsedGroups) {
+  Widget sidebarPane(
+    VaultWorkspaceLayout layout,
+    bool nativeWindow,
+    Set<String> collapsedGroups,
+    VoidCallback? onEntries,
+  ) {
     final writable = token?['editable'] == true;
     return VaultSidebarPane.workspace(
       location: sidebarLocation,
       tag: tagFilter,
       favoriteCount: favoriteIDs.length,
       recentCount: recentEntryIDs.length,
-      onEntries: layout.narrow
-          ? () => navigationController.showPane(NavigationPane.entries)
-          : null,
+      onEntries: onEntries,
       onFavorites: busy || editing
           ? null
           : () => selectSidebarSection(VaultNavigationSection.favorites),
@@ -6621,12 +6624,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  Widget entryListPane(VaultWorkspaceLayout layout) {
+  Widget entryListPane(VoidCallback? onGroups) {
     final shown = entries;
     return EntryListPane.workspace(
-      onGroups: layout.narrow
-          ? () => navigationController.showPane(NavigationPane.groups)
-          : null,
+      onGroups: onGroups,
       section: sidebarLocation.section,
       tag: tagFilter,
       search: filter,
@@ -7065,9 +7066,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               showToolbar: nativeWindow,
               paneWidthStorage: workspaceWindow,
               onEditorBack: () => unawaited(closeEntryWorkspace()),
-              sidebar: (_, layout) =>
-                  sidebarPane(layout, nativeWindow, navigation.collapsedGroups),
-              entries: (_, layout) => entryListPane(layout),
+              sidebar: (_, layout, onEntries) =>
+                  sidebarPane(layout, nativeWindow, navigation.collapsedGroups, onEntries),
+              entries: (_, _, onGroups) => entryListPane(onGroups),
               inspectorFocus: inspectorActionFocus,
               inspector: (_) => workspaceOpen ? entryEditor() : detailPanel(),
             )
