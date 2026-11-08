@@ -5,7 +5,6 @@ import '../vault_creation_fields.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'vault_session_surface.dart';
 import '../recent_vault_picker.dart';
@@ -325,7 +324,18 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         workspaceBusy: model.busy,
         workspaceNotices: [
           if (model.error case final message?)
-            KNotice(message, kind: KNoticeKind.error),
+            VaultWorkspaceNotice(
+              message,
+              key: const Key('error'),
+              error: true,
+              actions: [
+                if (model.canReselect)
+                  (
+                    label: '重新选择密码库',
+                    run: commands.callback(AppCommand.open),
+                  ),
+              ],
+            ),
         ],
         systemLockEvents: widget.systemLockEvents,
         onSystemLock: () => revokeSession(cancelFileWork: true),

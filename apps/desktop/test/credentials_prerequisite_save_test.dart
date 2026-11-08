@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart' show coreChannel;
+import 'package:keeplune_ui/keeplune_ui.dart' show KTextAction;
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 
@@ -150,7 +151,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '修改主密码…'))
+            .widget<KTextAction>(find.widgetWithText(KTextAction, '修改主密码…'))
             .onPressed,
         isNull,
       );

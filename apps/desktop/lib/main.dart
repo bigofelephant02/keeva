@@ -7144,46 +7144,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               ],
             ),
       workspaceNotices: [
-        if (sourceNotice != null && token != null)
-          MaterialBanner(
+        if (sourceNotice != null && unlocked)
+          VaultWorkspaceNotice(
+            sourceNotice!,
             key: const Key('read-only-notice'),
-            content: Text(sourceNotice!),
-            actions: [
-              KTextAction(
-                onPressed: commands.isEnabled(AppCommand.open)
-                    ? () => commands.invoke(AppCommand.open)
-                    : null,
-                child: const Text('重新打开'),
-              ),
-            ],
+            actions: [(label: '重新打开', run: commandHandler(AppCommand.open))],
           ),
-        if (error != null && !showPasswordError && token != null)
-          MaterialBanner(
+        if (error != null && !showPasswordError && unlocked)
+          VaultWorkspaceNotice(
+            error!,
             key: const Key('error'),
-            content: Semantics(liveRegion: true, child: Text(error!)),
+            error: true,
             actions: [
               if (vaultReselectionAvailable)
-                KTextAction(
-                  onPressed: commands.isEnabled(AppCommand.open)
-                      ? () =>
-                            unawaited(commands.invoke(AppCommand.open))
-                      : null,
-                  child: const Text('重新选择密码库'),
-                ),
+                (label: '重新选择密码库', run: commandHandler(AppCommand.open)),
               if (savedContentReloadAvailable)
-                KTextAction(
-                  onPressed: busy || editing || token == null
-                      ? null
-                      : () => unawaited(reloadSavedContent()),
-                  child: const Text('重新加载'),
+                (
+                  label: '重新加载',
+                  run: busy || editing ? null : () => unawaited(reloadSavedContent()),
                 ),
-              KTextAction(
-                onPressed: () => setState(() {
+              (
+                label: '关闭',
+                run: () => setState(() {
                   error = null;
                   vaultReselectionAvailable = false;
                   savedContentReloadAvailable = false;
                 }),
-                child: const Text('关闭'),
               ),
             ],
           ),

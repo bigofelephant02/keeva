@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../adaptive_page_surface.dart';
 import '../entry_theme.dart';
@@ -163,4 +164,35 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
       child: surface,
     );
   }
+}
+
+/// Status shown above the workspace while the current vault remains mounted.
+class VaultWorkspaceNotice extends StatelessWidget {
+  const VaultWorkspaceNotice(
+    this.message, {
+    super.key,
+    this.error = false,
+    this.actions = const [],
+  });
+
+  final String message;
+  final bool error;
+  final List<({String label, VoidCallback? run})> actions;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: error,
+    child: KNotice(
+      message,
+      kind: error ? KNoticeKind.error : KNoticeKind.info,
+      action: actions.isEmpty ? null : Wrap(
+        alignment: WrapAlignment.end,
+        spacing: KSpace.sm,
+        children: [
+          for (final action in actions)
+            KTextAction(onPressed: action.run, child: Text(action.label)),
+        ],
+      ),
+    ),
+  );
 }
