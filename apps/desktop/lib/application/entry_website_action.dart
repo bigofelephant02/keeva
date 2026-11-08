@@ -23,7 +23,8 @@ class EntryWebsiteAction {
     bool authorized() => identical(_current, isCurrent) && isCurrent();
     onChanged();
     try {
-      await access.openWebsite(id, revision, isSelected: authorized);
+      final opened = await access.openWebsite(id, revision, isSelected: authorized);
+      if (!opened) throw PlatformException(code: 'website');
     } catch (error) {
       if (authorized()) {
         onFailure(

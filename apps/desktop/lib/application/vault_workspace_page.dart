@@ -1082,6 +1082,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       revision: metadata.revision.toInt(),
       isCurrent: () =>
           detailCurrent &&
+          !editing &&
           id == widget.id &&
           identical(access, widget.access) &&
           identical(metadata, detail),

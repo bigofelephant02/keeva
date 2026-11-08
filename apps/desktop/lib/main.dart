@@ -3924,7 +3924,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     bool sessionCurrent() =>
         mounted && started == operation && identical(token, current);
     bool isSelected() =>
-        request == selectionRequest && selected == id && detailRevision == revision;
+        request == selectionRequest &&
+        selected == id &&
+        detailRevision == revision &&
+        !busy &&
+        !editing &&
+        !leaving;
     await websiteAction.open(
       access: access,
       id: id,

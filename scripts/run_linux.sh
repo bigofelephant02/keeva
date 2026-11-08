@@ -27,7 +27,8 @@ mkdir -p "$output"
     symbols=$(nm -D --defined-only "$bundle/lib/libvault_native.so")
     for symbol in kl_creation_scope_register kl_creation_scope_unregister \
                   kl_creation_scope_created kl_output_scope_register \
-                  kl_output_scope_unregister kl_session_revision kl_local_save_port_register \
+                  kl_output_scope_unregister kl_session_revision kl_website_consume \
+                  kl_local_save_port_register \
                   kl_local_save_port_unregister kl_restore_scope_register \
                   kl_restore_scope_unregister kl_restore_scope_unlock_claim \
                   kl_restore_scope_editing_claim kl_local_stage_attachment \

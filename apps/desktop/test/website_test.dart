@@ -122,6 +122,25 @@ void main() {
     expect(action.busy, isFalse);
   });
 
+  test('a current launch rejected by the browser reports a failure', () async {
+    final action = EntryWebsiteAction();
+    final access = _PendingWebsiteAccess();
+    final errors = <PlatformException>[];
+    final opened = action.open(
+      access: access,
+      id: 'entry',
+      revision: 1,
+      isCurrent: () => true,
+      onChanged: () {},
+      onFailure: errors.add,
+    );
+
+    access.requests.single.$2.complete(false);
+    await opened;
+    expect(errors.single.code, 'website');
+    expect(action.busy, isFalse);
+  });
+
   for (final readOnly in [false, true]) {
     testWidgets(
       'macOS inspector action icons share one center: readOnly=$readOnly',
