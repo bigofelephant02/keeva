@@ -762,12 +762,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(
-      of: find.byKey(const Key('group-moving')),
-      matching: find.byTooltip('分组操作'),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('重命名'));
+    await tester.longPress(find.text('moving'));
     await tester.pumpAndSettle();
     final name = find.byKey(const Key('new-name'));
     final save = find.byKey(const Key('apply-create'));

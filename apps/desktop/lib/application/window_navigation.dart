@@ -12,12 +12,28 @@ class WindowNavigation {
     this.sidebarVisible = true,
     this.mediumSidebarRequested = false,
     this.pane = NavigationPane.entries,
+    this.collapsedGroups = const {},
     this.location = const VaultNavigationLocation(VaultNavigationSection.all),
   });
   final bool sidebarVisible;
   final bool mediumSidebarRequested;
   final NavigationPane pane;
   final VaultNavigationLocation location;
+  final Set<String> collapsedGroups;
+
+  WindowNavigation copyWith({
+    bool? sidebarVisible,
+    bool? mediumSidebarRequested,
+    NavigationPane? pane,
+    VaultNavigationLocation? location,
+    Set<String>? collapsedGroups,
+  }) => WindowNavigation(
+    sidebarVisible: sidebarVisible ?? this.sidebarVisible,
+    mediumSidebarRequested: mediumSidebarRequested ?? this.mediumSidebarRequested,
+    pane: pane ?? this.pane,
+    location: location ?? this.location,
+    collapsedGroups: collapsedGroups ?? this.collapsedGroups,
+  );
 }
 
 final windowNavigationProvider =
@@ -76,30 +92,20 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   WindowNavigation build() => const WindowNavigation();
 
   void showPane(NavigationPane pane) {
-    state = WindowNavigation(
-      sidebarVisible: state.sidebarVisible,
-      mediumSidebarRequested: state.mediumSidebarRequested,
-      pane: pane,
-      location: state.location,
-    );
+    state = state.copyWith(pane: pane);
   }
 
   void showContent(NavigationPane pane) {
-    state = WindowNavigation(
+    state = state.copyWith(
       sidebarVisible: !_sidebarManuallyHidden,
+      mediumSidebarRequested: false,
       pane: pane,
-      location: state.location,
     );
   }
 
   void setLocation(VaultNavigationLocation location) {
     _locationRevision++;
-    state = WindowNavigation(
-      sidebarVisible: state.sidebarVisible,
-      mediumSidebarRequested: state.mediumSidebarRequested,
-      pane: state.pane,
-      location: location,
-    );
+    state = state.copyWith(location: location);
   }
 
   void chooseLocation(
@@ -107,13 +113,26 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     required bool showContent,
   }) {
     _locationRevision++;
-    state = WindowNavigation(
-      sidebarVisible: showContent
-          ? !_sidebarManuallyHidden
-          : state.sidebarVisible,
+    state = state.copyWith(
+      sidebarVisible: showContent ? !_sidebarManuallyHidden : null,
       mediumSidebarRequested: !showContent && state.mediumSidebarRequested,
+      pane: NavigationPane.entries,
       location: location,
     );
+  }
+
+  void toggleGroup(String id) {
+    final collapsed = {...state.collapsedGroups};
+    if (!collapsed.add(id)) collapsed.remove(id);
+    state = state.copyWith(collapsedGroups: Set.unmodifiable(collapsed));
+  }
+
+  void expandGroups(Set<String> ids) {
+    final current = state.collapsedGroups;
+    final expanded = current.difference(ids);
+    if (expanded.length != current.length) {
+      state = state.copyWith(collapsedGroups: Set.unmodifiable(expanded));
+    }
   }
 
   void clearGroup() {
@@ -130,20 +149,10 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
             : NavigationPane.groups,
       );
     } else if (mode == WorkspacePaneMode.medium && hasSelection) {
-      state = WindowNavigation(
-        sidebarVisible: state.sidebarVisible,
-        mediumSidebarRequested: !state.mediumSidebarRequested,
-        pane: state.pane,
-        location: state.location,
-      );
+      state = state.copyWith(mediumSidebarRequested: !state.mediumSidebarRequested);
     } else {
       _sidebarManuallyHidden = state.sidebarVisible;
-      state = WindowNavigation(
-        sidebarVisible: !state.sidebarVisible,
-        mediumSidebarRequested: state.mediumSidebarRequested,
-        pane: state.pane,
-        location: state.location,
-      );
+      state = state.copyWith(sidebarVisible: !state.sidebarVisible);
     }
   }
 

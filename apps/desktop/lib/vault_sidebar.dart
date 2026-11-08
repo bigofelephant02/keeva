@@ -35,7 +35,6 @@ class VaultSidebarPane extends StatelessWidget {
     VoidCallback? onTags,
     VoidCallback? onEntries,
     VoidCallback? onLoadMore,
-    VoidCallback? Function(BridgeGroupSummary)? onLongPress,
     Object? Function()? dragScope,
     List<Widget> footer = const [],
   }) => VaultSidebarPane(
@@ -72,7 +71,6 @@ class VaultSidebarPane extends StatelessWidget {
         onSelect: onSelect,
         onToggle: onToggle,
         onLoadMore: onLoadMore,
-        onLongPress: onLongPress,
         decorate: dragScope == null
             ? null
             : (group, row) => _groupDragSurface(group, row, commands, dragScope),
@@ -448,7 +446,6 @@ List<Widget> vaultSidebarGroupRows<T>({
   required ValueChanged<String> onSelect,
   required ValueChanged<String> onToggle,
   VoidCallback? onLoadMore,
-  VoidCallback? Function(T)? onLongPress,
   Widget Function(T, Widget)? decorate,
 }) {
   final rows = groups.map((group) => (source: group, row: describe(group)));
@@ -467,7 +464,6 @@ List<Widget> vaultSidebarGroupRows<T>({
         commands: commands,
         onSelect: () => onSelect(item.row.id),
         onToggle: () => onToggle(item.row.id),
-        onLongPress: onLongPress?.call(item.source),
         decorate: decorate == null ? null : (row) => decorate(item.source, row),
       ),
     if (onLoadMore != null)
@@ -484,9 +480,9 @@ Widget _sidebarGroupRow({
   required ActionRegistry commands,
   required VoidCallback onSelect,
   required VoidCallback onToggle,
-  VoidCallback? onLongPress,
   Widget Function(Widget)? decorate,
 }) {
+  final request = GroupEditorRequest(id: group.id);
   final row = VaultSidebarGroup(
     id: group.id,
     name: group.name,
@@ -499,7 +495,9 @@ Widget _sidebarGroupRow({
     selected: selected,
     onSelect: onSelect,
     onToggle: group.hasChildren ? onToggle : null,
-    onLongPress: onLongPress,
+    onLongPress: commands.isArgumentEnabled(groupEditorCommand, request)
+        ? () => unawaited(commands.invokeArgument(groupEditorCommand, request))
+        : null,
     trailing: vaultSidebarGroupActions(
       commands: commands,
       id: group.id,
@@ -564,6 +562,7 @@ class VaultSidebarGroup extends StatelessWidget {
           ),
     title: KTooltip(
       message: path,
+      triggerMode: onLongPress == null ? null : TooltipTriggerMode.manual,
       child: Text(
         name.isEmpty ? '密码库' : name,
         style: root ? const TextStyle(fontWeight: FontWeight.w500) : null,

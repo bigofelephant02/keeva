@@ -117,12 +117,13 @@ Future<T?> showKSheet<T>({required BuildContext context, required WidgetBuilder 
     builder: (context) => _surface(context, builder(context)));
 }
 class KTooltip extends StatelessWidget {
-  const KTooltip({super.key, required this.message, required this.child});
+  const KTooltip({super.key, required this.message, required this.child, this.triggerMode});
   final String message;
   final Widget child;
+  final TooltipTriggerMode? triggerMode;
   @override Widget build(BuildContext context) {
     final d = _design(context);
-    return Tooltip(message: message, waitDuration: KMotion.tooltip,
+    return Tooltip(message: message, waitDuration: KMotion.tooltip, triggerMode: triggerMode,
       textStyle: d.typography.caption.copyWith(color: d.surface),
       decoration: BoxDecoration(color: d.text, borderRadius: BorderRadius.circular(6)), child: child);
   }

@@ -29,6 +29,23 @@ void main() {
     expect(container.read(windowNavigationProvider).location.section, VaultNavigationSection.all);
   });
 
+  test('collapsed groups survive navigation and clear when the session ends', () {
+    final container = ProviderContainer.test();
+    final controller = container.read(windowNavigationProvider.notifier);
+    Set<String> collapsed() => container.read(windowNavigationProvider).collapsedGroups;
+
+    controller.toggleGroup('parent');
+    controller.toggleGroup('other');
+    controller.showContent(NavigationPane.detail);
+    controller.chooseLocation(VaultNavigationLocation.forGroup('child'), showContent: true);
+    expect(collapsed(), {'parent', 'other'});
+
+    controller.expandGroups({'parent', 'child'});
+    expect(collapsed(), {'other'});
+    controller.resetSession();
+    expect(collapsed(), isEmpty);
+  });
+
   test('queued navigation writes skip destinations already replaced', () async {
     final container = ProviderContainer.test();
     final controller = container.read(windowNavigationProvider.notifier);

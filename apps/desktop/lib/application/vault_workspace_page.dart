@@ -209,7 +209,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   final groupList = WorkspaceGroupList();
   List<core.BridgeGroupSummary> get groups => groupList.groups;
   Map<String, core.BridgeGroupSummary> get groupIndex => groupList.index;
-  final collapsedGroups = <String>{};
   List<String> recent = const [];
   List<String> get displayedRecent => entryList.displayedRecent;
   List<String> favorites = const [];
@@ -734,7 +733,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   final workspaceNavigationCommands = WorkspaceNavigationCommands();
 
-  Widget navigationPane(VaultWorkspaceLayout layout) {
+  Widget navigationPane(VaultWorkspaceLayout layout, Set<String> collapsedGroups) {
     final access = widget.access;
     return VaultSidebarPane.workspace(
       onEntries: layout.narrow
@@ -753,9 +752,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       writable: access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
       commands: workspaceCommands,
       onSelect: chooseGroup,
-      onToggle: (id) => setState(() {
-        if (!collapsedGroups.add(id)) collapsedGroups.remove(id);
-      }),
+      onToggle: navigationController.toggleGroup,
       dragScope: () => widget.access.active ? widget.access : null,
       onLoadMore: hasMoreGroups() ? loadMoreGroups : null,
     );
@@ -1169,7 +1166,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       title: savedVaultName?.isNotEmpty == true ? savedVaultName! : widget.name,
       commands: workspaceCommands,
       paneWidthStorage: services.paneWidthStorage,
-      sidebar: (_, layout) => navigationPane(layout),
+      sidebar: (_, layout) => navigationPane(layout, navigation.collapsedGroups),
       entries: (_, layout) => listPane(narrow: layout.narrow),
       inspectorFocus: inspectorFocus,
       inspector: (_) => detailPane(),

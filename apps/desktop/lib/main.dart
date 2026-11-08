@@ -322,7 +322,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  final Set<String> collapsedGroups = {};
   bool entryRestoring = true;
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     choose: () => platformCall(
@@ -1662,7 +1661,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     mappedGroups = const [];
     indexedGroupSource = null;
     cachedGroupIndex = const {};
-    collapsedGroups.clear();
     favoriteIDs.clear();
     tagFilter = null;
     recentEntryIDs = [];
@@ -5168,10 +5166,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void expandGroupAncestors(String? id) {
     final seen = <String>{};
     while (id != null && seen.add(id)) {
-      collapsedGroups.remove(id);
       final group = groupIndex[id];
       id = group?['parent'] as String?;
     }
+    navigationController.expandGroups(seen);
   }
 
   Future<void> chooseGroup(String? id) => applySidebarLocation(
@@ -5199,9 +5197,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  Future<void> dispatchGroupEditor({String? id}) => commands.invokeArgument(
+  Future<void> dispatchGroupEditor() => commands.invokeArgument(
     groupEditorCommand,
-    GroupEditorRequest(id: id),
+    const GroupEditorRequest(),
   );
 
   Future<void> editGroup({Map<String, dynamic>? group, String? parent}) async {
@@ -6673,7 +6671,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     onCopy: () => fieldAction(field.name, copy: true),
   );
 
-  Widget sidebarPane(VaultWorkspaceLayout layout, bool nativeWindow) {
+  Widget sidebarPane(VaultWorkspaceLayout layout, bool nativeWindow, Set<String> collapsedGroups) {
     final writable = token?['editable'] == true;
     return VaultSidebarPane.workspace(
       location: sidebarLocation,
@@ -6696,15 +6694,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       writable: writable,
       commands: commands,
       onSelect: chooseGroup,
-      onToggle: (id) => setState(() {
-        if (!collapsedGroups.add(id)) collapsedGroups.remove(id);
-      }),
-      onLongPress: (group) => commands.isArgumentEnabled(
-        groupEditorCommand,
-        GroupEditorRequest(id: group.id),
-      )
-          ? () => dispatchGroupEditor(id: group.id)
-          : null,
+      onToggle: navigationController.toggleGroup,
       dragScope: () => (operation: operation, session: token),
       onLoadMore: groupList.groups.length < groupTotal
           ? () => loadGroups(more: true)
@@ -7168,7 +7158,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               showToolbar: nativeWindow,
               paneWidthStorage: workspaceWindow,
               onEditorBack: () => unawaited(closeEntryWorkspace()),
-              sidebar: (_, layout) => sidebarPane(layout, nativeWindow),
+              sidebar: (_, layout) =>
+                  sidebarPane(layout, nativeWindow, navigation.collapsedGroups),
               entries: (_, layout) => entryListPane(layout),
               inspectorFocus: inspectorActionFocus,
               inspector: (_) => workspaceOpen ? entryEditor() : detailPanel(),
