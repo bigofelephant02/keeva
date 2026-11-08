@@ -16,12 +16,15 @@ class DirectoryGrant {
   static void Release(void* context);
 
   KlOutputScopePort OutputPort();
+  uint32_t WithRestoreScope(DirectoryGrant& recovery,
+                            KlRestoreScopeAction action, void* data);
   void Revoke();
 
  private:
   DirectoryGrant(int descriptor, const char* path);
   ~DirectoryGrant();
 
+  KlLocalScope Scope();
   uint32_t CheckIdentity() const;
   static uint32_t Check(void* context);
   static uint32_t Publish(void* context, KlLocalAction action, void* data);

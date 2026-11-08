@@ -59,11 +59,25 @@ uint32_t DirectoryGrant::BorrowOutput(void* context, KlOutputScopeAction action,
   auto* grant = static_cast<DirectoryGrant*>(context);
   const auto status = Check(grant);
   if (status != KL_OK) return status;
-  const auto result = action(data, KlLocalScope{
-      grant->descriptor_, 0, {grant, Check, Publish, nullptr}});
+  const auto result = action(data, grant->Scope());
   return result == KL_OK ? Check(grant) : result;
 }
 
 KlOutputScopePort DirectoryGrant::OutputPort() {
   return {1, 0, this, Retain, Release, BorrowOutput};
+}
+
+
+KlLocalScope DirectoryGrant::Scope() {
+  return {descriptor_, 0, {this, Check, Publish, nullptr}};
+}
+
+uint32_t DirectoryGrant::WithRestoreScope(DirectoryGrant& recovery,
+                                          KlRestoreScopeAction action,
+                                          void* data) {
+  if (Check(this) != KL_OK || Check(&recovery) != KL_OK) return KL_STALE_EPOCH;
+  const auto result = action(data, Scope(), recovery.Scope());
+  if (result != KL_OK) return result;
+  return Check(this) == KL_OK && Check(&recovery) == KL_OK
+      ? KL_OK : KL_STALE_EPOCH;
 }

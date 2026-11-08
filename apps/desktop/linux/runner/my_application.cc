@@ -5,6 +5,10 @@
 
 #include <flutter_linux/flutter_linux.h>
 #include <dlfcn.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <cstdlib>
+#include <atomic>
 #include <cstring>
 #include <string>
 
@@ -200,6 +204,100 @@ const gchar* string_argument(FlValue* args, const char* key) {
   auto* value = fl_value_lookup_string(args, key);
   return value != nullptr && fl_value_get_type(value) == FL_VALUE_TYPE_STRING
       ? fl_value_get_string(value) : nullptr;
+}
+
+struct RestoreDirectories {
+  DirectoryGrant* vault;
+  DirectoryGrant* recovery;
+  std::atomic_uint references{1};
+
+  ~RestoreDirectories() {
+    DirectoryGrant::Release(vault);
+    DirectoryGrant::Release(recovery);
+  }
+
+  KlRestoreScopePort Port() {
+    return {1, 0, this,
+      [](void* raw) { ++static_cast<RestoreDirectories*>(raw)->references; },
+      [](void* raw) {
+        auto* scopes = static_cast<RestoreDirectories*>(raw);
+        if (--scopes->references == 0) delete scopes;
+      },
+      [](void* raw, KlRestoreScopeAction action, void* data) {
+        auto* scopes = static_cast<RestoreDirectories*>(raw);
+        return scopes->vault->WithRestoreScope(*scopes->recovery, action, data);
+      }};
+  }
+};
+
+void document_restore_scope(FlMethodCall* call, bool prepare) {
+  auto* args = fl_method_call_get_args(call);
+  if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
+    fl_method_call_respond_error(call, "file_access", nullptr, nullptr, nullptr);
+    return;
+  }
+  const auto host = output_argument(args, "host");
+  void* library = host == 0 ? nullptr : loaded_vault_library();
+  uint64_t registration = 0;
+  uint32_t status = KL_STORAGE_UNAVAILABLE;
+  if (library != nullptr) {
+    if (prepare) {
+      auto register_scope = reinterpret_cast<decltype(&kl_restore_scope_register)>(
+          dlsym(library, "kl_restore_scope_register"));
+      const auto source = output_argument(args, "source");
+      const auto* path = string_argument(args, "selection");
+      struct stat selected {};
+      if (register_scope != nullptr && source != 0 && path != nullptr &&
+          g_path_is_absolute(path) && lstat(path, &selected) == 0 &&
+          S_ISREG(selected.st_mode)) {
+        g_autofree gchar* parent = g_path_get_dirname(path);
+        g_autofree gchar* basename = g_path_get_basename(path);
+        g_autofree gchar* canonical = realpath(parent, nullptr);
+        g_autofree gchar* recovery = g_build_filename(
+            g_get_user_state_dir(), "keelune", "recovery", nullptr);
+        struct stat recovery_directory {};
+        if (g_strcmp0(parent, canonical) == 0 &&
+            g_mkdir_with_parents(recovery, 0700) == 0 &&
+            lstat(recovery, &recovery_directory) == 0 &&
+            S_ISDIR(recovery_directory.st_mode) &&
+            recovery_directory.st_uid == geteuid() &&
+            (recovery_directory.st_mode & 0777) == 0700) {
+          auto* vault = DirectoryGrant::Open(canonical);
+          auto* store = DirectoryGrant::Open(recovery);
+          if (vault != nullptr && store != nullptr) {
+            auto* scopes = new RestoreDirectories{vault, store};
+            auto port = scopes->Port();
+            g_autofree gchar* identity_path = g_build_filename(canonical, basename, nullptr);
+            auto* hash = g_checksum_new(G_CHECKSUM_SHA256);
+            g_checksum_update(hash, reinterpret_cast<const guchar*>(identity_path), -1);
+            guint8 identity[32];
+            gsize size = sizeof(identity);
+            g_checksum_get_digest(hash, identity, &size);
+            g_checksum_free(hash);
+            status = register_scope(host, source, identity,
+                reinterpret_cast<const uint8_t*>(basename), strlen(basename),
+                port, &registration);
+            port.release(port.context);
+          } else {
+            if (vault != nullptr) DirectoryGrant::Release(vault);
+            if (store != nullptr) DirectoryGrant::Release(store);
+          }
+        }
+      }
+    } else {
+      auto unregister = reinterpret_cast<decltype(&kl_restore_scope_unregister)>(
+          dlsym(library, "kl_restore_scope_unregister"));
+      registration = output_argument(args, "registration");
+      if (unregister != nullptr && registration != 0) status = unregister(host, registration);
+    }
+    dlclose(library);
+  }
+  if (status != KL_OK) {
+    fl_method_call_respond_error(call, "file_access", "无法取得密码库恢复目录授权。", nullptr, nullptr);
+    return;
+  }
+  g_autoptr(FlValue) value = prepare ? fl_value_new_int(registration) : fl_value_new_bool(true);
+  fl_method_call_respond_success(call, value, nullptr);
 }
 
 void respond_creation_scope(FlMethodCall* call, const CreationDestination& target) {
@@ -454,6 +552,11 @@ void backup_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
                              gpointer user_data) {
   const gchar* method = fl_method_call_get_name(call);
+  const bool prepare_restore = g_strcmp0(method, "prepareDocumentRestoreScope") == 0;
+  if (prepare_restore || g_strcmp0(method, "closeDocumentRestoreScope") == 0) {
+    document_restore_scope(call, prepare_restore);
+    return;
+  }
   if (g_strcmp0(method, "prepareCreationScope") == 0 ||
       g_strcmp0(method, "renewCreationScope") == 0 ||
       g_strcmp0(method, "activateCreatedVault") == 0 ||
