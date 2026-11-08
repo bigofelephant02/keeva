@@ -384,9 +384,9 @@ void main() {
         () => policy,
         channel: linux,
       );
-      final saving = saveDocumentWithScope(
+      final saving = safeSaveVault(
         session,
-        revision: 4,
+        expectedRevision: 4,
         isCurrent: () => current,
         access: outcome.endsWith('close-error') ? _FailingClose(scope) : scope,
       );

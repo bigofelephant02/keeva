@@ -62,9 +62,9 @@ Future<RestoredDocument> restoreDocumentAndSave({
     if (!state.dirty || !state.canSave || state.needsRecovery) {
       throw PlatformException(code: 'core_14', message: '恢复状态已改变，请重新打开密码库核对。');
     }
-    await saveDocumentWithScope(
+    await safeSaveVault(
       session,
-      revision: state.revision.toInt(),
+      expectedRevision: state.revision.toInt(),
       isCurrent: isCurrent,
       access: saveAccess(receipt.writer.toInt()),
     );

@@ -203,9 +203,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<void> saveDocument(BigInt revision) async {
     final access = documentWriteAccess;
     if (access == null) throw _documentWriteUnavailable();
-    await saveDocumentWithScope(
+    await safeSaveVault(
       session,
-      revision: revision.toInt(),
+      expectedRevision: revision.toInt(),
       isCurrent: isCurrent,
       access: access(),
     );

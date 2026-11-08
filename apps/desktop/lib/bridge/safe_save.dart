@@ -148,6 +148,28 @@ Future<frb.BridgeSaveState> safeSaveVault(
   int? expectedRevision,
   Future<bool> Function(int revision)? renewAuthorization,
 }) async {
+  final saved = await withWriteAccess(
+    session,
+    access,
+    () => _saveAuthorizedVault(
+      session,
+      isCurrent: isCurrent,
+      access: access,
+      expectedRevision: expectedRevision,
+      renewAuthorization: renewAuthorization,
+    ),
+  );
+  if (!isCurrent()) throw _revoked();
+  return saved;
+}
+
+Future<frb.BridgeSaveState> _saveAuthorizedVault(
+  BridgeUnlockState session, {
+  required bool Function() isCurrent,
+  required SafeWriteAccess access,
+  int? expectedRevision,
+  Future<bool> Function(int revision)? renewAuthorization,
+}) async {
   if (!isCurrent()) throw _revoked();
   if (expectedRevision == null) {
     try {
@@ -270,24 +292,4 @@ Future<T> withWriteAccess<T>(
       }
     }
   }
-}
-
-Future<frb.BridgeSaveState> saveDocumentWithScope(
-  BridgeUnlockState session, {
-  required int revision,
-  required bool Function() isCurrent,
-  required DocumentSafeWriteAccess access,
-}) async {
-  final saved = await withWriteAccess(
-    session,
-    access,
-    () => safeSaveVault(
-      session,
-      isCurrent: isCurrent,
-      access: access,
-      expectedRevision: revision,
-    ),
-  );
-  if (!isCurrent()) throw _revoked();
-  return saved;
 }
