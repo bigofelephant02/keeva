@@ -72,20 +72,37 @@ Map<ShortcutActivator, VoidCallback> workspaceShortcutBindings(
   };
 }
 
+bool workspaceEntrySelectionHasFocus({
+  required FocusNode search,
+  required FocusNode entries,
+  required FocusNode inspector,
+  required bool activation,
+}) {
+  if (search.hasFocus || !_workspaceFocusAllowsNavigation()) return false;
+  return activation
+      ? entries.hasPrimaryFocus || inspector.hasPrimaryFocus
+      : entries.hasFocus || inspector.hasFocus;
+}
+
+bool _workspaceFocusAllowsNavigation() {
+  final focus = FocusManager.instance.primaryFocus?.context;
+  try {
+    return focus == null || (focus.mounted &&
+        focus.widget is! EditableText &&
+        focus.findAncestorStateOfType<EditableTextState>() == null &&
+        !nativeSecureInputHasFocus(focus));
+  } on FlutterError {
+    return false;
+  }
+}
+
 /// Arrow navigation is shared by both workspace hosts. The search field has
 /// its own intentional result-navigation handlers and retains native focus.
 Map<ShortcutActivator, VoidCallback> workspaceEntryNavigationBindings({
   required bool Function() enabled,
   required ValueChanged<int> move,
 }) {
-  bool canMove() {
-    if (!enabled()) return false;
-    final focus = FocusManager.instance.primaryFocus?.context;
-    return focus == null || (focus.mounted &&
-        focus.widget is! EditableText &&
-        focus.findAncestorStateOfType<EditableTextState>() == null &&
-        !nativeSecureInputHasFocus(focus));
-  }
+  bool canMove() => enabled() && _workspaceFocusAllowsNavigation();
 
   return {
     for (final (key, delta) in [

@@ -67,6 +67,10 @@ class VaultWorkspacePage extends ConsumerStatefulWidget {
 class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   final search = TextEditingController();
   final searchFocus = FocusNode(debugLabel: 'workspace-entry-search');
+  final entriesFocus = FocusNode(debugLabel: 'workspace-entries');
+  final inspectorFocus = FocusNode(debugLabel: 'workspace-inspector');
+  GlobalKey<_VaultEntryDetailPaneState>? inspectorKey;
+  String? inspectorID;
   Timer? debounce, idle;
   int idleMinutes = 0;
   void activityPointer(PointerEvent event) {
@@ -120,6 +124,23 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               (command == AppCommand.lock ||
                   (!editingEntry && (command != AppCommand.open || workspaceCurrent))),
         ),
+    for (final (shortcut, command) in [
+      (AppCommand.entryEditSelection, AppCommand.editEntry),
+      (AppCommand.recycleSelection, AppCommand.trashEntry),
+    ])
+      shortcut: CommandBinding(
+        enabled: () => workspaceCurrent && !editingEntry &&
+            workspaceEntrySelectionHasFocus(
+              search: searchFocus,
+              entries: entriesFocus,
+              inspector: inspectorFocus,
+              activation: shortcut == AppCommand.entryEditSelection,
+            ) &&
+            currentInspectorCommands?.isEnabled(command) == true,
+        execute: () async {
+          await currentInspectorCommands?.invoke(command);
+        },
+      ),
     AppCommand.newEntry: CommandBinding(
       enabled: () {
         final access = widget.access;
@@ -249,6 +270,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       unawaited(MemoryImage(icon.bytes).evict());
     }
     searchFocus.dispose();
+    entriesFocus.dispose();
+    inspectorFocus.dispose();
     search.dispose();
     super.dispose();
   }
@@ -315,6 +338,18 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         );
       }
     }
+  }
+
+  ActionRegistry? get currentInspectorCommands {
+    final state = inspectorKey?.currentState;
+    return state?.widget.id == selected ? state?.detailCommands : null;
+  }
+
+  void selectFromList(String id) {
+    final narrow = workspaceNavigationCommands.bodyKey.currentState?.paneMode ==
+        WorkspacePaneMode.narrow;
+    select(id);
+    (narrow ? inspectorFocus : entriesFocus).requestFocus();
   }
 
   void select(String id) {
@@ -1042,7 +1077,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     selected: selected,
     selectedIcon: selectedIcon?.id == selected ? selectedIcon?.bytes : null,
     compact: listDensity == 'compact',
-    onSelect: (entry) => select(entry['id'] as String),
+    onSelect: (entry) => selectFromList(entry['id'] as String),
+    wrapContent: (content) => Focus(focusNode: entriesFocus, child: content),
     total: total,
     offset: offset,
     onPage: loading ? null : changePage,
@@ -1101,8 +1137,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final id = selected;
     if (id == null) return const Center(child: Text('选择条目查看详情'));
     final summary = entries.where((entry) => entry['id'] == id).firstOrNull;
+    if (inspectorID != id) {
+      inspectorID = id;
+      inspectorKey = GlobalKey<_VaultEntryDetailPaneState>();
+    }
     return VaultEntryDetailPane(
-      key: ValueKey(id),
+      key: inspectorKey,
       access: widget.access,
       id: id,
       onIconLoaded: (bytes) => updateSelectedIcon(id, bytes),
@@ -1164,7 +1204,17 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           toolbarCommands: workspaceCommands,
           sidebar: (_, layout) => navigationPane(layout),
           entries: (_, layout) => listPane(narrow: layout.narrow),
-          detail: (_, _) => detailPane(),
+          detail: (context, _) => Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: Focus(
+              focusNode: inspectorFocus,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: editingEntry ? null : inspectorFocus.requestFocus,
+                child: detailPane(),
+              ),
+            ),
+          ),
         ),
       ),
     );

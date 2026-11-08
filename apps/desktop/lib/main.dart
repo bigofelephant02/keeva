@@ -720,21 +720,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         searchFocus.hasFocus ||
         ModalRoute.of(context)?.isCurrent == false)
       return false;
-    final focused = FocusManager.instance.primaryFocus?.context;
-    try {
-      if (focused != null &&
-          (!focused.mounted ||
-              focused.widget is EditableText ||
-              focused.findAncestorStateOfType<EditableTextState>() != null ||
-              nativeSecureInputHasFocus(focused)))
-        return false;
-    } on FlutterError {
-      return false;
-    }
-    return activation
-        ? (entryListFocus.hasPrimaryFocus ||
-              inspectorActionFocus.hasPrimaryFocus)
-        : (entryListFocus.hasFocus || inspectorActionFocus.hasFocus);
+    return workspaceEntrySelectionHasFocus(
+      search: searchFocus,
+      entries: entryListFocus,
+      inspector: inspectorActionFocus,
+      activation: activation,
+    );
   }
 
   bool get canActivateEntrySelection =>

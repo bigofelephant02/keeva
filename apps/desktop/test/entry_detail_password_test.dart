@@ -410,6 +410,26 @@ class _VaultSettingsAccess extends _GroupMoveAccess {
   }
 }
 
+class _ShortcutEntryAccess extends _VaultSettingsAccess {
+  _ShortcutEntryAccess({required this.writable});
+
+  final bool writable;
+
+  @override
+  DocumentSafeWriteAccess Function()? get documentWriteAccess =>
+      writable ? super.documentWriteAccess : null;
+
+  @override
+  Future<page.BridgeEntryPage> entries(
+    int offset, {String query = '', String? group, String? tag}
+  ) async => const page.BridgeEntryPage(
+    epoch: 3,
+    total: 1,
+    revision: 1,
+    entries: [{'id': 'synthetic-entry', 'title': 'Synthetic entry'}],
+  );
+}
+
 class _PagedGroupAccess extends _GroupMoveAccess {
   _PagedGroupAccess({required this.writable});
   final bool writable;
@@ -469,6 +489,51 @@ void main() {
     expect(access.reads, ['UserName']);
     expect(published, ['new']);
   });
+
+  for (final (width, writable) in [(1200.0, true), (700.0, true), (1200.0, false)]) {
+    testWidgets('selected document entry shortcuts respect width and write access: $width/$writable', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+          theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+          home: VaultWorkspacePage(
+            access: _ShortcutEntryAccess(writable: writable),
+            name: 'Synthetic',
+            windowCommands: ActionRegistry({}),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final row = find.byKey(const Key('entry-0'));
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('confirm-recycle')), writable ? findsOneWidget : findsNothing);
+      if (writable) {
+        await tester.tap(find.text('取消'));
+        await tester.pumpAndSettle();
+        if (width >= 820) {
+          await tester.tap(row);
+        } else {
+          await tester.tapAt(Offset(width - 50, 600));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentEntryEditor), writable ? findsOneWidget : findsNothing);
+    });
+  }
 
   for (final writable in [false, true]) {
     testWidgets('workspace requests further groups only on demand: writable=$writable', (
