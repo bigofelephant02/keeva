@@ -119,12 +119,17 @@ void main() {
             commands: ActionRegistry({}),
             useMetaForShortcuts: platform == TargetPlatform.macOS,
             accessPage: (_) => const SizedBox.shrink(),
-            workspace: const EntryListRow(entry: {'id': 'entry', 'username': 'synthetic'}),
+            workspace: const Column(
+              children: [
+                EntryListRow(entry: {'id': 'entry', 'username': 'synthetic'}),
+                EntryListRow(entry: {'id': 'legacy', 'title': '旧条目', 'iconIndex': 0}),
+              ],
+            ),
           ),
         ));
         await tester.pumpAndSettle();
 
-        final row = tester.element(find.byType(EntryListRow));
+        final row = tester.element(find.byType(EntryListRow).first);
         expect(Theme.of(row).platform, platform);
         final design = KDesign.of(row);
         expect(design.colorway, KColorway.slateDraft);
@@ -134,7 +139,7 @@ void main() {
             baseline.surface);
         expect(find.text('条目'), findsOneWidget);
         expect(find.text('synthetic'), findsOneWidget);
-        expect(find.byIcon(Icons.key_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.key_rounded), findsNWidgets(2));
       }
     });
   }

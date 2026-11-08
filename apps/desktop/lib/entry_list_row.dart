@@ -153,6 +153,7 @@ class EntryListRow extends StatelessWidget {
             title: title ?? '',
             username: username,
             entryType: entry['entryType'] as String?,
+            iconIndex: entry['iconIndex'] as int?,
             bytes: iconBytes,
             size: KDesign.of(context).metrics.workspaceRowIcon,
           ),

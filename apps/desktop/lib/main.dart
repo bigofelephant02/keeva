@@ -6369,7 +6369,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bytes: selectedIconBytes,
     size: size,
     entryType: selectedEntrySummary?['entryType'] as String?,
-    username: selectedEntrySummary?['username'] as String?,
+    iconIndex: selectedEntrySummary?['iconIndex'] as int?,
+    username: selectedSummaryUsername,
   );
 
   Widget entryEditor() {

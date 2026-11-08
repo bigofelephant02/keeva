@@ -1124,6 +1124,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           : null,
       username: summary?['username'] as String?,
       entryType: summary?['entryType'] as String?,
+      iconIndex: summary?['iconIndex'] as int?,
       modifiedAt: summary?['modifiedAt'] as int?,
     );
   }
@@ -1168,6 +1169,7 @@ class VaultEntryDetailPane extends StatefulWidget {
     required this.id,
     required this.title,
     this.entryType,
+    this.iconIndex,
     this.onIconLoaded,
     this.onSaved,
     this.onStructureChanged,
@@ -1194,7 +1196,7 @@ class VaultEntryDetailPane extends StatefulWidget {
   final bool favorite;
   final VoidCallback? onToggleFavorite, onSaved, onStructureChanged;
   final ValueChanged<bool>? onEditingChanged;
-  final int? modifiedAt;
+  final int? iconIndex, modifiedAt;
   @override
   State<VaultEntryDetailPane> createState() => _VaultEntryDetailPaneState();
 }
@@ -1568,6 +1570,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       title: widget.title,
       username: widget.username,
       entryType: widget.entryType,
+      iconIndex: widget.iconIndex,
       bytes: inspector.snapshot?.icon,
       size: 40,
     );

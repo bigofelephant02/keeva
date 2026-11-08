@@ -10,18 +10,22 @@ class EntryAvatar extends StatelessWidget {
     this.bytes,
     this.size = 36,
     this.entryType,
+    this.iconIndex,
     this.username,
   });
   final String title;
   final Uint8List? bytes;
   final double size;
   final String? entryType, username;
+  final int? iconIndex;
 
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    final login = entryType == 'login' ||
-        (entryType == null && (username?.trim().isNotEmpty ?? false));
+    // KeePass assigns index zero to its built-in key icon.
+    final keyIcon = entryType == 'login' ||
+        (entryType == null &&
+            (iconIndex == 0 || (username?.trim().isNotEmpty ?? false)));
     final image = bytes;
     Widget frame(Widget child) => ExcludeSemantics(
       child: Container(
@@ -39,7 +43,7 @@ class EntryAvatar extends StatelessWidget {
     );
 
     final initial = title.trim().characters.take(2).toString().toUpperCase();
-    final fallback = login
+    final fallback = keyIcon
         ? KCategoryIcon(
             icon: Icons.key_rounded,
             colors: KCategoryIcon.colorsForSeed(design, 0xff1369ff),
