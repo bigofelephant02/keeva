@@ -8,6 +8,7 @@ import '../bridge/editing_state.dart';
 import '../preferences_dialog.dart';
 import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
 import '../src/rust/frb_generated.dart';
+import 'attachment_staging_access.dart';
 import 'contracts.dart';
 import 'document_files.dart';
 import 'safe_write_access.dart';
@@ -155,6 +156,50 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
       throw const PlatformFailure('unsupported', '此版本仅支持打开现有密码库。');
 }
 
+
+/// Attachment tokens belong to the registration that will submit the draft.
+class LinuxDocumentAttachmentStagingAccess implements AttachmentStagingAccess {
+  const LinuxDocumentAttachmentStagingAccess({
+    required this.session,
+    required this.writer,
+    required this.registration,
+    this.channel = LinuxDocumentFiles._channel,
+  });
+
+  final BridgeUnlockState session;
+  final int writer, registration;
+  final MethodChannel channel;
+
+  Map<String, int> get _identity => {
+    'host': session.host,
+    'handle': session.handle,
+    'epoch': session.epoch,
+    'writer': writer,
+    'registration': registration,
+  };
+
+  @override
+  Future<Map<String, dynamic>?> select(BridgeUnlockState current) {
+    if (session.host != current.host ||
+        session.handle != current.handle ||
+        session.epoch != current.epoch ||
+        session.selection != current.selection) {
+      return Future.value();
+    }
+    return channel.invokeMapMethod<String, dynamic>(
+      'stageDocumentAttachment',
+      _identity,
+    );
+  }
+
+  @override
+  Future<void> discard(String token) async {
+    await channel.invokeMethod<bool>('discardDocumentAttachment', {
+      ..._identity,
+      'token': token,
+    });
+  }
+}
 
 /// Linux keeps the original path after replacement, with no bookmark refresh.
 class LinuxDocumentSafeWriteAccess implements DocumentSafeWriteAccess {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/attachment_staging_access.dart';
+import 'package:keeplune/platform/linux_documents.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/draft_attachments.dart';
@@ -26,6 +27,34 @@ class _Picker implements AttachmentStagingAccess {
 }
 
 void main() {
+  test('Linux picker and discard use the same session and registration', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('test/linux-attachment-input');
+    const session = BridgeUnlockState(
+      host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
+    );
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return call.method == 'stageDocumentAttachment'
+          ? {'name': 'fixture.bin', 'bytes': 0, 'token': 'opaque'}
+          : true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final access = LinuxDocumentAttachmentStagingAccess(
+      session: session, writer: 4, registration: 5, channel: channel,
+    );
+    final attachment = await stageDraftAttachment(
+      access: access, session: session, isCurrent: () => true,
+    );
+    await access.discard(attachment!.token!);
+    const identity = {'host': 1, 'handle': 2, 'epoch': 3, 'writer': 4, 'registration': 5};
+    expect(calls.map((call) => call.method), ['stageDocumentAttachment', 'discardDocumentAttachment']);
+    expect(calls.first.arguments, identity);
+    expect(calls.last.arguments, {...identity, 'token': 'opaque'});
+  });
+
   for (final revoked in [false, true]) {
     test('unusable picker result releases its exact token: revoked=$revoked', () async {
       final picker = _Picker();

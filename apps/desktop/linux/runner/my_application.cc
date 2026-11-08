@@ -5,12 +5,14 @@
 
 #include <flutter_linux/flutter_linux.h>
 #include <dlfcn.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <cstdlib>
 #include <cerrno>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "keeplune.h"
 #ifdef GDK_WINDOWING_X11
@@ -359,6 +361,99 @@ void claim_document_scope(FlMethodCall* call, bool editing) {
   fl_method_call_respond_success(call, value, nullptr);
 }
 
+// GTK grants a local file; Rust owns the session-bound staged bytes and token.
+void attachment_input(FlMethodCall* call, GtkWindow* window, bool select) {
+  auto* args = fl_method_call_get_args(call);
+  if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
+    fl_method_call_respond_error(call, "attachment_unavailable", nullptr, nullptr, nullptr);
+    return;
+  }
+  const auto host = output_argument(args, "host");
+  const auto writer = output_argument(args, "writer");
+  const auto handle = output_argument(args, "handle");
+  const auto epoch = output_argument(args, "epoch");
+  const auto registration = output_argument(args, "registration");
+  void* library = host && writer && handle && epoch && registration
+      ? loaded_vault_library() : nullptr;
+  if (library == nullptr) {
+    fl_method_call_respond_error(call, "stale", nullptr, nullptr, nullptr);
+    return;
+  }
+  if (!select) {
+    auto discard = reinterpret_cast<decltype(&kl_local_discard_staged_attachment)>(
+        dlsym(library, "kl_local_discard_staged_attachment"));
+    const auto* token = string_argument(args, "token");
+    const bool removed = discard != nullptr && token != nullptr && strlen(token) == 64 &&
+        discard(host, writer, handle, epoch, registration,
+                reinterpret_cast<const uint8_t*>(token), 64) == KL_OK;
+    dlclose(library);
+    g_autoptr(FlValue) result = fl_value_new_bool(removed);
+    fl_method_call_respond_success(call, result, nullptr);
+    return;
+  }
+
+  auto stage = reinterpret_cast<decltype(&kl_local_stage_attachment)>(
+      dlsym(library, "kl_local_stage_attachment"));
+  g_autoptr(GtkFileChooserNative) chooser = gtk_file_chooser_native_new(
+      "添加附件", window, GTK_FILE_CHOOSER_ACTION_OPEN, "添加", "取消");
+  gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(chooser), TRUE);
+  if (gtk_native_dialog_run(GTK_NATIVE_DIALOG(chooser)) != GTK_RESPONSE_ACCEPT) {
+    dlclose(library);
+    fl_method_call_respond_success(call, nullptr, nullptr);
+    return;
+  }
+
+  g_autofree gchar* path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(chooser));
+  g_autofree gchar* basename = path == nullptr ? nullptr : g_path_get_basename(path);
+  g_autofree gchar* name = basename == nullptr ? nullptr
+      : g_filename_to_utf8(basename, -1, nullptr, nullptr, nullptr);
+  const int fd = path == nullptr ? -1
+      : open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+  constexpr size_t maximum = 32 * 1024 * 1024;
+  struct stat before {};
+  uint32_t status = KL_STORAGE_UNAVAILABLE;
+  size_t size = 0;
+  uint8_t token[65] = {};
+  if (stage != nullptr && name != nullptr && strlen(name) <= 255 && fd >= 0 &&
+      fstat(fd, &before) == 0 && S_ISREG(before.st_mode) && before.st_size >= 0 &&
+      static_cast<uint64_t>(before.st_size) <= maximum) {
+    size = static_cast<size_t>(before.st_size);
+    std::vector<uint8_t> contents(size == 0 ? 1 : size);
+    size_t offset = 0;
+    while (offset < size) {
+      const auto count = read(fd, contents.data() + offset, size - offset);
+      if (count < 0 && errno == EINTR) continue;
+      if (count <= 0) break;
+      offset += static_cast<size_t>(count);
+    }
+    struct stat after {};
+    if (offset == size && fstat(fd, &after) == 0 &&
+        after.st_size == before.st_size &&
+        after.st_mtim.tv_sec == before.st_mtim.tv_sec &&
+        after.st_mtim.tv_nsec == before.st_mtim.tv_nsec &&
+        after.st_ctim.tv_sec == before.st_ctim.tv_sec &&
+        after.st_ctim.tv_nsec == before.st_ctim.tv_nsec) {
+      status = stage(host, writer, handle, epoch, registration,
+                     reinterpret_cast<const uint8_t*>(name), strlen(name),
+                     contents.data(), size, token, sizeof(token));
+    }
+    explicit_bzero(contents.data(), contents.size());
+  }
+  if (fd >= 0) close(fd);
+  dlclose(library);
+  if (status != KL_OK) {
+    fl_method_call_respond_error(call, "attachment_unavailable",
+        "无法读取所选附件，请重新选择文件后重试。", nullptr, nullptr);
+    return;
+  }
+  g_autoptr(FlValue) result = fl_value_new_map();
+  fl_value_set_string_take(result, "token",
+      fl_value_new_string(reinterpret_cast<const char*>(token)));
+  fl_value_set_string_take(result, "name", fl_value_new_string(name));
+  fl_value_set_string_take(result, "bytes", fl_value_new_int(size));
+  fl_method_call_respond_success(call, result, nullptr);
+}
+
 void respond_creation_scope(FlMethodCall* call, const CreationDestination& target) {
   g_autoptr(FlValue) value = fl_value_new_map();
   fl_value_set_string_take(value, "host", fl_value_new_int(target.host));
@@ -643,6 +738,11 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
       g_strcmp0(method, "adoptManualBackupRequest") == 0 ||
       g_strcmp0(method, "endManualBackupSelection") == 0) {
     backup_output(call, GTK_WINDOW(user_data), method);
+    return;
+  }
+  const bool stage_attachment = g_strcmp0(method, "stageDocumentAttachment") == 0;
+  if (stage_attachment || g_strcmp0(method, "discardDocumentAttachment") == 0) {
+    attachment_input(call, GTK_WINDOW(user_data), stage_attachment);
     return;
   }
   const bool prepare_export = g_strcmp0(method, "prepareAttachmentExportScope") == 0;
