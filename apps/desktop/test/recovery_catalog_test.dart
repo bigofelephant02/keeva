@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/recovery_catalog.dart';
+import 'package:keeplune/platform/recovery_catalog_access.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -101,6 +102,7 @@ void main() {
   });
   Future<Map<String, dynamic>> read({int offset = 0, String? selection}) =>
       readRecoveryCatalog(
+        access: const ChannelRecoveryCatalogAccess(channel),
         selection: selection,
         offset: offset,
         isCurrent: () => current,

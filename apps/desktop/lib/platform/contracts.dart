@@ -16,6 +16,7 @@ import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
 import 'recovery_discard_access.dart';
 import 'recovery_copy_access.dart';
+import 'recovery_catalog_access.dart';
 
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
@@ -109,6 +110,7 @@ class PlatformServices {
     this.recoveryCleanupAccess,
     this.recoveryDiscardAccess,
     this.recoveryCopyAccess,
+    this.recoveryCatalogAccess,
     this.readQuickUnlockContext,
     this.clipboard,
     this.websiteLauncher,
@@ -142,6 +144,7 @@ class PlatformServices {
   final RecoveryDirectoryAccess? recoveryCleanupAccess;
   final RecoveryDiscardAccess? recoveryDiscardAccess;
   final RecoveryCopyAccess? recoveryCopyAccess;
+  final RecoveryCatalogAccess? recoveryCatalogAccess;
   final Future<Map<String, dynamic>?> Function(String selection)? readQuickUnlockContext;
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;

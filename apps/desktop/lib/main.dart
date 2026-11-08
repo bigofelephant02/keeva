@@ -1208,10 +1208,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               enabled: () => mounted && !busy && !editing && !leaving,
               execute: showHelp,
             ),
-            AppCommand.recoveries: CommandBinding(
-              enabled: () => mounted && !busy && !editing && !leaving,
-              execute: showRecoveries,
-            ),
+            if (ref.read(platformServicesProvider).recoveryCatalogAccess != null)
+              AppCommand.recoveries: CommandBinding(
+                enabled: () => mounted && !busy && !editing && !leaving,
+                execute: showRecoveries,
+              ),
             AppCommand.settings: CommandBinding(
               enabled: () =>
                   mounted &&
@@ -1964,6 +1965,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> showRecoveries() async {
+    final access = ref.read(platformServicesProvider).recoveryCatalogAccess;
+    if (access == null) return;
     if (busy || editing || leaving || !await mayLeave() || !mounted) return;
     final started = operation, selection = sourceSelection;
     setState(() {
@@ -1978,6 +1981,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           editorContext = context;
           return RecoveryPicker(
             load: (offset) => recovery_catalog.readRecoveryCatalog(
+              access: access,
               selection: selection,
               offset: offset,
               isCurrent: () =>

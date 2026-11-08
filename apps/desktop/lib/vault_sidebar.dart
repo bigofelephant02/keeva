@@ -267,6 +267,7 @@ Map<AppCommand, String> _vaultActions(ActionRegistry commands) => {
     (AppCommand.saveAs, '另存为…'),
     (AppCommand.manualBackup, '手动备份…'),
     (AppCommand.backupList, '浏览备份…'),
+    (AppCommand.recoveries, '恢复未保存的修改…'),
     (AppCommand.undo, '撤销'),
     (AppCommand.redo, '重做'),
   ])

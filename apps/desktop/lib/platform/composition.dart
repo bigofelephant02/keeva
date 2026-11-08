@@ -24,6 +24,7 @@ import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
 import 'recovery_discard_access.dart';
 import 'recovery_copy_access.dart';
+import 'recovery_catalog_access.dart';
 
 const _sessionLockChannel = EventChannel('dev.keeplune/session-lock');
 
@@ -132,6 +133,9 @@ PlatformServices createPlatformServices(
         MethodChannel('dev.keeplune/core'),
       ),
       recoveryCopyAccess: const ChannelRecoveryCopyAccess(
+        MethodChannel('dev.keeplune/core'),
+      ),
+      recoveryCatalogAccess: const ChannelRecoveryCatalogAccess(
         MethodChannel('dev.keeplune/core'),
       ),
       readQuickUnlockContext: (selection) =>

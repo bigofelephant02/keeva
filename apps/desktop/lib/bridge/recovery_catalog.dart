@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../platform/recovery_catalog_access.dart';
 import '../src/rust/api.dart' as frb;
 
-const _platform = MethodChannel('dev.keeplune/core');
 const _maximum = 0x7fffffffffffffff;
 int _attempt = 0;
 bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
@@ -16,6 +16,7 @@ PlatformException _unavailable() =>
 /// Reads one Rust-authoritative catalog page; Native only supplies a bounded
 /// locator list and directory lease. No decrypted draft is transported here.
 Future<Map<String, dynamic>> readRecoveryCatalog({
+  required RecoveryCatalogAccess access,
   required String? selection,
   required int offset,
   required bool Function() isCurrent,
@@ -31,10 +32,7 @@ Future<Map<String, dynamic>> readRecoveryCatalog({
   try {
     Map<String, dynamic>? scope;
     try {
-      scope = await _platform.invokeMapMethod<String, dynamic>(
-        'prepareRecoveryCatalogScope',
-        {'selection': selection, 'offset': offset, 'attempt': attempt},
-      );
+      scope = await access.open(selection, offset, attempt);
     } catch (_) {
       if (!isCurrent()) throw _stale();
       throw _unavailable();
@@ -99,11 +97,7 @@ Future<Map<String, dynamic>> readRecoveryCatalog({
     var accepted = false;
     PlatformException? endFailure;
     try {
-      accepted =
-          await _platform.invokeMethod<bool>('endRecoveryCatalogScope', {
-            'attempt': attempt,
-          }) ==
-          true;
+      accepted = await access.close(attempt);
     } on PlatformException catch (error) {
       if (error.code == 'resource_limit') endFailure = error;
     } catch (_) {
