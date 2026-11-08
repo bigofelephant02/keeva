@@ -33,6 +33,29 @@ void main() {
     expect(released, ['old-selection']);
   });
 
+  for (final revoke in [false, true]) {
+    test('reopen stops when saving is rejected or the session is revoked: $revoke', () async {
+      final preparation = Completer<bool>();
+      var current = true;
+      final flow = VaultOpenFlow<String>(
+        choose: () async => fail('the picker must stay closed'),
+        reopen: (_) async => fail('recent file access must not be borrowed'),
+        reload: (id) async => id,
+        readRecent: () async => [],
+      );
+      final opening = flow.open(
+        recentId: 'synthetic',
+        isCurrent: () => current,
+        prepare: () => preparation.future,
+        adopt: (_) => fail('the file must not be adopted'),
+        release: (_) async => fail('no file access was borrowed'),
+      );
+      if (revoke) current = false;
+      preparation.complete(revoke);
+      expect(await opening, isFalse);
+    });
+  }
+
   test('a newer recent refresh supersedes pending startup restoration', () async {
     const latest = RecentLocation(id: 'latest', name: 'Latest.kdbx');
     final preference = Completer<bool>();

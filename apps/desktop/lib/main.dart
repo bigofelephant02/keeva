@@ -2159,18 +2159,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> open({String? recentID}) async {
-    if (!await mayLeave() || !mounted) return;
-    final started = sessionController.advance();
-    setState(() {
-      busy = true;
-      error = null;
-      vaultReselectionAvailable = false;
-    });
+    var started = operation;
+    var selecting = false;
+    bool current() => mounted && started == operation;
     try {
       final locations = ref.read(platformServicesProvider).locations;
       await vaultOpenFlow.open(
         recentId: recentID,
-        isCurrent: () => mounted && started == operation,
+        isCurrent: current,
+        prepare: () async {
+          if (!await mayLeave() || !current()) return false;
+          started = sessionController.advance();
+          selecting = true;
+          setState(() {
+            busy = true;
+            error = null;
+            vaultReselectionAvailable = false;
+          });
+          return true;
+        },
         adopt: (opened) => setState(() => adoptLocation(opened)),
         release: (opened) async {
           // The system may already have moved the window to another selection.
@@ -2194,11 +2201,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }
         });
     } finally {
-      if (mounted && started == operation)
-        setState(() {
-          busy = false;
-        });
-      if (mounted) await loadRecentVaults();
+      if (selecting && current()) setState(() => busy = false);
+      if (selecting && mounted) await loadRecentVaults();
     }
   }
 
@@ -6128,12 +6132,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ),
   );
 
-  Widget? entryFeedback() => vaultAccessNotice(
-    error: error,
-    information: sourceNotice,
-    reselect: vaultReselectionAvailable ? commandHandler(AppCommand.open) : null,
-  );
-
   Widget unlockedWorkspace(
     WindowNavigation navigation,
     PlatformServices services, {
@@ -6479,34 +6477,33 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       workspace: unlocked
           ? unlockedWorkspace(navigation, services, nativeWindow: nativeWindow)
           : null,
-      accessPage: (_) => VaultAccessPage.forSession(
-          state: VaultAccessState(
-            loading: vaultOpenFlow.restoring,
-            hasRecords: recentVaults.isNotEmpty,
-            hasSelection: name != null,
-            recordsUnavailable: recentError != null,
-          ),
-          showSettings: nativeWindow,
-          selection: sourceSelection,
-          title: recovery == 4 ? '恢复保留的修改' : '解锁密码库',
-          submitLabel: recovery == 4 ? '验证并恢复' : '解锁',
-          feedback: showPasswordError ? null : entryFeedback(),
-          busy: busy,
-          onRetry: loadRecentVaults,
-          commands: commands,
-          name: name,
-          vaultTitle: vaultTitle,
-          canSwitchSelection: !busy && !leaving,
-          recent: recentVaults,
-          onUnlock: busy || editing || name == null ? null : unlock,
-          password: password,
-          passwordError: showPasswordError ? error : null,
-          alternative: showQuickUnlock ? KButton(
-            '使用 Touch ID', key: const Key('quick-unlock'),
-            onPressed: busy ? null : unlockWithTouchId,
-            icon: Icons.fingerprint,
-          ) : null,
-        ),
+      accessPage: (_) => lockedVaultPage(
+        commands: commands,
+        recent: recentVaults,
+        recentError: recentError,
+        selection: sourceSelection,
+        name: name,
+        vaultTitle: vaultTitle,
+        restoring: vaultOpenFlow.restoring,
+        busy: busy,
+        error: error,
+        canReselect: vaultReselectionAvailable,
+        password: password,
+        unlock: editing ? null : unlock,
+        retry: loadRecentVaults,
+        information: sourceNotice,
+        showSettings: nativeWindow,
+        canSwitchSelection: !leaving,
+        recovering: recovery == 4,
+        alternative: showQuickUnlock
+            ? KButton(
+                '使用 Touch ID',
+                key: const Key('quick-unlock'),
+                onPressed: busy ? null : unlockWithTouchId,
+                icon: Icons.fingerprint,
+              )
+            : null,
+      ),
     );
   }
 }

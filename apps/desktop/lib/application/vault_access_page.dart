@@ -9,6 +9,7 @@ import '../secure_input.dart';
 import '../vault_switch_menu.dart';
 import '../vault_name_label.dart';
 import 'action_registry.dart';
+import '../bridge/vault_unlock.dart' show invalidVaultPassword;
 
 const missingVaultPassword = '请输入主密码';
 
@@ -48,6 +49,62 @@ Widget? vaultAccessNotice({
     action: reselect == null
         ? null
         : KButton('重新选择', kind: KButtonKind.quiet, onPressed: reselect),
+  );
+}
+
+/// Converts the current session into the same locked page on every host.
+Widget lockedVaultPage({
+  required ActionRegistry commands,
+  required List<RecentLocation> recent,
+  required String? recentError,
+  required String? selection,
+  required String? name,
+  required String? vaultTitle,
+  required bool restoring,
+  required bool busy,
+  required String? error,
+  required bool canReselect,
+  required TextEditingController password,
+  required ValueChanged<String>? unlock,
+  VoidCallback? retry,
+  String? information,
+  bool showCreate = true,
+  bool showSettings = true,
+  bool canSwitchSelection = true,
+  bool recovering = false,
+  Widget? alternative,
+}) {
+  final passwordError = name != null && error == invalidVaultPassword ? error : null;
+  return VaultAccessPage.forSession(
+    state: VaultAccessState(
+      hasRecords: recent.isNotEmpty,
+      hasSelection: name != null,
+      loading: restoring,
+      recordsUnavailable: recentError != null,
+    ),
+    commands: commands,
+    recent: recent,
+    password: password,
+    onUnlock: busy || name == null ? null : unlock,
+    name: name,
+    vaultTitle: vaultTitle,
+    selection: selection,
+    showCreate: showCreate,
+    showSettings: showSettings,
+    busy: busy,
+    canSwitchSelection: !busy && canSwitchSelection,
+    onRetry: busy ? null : retry,
+    feedback: passwordError != null
+        ? null
+        : vaultAccessNotice(
+            error: error,
+            information: information,
+            reselect: canReselect ? commands.callback(AppCommand.open) : null,
+          ),
+    passwordError: passwordError,
+    alternative: alternative,
+    title: recovering ? '恢复保留的修改' : '解锁密码库',
+    submitLabel: recovering ? '验证并恢复' : '解锁',
   );
 }
 

@@ -29,21 +29,24 @@ class VaultOpenFlow<T> {
   List<RecentLocation> records = const [];
   String? error;
 
-  Future<void> open({
+  Future<bool> open({
     required String? recentId,
     required bool Function() isCurrent,
+    Future<bool> Function()? prepare,
     required FutureOr<void> Function(T) adopt,
     required Future<void> Function(T) release,
   }) async {
-    if (!isCurrent()) return;
+    if (!isCurrent()) return false;
     _selectionIntent++;
+    if (prepare != null && (!await prepare() || !isCurrent())) return false;
     final selected = recentId == null ? await _choose() : await _reopen(recentId);
-    if (selected == null) return;
+    if (selected == null) return isCurrent();
     if (!isCurrent()) {
       await releaseRetiredVaultSelection(() => release(selected));
-      return;
+      return false;
     }
     await adopt(selected);
+    return isCurrent();
   }
 
   /// Re-read the exact current selection without consulting recent records.

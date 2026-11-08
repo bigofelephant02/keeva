@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'vault_session_surface.dart';
 import '../recent_vault_picker.dart';
 import '../platform/composition.dart';
-import '../bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'app_preferences.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
@@ -54,7 +53,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   bool creating = false;
   Object? authentication;
   bool preferencesOpen = false;
-  bool get showPasswordError => model.error == invalidVaultPassword;
   @override
   void initState() {
     super.initState();
@@ -214,32 +212,21 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     );
   }
 
-  Widget accessPage() => VaultAccessPage.forSession(
-    state: VaultAccessState(
-      hasRecords: model.recent.isNotEmpty,
-      hasSelection: model.name != null,
-      loading: model.restoring,
-      recordsUnavailable: model.recentError != null,
-    ),
-    busy: model.busy,
-    showCreate: widget.canCreate,
-    onRetry: model.busy ? null : model.loadRecent,
-    onUnlock: model.busy || model.name == null ? null : submit,
-    passwordError: showPasswordError ? model.error : null,
-    feedback: showPasswordError
-        ? null
-        : vaultAccessNotice(
-            error: model.error,
-            reselect: model.canReselect ? commands.callback(AppCommand.open) : null,
-          ),
+  Widget accessPage() => lockedVaultPage(
     commands: commands,
     recent: model.recent,
+    recentError: model.recentError,
+    selection: model.selectedSource,
     name: model.name,
     vaultTitle: model.vaultTitle,
-    selection: model.selectedSource,
-    canSwitchSelection: !model.busy,
+    restoring: model.restoring,
+    busy: model.busy,
+    error: model.error,
+    canReselect: model.canReselect,
     password: password,
-
+    unlock: submit,
+    retry: model.loadRecent,
+    showCreate: widget.canCreate,
   );
 
   @override
