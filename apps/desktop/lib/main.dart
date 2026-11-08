@@ -94,7 +94,6 @@ import 'bridge/entry_workspace.dart' as workspace_bridge;
 import 'bridge/totp.dart' as totp_bridge;
 import 'bridge/history.dart' as history_bridge;
 import 'bridge/attachments.dart' as attachment_bridge;
-import 'bridge/entry_field.dart' as field_bridge;
 import 'bridge/password_generation.dart' as generator_bridge;
 import 'bridge/session_write_state.dart' as state_bridge;
 import 'bridge/local_entry_metadata.dart';
@@ -4212,8 +4211,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     ))
       return;
     if (!valid()) return;
+    final access = workspaceAccess;
+    final revision = workspaceBaseRevision;
+    if (access == null || revision == null) return;
     final instance = draftLifecycleController.begin(creating: false);
-    final metadata = List<Map<String, dynamic>>.from(fields);
+    final metadata = [
+      for (final field in fields)
+        (name: field['name'] as String, protected: field['protected'] == true),
+    ];
     setState(() {
       editing = true;
       workspaceError = null;
@@ -4221,43 +4226,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
     final loaded = <EntryDraftField>[];
     try {
-      for (final field in metadata) {
-        final fieldName = field['name'] as String;
-        final value = await field_bridge.readEntryField(
-          BridgeUnlockState.parse(current)!,
-          id,
-          fieldName,
-          workspaceBaseRevision!,
-          isCurrent: () =>
-              mounted &&
-              started == operation &&
-              identical(current, token) &&
-              draftLifecycleController.accepts(instance),
-        );
-        if (!mounted ||
-            started != operation ||
-            !draftLifecycleController.accepts(instance))
-          return;
-        loaded.add(
-          EntryDraftField(fieldName, field['protected'] == true, value),
-        );
-      }
-      final session = BridgeUnlockState.parse(current)!;
-      final attachmentData = await attachment_bridge.readEntryAttachments(
-        session,
+      final draft = await access.loadDraft(
         id,
-        workspaceBaseRevision!,
-        0,
-        isCurrent: () =>
-            mounted &&
-            started == operation &&
-            identical(current, token) &&
-            draftLifecycleController.accepts(instance),
+        revision,
+        metadata,
+        isSelected: () => valid() && draftLifecycleController.accepts(instance),
       );
-      if (!mounted ||
-          started != operation ||
-          !draftLifecycleController.accepts(instance))
+      if (draft == null || !valid() || !draftLifecycleController.accepts(instance)) {
+        if (mounted && started == operation && draftLifecycleController.accepts(instance)) {
+          setState(() {
+            retireWorkspace();
+            editing = false;
+          });
+        }
         return;
+      }
+      for (final field in draft.fields) {
+        loaded.add(EntryDraftField(field.name, field.protected, field.value));
+      }
+      final attachmentData = draft.attachments;
       setState(() {
         final existing = <DraftAttachment>[];
         for (final item in attachmentData.attachments) {

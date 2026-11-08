@@ -31,6 +31,9 @@ import '../bridge/group_queries.dart';
 import '../bridge/entry_page.dart';
 import '../src/rust/api.dart' as core;
 
+typedef DraftFieldMetadata = ({String name, bool protected});
+typedef DraftFieldValue = ({String name, bool protected, String value});
+
 /// Content depends on a session capability, not an OS, channel or file URI.
 abstract interface class VaultWorkspaceAccess {
   bool get active;
@@ -160,6 +163,31 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       isCurrent: isCurrent,
       access: access(),
     );
+  }
+
+  Future<({List<DraftFieldValue> fields, core.BridgeAttachmentPage attachments})?>
+  loadDraft(
+    String id,
+    int revision,
+    List<DraftFieldMetadata> metadata, {
+    required bool Function() isSelected,
+  }) async {
+    bool current() => active && isSelected();
+    if (!current()) return null;
+    final fields = <DraftFieldValue>[];
+    for (final item in metadata) {
+      final value = await field(id, item.name, revision, isSelected: current);
+      if (!current()) return null;
+      fields.add((name: item.name, protected: item.protected, value: value));
+    }
+    final attachments = await readEntryAttachments(
+      session,
+      id,
+      revision,
+      0,
+      isCurrent: current,
+    );
+    return current() ? (fields: fields, attachments: attachments) : null;
   }
 
   Future<WorkspaceCommitReceipt> commitDocumentDraft(
