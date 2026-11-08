@@ -4031,12 +4031,16 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('移入回收站'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('移入回收站'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(core.mutations, 0);
-      await tester.tap(find.byTooltip('移入回收站'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('移入回收站'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('confirm-recycle')));
       await tester.pumpAndSettle();
@@ -4050,7 +4054,9 @@ void main() {
       );
       await tester.tap(find.text('Synthetic title'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('恢复条目'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('恢复条目'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('confirm-recycle')));
       await tester.pumpAndSettle();
@@ -4076,13 +4082,17 @@ void main() {
         'recycled': true,
       });
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('永久删除条目'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('永久删除…'));
       await tester.pumpAndSettle();
       expect(find.textContaining('此操作不能通过回收站撤销'), findsOneWidget);
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(core.mutations, 0);
-      await tester.tap(find.byTooltip('永久删除条目'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('永久删除…'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('confirm-recycle')));
       await tester.pumpAndSettle();
@@ -4096,7 +4106,9 @@ void main() {
   ) async {
     final core = SyntheticCore()..failMutation = true;
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('移入回收站'));
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移入回收站'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-recycle')));
     await tester.pumpAndSettle();
@@ -4112,7 +4124,9 @@ void main() {
   ) async {
     final core = SyntheticCore()..mutationCompletion = Completer<Object?>();
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('移入回收站'));
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移入回收站'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-recycle')));
     await tester.pump();

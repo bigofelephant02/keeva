@@ -61,6 +61,7 @@ import 'application/draft_form.dart';
 import 'application/draft_submission.dart';
 import 'application/draft_save.dart';
 import 'application/mutation_save.dart';
+import 'application/recycle_mutation_dialog.dart';
 import 'application/batch_mutation.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
@@ -6427,165 +6428,54 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 for (final id in batch) {'kind': kind, 'id': id},
               ],
             };
-      bool saving = false;
-      String? dialogError;
+      final confirmation = recycleMutationDialog(
+        title: '$label$target？',
+        label: label,
+        emptyBin: kind == 'empty_recycle_bin',
+        permanent: permanent,
+        restoring: restoring,
+        group: group != null,
+        recycleDisabled: disabled,
+        batchCount: batch?.length,
+        isCurrent: () => valid() && matchesSelection(),
+        isStaged: () => staged,
+        retryBlocked: () => coordinator.retryBlocked,
+        onSaved: () => setState(() => dirty = false),
+        onConflict: () => conflict = true,
+        confirm: (isCurrent) async {
+          if (trashOnly && !staged) {
+            final settings = await readVaultSettings(session);
+            if (!isCurrent() || !settings.matches(session)) {
+              return MutationSaveResult.revoked;
+            }
+            if (settings.recycleBinEnabled == false) {
+              throw PlatformException(
+                code: 'recycle_disabled',
+                message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
+              );
+            }
+          }
+          return coordinator.run(
+            staged: staged,
+            method: 'mutate',
+            arguments: {'mutation': jsonEncode(mutation)},
+            isCurrent: isCurrent,
+            invoke: (method, arguments) =>
+                invokeSessionCommand(current!, method, arguments),
+            onStaged: (candidateDirty) {
+              publishMutationReceipt(coordinator, current);
+              staged = true;
+              setState(() => dirty = candidateDirty);
+            },
+          );
+        },
+      );
       final route = DialogRoute<bool>(
         context: context,
         barrierDismissible: false,
         builder: (dialog) {
           editorContext = dialog;
-          return StatefulBuilder(
-            builder: (dialog, update) => KAlertDialog(
-              title: Text('$label$target？'),
-              content: SizedBox(
-                width: 400,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (disabled) ...[
-                      const Text('此密码库已停用回收站，删除内容将无法从回收站恢复。'),
-                      const SizedBox(height: 12),
-                    ],
-                    Text(
-                      kind == 'empty_recycle_bin'
-                          ? '将永久删除回收站中的全部分组和条目。此操作不能通过回收站撤销。'
-                          : permanent
-                          ? '将删除${batch != null
-                                ? '这 ${batch.length} 个条目及其历史和附件'
-                                : group == null
-                                ? '此条目及其历史和附件'
-                                : '此分组及其全部子分组、条目、历史和附件'}。此操作不能通过回收站撤销。'
-                          : restoring
-                          ? '恢复到原分组；原分组不可用时，恢复到密码库根分组。'
-                          : '可在回收站中恢复${batch != null
-                                ? '这些条目'
-                                : group == null
-                                ? '此条目'
-                                : '此分组及其内容'}。',
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      staged
-                          ? '修改已保留，尚未写入密码库。重试保存不会再次执行删除或恢复。'
-                          : permanent
-                          ? '操作前会创建安全备份，确认后安全保存。备份失败时不会删除内容。'
-                          : '确认后安全保存到密码库。',
-                    ),
-                    if (dialogError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            dialogError!,
-                            style: TextStyle(
-                              color: Theme.of(dialog).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              actions: [
-                KTextAction(
-                  onPressed: saving ? null : () => Navigator.pop(dialog, false),
-                  child: Text(staged ? '保留修改并关闭' : '取消'),
-                ),
-                KPrimaryAction(
-                  key: const Key('confirm-recycle'),
-                  style: permanent
-                      ? FilledButton.styleFrom(
-                          backgroundColor: Theme.of(dialog).colorScheme.error,
-                        )
-                      : null,
-                  onPressed: saving || coordinator.retryBlocked
-                      ? null
-                      : () async {
-                          if (!valid() || !matchesSelection()) return;
-                          update(() {
-                            saving = true;
-                            dialogError = null;
-                          });
-                          try {
-                            if (trashOnly && !staged) {
-                              final settings = await readVaultSettings(session);
-                              if (!valid() ||
-                                  !dialog.mounted ||
-                                  !matchesSelection() ||
-                                  !settings.matches(session))
-                                return;
-                              if (settings.recycleBinEnabled == false)
-                                throw PlatformException(
-                                  code: 'recycle_disabled',
-                                  message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
-                                );
-                            }
-                            final result = await coordinator.run(
-                              staged: staged,
-                              method: 'mutate',
-                              arguments: {'mutation': jsonEncode(mutation)},
-                              isCurrent: () =>
-                                  valid() &&
-                                  dialog.mounted &&
-                                  matchesSelection(),
-                              invoke: (method, arguments) =>
-                                  invokeSessionCommand(
-                                    current!,
-                                    method,
-                                    arguments,
-                                  ),
-                              onStaged: (candidateDirty) {
-                                publishMutationReceipt(coordinator, current);
-                                staged = true;
-                                setState(() => dirty = candidateDirty);
-                              },
-                            );
-                            if (!valid() || !dialog.mounted) return;
-                            if (result == MutationSaveResult.saved) {
-                              setState(() => dirty = false);
-                              Navigator.pop(dialog, true);
-                            } else {
-                              update(() {
-                                saving = false;
-                                dialogError = coordinator.retryBlocked
-                                    ? '无法确认修改结果，请关闭后重新打开密码库核对'
-                                    : staged
-                                    ? '修改已保留，尚未写入密码库，请重试保存'
-                                    : '无法确认修改结果，请关闭后重新打开密码库核对';
-                              });
-                            }
-                          } on PlatformException catch (e) {
-                            if (!valid() || !dialog.mounted) return;
-                            if (staged && e.code == 'core_10') {
-                              conflict = true;
-                              Navigator.pop(dialog, false);
-                            } else {
-                              update(() {
-                                saving = false;
-                                dialogError = coordinator.retryBlocked
-                                    ? '无法确认修改结果，请关闭后重新打开密码库核对'
-                                    : staged
-                                    ? e.message ?? '修改已保留，尚未写入密码库，请重试保存'
-                                    : e.code == 'core_1' || e.code == 'core_11'
-                                    ? '内容或回收站配置已改变，请取消后重新选择。'
-                                    : e.message ?? '无法完成操作，请重试';
-                              });
-                            }
-                          }
-                        },
-                  child: Text(
-                    saving
-                        ? '正在保存…'
-                        : staged
-                        ? '重试保存'
-                        : label,
-                  ),
-                ),
-              ],
-            ),
-          );
+          return confirmation;
         },
       );
       await Navigator.of(context).push(route);
