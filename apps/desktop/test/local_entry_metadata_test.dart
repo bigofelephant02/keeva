@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/local_entry_metadata.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 
 const session = BridgeUnlockState(
@@ -48,6 +49,23 @@ class Store implements EntryMetadataStore {
 }
 
 void main() {
+  test('workspace reuses the local metadata store for recent and favorites', () async {
+    final store = Store();
+    final access = RustVaultWorkspaceAccess(
+      session,
+      () => true,
+      platformEntryMetadata: LocalEntryMetadataRepository(store),
+    );
+
+    expect(access.canManageEntryMetadata, isTrue);
+    await access.entryMetadata(record: 'a');
+    await access.entryMetadata(toggle: 'a');
+    final result = await access.setFavorites(['a', 'b'], true);
+    expect(result.favorites, ['a', 'b']);
+    expect(result.recent, ['a']);
+    expect(store.writes, 3);
+  });
+
   test('maximum stored version remains readable', () {
     final value = EntryMetadata.parse({
       'version': 0x7fffffffffffffff,

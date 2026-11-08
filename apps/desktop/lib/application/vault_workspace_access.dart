@@ -111,6 +111,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.isCurrent, {
     this.clipboard,
     this.entryMetadataDirectory,
+    this.platformEntryMetadata,
     this.websiteLauncher,
     this.attachmentExportAccess,
     this.clipboardSeconds,
@@ -119,11 +120,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.onBackupRestored,
   });
   final Future<String> Function()? entryMetadataDirectory;
+  final LocalEntryMetadataRepository? platformEntryMetadata;
   Future<LocalEntryMetadataRepository>? _metadataRepository;
   Future<DirectoryEntryMetadataStore>? _directoryStore;
 
   @override
-  bool get canManageEntryMetadata => entryMetadataDirectory != null;
+  bool get canManageEntryMetadata =>
+      platformEntryMetadata != null || entryMetadataDirectory != null;
 
   Future<DirectoryEntryMetadataStore> _openDirectoryStore() async {
     final page = await groups(0);
@@ -139,15 +142,15 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       _directoryStore ??= _openDirectoryStore();
 
   Future<LocalEntryMetadataRepository> _metadata() async =>
-      LocalEntryMetadataRepository(await _store());
+      platformEntryMetadata ?? LocalEntryMetadataRepository(await _store());
 
   @override
   Future<VaultNavigationLocation?> navigationLocation() async =>
-      canManageEntryMetadata ? (await _store()).readNavigation() : null;
+      entryMetadataDirectory != null ? (await _store()).readNavigation() : null;
 
   @override
   Future<void> rememberNavigation(VaultNavigationLocation location) async {
-    if (canManageEntryMetadata) await (await _store()).writeNavigation(location);
+    if (entryMetadataDirectory != null) await (await _store()).writeNavigation(location);
   }
 
   @override
@@ -157,6 +160,17 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return record == null && toggle == null
         ? repository.read(session, isCurrent)
         : repository.change(session, isCurrent, record: record, toggle: toggle);
+  }
+
+  Future<EntryMetadata> setFavorites(List<String> ids, bool favorited) async {
+    _current();
+    final repository = await (_metadataRepository ??= _metadata());
+    return repository.change(
+      session,
+      isCurrent,
+      favoriteIDs: ids,
+      favorited: favorited,
+    );
   }
 
   final DocumentSafeWriteAccess Function()? documentWriteAccess;

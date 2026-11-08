@@ -7328,7 +7328,7 @@ void main() {
         {'id': 'far-favorite', 'title': 'Far favorite', 'username': ''},
       ]
       ..favorites.add('far-favorite');
-    await prepare(tester, core);
+    await prepare(tester, core, selectEntry: false);
     await tester.tap(find.byKey(const Key('favorites-filter')));
     await tester.pumpAndSettle();
     expect(find.text('Far favorite'), findsOneWidget);
@@ -7351,7 +7351,7 @@ void main() {
         {'id': 'far-recent', 'title': 'Far recent', 'username': ''},
       ]
       ..recentEntries.add('far-recent');
-    await prepare(tester, core);
+    await prepare(tester, core, selectEntry: false);
     await tester.tap(find.byKey(const Key('recent-filter')));
     await tester.pumpAndSettle();
     expect(find.text('Far recent'), findsOneWidget);

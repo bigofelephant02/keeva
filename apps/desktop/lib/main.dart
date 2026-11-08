@@ -623,6 +623,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       session,
       () => mounted && identical(ref.read(windowSessionProvider), window),
       clipboard: protectedClipboard,
+      platformEntryMetadata: entryMetadataRepository,
       websiteLauncher: ref.read(platformServicesProvider).websiteLauncher,
     );
     _workspaceAccess = (window: window, access: access);
@@ -3513,17 +3514,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await page(0);
   }
 
-  final entryMetadata = LocalEntryMetadataRepository(
-    const PlatformEntryMetadataStore(coreChannel),
-  );
+  late final LocalEntryMetadataRepository? entryMetadataRepository =
+      switch (ref.read(platformServicesProvider).entryMetadataStore) {
+        final store? => LocalEntryMetadataRepository(store),
+        null => null,
+      };
+
   Future<void> loadEntryMetadata() async {
     final current = token, started = operation;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null) return;
+    final access = workspaceAccess;
+    if (access == null || !access.canManageEntryMetadata) return;
     bool isCurrent() =>
         mounted && started == operation && identical(current, token);
     try {
-      final value = await entryMetadata.read(session, isCurrent);
+      final value = await access.entryMetadata();
       if (!isCurrent()) return;
       setState(() {
         favoriteIDs
@@ -3538,12 +3542,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> recordRecentEntry(String id) async {
     final current = token, started = operation;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null) return;
+    final access = workspaceAccess;
+    if (access == null || !access.canManageEntryMetadata) return;
     bool isCurrent() =>
         mounted && started == operation && identical(current, token);
     try {
-      final value = await entryMetadata.change(session, isCurrent, record: id);
+      final value = await access.entryMetadata(record: id);
       if (isCurrent()) setState(() => recentEntryIDs = value.recent);
     } on PlatformException {
       /* Optional recent metadata. */
@@ -3552,12 +3556,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> toggleFavorite(String id) async {
     final current = token, started = operation;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null || busy) return;
+    final access = workspaceAccess;
+    if (access == null || !access.canManageEntryMetadata || busy) return;
     bool isCurrent() =>
         mounted && started == operation && identical(current, token);
     try {
-      final value = await entryMetadata.change(session, isCurrent, toggle: id);
+      final value = await access.entryMetadata(toggle: id);
       if (isCurrent())
         setState(() {
           favoriteIDs
@@ -3579,18 +3583,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final ids = batchIDs.toList();
     if (ids.any((id) => !entries.any((entry) => entry['id'] == id))) return;
     final started = operation, current = token;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null) return;
+    final access = workspaceAccess;
+    if (access == null || !access.canManageEntryMetadata) return;
     bool isCurrent() =>
         mounted && started == operation && identical(current, token);
     setState(() => busy = true);
     try {
-      final value = await entryMetadata.change(
-        session,
-        isCurrent,
-        favoriteIDs: ids,
-        favorited: favorited,
-      );
+      final value = await access.setFavorites(ids, favorited);
       if (!isCurrent()) return;
       setState(() {
         favoriteIDs
