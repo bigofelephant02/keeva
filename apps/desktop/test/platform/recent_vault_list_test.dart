@@ -46,14 +46,17 @@ void main() {
     final restoration = flow.restore(
       readPreference: () => preference.future,
       active: () => true,
+      isCurrent: () => true,
       changed: () {},
       canReopen: () => true,
       open: (_) async => fail('a superseded restore cannot reopen a vault'),
     );
     await flow.refresh(active: () => true, changed: () {});
+    expect(flow.restoring, isTrue);
     preference.complete(true);
     await restoration;
 
+    expect(flow.restoring, isFalse);
     expect(reads, 1);
     expect(flow.records, [latest]);
   });

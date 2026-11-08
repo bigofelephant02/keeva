@@ -32,6 +32,7 @@ enum VaultCreationOutcome { opened, retry, checkDestination }
 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
+  bool get restoring;
   List<RecentLocation> get recent;
   String? get recentError;
   Future<void> loadRecent({bool restoreOnStartup = false});
@@ -113,6 +114,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
+  bool get restoring => vaultOpenFlow.restoring;
   List<RecentLocation> get recent => vaultOpenFlow.records;
   String? get recentError => _recentWriteError ?? vaultOpenFlow.error;
   String? _recentWriteError;
@@ -127,7 +129,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
     await vaultOpenFlow.restore(
       readPreference: () async => await restoreRecentOnStartup?.call() ?? true,
-      active: () => !_disposed && generation == _generation,
+      active: () => !_disposed,
+      isCurrent: () => generation == _generation,
       changed: notifyListeners,
       canReopen: () => _document == null && !busy,
       open: (id) async { await openRecent(id); },

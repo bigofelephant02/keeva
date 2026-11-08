@@ -45,7 +45,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   final recentPicker = RecentVaultPickerFlow();
   bool creating = false;
   Object? authentication;
-  bool restoring = true, preferencesOpen = false;
+  bool preferencesOpen = false;
   String? validation;
   bool hidePasswordError = false;
 
@@ -54,9 +54,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   void initState() {
     super.initState();
     model.addListener(changed);
-    model.loadRecent(restoreOnStartup: true).whenComplete(() {
-      if (mounted) setState(() => restoring = false);
-    });
+    unawaited(model.loadRecent(restoreOnStartup: true));
   }
 
   void changed() {
@@ -74,7 +72,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     if (!mounted) return;
     final shouldLock = model.unlocked ||
         authentication != null ||
-        (cancelFileWork && (model.busy || restoring || creating));
+        (cancelFileWork && (model.busy || model.restoring || creating));
     authentication = null;
     if (shouldLock) model.lock();
     password.clear();
@@ -197,7 +195,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
 
   late final commands = ActionRegistry({
     AppCommand.settings: CommandBinding(
-      enabled: () => mounted && !restoring && !model.unlocked &&
+      enabled: () => mounted && !model.restoring && !model.unlocked &&
           !preferencesOpen && canChangeVault &&
           ref.read(platformServicesProvider).preferences != null,
       execute: openPreferences,
@@ -263,7 +261,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     state: VaultAccessState(
       hasRecords: model.recent.isNotEmpty,
       hasSelection: model.name != null,
-      loading: restoring,
+      loading: model.restoring,
       recordsUnavailable: model.recentError != null,
     ),
     busy: model.busy,

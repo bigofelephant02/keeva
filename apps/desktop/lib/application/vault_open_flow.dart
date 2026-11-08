@@ -21,6 +21,8 @@ class VaultOpenFlow<T> {
   final Future<List<RecentLocation>> Function() _readRecent;
 
   int _revision = 0;
+  bool _restoring = true;
+  bool get restoring => _restoring;
   List<RecentLocation> records = const [];
   String? error;
 
@@ -88,24 +90,31 @@ class VaultOpenFlow<T> {
   Future<void> restore({
     required Future<bool> Function() readPreference,
     required bool Function() active,
+    required bool Function() isCurrent,
     required void Function() changed,
     required bool Function() canReopen,
     required Future<void> Function(String) open,
   }) async {
-    final revision = _revision;
-    final restore = await readPreference();
-    if (!active() || revision != _revision) return;
-    final refreshRevision = _revision + 1;
-    final refreshed = await refresh(active: active, changed: changed);
-    if (!refreshed ||
-        refreshRevision != _revision ||
-        !restore ||
-        !active() ||
-        !canReopen()) {
-      return;
+    bool current() => active() && isCurrent();
+    try {
+      final revision = _revision;
+      final restore = await readPreference();
+      if (!current() || revision != _revision) return;
+      final refreshRevision = _revision + 1;
+      final refreshed = await refresh(active: current, changed: changed);
+      if (!refreshed ||
+          refreshRevision != _revision ||
+          !restore ||
+          !current() ||
+          !canReopen()) {
+        return;
+      }
+      final id = records.firstOrNull?.id;
+      if (id != null && id.isNotEmpty) await open(id);
+    } finally {
+      _restoring = false;
+      if (active()) changed();
     }
-    final id = records.firstOrNull?.id;
-    if (id != null && id.isNotEmpty) await open(id);
   }
 }
 

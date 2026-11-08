@@ -13,6 +13,7 @@ import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/preference_storage.dart';
 
 class Entry extends ChangeNotifier implements VaultEntryUseCase {
+  @override bool get restoring => false;
   @override VaultWorkspaceAccess? get workspace => null;
   @override
   List<RecentLocation> recent = [];

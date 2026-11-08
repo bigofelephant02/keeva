@@ -960,9 +960,13 @@ void main() {
       ));
       await tester.pump();
       expect(files.reopened, 0);
+      expect(model.restoring, isTrue);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
       preferences.complete(restore);
       await tester.pumpAndSettle();
 
+      expect(model.restoring, isFalse);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(core.opened, restore ? 1 : 0);
       expect(model.unlocked, isFalse);
       if (!restore) {

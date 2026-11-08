@@ -310,7 +310,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  bool entryRestoring = true;
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     choose: () => platformCall(
       (locations) => locations.choose(currentSelection: sourceSelection),
@@ -1528,9 +1527,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(refreshLockedRecovery());
       }
     });
-    unawaited(restoreStartupVault().whenComplete(() {
-      if (mounted) setState(() => entryRestoring = false);
-    }));
+    unawaited(restoreStartupVault());
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
     });
@@ -2091,7 +2088,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final started = operation;
     await vaultOpenFlow.restore(
       readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
-      active: () => mounted && started == operation,
+      active: () => mounted,
+      isCurrent: () => started == operation,
       changed: () => setState(() {}),
       canReopen: () => name == null && !busy && !editing && !leaving,
       open: (id) async {
@@ -7082,7 +7080,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : null,
       accessPage: (_) => VaultAccessPage.forSession(
           state: VaultAccessState(
-            loading: entryRestoring,
+            loading: vaultOpenFlow.restoring,
             hasRecords: recentVaults.isNotEmpty,
             hasSelection: name != null,
             recordsUnavailable: recentError != null,
