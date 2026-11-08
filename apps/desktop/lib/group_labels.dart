@@ -31,3 +31,48 @@ String groupChoiceLabel(
   }
   return names.join(' › ');
 }
+
+
+typedef GroupLocationNode = ({
+  String? parent,
+  String? name,
+  String? path,
+  int? depth,
+});
+
+typedef GroupLocation = ({String? label, List<String> segments});
+
+/// Resolve a breadcrumb from group identities, without splitting display names.
+GroupLocation entryGroupLocation(
+  String? id,
+  GroupLocationNode? Function(String id) lookup, {
+  String? fallbackName,
+}) {
+  final group = id == null ? null : lookup(id);
+  final path = group?.path?.trim();
+  final name = (group?.name ?? fallbackName)?.trim();
+  final label = path?.isNotEmpty == true
+      ? path
+      : name?.isNotEmpty == true
+      ? name
+      : id == null && fallbackName == null
+      ? null
+      : group?.depth == 0
+      ? '密码库根目录'
+      : '未命名分组';
+
+  final names = <String>[];
+  final seen = <String>{};
+  var current = id;
+  while (current != null && seen.add(current)) {
+    final node = current == id ? group : lookup(current);
+    final part = node?.name?.trim();
+    if (node == null || part == null || part.isEmpty) break;
+    names.add(part);
+    current = node.parent;
+  }
+  return (
+    label: label,
+    segments: current == null ? names.reversed.toList(growable: false) : const [],
+  );
+}

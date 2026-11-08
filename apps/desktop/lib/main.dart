@@ -317,17 +317,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       selectedURL;
   Uint8List? selectedIconBytes;
 
-  String? get selectedEntryGroupLabel {
-    final id = selectedEntryGroup;
-    if (id == null && selectedEntryGroupName == null) return null;
-    final group = groups.where((group) => group['id'] == id).firstOrNull;
-    final path = (group?['path'] as String?)?.trim();
-    if (path != null && path.isNotEmpty) return path;
-    final name = ((group?['name'] as String?) ?? selectedEntryGroupName)
-        ?.trim();
-    if (name != null && name.isNotEmpty) return name;
-    return group?['depth'] == 0 ? '密码库根目录' : '未命名分组';
-  }
+  GroupLocation get selectedGroupLocation => entryGroupLocation(
+    selectedEntryGroup,
+    groupLocationNode,
+    fallbackName: selectedEntryGroupName,
+  );
 
   bool get recycledGroup =>
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
@@ -339,8 +333,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     for (final value in [group?['path'], group?['name']]) {
       if (value is String && value.trim().isNotEmpty) return value.trim();
     }
-    if (id == selectedEntryGroup && selectedEntryGroupLabel != null) {
-      return selectedEntryGroupLabel!;
+    if (id == selectedEntryGroup) {
+      final label = selectedGroupLocation.label;
+      if (label != null) return label;
     }
     return group != null && (group['depth'] == 0 || group['parent'] == null)
         ? '密码库根目录'
@@ -361,18 +356,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     return cachedGroupIndex;
   }
 
-  List<String> entryLocationSegments(String? id) {
-    final names = <String>[];
-    final seen = <String>{};
-    final index = groupIndex;
-    while (id != null && seen.add(id)) {
-      final group = index[id];
-      final name = (group?['name'] as String?)?.trim();
-      if (group == null || name == null || name.isEmpty) return const [];
-      names.add(name);
-      id = group['parent'] as String?;
-    }
-    return id == null ? names.reversed.toList(growable: false) : const [];
+  GroupLocationNode? groupLocationNode(String id) {
+    final group = groupIndex[id];
+    if (group == null) return null;
+    return (
+      parent: group['parent'] as String?,
+      name: group['name'] as String?,
+      path: group['path'] as String?,
+      depth: group['depth'] as int?,
+    );
   }
 
   final Set<String> collapsedGroups = {};
@@ -8077,7 +8069,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           onTemplateSelected: selectWorkspaceTemplate,
           generatePassword: generatePassword,
           groupName: workspaceGroupLabel,
-          locationSegments: entryLocationSegments(workspaceGroup),
+          locationSegments: entryGroupLocation(workspaceGroup, groupLocationNode).segments,
           onChooseGroup: () => unawaited(chooseWorkspaceGroup()),
           canUndo: commands.isEnabled(AppCommand.undoDraft),
           canRedo: commands.isEnabled(AppCommand.redoDraft),
@@ -8172,8 +8164,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             EntryDetailHeader(
               leading: entryIcon(),
               title: selectedTitle?.isNotEmpty == true ? selectedTitle! : '条目',
-              subtitle: selectedEntryGroupLabel,
-              locationSegments: entryLocationSegments(selectedEntryGroup),
+              subtitle: selectedGroupLocation.label,
+              locationSegments: selectedGroupLocation.segments,
               favorite: favoriteIDs.contains(selected),
               onFavorite: commandHandler(AppCommand.favoriteEntry),
               showEdit: !selectedRecycled,

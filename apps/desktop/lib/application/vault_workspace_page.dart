@@ -9,6 +9,7 @@ import 'app_preferences.dart';
 import '../password_generator.dart';
 import '../bridge/entry_detail.dart' show decodeEntryIcon;
 import '../entry_list_row.dart';
+import '../group_labels.dart';
 import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
 import '../vault_settings_dialog.dart';
@@ -136,6 +137,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   String listDensity = 'standard';
   List<Map<String, dynamic>> entries = [];
   List<core.BridgeGroupSummary> groups = [];
+  Map<String, core.BridgeGroupSummary> groupIndex = const {};
   final collapsedGroups = <String>{};
   List<String> recent = const [], displayedRecent = const [];
   List<String> favorites = const [];
@@ -211,7 +213,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           count: 50000,
           maximumTotal: 50000,
         );
-        if (result != null && current()) setState(() => groups = result.groups);
+        if (result != null && current()) {
+          setState(() {
+            groups = result.groups;
+            groupIndex = {for (final group in groups) group.id: group};
+          });
+        }
       } on PlatformException catch (failure) {
         if (retry && current() && {'core_10', 'conflict'}.contains(failure.code)) {
           await read(retry: false);
@@ -646,18 +653,15 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
-  List<String> entryLocationSegments(String id) {
-    final index = {for (final group in groups) group.id: group};
-    final names = <String>[];
-    final seen = <String>{};
-    String? current = id;
-    while (current != null && seen.add(current)) {
-      final group = index[current];
-      if (group == null || group.name.trim().isEmpty) return const [];
-      names.add(group.name.trim());
-      current = group.parent;
-    }
-    return current == null ? names.reversed.toList(growable: false) : const [];
+  GroupLocationNode? groupLocationNode(String id) {
+    final group = groupIndex[id];
+    if (group == null) return null;
+    return (
+      parent: group.parent,
+      name: group.name,
+      path: group.path,
+      depth: group.depth,
+    );
   }
 
   Widget detailPane() {
@@ -671,7 +675,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       onIconLoaded: (bytes) => updateSelectedIcon(id, bytes),
       isSelected: () => mounted && selected == id,
       title: summary?['title'] as String? ?? '条目',
-      locationSegments: entryLocationSegments,
+      groupLocationNode: groupLocationNode,
       favorite: favorites.contains(id),
       onToggleFavorite: widget.access.canManageEntryMetadata
           ? () => unawaited(refreshEntryMetadata(toggle: id))
@@ -749,7 +753,7 @@ class VaultEntryDetailPane extends StatefulWidget {
     this.onIconLoaded,
     this.isSelected,
     this.username,
-    this.locationSegments,
+    this.groupLocationNode,
     this.favorite = false,
     this.onToggleFavorite,
     this.modifiedAt,
@@ -759,7 +763,7 @@ class VaultEntryDetailPane extends StatefulWidget {
   final String? entryType, username;
   final ValueChanged<Uint8List?>? onIconLoaded;
   final bool Function()? isSelected;
-  final List<String> Function(String)? locationSegments;
+  final GroupLocationNode? Function(String)? groupLocationNode;
   final bool favorite;
   final VoidCallback? onToggleFavorite;
   final int? modifiedAt;
@@ -1053,14 +1057,17 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           !isEntryPresentationField(field.name),
     );
     final location = metadata?.location;
+    final groupLocation = entryGroupLocation(
+      location?.group,
+      widget.groupLocationNode ?? (_) => null,
+      fallbackName: location?.name,
+    );
     return EntryDetailSurface(
       children: [
         EntryDetailHeader(
           title: widget.title,
-          subtitle: location?.name,
-          locationSegments: location == null
-              ? const []
-              : widget.locationSegments?.call(location.group) ?? const [],
+          subtitle: groupLocation.label,
+          locationSegments: groupLocation.segments,
           leading: EntryAvatar(
             title: widget.title,
             username: widget.username,

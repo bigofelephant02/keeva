@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/entry_detail_layout.dart';
 import 'package:keeplune/vault_sidebar.dart';
 
 import 'flutter_test_config.dart' show syntheticRustApi;
@@ -3471,8 +3472,17 @@ void main() {
         'entries': 1,
       });
       await prepare(tester, core);
-      expect(find.text('Synthetic root / Work'), findsOneWidget);
-      expect(find.byTooltip('Synthetic root / Work'), findsNothing);
+      expect(
+        find.text('Synthetic root  ›  Work', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(EntryDetailHeader),
+          matching: find.byTooltip('Synthetic root / Work'),
+        ),
+        findsNothing,
+      );
     },
   );
   testWidgets('inspector shows the parent name when its group page is absent', (
