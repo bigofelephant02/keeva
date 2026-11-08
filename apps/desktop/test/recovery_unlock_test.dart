@@ -1,3 +1,4 @@
+import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/vault_unlock_access.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,8 +124,8 @@ void main() {
         );
         if (mode == 'success') {
           final value = await result;
-          expect(value['writer'], 19);
-          expect(value['vaultName'], 'Recovered Synthetic');
+          expect(value.writer, 19);
+          expect(value.vaultName, 'Recovered Synthetic');
           expect(
             calls.where((c) => c.method == 'abandonRecoveryUnlock'),
             isEmpty,
@@ -225,7 +226,7 @@ void main() {
         restore: true,
         isCurrent: () => true,
       );
-      expect(result['handle'], 7);
+      expect(result.session.handle, 7);
       expect(laterSession, true);
       expect(calls.where((call) => call.method == 'abandonUnlock'), isEmpty);
     },
@@ -245,13 +246,13 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null),
     );
-    await revokeVaultUnlockResult(ChannelVaultUnlockAccess(channel), {
-      'host': 2,
-      'handle': 7,
-      'epoch': 4,
-      'writer': 19,
-      'selection': 'synthetic',
-    });
+    await revokeVaultUnlockResult(
+      ChannelVaultUnlockAccess(channel),
+      const VaultUnlockReceipt(
+        BridgeUnlockState(host: 2, handle: 7, epoch: 4, editable: true, selection: 'synthetic'),
+        writer: 19,
+      ),
+    );
     expect(calls.map((c) => c.method), [
       'abandonRecoveryUnlock',
       'abandonUnlock',

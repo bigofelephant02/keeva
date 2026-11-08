@@ -325,7 +325,7 @@ void main() {
     RustLib.dispose();
     RustLib.initMock(api: SyntheticRustApi());
   });
-  Future<Map<String, dynamic>> unlock() => unlockSelectedVault(
+  Future<VaultUnlockReceipt> unlock() => unlockSelectedVault(
     access: ChannelVaultUnlockAccess(channel),
     selection: 'synthetic',
     password: 'synthetic-only',
@@ -408,8 +408,8 @@ void main() {
         );
         if (mode == 'success') {
           final result = await work;
-          expect(result['writer'], 17);
-          expect(result['authority'], 23);
+          expect(result.writer, 17);
+          expect(result.authority, 23);
           expect(calls('native:activate'), 1);
         } else {
           await expectLater(work, throwsA(isA<PlatformException>()));
@@ -427,8 +427,8 @@ void main() {
 
   test('existing grant binds one provisional writer and publishes only after confirm and native claim', () async {
     final result = await unlock();
-    expect(result['writer'], 17);
-    expect(result['authority'], 23);
+    expect(result.writer, 17);
+    expect(result.authority, 23);
     expect(api.cancelledUnclaimedTokens, 0);
     expect(api.attemptOwnsToken, false);
     expect(api.events, [
@@ -449,7 +449,7 @@ void main() {
   test('missing existing grant publishes the unlocked token without a panel or writer', () async {
     scope.remove('existingGrantRegistration');
     final result = await unlock();
-    expect(result.containsKey('writer'), false);
+    expect(result.writer, isNull);
     expect(api.events, [
       'native:prepare',
       'unlock',
@@ -463,7 +463,7 @@ void main() {
     () async {
       api.editable = false;
       final result = await unlock();
-      expect(result['editable'], false);
+      expect(result.session.editable, false);
       expect(api.events, [
         'native:prepare',
         'unlock',
@@ -716,7 +716,7 @@ void main() {
     () async {
       endError = PlatformException(code: 'end');
       final result = await unlock();
-      expect(result['handle'], 1);
+      expect(result.session.handle, 1);
       expect(calls('abandon-writer'), 0);
       expect(calls('abandon-token'), 0);
     },

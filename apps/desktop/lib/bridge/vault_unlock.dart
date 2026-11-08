@@ -37,6 +37,42 @@ PlatformException? vaultAuthenticationFailure(Object error) => switch (error) {
 };
 
 const _maximum = 0x7fffffffffffffff;
+final _maximumHandle = BigInt.from(_maximum);
+
+/// The platform supplies file authority; the workspace sees a verified Rust session.
+class VaultUnlockReceipt {
+  const VaultUnlockReceipt(this.session, {this.vaultName, this.writer, this.authority});
+
+  final BridgeUnlockState session;
+  final String? vaultName;
+  final int? writer, authority;
+}
+
+BridgeUnlockState verifyVaultUnlockSession(
+  frb.BridgeVaultUnlock receipt, {
+  required BigInt host,
+  required BigInt source,
+  required String selection,
+  required bool requestEditable,
+}) {
+  if (receipt.host != host ||
+      receipt.source != source ||
+      receipt.sessionHandle <= BigInt.zero ||
+      receipt.sessionHandle > _maximumHandle ||
+      receipt.epoch <= BigInt.zero ||
+      receipt.epoch > _maximumHandle ||
+      (receipt.editable && !requestEditable)) {
+    throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
+  }
+  return BridgeUnlockState(
+    host: host.toInt(),
+    handle: receipt.sessionHandle.toInt(),
+    epoch: receipt.epoch.toInt(),
+    editable: receipt.editable,
+    selection: selection,
+  );
+}
+
 int _ordinaryAttempt = 0;
 bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
 
@@ -56,7 +92,7 @@ Future<void> _endOrdinaryUnlock(
 }
 
 /// The platform supplies file capabilities; Rust authenticates and owns sessions.
-Future<Map<String, dynamic>> unlockSelectedVault({
+Future<VaultUnlockReceipt> unlockSelectedVault({
   required VaultUnlockAccess access,
   required String? selection,
   required String password,
@@ -149,32 +185,25 @@ Future<Map<String, dynamic>> unlockSelectedVault({
       );
     }
     if (!isCurrent()) throw stale();
-    if (unlocked.host != BigInt.from(scope['host'] as int) ||
-        unlocked.source != BigInt.from(scope['source'] as int) ||
-        unlocked.sessionHandle <= BigInt.zero ||
-        unlocked.sessionHandle > BigInt.from(0x7fffffffffffffff) ||
-        unlocked.epoch <= BigInt.zero ||
-        unlocked.epoch > BigInt.from(0x7fffffffffffffff) ||
-        (unlocked.editable && scope['requestEditable'] != true) ||
-        (restored != null &&
-            (restored.registration !=
-                    BigInt.from(scope['registration'] as int) ||
-                restored.writer <= BigInt.zero ||
-                restored.writer > BigInt.from(0x7fffffffffffffff) ||
-                restored.authority <= BigInt.zero ||
-                restored.authority > BigInt.from(0x7fffffffffffffff)))) {
+    final session = verifyVaultUnlockSession(
+      unlocked,
+      host: BigInt.from(scope['host'] as int),
+      source: BigInt.from(scope['source'] as int),
+      selection: selection,
+      requestEditable: scope['requestEditable'] as bool,
+    );
+    if (restored != null &&
+        (restored.registration != BigInt.from(scope['registration'] as int) ||
+            restored.writer <= BigInt.zero ||
+            restored.writer > _maximumHandle ||
+            restored.authority <= BigInt.zero ||
+            restored.authority > _maximumHandle)) {
       throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
     }
     if (!restore && unlocked.editable && ordinaryRegistration != null) {
       ordinaryWriter = await authorizeUnlockVaultEditing(
         adopt: access.adoptWriter,
-        session: BridgeUnlockState(
-          host: unlocked.host.toInt(),
-          handle: unlocked.sessionHandle.toInt(),
-          epoch: unlocked.epoch.toInt(),
-          editable: unlocked.editable,
-          selection: selection,
-        ),
+        session: session,
         source: unlocked.source.toInt(),
         registration: ordinaryRegistration,
         ticket: attempt!,
@@ -206,19 +235,12 @@ Future<Map<String, dynamic>> unlockSelectedVault({
     if (!isCurrent()) throw stale();
     if (accepted != true) throw stale();
     published = true;
-    return {
-      'host': unlocked.host.toInt(),
-      'handle': unlocked.sessionHandle.toInt(),
-      'epoch': unlocked.epoch.toInt(),
-      'editable': unlocked.editable,
-      'selection': selection,
-      'vaultName': unlocked.vaultName,
-      if (restored != null) 'writer': restored.writer.toInt(),
-      if (ordinaryWriter != null) ...{
-        'writer': ordinaryWriter.writer.toInt(),
-        'authority': ordinaryWriter.authority.toInt(),
-      },
-    };
+    return VaultUnlockReceipt(
+      session,
+      vaultName: unlocked.vaultName,
+      writer: (restored?.writer ?? ordinaryWriter?.writer)?.toInt(),
+      authority: ordinaryWriter?.authority.toInt(),
+    );
   } on frb.BridgeQuickUnlockError catch (error) {
     throw quickUnlockError(error);
   } on frb.BridgeRecoveryUnlockError catch (error) {
@@ -274,16 +296,23 @@ Future<Map<String, dynamic>> unlockSelectedVault({
         unlocked.epoch > BigInt.zero) {
       if (unlocked.sessionHandle <= BigInt.from(0x7fffffffffffffff) &&
           unlocked.epoch <= BigInt.from(0x7fffffffffffffff)) {
-        await revokeVaultUnlockResult(access, {
-          'selection': selection,
-          'host': unlocked.host.toInt(),
-          'handle': unlocked.sessionHandle.toInt(),
-          'epoch': unlocked.epoch.toInt(),
-          if (restored != null &&
-              restored.writer > BigInt.zero &&
-              restored.writer <= BigInt.from(0x7fffffffffffffff))
-            'writer': restored.writer.toInt(),
-        });
+        await revokeVaultUnlockResult(
+          access,
+          VaultUnlockReceipt(
+            BridgeUnlockState(
+              selection: selection,
+              host: unlocked.host.toInt(),
+              handle: unlocked.sessionHandle.toInt(),
+              epoch: unlocked.epoch.toInt(),
+              editable: unlocked.editable,
+            ),
+            writer: restored != null &&
+                    restored.writer > BigInt.zero &&
+                    restored.writer <= _maximumHandle
+                ? restored.writer.toInt()
+                : null,
+          ),
+        );
       } else {
         await _abandonRustUnlock(
           host: unlocked.host,
@@ -302,30 +331,23 @@ Future<Map<String, dynamic>> unlockSelectedVault({
 /// session and its matching platform presentation, never a newer UI session.
 Future<void> revokeVaultUnlockResult(
   VaultUnlockAccess access,
-  Map<String, dynamic> result,
+  VaultUnlockReceipt result,
 ) async {
-  if (result['host'] is! int ||
-      result['handle'] is! int ||
-      result['epoch'] is! int)
-    return;
+  final session = result.session;
+  final writer = result.writer, authority = result.authority;
   await _abandonRustUnlock(
-    host: BigInt.from(result['host'] as int),
-    handle: BigInt.from(result['handle'] as int),
-    epoch: BigInt.from(result['epoch'] as int),
-    writer: _positive(result['writer'])
-        ? BigInt.from(result['writer'] as int)
-        : null,
-    authority: _positive(result['authority'])
-        ? BigInt.from(result['authority'] as int)
-        : null,
-    ordinaryWriter: result.containsKey('authority'),
+    host: BigInt.from(session.host),
+    handle: BigInt.from(session.handle),
+    epoch: BigInt.from(session.epoch),
+    writer: writer == null ? null : BigInt.from(writer),
+    authority: authority == null ? null : BigInt.from(authority),
   );
   try {
     await access.revoke({
-      'selection': result['selection'],
-      'host': result['host'],
-      'handle': result['handle'],
-      'epoch': result['epoch'],
+      'selection': session.selection,
+      'host': session.host,
+      'handle': session.handle,
+      'epoch': session.epoch,
     });
   } catch (_) {
     /* A later source change may already have revoked the view. */
@@ -338,7 +360,6 @@ Future<void> _abandonRustUnlock({
   required BigInt epoch,
   BigInt? writer,
   BigInt? authority,
-  bool ordinaryWriter = false,
 }) async {
   if (writer != null && authority != null) {
     await abandonUnlockVaultEditing(
@@ -348,7 +369,7 @@ Future<void> _abandonRustUnlock({
       writer: writer,
       authority: authority,
     );
-  } else if (writer != null && !ordinaryWriter) {
+  } else if (writer != null) {
     try {
       await frb.abandonRecoveryUnlock(
         hostHandle: host,

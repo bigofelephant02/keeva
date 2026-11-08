@@ -2398,7 +2398,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         error = null;
       });
       final unlockAccess = ref.read(platformServicesProvider).vaultUnlockAccess;
-      Map<String, dynamic>? acceptedUnlock, restoredReference;
+      VaultUnlockReceipt? acceptedUnlock;
+      Map<String, dynamic>? restoredReference;
       var keepRestoredSession = false, resumedSaved = false;
       var resumedSaveConflict = false;
       PlatformException? resumeIssue;
@@ -2449,15 +2450,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           await revokeVaultUnlockResult(unlockAccess, result);
           return;
         }
-        final session = BridgeUnlockState.parse(result);
-        if (session == null)
-          throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
+        final session = result.session;
         if (quick) password.clear();
         final published = await sessionController.confirmAndPublish(
           session,
           operation: started,
           isCurrent: current,
-          authenticatedTitle: result['vaultName'] as String?,
+          authenticatedTitle: result.vaultName,
           createWorkspace: createWorkspaceAccess,
           restoringSubmittedSave: resumeSubmittedSave,
         );

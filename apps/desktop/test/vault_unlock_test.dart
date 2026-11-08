@@ -103,8 +103,8 @@ void main() {
         );
         if (mode == 'success' || mode == 'empty-password') {
           final result = await future;
-          expect(result['handle'], 7);
-          expect(result['vaultName'], 'Synthetic');
+          expect(result.session.handle, 7);
+          expect(result.vaultName, 'Synthetic');
           expect(calls.where((c) => c.method == 'abandonUnlock'), isEmpty);
         } else {
           await expectLater(

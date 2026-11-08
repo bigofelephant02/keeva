@@ -1,7 +1,7 @@
 import 'accepted_mutation_save.dart';
 import '../bridge/session_write_state.dart';
 import 'backup_browser_flow.dart' show backupRestoreNeedsReopen;
-import '../bridge/vault_unlock.dart' show vaultAuthenticationFailure;
+import '../bridge/vault_unlock.dart' show vaultAuthenticationFailure, verifyVaultUnlockSession;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
@@ -16,7 +16,6 @@ import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import 'window_session.dart';
-import '../bridge/editing_state.dart';
 import '../bridge/editing_authorization.dart';
 
 import 'dart:async';
@@ -576,30 +575,25 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _ => null,
       };
       final saveAccess = editingSaveAccess;
+      final requestEditable = editingAccess != null && saveAccess != null;
       final core.BridgeVaultUnlock result;
       try {
         result = restored?.unlock ?? await core.unlockDocumentSource(
           hostHandle: owner,
           sourceHandle: source,
           password: password,
-          requestEditable: editingAccess != null && saveAccess != null,
+          requestEditable: requestEditable,
         );
       } on core.BridgeReadError catch (error) {
         throw vaultAuthenticationFailure(error) ?? error;
       }
       if (!openingCurrent()) return;
-      final maximum = BigInt.from(0x7fffffffffffffff);
-      if (result.host != owner ||
-          result.source != source ||
-          [result.sessionHandle, result.epoch].any((value) => value <= BigInt.zero || value > maximum)) {
-        throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重新打开密码库。');
-      }
-      final session = BridgeUnlockState(
-        host: result.host.toInt(),
-        handle: result.sessionHandle.toInt(),
-        epoch: result.epoch.toInt(),
-        editable: result.editable,
+      final session = verifyVaultUnlockSession(
+        result,
+        host: owner,
+        source: source,
         selection: selection,
+        requestEditable: restored != null || requestEditable,
       );
       final authorization = restored == null && editingAccess != null &&
               saveAccess != null && result.editable
