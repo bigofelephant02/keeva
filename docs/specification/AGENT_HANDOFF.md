@@ -1,3 +1,7 @@
+## 2026-11-08 Linux 详情系统操作
+
+Linux 复用 ChannelSensitiveClipboard 与 ChannelWebsiteLauncher，由 GTK 宿主提供系统交接。保留 Rust 网址票据合同。后续继续 Linux 偏好与其余标准系统适配，并合并剩余工作区。
+
 ## 2026-11-08 共享工作区主题与详情字段
 
 工作区主题由 KeepluneTheme.workspace 构建，详情字段由 VaultDetailField 绘制。Linux 仍需接入平台能力，再合并工作区剩余页面及命令。已实现，待用户验证。

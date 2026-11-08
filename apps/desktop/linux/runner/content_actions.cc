@@ -1,0 +1,145 @@
+#include "content_actions.h"
+
+#include <dlfcn.h>
+#include <cstring>
+#include "keeplune.h"
+
+namespace {
+constexpr char clipboard_text[] = "keelune-clipboard-text";
+
+void erase_text(gpointer data) {
+  auto* text = static_cast<char*>(data);
+  const auto length = std::strlen(text);
+  volatile char* bytes = text;
+  for (size_t i = 0; i < length; ++i) bytes[i] = 0;
+  g_free(text);
+}
+
+void provide_text(GtkClipboard*, GtkSelectionData* data, guint, gpointer owner) {
+  const auto* text = static_cast<const gchar*>(
+      g_object_get_data(G_OBJECT(owner), clipboard_text));
+  if (text != nullptr) gtk_selection_data_set_text(data, text, -1);
+}
+
+void clear_text(GtkClipboard*, gpointer owner) {
+  g_object_set_data(G_OBJECT(owner), clipboard_text, nullptr);
+}
+
+gboolean expire_clipboard(gpointer owner) {
+  auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+  if (gtk_clipboard_get_owner(clipboard) == G_OBJECT(owner)) {
+    gtk_clipboard_clear(clipboard);
+  }
+  return G_SOURCE_REMOVE;
+}
+
+bool copy_text(FlValue* args) {
+  auto* value = fl_value_lookup_string(args, "text");
+  if (value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_STRING) {
+    return false;
+  }
+  auto* lifetime = fl_value_lookup_string(args, "seconds");
+  const gint64 seconds = lifetime != nullptr &&
+          fl_value_get_type(lifetime) == FL_VALUE_TYPE_INT
+      ? CLAMP(fl_value_get_int(lifetime), 1, 300) : 30;
+  g_autoptr(GObject) owner = G_OBJECT(g_object_new(G_TYPE_OBJECT, nullptr));
+  g_object_set_data_full(owner, clipboard_text,
+                         g_strdup(fl_value_get_string(value)), erase_text);
+  GtkTargetEntry targets[] = {
+      {const_cast<gchar*>("UTF8_STRING"), 0, 0},
+      {const_cast<gchar*>("text/plain;charset=utf-8"), 0, 0},
+  };
+  auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+  if (!gtk_clipboard_set_with_owner(clipboard, targets, G_N_ELEMENTS(targets),
+                                    provide_text, clear_text, owner)) {
+    return false;
+  }
+  g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, static_cast<guint>(seconds),
+                            expire_clipboard, g_object_ref(owner), g_object_unref);
+  return true;
+}
+
+struct WebsiteLaunch {
+  uint64_t host;
+  KlSessionToken token;
+  decltype(&kl_session_revision) revision;
+};
+
+uint32_t launch_uri(void* raw, const uint8_t* bytes, size_t length,
+                    uint64_t revision) {
+  auto* request = static_cast<WebsiteLaunch*>(raw);
+  if (bytes == nullptr || length == 0 || length > KL_FIELD_VALUE_MAX_UTF8_BYTES ||
+      std::memchr(bytes, '\0', length) != nullptr) return KL_INVALID_ARGUMENT;
+  gchar* value = g_strndup(reinterpret_cast<const gchar*>(bytes), length);
+  g_autoptr(GUri) uri = g_uri_parse(value, G_URI_FLAGS_NONE, nullptr);
+  const gchar* scheme = uri == nullptr ? nullptr : g_uri_get_scheme(uri);
+  const gchar* host = uri == nullptr ? nullptr : g_uri_get_host(uri);
+  uint32_t status = KL_INVALID_ARGUMENT;
+  if (host != nullptr && *host != '\0' &&
+      (g_strcmp0(scheme, "http") == 0 || g_strcmp0(scheme, "https") == 0)) {
+    uint64_t current = 0;
+    status = request->revision(request->host, request->token, &current);
+    if (status == KL_OK) {
+      status = current != revision ? KL_CONFLICT
+          : g_app_info_launch_default_for_uri(value, nullptr, nullptr)
+              ? KL_OK : KL_NOT_FOUND;
+    }
+  }
+  erase_text(value);
+  return status;
+}
+
+uint64_t positive_integer(FlValue* args, const char* name) {
+  auto* value = fl_value_lookup_string(args, name);
+  if (value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_INT) return 0;
+  const auto number = fl_value_get_int(value);
+  return number > 0 ? static_cast<uint64_t>(number) : 0;
+}
+
+bool open_website(FlValue* args) {
+  const auto host = positive_integer(args, "host");
+  const KlSessionToken token{positive_integer(args, "handle"),
+                             positive_integer(args, "epoch")};
+  const auto ticket = positive_integer(args, "ticket");
+  if (host == 0 || token.handle == 0 || token.epoch == 0 || ticket == 0) return false;
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  if (executable == nullptr) return false;
+  g_autofree gchar* directory = g_path_get_dirname(executable);
+  g_autofree gchar* path = g_build_filename(directory, "lib", "libvault_native.so", nullptr);
+  // Only reuse the Rust image already loaded by FRB, including its live host table.
+  void* library = dlopen(path, RTLD_NOW | RTLD_NOLOAD);
+  if (library == nullptr) return false;
+  auto consume = reinterpret_cast<decltype(&kl_website_consume)>(
+      dlsym(library, "kl_website_consume"));
+  auto revision = reinterpret_cast<decltype(&kl_session_revision)>(
+      dlsym(library, "kl_session_revision"));
+  WebsiteLaunch request{host, token, revision};
+  const bool opened = consume != nullptr && revision != nullptr &&
+      consume(host, token, ticket, launch_uri, &request) == KL_OK;
+  dlclose(library);
+  return opened;
+}
+
+void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
+  const gchar* method = fl_method_call_get_name(call);
+  const bool copy = g_strcmp0(method, "copySensitiveText") == 0;
+  if (!copy && g_strcmp0(method, "openPreparedWebsite") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  auto* args = fl_method_call_get_args(call);
+  const bool valid = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP;
+  g_autoptr(FlValue) result =
+      fl_value_new_bool(valid && (copy ? copy_text(args) : open_website(args)));
+  fl_method_call_respond_success(call, result, nullptr);
+}
+}  // namespace
+
+void register_content_actions(FlView* view) {
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  auto* channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "dev.keeplune/content", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(channel, on_content_call, nullptr, nullptr);
+  g_object_set_data_full(G_OBJECT(view), "keelune-content-actions", channel, g_object_unref);
+}

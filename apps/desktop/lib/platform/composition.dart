@@ -47,6 +47,12 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       locations: UnsupportedLocations(),
       runtime: LinuxDocumentRuntime(),
       documentFiles: const LinuxDocumentFiles(),
+      websiteLauncher: const ChannelWebsiteLauncher(
+        MethodChannel('dev.keeplune/content'),
+      ),
+      clipboard: const ChannelSensitiveClipboard(
+        MethodChannel('dev.keeplune/content'),
+      ),
     );
   }
   if (platform == TargetPlatform.macOS) {
