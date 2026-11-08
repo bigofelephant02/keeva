@@ -3,10 +3,39 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:keeplune/application/vault_open_flow.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/welcome_page.dart';
+import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/application/vault_access_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 
 void main() {
+  test('a newer recent refresh supersedes pending startup restoration', () async {
+    const latest = RecentLocation(id: 'latest', name: 'Latest.kdbx');
+    final preference = Completer<bool>();
+    var reads = 0;
+    final flow = VaultOpenFlow<String>(
+      choose: () async => null,
+      reopen: (id) async => id,
+      reload: (id) async => id,
+      readRecent: () async {
+        reads++;
+        return [latest];
+      },
+    );
+    final restoration = flow.restore(
+      readPreference: () => preference.future,
+      active: () => true,
+      changed: () {},
+      canReopen: () => true,
+      open: (_) async => fail('a superseded restore cannot reopen a vault'),
+    );
+    await flow.refresh(active: () => true, changed: () {});
+    preference.complete(true);
+    await restoration;
+
+    expect(reads, 1);
+    expect(flow.records, [latest]);
+  });
+
   test('forget closes the selected vault without reopening stale records', () async {
     const forgotten = RecentLocation(id: 'old', name: 'Old.kdbx');
     const next = RecentLocation(id: 'next', name: 'Next.kdbx');
@@ -46,32 +75,49 @@ void main() {
   });
 
   testWidgets(
-    'welcome exposes independent open and forget targets on narrow screens',
+    'shared unlock page exposes independent open and forget targets on narrow screens',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       String? opened, forgotten;
+      final password = TextEditingController();
+      addTearDown(password.dispose);
+      final commands = ActionRegistry({})
+        ..registerRecentVaultCommands(
+          enabled: () => true,
+          select: (id) async { opened = id; },
+          forget: (id) async { forgotten = id; },
+        );
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: WelcomePage(
+            body: VaultAccessPage.forSession(
+              state: const VaultAccessState(hasRecords: true, hasSelection: false),
+              commands: commands,
+              password: password,
+              onUnlock: null,
               recent: const [
                 RecentLocation(id: 'synthetic-a', name: 'Synthetic.kdbx'),
               ],
-              onOpenRecent: (id) => opened = id,
-              onForgetRecent: (id) => forgotten = id,
             ),
           ),
         ),
       );
-      await tester.ensureVisible(find.text('Synthetic.kdbx'));
-      await tester.tap(find.text('Synthetic.kdbx'));
+      final menu = find.byTooltip('切换密码库');
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Synthetic').last);
+      await tester.pumpAndSettle();
       expect(opened, 'synthetic-a');
       expect(forgotten, isNull);
       opened = null;
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('移除记录'));
+      await tester.pumpAndSettle();
       expect(forgotten, 'synthetic-a');
       expect(opened, isNull);
       expect(tester.takeException(), isNull);

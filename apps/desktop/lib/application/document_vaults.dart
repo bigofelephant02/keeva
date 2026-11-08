@@ -95,14 +95,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<void> loadRecent({bool restoreOnStartup = false}) async {
     _recentWriteError = null;
     final generation = _generation;
-    final restore = restoreOnStartup &&
-        (await restoreRecentOnStartup?.call() ?? true);
-    if (_disposed || generation != _generation) return;
+    if (!restoreOnStartup) {
+      await vaultOpenFlow.refresh(active: () => !_disposed, changed: notifyListeners);
+      return;
+    }
     await vaultOpenFlow.restore(
-      active: () => !_disposed,
+      readPreference: () async => await restoreRecentOnStartup?.call() ?? true,
+      active: () => !_disposed && generation == _generation,
       changed: notifyListeners,
-      canReopen: () => restore && !_disposed && generation == _generation &&
-          _document == null && !busy,
+      canReopen: () => _document == null && !busy,
       open: (id) async { await openRecent(id); },
     );
   }

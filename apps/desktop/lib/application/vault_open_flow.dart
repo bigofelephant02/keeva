@@ -71,12 +71,22 @@ class VaultOpenFlow<T> {
   }
 
   Future<void> restore({
+    required Future<bool> Function() readPreference,
     required bool Function() active,
     required void Function() changed,
     required bool Function() canReopen,
     required Future<void> Function(String) open,
   }) async {
-    if (!await refresh(active: active, changed: changed) || !canReopen()) {
+    final revision = _revision;
+    final restore = await readPreference();
+    if (!active() || revision != _revision) return;
+    final refreshRevision = _revision + 1;
+    final refreshed = await refresh(active: active, changed: changed);
+    if (!refreshed ||
+        refreshRevision != _revision ||
+        !restore ||
+        !active() ||
+        !canReopen()) {
       return;
     }
     final id = records.firstOrNull?.id;

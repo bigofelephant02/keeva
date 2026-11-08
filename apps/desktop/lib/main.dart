@@ -2180,15 +2180,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> restoreStartupVault() async {
     final started = operation;
-    final restore = await ref
-        .read(appPreferencesProvider.notifier)
-        .restoreRecentOnStartup();
-    if (!mounted || started != operation) return;
     await vaultOpenFlow.restore(
-      active: () => mounted,
+      readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
+      active: () => mounted && started == operation,
       changed: () => setState(() {}),
-      canReopen: () => restore && mounted && started == operation && name == null &&
-          !busy && !editing && !leaving,
+      canReopen: () => name == null && !busy && !editing && !leaving,
       open: (id) async {
         await commands.invokeArgument(selectRecentVaultCommand, id);
       },
