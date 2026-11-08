@@ -1392,12 +1392,10 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           id == widget.id &&
           identical(access, widget.access) &&
           identical(metadata, detail),
-      copy: (current) => access.copyField(
-        id,
-        field.name,
-        metadata.revision.toInt(),
-        isSelected: current,
-      ),
+      access: access,
+      id: id,
+      field: field.name,
+      revision: metadata.revision.toInt(),
       onFailure: (failure) =>
           setState(() => actionError = failure.message ?? '未能复制，请重试。'),
     );

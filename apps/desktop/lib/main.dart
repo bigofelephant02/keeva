@@ -3676,25 +3676,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         selected == id &&
         detailRevision == revision;
     if (copy) {
-      final clipboardRevision = protectedClipboard.revision;
       await fieldCopyAction.run(
         context: context,
         isCurrent: inspectorCurrent,
-        copy: (current) async {
-          final clipboardContext = await protectedClipboard.contextForInput();
-          bool clipboardCurrent() =>
-              clipboardRevision == protectedClipboard.revision &&
-              protectedClipboard.accepts(clipboardContext);
-          if (!current() || !clipboardCurrent()) return null;
-          final copied = await access.copyField(
-            id,
-            field,
-            revision,
-            isSelected: () => current() && clipboardCurrent(),
-          );
-          // The native relay already reports rejected writes.
-          return clipboardCurrent() && copied ? true : null;
-        },
+        access: access,
+        id: id,
+        field: field,
+        revision: revision,
         onFailure: (error) => setState(() => failure(error)),
       );
       return;

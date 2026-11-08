@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'vault_workspace_access.dart';
+
 /// Only the latest copy from the current inspector can show feedback.
 class EntryFieldCopyAction {
   int _request = 0;
@@ -11,16 +13,19 @@ class EntryFieldCopyAction {
   Future<void> run({
     required BuildContext context,
     required bool Function() isCurrent,
-    required Future<bool?> Function(bool Function()) copy,
+    required VaultWorkspaceAccess access,
+    required String id,
+    required String field,
+    required int revision,
     required void Function(PlatformException) onFailure,
   }) async {
     final request = ++_request;
     bool current() => context.mounted && request == _request && isCurrent();
-    if (!current()) return;
+    if (!current() || !access.canCopy) return;
 
     final bool? copied;
     try {
-      copied = await copy(current);
+      copied = await access.copyField(id, field, revision, isSelected: current);
     } on PlatformException catch (error) {
       if (current()) onFailure(error);
       return;

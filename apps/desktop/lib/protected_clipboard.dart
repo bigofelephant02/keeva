@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 
 // Captures a Native platform generation at each synchronous copy gesture. No
 // vault projection, session authority or copied text is retained in this relay.
-class ClipboardRelay implements SensitiveClipboard {
+class ClipboardRelay implements GuardedSensitiveClipboard {
   ClipboardRelay(this.channel);
   final MethodChannel channel;
   SensitiveClipboard? platformTransport;
@@ -39,6 +39,19 @@ class ClipboardRelay implements SensitiveClipboard {
     } catch (_) {
       /* Copy stays unavailable until a fresh context is obtained. */
     }
+  }
+
+  @override
+  Future<bool?> withCopyAuthority(
+    Future<bool> Function(bool Function() authorityIsCurrent) copy,
+  ) async {
+    final started = revision;
+    final context = await contextForInput();
+    bool current() => started == revision && accepts(context);
+    if (!current()) return null;
+    final copied = await copy(current);
+    // The relay reports rejected writes while its authority is current.
+    return current() && copied ? true : null;
   }
 
   @override

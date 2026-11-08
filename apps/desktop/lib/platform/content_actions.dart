@@ -11,6 +11,13 @@ abstract interface class SensitiveClipboard {
   Future<void> clearOwned();
 }
 
+/// Optional system clipboard authority that must survive a delayed field read.
+abstract interface class GuardedSensitiveClipboard implements SensitiveClipboard {
+  Future<bool?> withCopyAuthority(
+    Future<bool> Function(bool Function() authorityIsCurrent) copy,
+  );
+}
+
 class ChannelSensitiveClipboard implements SensitiveClipboard {
   const ChannelSensitiveClipboard(this.channel);
   final MethodChannel channel;

@@ -58,7 +58,7 @@ abstract interface class VaultWorkspaceAccess {
     int revision, {
     required bool Function() isSelected,
   });
-  Future<bool> copyField(
+  Future<bool?> copyField(
     String id,
     String name,
     int revision, {
@@ -408,7 +408,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   @override
   bool get canCopy => clipboard != null;
   @override
-  Future<bool> copyField(
+  Future<bool?> copyField(
     String id,
     String name,
     int revision, {
@@ -416,15 +416,18 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final transport = clipboard;
     if (transport == null) return false;
-    return copyEntryField(
+    Future<bool> copy(bool Function() authorityIsCurrent) => copyEntryField(
       session,
       id,
       name,
       revision,
-      isCurrent: () => active && isSelected(),
+      isCurrent: () => active && isSelected() && authorityIsCurrent(),
       copy: (value) =>
           transport.copy(value, lifetimeSeconds: clipboardSeconds?.call()),
     );
+    return transport is GuardedSensitiveClipboard
+        ? transport.withCopyAuthority(copy)
+        : copy(() => true);
   }
 
   @override
