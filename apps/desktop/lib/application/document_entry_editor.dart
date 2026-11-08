@@ -66,6 +66,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   List<EntryDraftField> fields = [];
   DraftHistoryController get history => ref.read(draftHistoryProvider.notifier);
   final receipt = AcceptedMutationSaveCoordinator();
+  final replay = EntryDraftReplay();
   DraftAttachments draftAttachments = DraftAttachments();
   Set<String> get removed => draftAttachments.removed;
   List<DraftAttachment> get added => draftAttachments.added;
@@ -215,29 +216,23 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       form.copyWith(fields: [for (final field in fields) field.snapshot()]).snapshot;
 
   void record({bool immediate = false}) {
-    if (current && !saving && !staged && !blocked) {
+    if (current && !saving && !staged && !blocked && !replay.active) {
       history.record(snapshot(), immediate: immediate);
     }
   }
 
   void restore(WorkspaceDraft? draft) {
     if (draft == null) return;
-    final retired = fields;
-    setState(() {
-      fields = [
-        for (final field in draft.fields) EntryDraftField.fromSnapshot(field),
-      ];
-      form = form.copyWith(
-        tags: draft.tags,
-        group: () => draft.group,
-        template: draft.template,
-        error: () => null,
-      );
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final field in retired) {
-        field.dispose();
-      }
+    replay.restore(draft, fields, (restored) {
+      setState(() {
+        fields = restored;
+        form = form.copyWith(
+          tags: draft.tags,
+          group: () => draft.group,
+          template: draft.template,
+          error: () => null,
+        );
+      });
     });
   }
 

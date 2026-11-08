@@ -89,6 +89,34 @@ class EntryDraftField {
   }
 }
 
+/// Replaces input controllers for an undo snapshot while ignoring events from
+/// the widgets that are being retired in the same frame.
+class EntryDraftReplay {
+  Object? _operation;
+  bool get active => _operation != null;
+
+  void reset() => _operation = null;
+
+  void restore(
+    WorkspaceDraft draft,
+    List<EntryDraftField> retired,
+    void Function(List<EntryDraftField> fields) replace,
+  ) {
+    final operation = Object();
+    _operation = operation;
+    final restored = [
+      for (final field in draft.fields) EntryDraftField.fromSnapshot(field),
+    ];
+    replace(restored);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final field in retired) {
+        field.dispose();
+      }
+      if (identical(_operation, operation)) reset();
+    });
+  }
+}
+
 List<EntryDraftField> newEntryDraftFields(EntryTemplate template) => [
   for (final field in template.fields)
     EntryDraftField(field.name, field.protected, ''),

@@ -635,7 +635,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final Set<String> batchIDs = {};
   DraftHistoryController get draftHistoryController =>
       ref.read(draftHistoryProvider.notifier);
-  bool workspaceRestoring = false;
+  final workspaceReplay = EntryDraftReplay();
   bool get canActOnEntry =>
       mounted &&
       token != null &&
@@ -3237,7 +3237,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     draftAttachmentsController.clear();
     draftFormController.clear();
     draftHistoryController.clear();
-    workspaceRestoring = false;
+    workspaceReplay.reset();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final field in retired) {
         field.dispose();
@@ -3548,16 +3548,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void _resetWorkspaceHistory() {
     draftHistoryController.reset(_snapshotWorkspace());
-    workspaceRestoring = false;
+    workspaceReplay.reset();
   }
 
   void _pushWorkspaceDraft() {
-    if (!workspaceOpen || workspaceRestoring) return;
+    if (!workspaceOpen || workspaceReplay.active) return;
     draftHistoryController.flush(_snapshotWorkspace());
   }
 
   void recordWorkspaceChange({bool immediate = false}) {
-    if (!workspaceOpen || workspaceRestoring || workspaceSaving) return;
+    if (!workspaceOpen || workspaceReplay.active || workspaceSaving) return;
     draftHistoryController.record(_snapshotWorkspace(), immediate: immediate);
   }
 
@@ -3574,23 +3574,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void _restoreWorkspaceDraft(WorkspaceDraft draft) {
-    final retired = workspaceFields;
-    workspaceRestoring = true;
-    setState(() {
-      workspaceFields = [
-        for (final field in draft.fields) EntryDraftField.fromSnapshot(field),
-      ];
-      workspaceGroup = draft.group;
-      workspaceTemplate = draft.template;
-      workspaceTags = List.of(draft.tags);
-      workspaceError = null;
-      draftFormController.update(fields: draft.fields);
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final field in retired) {
-        field.dispose();
-      }
-      workspaceRestoring = false;
+    workspaceReplay.restore(draft, workspaceFields, (fields) {
+      setState(() {
+        workspaceFields = fields;
+        workspaceGroup = draft.group;
+        workspaceTemplate = draft.template;
+        workspaceTags = List.of(draft.tags);
+        workspaceError = null;
+        draftFormController.update(fields: draft.fields);
+      });
     });
   }
 
