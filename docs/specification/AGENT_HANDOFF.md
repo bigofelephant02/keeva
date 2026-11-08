@@ -1,3 +1,7 @@
+## 2026-11-08 新建密码库的目标授权接口
+
+bridge/vault_creation.dart 显式接收平台组装中的 VaultCreationAccess。Linux 下一步复用现有输出目录描述符适配和 Rust creation scope ABI，再从文档宿主接线。Linux 只构建，不开窗。
+
 ## 2026-11-08 新建密码库的生命周期撤销
 
 文档宿主追踪创建期间的 Rust host 和暂存句柄，生命周期撤销时释放。Android 拒绝已撤销的暂存发布和迟到回执；已经开始的 SAF 写入仍受提供方语义限制。Linux 新建尚未接通。Linux 只构建，不开窗。

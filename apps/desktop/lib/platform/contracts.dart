@@ -1,3 +1,4 @@
+import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
 import 'backup_read_access.dart';
 import 'document_publication.dart';
@@ -74,6 +75,7 @@ class PlatformServices {
     this.safeWriteAccess,
     this.backupReadAccess,
     this.attachmentExportAccess,
+    this.vaultCreationAccess,
     this.entryMetadataDirectory,
     this.systemLockEvents,
   }) : capabilities = Set.unmodifiable(capabilities);
@@ -88,6 +90,7 @@ class PlatformServices {
   final SafeWriteAccess? safeWriteAccess;
   final BackupReadAccess? backupReadAccess;
   final AttachmentExportAccess? attachmentExportAccess;
+  final VaultCreationAccess? vaultCreationAccess;
   final Future<String> Function()? entryMetadataDirectory;
   final Stream<Object?>? systemLockEvents;
   bool supports(PlatformCapability capability) =>

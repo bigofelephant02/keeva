@@ -1,3 +1,4 @@
+import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
 import 'backup_read_access.dart';
 import 'preference_storage.dart';
@@ -89,6 +90,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
       safeWriteAccess: macosSafeWriteAccess,
+      vaultCreationAccess: const ChannelVaultCreationAccess(
+        MethodChannel('dev.keeplune/core'),
+      ),
       attachmentExportAccess: const ChannelAttachmentExportAccess(
         MethodChannel('dev.keeplune/core'),
       ),

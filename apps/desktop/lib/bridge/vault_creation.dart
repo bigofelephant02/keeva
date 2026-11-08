@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../platform/vault_creation_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'reconcile_output.dart';
 
-const _platform = MethodChannel('dev.keeplune/core');
 const _maximum = 0x7fffffffffffffff;
 int _attempt = 0;
 bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
@@ -75,6 +75,7 @@ class VaultCreationRequest {
     this.selection,
     this._attempt,
     this._isCurrent,
+    this._access,
   );
   final int host, request;
   int _registration;
@@ -82,6 +83,7 @@ class VaultCreationRequest {
   final String? selection;
   final String _attempt;
   final bool Function() _isCurrent;
+  final VaultCreationAccess _access;
   bool _closed = false;
   bool get created => _phase == frb.BridgeVaultCreationPhase.created;
   bool get needsReconciliation =>
@@ -143,9 +145,10 @@ class VaultCreationRequest {
 
   Future<void> renewScope() async {
     _current();
-    final raw = await _platform.invokeMapMethod<String, dynamic>(
-      'renewCreationScope',
-      {'host': host, 'request': request, 'attempt': _attempt},
+    final raw = await _access.renew(
+      host: host,
+      request: request,
+      attempt: _attempt,
     );
     _current();
     if (raw == null) throw PlatformException(code: 'cancelled');
@@ -163,14 +166,11 @@ class VaultCreationRequest {
   Future<Map<String, dynamic>> openCreated() async {
     _current();
     if (!created) throw _uncertain();
-    final raw = await _platform.invokeMapMethod<String, dynamic>(
-      'activateCreatedVault',
-      {
-        'host': host,
-        'request': request,
-        'registration': _registration,
-        'attempt': _attempt,
-      },
+    final raw = await _access.activate(
+      host: host,
+      request: request,
+      registration: _registration,
+      attempt: _attempt,
     );
     // This action deliberately changes the platform source. Main separately
     // checks its operation and permits only this returned selection.
@@ -197,19 +197,18 @@ class VaultCreationRequest {
         request: BigInt.from(request),
       );
     } catch (_) {}
-    await _end(_attempt);
+    await _end(_access, _attempt);
   }
 }
 
-Future<void> _end(String attempt) async {
+Future<void> _end(VaultCreationAccess access, String attempt) async {
   try {
-    await _platform.invokeMethod<bool>('endCreationScope', {
-      'attempt': attempt,
-    });
+    await access.close(attempt);
   } catch (_) {}
 }
 
 Future<VaultCreationRequest?> prepareVaultCreation({
+  required VaultCreationAccess access,
   required String? selection,
   required String title,
   required String password,
@@ -224,13 +223,10 @@ Future<VaultCreationRequest?> prepareVaultCreation({
   int? host, request;
   var transferred = false;
   try {
-    final raw = await _platform.invokeMapMethod<String, dynamic>(
-      'prepareCreationScope',
-      {
-        'selection': selection,
-        'filename': _suggestedFilename(title),
-        'attempt': attempt,
-      },
+    final raw = await access.open(
+      selection: selection,
+      filename: _suggestedFilename(title),
+      attempt: attempt,
     );
     if (!isCurrent()) throw _stale();
     if (raw == null) return null;
@@ -285,6 +281,7 @@ Future<VaultCreationRequest?> prepareVaultCreation({
       selection,
       attempt,
       isCurrent,
+      access,
     );
   } on PlatformException {
     rethrow;
@@ -300,7 +297,7 @@ Future<VaultCreationRequest?> prepareVaultCreation({
           );
         } catch (_) {}
       }
-      await _end(attempt);
+      await _end(access, attempt);
     }
   }
 }

@@ -6247,6 +6247,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> newVault() async {
+    final access = ref.read(platformServicesProvider).vaultCreationAccess;
+    if (access == null) return;
     if (busy || editing || creatingVault || !await mayLeave() || !mounted)
       return;
     final started = sessionController.advance();
@@ -6296,6 +6298,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               });
               try {
                 creation ??= await vault_creation.prepareVaultCreation(
+                  access: access,
                   selection: originalSelection,
                   title: title.text,
                   password: entered,

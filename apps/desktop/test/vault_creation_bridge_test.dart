@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/vault_creation_access.dart';
 import 'package:keeplune/bridge/vault_creation.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
@@ -188,6 +189,7 @@ void main() {
     RustLib.initMock(api: SyntheticRustApi());
   });
   Future<VaultCreationRequest?> prepare() => prepareVaultCreation(
+    access: const ChannelVaultCreationAccess(MethodChannel('dev.keeplune/core')),
     selection: selected,
     title: enteredTitle,
     password: 'synthetic-only',
