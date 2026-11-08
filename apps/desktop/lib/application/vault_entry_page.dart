@@ -41,8 +41,7 @@ class VaultEntryPage extends ConsumerStatefulWidget {
   ConsumerState<VaultEntryPage> createState() => _VaultEntryPageState();
 }
 
-class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
-    with WidgetsBindingObserver {
+class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   late final VaultEntryUseCase model = widget.createUseCase();
   var workspaceNavigator = GlobalKey<NavigatorState>();
   VaultWorkspaceAccess? shownWorkspace;
@@ -56,19 +55,13 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
   bool hidePasswordError = false;
 
   bool get showPasswordError => !hidePasswordError && model.error == invalidVaultPassword;
-  StreamSubscription<Object?>? systemLockSubscription;
   @override
   void initState() {
     super.initState();
     model.addListener(changed);
-    systemLockSubscription = widget.systemLockEvents?.listen(
-      (_) => revokeForSystemEvent(cancelFileWork: true),
-      onError: (Object _) {},
-    );
     model.loadRecent(restoreOnStartup: true).whenComplete(() {
       if (mounted) setState(() => restoring = false);
     });
-    WidgetsBinding.instance.addObserver(this);
   }
 
   void changed() {
@@ -94,20 +87,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.detached) {
-      revokeForSystemEvent(cancelFileWork: true);
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      // Opening the system document picker can temporarily hide this page.
-      revokeForSystemEvent();
-    }
-  }
-
-  @override
   void dispose() {
-    unawaited(systemLockSubscription?.cancel());
-    WidgetsBinding.instance.removeObserver(this);
     model.removeListener(changed);
     model.dispose();
     password.dispose();
@@ -345,6 +325,11 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
         commands: commands,
         useMetaForShortcuts: widget.useMetaForShortcuts,
         workspaceHandlesShortcuts: true,
+        systemLockEvents: widget.systemLockEvents,
+        onSystemLock: () => revokeForSystemEvent(cancelFileWork: true),
+        onDetach: () => revokeForSystemEvent(cancelFileWork: true),
+        // The system picker can briefly hide the app without ending file work.
+        onBackground: revokeForSystemEvent,
         accessPage: (_) => accessPage(),
         workspace: workspace == null
             ? null

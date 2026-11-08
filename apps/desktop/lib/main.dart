@@ -217,8 +217,7 @@ class _VaultWindowBody extends ConsumerStatefulWidget {
   ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
 }
 
-class _VaultWindowState extends ConsumerState<_VaultWindowBody>
-    with WidgetsBindingObserver {
+class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final password = TextEditingController(), filter = TextEditingController();
   final searchFocus = FocusNode();
   final entryListFocus = FocusNode();
@@ -1425,7 +1424,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   void initState() {
     super.initState();
     FocusManager.instance.addListener(undoFocusChanged);
-    WidgetsBinding.instance.addObserver(this);
     protectedClipboard.invalidate();
     unawaited(protectedClipboard.refresh());
     protectedClipboard.onFailure = () {
@@ -1586,7 +1584,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     searchTimer?.cancel();
     fieldReveal.reset();
     workspaceWindow?.handleEvents(null);
-    WidgetsBinding.instance.removeObserver(this);
     protectedClipboard.invalidate();
     protectedClipboard.onFailure = null;
     for (final field in workspaceFields) {
@@ -1599,16 +1596,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     entryListFocus.dispose();
     inspectorActionFocus.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(synchronize());
-      unawaited(refreshQuickUnlock());
-    }
-    if (state == AppLifecycleState.detached)
-      unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
   }
 
   void clearSelection() {
@@ -7071,6 +7058,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final useMeta = services.useMetaForShortcuts;
     return VaultSessionSurface(
       commands: commands,
+      onResume: () {
+        unawaited(synchronize());
+        unawaited(refreshQuickUnlock());
+      },
+      onDetach: () =>
+          unawaited(workspaceWindow?.revokeSession().catchError((Object _) {})),
       useMetaForShortcuts: useMeta,
       moveEntries: (
         enabled: () => canMoveEntrySelection,

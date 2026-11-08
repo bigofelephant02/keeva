@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../adaptive_page_surface.dart';
@@ -7,7 +9,7 @@ import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 
 /// Shared window surface for the access and unlocked workspace phases.
-class VaultSessionSurface extends StatelessWidget {
+class VaultSessionSurface extends StatefulWidget {
   const VaultSessionSurface({
     super.key,
     required this.accessPage,
@@ -19,6 +21,11 @@ class VaultSessionSurface extends StatelessWidget {
     this.workspace,
     this.workspaceNotices = const [],
     this.appBar,
+    this.systemLockEvents,
+    this.onSystemLock,
+    this.onBackground,
+    this.onResume,
+    this.onDetach,
   });
 
   final WidgetBuilder accessPage;
@@ -31,9 +38,64 @@ class VaultSessionSurface extends StatelessWidget {
   final List<Widget> workspaceNotices;
   final PreferredSizeWidget? appBar;
 
+  final Stream<Object?>? systemLockEvents;
+  final VoidCallback? onSystemLock, onBackground, onResume, onDetach;
+
+  @override
+  State<VaultSessionSurface> createState() => _VaultSessionSurfaceState();
+}
+
+class _VaultSessionSurfaceState extends State<VaultSessionSurface>
+    with WidgetsBindingObserver {
+  StreamSubscription<Object?>? _systemLocks;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _subscribe();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        widget.onResume?.call();
+      case AppLifecycleState.detached:
+        widget.onDetach?.call();
+      case AppLifecycleState.hidden || AppLifecycleState.paused:
+        widget.onBackground?.call();
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+
+  void _subscribe() {
+    _systemLocks = widget.systemLockEvents?.listen(
+      (_) => widget.onSystemLock?.call(),
+      onError: (Object _) {},
+    );
+  }
+
+  @override
+  void didUpdateWidget(VaultSessionSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.systemLockEvents != widget.systemLockEvents) {
+      unawaited(_systemLocks?.cancel());
+      _subscribe();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_systemLocks?.cancel());
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final content = workspace;
+    final content = widget.workspace;
     final theme = content != null
         ? KeepluneTheme.workspace(context)
         : entryTheme(context);
@@ -41,23 +103,23 @@ class VaultSessionSurface extends StatelessWidget {
       data: theme,
       child: AdaptivePageSurface(
         color: theme.colorScheme.surface,
-        appBar: appBar,
+        appBar: widget.appBar,
         child: content == null
-            ? Builder(builder: accessPage)
+            ? Builder(builder: widget.accessPage)
             : Column(
                 children: [
-                  ...workspaceNotices,
+                  ...widget.workspaceNotices,
                   Expanded(child: content),
                 ],
               ),
       ),
     );
-    if (content != null && workspaceHandlesShortcuts) return surface;
+    if (content != null && widget.workspaceHandlesShortcuts) return surface;
     return VaultPageShortcuts(
-      commands: commands,
-      useMeta: useMetaForShortcuts,
-      moveEntries: moveEntries,
-      dismiss: dismiss,
+      commands: widget.commands,
+      useMeta: widget.useMetaForShortcuts,
+      moveEntries: widget.moveEntries,
+      dismiss: widget.dismiss,
       child: surface,
     );
   }
