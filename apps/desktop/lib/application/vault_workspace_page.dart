@@ -704,7 +704,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     try {
       await runManualBackupFlow(
         context: context,
-        prepare: () => access.prepareBackup(transport),
+        prepare: () => access.prepareBackup(
+          transport,
+          isCommandCurrent: current,
+        ),
         isCurrent: current,
         presentRetry: (builder) => showDialog<bool>(
           context: context,

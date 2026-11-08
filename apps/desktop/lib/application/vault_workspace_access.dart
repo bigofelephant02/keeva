@@ -99,7 +99,10 @@ abstract interface class VaultWorkspaceAccess {
     bool Function()? isSelected,
   });
   Future<VaultSettingsSnapshot> settings();
-  Future<ManualBackupRequest?> prepareBackup(ManualBackupAccess access);
+  Future<ManualBackupRequest?> prepareBackup(
+    ManualBackupAccess access, {
+    required bool Function() isCommandCurrent,
+  });
   Future<core.BridgeHistoryPage> history(String id, int revision, int offset);
   Future<core.BridgeHistoryDetail> historyDetail(
     String id,
@@ -603,11 +606,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   @override
   Future<ManualBackupRequest?> prepareBackup(
     ManualBackupAccess access, {
-    bool Function()? isCommandCurrent,
+    required bool Function() isCommandCurrent,
     Future<bool> Function()? authorize,
     Future<void> Function(BigInt revision)? save,
   }) async {
-    bool current() => active && (isCommandCurrent?.call() ?? true);
+    bool current() => active && isCommandCurrent();
     final revision = await prepareBackupSession(
       session: session,
       isCurrent: current,
