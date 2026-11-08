@@ -80,6 +80,27 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   int request = 0, offset = 0, total = 0;
   bool settingsOpen = false, backingUp = false;
   late final workspaceCommands = ActionRegistry({
+    AppCommand.openRecent: CommandBinding(
+      enabled: () => mounted && widget.access.active,
+      execute: () => widget.onSwitch(),
+    ),
+    AppCommand.lock: CommandBinding(
+      enabled: () => mounted && widget.access.active,
+      execute: () => widget.onLock(),
+    ),
+    AppCommand.settings: CommandBinding(
+      enabled: () => mounted && widget.access.active &&
+          ref.read(platformServicesProvider).preferences != null,
+      execute: appSettings,
+    ),
+    AppCommand.vaultSettings: CommandBinding(
+      enabled: () => mounted && widget.access.active && !settingsOpen,
+      execute: showSettings,
+    ),
+    AppCommand.toggleSidebar: CommandBinding(
+      enabled: () => mounted && widget.access.active,
+      execute: toggleSidebar,
+    ),
     AppCommand.manualBackup: CommandBinding(
       enabled: () => mounted && widget.access.active && !backingUp &&
           ref.read(platformServicesProvider).manualBackupAccess != null,
@@ -91,7 +112,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool loading = true, recentOnly = false, favoritesOnly = false;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
-  String? error, selected, group, groupName, tagFilter;
+  String? error, selected, group, tagFilter;
   ({String id, Uint8List bytes})? selectedIcon;
 
   void updateSelectedIcon(String id, Uint8List? bytes) {
@@ -130,7 +151,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           final match = groups.where((item) => item.id == location.group).firstOrNull;
           setState(() {
             group = match?.id;
-            groupName = match?.name;
             favoritesOnly = location.section == VaultNavigationSection.favorites;
             recentOnly = location.section == VaultNavigationSection.recent;
           });
@@ -272,10 +292,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     unawaited(refreshEntryMetadata(record: id));
   }
 
-  void chooseGroup(String? id, String? name) {
+  void chooseGroup(String? id) {
     setState(() {
       group = id;
-      groupName = name;
       recentOnly = false;
       favoritesOnly = false;
       tagFilter = null;
@@ -295,7 +314,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       favoritesOnly = false;
       tagFilter = null;
       group = null;
-      groupName = null;
       selected = null;
       navigationController.showPane(NavigationPane.entries);
     });
@@ -309,7 +327,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       recentOnly = false;
       tagFilter = null;
       group = null;
-      groupName = null;
       selected = null;
       navigationController.showPane(NavigationPane.entries);
     });
@@ -327,7 +344,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     setState(() {
       tagFilter = tag.isEmpty ? null : tag;
       group = null;
-      groupName = null;
       recentOnly = false;
       favoritesOnly = false;
       selected = null;
@@ -462,6 +478,17 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
+  void toggleSidebar() {
+    final layout = VaultWorkspaceLayout(
+      context.size?.width ?? MediaQuery.sizeOf(context).width,
+    );
+    navigationController.toggleSidebar(
+      layout.width,
+      hasSelection: selected != null,
+      threeColumnMin: layout.threeColumnMinimum,
+    );
+  }
+
   Widget navigationPane(double width) {
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainer,
@@ -472,7 +499,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             leading: const Icon(Icons.key_outlined),
             title: const Text('全部条目'),
             selected: group == null && !recentOnly && !favoritesOnly && tagFilter == null,
-            onTap: () => chooseGroup(null, null),
+            onTap: () => chooseGroup(null),
           ),
           if (widget.access.canManageEntryMetadata)
             VaultFavoriteEntriesItem(
@@ -531,24 +558,24 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                 ),
               ),
               selected: group == item.id,
-              onTap: () => chooseGroup(item.id, item.name),
+              onTap: () => chooseGroup(item.id),
             ),
           const Divider(height: 32),
           if (ref.watch(platformServicesProvider).preferences != null)
             KItem(
               leading: const Icon(Icons.settings_outlined),
               title: const Text('设置'),
-              onTap: appSettings,
+              onTap: workspaceCommands.callback(AppCommand.settings),
             ),
           KItem(
             leading: const Icon(Icons.info_outline),
-            title: const Text('密码库信息'),
-            onTap: showSettings,
+            title: const Text('当前密码库设置'),
+            onTap: workspaceCommands.callback(AppCommand.vaultSettings),
           ),
           KItem(
             leading: const Icon(Icons.folder_open_outlined),
             title: const Text('切换密码库'),
-            onTap: widget.onSwitch,
+            onTap: workspaceCommands.callback(AppCommand.openRecent),
           ),
         ],
       ),
@@ -693,7 +720,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             ? '条目'
             : layout.narrow && panes.sidebar
             ? '密码库'
-            : groupName ?? '全部条目';
+            : widget.name;
         void showEntries() => navigationController.showPane(NavigationPane.entries);
         return PopScope(
           canPop: !back,
@@ -707,15 +734,11 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                 child: Row(
                   children: [
                     KIconButton(
-                      tooltip: back ? '返回' : '密码库',
-                      icon: Icon(back ? Icons.arrow_back : Icons.menu),
+                      tooltip: back ? '返回' : '显示或隐藏侧边栏',
+                      icon: Icon(back ? Icons.arrow_back : Icons.view_sidebar_outlined),
                       onPressed: back
                           ? showEntries
-                          : () => navigationController.toggleSidebar(
-                              layout.width,
-                              hasSelection: selected != null,
-                              threeColumnMin: layout.threeColumnMinimum,
-                            ),
+                          : workspaceCommands.callback(AppCommand.toggleSidebar),
                     ),
                     Expanded(
                       child: Text(
@@ -726,8 +749,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                       ),
                     ),
                     KIconButton(
-                      tooltip: '锁定',
-                      onPressed: widget.onLock,
+                      tooltip: '锁定密码库',
+                      onPressed: workspaceCommands.callback(AppCommand.lock),
                       icon: const Icon(Icons.lock_outline),
                     ),
                   ],
