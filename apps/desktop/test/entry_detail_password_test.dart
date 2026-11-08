@@ -180,6 +180,37 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
   }
 }
 
+class _PagedDraftAttachmentAccess extends _EditableAccess {
+  final requestedOffsets = <int>[];
+
+  @override
+  Future<({List<DraftFieldValue> fields, BridgeAttachmentPage attachments})?> loadDraft(
+    String id,
+    int revision,
+    List<DraftFieldMetadata> metadata, {
+    required bool Function() isSelected,
+  }) async => (
+    fields: [(name: 'Title', protected: false, value: 'Synthetic title')],
+    attachments: await attachments(id, revision, 0),
+  );
+
+  @override
+  Future<BridgeAttachmentPage> attachments(String id, int revision, int offset) async {
+    expect(id, 'synthetic-entry');
+    expect(revision, 1);
+    requestedOffsets.add(offset);
+    return BridgeAttachmentPage(
+      epoch: BigInt.from(3),
+      revision: BigInt.one,
+      total: BigInt.two,
+      offset: BigInt.from(offset),
+      attachments: [
+        BridgeAttachmentSummary(name: 'synthetic-$offset.txt', bytes: BigInt.one),
+      ],
+    );
+  }
+}
+
 class _GroupMoveAccess extends _EditableAccess {
   _GroupMoveAccess({this.emptyBin = false, this.rename = false});
 
@@ -879,6 +910,34 @@ void main() {
     expect(created, 'created-entry');
     expect(access.commits, 1);
     expect(access.saves, 2);
+  });
+
+  testWidgets('document editor can load and retain later attachment pages', (tester) async {
+    final access = _PagedDraftAttachmentAccess();
+    final detail = await access.detail('synthetic-entry');
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: Scaffold(body: DocumentEntryEditor(
+          access: access,
+          detail: detail,
+          groups: const [],
+          groupLocationNode: (_) => null,
+          isSelected: () => true,
+          onClose: (_) => fail('Editor must stay open'),
+        )),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final more = find.byKey(const Key('workspace-load-more-attachments'));
+    await tester.ensureVisible(more);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+
+    expect(access.requestedOffsets, [0, 1]);
+    expect(find.byKey(const Key('workspace-attachment-synthetic-0.txt')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-attachment-synthetic-1.txt')), findsOneWidget);
+    expect(more, findsNothing);
   });
 
   testWidgets('document draft retains accepted input after a source conflict', (tester) async {

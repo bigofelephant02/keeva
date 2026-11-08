@@ -73,7 +73,8 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   bool selectingAttachment = false, generating = false;
   final draftDialogs = DraftDialogs();
 
-  List<Map<String, dynamic>> attachments = [];
+  List<DraftAttachment> attachments = [];
+  bool loadingMoreAttachments = false;
   String? get rootGroup =>
       widget.groups
               .where(
@@ -147,7 +148,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         }
         attachments = [
           for (final item in draft.attachments.attachments)
-            {'name': item.name, 'bytes': item.bytes.toInt()},
+            DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
         ];
         attachmentTotal = draft.attachments.total.toInt();
         loaded = true;
@@ -158,6 +159,29 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       if (current) setState(() => error = failure.message ?? '无法读取条目，请重试。');
     } finally {
       if (current) setState(() => loading = false);
+    }
+  }
+
+  Future<void> loadMoreAttachments() async {
+    final detail = widget.detail;
+    if (!current || detail == null || loadingMoreAttachments ||
+        saving || staged || blocked) return;
+    bool valid() => current && identical(detail, widget.detail) &&
+        !saving && !staged && !blocked;
+    setState(() => loadingMoreAttachments = true);
+    try {
+      final items = await readMoreDraftAttachments(
+        existing: attachments,
+        revision: revision,
+        total: attachmentTotal,
+        read: (offset) => widget.access.attachments(detail.id, revision, offset),
+        isCurrent: valid,
+      );
+      if (items != null && valid()) setState(() => attachments = items);
+    } on PlatformException catch (failure) {
+      if (valid()) setState(() => error = failure.message ?? '无法读取更多附件，请重试');
+    } finally {
+      if (current) setState(() => loadingMoreAttachments = false);
     }
   }
 
@@ -470,8 +494,10 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         setState(() => fields.insert(next, fields.removeAt(index)));
         record(immediate: true);
       },
-      attachments: attachments,
+      attachments: [for (final attachment in attachments) attachment.toMap()],
       attachmentTotal: attachmentTotal,
+      loadingMoreAttachments: loadingMoreAttachments,
+      onLoadMoreAttachments: loadMoreAttachments,
       addedAttachments: [for (final attachment in added) attachment.toMap()],
       onAddAttachment: draftWriteAccess is DocumentAttachmentWriteAccess
           ? () => changeAttachment()

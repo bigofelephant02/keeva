@@ -101,7 +101,6 @@ import 'bridge/master_password.dart';
 import 'bridge/entry_workspace.dart' as workspace_bridge;
 import 'bridge/totp.dart' as totp_bridge;
 import 'bridge/history.dart' as history_bridge;
-import 'bridge/attachments.dart' as attachment_bridge;
 import 'bridge/password_generation.dart' as generator_bridge;
 import 'bridge/session_write_state.dart' as state_bridge;
 import 'bridge/local_entry_metadata.dart';
@@ -3994,8 +3993,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         started = operation,
         instance = workspaceInstance,
         revision = workspaceBaseRevision;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null ||
+    final access = workspaceAccess;
+    if (access == null ||
         id == null ||
         revision == null ||
         workspaceCreating ||
@@ -4004,7 +4003,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         workspaceSubmissionBlocked ||
         loadingMoreWorkspaceAttachments)
       return;
-    final offset = draftAttachments.existing.length;
     bool valid() =>
         mounted &&
         started == operation &&
@@ -4015,29 +4013,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         !workspaceSubmissionBlocked;
     setState(() => loadingMoreWorkspaceAttachments = true);
     try {
-      final page = await attachment_bridge.readEntryAttachments(
-        session,
-        id,
-        revision,
-        offset,
+      final items = await readMoreDraftAttachments(
+        existing: draftAttachments.existing,
+        revision: revision,
+        total: workspaceAttachmentTotal,
+        read: (offset) => access.attachments(id, revision, offset),
         isCurrent: valid,
       );
-      if (!valid()) return;
-      if (page.total.toInt() != workspaceAttachmentTotal ||
-          page.attachments.any(
-            (item) => draftAttachments.existing.any(
-              (existing) => existing.name == item.name,
-            ),
-          ))
-        throw PlatformException(
-          code: 'core_10',
-          message: '附件列表已改变，请关闭后重新打开编辑器',
-        );
-      draftAttachmentsController.load(instance, [
-        ...draftAttachments.existing,
-        for (final item in page.attachments)
-          DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
-      ]);
+      if (items != null && valid()) draftAttachmentsController.load(instance, items);
     } on PlatformException catch (e) {
       if (valid()) setState(() => workspaceError = e.message ?? '无法读取更多附件，请重试');
     } finally {
