@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
+import '../bridge/recovery_state.dart';
 import '../platform/vault_creation_access.dart';
 import '../preferences_dialog.dart';
 import '../platform/content_actions.dart';
@@ -335,6 +336,32 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
     final owner = _host!;
     try {
+      if (files case final DocumentRecoveryAccess recovery) {
+        final source = _source!;
+        final selection = _document!.id;
+        bool current() => !_disposed && generation == _generation &&
+            _host == owner && _source == source;
+        final registration = await recovery.openRecoveryRead(selection, owner, source);
+        if (registration != null) {
+          try {
+            final disposition = await queryRecoveryDisposition(
+              host: owner,
+              source: source,
+              registration: BigInt.from(registration),
+              isCurrent: current,
+            );
+            if (disposition != 0) {
+              throw PlatformException(
+                code: 'recovery_required',
+                message: '此密码库有待处理的恢复记录。请保留原文件和恢复记录，当前无法继续解锁。',
+              );
+            }
+          } finally {
+            await recovery.closeRecoveryRead(owner, registration);
+          }
+        }
+        if (!current()) return;
+      }
       final result = await core.unlockDocumentSource(
         hostHandle: _host!,
         sourceHandle: _source!,

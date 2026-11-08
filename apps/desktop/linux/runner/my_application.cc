@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <cstdlib>
+#include <cerrno>
 #include <atomic>
 #include <cstring>
 #include <string>
@@ -230,7 +231,7 @@ struct RestoreDirectories {
   }
 };
 
-void document_restore_scope(FlMethodCall* call, bool prepare) {
+void document_restore_scope(FlMethodCall* call, bool prepare, bool read_only) {
   auto* args = fl_method_call_get_args(call);
   if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
     fl_method_call_respond_error(call, "file_access", nullptr, nullptr, nullptr);
@@ -244,10 +245,16 @@ void document_restore_scope(FlMethodCall* call, bool prepare) {
     if (prepare) {
       auto register_scope = reinterpret_cast<decltype(&kl_restore_scope_register)>(
           dlsym(library, "kl_restore_scope_register"));
+      auto register_read = reinterpret_cast<decltype(&kl_recovery_read_scope_register)>(
+          dlsym(library, "kl_recovery_read_scope_register"));
       const auto source = output_argument(args, "source");
-      const auto* path = string_argument(args, "selection");
+      const auto* selection = string_argument(args, "selection");
+      g_autofree gchar* resolved = read_only && selection != nullptr &&
+          g_path_is_absolute(selection) ? realpath(selection, nullptr) : nullptr;
+      const auto* path = read_only ? resolved : selection;
       struct stat selected {};
-      if (register_scope != nullptr && source != 0 && path != nullptr &&
+      if ((read_only ? register_read != nullptr : register_scope != nullptr) &&
+          source != 0 && path != nullptr &&
           g_path_is_absolute(path) && lstat(path, &selected) == 0 &&
           S_ISREG(selected.st_mode)) {
         g_autofree gchar* parent = g_path_get_dirname(path);
@@ -256,17 +263,18 @@ void document_restore_scope(FlMethodCall* call, bool prepare) {
         g_autofree gchar* recovery = g_build_filename(
             g_get_user_state_dir(), "keelune", "recovery", nullptr);
         struct stat recovery_directory {};
-        if (g_strcmp0(parent, canonical) == 0 &&
-            g_mkdir_with_parents(recovery, 0700) == 0 &&
+        const bool absent = read_only && lstat(recovery, &recovery_directory) != 0 &&
+            errno == ENOENT;
+        if (absent) {
+          status = KL_OK;
+        } else if (g_strcmp0(parent, canonical) == 0 &&
+            (read_only || g_mkdir_with_parents(recovery, 0700) == 0) &&
             lstat(recovery, &recovery_directory) == 0 &&
             S_ISDIR(recovery_directory.st_mode) &&
             recovery_directory.st_uid == geteuid() &&
             (recovery_directory.st_mode & 0777) == 0700) {
-          auto* vault = DirectoryGrant::Open(canonical);
           auto* store = DirectoryGrant::Open(recovery);
-          if (vault != nullptr && store != nullptr) {
-            auto* scopes = new RestoreDirectories{vault, store};
-            auto port = scopes->Port();
+          if (store != nullptr) {
             g_autofree gchar* identity_path = g_build_filename(canonical, basename, nullptr);
             auto* hash = g_checksum_new(G_CHECKSUM_SHA256);
             g_checksum_update(hash, reinterpret_cast<const guchar*>(identity_path), -1);
@@ -274,19 +282,29 @@ void document_restore_scope(FlMethodCall* call, bool prepare) {
             gsize size = sizeof(identity);
             g_checksum_get_digest(hash, identity, &size);
             g_checksum_free(hash);
-            status = register_scope(host, source, identity,
-                reinterpret_cast<const uint8_t*>(basename), strlen(basename),
-                port, &registration);
-            port.release(port.context);
-          } else {
-            if (vault != nullptr) DirectoryGrant::Release(vault);
-            if (store != nullptr) DirectoryGrant::Release(store);
+            if (read_only) {
+              const auto port = store->OutputPort();
+              status = register_read(host, source, identity,
+                  {1, 0, port.context, port.retain, port.release, port.with_scope},
+                  &registration);
+              DirectoryGrant::Release(store);
+            } else if (auto* vault = DirectoryGrant::Open(canonical)) {
+              auto* scopes = new RestoreDirectories{vault, store};
+              auto port = scopes->Port();
+              status = register_scope(host, source, identity,
+                  reinterpret_cast<const uint8_t*>(basename), strlen(basename),
+                  port, &registration);
+              port.release(port.context);
+            } else {
+              DirectoryGrant::Release(store);
+            }
           }
         }
       }
     } else {
       auto unregister = reinterpret_cast<decltype(&kl_restore_scope_unregister)>(
-          dlsym(library, "kl_restore_scope_unregister"));
+          dlsym(library, read_only ? "kl_recovery_read_scope_unregister"
+                                   : "kl_restore_scope_unregister"));
       registration = output_argument(args, "registration");
       if (unregister != nullptr && registration != 0) status = unregister(host, registration);
     }
@@ -296,7 +314,9 @@ void document_restore_scope(FlMethodCall* call, bool prepare) {
     fl_method_call_respond_error(call, "file_access", "无法取得密码库恢复目录授权。", nullptr, nullptr);
     return;
   }
-  g_autoptr(FlValue) value = prepare ? fl_value_new_int(registration) : fl_value_new_bool(true);
+  g_autoptr(FlValue) value = prepare
+      ? (registration == 0 ? fl_value_new_null() : fl_value_new_int(registration))
+      : fl_value_new_bool(true);
   fl_method_call_respond_success(call, value, nullptr);
 }
 
@@ -554,7 +574,12 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
   const gchar* method = fl_method_call_get_name(call);
   const bool prepare_restore = g_strcmp0(method, "prepareDocumentRestoreScope") == 0;
   if (prepare_restore || g_strcmp0(method, "closeDocumentRestoreScope") == 0) {
-    document_restore_scope(call, prepare_restore);
+    document_restore_scope(call, prepare_restore, false);
+    return;
+  }
+  const bool prepare_read = g_strcmp0(method, "prepareDocumentRecoveryReadScope") == 0;
+  if (prepare_read || g_strcmp0(method, "closeDocumentRecoveryReadScope") == 0) {
+    document_restore_scope(call, prepare_read, true);
     return;
   }
   if (g_strcmp0(method, "prepareCreationScope") == 0 ||

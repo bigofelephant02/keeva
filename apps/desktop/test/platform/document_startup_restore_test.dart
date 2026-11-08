@@ -6,6 +6,7 @@ import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
+import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune/src/rust/frb_generated.dart';
 
 import '../flutter_test_config.dart';
@@ -40,6 +41,28 @@ class _Files implements DocumentFiles {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _RecoveryFiles extends _Files implements DocumentRecoveryAccess {
+  int closed = 0;
+
+  @override
+  Future<SelectedDocument> refresh(String selectionId) async => document;
+
+  @override
+  Future<int?> openRecoveryRead(String selection, BigInt host, BigInt source) async {
+    expect(selection, location.id);
+    expect(host, BigInt.one);
+    expect(source, BigInt.two);
+    return 3;
+  }
+
+  @override
+  Future<void> closeRecoveryRead(BigInt host, int registration) async {
+    expect(host, BigInt.one);
+    expect(registration, 3);
+    closed++;
+  }
+}
+
 class _Runtime implements CoreRuntime {
   @override
   Future<void> initialize() async {}
@@ -69,7 +92,54 @@ class _Core extends SyntheticRustApi {
   }
 }
 
+class _RecoveryCore extends _Core {
+  int inspections = 0, unlocks = 0;
+
+  @override
+  Future<BridgeRecoveryState> crateApiQueryRecoveryState({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+  }) async {
+    inspections++;
+    return BridgeRecoveryState(
+      host: hostHandle,
+      source: sourceHandle,
+      sourceEpoch: BigInt.one,
+      registration: registration,
+      disposition: BridgeRecoveryDisposition.unsaved,
+    );
+  }
+
+  @override
+  Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required String password,
+  }) async {
+    unlocks++;
+    throw StateError('Ordinary unlock should not run');
+  }
+}
+
 void main() {
+  test('pending recovery prevents ordinary unlock and closes its read grant', () async {
+    final core = _RecoveryCore();
+    final files = _RecoveryFiles();
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    final model = DocumentVaults(files, _Runtime());
+    addTearDown(model.dispose);
+
+    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.unlock('synthetic-password'), isFalse);
+    expect(model.error, contains('待处理的恢复记录'));
+    expect(model.unlocked, isFalse);
+    expect(core.inspections, 1);
+    expect(core.unlocks, 0);
+    expect(files.closed, 1);
+  });
+
   test('lock revokes an in-flight startup source before its result arrives', () async {
     final core = _Core()..pendingOpen = Completer<BigInt>();
     RustLib.dispose();

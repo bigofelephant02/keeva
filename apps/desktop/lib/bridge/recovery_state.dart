@@ -48,40 +48,55 @@ Future<int> readRecoveryState({
       throw _stale();
     }
     final host = scope['host'] as int, source = scope['source'] as int;
-    frb.BridgeRecoveryState result;
-    try {
-      result = await frb.queryRecoveryState(
-        hostHandle: BigInt.from(host),
-        sourceHandle: BigInt.from(source),
-        registration: BigInt.from(registration),
-      );
-    } on frb.BridgeRecoveryStateError catch (error) {
-      throw switch (error) {
-        frb.BridgeRecoveryStateError.invalidHandle ||
-        frb.BridgeRecoveryStateError.locked ||
-        frb.BridgeRecoveryStateError.staleEpoch => _stale(),
-        _ => _unavailable(),
-      };
-    } catch (_) {
-      throw _unavailable();
-    }
-    if (!isCurrent()) throw _stale();
-    if (result.host != BigInt.from(host) ||
-        result.source != BigInt.from(source) ||
-        result.registration != BigInt.from(registration) ||
-        result.sourceEpoch <= BigInt.zero ||
-        result.sourceEpoch > BigInt.from(_maxInteger)) {
-      throw _unavailable();
-    }
-    return switch (result.disposition) {
-      frb.BridgeRecoveryDisposition.none => 0,
-      frb.BridgeRecoveryDisposition.unsaved => 1,
-      frb.BridgeRecoveryDisposition.alreadySaved => 2,
-      frb.BridgeRecoveryDisposition.conflict => 3,
-    };
+    return await queryRecoveryDisposition(
+      host: BigInt.from(host),
+      source: BigInt.from(source),
+      registration: BigInt.from(registration),
+      isCurrent: isCurrent,
+    );
   } finally {
     await _close(registration);
   }
+}
+
+Future<int> queryRecoveryDisposition({
+  required BigInt host,
+  required BigInt source,
+  required BigInt registration,
+  required bool Function() isCurrent,
+}) async {
+  if (!isCurrent()) throw _stale();
+  frb.BridgeRecoveryState result;
+  try {
+    result = await frb.queryRecoveryState(
+      hostHandle: host,
+      sourceHandle: source,
+      registration: registration,
+    );
+  } on frb.BridgeRecoveryStateError catch (error) {
+    throw switch (error) {
+      frb.BridgeRecoveryStateError.invalidHandle ||
+      frb.BridgeRecoveryStateError.locked ||
+      frb.BridgeRecoveryStateError.staleEpoch => _stale(),
+      _ => _unavailable(),
+    };
+  } catch (_) {
+    throw _unavailable();
+  }
+  if (!isCurrent()) throw _stale();
+  if (result.host != host ||
+      result.source != source ||
+      result.registration != registration ||
+      result.sourceEpoch <= BigInt.zero ||
+      result.sourceEpoch > BigInt.from(_maxInteger)) {
+    throw _unavailable();
+  }
+  return switch (result.disposition) {
+    frb.BridgeRecoveryDisposition.none => 0,
+    frb.BridgeRecoveryDisposition.unsaved => 1,
+    frb.BridgeRecoveryDisposition.alreadySaved => 2,
+    frb.BridgeRecoveryDisposition.conflict => 3,
+  };
 }
 
 Future<void> _close(int registration) async {

@@ -18,7 +18,7 @@ class LinuxDocumentRuntime implements CoreRuntime {
   }
 }
 
-class LinuxDocumentFiles implements DocumentFiles {
+class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess {
   const LinuxDocumentFiles();
 
   static const _channel = MethodChannel('dev.keeplune/linux-documents');
@@ -69,6 +69,26 @@ class LinuxDocumentFiles implements DocumentFiles {
       throw const PlatformFailure('file_access', '最近记录已失效，请重新选择密码库。');
     }
     return refresh(id);
+  }
+
+  @override
+  Future<int?> openRecoveryRead(String selection, BigInt host, BigInt source) =>
+      _channel.invokeMethod<int>('prepareDocumentRecoveryReadScope', {
+        'selection': selection,
+        'host': host.toInt(),
+        'source': source.toInt(),
+      });
+
+  @override
+  Future<void> closeRecoveryRead(BigInt host, int registration) async {
+    try {
+      await _channel.invokeMethod<bool>('closeDocumentRecoveryReadScope', {
+        'host': host.toInt(),
+        'registration': registration,
+      });
+    } on PlatformException {
+      // Lock or host retirement may already have closed the registration.
+    }
   }
 
   @override

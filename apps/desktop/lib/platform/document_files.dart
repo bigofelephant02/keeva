@@ -13,6 +13,12 @@ abstract interface class DocumentFiles {
   Future<void> forget(String id);
 }
 
+/// Optional file-system capability for inspecting private recovery records.
+abstract interface class DocumentRecoveryAccess {
+  Future<int?> openRecoveryRead(String selection, BigInt host, BigInt source);
+  Future<void> closeRecoveryRead(BigInt host, int registration);
+}
+
 class SelectedDocument {
   const SelectedDocument(this.id, this.name, this.encryptedPath);
   final String id, name, encryptedPath;
