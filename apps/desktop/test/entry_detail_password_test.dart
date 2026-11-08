@@ -381,7 +381,7 @@ class _VaultSettingsAccess extends _GroupMoveAccess {
   void Function(String) get onVaultRenamed => (title) => savedTitle = title;
 
   @override
-  Future<BridgeSaveState> documentCredentialState() async => BridgeSaveState(
+  Future<BridgeSaveState> credentialState({bool Function()? isCommandCurrent}) async => BridgeSaveState(
     epoch: BigInt.from(3),
     revision: BigInt.one,
     savedRevision: BigInt.one,
@@ -389,7 +389,7 @@ class _VaultSettingsAccess extends _GroupMoveAccess {
   );
 
   @override
-  Future<int> changeDocumentMasterPassword(
+  Future<int> changeMasterPassword(
     BridgeSaveState expected, String password, {
     required bool Function() isSelected,
   }) async {

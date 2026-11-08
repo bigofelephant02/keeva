@@ -521,11 +521,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final receipt = AcceptedMutationSaveCoordinator();
     bool staged() => receipt.pendingRevision != null;
     try {
-      final state = await access.documentCredentialState();
-      if (!current()) return;
-      if (state.phase != core.BridgeSavePhase.clean || state.revision != state.savedRevision) {
-        throw PlatformException(code: state.phase == core.BridgeSavePhase.uncertain ? 'core_15' : 'dirty');
-      }
+      final state = await access.prepareCredentialChange(isCommandCurrent: current);
+      if (!current() || state == null) return;
       final saved = await groupDialogs.show<bool>(context, (dialog) {
         bool dialogCurrent() => current() && dialog.mounted;
         return PopScope(
@@ -540,7 +537,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               try {
                 final saved = await receipt.run(
                   isCurrent: dialogCurrent,
-                  execute: () => access.changeDocumentMasterPassword(
+                  execute: () => access.changeMasterPassword(
                     state, proposed, isSelected: dialogCurrent,
                   ),
                   onAccepted: (_) {
@@ -548,7 +545,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                     password.clear();
                     confirmation.clear();
                   },
-                  save: (revision) => access.saveDocument(BigInt.from(revision)),
+                  save: (revision) => access.saveDocument(
+                    BigInt.from(revision),
+                    isCommandCurrent: dialogCurrent,
+                  ),
                 );
                 return CredentialsSaveResult(saved: saved, staged: staged());
               } on PlatformException catch (failure) {

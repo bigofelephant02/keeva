@@ -296,15 +296,54 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     ));
   }
 
-  Future<core.BridgeSaveState> documentCredentialState() async {
+  Future<core.BridgeSaveState> credentialState({
+    bool Function()? isCommandCurrent,
+  }) async {
     final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     return withWriteAccess(session, access, () => readSaveState(
-      session, access: access, isCurrent: isCurrent,
+      session,
+      access: access,
+      isCurrent: () => active && (isCommandCurrent?.call() ?? true),
     ));
   }
 
-  Future<int> changeDocumentMasterPassword(
+  Future<core.BridgeSaveState?> prepareCredentialChange({
+    required bool Function() isCommandCurrent,
+    Future<void> Function(BigInt revision)? save,
+  }) async {
+    bool current() => active && isCommandCurrent();
+    if (!current()) return null;
+    var state = await credentialState(isCommandCurrent: current);
+    if (!current()) return null;
+    if (state.phase == core.BridgeSavePhase.uncertain) {
+      throw PlatformException(code: 'core_15');
+    }
+    if (state.phase == core.BridgeSavePhase.dirty &&
+        state.revision > state.savedRevision) {
+      final revision = state.revision;
+      if (save == null) {
+        await saveDocument(revision, isCommandCurrent: current);
+      } else {
+        await save(revision);
+      }
+      if (!current()) return null;
+      state = await credentialState(isCommandCurrent: current);
+      if (!current()) return null;
+      if (state.revision != revision ||
+          state.phase != core.BridgeSavePhase.clean ||
+          state.savedRevision != revision) {
+        throw PlatformException(code: 'credential_state_unavailable');
+      }
+    }
+    if (state.phase != core.BridgeSavePhase.clean ||
+        state.revision != state.savedRevision) {
+      throw PlatformException(code: 'dirty');
+    }
+    return state;
+  }
+
+  Future<int> changeMasterPassword(
     core.BridgeSaveState expected,
     String password, {
     required bool Function() isSelected,

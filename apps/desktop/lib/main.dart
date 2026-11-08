@@ -5652,8 +5652,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing ||
         leaving)
       return;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null) return;
+    final access = workspaceAccess;
+    if (access == null) return;
     bool valid() =>
         mounted && started == operation && identical(token, current);
     if (!authorized) {
@@ -5682,35 +5682,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     BuildContext? credentialContext;
     structureControllers = controllers;
     try {
-      var state = await readSaveState(
-        session,
-        access: _safeWriteAccess,
-        isCurrent: valid,
+      final state = await access.prepareCredentialChange(
+        isCommandCurrent: valid,
+        save: (revision) => saveSubmittedChangesForTask(
+          current,
+          revision.toInt(),
+          valid,
+        ),
       );
-      if (!valid()) return;
-      if (state.phase == BridgeSavePhase.uncertain)
-        throw PlatformException(code: 'core_15');
-      if (state.phase == BridgeSavePhase.dirty &&
-          state.revision > state.savedRevision) {
-        final revision = state.revision;
-        await saveSubmittedChangesForTask(current, revision.toInt(), valid);
-        if (!valid()) return;
-        state = await readSaveState(
-          session,
-          access: _safeWriteAccess,
-          isCurrent: valid,
-        );
-        if (!valid()) return;
-        if (state.revision != revision ||
-            state.phase != BridgeSavePhase.clean ||
-            state.savedRevision != revision)
-          throw PlatformException(code: 'credential_state_unavailable');
-      }
-      if (state.phase != BridgeSavePhase.clean ||
-          state.revision != state.savedRevision) {
-        setState(() => dirty = true);
-        throw PlatformException(code: 'dirty');
-      }
+      if (state == null || !valid()) return;
       final coordinator = AcceptedMutationSaveCoordinator();
       final route = DialogRoute<bool>(
         context: context,
@@ -5730,12 +5710,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               try {
                 final saved = await coordinator.run(
                   isCurrent: () => valid() && dialog.mounted,
-                  execute: () => changeMasterPasswordCandidate(
-                    session,
+                  execute: () => access.changeMasterPassword(
                     state,
                     proposed,
-                    access: _safeWriteAccess,
-                    isCurrent: () => valid() && dialog.mounted,
+                    isSelected: () => valid() && dialog.mounted,
                   ),
                   onAccepted: (_) {
                     staged = true;
@@ -5749,13 +5727,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     confirmation.clear();
                     setState(() => dirty = true);
                   },
-                  save: (accepted) async {
-                    await saveCurrentSession(
-                      session,
-                      expectedRevision: accepted,
-                      isCurrent: () => valid() && dialog.mounted,
-                    );
-                  },
+                  save: (accepted) => access.saveDocument(
+                    BigInt.from(accepted),
+                    isCommandCurrent: () => valid() && dialog.mounted,
+                  ),
                 );
                 if (!valid() || !dialog.mounted) {
                   return CredentialsSaveResult(saved: false, staged: staged);
@@ -5814,7 +5789,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       await Navigator.of(context).push(route);
       await route.completed;
     } on PlatformException catch (error) {
-      if (valid()) setState(() => this.error = credentialsErrorMessage(error));
+      if (valid()) setState(() {
+        if (error.code == 'dirty') dirty = true;
+        this.error = credentialsErrorMessage(error);
+      });
     } catch (_) {
       if (valid()) setState(() => error = '无法打开主密码设置，请重试');
     } finally {
