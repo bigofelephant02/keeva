@@ -335,10 +335,13 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
                 child: Navigator(
                   key: workspaceNavigator,
                   onGenerateRoute: (_) => MaterialPageRoute<void>(
-                    builder: (_) => VaultWorkspacePage(
-                      access: workspace,
-                      name: model.vaultTitle ?? vaultFileLabel(model.name ?? '密码库'),
-                      windowCommands: commands,
+                    builder: (_) => ListenableBuilder(
+                      listenable: model,
+                      builder: (context, _) => VaultWorkspacePage(
+                        access: workspace,
+                        name: model.vaultTitle ?? vaultFileLabel(model.name ?? '密码库'),
+                        windowCommands: commands,
+                      ),
                     ),
                   ),
                 ),

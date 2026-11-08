@@ -375,6 +375,10 @@ class _AttachmentAccess extends _EditableAccess {
 
 class _VaultSettingsAccess extends _GroupMoveAccess {
   int metadataMutations = 0, credentialMutations = 0;
+  String? savedTitle;
+
+  @override
+  void Function(String) get onVaultRenamed => (title) => savedTitle = title;
 
   @override
   Future<BridgeSaveState> documentCredentialState() async => BridgeSaveState(
@@ -651,7 +655,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(access.metadataMutations, 1);
     expect(access.saves, 2);
-    expect(find.text('Renamed vault'), findsOneWidget);
+    expect(access.savedTitle, 'Renamed vault');
   });
 
   testWidgets('document attachment addition retries without selecting another file', (

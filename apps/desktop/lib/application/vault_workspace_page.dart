@@ -189,7 +189,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool get favoritesOnly => sidebarLocation.favorites;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
-  String? error, selected, tagFilter, savedVaultName;
+  String? error, selected, tagFilter;
   String? get entryListError => entryList.error;
   String? get group => sidebarLocation.group;
   ({String id, Uint8List bytes})? selectedIcon;
@@ -478,10 +478,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                 final saved = result == MutationSaveResult.saved && dialogCurrent();
                 if (saved) {
                   final name = mutation['name'] as String?;
-                  setState(() {
-                    selected = null;
-                    if (name != null) savedVaultName = name.trim();
-                  });
+                  setState(() => selected = null);
                   if (name != null) writable.onVaultRenamed?.call(name);
                   navigationController.showPane(NavigationPane.entries);
                   unawaited(loadGroups());
@@ -1160,7 +1157,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       navigationController: navigationController,
       hasSelection: selected != null,
       editorOpen: editingEntry,
-      title: savedVaultName?.isNotEmpty == true ? savedVaultName! : widget.name,
+      title: widget.name,
       commands: workspaceCommands,
       paneWidthStorage: services.paneWidthStorage,
       sidebar: (_, layout) => navigationPane(layout, navigation.collapsedGroups),

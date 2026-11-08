@@ -927,6 +927,12 @@ void main() {
     final workspace = find.byType(VaultWorkspacePage);
     final contentScope = ProviderScope.containerOf(tester.element(workspace), listen: false);
     expect(contentScope.read(windowNavigationProvider.notifier), same(navigation));
+    final view = tester.widget<VaultWorkspacePage>(workspace);
+    final access = view.access as RustVaultWorkspaceAccess;
+    access.onVaultRenamed?.call('Renamed synthetic');
+    await tester.pumpAndSettle();
+    expect(tester.widget<VaultWorkspacePage>(workspace).name, 'Renamed synthetic');
+    expect(find.text('Renamed synthetic'), findsWidgets);
 
     navigation.toggleSidebar(WorkspacePaneMode.wide, hasSelection: false);
     navigation.chooseLocation(
@@ -936,6 +942,7 @@ void main() {
     locks.add(null);
     await tester.pumpAndSettle();
     expect(workspace, findsNothing);
+    expect(find.text('Renamed synthetic'), findsWidgets);
     expect(window.read(windowNavigationProvider).location.group, isNull);
     expect(window.read(windowNavigationProvider).sidebarVisible, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
