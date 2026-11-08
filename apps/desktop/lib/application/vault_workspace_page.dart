@@ -199,7 +199,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     if (previous != null) unawaited(MemoryImage(previous.bytes).evict());
     setState(() => selectedIcon = bytes == null ? null : (id: id, bytes: bytes));
   }
-  EntryListSort entrySort = const EntryListSort();
+  EntryListSort get entrySort => ref.read(windowNavigationProvider).entrySort;
   String listDensity = 'standard';
   List<Map<String, dynamic>> get entries => entryList.entries;
   final groupList = WorkspaceGroupList();
@@ -396,7 +396,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   void sort(EntryOrder next) {
-    setState(() => entrySort = entrySort.select(next));
+    navigationController.sortEntries(next);
     unawaited(load());
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/window_navigation.dart';
+import 'package:keeplune/application/entry_order.dart';
 import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
 
@@ -44,6 +45,21 @@ void main() {
     expect(collapsed(), {'other'});
     controller.resetSession();
     expect(collapsed(), isEmpty);
+  });
+
+  test('window sorting keeps its direction after retiring a vault', () {
+    final container = ProviderContainer.test();
+    final controller = container.read(windowNavigationProvider.notifier);
+    EntryListSort sort() => container.read(windowNavigationProvider).entrySort;
+
+    controller.sortEntries(EntryOrder.modified);
+    expect(sort().order, EntryOrder.modified);
+    expect(sort().descending, isTrue);
+    controller.sortEntries(EntryOrder.modified);
+    controller.resetSession();
+
+    expect(sort().order, EntryOrder.modified);
+    expect(sort().descending, isFalse);
   });
 
   test('queued navigation writes skip destinations already replaced', () async {

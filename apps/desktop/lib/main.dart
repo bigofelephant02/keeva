@@ -671,7 +671,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   String? tagFilter;
   List<String> recentEntryIDs = [];
   bool get recentOnly => sidebarLocation.recent;
-  EntryListSort entrySort = const EntryListSort();
+  EntryListSort get entrySort => ref.read(windowNavigationProvider).entrySort;
   List<String> get displayedRecentOrder => entryList.displayedRecent;
   bool get loadingFilteredEntries => entryList.loading;
   String? get entryListError => entryList.error;
@@ -6597,7 +6597,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onSort: busy || editing || loadingFilteredEntries
           ? null
           : (value) {
-              setState(() => entrySort = entrySort.select(value));
+              navigationController.sortEntries(value);
               unawaited(page(0));
             },
       commands: batchSelecting ? entryListBatchCommands() : null,

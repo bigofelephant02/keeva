@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'entry_order.dart';
 import 'vault_navigation_location.dart';
 
 enum NavigationPane { groups, entries, detail }
@@ -13,6 +14,7 @@ class WindowNavigation {
     this.mediumSidebarRequested = false,
     this.pane = NavigationPane.entries,
     this.collapsedGroups = const {},
+    this.entrySort = const EntryListSort(),
     this.location = const VaultNavigationLocation(VaultNavigationSection.all),
   });
   final bool sidebarVisible;
@@ -20,6 +22,7 @@ class WindowNavigation {
   final NavigationPane pane;
   final VaultNavigationLocation location;
   final Set<String> collapsedGroups;
+  final EntryListSort entrySort;
 
   WindowNavigation copyWith({
     bool? sidebarVisible,
@@ -27,12 +30,14 @@ class WindowNavigation {
     NavigationPane? pane,
     VaultNavigationLocation? location,
     Set<String>? collapsedGroups,
+    EntryListSort? entrySort,
   }) => WindowNavigation(
     sidebarVisible: sidebarVisible ?? this.sidebarVisible,
     mediumSidebarRequested: mediumSidebarRequested ?? this.mediumSidebarRequested,
     pane: pane ?? this.pane,
     location: location ?? this.location,
     collapsedGroups: collapsedGroups ?? this.collapsedGroups,
+    entrySort: entrySort ?? this.entrySort,
   );
 }
 
@@ -156,9 +161,16 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     }
   }
 
+  void sortEntries(EntryOrder order) {
+    state = state.copyWith(entrySort: state.entrySort.select(order));
+  }
+
   void resetSession() {
     _locationRevision++;
-    // Preserve the user's wide-window sidebar preference, clear session routing.
-    state = WindowNavigation(sidebarVisible: state.sidebarVisible);
+    // Preserve window preferences while clearing vault-specific routing.
+    state = WindowNavigation(
+      sidebarVisible: state.sidebarVisible,
+      entrySort: state.entrySort,
+    );
   }
 }
