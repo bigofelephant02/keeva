@@ -5,6 +5,22 @@ import 'package:keeplune/application/workspace_entry_query.dart';
 import 'package:keeplune/bridge/entry_page.dart';
 
 void main() {
+  test('new search clears the old page and advances the request', () {
+    final list = WorkspaceEntryListState();
+    final request = list.begin();
+    list.publish((entries: [{'id': 'old'}], total: 101, offset: 100), ['old']);
+    list.beginSearch();
+    expect(list.request, request + 1);
+    expect(list.entries, isEmpty);
+    expect(list.total, 0);
+    expect(list.offset, 0);
+    expect(list.loading, isTrue);
+    list.reset();
+    expect(list.request, request + 2);
+    expect(list.displayedRecent, isEmpty);
+    expect(list.loading, isFalse);
+  });
+
   test('shared sort toggles the current column and resets new columns', () {
     const initial = EntryListSort();
     final title = initial.select(EntryOrder.title);

@@ -73,6 +73,58 @@ typedef WorkspaceEntryPage = ({
   int offset,
 });
 
+/// One window's visible Rust query projection and its in-flight request.
+class WorkspaceEntryListState {
+  WorkspaceEntryListState({this.loading = false});
+
+  List<Map<String, dynamic>> entries = const [];
+  List<String> displayedRecent = const [];
+  int total = 0, offset = 0, request = 0;
+  bool loading;
+  String? error;
+
+  int begin({bool clearVisible = false}) {
+    loading = true;
+    error = null;
+    if (clearVisible) entries = const [];
+    return ++request;
+  }
+
+  void beginSearch() {
+    begin(clearVisible: true);
+    total = 0;
+    offset = 0;
+  }
+
+  void publish(WorkspaceEntryPage page, List<String> recent) {
+    entries = page.entries;
+    total = page.total;
+    offset = page.offset;
+    displayedRecent = recent;
+  }
+
+  void fail(Object failure) {
+    _clearPage();
+    error = failure is PlatformException
+        ? failure.message ?? '暂时无法加载条目，请重试。'
+        : '暂时无法加载条目，请重试。';
+  }
+
+  void _clearPage() {
+    entries = const [];
+    total = 0;
+    offset = 0;
+  }
+
+  void reset() {
+    request++;
+    _clearPage();
+    displayedRecent = const [];
+    error = null;
+    loading = false;
+  }
+}
+
 typedef WorkspaceEntryReader = Future<BridgeEntryPage> Function(
   int offset, {
   String query,

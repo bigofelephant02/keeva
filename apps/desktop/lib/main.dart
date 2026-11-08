@@ -614,7 +614,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       draftFormController.update(error: () => value);
   bool busy = false, syncing = false, loadingDetail = false;
   String? detailError;
-  int offset = 0, total = 0, searchRequest = 0, selectionRequest = 0;
+  int selectionRequest = 0;
+  final entryList = WorkspaceEntryListState();
+  int get offset => entryList.offset;
+  int get total => entryList.total;
+  int get searchRequest => entryList.request;
   WindowSessionController get sessionController =>
       ref.read(windowSessionProvider.notifier);
   // Late callbacks may inspect these after unmount; never read a disposed ref.
@@ -643,16 +647,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     return access;
   }
 
-  List<Map<String, dynamic>> entries = [];
+  List<Map<String, dynamic>> get entries => entryList.entries;
   final Set<String> favoriteIDs = {};
   bool get favoritesOnly => sidebarLocation.favorites;
   String? tagFilter;
   List<String> recentEntryIDs = [];
   bool get recentOnly => sidebarLocation.recent;
   EntryListSort entrySort = const EntryListSort();
-  List<String> displayedRecentOrder = [];
-  bool loadingFilteredEntries = false;
-  String? entryListError;
+  List<String> get displayedRecentOrder => entryList.displayedRecent;
+  bool get loadingFilteredEntries => entryList.loading;
+  String? get entryListError => entryList.error;
   bool batchSelecting = false;
   final Set<String> batchIDs = {};
   String? batchAnchorID;
@@ -1733,9 +1737,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     favoriteIDs.clear();
     tagFilter = null;
     recentEntryIDs = [];
-    displayedRecentOrder = [];
-    loadingFilteredEntries = false;
-    entryListError = null;
+
     batchSelecting = false;
     batchIDs.clear();
     batchAnchorID = null;
@@ -1746,10 +1748,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     authorized = false;
     recovery = 0;
     sourceNotice = null;
-    entries = [];
-    total = 0;
-    offset = 0;
-    searchRequest++;
+    entryList.reset();
     searchTimer?.cancel();
     clearSelection();
     password.clear();
@@ -3603,17 +3602,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (!mounted) return;
     final generation = started ?? operation,
         current = token,
-        request = ++searchRequest,
         query = filter.text;
     final access = workspaceAccess;
     if (current == null || access == null) return;
     if (generation != operation) return;
     unawaited(rememberNavigationLocation(access));
     unawaited(refreshStructuralHistory());
+    late final int request;
     setState(() {
-      loadingFilteredEntries = true;
-      entryListError = null;
-      entries = [];
+      request = entryList.begin(clearVisible: true);
       batchSelecting = false;
       batchIDs.clear();
       batchAnchorID = null;
@@ -3638,10 +3635,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return;
       }
       setState(() {
-        displayedRecentOrder = recentOrder;
-        entries = result.entries;
-        total = result.total;
-        offset = result.offset;
+        entryList.publish(result, recentOrder);
         batchSelecting = false;
         batchIDs.clear();
         batchAnchorID = null;
@@ -3650,23 +3644,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     } on PlatformException catch (e) {
       if (mounted && generation == operation && request == searchRequest)
         setState(() {
-          entries = [];
-          total = 0;
-          offset = 0;
+          entryList.fail(e);
           batchSelecting = false;
           batchIDs.clear();
           batchAnchorID = null;
           clearSelection();
           presentationFailureGeneration++;
           savedContentReloadAvailable = false;
-          entryListError = e.message ?? '暂时无法加载条目，请重试。';
         });
     } finally {
       if (mounted &&
           generation == operation &&
           request == searchRequest &&
           loadingFilteredEntries) {
-        setState(() => loadingFilteredEntries = false);
+        setState(() => entryList.loading = false);
       }
     }
   }
@@ -3674,12 +3665,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   void searchChanged(String _) {
     searchTimer?.cancel();
     if (tagFilter != null) tagFilter = null;
-    searchRequest++;
     setState(() {
-      entries = [];
-      total = 0;
-      loadingFilteredEntries = true;
-      entryListError = null;
+      entryList.beginSearch();
       clearSelection();
     });
     searchTimer = Timer(

@@ -93,7 +93,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
-  int request = 0, offset = 0, total = 0;
+  final entryList = WorkspaceEntryListState(loading: true);
+  int get offset => entryList.offset;
+  int get total => entryList.total;
   bool settingsOpen = false, backingUp = false, browsingBackups = false;
   bool editingEntry = false, creatingEntry = false;
   final groupDialogs = DraftDialogs();
@@ -167,12 +169,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   );
   bool navigationChosen = false;
   Future<void> navigationWrite = Future.value();
-  bool loading = true;
+  bool get loading => entryList.loading;
   bool get recentOnly => sidebarLocation.recent;
   bool get favoritesOnly => sidebarLocation.favorites;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
-  String? error, entryListError, selected, tagFilter, savedVaultName;
+  String? error, selected, tagFilter, savedVaultName;
+  String? get entryListError => entryList.error;
   String? get group => sidebarLocation.group;
   ({String id, Uint8List bytes})? selectedIcon;
 
@@ -184,11 +187,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
   EntryListSort entrySort = const EntryListSort();
   String listDensity = 'standard';
-  List<Map<String, dynamic>> entries = [];
+  List<Map<String, dynamic>> get entries => entryList.entries;
   List<core.BridgeGroupSummary> groups = [];
   Map<String, core.BridgeGroupSummary> groupIndex = const {};
   final collapsedGroups = <String>{};
-  List<String> recent = const [], displayedRecent = const [];
+  List<String> recent = const [];
+  List<String> get displayedRecent => entryList.displayedRecent;
   List<String> favorites = const [];
   @override
   void initState() {
@@ -244,7 +248,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   @override
   void dispose() {
     groupDialogs.close(afterFrame: true);
-    request++;
+    entryList.reset();
     debounce?.cancel();
     idle?.cancel();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(activityPointer);
@@ -258,7 +262,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   bool current(int token) =>
-      mounted && token == request && widget.access.active;
+      mounted && token == entryList.request && widget.access.active;
   int groupRequest = 0;
 
   Future<void> loadGroups() async {
@@ -285,14 +289,11 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   Future<void> load([int next = 0]) async {
     debounce?.cancel();
-    final token = ++request;
+    late final int token;
     final access = widget.access;
     final recentOrder = List<String>.of(recent);
     bool isCurrent() => current(token) && identical(access, widget.access);
-    setState(() {
-      loading = true;
-      entryListError = null;
-    });
+    setState(() => token = entryList.begin());
     try {
       final page = await readWorkspaceEntryPage(
         read: access.entries,
@@ -306,24 +307,16 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         recent: recentOrder,
         offset: next,
       );
-      if (page == null) return;
-      if (isCurrent()) {
-        setState(() {
-          entries = page.entries;
-          total = page.total;
-          offset = page.offset;
-          displayedRecent = recentOrder;
-          loading = false;
-        });
+      if (page != null && isCurrent()) {
+        setState(() => entryList.publish(page, recentOrder));
       }
     } catch (failure) {
-      if (isCurrent())
-        setState(() {
-          loading = false;
-          entryListError = failure is PlatformException
-              ? failure.message ?? '暂时无法加载条目，请重试。'
-              : '暂时无法加载条目，请重试。';
-        });
+      if (isCurrent()) setState(() {
+        entryList.fail(failure);
+        selected = null;
+      });
+    } finally {
+      if (isCurrent()) setState(() => entryList.loading = false);
     }
   }
 
@@ -1045,14 +1038,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         searchFocus: searchFocus,
         onSearch: (_) {
           debounce?.cancel();
-          request++;
           setState(() {
             tagFilter = null;
             selected = null;
-            entries = [];
-            offset = total = 0;
-            loading = true;
-            entryListError = null;
+            entryList.beginSearch();
           });
           debounce = Timer(workspaceSearchDelay, load);
         },
