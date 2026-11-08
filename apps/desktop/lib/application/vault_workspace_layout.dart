@@ -25,7 +25,7 @@ class VaultWorkspaceLayout {
     required bool hasSelection,
     bool editorOpen = false,
   }) {
-    final sidebar = editorOpen && narrow
+    final sidebar = editorOpen && !wide
         ? false
         : narrow
         ? navigation.pane == NavigationPane.groups
