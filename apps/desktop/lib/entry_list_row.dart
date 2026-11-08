@@ -3,6 +3,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_avatar.dart';
 import 'application/entry_order.dart';
+import 'application/workspace_entry_query.dart';
 
 /// Shared identity and density for desktop panes and compact navigation.
 class EntryListRow extends StatelessWidget {
@@ -85,17 +86,49 @@ class GroupedEntryList extends StatelessWidget {
   }
 }
 
-class EntryListCount extends StatelessWidget {
-  const EntryListCount(this.count, {super.key});
-  final int count;
+class EntryListFooter extends StatelessWidget {
+  const EntryListFooter({
+    super.key,
+    required this.total,
+    required this.offset,
+    required this.visibleCount,
+    required this.onPage,
+  });
+
+  final int total, offset, visibleCount;
+  final ValueChanged<int>? onPage;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: Text(
-      '$count 个条目',
-      textAlign: TextAlign.left,
-      style: Theme.of(context).textTheme.bodySmall,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final previous = offset > 0;
+    final next = offset + visibleCount < total;
+    final paging = previous || next;
+    final change = onPage;
+    return Row(
+      children: [
+        if (paging)
+          KIconButton(
+            onPressed: previous && change != null
+                ? () => change(offset - workspaceEntryPageSize)
+                : null,
+            tooltip: '上一页条目',
+            icon: const Icon(Icons.chevron_left, semanticLabel: '上一页条目'),
+          ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Text('$total 个条目', style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ),
+        if (paging)
+          KIconButton(
+            onPressed: next && change != null
+                ? () => change(offset + workspaceEntryPageSize)
+                : null,
+            tooltip: '下一页条目',
+            icon: const Icon(Icons.chevron_right, semanticLabel: '下一页条目'),
+          ),
+      ],
+    );
+  }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../bridge/entry_page.dart';
+import 'entry_order.dart';
 
 /// Collects one stable, bounded Rust projection for sorting and local filters.
 Future<List<Map<String, dynamic>>?> collectWorkspaceEntries({
@@ -46,4 +47,25 @@ Future<List<Map<String, dynamic>>?> collectWorkspaceEntries({
   } while (offset < total &&
       (wanted == null || matches.length < wanted.length));
   return matches;
+}
+
+const workspaceEntryPageSize = 100;
+
+({List<Map<String, dynamic>> entries, int total, int offset})
+sortWorkspaceEntryPage(
+  List<Map<String, dynamic>> matches, {
+  required EntryOrder order,
+  required bool descending,
+  required List<String> recent,
+  required int offset,
+}) {
+  orderEntries(matches, order, descending, recent);
+  final last = matches.isEmpty ? 0
+      : (matches.length - 1) ~/ workspaceEntryPageSize * workspaceEntryPageSize;
+  final start = offset.clamp(0, last);
+  return (
+    entries: matches.skip(start).take(workspaceEntryPageSize).toList(),
+    total: matches.length,
+    offset: start,
+  );
 }

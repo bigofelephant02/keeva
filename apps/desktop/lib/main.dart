@@ -3990,14 +3990,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           wanted: wanted,
         );
         if (matches == null) return;
-        orderEntries(matches, entryOrder, orderDescending, recentOrder);
+        final result = sortWorkspaceEntryPage(
+          matches,
+          order: entryOrder,
+          descending: orderDescending,
+          recent: recentOrder,
+          offset: next,
+        );
         if (!mounted || generation != operation || request != searchRequest)
           return;
         setState(() {
           displayedRecentOrder = recentOrder;
-          entries = matches.skip(next).take(100).toList();
-          total = matches.length;
-          offset = next;
+          entries = result.entries;
+          total = result.total;
+          offset = result.offset;
           batchSelecting = false;
           batchIDs.clear();
           batchAnchorID = null;
@@ -9931,41 +9937,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 ),
                                               ),
                                             ),
-                                            Row(
-                                              children: [
-                                                if (offset > 0 ||
-                                                    offset + entries.length <
-                                                        total)
-                                                  KIconButton(
-                                                    onPressed: offset > 0
-                                                        ? () =>
-                                                              page(offset - 100)
-                                                        : null,
-                                                    tooltip: '上一页条目',
-                                                    icon: const Icon(
-                                                      Icons.chevron_left,
-                                                      semanticLabel: '上一页条目',
-                                                    ),
-                                                  ),
-                                                Expanded(child: EntryListCount(total)),
-                                                if (offset > 0 ||
-                                                    offset + entries.length <
-                                                        total)
-                                                  KIconButton(
-                                                    onPressed:
-                                                        offset +
-                                                                entries.length <
-                                                            total
-                                                        ? () =>
-                                                              page(offset + 100)
-                                                        : null,
-                                                    tooltip: '下一页条目',
-                                                    icon: const Icon(
-                                                      Icons.chevron_right,
-                                                      semanticLabel: '下一页条目',
-                                                    ),
-                                                  ),
-                                              ],
+                                            EntryListFooter(
+                                              total: total,
+                                              offset: offset,
+                                              visibleCount: entries.length,
+                                              onPage: (next) => unawaited(page(next)),
                                             ),
                                           ],
                                         ),

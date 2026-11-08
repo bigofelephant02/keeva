@@ -74,7 +74,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
-  int request = 0;
+  int request = 0, offset = 0, total = 0;
   bool settingsOpen = false;
   bool navigationChosen = false;
   Future<void> navigationWrite = Future.value();
@@ -96,7 +96,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   List<Map<String, dynamic>> entries = [];
   List<core.BridgeGroupSummary> groups = [];
   final collapsedGroups = <String>{};
-  List<String> recent = const [];
+  List<String> recent = const [], displayedRecent = const [];
   List<String> favorites = const [];
   @override
   void initState() {
@@ -183,9 +183,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
-  Future<void> load() async {
+  Future<void> load([int next = 0]) async {
     final token = ++request;
     final query = search.text, selectedGroup = group, selectedTag = tagFilter;
+    final recentOrder = List<String>.of(recent);
     setState(() {
       loading = true;
       error = null;
@@ -196,15 +197,25 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           offset, query: query, group: selectedGroup, tag: selectedTag,
         ),
         isCurrent: () => current(token),
-        wanted: recentOnly ? recent.toSet() : favoritesOnly ? favorites.toSet() : null,
+        wanted: recentOnly ? recentOrder.toSet() : favoritesOnly ? favorites.toSet() : null,
       );
       if (result == null) return;
-      orderEntries(result, order, descending, recent);
-      if (current(token))
+      final page = sortWorkspaceEntryPage(
+        result,
+        order: order,
+        descending: descending,
+        recent: recentOrder,
+        offset: next,
+      );
+      if (current(token)) {
         setState(() {
-          entries = result;
+          entries = page.entries;
+          total = page.total;
+          offset = page.offset;
+          displayedRecent = recentOrder;
           loading = false;
         });
+      }
     } catch (_) {
       if (current(token))
         setState(() {
@@ -223,13 +234,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       setState(() {
         recent = value.recent;
         favorites = value.favorites;
-        if (order == EntryOrder.recent) orderEntries(entries, order, descending, recent);
         if (favoritesOnly && selected != null && !favorites.contains(selected)) {
           selected = null;
           navigationController.showPane(NavigationPane.entries);
         }
       });
-      if (favoritesOnly || recentOnly) await load();
+      if (favoritesOnly || recentOnly || order == EntryOrder.recent) await load(offset);
     } catch (_) {
       if (toggle != null && mounted && access.active && identical(access, widget.access)) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -317,15 +327,23 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     await load();
   }
 
-  void sort(EntryOrder next) => setState(() {
-    if (order == next) {
-      descending = !descending;
-    } else {
-      order = next;
-      descending = next == EntryOrder.recent || next == EntryOrder.modified;
-    }
-    orderEntries(entries, order, descending, recent);
-  });
+  void sort(EntryOrder next) {
+    setState(() {
+      if (order == next) {
+        descending = !descending;
+      } else {
+        order = next;
+        descending = next == EntryOrder.recent || next == EntryOrder.modified;
+      }
+    });
+    unawaited(load());
+  }
+
+  void changePage(int next) {
+    setState(() => selected = null);
+    unawaited(load(next));
+  }
+
   void appSettings() => showDialog<AppPreferences>(
     context: context,
     barrierDismissible: false,
@@ -523,7 +541,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               : GroupedEntryList(
                   entries: entries,
                   order: order,
-                  recent: recent,
+                  recent: displayedRecent,
                   buildRow: (_, entry) {
                     final title = entry['title'] as String? ?? '未命名条目';
                     final username = entry['username'] as String? ?? '';
@@ -547,7 +565,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                   },
                 ),
         ),
-        EntryListCount(entries.length),
+        EntryListFooter(
+          total: total,
+          offset: offset,
+          visibleCount: entries.length,
+          onPage: loading ? null : changePage,
+        ),
       ],
     );
   }
