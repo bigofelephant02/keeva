@@ -1,3 +1,4 @@
+import 'backup_browser_flow.dart' show backupRestoreNeedsReopen;
 import '../bridge/vault_unlock.dart' show vaultAuthenticationFailure;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
@@ -516,23 +517,28 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         onBackupRestored: ({required uncertain}) async {
           if (!sessionCurrent()) return false;
           lock();
-          if (uncertain) {
-            error = '文件可能已恢复，请重新解锁密码库并核对内容。';
-            notifyListeners();
-            return false;
-          }
-          return _run((generation) async {
-            try {
+          final retiredGeneration = _generation;
+          if (!uncertain) {
+            final reloaded = await _run((generation) async {
               final recentId = _activeRecentId;
               final refreshed = await vaultOpenFlow.reload(selection);
               await _adopt(refreshed, generation, remember: false, recentId: recentId);
-            } catch (_) {
-              throw const PlatformFailure(
-                'file_access',
-                '备份已恢复，但无法重新打开密码库。请重新选择文件并核对内容。',
-              );
-            }
-          });
+            });
+            if (reloaded) return true;
+          }
+          if (_disposed || retiredGeneration != _generation) return false;
+          final closing = close();
+          final closedGeneration = _generation;
+          try {
+            await closing;
+          } catch (_) {
+            // The selection is already gone even if its grant was revoked.
+          }
+          if (!_disposed && closedGeneration == _generation) {
+            error = backupRestoreNeedsReopen;
+            notifyListeners();
+          }
+          return false;
         },
         clipboard: clipboard,
         entryMetadataDirectory: entryMetadataDirectory,

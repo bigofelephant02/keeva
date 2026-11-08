@@ -495,7 +495,7 @@ void main() {
   }
 
   for (final outcome in ['reopened', 'denied', 'uncertain']) {
-    test('document backup restore returns to a locked vault: $outcome', () async {
+    test('document backup restore retires the old vault: $outcome', () async {
       final core = _EditingCore();
       RustLib.dispose();
       RustLib.initMock(api: core);
@@ -522,13 +522,17 @@ void main() {
       expect(access.active, isFalse);
       expect(model.unlocked, isFalse);
       expect(model.workspace, isNull);
-      expect(files.released, isEmpty);
+      expect(files.released, [if (outcome != 'reopened') location.id]);
       expect(files.refreshes, refreshesBefore + (outcome == 'uncertain' ? 0 : 1));
       if (outcome == 'reopened') {
         expect(model.name, 'Restored.kdbx');
         expect(model.error, isNull);
       } else {
+        expect(model.name, isNull);
         expect(model.error, contains('核对内容'));
+        core.expectedPath = null;
+        expect(await model.openRecent(location.id), isTrue, reason: model.error);
+        expect(model.name, location.name);
       }
     });
   }

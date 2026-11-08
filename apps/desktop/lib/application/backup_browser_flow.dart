@@ -122,6 +122,9 @@ Future<bool> restoreBackupAfterConfirmation({
   return true;
 }
 
+const backupRestoreNeedsReopen =
+    '文件可能已恢复，已关闭密码库。请重新打开并核对内容。';
+
 Widget backupRestoreFailureDialog(
   BuildContext context,
   PlatformException error, {
@@ -139,7 +142,7 @@ Widget backupRestoreFailureDialog(
     ),
     content: Text(
       uncertain
-          ? '文件可能已恢复，已关闭密码库。请重新打开并核对内容。'
+          ? backupRestoreNeedsReopen
           : changed
           ? '恢复前检测到密码库、备份文件或备份位置发生变化，未执行替换。请重新打开密码库并重新浏览、校验备份。'
           : error.message ?? '无法完成恢复，请检查备份位置与文件权限后重试',
