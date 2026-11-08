@@ -6946,22 +6946,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ),
   );
 
-  Widget? entryFeedback() {
-    final message = error ?? sourceNotice;
-    if (message == null) return null;
-    return KNotice(
-      message,
-      key: const Key('entry-feedback'),
-      kind: error != null ? KNoticeKind.error : KNoticeKind.info,
-      action: vaultReselectionAvailable
-          ? KButton(
-              '重新选择',
-              kind: KButtonKind.quiet,
-              onPressed: commandHandler(AppCommand.open),
-            )
-          : null,
-    );
-  }
+  Widget? entryFeedback() => vaultAccessNotice(
+    error: error,
+    information: sourceNotice,
+    reselect: vaultReselectionAvailable ? commandHandler(AppCommand.open) : null,
+  );
 
   @override
   Widget build(BuildContext context) {

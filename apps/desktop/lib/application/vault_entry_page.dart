@@ -295,9 +295,12 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     onRetry: model.busy ? null : model.loadRecent,
     onUnlock: model.busy || model.name == null ? null : submit,
     passwordError: validation ?? (showPasswordError ? model.error : null),
-    feedback: validation == null && model.error != null && model.error != invalidVaultPassword
-        ? KNotice(model.error!, kind: KNoticeKind.error)
-        : null,
+    feedback: validation != null || model.error == invalidVaultPassword
+        ? null
+        : vaultAccessNotice(
+            error: model.error,
+            reselect: model.canReselect ? commands.callback(AppCommand.open) : null,
+          ),
     commands: commands,
     recent: model.recent,
     name: model.name,

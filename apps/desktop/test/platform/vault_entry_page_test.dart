@@ -33,6 +33,8 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   String? error;
   @override
+  bool canReselect = false;
+  @override
   String? name;
   @override
   bool unlocked = false;
@@ -86,6 +88,23 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 }
 
 void main() {
+  testWidgets('expired recent access offers the shared file selection command', (tester) async {
+    final entry = Entry()
+      ..recent = [const RecentLocation(id: 'expired', name: 'Expired.kdbx')]
+      ..error = '文件访问已失效，请重新选择密码库。'
+      ..canReselect = true;
+    await tester.pumpWidget(MaterialApp(
+      home: VaultEntryPage(createUseCase: () => entry),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('重新选择'));
+    await tester.pumpAndSettle();
+
+    expect(entry.name, 'Synthetic.kdbx');
+    expect(entry.unlocked, isFalse);
+  });
+
   testWidgets('failed unlock clears the submitted password and marks its field', (
     tester,
   ) async {

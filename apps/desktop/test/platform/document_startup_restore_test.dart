@@ -36,6 +36,7 @@ final document = SelectedDocument(
 
 class _Files implements DocumentFiles {
   int reopened = 0;
+  bool accessExpired = false;
 
   @override
   Future<List<RecentLocation>> recent() async => [location];
@@ -44,6 +45,9 @@ class _Files implements DocumentFiles {
   Future<SelectedDocument> reopen(String id) async {
     expect(id, location.id);
     reopened++;
+    if (accessExpired) {
+      throw const PlatformFailure('file_access', 'Synthetic file access expired');
+    }
     return document;
   }
 
@@ -409,6 +413,24 @@ class _EditingCore extends _ResumeCore {
 }
 
 void main() {
+  test('startup exposes reselection when recent file access is lost', () async {
+    RustLib.dispose();
+    RustLib.initMock(api: _Core());
+    final files = _Files()..accessExpired = true;
+    final model = DocumentVaults(files, _Runtime());
+    addTearDown(model.dispose);
+
+    await model.loadRecent(restoreOnStartup: true);
+    expect(model.canReselect, isTrue);
+    expect(model.name, isNull);
+    expect(model.recent, [location]);
+
+    files.accessExpired = false;
+    expect(await model.openRecent(location.id), isTrue);
+    expect(model.canReselect, isFalse);
+    expect(model.name, location.name);
+  });
+
   test('authenticated database name survives lock and clears on reselection', () async {
     RustLib.dispose();
     RustLib.initMock(api: _EditingCore());

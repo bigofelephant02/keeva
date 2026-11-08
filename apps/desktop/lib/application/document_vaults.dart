@@ -39,6 +39,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   Future<void> forgetRecent(String id);
   bool get busy;
   String? get error;
+  bool get canReselect;
   String? get name;
   bool get unlocked;
   VaultWorkspaceAccess? get workspace;
@@ -90,10 +91,25 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   int get _generation => _windowSession.value.operation;
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     choose: files.choose,
-    reopen: files.reopen,
-    reload: files.refresh,
+    reopen: (id) => _readExistingSelection(() => files.reopen(id)),
+    reload: (id) => _readExistingSelection(() => files.refresh(id)),
     readRecent: files.recent,
   );
+  Future<SelectedDocument> _readExistingSelection(
+    Future<SelectedDocument> Function() read,
+  ) async {
+    try {
+      return await read();
+    } on PlatformFailure catch (error) {
+      if (error.code != 'file_access') rethrow;
+      throw PlatformFailure(
+        error.code,
+        error.message,
+        details: const {'canReselect': true},
+      );
+    }
+  }
+
   List<RecentLocation> get recent => vaultOpenFlow.records;
   String? get recentError => _recentWriteError ?? vaultOpenFlow.error;
   String? _recentWriteError;
@@ -147,6 +163,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   bool busy = false;
   String? error;
+  bool canReselect = false;
   String? _authenticatedName;
   String? get name => _authenticatedName ?? _document?.name;
   bool get unlocked => _windowSession.value.session != null;
@@ -179,6 +196,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     final generation = _generation;
     busy = true;
     error = null;
+    canReselect = false;
     notifyListeners();
     try {
       await _initialize();
@@ -188,7 +206,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       await action(generation);
       return generation == _generation;
     } catch (e) {
-      if (generation == _generation) error = _message(e);
+      if (generation == _generation) {
+        error = _message(e);
+        canReselect = e is PlatformFailure &&
+            e.code == 'file_access' &&
+            e.details is Map &&
+            (e.details as Map)['canReselect'] == true;
+      }
       return false;
     } finally {
       if (generation == _generation) {
@@ -637,6 +661,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _workspace = null;
     busy = false;
     error = null;
+    canReselect = false;
     notifyListeners();
   }
 
@@ -662,6 +687,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _authenticatedName = null;
     busy = false;
     error = null;
+    canReselect = false;
     notifyListeners();
     if (old != null) await files.release(old.id);
   }

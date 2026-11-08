@@ -31,6 +31,23 @@ class VaultAccessState {
       : VaultAccessPhase.welcome;
 }
 
+Widget? vaultAccessNotice({
+  required String? error,
+  String? information,
+  VoidCallback? reselect,
+}) {
+  final message = error ?? information;
+  if (message == null) return null;
+  return KNotice(
+    message,
+    key: const Key('entry-feedback'),
+    kind: error == null ? KNoticeKind.info : KNoticeKind.error,
+    action: reselect == null
+        ? null
+        : KButton('重新选择', kind: KButtonKind.quiet, onPressed: reselect),
+  );
+}
+
 /// The host supplies its file commands and secure editor.
 class VaultAccessPage extends StatelessWidget {
   const VaultAccessPage({
