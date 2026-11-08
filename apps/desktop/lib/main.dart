@@ -16,6 +16,7 @@ import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
 import 'application/workspace_group_list.dart';
 import 'application/workspace_entry_detail.dart';
+import 'application/workspace_native_commands.dart';
 import 'application/vault_open_flow.dart';
 import 'application/vault_navigation_location.dart';
 import 'application/vault_workspace_layout.dart';
@@ -780,26 +781,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     _ => null,
   };
 
-  static const nativeCommands = <String, AppCommand>{
-    'helpRequested': AppCommand.help,
-    'recoveryRequested': AppCommand.recoveries,
-    'undoRequested': AppCommand.undo,
-    'redoRequested': AppCommand.redo,
-    'findRequested': AppCommand.find,
-    'newEntryRequested': AppCommand.newEntry,
-    'saveRequested': AppCommand.save,
-    'openRequested': AppCommand.open,
-    'openRecentRequested': AppCommand.openRecent,
-    'newRequested': AppCommand.newVault,
-    'saveAsRequested': AppCommand.saveAs,
-    'settingsRequested': AppCommand.settings,
-    'vaultSettingsRequested': AppCommand.vaultSettings,
-    'toggleSidebarRequested': AppCommand.toggleSidebar,
-    'lockRequested': AppCommand.lock,
-    'closeVaultRequested': AppCommand.closeVault,
-    'manualBackupRequested': AppCommand.manualBackup,
-    'backupListRequested': AppCommand.backupList,
-  };
+  late final nativeCommands = WorkspaceNativeCommands(commands);
 
   bool entryMenuEnabled(String action) {
     final command = entryMenuCommand(action);
@@ -1525,33 +1507,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
         return null;
       }
-      if (method == 'entryEditRequested' ||
-          method == 'recycleSelectionRequested') {
-        final stamp = arguments;
-        if (token == null ||
-            stamp is! Map ||
-            stamp['selection'] != sourceSelection ||
-            stamp['handle'] != token?['handle'] ||
-            stamp['epoch'] != token?['epoch'] ||
-            stamp['entryActionStamp'] != selectionRequest)
-          return null;
-      }
-      if (method == 'undoRequested' || method == 'redoRequested') {
-        final stamp = arguments;
-        if (stamp is! Map ||
-            stamp['selection'] != sourceSelection ||
-            stamp['handle'] != token?['handle'] ||
-            stamp['epoch'] != token?['epoch'])
-          return null;
-        if (!textUndoFocus && !secureUndoFocus && token == null) return null;
-      }
-      final nativeCommand = switch (method) {
-        'entryEditRequested' => AppCommand.entryEditSelection,
-        'recycleSelectionRequested' => AppCommand.recycleSelection,
-        _ => nativeCommands[method],
-      };
-      if (nativeCommand != null) {
-        await commands.invoke(nativeCommand);
+      if (!mounted) return null;
+      final command = nativeCommands.resolve(
+        method,
+        arguments,
+        selection: sourceSelection,
+        session: sessionController.value.session,
+        entryStamp: selectionRequest,
+        textUndoFocused: textUndoFocus || secureUndoFocus,
+      );
+      if (command != null) {
+        await commands.invoke(command);
         return null;
       }
       if (method == 'requestClose') {
@@ -6965,10 +6931,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftAttachmentsProvider);
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
-    final commandAvailability = <String, bool>{
-      for (final entry in nativeCommands.entries)
-        entry.key: commands.isEnabled(entry.value),
-    };
+    final commandAvailability = nativeCommands.availability();
     final presentationToken = token, presentationSelection = sourceSelection;
     final presentationOperation = operation;
     final documentEdited = token != null && (dirty || hasWorkspaceEdits);
