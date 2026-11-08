@@ -651,6 +651,85 @@ fn claim_restore(value: &BridgeRecoveryUnlock) -> u32 {
     )
 }
 #[test]
+fn typed_document_recovery_resumes_save_after_backup_grant_returns() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, _, provider, old_registration) = prepared();
+    let owner = f.request.host_handle;
+    assert_eq!(kl_restore_scope_unregister(owner, old_registration), 0);
+    let path = f.root.path().join("vault/synthetic.kdbx");
+    let original = f.bytes();
+    let source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
+    let reg = register_restore(&f, source, &provider);
+    let value = recover(&f, source, reg, PASSWORD).unwrap();
+    assert_eq!(claim_restore(&value), 0);
+    let token = KlSessionToken {
+        handle: value.session_handle,
+        epoch: value.epoch,
+    };
+    let state = crate::api::query_session_write_state(owner, token.handle, token.epoch).unwrap();
+    assert!(state.dirty && state.can_save && !state.needs_recovery);
+    let mut registration = 0;
+    assert_eq!(
+        unsafe {
+            kl_local_save_port_register(
+                owner,
+                value.writer,
+                token,
+                KlSaveScopePort {
+                    abi_version: 2,
+                    reserved: 0,
+                    context: Arc::as_ptr(&f.provider).cast_mut().cast(),
+                    retain: Some(retain),
+                    release: Some(release),
+                    with_scopes: Some(scopes),
+                },
+                &mut registration,
+            )
+        },
+        0
+    );
+    let save = || {
+        crate::api::safe_save(
+            BridgeSafeSaveRequest {
+                host_handle: owner,
+                writer: value.writer,
+                session_handle: token.handle,
+                epoch: token.epoch,
+                registration,
+            },
+            BridgeSafeSavePolicy {
+                automatic_enabled: true,
+                retention_limit: 12,
+            },
+            state.revision,
+        )
+    };
+    let draft = f.recovery_blob().unwrap().encoded().to_vec();
+    f.deny_backup(true);
+    assert!(matches!(save(), Err(BridgeSaveError::BackupFailed)));
+    assert_eq!(f.bytes(), original);
+    assert_eq!(f.recovery_blob().unwrap().encoded(), draft);
+    f.deny_backup(false);
+    let saved = save().unwrap();
+    assert_eq!(saved.phase, BridgeSavePhase::Clean);
+    assert_eq!(saved.saved_revision, state.revision);
+    assert!(f.backup_ciphers().contains(&original));
+    assert_eq!(kl_restore_scope_unregister(owner, reg), 0);
+
+    let reopened = keepass::db::Database::open(
+        &mut std::fs::File::open(path).unwrap(),
+        keepass::DatabaseKey::new().with_password(PASSWORD),
+    )
+    .unwrap();
+    assert_eq!(
+        reopened.meta.database_name.as_deref(),
+        Some("Recovered Synthetic")
+    );
+}
+
+#[test]
 fn typed_recovery_success_reply_lost_scope_close_reclaims_exact_token_writer_keeps_cipher() {
     let _gate = crate::ABI_TEST_GATE
         .lock()
