@@ -333,15 +333,27 @@ Future<void> revokeVaultUnlockResult(
   VaultUnlockAccess access,
   VaultUnlockReceipt result,
 ) async {
+  await abandonVaultUnlockReceipt(result);
+  await revokePlatformVaultUnlock(access, result);
+}
+
+Future<void> abandonVaultUnlockReceipt(VaultUnlockReceipt result) {
   final session = result.session;
   final writer = result.writer, authority = result.authority;
-  await _abandonRustUnlock(
+  return _abandonRustUnlock(
     host: BigInt.from(session.host),
     handle: BigInt.from(session.handle),
     epoch: BigInt.from(session.epoch),
     writer: writer == null ? null : BigInt.from(writer),
     authority: authority == null ? null : BigInt.from(authority),
   );
+}
+
+Future<void> revokePlatformVaultUnlock(
+  VaultUnlockAccess access,
+  VaultUnlockReceipt result,
+) async {
+  final session = result.session;
   try {
     await access.revoke({
       'selection': session.selection,

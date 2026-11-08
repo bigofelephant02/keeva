@@ -613,7 +613,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
       final published = await _windowSession.confirmAndPublish(
-        VaultUnlockReceipt(session, vaultName: result.vaultName, writer: writer),
+        VaultUnlockReceipt(
+          session,
+          vaultName: result.vaultName,
+          writer: writer,
+          authority: authorization?.authority.toInt(),
+        ),
         operation: generation,
         isCurrent: openingCurrent,
         onRejected: () async {

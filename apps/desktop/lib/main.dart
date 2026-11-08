@@ -2376,7 +2376,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           operation: started,
           isCurrent: current,
           createWorkspace: createWorkspaceAccess,
-          onRejected: () => revokeVaultUnlockResult(unlockAccess, result),
+          onRejected: () => revokePlatformVaultUnlock(unlockAccess, result),
           restoringSubmittedSave: resumeSubmittedSave,
         );
         if (!published) return;

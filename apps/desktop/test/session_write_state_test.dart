@@ -11,10 +11,22 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 import 'flutter_test_config.dart';
 
 class StateApi extends SyntheticRustApi {
-  int calls = 0, epoch = 1;
+  int calls = 0, epoch = 1, abandoned = 0;
   bool save = false;
   Object? failure;
   void Function()? completing;
+  @override
+  Future<void> crateApiAbandonVaultUnlock({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    expectSync(hostHandle, BigInt.two);
+    expectSync(sessionHandle, BigInt.one);
+    expectSync(epoch, BigInt.one);
+    abandoned++;
+  }
+
   @override
   Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
     required BigInt hostHandle,
@@ -85,6 +97,7 @@ void main() {
       createWorkspace: RustVaultWorkspaceAccess.new,
       onRejected: () async {
         rejected++;
+        expect(api.abandoned, rejected);
       },
     );
     var published = false;
@@ -109,6 +122,7 @@ void main() {
     expect(controller.value.session, same(session));
     expect(published, isTrue);
     expect(rejected, 2);
+    expect(api.abandoned, 2);
 
     controller.clearSession(revokePending: true);
     api.failure = frb.BridgeReadError.internal;

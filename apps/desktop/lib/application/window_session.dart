@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../bridge/editing_state.dart';
 import '../bridge/session_write_state.dart';
-import '../bridge/vault_unlock.dart' show VaultUnlockReceipt;
+import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, abandonVaultUnlockReceipt;
 import 'vault_workspace_access.dart';
 
 /// A UI reference to the Rust-owned session, never a decrypted vault model.
@@ -144,6 +144,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       return published;
     } finally {
       if (!published) {
+        await abandonVaultUnlockReceipt(receipt);
         try {
           await onRejected();
         } catch (_) {
