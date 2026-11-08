@@ -186,6 +186,45 @@ class EntryDetailHeader extends StatelessWidget {
   }
 }
 
+List<(AppCommand, String)> entryContextActions({
+  required bool writable,
+  required bool recycled,
+  required bool favorite,
+  bool showFavorite = true,
+}) => [
+  if (writable && !recycled) (AppCommand.editEntry, '编辑条目…'),
+  if (showFavorite) (AppCommand.favoriteEntry, favorite ? '取消收藏' : '收藏'),
+  if (writable) ...[
+    if (!recycled) (AppCommand.moveEntry, '移动到…'),
+    recycled
+        ? (AppCommand.restoreEntry, '恢复条目')
+        : (AppCommand.trashEntry, '移入回收站'),
+  ],
+];
+
+Future<AppCommand?> showEntryContextActions({
+  required BuildContext context,
+  required Offset position,
+  required ActionRegistry commands,
+  required List<(AppCommand, String)> actions,
+}) async {
+  if (actions.isEmpty) return null;
+  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+  final point = overlay.globalToLocal(position);
+  return showMenu<AppCommand>(
+    context: context,
+    position: RelativeRect.fromSize(point & Size.zero, overlay.size),
+    items: [
+      for (final (command, label) in actions)
+        KMenuItem<AppCommand>(
+          value: command,
+          enabled: commands.isEnabled(command),
+          child: Text(label),
+        ),
+    ],
+  );
+}
+
 class EntryDetailMoreMenu extends StatelessWidget {
   const EntryDetailMoreMenu({
     super.key,

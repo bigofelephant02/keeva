@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/application/window_session.dart';
+import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/entry_detail_layout.dart';
 import 'package:keeplune/entry_avatar.dart';
@@ -7693,6 +7694,17 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('right click selects a Mac row and opens the shared editor command', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core, selectEntry: false);
+    await tester.tap(find.byKey(const Key('entry-0')), buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    expect(find.text('移动到…'), findsOneWidget);
+    await tester.tap(find.text('编辑条目…'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
+  });
+
   testWidgets(
     'right click keeps selected batch and singles an unselected entry',
     (tester) async {
@@ -7725,7 +7737,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('编辑条目…'), findsOneWidget);
       expect(find.text('已选择 2 个条目'), findsNothing);
-      await tester.tap(find.widgetWithText(PopupMenuItem<String>, '收藏'));
+      await tester.tap(find.widgetWithText(PopupMenuItem<AppCommand>, '收藏'));
       await tester.pumpAndSettle();
       expect(core.favorites.length, 3);
       await tester.pumpWidget(const SizedBox.shrink());

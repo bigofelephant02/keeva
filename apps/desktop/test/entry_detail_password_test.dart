@@ -616,6 +616,30 @@ void main() {
     });
   }
 
+  testWidgets('right click routes a document row through the shared entry commands', (tester) async {
+    tester.view.physicalSize = const Size(1200, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: VaultWorkspacePage(
+          access: _ShortcutEntryAccess(writable: true),
+          name: 'Synthetic',
+          windowCommands: ActionRegistry({}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-0')), buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    expect(find.text('移动到…'), findsOneWidget);
+    await tester.tap(find.text('编辑条目…'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
+  });
+
   for (final (width, writable) in [(1200.0, true), (700.0, true), (1200.0, false)]) {
     testWidgets('selected document entry shortcuts respect width and write access: $width/$writable', (
       tester,

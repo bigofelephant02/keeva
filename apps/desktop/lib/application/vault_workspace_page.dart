@@ -399,6 +399,35 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     return state?.widget.id == selected ? state?.detailCommands : null;
   }
 
+  Future<void> showEntryMenu(String id, Offset position) async {
+    if (!workspaceCurrent || editingEntry) return;
+    final access = widget.access;
+    if (selected != id) selectFromList(id);
+    final stamp = entrySelection.stamp;
+    bool current() => workspaceCurrent && !editingEntry &&
+        identical(access, widget.access) && entrySelection.stamp == stamp;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!current()) return;
+    final detail = inspectorKey?.currentState;
+    if (detail == null || detail.widget.id != id) return;
+    await detail.initialLoad;
+    if (!current() || !detail.detailCurrent) return;
+    final command = await showEntryContextActions(
+      context: context,
+      position: position,
+      commands: detail.detailCommands,
+      actions: entryContextActions(
+        writable: detail.canWrite,
+        recycled: detail.recycled,
+        favorite: favorites.contains(id),
+        showFavorite: access.canManageEntryMetadata,
+      ),
+    );
+    if (command != null && current() && detail.detailCurrent) {
+      await detail.detailCommands.invoke(command);
+    }
+  }
+
   void selectFromList(String id) {
     final narrow = workspaceNavigationCommands.bodyKey.currentState?.paneMode ==
         WorkspacePaneMode.narrow;
@@ -1081,6 +1110,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     selectedIcon: entrySelection.icon,
     compact: listDensity == 'compact',
     onSelect: (entry) => selectFromList(entry['id'] as String),
+    wrapRow: (entry, row) => GestureDetector(
+      onSecondaryTapDown: (details) => unawaited(
+        showEntryMenu(entry['id'] as String, details.globalPosition),
+      ),
+      child: row,
+    ),
     wrapContent: (content) => Focus(focusNode: entriesFocus, child: content),
     total: total,
     offset: offset,
@@ -1292,10 +1327,12 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       execute: () => supplemental(true),
     ),
   });
+  late final Future<void> initialLoad;
+
   @override
   void initState() {
     super.initState();
-    load();
+    initialLoad = load();
   }
 
   @override

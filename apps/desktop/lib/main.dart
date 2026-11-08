@@ -697,33 +697,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   VoidCallback? commandHandler(AppCommand command) => commands.callback(command);
 
-  AppCommand? entryMenuCommand(String action) => switch (action) {
-    'edit' => AppCommand.editEntry,
-    'favorite' => AppCommand.favoriteEntry,
-    'move' => AppCommand.moveEntry,
-    'attachments' => AppCommand.attachments,
-    'history' => AppCommand.history,
-    'restore' => AppCommand.restoreEntry,
-    'trash' => AppCommand.trashEntry,
-    'delete' => AppCommand.deleteEntry,
-    'recycle' =>
-      selectedRecycled ? AppCommand.restoreEntry : AppCommand.trashEntry,
-    'batch-move' => AppCommand.batchMove,
-    'batch-copy' => AppCommand.batchCopy,
-    'batch-tags' => AppCommand.batchTags,
-    'batch-favorite' => AppCommand.batchFavorite,
-    'batch-unfavorite' => AppCommand.batchUnfavorite,
-    'batch-recycle' =>
-      recycledGroup ? AppCommand.batchRestore : AppCommand.batchTrash,
-    _ => null,
-  };
-
   late final nativeCommands = WorkspaceNativeCommands(commands);
-
-  bool entryMenuEnabled(String action) {
-    final command = entryMenuCommand(action);
-    return command != null && commands.isEnabled(command);
-  }
 
   AppCommand? compactMenuCommand(String action) => switch (action) {
     'preferences' => AppCommand.settings,
@@ -2484,89 +2458,42 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
       await selectEntry(entry);
     }
-    if (!mounted || token == null || busy || editing) return;
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-    final point = overlay.globalToLocal(globalPosition);
-    final action = await showMenu<String>(
+    if (!mounted || started != operation || token == null || busy || editing ||
+        (retainedBatch ? !batchIDs.contains(id) : selected != id)) return;
+    final stamp = selectionRequest;
+    final action = await showEntryContextActions(
       context: context,
-      position: RelativeRect.fromLTRB(
-        point.dx,
-        point.dy,
-        overlay.size.width - point.dx,
-        overlay.size.height - point.dy,
-      ),
-      items: retainedBatch
+      position: globalPosition,
+      commands: commands,
+      actions: retainedBatch
           ? [
-              if (!recycledGroup)
-                KMenuItem<String>(
-                  value: 'batch-move',
-                  enabled: entryMenuEnabled('batch-move'),
-                  child: Text('移动所选条目…'),
-                ),
-              if (!recycledGroup)
-                KMenuItem<String>(
-                  value: 'batch-copy',
-                  enabled: entryMenuEnabled('batch-copy'),
-                  child: Text('复制所选条目'),
-                ),
-              KMenuItem<String>(
-                value: 'batch-tags',
-                enabled: entryMenuEnabled('batch-tags'),
-                child: Text('为所选条目添加标签…'),
-              ),
               if (!recycledGroup) ...[
-                KMenuItem<String>(
-                  value: 'batch-favorite',
-                  enabled: entryMenuEnabled('batch-favorite'),
-                  child: Text('收藏所选条目'),
-                ),
-                KMenuItem<String>(
-                  value: 'batch-unfavorite',
-                  enabled: entryMenuEnabled('batch-unfavorite'),
-                  child: Text('取消收藏所选条目'),
-                ),
+                (AppCommand.batchMove, '移动所选条目…'),
+                (AppCommand.batchCopy, '复制所选条目'),
               ],
-              KMenuItem<String>(
-                value: 'batch-recycle',
-                enabled: entryMenuEnabled('batch-recycle'),
-                child: Text(recycledGroup ? '恢复所选条目' : '移入回收站'),
-              ),
+              (AppCommand.batchTags, '为所选条目添加标签…'),
+              if (!recycledGroup) ...[
+                (AppCommand.batchFavorite, '收藏所选条目'),
+                (AppCommand.batchUnfavorite, '取消收藏所选条目'),
+              ],
+              recycledGroup
+                  ? (AppCommand.batchRestore, '恢复所选条目')
+                  : (AppCommand.batchTrash, '移入回收站'),
             ]
-          : [
-              if (token?['editable'] == true && !selectedRecycled)
-                KMenuItem<String>(
-                  value: 'edit',
-                  enabled: entryMenuEnabled('edit'),
-                  child: Text('编辑条目…'),
-                ),
-              KMenuItem<String>(
-                value: 'favorite',
-                enabled: entryMenuEnabled('favorite'),
-                child: Text(favoriteIDs.contains(id) ? '取消收藏' : '收藏'),
-              ),
-              if (token?['editable'] == true) ...[
-                if (!selectedRecycled)
-                  KMenuItem<String>(
-                    value: 'move',
-                    enabled: entryMenuEnabled('move'),
-                    child: Text('移动到…'),
-                  ),
-                KMenuItem<String>(
-                  value: 'recycle',
-                  enabled: entryMenuEnabled('recycle'),
-                  child: Text(selectedRecycled ? '恢复条目' : '移入回收站'),
-                ),
-              ],
-            ],
+          : entryContextActions(
+              writable: token?['editable'] == true,
+              recycled: selectedRecycled,
+              favorite: favoriteIDs.contains(id),
+            ),
     );
     if (!mounted ||
         started != operation ||
         token == null ||
+        stamp != selectionRequest ||
         action == null ||
         (retainedBatch ? !batchIDs.contains(id) : selected != id))
       return;
-    final command = entryMenuCommand(action);
-    if (command != null) await commands.invoke(command);
+    await commands.invoke(action);
   }
 
   Future<Map<String, dynamic>?> saveConfirmedMutation(
