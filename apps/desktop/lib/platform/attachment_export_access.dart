@@ -16,7 +16,7 @@ abstract interface class AttachmentExportAccess {
     String suggestedName,
   );
 
-  Future<void> close(int registration);
+  Future<void> close(int host, int registration);
 }
 
 class ChannelAttachmentExportAccess implements AttachmentExportAccess {
@@ -57,8 +57,9 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
   }
 
   @override
-  Future<void> close(int registration) async {
+  Future<void> close(int host, int registration) async {
     await channel.invokeMethod<bool>('closeAttachmentExportScope', {
+      'host': host,
       'registration': registration,
     });
   }

@@ -85,7 +85,7 @@ void main() {
               return cancel ? null : scope;
             case 'closeAttachmentExportScope':
               closes++;
-              expect(call.arguments, {'registration': 4});
+              expect(call.arguments, {'host': 2, 'registration': 4});
               return true;
             default:
               fail(

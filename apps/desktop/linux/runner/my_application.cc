@@ -3,6 +3,13 @@
 #include "session_events.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <atomic>
+#include <cstring>
+
+#include "keeplune.h"
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
@@ -65,9 +72,144 @@ static void app_state(FlMethodCall* call, const gchar* filename, bool write) {
   fl_method_call_respond_error(call, "app_state", nullptr, nullptr, nullptr);
 }
 
+namespace {
+struct OutputDirectory {
+  int descriptor;
+  std::atomic_uint references{1};
+};
+
+void retain_output(void* raw) {
+  ++static_cast<OutputDirectory*>(raw)->references;
+}
+
+void release_output(void* raw) {
+  auto* directory = static_cast<OutputDirectory*>(raw);
+  if (--directory->references == 0) {
+    close(directory->descriptor);
+    delete directory;
+  }
+}
+
+uint32_t output_check(void*) { return KL_OK; }
+
+uint32_t output_publish(void*, KlLocalAction action, void* context) {
+  return action(context);
+}
+
+uint32_t borrow_output(void* raw, KlOutputScopeAction action, void* context) {
+  auto* directory = static_cast<OutputDirectory*>(raw);
+  return action(context, KlLocalScope{
+      directory->descriptor, 0, {nullptr, output_check, output_publish, nullptr}});
+}
+
+uint64_t output_argument(FlValue* args, const char* key) {
+  auto* value = fl_value_lookup_string(args, key);
+  if (value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_INT) return 0;
+  const auto number = fl_value_get_int(value);
+  return number > 0 ? static_cast<uint64_t>(number) : 0;
+}
+
+void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
+  auto* args = fl_method_call_get_args(call);
+  const auto host = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP
+      ? output_argument(args, "host") : 0;
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  g_autofree gchar* directory = executable == nullptr ? nullptr : g_path_get_dirname(executable);
+  g_autofree gchar* library_path = directory == nullptr ? nullptr :
+      g_build_filename(directory, "lib", "libvault_native.so", nullptr);
+  // Borrow the same loaded Rust image and live session table as FRB.
+  void* library = host != 0 && library_path != nullptr
+      ? dlopen(library_path, RTLD_NOW | RTLD_NOLOAD) : nullptr;
+  if (library == nullptr) {
+    fl_method_call_respond_error(call, "file_access", "无法取得附件导出授权。", nullptr, nullptr);
+    return;
+  }
+
+  if (!prepare) {
+    auto unregister = reinterpret_cast<decltype(&kl_output_scope_unregister)>(
+        dlsym(library, "kl_output_scope_unregister"));
+    const auto registration = output_argument(args, "registration");
+    const bool released = unregister != nullptr && registration != 0 &&
+        unregister(host, registration) == KL_OK;
+    dlclose(library);
+    g_autoptr(FlValue) value = fl_value_new_bool(released);
+    fl_method_call_respond_success(call, value, nullptr);
+    return;
+  }
+
+  auto register_scope = reinterpret_cast<decltype(&kl_output_scope_register)>(
+      dlsym(library, "kl_output_scope_register"));
+  auto revision = reinterpret_cast<decltype(&kl_session_revision)>(
+      dlsym(library, "kl_session_revision"));
+  const KlSessionToken token{output_argument(args, "handle"), output_argument(args, "epoch")};
+  uint64_t observed_revision = 0;
+  if (register_scope == nullptr || revision == nullptr ||
+      revision(host, token, &observed_revision) != KL_OK) {
+    dlclose(library);
+    fl_method_call_respond_error(call, "stale", "操作已失效，请重新打开附件列表。", nullptr, nullptr);
+    return;
+  }
+
+  g_autoptr(GtkFileChooserNative) chooser = gtk_file_chooser_native_new(
+      "导出未加密附件", window, GTK_FILE_CHOOSER_ACTION_SAVE, "导出", "取消");
+  gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(chooser), TRUE);
+  auto* suggested = fl_value_lookup_string(args, "suggestedName");
+  if (suggested != nullptr && fl_value_get_type(suggested) == FL_VALUE_TYPE_STRING) {
+    g_autofree gchar* name = g_strdup(fl_value_get_string(suggested));
+    for (auto* ch = name; *ch != '\0'; ++ch) {
+      if (*ch == '/' || *ch == '\\' || g_ascii_iscntrl(*ch)) *ch = '_';
+    }
+    if (strlen(name) <= 255 && *name != '\0') {
+      gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(chooser), name);
+    }
+  }
+  if (gtk_native_dialog_run(GTK_NATIVE_DIALOG(chooser)) != GTK_RESPONSE_ACCEPT) {
+    dlclose(library);
+    fl_method_call_respond_success(call, nullptr, nullptr);
+    return;
+  }
+
+  g_autofree gchar* path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(chooser));
+  g_autofree gchar* parent = path == nullptr ? nullptr : g_path_get_dirname(path);
+  g_autofree gchar* basename = path == nullptr ? nullptr : g_path_get_basename(path);
+  g_autofree gchar* utf8 = basename == nullptr ? nullptr :
+      g_filename_to_utf8(basename, -1, nullptr, nullptr, nullptr);
+  const int descriptor = parent != nullptr && utf8 != nullptr &&
+      g_strcmp0(basename, utf8) == 0
+      ? open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
+  uint64_t registration = 0;
+  uint32_t status = KL_STORAGE_UNAVAILABLE;
+  if (descriptor >= 0) {
+    auto* output = new OutputDirectory{descriptor};
+    status = register_scope(host, token, reinterpret_cast<const uint8_t*>(utf8),
+        strlen(utf8), {1, 0, output, retain_output, release_output, borrow_output},
+        &registration);
+    release_output(output);
+  }
+  dlclose(library);
+  if (status != KL_OK) {
+    fl_method_call_respond_error(call, "file_access",
+        "无法使用此位置导出附件，请重新选择。", nullptr, nullptr);
+    return;
+  }
+
+  g_autoptr(FlValue) value = fl_value_new_map();
+  fl_value_set_string_take(value, "host", fl_value_new_int(host));
+  fl_value_set_string_take(value, "handle", fl_value_new_int(token.handle));
+  fl_value_set_string_take(value, "epoch", fl_value_new_int(token.epoch));
+  fl_value_set_string_take(value, "registration", fl_value_new_int(registration));
+  fl_method_call_respond_success(call, value, nullptr);
+}
+}  // namespace
+
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
                              gpointer user_data) {
   const gchar* method = fl_method_call_get_name(call);
+  const bool prepare_export = g_strcmp0(method, "prepareAttachmentExportScope") == 0;
+  if (prepare_export || g_strcmp0(method, "closeAttachmentExportScope") == 0) {
+    attachment_output(call, GTK_WINDOW(user_data), prepare_export);
+    return;
+  }
   if (g_strcmp0(method, "readRecent") == 0 || g_strcmp0(method, "writeRecent") == 0) {
     app_state(call, "recent.json", g_strcmp0(method, "writeRecent") == 0);
     return;

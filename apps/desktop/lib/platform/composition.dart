@@ -62,6 +62,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ).receiveBroadcastStream(),
       runtime: LinuxDocumentRuntime(),
       documentFiles: const LinuxDocumentFiles(),
+      attachmentExportAccess: const ChannelAttachmentExportAccess(
+        MethodChannel('dev.keeplune/linux-documents'),
+      ),
       websiteLauncher: const ChannelWebsiteLauncher(
         MethodChannel('dev.keeplune/content'),
       ),

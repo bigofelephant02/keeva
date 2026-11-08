@@ -722,7 +722,7 @@ class SyntheticCore {
         });
         return {'host': 2, 'handle': 1, 'epoch': 1, 'registration': 59};
       case 'closeAttachmentExportScope':
-        expectSync(args, {'registration': 59});
+        expectSync(args, {'host': 2, 'registration': 59});
         return true;
       case 'syntheticTypedAttachmentExport':
         attachmentExports++;

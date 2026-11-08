@@ -85,7 +85,7 @@ Future<bool> exportEntryAttachment({
     }
   } finally {
     try {
-      await access.close(registration);
+      await access.close(session.host, registration);
     } catch (_) {
       /* Lock or source change may already have withdrawn this scope. */
     }
