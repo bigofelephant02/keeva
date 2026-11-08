@@ -51,6 +51,8 @@ final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
   (_) => WindowSessionController(),
 );
 
+typedef VaultSelection = ({String? id, String? filename});
+
 typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
   BridgeUnlockState,
   bool Function(),
@@ -64,10 +66,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   ({String id, String? filename})? _selection;
   String? get selectedSource => _selection?.id;
   String? get selectedFilename => _selection?.filename;
-
-  void selectSource(String? id, {String? filename}) {
-    _selection = id == null ? null : (id: id, filename: filename);
-  }
 
   String? _vaultTitle;
   String? get vaultTitle => _vaultTitle;
@@ -166,8 +164,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   void clearSession({
     bool revokePending = false,
     bool preserveVaultTitle = false,
+    VaultSelection? selection,
     VoidCallback? revokeCapabilities,
   }) {
+    if (selection != null) {
+      final id = selection.id;
+      _selection = id == null ? null : (id: id, filename: selection.filename);
+    }
     if (!preserveVaultTitle) _vaultTitle = null;
     _workspace = null;
     value = revokePending ? value.retire() : value.withSession(null);

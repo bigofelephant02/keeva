@@ -598,7 +598,7 @@ class _RejectPublicationCore extends _EditingCore {
     required BigInt sessionHandle,
     required BigInt epoch,
   }) {
-    if (reject) window.selectSource('different-selection');
+    if (reject) window.clearSession(selection: (id: 'different-selection', filename: null));
     return super.crateApiQuerySessionWriteState(
       hostHandle: hostHandle,
       sessionHandle: sessionHandle,

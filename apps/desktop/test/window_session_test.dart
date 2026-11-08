@@ -53,6 +53,34 @@ void main() {
     expect(updates.single.arguments, isNull);
   });
 
+  test('selection replacement publishes its new file label with no old session', () {
+    final controller = WindowSessionController();
+    addTearDown(controller.dispose);
+    controller.clearSession(
+      selection: (id: session.selection, filename: 'Original.kdbx'),
+    );
+    final started = controller.advance();
+    expect(controller.publish(session, operation: started), isTrue);
+    controller.vaultTitle = 'Original title';
+    final access = controller.bindWorkspace(
+      RustVaultWorkspaceAccess.new,
+      isOwnerCurrent: () => true,
+    )!;
+    final observed = <(String?, String?, BridgeUnlockState?)>[];
+    controller.addListener(() {
+      observed.add((controller.selectedSource, controller.selectedFilename, controller.value.session));
+      expect(controller.vaultTitle, isNull);
+      expect(access.active, isFalse);
+    });
+
+    controller.clearSession(
+      revokePending: true,
+      selection: (id: 'new-selection', filename: 'Replacement.kdbx'),
+    );
+    expect(observed, [('new-selection', 'Replacement.kdbx', null)]);
+    expect(controller.publish(session, operation: started), isFalse);
+  });
+
   test('transport identity is stable during operations and immutable', () {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);

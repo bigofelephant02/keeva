@@ -1444,18 +1444,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (method == 'sourceChanging' && mounted) {
         if (!creatingVault) dismissEditor();
         setState(() {
-          clearView();
-          sessionController.selectSource(
-            arguments is String ? arguments : sourceSelection,
-          );
+          clearView(selection: (
+            id: arguments is String ? arguments : sourceSelection,
+            filename: null,
+          ));
         });
         return null;
       }
       if (method == 'sessionRevoked' && mounted && token != null) {
         dismissEditor();
         setState(() {
-          clearView();
-          sessionController.selectSource(sourceSelection);
+          clearView(selection: (id: sourceSelection, filename: null));
         });
         return null;
       }
@@ -1556,6 +1555,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void clearView({
     bool revokePending = false,
     bool preserveVaultTitle = false,
+    VaultSelection? selection,
   }) {
     vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
@@ -1590,6 +1590,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     sessionController.clearSession(
       revokePending: revokePending,
       preserveVaultTitle: preserveVaultTitle,
+      selection: selection,
       revokeCapabilities: () {
         protectedClipboard.invalidate();
         unawaited(protectedClipboard.refresh());
@@ -1639,8 +1640,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         } else {
           dismissEditor();
           setState(() {
-            clearView(revokePending: true);
-            sessionController.selectSource(sourceSelection);
+            clearView(
+              revokePending: true,
+              selection: (id: sourceSelection, filename: null),
+            );
             error = '连接已中断，请重新打开密码库。';
           });
         }
@@ -1883,8 +1886,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           final reopenDocument = workspace.onBackupRestored;
           if (reopenDocument != null) return reopenDocument(uncertain: false);
           setState(() {
-            clearView();
-            sessionController.selectSource(sourceSelection);
+            clearView(selection: (id: sourceSelection, filename: null));
           });
           final VaultLocation result;
           try {
@@ -1927,8 +1929,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (uncertain) {
         backupDialogs.close();
         setState(() {
-          clearView();
-          sessionController.selectSource(null);
+          clearView(selection: (id: null, filename: null));
           busy = false;
         });
       }
@@ -2121,8 +2122,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   );
 
   void adoptLocation(VaultLocation location) {
-    clearView();
-    sessionController.selectSource(location.selection, filename: location.name);
+    clearView(selection: (id: location.selection, filename: location.name));
     recovery = VaultRecoveryStatus.values.elementAtOrNull(location.recovery) ??
         VaultRecoveryStatus.none;
     sourceNotice = location.readOnlyNotice;
@@ -2162,7 +2162,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           final closed = await locations.close(opened.selection);
           if (closed && mounted && sourceSelection == opened.selection &&
               name == null) {
-            setState(() => sessionController.selectSource(null));
+            setState(() => sessionController.clearSession(
+              selection: (id: null, filename: null),
+            ));
           }
         },
       );
@@ -4297,8 +4299,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         throw PlatformException(code: 'stale', message: '密码库已改变，请重试');
       }
       setState(() {
-        clearView();
-        sessionController.selectSource(null);
+        clearView(selection: (id: null, filename: null));
         error = null;
       });
     } on PlatformException catch (e) {
@@ -4508,8 +4509,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final location = created;
     if (!mounted || started != operation || location == null) return;
     setState(() {
-      clearView();
-      sessionController.selectSource(location.selection, filename: location.name);
+      clearView(selection: (id: location.selection, filename: location.name));
       error = null;
     });
     await unlockWithRecovery(suppliedSecret: location.password);

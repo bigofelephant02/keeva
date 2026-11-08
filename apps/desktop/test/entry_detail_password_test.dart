@@ -172,7 +172,7 @@ Widget productionWorkspace(RustVaultWorkspaceAccess access) => ProviderScope(
   overrides: [
     windowSessionProvider.overrideWith((_) {
       final controller = WindowSessionController();
-      controller.selectSource(access.session.selection, filename: 'Synthetic.kdbx');
+      controller.clearSession(selection: (id: access.session.selection, filename: 'Synthetic.kdbx'));
       controller.publish(access.session, operation: controller.value.operation);
       return controller;
     }),
