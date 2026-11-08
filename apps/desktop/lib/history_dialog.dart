@@ -80,6 +80,8 @@ class HistoryDialog extends StatefulWidget {
     required this.restore,
     this.remove,
     required this.editable,
+    this.copyValue,
+    this.canCopy = true,
   });
   final List<TextEditingController> controllers;
   final int initialRevision;
@@ -89,7 +91,8 @@ class HistoryDialog extends StatefulWidget {
   final Future<int?> Function() refreshRevision;
   final Future<HistoryRestoreSaveResult> Function(int, int) restore;
   final Future<HistoryRestoreSaveResult> Function(int, int)? remove;
-  final bool editable;
+  final bool editable, canCopy;
+  final Future<bool> Function(String)? copyValue;
   @override
   State<HistoryDialog> createState() => _HistoryDialogState();
 }
@@ -266,7 +269,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
     try {
       final value = await widget.field(index, revision, fields[position].name);
       if (!current(request) || value == null) return;
-      final copied = await protectedClipboard.copy(value);
+      final copied = await (widget.copyValue?.call(value) ??
+          protectedClipboard.copy(value));
       if (current(request) && copied)
         ScaffoldMessenger.of(context)
             .showSnackBar(const KToast(content: Text('已复制历史字段，将自动清除')));
@@ -399,7 +403,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                           ),
                                           tooltip: '复制历史字段',
                                           onPressed:
-                                              restoring ||
+                                              !widget.canCopy ||
+                                                  restoring ||
                                                   staged ||
                                                   retryBlocked
                                               ? null

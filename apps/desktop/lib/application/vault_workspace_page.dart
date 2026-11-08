@@ -11,6 +11,7 @@ import '../entry_list_row.dart';
 import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
 import '../vault_settings_dialog.dart';
+import '../history_dialog.dart';
 
 import 'dart:async';
 
@@ -828,16 +829,48 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   Future<void> supplemental(bool history) async {
     final metadata = detail;
     if (metadata == null) return;
-    // Dialog is bound to the same subtree; lock removes the route below.
-    await showDialog<void>(
+    final access = widget.access;
+    final id = widget.id;
+    final revision = metadata.revision.toInt();
+    if (!history) {
+      await showDialog<void>(
+        context: context,
+        useRootNavigator: false,
+        builder: (_) => _EntryAttachmentsDialog(
+          access: access,
+          id: id,
+          revision: revision,
+        ),
+      );
+      return;
+    }
+    final controllers = List.generate(256, (_) => TextEditingController());
+    final route = DialogRoute<bool>(
       context: context,
-      builder: (_) => _EntryCollectionDialog(
-        access: widget.access,
-        id: widget.id,
-        revision: metadata.revision.toInt(),
-        history: history,
+      barrierDismissible: false,
+      builder: (_) => HistoryDialog(
+        controllers: controllers,
+        initialRevision: revision,
+        page: (offset, revision) => access.history(id, revision, offset),
+        detail: (index, revision) => access.historyDetail(id, revision, index),
+        field: (index, revision, name) =>
+            access.historyField(id, revision, index, name),
+        refreshRevision: () async => (await access.detail(id)).revision.toInt(),
+        restore: (_, _) async =>
+            const HistoryRestoreSaveResult(saved: false, staged: false),
+        editable: false,
+        canCopy: access.canCopy,
+        copyValue: access.copyGenerated,
       ),
     );
+    try {
+      await Navigator.of(context).push(route);
+      await route.completed;
+    } finally {
+      for (final controller in controllers) {
+        controller.dispose();
+      }
+    }
   }
 
   @override
@@ -937,36 +970,22 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   }
 }
 
-class _EntryCollectionDialog extends StatefulWidget {
-  const _EntryCollectionDialog({
+class _EntryAttachmentsDialog extends StatefulWidget {
+  const _EntryAttachmentsDialog({
     required this.access,
     required this.id,
     required this.revision,
-    required this.history,
   });
   final VaultWorkspaceAccess access;
   final String id;
   final int revision;
-  final bool history;
   @override
-  State<_EntryCollectionDialog> createState() => _EntryCollectionDialogState();
+  State<_EntryAttachmentsDialog> createState() => _EntryAttachmentsDialogState();
 }
 
-class _EntryCollectionDialogState extends State<_EntryCollectionDialog> {
-  final List<(String, String, int?, bool)> items = [];
+class _EntryAttachmentsDialogState extends State<_EntryAttachmentsDialog> {
+  final List<(String, String, bool)> items = [];
   String? previewName, previewText;
-  core.BridgeHistoryDetail? version;
-  final Map<String, String> versionValues = {};
-  final Map<String, Timer> versionTimers = {};
-  @override
-  void dispose() {
-    for (final timer in versionTimers.values) {
-      timer.cancel();
-    }
-    versionValues.clear();
-    previewText = null;
-    super.dispose();
-  }
 
   int total = 0;
   bool busy = true;
@@ -983,55 +1002,34 @@ class _EntryCollectionDialogState extends State<_EntryCollectionDialog> {
       error = null;
     });
     try {
-      if (widget.history) {
-        final page = await widget.access.history(
-          widget.id,
-          widget.revision,
-          items.length,
-        );
-        if (!mounted || !widget.access.active) return;
-        total = page.total.toInt();
-        items.addAll(
-          page.history.map(
-            (e) => (
-              e.modified ?? '日期未知',
-              '${e.fields} 个字段 · ${e.attachments} 个附件',
-              e.index.toInt(),
-              false,
-            ),
+      final page = await widget.access.attachments(
+        widget.id,
+        widget.revision,
+        items.length,
+      );
+      if (!mounted || !widget.access.active) return;
+      total = page.total.toInt();
+      items.addAll(
+        page.attachments.map(
+          (e) => (
+            e.name,
+            '${e.bytes} 字节',
+            e.bytes <= BigInt.from(256 * 1024) &&
+                const {
+                  'txt',
+                  'md',
+                  'csv',
+                  'json',
+                  'xml',
+                  'yaml',
+                  'yml',
+                  'ini',
+                  'conf',
+                  'log',
+                }.contains(e.name.split('.').last.toLowerCase()),
           ),
-        );
-      } else {
-        final page = await widget.access.attachments(
-          widget.id,
-          widget.revision,
-          items.length,
-        );
-        if (!mounted || !widget.access.active) return;
-        total = page.total.toInt();
-        items.addAll(
-          page.attachments.map(
-            (e) => (
-              e.name,
-              '${e.bytes} 字节',
-              null,
-              e.bytes <= BigInt.from(256 * 1024) &&
-                  const {
-                    'txt',
-                    'md',
-                    'csv',
-                    'json',
-                    'xml',
-                    'yaml',
-                    'yml',
-                    'ini',
-                    'conf',
-                    'log',
-                  }.contains(e.name.split('.').last.toLowerCase()),
-            ),
-          ),
-        );
-      }
+        ),
+      );
     } catch (_) {
       if (mounted) error = '无法读取，请重试。';
     } finally {
@@ -1062,66 +1060,6 @@ class _EntryCollectionDialogState extends State<_EntryCollectionDialog> {
     }
   }
 
-  Future<void> copyHistory(core.BridgeEntryField field) async {
-    try {
-      final copied = await widget.access.copyHistoryField(
-        widget.id,
-        widget.revision,
-        version!.index.toInt(),
-        field.name,
-      );
-      if (mounted && widget.access.active)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(KToast(content: Text(copied ? '已复制' : '未能复制，请重试。')));
-    } catch (_) {
-      if (mounted) setState(() => error = '未能复制，请重试。');
-    }
-  }
-
-  Future<void> openVersion(int index) async {
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final result = await widget.access.historyDetail(
-        widget.id,
-        widget.revision,
-        index,
-      );
-      if (mounted && widget.access.active)
-        setState(() {
-          version = result;
-          versionValues.clear();
-        });
-    } catch (_) {
-      if (mounted) setState(() => error = '无法读取历史版本，请重试。');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> readVersion(core.BridgeEntryField field) async {
-    final selected = version;
-    if (selected == null) return;
-    try {
-      final value = await widget.access.historyField(
-        widget.id,
-        widget.revision,
-        selected.index.toInt(),
-        field.name,
-      );
-      if (!mounted || !widget.access.active || version != selected) return;
-      setState(() => versionValues[field.name] = value);
-      versionTimers.remove(field.name)?.cancel();
-      versionTimers[field.name] = Timer(const Duration(seconds: 15), () {
-        if (mounted) setState(() => versionValues.remove(field.name));
-      });
-    } catch (_) {
-      if (mounted) setState(() => error = '无法读取字段，请重试。');
-    }
-  }
-
   @override
   Widget build(BuildContext context) => KDialog(
     child: SizedBox(
@@ -1133,7 +1071,7 @@ class _EntryCollectionDialogState extends State<_EntryCollectionDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              widget.history ? '历史版本' : '附件',
+              '附件',
               style: KDesign.of(context).typography.dialogTitle,
             ),
             const SizedBox(height: 16),
@@ -1156,75 +1094,25 @@ class _EntryCollectionDialogState extends State<_EntryCollectionDialog> {
                       ),
                       const SizedBox(height: 12),
                       Text(previewText ?? ''),
-                    ] else if (version != null) ...[
-                      KTextAction.icon(
-                        onPressed: () {
-                          for (final timer in versionTimers.values) {
-                            timer.cancel();
-                          }
-                          setState(() {
-                            version = null;
-                            versionValues.clear();
-                          });
-                        },
-                        icon: const Icon(Icons.arrow_back),
-                        label: const Text('历史版本'),
-                      ),
-                      for (final field in version!.fields.where(
-                        (f) => !f.empty && !isEntryPresentationField(f.name),
-                      ))
-                        KItem(
-                          title: Text(
-                            const {
-                                  'Title': '标题',
-                                  'UserName': '用户名',
-                                  'Password': '密码',
-                                  'URL': '网址',
-                                  'Notes': '备注',
-                                }[field.name] ??
-                                field.name,
-                          ),
-                          subtitle: Text(
-                            versionValues[field.name] ??
-                                (field.protected ? '••••••••' : '点击查看'),
-                          ),
-                          trailing: widget.access.canCopy
-                              ? KIconButton(
-                                  tooltip: '复制',
-                                  icon: const Icon(Icons.copy_outlined),
-                                  onPressed: () => copyHistory(field),
-                                )
-                              : null,
-                          onTap: () {
-                            if (versionValues.containsKey(field.name)) {
-                              setState(() => versionValues.remove(field.name));
-                            } else {
-                              readVersion(field);
-                            }
-                          },
-                        ),
                     ] else
                       for (final item in items)
                         KItem(
                           title: Text(item.$1),
                           subtitle: Text(item.$2),
-                          trailing: item.$3 == null && !item.$4
+                          trailing: !item.$3
                               ? null
                               : const Icon(Icons.chevron_right),
                           onTap: busy
                               ? null
-                              : item.$3 != null
-                              ? () => openVersion(item.$3!)
-                              : item.$4
+                              : item.$3
                               ? () => preview(item.$1)
                               : null,
                         ),
                     if (busy) const CircularProgressIndicator(),
                     if (!busy && items.isEmpty && error == null)
-                      Text(widget.history ? '暂无历史版本' : '暂无附件'),
+                      Text('暂无附件'),
                     if (error != null) Text(error!),
                     if (!busy &&
-                        version == null &&
                         previewName == null &&
                         (items.length < total || error != null))
                       KTextAction(

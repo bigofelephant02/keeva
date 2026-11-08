@@ -1,3 +1,7 @@
+## 2026-11-08 共用条目历史面板
+
+文档宿主在会话导航器内打开 HistoryDialog，路由销毁时清理字段控制器。Mac 保留现有恢复、删除与剪贴板路径。附件预览仍使用独立组件。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用历史与附件查询
 
 RustVaultWorkspaceAccess 通过 bridge/history.dart 与 bridge/attachments.dart 读取历史和附件。文档宿主仍有独立历史和附件展示，后续应复用 Mac 面板。Linux 只构建，不开窗。
