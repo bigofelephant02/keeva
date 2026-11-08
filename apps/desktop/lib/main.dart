@@ -220,7 +220,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final entryListFocus = FocusNode();
   final inspectorActionFocus = FocusNode();
   Timer? timer;
-  String? error, selected, sourceNotice;
+  String? error, sourceNotice;
+  final entrySelection = WorkspaceEntrySelection();
+  String? get selected => entrySelection.id;
   String? get name => mounted ? sessionController.selectedFilename : null;
   String? get vaultTitle => mounted ? sessionController.vaultTitle : null;
   String? get sourceSelection => mounted ? sessionController.selectedSource : null;
@@ -233,8 +235,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool get selectedRecycled => selectedDetail?.location?.recycled == true;
   String? get selectedEntryGroup => selectedDetail?.location?.group;
   List<BridgeEntryField> get fields => selectedDetail?.fields ?? const [];
-  String? selectedTitle, selectedSummaryUsername;
-  Uint8List? get selectedIconBytes => inspector.snapshot?.icon;
+  String? get selectedTitle => entrySelection.summary?['title'] as String?;
+  Uint8List? get selectedIconBytes => entrySelection.icon;
 
   GroupLocation get selectedGroupLocation => entryGroupLocation(
     selectedEntryGroup,
@@ -1537,6 +1539,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
     entryList.reset();
+    entrySelection.clear();
     inspector.reset();
     workspaceWindow?.handleEvents(null);
     protectedClipboard.invalidate();
@@ -1558,12 +1561,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       controller.clear();
     }
     selectionRequest++;
-    selected = null;
-    selectedTitle = null;
-    selectedSummaryUsername = null;
-    if (selectedIconBytes case final bytes?) {
-      unawaited(MemoryImage(bytes).evict());
-    }
+    entrySelection.clear();
     inspector.reset();
   }
 
@@ -3351,9 +3349,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onBegin: () {
         clearSelection();
         request = selectionRequest;
-        selected = id;
-        selectedTitle = entry['title'] as String?;
-        selectedSummaryUsername = entry['username'] as String?;
+        entrySelection.choose(entry);
         error = null;
         navigationController.showContent(NavigationPane.detail);
       },
@@ -3361,7 +3357,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         presentationFailureGeneration++;
         savedContentReloadAvailable = false;
       },
-      onLoaded: (_) => unawaited(recordRecentEntry(id)),
+      onLoaded: (result) {
+        final stamp = entrySelection.stamp;
+        setState(() => entrySelection.updateIcon(stamp, result.icon));
+        unawaited(recordRecentEntry(id));
+      },
     );
   }
 
@@ -6263,7 +6263,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Map<String, dynamic>? get selectedEntrySummary =>
-      entries.where((entry) => entry['id'] == selected).firstOrNull;
+      entrySelection.summary;
 
   Widget entryIcon({double size = 40}) => EntryAvatar(
     title: selectedTitle ?? '',
@@ -6271,7 +6271,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     size: size,
     entryType: selectedEntrySummary?['entryType'] as String?,
     iconIndex: selectedEntrySummary?['iconIndex'] as int?,
-    username: selectedSummaryUsername,
+    username: selectedEntrySummary?['username'] as String?,
   );
 
   Widget entryEditor() {
@@ -6379,13 +6379,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ? EntryDetailLoadStatus(
           loading: loadingDetail,
           error: detailError,
-          onRetry: busy || editing || leaving || selected == null
+          onRetry: busy || editing || leaving || selectedEntrySummary == null
               ? null
-              : () => selectEntry({
-                  'id': selected,
-                  'title': selectedTitle,
-                  'username': selectedSummaryUsername,
-                }),
+              : () {
+                  final summary = selectedEntrySummary;
+                  if (summary != null) unawaited(selectEntry(summary));
+                },
         )
       : selectedReadingPane();
 

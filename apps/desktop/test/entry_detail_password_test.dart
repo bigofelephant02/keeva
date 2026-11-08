@@ -487,6 +487,26 @@ class _PagedGroupAccess extends _GroupMoveAccess {
 }
 
 void main() {
+  testWidgets('selected entry retains its summary and rejects an older icon for the same ID', (tester) async {
+    final selection = WorkspaceEntrySelection();
+    final bytes = Uint8List.fromList([1, 2]);
+    selection.choose({'id': 'entry', 'title': 'Original', 'iconIndex': 0});
+    final firstStamp = selection.stamp;
+    selection.updateIcon(firstStamp, bytes);
+    selection.refresh([{'id': 'other'}]);
+    expect(selection.summary?['title'], 'Original');
+    expect(selection.summary?['iconIndex'], 0);
+    expect(selection.icon, same(bytes));
+
+    selection.refresh([{'id': 'entry', 'title': 'Renamed', 'iconIndex': 0}]);
+    expect(selection.summary?['title'], 'Renamed');
+    expect(selection.stamp, firstStamp);
+
+    selection.choose({'id': 'entry', 'title': 'Reopened'});
+    selection.updateIcon(firstStamp, bytes);
+    expect(selection.icon, isNull);
+  });
+
   test('a superseded inspector read cannot publish fields over the new selection', () async {
     final inspector = WorkspaceEntryDetailState();
     final access = _DelayedDetailAccess();

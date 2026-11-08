@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -16,6 +18,47 @@ typedef WorkspaceEntryDetail = ({
   Uint8List? icon,
   Map<String, String> publicValues,
 });
+
+/// Keeps the selected row's presentation together while the list is refreshed.
+class WorkspaceEntrySelection {
+  Map<String, dynamic>? _summary;
+  Uint8List? _icon;
+  int _stamp = 0;
+
+  Map<String, dynamic>? get summary => _summary;
+  String? get id => _summary?['id'] as String?;
+  Uint8List? get icon => _icon;
+  int get stamp => _stamp;
+
+  void choose(Map<String, dynamic> entry) {
+    clear();
+    _summary = Map.unmodifiable(entry);
+  }
+
+  void refresh(Iterable<Map<String, dynamic>> entries) {
+    final selected = id;
+    if (selected == null) return;
+    final entry = entries.where((entry) => entry['id'] == selected).firstOrNull;
+    if (entry != null) _summary = Map.unmodifiable(entry);
+  }
+
+  void updateIcon(int selectionStamp, Uint8List? icon) {
+    if (selectionStamp != _stamp || id == null || identical(_icon, icon)) return;
+    _evictIcon();
+    _icon = icon;
+  }
+
+  void clear() {
+    _stamp++;
+    _summary = null;
+    _evictIcon();
+  }
+
+  void _evictIcon() {
+    if (_icon case final bytes?) unawaited(MemoryImage(bytes).evict());
+    _icon = null;
+  }
+}
 
 /// Publish metadata and its visible values together for the current selection.
 Future<WorkspaceEntryDetail?> _readWorkspaceEntryDetail({

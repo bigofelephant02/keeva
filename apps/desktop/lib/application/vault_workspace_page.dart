@@ -64,7 +64,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   final entriesFocus = FocusNode(debugLabel: 'workspace-entries');
   final inspectorFocus = FocusNode(debugLabel: 'workspace-inspector');
   GlobalKey<_VaultEntryDetailPaneState>? inspectorKey;
-  String? inspectorID;
+  int? inspectorStamp;
   Timer? idle;
   int idleMinutes = 0;
   void activityPointer(PointerEvent event) {
@@ -188,18 +188,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool get favoritesOnly => sidebarLocation.favorites;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
-  String? error, selected;
+  String? error;
+  final entrySelection = WorkspaceEntrySelection();
+  String? get selected => entrySelection.id;
   String? get tagFilter => ref.read(windowNavigationProvider).tagFilter;
   String? get entryListError => entryList.error;
   String? get group => sidebarLocation.group;
-  ({String id, Uint8List bytes})? selectedIcon;
-
-  void updateSelectedIcon(String id, Uint8List? bytes) {
-    if (!mounted || selected != id || !widget.access.active) return;
-    final previous = selectedIcon;
-    if (previous != null) unawaited(MemoryImage(previous.bytes).evict());
-    setState(() => selectedIcon = bytes == null ? null : (id: id, bytes: bytes));
-  }
   EntryListSort get entrySort => ref.read(windowNavigationProvider).entrySort;
   String listDensity = 'standard';
   List<Map<String, dynamic>> get entries => entryList.entries;
@@ -248,9 +242,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     idle?.cancel();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(activityPointer);
     HardwareKeyboard.instance.removeHandler(activityKey);
-    if (selectedIcon case final icon?) {
-      unawaited(MemoryImage(icon.bytes).evict());
-    }
+    entrySelection.clear();
     searchFocus.dispose();
     entriesFocus.dispose();
     inspectorFocus.dispose();
@@ -293,7 +285,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           : null,
       update: setState,
       clearVisible: false,
-      onFailure: () => selected = null,
+      onPublished: () => entrySelection.refresh(entries),
+      onFailure: entrySelection.clear,
     );
   }
 
@@ -307,7 +300,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         recent = value.recent;
         favorites = value.favorites;
         if (favoritesOnly && selected != null && !favorites.contains(selected)) {
-          selected = null;
+          entrySelection.clear();
           navigationController.showPane(NavigationPane.entries);
         }
       });
@@ -336,7 +329,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   void select(String id) {
     if (editingEntry) return;
     setState(() {
-      selected = id;
+      if (selected != id) {
+        final summary = entries.where((entry) => entry['id'] == id).firstOrNull;
+        entrySelection.choose(summary ?? {'id': id});
+      }
       if (!widget.access.canManageEntryMetadata) {
         recent = [id, ...recent.where((value) => value != id)].take(50).toList();
       }
@@ -361,7 +357,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     bool clearSearch = false,
   }) {
     setState(() {
-      selected = null;
+      entrySelection.clear();
       if (clearSearch) search.clear();
       navigationController.chooseLocation(location, showContent: clearSearch);
     });
@@ -377,7 +373,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
     navigationChosen = true;
     setState(() {
-      selected = null;
+      entrySelection.clear();
       search.clear();
       navigationController.chooseTag(tag);
     });
@@ -390,7 +386,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   void changePage(int next) {
-    setState(() => selected = null);
+    setState(entrySelection.clear);
     unawaited(load(next));
   }
 
@@ -464,7 +460,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                 final saved = result == MutationSaveResult.saved && dialogCurrent();
                 if (saved) {
                   final name = mutation['name'] as String?;
-                  setState(() => selected = null);
+                  setState(entrySelection.clear);
                   if (name != null) writable.onVaultRenamed?.call(name);
                   navigationController.showPane(NavigationPane.entries);
                   unawaited(loadGroups());
@@ -594,7 +590,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         );
       });
       if (saved == true && current()) {
-        setState(() => selected = null);
+        setState(entrySelection.clear);
         navigationController.showPane(NavigationPane.entries);
         await load();
       }
@@ -796,7 +792,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         (_) => PopScope(canPop: false, child: dialog),
       );
       if (saved == true && current()) {
-        setState(() => selected = null);
+        setState(entrySelection.clear);
         navigationController.showPane(NavigationPane.entries);
         await loadGroups();
         if (current()) await load();
@@ -960,7 +956,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       final saved = dropped || await presentGroupOperation() == true;
       if (saved && current()) {
         setState(() {
-          selected = null;
+          entrySelection.clear();
           if (request.operation != GroupOperation.move) navigationController.clearGroup();
         });
         navigationController.showPane(NavigationPane.entries);
@@ -994,7 +990,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       entryList.searchChanged(
         navigation: navigationController,
         update: setState,
-        clearSelection: () => selected = null,
+        clearSelection: entrySelection.clear,
         reload: load,
       );
     },
@@ -1025,7 +1021,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     entries: entries,
     recent: displayedRecent,
     selected: selected,
-    selectedIcon: selectedIcon?.id == selected ? selectedIcon?.bytes : null,
+    selectedIcon: entrySelection.icon,
     compact: listDensity == 'compact',
     onSelect: (entry) => selectFromList(entry['id'] as String),
     wrapContent: (content) => Focus(focusNode: entriesFocus, child: content),
@@ -1086,24 +1082,28 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
     final id = selected;
     if (id == null) return const Center(child: Text('选择条目查看详情'));
-    final summary = entries.where((entry) => entry['id'] == id).firstOrNull;
-    if (inspectorID != id) {
-      inspectorID = id;
+    final summary = entrySelection.summary;
+    final stamp = entrySelection.stamp;
+    if (inspectorStamp != stamp) {
+      inspectorStamp = stamp;
       inspectorKey = GlobalKey<_VaultEntryDetailPaneState>();
     }
     return VaultEntryDetailPane(
       key: inspectorKey,
       access: widget.access,
       id: id,
-      onIconLoaded: (bytes) => updateSelectedIcon(id, bytes),
+      onIconLoaded: (bytes) {
+        if (!mounted || !widget.access.active || entrySelection.stamp != stamp) return;
+        setState(() => entrySelection.updateIcon(stamp, bytes));
+      },
       onSaved: () => unawaited(load(offset)),
       onStructureChanged: () {
-        setState(() => selected = null);
+        setState(entrySelection.clear);
         navigationController.showPane(NavigationPane.entries);
         unawaited(load());
       },
       onEditingChanged: (editing) => setState(() => editingEntry = editing),
-      isSelected: () => mounted && selected == id,
+      isSelected: () => mounted && entrySelection.stamp == stamp,
       title: summary?['title'] as String? ?? '条目',
       groupLocationNode: groupLocationNode,
       draftGroups: draftGroups,
