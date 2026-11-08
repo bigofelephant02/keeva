@@ -1,4 +1,5 @@
 import 'preference_storage.dart';
+import 'safe_write_access.dart';
 import 'content_actions.dart';
 
 import 'package:flutter/foundation.dart';
@@ -82,6 +83,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       },
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
+      safeWriteAccess: macosSafeWriteAccess,
       clipboard: const MacosSensitiveClipboard(
         MethodChannel('dev.keeplune/core'),
       ),

@@ -1,4 +1,5 @@
 import 'document_publication.dart';
+import 'safe_write_access.dart';
 import 'preference_storage.dart';
 import 'content_actions.dart';
 import 'document_files.dart';
@@ -68,6 +69,7 @@ class PlatformServices {
     this.websiteLauncher,
     this.preferences,
     this.documentPublication,
+    this.safeWriteAccess,
     this.entryMetadataDirectory,
     this.systemLockEvents,
   }) : capabilities = Set.unmodifiable(capabilities);
@@ -79,6 +81,7 @@ class PlatformServices {
   final EntryWebsiteLauncher? websiteLauncher;
   final PreferenceStorage? preferences;
   final DocumentPublication? documentPublication;
+  final SafeWriteAccess? safeWriteAccess;
   final Future<String> Function()? entryMetadataDirectory;
   final Stream<Object?>? systemLockEvents;
   bool supports(PlatformCapability capability) =>

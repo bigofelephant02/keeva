@@ -1,3 +1,7 @@
+## 2026-11-08 安全保存的宿主能力端口
+
+safe_save.dart 已与具体 MethodChannel 解耦，宿主能力位于 platform/safe_write_access.dart。旧桥接调用可沿用 Mac 适配器。后续继续 Rust 文档写入范围与验证，不能直接覆盖用户原文件。
+
 ## 2026-11-08 统一选库命令分发
 
 选库命令使用 action_registry.dart 的类型化参数入口，内容窗口共用 RecentVaultPicker。安全写入仍受文档发布和恢复门禁限制。Linux 只构建，不开窗。

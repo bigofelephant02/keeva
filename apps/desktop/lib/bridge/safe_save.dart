@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 
 import '../src/rust/api.dart' as frb;
+import '../platform/safe_write_access.dart';
 import 'editing_state.dart';
 
-const _platform = MethodChannel('dev.keeplune/core');
 const _maxTransportInteger = 0x7fffffffffffffff;
 
 bool _positive(Object? value) =>
@@ -76,6 +76,7 @@ PlatformException saveError(frb.BridgeSaveError error) => switch (error) {
 Future<SafeWriteScope> prepareSafeWriteScope(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
+  SafeWriteAccess access = macosSafeWriteAccess,
 }) async {
   if (!isCurrent()) throw _revoked();
   if (!_positive(session.host) ||
@@ -86,10 +87,7 @@ Future<SafeWriteScope> prepareSafeWriteScope(
   if (!session.editable) throw saveError(frb.BridgeSaveError.unsupportedFormat);
   Map<String, dynamic>? scope;
   try {
-    scope = await _platform.invokeMapMethod<String, dynamic>(
-      'saveScopeIdentity',
-      {'handle': session.handle, 'epoch': session.epoch},
-    );
+    scope = await access.scope(session);
   } on PlatformException catch (error) {
     if (['stale', 'closed', 'core_2', 'core_3', 'core_4'].contains(error.code))
       throw _revoked();
@@ -146,6 +144,7 @@ class SafeWriteScope {
 Future<frb.BridgeSaveState> safeSaveVault(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
+  SafeWriteAccess access = macosSafeWriteAccess,
   int? expectedRevision,
   Future<bool> Function(int revision)? renewAuthorization,
 }) async {
@@ -171,7 +170,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
   if (!isCurrent()) throw _revoked();
   late SafeWriteScope scope;
   try {
-    scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+    scope = await prepareSafeWriteScope(session, isCurrent: isCurrent, access: access);
   } on PlatformException catch (error) {
     // No Rust save has run at this point. Renew only this unavailable platform
     // capability, once, while keeping the original session and revision.
@@ -180,7 +179,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
     if (!isCurrent()) throw _revoked();
     if (!await renewAuthorization(expectedRevision)) rethrow;
     if (!isCurrent()) throw _revoked();
-    scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+    scope = await prepareSafeWriteScope(session, isCurrent: isCurrent, access: access);
   }
   final frb.BridgeSaveState saved;
   if (kDebugMode) debugPrint('[save] stage=write begin');
@@ -230,15 +229,13 @@ Future<frb.BridgeSaveState> safeSaveVault(
   // Atomic replacement may invalidate the old file bookmark even when the
   // title cannot be read. Native separately proves this exact saved revision.
   try {
-    await _platform.invokeMethod<bool>('refreshSavedLocation', {
-      'host': session.host,
-      'writer': scope.request.writer.toInt(),
-      'handle': session.handle,
-      'epoch': session.epoch,
-      'revision': saved.revision.toInt(),
-      'vaultName': name,
-      'vaultNameVerified': nameVerified,
-    });
+    await access.refresh(
+      session,
+      writer: scope.request.writer.toInt(),
+      revision: saved.revision.toInt(),
+      name: name,
+      nameVerified: nameVerified,
+    );
   } catch (_) {
     // Optional bookmark/title refresh cannot turn the confirmed write into a
     // save failure or cause the same transaction to be executed again.

@@ -5427,8 +5427,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     required bool Function() isCurrent,
     int? expectedRevision,
   }) {
+    final access = ref.read(platformServicesProvider).safeWriteAccess;
+    if (access == null) {
+      return Future.error(PlatformException(
+        code: 'core_7', message: '当前密码库不支持安全保存',
+      ));
+    }
     return safeSaveVault(
       session,
+      access: access,
       expectedRevision: expectedRevision,
       isCurrent: isCurrent,
       renewAuthorization: (revision) async {
