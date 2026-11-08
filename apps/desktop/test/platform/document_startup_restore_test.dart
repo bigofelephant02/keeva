@@ -1184,9 +1184,19 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     RustLib.dispose();
-    RustLib.initMock(api: _EditingCore());
+    RustLib.initMock(api: _WorkspaceSaveCore(authorized: true));
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
+    const channel = MethodChannel('dev.keeplune/linux-documents');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var backupScopes = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'prepareDocumentBackupReadScope');
+      expect((call.arguments as Map)['selection'], location.id);
+      backupScopes++;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final services = PlatformServices(
       capabilities: {PlatformCapability.coreRuntime},
       locations: UnsupportedLocations(),
@@ -1194,6 +1204,7 @@ void main() {
       documentFiles: _EditingFiles(),
       systemLockEvents: locks.stream,
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      documentBackupReadAccess: LinuxDocumentBackupReadAccess.new,
     );
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
@@ -1222,6 +1233,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sidebar-pane')), findsOneWidget);
     expect(find.byKey(const Key('groups-to-list')), findsNothing);
+    await tester.tap(find.byKey(const Key('workspace-vault-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('浏览备份…'));
+    await tester.pumpAndSettle();
+    expect(find.text('密码库备份'), findsOneWidget);
+    expect(find.text('还没有自动备份。'), findsOneWidget);
+    expect(backupScopes, 1);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-vault-actions')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('切换密码库…'));
