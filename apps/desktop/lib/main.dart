@@ -1764,7 +1764,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   bool savedContentReloadAvailable = false;
   bool vaultReselectionAvailable = false;
   bool get showPasswordError =>
-      token == null && name != null && error == '无法解锁，请检查主密码。';
+      token == null && name != null && error == invalidVaultPassword;
 
   void failure(PlatformException e) {
     vaultReselectionAvailable = false;

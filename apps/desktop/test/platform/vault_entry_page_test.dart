@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
+import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/preference_storage.dart';
@@ -36,6 +37,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   bool unlocked = false;
   int creates = 0, locks = 0;
+  bool rejectPassword = false;
   var creationOutcome = VaultCreationOutcome.opened;
   @override
   Future<VaultCreationOutcome> create(String title, String password) async {
@@ -58,6 +60,11 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   Future<bool> unlock(String password) async {
+    if (rejectPassword) {
+      error = invalidVaultPassword;
+      notifyListeners();
+      return false;
+    }
     unlocked = true;
     notifyListeners();
     return true;
@@ -79,6 +86,30 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 }
 
 void main() {
+  testWidgets('failed unlock clears the submitted password and marks its field', (
+    tester,
+  ) async {
+    final entry = Entry()
+      ..name = 'Synthetic.kdbx'
+      ..rejectPassword = true;
+    await tester.pumpWidget(MaterialApp(
+      home: VaultEntryPage(createUseCase: () => entry),
+    ));
+    await tester.pumpAndSettle();
+    final field = find.byType(EditableText);
+    await tester.enterText(field, 'synthetic-wrong-password');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+    expect(find.text(invalidVaultPassword), findsOneWidget);
+    expect(entry.unlocked, isFalse);
+
+    await tester.enterText(field, 'synthetic-retry');
+    await tester.pumpAndSettle();
+    expect(find.text(invalidVaultPassword), findsNothing);
+  });
+
   testWidgets('locked vault opens settings through the shared shortcut', (
     tester,
   ) async {

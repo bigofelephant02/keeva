@@ -10,6 +10,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'vault_session_surface.dart';
 import '../recent_vault_picker.dart';
 import '../platform/composition.dart';
+import '../bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'app_preferences.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
@@ -52,6 +53,9 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
   Object? authentication;
   bool restoring = true, preferencesOpen = false;
   String? validation;
+  bool hidePasswordError = false;
+
+  bool get showPasswordError => !hidePasswordError && model.error == invalidVaultPassword;
   StreamSubscription<Object?>? systemLockSubscription;
   @override
   void initState() {
@@ -112,18 +116,20 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
   }
 
   Future<void> submit() async {
-    setState(() => validation = null);
+    setState(() {
+      validation = null;
+      hidePasswordError = false;
+    });
     if (password.text.isEmpty) {
       setState(() => validation = '请输入主密码');
       return;
     }
     final attempt = Object();
     authentication = attempt;
+    final secret = password.text;
+    password.clear();
     try {
-      await model.unlock(password.text);
-      if (mounted && identical(authentication, attempt) && model.unlocked) {
-        password.clear();
-      }
+      await model.unlock(secret);
     } finally {
       if (identical(authentication, attempt)) authentication = null;
     }
@@ -306,8 +312,8 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
     showCreate: widget.canCreate,
     onRetry: model.busy ? null : model.loadRecent,
     onUnlock: model.busy || model.name == null ? null : submit,
-    passwordError: validation,
-    feedback: validation == null && model.error != null
+    passwordError: validation ?? (showPasswordError ? model.error : null),
+    feedback: validation == null && model.error != null && model.error != invalidVaultPassword
         ? KNotice(model.error!, kind: KNoticeKind.error)
         : null,
     commands: commands,
@@ -318,7 +324,12 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
     obscurePassword: obscure,
     onPasswordVisibilityChanged: () => setState(() => obscure = !obscure),
     onPasswordChanged: (_) {
-      if (validation != null) setState(() => validation = null);
+      if (validation != null || showPasswordError) {
+        setState(() {
+          validation = null;
+          hidePasswordError = true;
+        });
+      }
     },
   );
 

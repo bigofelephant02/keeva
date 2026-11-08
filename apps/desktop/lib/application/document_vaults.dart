@@ -1,3 +1,4 @@
+import '../bridge/vault_unlock.dart' show vaultAuthenticationFailure;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
@@ -153,7 +154,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   String _message(Object e) => switch (e) {
     PlatformFailure() => e.message,
     PlatformException() => e.message ?? '无法完成操作，请重试。',
-    core.BridgeReadError.authenticationFailed => '无法解锁，请检查主密码。',
+    core.BridgeReadError.authenticationFailed => vaultAuthenticationFailure(e)!.message!,
     core.BridgeReadError.notFound => '文件已无法访问，请重新选择密码库。',
     core.BridgeReadError.conflict => '读取期间密码库文件已改变，请重新打开。',
     core.BridgeReadError.invalidDatabase => '这不是有效的密码库文件。',
@@ -453,12 +454,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _ => null,
       };
       final saveAccess = editingSaveAccess;
-      final result = restored?.unlock ?? await core.unlockDocumentSource(
-        hostHandle: owner,
-        sourceHandle: source,
-        password: password,
-        requestEditable: editingAccess != null && saveAccess != null,
-      );
+      final core.BridgeVaultUnlock result;
+      try {
+        result = restored?.unlock ?? await core.unlockDocumentSource(
+          hostHandle: owner,
+          sourceHandle: source,
+          password: password,
+          requestEditable: editingAccess != null && saveAccess != null,
+        );
+      } on core.BridgeReadError catch (error) {
+        throw vaultAuthenticationFailure(error) ?? error;
+      }
       if (!openingCurrent()) return;
       final maximum = BigInt.from(0x7fffffffffffffff);
       if (result.host != owner ||

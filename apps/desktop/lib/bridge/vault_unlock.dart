@@ -6,6 +6,36 @@ import 'editing_authorization.dart';
 import 'editing_state.dart';
 import 'quick_unlock.dart' show quickUnlockError;
 
+const invalidVaultPassword = '无法解锁，请检查主密码。';
+
+PlatformException? vaultAuthenticationFailure(Object error) => switch (error) {
+  frb.BridgeUnlockError.authenticationFailed ||
+  frb.BridgeReadError.authenticationFailed => PlatformException(
+    code: 'core_5', message: invalidVaultPassword,
+  ),
+  frb.BridgeUnlockError.unsupportedFormat ||
+  frb.BridgeReadError.unsupportedFormat => PlatformException(
+    code: 'core_7',
+    message: '当前版本暂不支持此密码库，请使用其他客户端检查格式',
+  ),
+  frb.BridgeUnlockError.resourceLimit ||
+  frb.BridgeReadError.resourceLimit => PlatformException(
+    code: 'core_9',
+    message: '密码库超出当前安全处理范围，请使用其他客户端检查配置',
+  ),
+  frb.BridgeUnlockError.invalidDatabase ||
+  frb.BridgeReadError.invalidDatabase => PlatformException(
+    code: 'core_6',
+    message: '无法读取密码库，请检查文件是否完整',
+  ),
+  frb.BridgeUnlockError.invalidKeyFile ||
+  frb.BridgeReadError.invalidKeyFile => PlatformException(
+    code: 'core_12',
+    message: '此密码库可能需要当前版本不支持的解锁凭据',
+  ),
+  _ => null,
+};
+
 const _maximum = 0x7fffffffffffffff;
 int _ordinaryAttempt = 0;
 bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
@@ -194,27 +224,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
   } on frb.BridgeRecoveryUnlockError catch (error) {
     throw recoveryUnlockError(error);
   } on frb.BridgeUnlockError catch (error) {
-    throw switch (error) {
-      frb.BridgeUnlockError.authenticationFailed => PlatformException(
-        code: 'core_5',
-        message: '无法解锁，请检查主密码。',
-      ),
-      frb.BridgeUnlockError.unsupportedFormat => PlatformException(
-        code: 'core_7',
-        message: '当前版本暂不支持此密码库，请使用其他客户端检查格式',
-      ),
-      frb.BridgeUnlockError.resourceLimit => PlatformException(
-        code: 'core_9',
-        message: '密码库超出当前安全处理范围，请使用其他客户端检查配置',
-      ),
-      frb.BridgeUnlockError.invalidDatabase => PlatformException(
-        code: 'core_6',
-        message: '无法读取密码库，请检查文件是否完整',
-      ),
-      frb.BridgeUnlockError.invalidKeyFile => PlatformException(
-        code: 'core_12',
-        message: '此密码库可能需要当前版本不支持的解锁凭据',
-      ),
+    throw vaultAuthenticationFailure(error) ?? switch (error) {
       frb.BridgeUnlockError.locked ||
       frb.BridgeUnlockError.staleEpoch ||
       frb.BridgeUnlockError.invalidHandle ||
