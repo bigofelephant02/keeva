@@ -775,6 +775,43 @@ void main() {
     expect(access.savedTitle, 'Renamed vault');
   });
 
+  testWidgets('closing a document draft confirms edits without writing', (tester) async {
+    final access = _EditableAccess();
+    final detail = await access.detail('synthetic-entry');
+    final closures = <bool>[];
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: DocumentEntryEditor(
+            access: access,
+            detail: detail,
+            groups: const [],
+            groupLocationNode: (_) => null,
+            isSelected: () => true,
+            onClose: closures.add,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final title = find.byKey(const Key('workspace-Title'));
+    await tester.enterText(title, 'Unsaved synthetic title');
+    await tester.tap(find.byKey(const Key('workspace-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(closures, isEmpty);
+    expect(tester.widget<TextField>(title).controller!.text, 'Unsaved synthetic title');
+
+    await tester.tap(find.byKey(const Key('workspace-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃草稿'));
+    await tester.pumpAndSettle();
+    expect(closures, [false]);
+    expect(access.commits, 0);
+    expect(access.saves, 0);
+  });
+
   testWidgets('the shared editor discards pending Mac attachment tokens on retirement', (tester) async {
     tester.view.physicalSize = const Size(1100, 1000);
     tester.view.devicePixelRatio = 1;

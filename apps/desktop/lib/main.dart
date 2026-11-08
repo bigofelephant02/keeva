@@ -1223,6 +1223,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   !leaving &&
                   (workspaceOpen
                       ? !workspaceSaving &&
+                            !draftDialogs.isOpen &&
                             !workspaceGenerating &&
                             !workspaceLoading &&
                             !workspaceSubmissionBlocked
@@ -3689,30 +3690,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           workspaceAddedAttachments.isNotEmpty ||
           workspaceRemovedAttachments.isNotEmpty);
 
-  Future<void> closeEntryWorkspace() async {
-    if (!workspaceOpen || workspaceSaving) return;
+  Future<void> closeEntryWorkspace() {
     final started = operation, instance = workspaceInstance;
-    if (!workspaceStaged && !workspaceSubmissionBlocked && hasWorkspaceEdits) {
-      final discard = await draftDialogs.show<bool>(
-        context,
-        discardEntryDraftDialog,
-        barrierDismissible: true,
-      );
-      if (!mounted ||
-          started != operation ||
-          !draftLifecycleController.accepts(instance) ||
-          discard != true)
-        return;
-    }
-    final showStagedCreation = workspaceCreating && workspaceStaged;
-    setState(() {
-      retireWorkspace();
-      editing = false;
-    });
-    if (showStagedCreation && mounted && started == operation) {
-      await loadGroups();
-      if (mounted && started == operation) await page(0);
-    }
+    return closeEntryDraft(
+      context: context,
+      dialogs: draftDialogs,
+      canClose: () => mounted &&
+          started == operation &&
+          draftLifecycleController.accepts(instance) &&
+          !workspaceSaving,
+      hasUnsubmittedChanges: () =>
+          !workspaceStaged && !workspaceSubmissionBlocked && hasWorkspaceEdits,
+      onClose: () async {
+        final showStagedCreation = workspaceCreating && workspaceStaged;
+        setState(() {
+          retireWorkspace();
+          editing = false;
+        });
+        if (showStagedCreation && mounted && started == operation) {
+          await loadGroups();
+          if (mounted && started == operation) await page(0);
+        }
+      },
+    );
   }
 
   Future<void> saveEntryWorkspace() async {
@@ -3722,6 +3722,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         instance = workspaceInstance;
     if (!workspaceOpen ||
         workspaceSaving ||
+        draftDialogs.isOpen ||
         workspaceGenerating ||
         workspaceSubmissionBlocked ||
         workspaceLoading ||

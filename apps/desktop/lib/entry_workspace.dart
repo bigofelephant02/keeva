@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'application/draft_history.dart';
+import 'application/draft_dialogs.dart';
 import 'entry_theme.dart';
 import 'entry_templates.dart';
 import 'entry_presentation.dart';
@@ -123,6 +124,26 @@ Widget discardEntryDraftDialog(BuildContext context) => KAlertDialog(
     ),
   ],
 );
+
+/// Confirms only unsubmitted edits and rechecks the current draft afterwards.
+Future<void> closeEntryDraft({
+  required BuildContext context,
+  required DraftDialogs dialogs,
+  required bool Function() canClose,
+  required bool Function() hasUnsubmittedChanges,
+  required Future<void> Function() onClose,
+}) async {
+  if (dialogs.isOpen || !canClose()) return;
+  if (hasUnsubmittedChanges()) {
+    final discard = await dialogs.show<bool>(
+      context,
+      discardEntryDraftDialog,
+      barrierDismissible: true,
+    );
+    if (discard != true || !canClose()) return;
+  }
+  await onClose();
+}
 
 class EntryWorkspace extends StatefulWidget {
   const EntryWorkspace({

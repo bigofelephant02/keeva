@@ -347,7 +347,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   }
 
   bool get canSave => current && loaded && !saving &&
-      !selectingAttachment && !generating && !blocked && !confirmingDiscard;
+      !selectingAttachment && !generating && !blocked && !draftDialogs.isOpen;
 
   late final draftCommands = ActionRegistry({
     AppCommand.save: CommandBinding(enabled: () => canSave, execute: save),
@@ -420,33 +420,15 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     }
   }
 
-  bool confirmingDiscard = false;
-
-  Future<void> cancel() async {
-    if (!current ||
-        saving ||
-        selectingAttachment ||
-        staged ||
-        blocked ||
-        confirmingDiscard) {
-      return;
-    }
-    if (!loaded ||
-        (snapshot().sameAs(initialDraft) && added.isEmpty && removed.isEmpty)) {
-      widget.onClose(false);
-      return;
-    }
-    confirmingDiscard = true;
-    try {
-      final discard = await draftDialogs.show<bool>(
-        context,
-        discardEntryDraftDialog,
-      );
-      if (discard == true && current) widget.onClose(false);
-    } finally {
-      confirmingDiscard = false;
-    }
-  }
+  Future<void> cancel() => closeEntryDraft(
+    context: context,
+    dialogs: draftDialogs,
+    canClose: () =>
+        current && !saving && !selectingAttachment && !staged && !blocked,
+    hasUnsubmittedChanges: () =>
+        loaded && (!snapshot().sameAs(initialDraft) || added.isNotEmpty || removed.isNotEmpty),
+    onClose: () async => widget.onClose(false),
+  );
 
   @override
   Widget build(BuildContext context) => VaultBackAction(

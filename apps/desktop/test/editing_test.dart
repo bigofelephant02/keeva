@@ -6062,6 +6062,17 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('saveRequested'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    expect(core.saves, 0);
+    expect(find.text('放弃未保存的草稿？'), findsOneWidget);
     await tester.tap(find.text('放弃草稿'));
     await tester.pumpAndSettle();
     expect(core.editedFields, isNull);
@@ -8317,9 +8328,15 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
+    final extras = find.text('补充信息');
+    await tester.ensureVisible(extras);
+    await tester.pumpAndSettle();
+    await tester.tap(extras);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.byKey(const Key('workspace-add-attachment')),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
     await tester.pumpAndSettle();
     expect(core.stagedAttachmentTokens, ['staged-token']);
@@ -8353,6 +8370,7 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const Key('workspace-attachment-remove-me.bin')),
     );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const Key('workspace-attachment-remove-me.bin')),
     );

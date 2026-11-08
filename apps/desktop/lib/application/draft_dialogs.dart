@@ -7,6 +7,8 @@ class DraftDialogs {
   final bool allowNested;
   final _routes = <DialogRoute<Object?>>[];
 
+  bool get isOpen => _routes.isNotEmpty;
+
   bool owns(Route<dynamic>? route) => _routes.contains(route);
 
   Future<T?> show<T>(
