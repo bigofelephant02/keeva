@@ -163,20 +163,17 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         return;
       }
       revision = detail.revision.toInt();
-      final draft = await widget.access.loadDraft(detail.id, revision, [
-        for (final field in detail.fields)
-          (name: field.name, protected: field.protected),
-      ], isSelected: () => current);
-      if (draft == null || !current || !lifecycle.loading) return;
+      bool selected() =>
+          current && identical(detail, widget.detail) && lifecycle.loading;
+      final draft = await widget.access.readEntryDraft(detail, isSelected: selected);
+      if (draft == null || !selected()) return;
       setState(() {
-        for (final field in draft.fields) {
-          fields.add(EntryDraftField(field.name, field.protected, field.value));
-        }
-        draftAttachments = draftAttachments.withExisting([
-          for (final item in draft.attachments.attachments)
-            DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
-        ]);
-        attachmentTotal = draft.attachments.total.toInt();
+        fields = [
+          for (final field in draft.fields)
+            EntryDraftField(field.name, field.protected, field.value),
+        ];
+        draftAttachments = draftAttachments.withExisting(draft.attachments);
+        attachmentTotal = draft.attachmentTotal;
         lifecycle = lifecycle.loaded()!;
         loaded = true;
       });

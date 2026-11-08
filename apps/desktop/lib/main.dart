@@ -224,7 +224,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   int? get detailRevision => selectedDetail?.revision.toInt();
   bool get selectedRecycled => selectedDetail?.location?.recycled == true;
   String? get selectedEntryGroup => selectedDetail?.location?.group;
-  List<BridgeEntryField> get fields => selectedDetail?.fields ?? const [];
   String? get selectedTitle => entrySelection.summary?['title'] as String?;
   Uint8List? get selectedIconBytes => entrySelection.icon;
 
@@ -3354,8 +3353,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return;
     }
     final current = token, id = selected, started = operation;
+    final detail = selectedDetail;
     if (current == null ||
         id == null ||
+        detail == null ||
         busy ||
         editing ||
         leaving ||
@@ -3368,7 +3369,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         started == operation &&
         identical(current, token) &&
         selected == id &&
-        selectionRequest == selectionStamp;
+        selectionRequest == selectionStamp &&
+        identical(detail, selectedDetail);
     if (!await mayLeave() || !valid()) return;
     if (!authorized) {
       await authorize();
@@ -3377,29 +3379,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!await prepareWorkspaceRevision(
       current,
       started,
-      observed: detailRevision,
+      observed: detail.revision.toInt(),
     ))
       return;
     if (!valid()) return;
     final access = workspaceAccess;
-    final revision = workspaceBaseRevision;
-    if (access == null || revision == null) return;
+    if (access == null) return;
     final instance = draftLifecycleController.begin(creating: false);
-    final metadata = [
-      for (final field in fields)
-        (name: field.name, protected: field.protected),
-    ];
     setState(() {
       editing = true;
       workspaceError = null;
       draftAttachmentsController.begin(instance);
     });
-    final loaded = <EntryDraftField>[];
     try {
-      final draft = await access.loadDraft(
-        id,
-        revision,
-        metadata,
+      final draft = await access.readEntryDraft(
+        detail,
         isSelected: () => valid() && draftLifecycleController.accepts(instance),
       );
       if (draft == null || !valid() || !draftLifecycleController.accepts(instance)) {
@@ -3411,24 +3405,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
         return;
       }
-      for (final field in draft.fields) {
-        loaded.add(EntryDraftField(field.name, field.protected, field.value));
-      }
-      final attachmentData = draft.attachments;
       setState(() {
-        final existing = <DraftAttachment>[];
-        for (final item in attachmentData.attachments) {
-          existing.add(
-            DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
-          );
-        }
-        workspaceAttachmentTotal = attachmentData.total.toInt();
-        draftAttachmentsController.load(instance, existing);
-        workspaceFields = loaded;
-        workspaceGroup = selectedEntryGroup;
-        workspaceInitialGroup = selectedEntryGroup;
-        workspaceTags = List.of(selectedDetail?.tags ?? const []);
-        workspaceInitialTags = List.of(selectedDetail?.tags ?? const []);
+        workspaceAttachmentTotal = draft.attachmentTotal;
+        draftAttachmentsController.load(instance, draft.attachments);
+        workspaceFields = [
+          for (final field in draft.fields)
+            EntryDraftField(field.name, field.protected, field.value),
+        ];
+        workspaceGroup = detail.location?.group;
+        workspaceInitialGroup = workspaceGroup;
+        workspaceTags = List.of(detail.tags);
+        workspaceInitialTags = List.of(detail.tags);
         draftLifecycleController.loaded(instance);
         _resetWorkspaceHistory();
       });
@@ -3441,12 +3428,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           editing = false;
           failure(e);
         });
-      }
-    } finally {
-      if (!identical(workspaceFields, loaded)) {
-        for (final field in loaded) {
-          field.dispose();
-        }
       }
     }
   }

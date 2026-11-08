@@ -630,6 +630,37 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return current() ? (fields: fields, attachments: attachments) : null;
   }
 
+  /// Prepares fields and the first attachment page from one detail revision.
+  Future<({
+    List<DraftFieldValue> fields,
+    List<DraftAttachment> attachments,
+    int attachmentTotal,
+  })?> readEntryDraft(
+    core.BridgeEntryDetail detail, {
+    required bool Function() isSelected,
+  }) async {
+    bool current() => active && isSelected();
+    if (!current()) return null;
+    final draft = await loadDraft(
+      detail.id,
+      detail.revision.toInt(),
+      [
+        for (final field in detail.fields)
+          (name: field.name, protected: field.protected),
+      ],
+      isSelected: current,
+    );
+    if (draft == null || !current()) return null;
+    return (
+      fields: draft.fields,
+      attachments: [
+        for (final item in draft.attachments.attachments)
+          DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
+      ],
+      attachmentTotal: draft.attachments.total.toInt(),
+    );
+  }
+
   Future<WorkspaceCommitReceipt> commitDraft(
     int revision,
     DraftSubmission submission, {
