@@ -46,10 +46,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   bool creating = false;
   Object? authentication;
   bool preferencesOpen = false;
-  String? validation;
-  bool hidePasswordError = false;
-
-  bool get showPasswordError => !hidePasswordError && model.error == invalidVaultPassword;
+  bool get showPasswordError => model.error == invalidVaultPassword;
   @override
   void initState() {
     super.initState();
@@ -89,10 +86,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   }
 
   Future<void> submit(String secret) async {
-    setState(() {
-      validation = null;
-      hidePasswordError = false;
-    });
     final attempt = Object();
     authentication = attempt;
     try {
@@ -105,7 +98,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   void back() {
     if (model.busy) return;
     password.clear();
-    validation = null;
   }
 
   bool get canChangeVault =>
@@ -234,9 +226,8 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     showCreate: widget.canCreate,
     onRetry: model.busy ? null : model.loadRecent,
     onUnlock: model.busy || model.name == null ? null : submit,
-    onEmptyPassword: () => setState(() => validation = missingVaultPassword),
-    passwordError: validation ?? (showPasswordError ? model.error : null),
-    feedback: validation != null || model.error == invalidVaultPassword
+    passwordError: showPasswordError ? model.error : null,
+    feedback: showPasswordError
         ? null
         : vaultAccessNotice(
             error: model.error,
@@ -249,14 +240,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     selection: model.selectedSource,
     canSwitchSelection: !model.busy,
     password: password,
-    onPasswordChanged: (_) {
-      if (validation != null || showPasswordError) {
-        setState(() {
-          validation = null;
-          hidePasswordError = true;
-        });
-      }
-    },
+
   );
 
   @override

@@ -1635,7 +1635,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool vaultReselectionAvailable = false;
   bool get showPasswordError =>
       token == null && name != null &&
-      (error == invalidVaultPassword || error == missingVaultPassword);
+      error == invalidVaultPassword;
 
   void failure(PlatformException e) {
     vaultReselectionAvailable = false;
@@ -6712,12 +6712,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           canSwitchSelection: !busy && !leaving,
           recent: recentVaults,
           onUnlock: busy || editing || name == null ? null : unlock,
-          onEmptyPassword: () => setState(() => error = missingVaultPassword),
           password: password,
           passwordError: showPasswordError ? error : null,
-          onPasswordChanged: (_) {
-            if (showPasswordError) setState(() => error = null);
-          },
           alternative: showQuickUnlock ? KButton(
             '使用 Touch ID', key: const Key('quick-unlock'),
             onPressed: busy ? null : unlockWithTouchId,

@@ -57,18 +57,14 @@ class VaultAccessPage extends StatelessWidget {
     super.key,
     required this.state,
     required this.selector,
-    required this.passwordField,
-    required this.onUnlock,
+    this.unlockControls,
     required this.onOpen,
     required this.onCreate,
     this.showCreate = true,
     this.onRetry,
     this.onSettings,
     this.feedback,
-    this.alternative,
-    this.busy = false,
     this.title = '解锁密码库',
-    this.submitLabel = '解锁',
     this.focusKey,
   });
 
@@ -78,7 +74,6 @@ class VaultAccessPage extends StatelessWidget {
     required List<RecentLocation> recent,
     required TextEditingController password,
     required ValueChanged<String>? onUnlock,
-    VoidCallback? onEmptyPassword,
     String? name,
     String? vaultTitle,
     String? selection,
@@ -89,65 +84,27 @@ class VaultAccessPage extends StatelessWidget {
     VoidCallback? onRetry,
     Widget? feedback,
     String? passwordError,
-    ValueChanged<String>? onPasswordChanged,
     Widget? alternative,
     String title = '解锁密码库',
     String submitLabel = '解锁',
   }) {
-    void submit() {
-      final secret = password.text;
-      if (secret.isEmpty) {
-        onEmptyPassword?.call();
-        return;
-      }
-      password.clear();
-      onUnlock?.call(secret);
-    }
-
     return VaultAccessPage(
       state: state,
-      busy: busy,
       showCreate: showCreate,
       onOpen: commands.callback(AppCommand.open),
       onCreate: commands.callback(AppCommand.newVault),
       onRetry: onRetry,
       onSettings: showSettings ? commands.callback(AppCommand.settings) : null,
-      onUnlock: onUnlock == null ? null : submit,
       feedback: feedback,
-      passwordField: Builder(
-        builder: (context) => Semantics(
-          label: '主密码',
-          child: protectedTextField(
-            KTextInput(
-              key: const Key('password'),
-              style: KDesign.of(context).typography.body,
-              textAlignVertical: TextAlignVertical.center,
-              controller: password,
-              autofocus: onUnlock != null,
-              enabled: onUnlock != null,
-              obscureText: true,
-              autofillHints: null,
-              autocorrect: false,
-              enableSuggestions: false,
-              enableIMEPersonalizedLearning: false,
-              smartDashesType: SmartDashesType.disabled,
-              smartQuotesType: SmartQuotesType.disabled,
-              spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-              textInputAction: TextInputAction.done,
-              onSubmitted: onUnlock == null ? null : (_) => submit(),
-              onChanged: onPasswordChanged,
-              decoration: InputDecoration(
-                errorText: passwordError,
-                errorMaxLines: 2,
-              ),
-            ),
-            semanticLabel: '主密码',
-          ),
-        ),
+      unlockControls: _VaultUnlockControls(
+        password: password,
+        onUnlock: onUnlock,
+        passwordError: passwordError,
+        busy: busy,
+        submitLabel: submitLabel,
+        alternative: alternative,
       ),
-      alternative: alternative,
       title: title,
-      submitLabel: submitLabel,
       focusKey: ValueKey(selection),
       selector: VaultSwitchMenu(
         key: const Key('locked-vault-menu'),
@@ -175,13 +132,12 @@ class VaultAccessPage extends StatelessWidget {
   }
 
   final VaultAccessState state;
-  final Widget selector, passwordField;
-  final Widget? feedback, alternative;
-  final VoidCallback? onUnlock, onOpen, onCreate, onRetry;
+  final Widget selector;
+  final Widget? feedback, unlockControls;
+  final VoidCallback? onOpen, onCreate, onRetry;
   final VoidCallback? onSettings;
   final bool showCreate;
-  final bool busy;
-  final String title, submitLabel;
+  final String title;
   final Key? focusKey;
 
   @override
@@ -260,26 +216,7 @@ class VaultAccessPage extends StatelessWidget {
                       if (unlocking)
                         FocusScope(
                           key: focusKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const EntryFieldLabel('主密码'),
-                              passwordField,
-                              const SizedBox(height: KSpace.fieldGap),
-                              KButton(
-                                submitLabel,
-                                key: const Key('unlock'),
-                                kind: KButtonKind.primary,
-                                busy: busy,
-                                disabledFill: design.navigation,
-                                onPressed: onUnlock,
-                              ),
-                              if (alternative != null) ...[
-                                const SizedBox(height: KSpace.md),
-                                alternative!,
-                              ],
-                            ],
-                          ),
+                          child: unlockControls ?? const SizedBox.shrink(),
                         )
                       else ...[
                         KButton(
@@ -319,4 +256,113 @@ class VaultAccessPage extends StatelessWidget {
       },
     ),
   );
+}
+
+
+class _VaultUnlockControls extends StatefulWidget {
+  const _VaultUnlockControls({
+    required this.password,
+    required this.onUnlock,
+    required this.passwordError,
+    required this.busy,
+    required this.submitLabel,
+    this.alternative,
+  });
+
+  final TextEditingController password;
+  final ValueChanged<String>? onUnlock;
+  final String? passwordError;
+  final bool busy;
+  final String submitLabel;
+  final Widget? alternative;
+
+  @override
+  State<_VaultUnlockControls> createState() => _VaultUnlockControlsState();
+}
+
+class _VaultUnlockControlsState extends State<_VaultUnlockControls> {
+  bool missing = false, edited = false;
+
+  @override
+  void didUpdateWidget(_VaultUnlockControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.passwordError != widget.passwordError) edited = false;
+  }
+
+  void submit() {
+    final unlock = widget.onUnlock;
+    if (!mounted || unlock == null) return;
+    final secret = widget.password.text;
+    if (secret.isEmpty) {
+      setState(() => missing = true);
+      return;
+    }
+    setState(() {
+      missing = false;
+      edited = false;
+    });
+    widget.password.clear();
+    unlock(secret);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final design = KDesign.of(context);
+    final available = widget.onUnlock != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const EntryFieldLabel('主密码'),
+        Semantics(
+          label: '主密码',
+          child: protectedTextField(
+            KTextInput(
+              key: const Key('password'),
+              style: design.typography.body,
+              textAlignVertical: TextAlignVertical.center,
+              controller: widget.password,
+              autofocus: available,
+              enabled: available,
+              obscureText: true,
+              autofillHints: null,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              smartDashesType: SmartDashesType.disabled,
+              smartQuotesType: SmartQuotesType.disabled,
+              spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
+              textInputAction: TextInputAction.done,
+              onSubmitted: available ? (_) => submit() : null,
+              onChanged: (_) {
+                if (missing || (!edited && widget.passwordError != null)) {
+                  setState(() {
+                    missing = false;
+                    edited = true;
+                  });
+                }
+              },
+              decoration: InputDecoration(
+                errorText: missing ? missingVaultPassword : edited ? null : widget.passwordError,
+                errorMaxLines: 2,
+              ),
+            ),
+            semanticLabel: '主密码',
+          ),
+        ),
+        const SizedBox(height: KSpace.fieldGap),
+        KButton(
+          widget.submitLabel,
+          key: const Key('unlock'),
+          kind: KButtonKind.primary,
+          busy: widget.busy,
+          disabledFill: design.navigation,
+          onPressed: available ? submit : null,
+        ),
+        if (widget.alternative case final alternative?) ...[
+          const SizedBox(height: KSpace.md),
+          alternative,
+        ],
+      ],
+    );
+  }
 }
