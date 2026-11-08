@@ -6,6 +6,7 @@
 
 namespace {
 constexpr char clipboard_text[] = "keelune-clipboard-text";
+constexpr char clipboard_deadline[] = "keelune-clipboard-deadline";
 
 void erase_text(gpointer data) {
   auto* text = static_cast<char*>(data);
@@ -18,7 +19,11 @@ void erase_text(gpointer data) {
 void provide_text(GtkClipboard*, GtkSelectionData* data, guint, gpointer owner) {
   const auto* text = static_cast<const gchar*>(
       g_object_get_data(G_OBJECT(owner), clipboard_text));
-  if (text != nullptr) gtk_selection_data_set_text(data, text, -1);
+  const auto* deadline = static_cast<const gint64*>(
+      g_object_get_data(G_OBJECT(owner), clipboard_deadline));
+  if (text != nullptr && deadline != nullptr && g_get_real_time() < *deadline) {
+    gtk_selection_data_set_text(data, text, -1);
+  }
 }
 
 void clear_text(GtkClipboard*, gpointer owner) {
@@ -42,20 +47,40 @@ bool copy_text(FlValue* args) {
   const gint64 seconds = lifetime != nullptr &&
           fl_value_get_type(lifetime) == FL_VALUE_TYPE_INT
       ? CLAMP(fl_value_get_int(lifetime), 1, 300) : 30;
+  auto* start = fl_value_lookup_string(args, "notBeforeUnixSeconds");
+  auto* end = fl_value_lookup_string(args, "notAfterUnixSeconds");
+  const gint64 now = g_get_real_time();
+  gint64 remaining = seconds * G_USEC_PER_SEC;
+  if (start != nullptr || end != nullptr) {
+    if (start == nullptr || end == nullptr ||
+        fl_value_get_type(start) != FL_VALUE_TYPE_INT ||
+        fl_value_get_type(end) != FL_VALUE_TYPE_INT) return false;
+    const gint64 before = fl_value_get_int(start);
+    const gint64 after = fl_value_get_int(end);
+    const gint64 now_seconds = now / G_USEC_PER_SEC;
+    if (before < 0 || before > now_seconds || after <= now_seconds ||
+        after - before > 300) return false;
+    remaining = MIN(remaining, after * G_USEC_PER_SEC - now);
+  }
   g_autoptr(GObject) owner = G_OBJECT(g_object_new(G_TYPE_OBJECT, nullptr));
   g_object_set_data_full(owner, clipboard_text,
                          g_strdup(fl_value_get_string(value)), erase_text);
+  auto* deadline = g_new(gint64, 1);
+  *deadline = now + remaining;
+  g_object_set_data_full(owner, clipboard_deadline, deadline, g_free);
   GtkTargetEntry targets[] = {
       {const_cast<gchar*>("UTF8_STRING"), 0, 0},
       {const_cast<gchar*>("text/plain;charset=utf-8"), 0, 0},
   };
   auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-  if (!gtk_clipboard_set_with_owner(clipboard, targets, G_N_ELEMENTS(targets),
+  if (g_get_real_time() >= *deadline ||
+      !gtk_clipboard_set_with_owner(clipboard, targets, G_N_ELEMENTS(targets),
                                     provide_text, clear_text, owner)) {
     return false;
   }
-  g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, static_cast<guint>(seconds),
-                            expire_clipboard, g_object_ref(owner), g_object_unref);
+  const auto milliseconds = static_cast<guint>(MAX(1, (*deadline - g_get_real_time()) / 1000));
+  g_timeout_add_full(G_PRIORITY_DEFAULT, milliseconds, expire_clipboard,
+                     g_object_ref(owner), g_object_unref);
   return true;
 }
 

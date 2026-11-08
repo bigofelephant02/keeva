@@ -226,9 +226,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       id,
       revision,
       isCurrent: () => active && isSelected(),
-      copy: (value, remaining) => transport.copy(
+      copy: (value, _) => transport.copy(
         value.code,
-        lifetimeSeconds: remaining.clamp(1, clipboardSeconds?.call() ?? 30),
+        lifetimeSeconds: clipboardSeconds?.call(),
+        notBeforeUnixSeconds: value.periodStart,
+        notAfterUnixSeconds: value.validUntil,
       ),
     );
   }

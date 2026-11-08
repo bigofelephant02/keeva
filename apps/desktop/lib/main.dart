@@ -4046,23 +4046,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     bool valid() =>
         mounted && started == operation && identical(token, current) &&
         request == selectionRequest && selected == id && detailRevision == revision;
+    final access = RustVaultWorkspaceAccess(
+      session,
+      valid,
+      clipboard: protectedClipboard,
+    );
     return EntryTotpView(
       key: ValueKey((request, revision)),
       isCurrent: valid,
       actionsEnabled: !busy && !editing && !leaving,
-      read: (isCurrent) =>
-          totp_bridge.readEntryTotp(session, id, revision, isCurrent: isCurrent),
-      copy: (isCurrent) => totp_bridge.copyEntryTotp(
-        session,
-        id,
-        revision,
-        isCurrent: isCurrent,
-        copy: (value, _) => protectedClipboard.copy(
-          value.code,
-          notBeforeUnixSeconds: value.periodStart,
-          notAfterUnixSeconds: value.validUntil,
-        ),
-      ),
+      read: (_) => access.totp(id, revision),
+      copy: (current) => access.copyTotp(id, revision, isSelected: current),
     );
   }
 

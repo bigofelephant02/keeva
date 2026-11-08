@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/content_actions.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/macos_services.dart';
@@ -12,6 +13,28 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('clipboard adapter forwards the absolute write window', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'copySensitiveText');
+      expect(call.arguments, {
+        'text': 'synthetic',
+        'seconds': 15,
+        'notBeforeUnixSeconds': 100,
+        'notAfterUnixSeconds': 130,
+      });
+      return true;
+    });
+    expect(
+      await const ChannelSensitiveClipboard(channel).copy(
+        'synthetic',
+        lifetimeSeconds: 15,
+        notBeforeUnixSeconds: 100,
+        notAfterUnixSeconds: 130,
+      ),
+      isTrue,
+    );
+  });
 
   test(
     'cancel is distinct from malformed success; selection reaches adapter',

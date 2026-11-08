@@ -2,7 +2,12 @@ import 'package:flutter/services.dart';
 
 /// System-owned transient content transport; no vault/session business rules.
 abstract interface class SensitiveClipboard {
-  Future<bool> copy(String value, {int? lifetimeSeconds});
+  Future<bool> copy(
+    String value, {
+    int? lifetimeSeconds,
+    int? notBeforeUnixSeconds,
+    int? notAfterUnixSeconds,
+  });
   Future<void> clearOwned();
 }
 
@@ -13,10 +18,17 @@ class ChannelSensitiveClipboard implements SensitiveClipboard {
   Future<void> clearOwned() => channel.invokeMethod<void>('clearSensitiveClipboard');
 
   @override
-  Future<bool> copy(String value, {int? lifetimeSeconds}) async =>
+  Future<bool> copy(
+    String value, {
+    int? lifetimeSeconds,
+    int? notBeforeUnixSeconds,
+    int? notAfterUnixSeconds,
+  }) async =>
       await channel.invokeMethod<bool>('copySensitiveText', {
         'text': value,
         if (lifetimeSeconds != null) 'seconds': lifetimeSeconds.clamp(1, 300),
+        if (notBeforeUnixSeconds != null) 'notBeforeUnixSeconds': notBeforeUnixSeconds,
+        if (notAfterUnixSeconds != null) 'notAfterUnixSeconds': notAfterUnixSeconds,
       }) ==
       true;
 }
@@ -28,17 +40,24 @@ class MacosSensitiveClipboard implements SensitiveClipboard {
   Future<void> clearOwned() => channel.invokeMethod<void>('clearSensitiveClipboard');
 
   @override
-  Future<bool> copy(String value, {int? lifetimeSeconds}) async {
+  Future<bool> copy(
+    String value, {
+    int? lifetimeSeconds,
+    int? notBeforeUnixSeconds,
+    int? notAfterUnixSeconds,
+  }) async {
     // Existing native policy owns the expiry and exact window generation.
     final context = await channel.invokeMethod<String>('clipboardContext');
     if (context == null) return false;
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final start = notBeforeUnixSeconds ?? (lifetimeSeconds == null ? null : now);
+    final end = notAfterUnixSeconds ??
+        (lifetimeSeconds == null ? null : now + lifetimeSeconds.clamp(1, 300));
     return await channel.invokeMethod<bool>('copyText', {
           'context': context,
           'text': value,
-          if (lifetimeSeconds != null) 'notBeforeUnixSeconds': now,
-          if (lifetimeSeconds != null)
-            'notAfterUnixSeconds': now + lifetimeSeconds.clamp(1, 300),
+          if (start != null) 'notBeforeUnixSeconds': start,
+          if (end != null) 'notAfterUnixSeconds': end,
         }) ==
         true;
   }

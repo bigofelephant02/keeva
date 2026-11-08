@@ -88,9 +88,9 @@ class ClipboardRelay implements SensitiveClipboard {
         copied = transport != null
             ? await transport.copy(
                 text,
-                lifetimeSeconds: notAfterUnixSeconds == null
-                    ? null
-                    : (notAfterUnixSeconds - now).clamp(1, usesLifetime ? 300 : 30),
+                lifetimeSeconds: lifetimeSeconds,
+                notBeforeUnixSeconds: notBeforeUnixSeconds,
+                notAfterUnixSeconds: notAfterUnixSeconds,
               )
             : await channel.invokeMethod<bool>('copyText', {
                     'context': context,

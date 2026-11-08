@@ -73,10 +73,28 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                         putBoolean("android.content.extra.IS_SENSITIVE", true)
                         putString(ownerKey, nonce)
                     }
+                    val rawStart = call.argument<Any>("notBeforeUnixSeconds")
+                    val rawEnd = call.argument<Any>("notAfterUnixSeconds")
+                    require(rawStart == null || rawStart is Int || rawStart is Long)
+                    require(rawEnd == null || rawEnd is Int || rawEnd is Long)
+                    val start = (rawStart as? Number)?.toLong()
+                    val end = (rawEnd as? Number)?.toLong()
+                    val now = System.currentTimeMillis()
+                    var remaining = seconds * 1000L
+                    if (start != null || end != null) {
+                        val unixSeconds = now / 1000L
+                        require(start != null && end != null && start in 0..unixSeconds &&
+                            end > unixSeconds && end - start <= 300L)
+                        remaining = minOf(remaining, end * 1000L - now)
+                    }
+                    val deadline = android.os.SystemClock.elapsedRealtime() + remaining
                     clipboard.setPrimaryClip(clip)
                     owned = nonce
-                    expires = android.os.SystemClock.elapsedRealtime() + seconds * 1000L
-                    handler.postDelayed({ clearExpired() }, seconds * 1000L)
+                    expires = deadline
+                    handler.postDelayed(
+                        { clearExpired() },
+                        maxOf(0L, deadline - android.os.SystemClock.elapsedRealtime())
+                    )
                     result.success(true)
                 } catch (_: Exception) { result.error("clipboard", "未能复制，请重试。", null) }
                 else -> result.notImplemented()
