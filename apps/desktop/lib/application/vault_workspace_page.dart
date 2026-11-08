@@ -30,7 +30,6 @@ import 'entry_order.dart';
 import 'entry_shortcuts.dart';
 import 'action_registry.dart';
 import 'manual_backup_flow.dart';
-import '../bridge/manual_backup.dart';
 import 'vault_workspace_access.dart';
 import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
@@ -451,12 +450,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     if (transport == null || backingUp || !access.active) return;
     bool current() => mounted && access.active && identical(access, widget.access);
     setState(() => backingUp = true);
-    ManualBackupRequest? request;
     try {
-      request = await access.prepareBackup(transport);
-      if (request == null || !current()) return;
       final saved = await runManualBackupFlow(
-        request,
+        prepare: () => access.prepareBackup(transport),
         isCurrent: current,
         presentRetry: (builder) => showDialog<bool>(
           context: context,
@@ -475,7 +471,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         setState(() => error = failure.message ?? '无法创建备份，请重试。');
       }
     } finally {
-      await request?.close();
       if (current()) setState(() => backingUp = false);
     }
   }

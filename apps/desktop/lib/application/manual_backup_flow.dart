@@ -6,12 +6,29 @@ import '../bridge/manual_backup.dart';
 import '../bridge/reconcile_output.dart';
 import '../src/rust/api.dart' show BridgeManualBackupOutcome;
 
-/// Continue only the original Rust backup request after an uncertain result.
-Future<bool> runManualBackupFlow(
-  ManualBackupRequest request, {
+/// Own the destination request through completion, including cancellation
+/// while the platform picker is open or while an output is being reconciled.
+Future<bool> runManualBackupFlow({
+  required Future<ManualBackupRequest?> Function() prepare,
   required bool Function() isCurrent,
   required Future<bool?> Function(WidgetBuilder) presentRetry,
 }) async {
+  if (!isCurrent()) return false;
+  final request = await prepare();
+  if (request == null) return false;
+  try {
+    return await _completeManualBackup(request, isCurrent, presentRetry);
+  } finally {
+    await request.close();
+  }
+}
+
+/// Continue only the original Rust backup request after an uncertain result.
+Future<bool> _completeManualBackup(
+  ManualBackupRequest request,
+  bool Function() isCurrent,
+  Future<bool?> Function(WidgetBuilder) presentRetry,
+) async {
   var shouldRun = true;
   var explicitRetry = false;
   var message = '';

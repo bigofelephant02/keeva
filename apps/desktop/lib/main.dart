@@ -5378,23 +5378,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         started == operation &&
         identical(current, token) &&
         selection == sourceSelection;
-    manual_backup.ManualBackupRequest? request;
+    setState(() {
+      busy = true;
+      error = null;
+    });
     try {
       var state = await state_bridge.readSessionWriteState(
         session,
         isCurrent: isCurrent,
       );
-      if (!isCurrent() || busy || editing || leaving) return;
+      if (!isCurrent() || editing || leaving) return;
       requireConfirmedMutationState();
       if (state.needsRecovery)
         throw PlatformException(
           code: 'backup',
           message: '暂时无法创建备份，请重新打开密码库以完成上次保存。',
         );
-      setState(() {
-        busy = true;
-        error = null;
-      });
       if (state.dirty) {
         final revision = state.revision;
         if (!state.canSave) {
@@ -5427,15 +5426,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             message: '修改已保存，但暂时无法创建备份，请稍后重试。',
           );
       }
-      request = await manual_backup.prepareManualBackup(
-        access: access,
-        session: session,
-        expectedRevision: state.revision,
-        isCurrent: isCurrent,
-      );
-      if (request == null || !isCurrent()) return;
+      final revision = state.revision;
       final saved = await runManualBackupFlow(
-        request,
+        prepare: () => manual_backup.prepareManualBackup(
+          access: access,
+          session: session,
+          expectedRevision: revision,
+          isCurrent: isCurrent,
+        ),
         isCurrent: isCurrent,
         presentRetry: (builder) async {
           try {
@@ -5457,7 +5455,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (isCurrent()) setState(() => failure(e));
     } finally {
       editorContext = null;
-      await request?.close();
       if (isCurrent()) {
         setState(() => busy = false);
         await synchronize();
