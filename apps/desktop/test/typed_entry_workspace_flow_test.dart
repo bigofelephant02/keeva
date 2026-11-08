@@ -83,6 +83,28 @@ Future<void> openAttachments(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('native workspace stops retrying an accepted save that requires recovery', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..forcedSaveError = 'core_14';
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic recovery candidate',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('完成上次保存的恢复'), findsOneWidget);
+    expect(find.text('Synthetic recovery candidate'), findsOneWidget);
+    expect(tester.widget<KButton>(find.byKey(const Key('workspace-save'))).onPressed, isNull);
+    await nativeEvent(tester, const MethodCall('saveRequested'));
+    expect(core.fieldEdits, 1);
+    expect(core.saves, 1);
+  });
+
   testWidgets(
     'accepted structural undo retires a committed workspace receipt before later saves',
     (tester) async {

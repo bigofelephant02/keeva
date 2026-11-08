@@ -4375,7 +4375,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         debugPrint('[save] stage=editor error=${e.code} staged=$workspaceStaged');
       }
       final kind = classifyDraftSaveFailure(e, accepted: workspaceStaged);
-      if (kind == DraftSaveFailureKind.submissionUnconfirmed) {
+      if (kind == DraftSaveFailureKind.submissionUnconfirmed ||
+          kind == DraftSaveFailureKind.recoveryRequired) {
         setState(() {
           draftLifecycleController.saveFailed(instance);
           workspaceSubmissionBlocked = true;

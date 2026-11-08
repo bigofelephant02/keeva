@@ -406,7 +406,8 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         final kind = classifyDraftSaveFailure(failure, accepted: staged);
         setState(() {
           blocked = kind == DraftSaveFailureKind.submissionUnconfirmed ||
-              kind == DraftSaveFailureKind.sourceConflict;
+              kind == DraftSaveFailureKind.sourceConflict ||
+              kind == DraftSaveFailureKind.recoveryRequired;
           error = draftSaveFailureMessage(kind, failure);
         });
       }
