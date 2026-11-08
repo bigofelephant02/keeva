@@ -325,7 +325,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return state.revision;
   }
 
-  Future<bool> restoreDocumentBackup(
+  Future<bool> restoreBackup(
     BackupReadScope read,
     core.BridgeBackupVerification verification,
     String password,
@@ -341,6 +341,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       revision: revision,
       password: password,
       writeAccess: factory,
+      renewAuthorization: authorizeWrite,
       isCurrent: () => active && isCommandCurrent(),
     );
   }
@@ -641,19 +642,26 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     revision,
     isCurrent: () => active && (isSelected?.call() ?? true),
   ));
+  Future<BigInt?> prepareBackupRevision({
+    required bool Function() isCommandCurrent,
+    Future<void> Function(BigInt revision)? save,
+  }) => prepareBackupSession(
+    session: session,
+    isCurrent: () => active && isCommandCurrent(),
+    authorize: authorizeWrite,
+    save: save ?? (writeAccess == null ? null : saveDocument),
+  );
+
   @override
   Future<ManualBackupRequest?> prepareBackup(
     ManualBackupAccess access, {
     required bool Function() isCommandCurrent,
-    Future<bool> Function()? authorize,
     Future<void> Function(BigInt revision)? save,
   }) async {
     bool current() => active && isCommandCurrent();
-    final revision = await prepareBackupSession(
-      session: session,
-      isCurrent: current,
-      authorize: authorize,
-      save: save ?? (writeAccess == null ? null : saveDocument),
+    final revision = await prepareBackupRevision(
+      isCommandCurrent: current,
+      save: save,
     );
     if (revision == null || !current()) return null;
     return prepareManualBackup(

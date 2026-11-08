@@ -1807,6 +1807,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (access == null) return;
     final started = operation, selection = sourceSelection;
     final session = token;
+    final workspace = workspaceAccess;
     bool isCurrent() =>
         mounted &&
         started == operation &&
@@ -1814,8 +1815,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         identical(session, token);
     setState(() => editing = true);
     try {
-      final unlocked = BridgeUnlockState.parse(session);
-      if (unlocked != null) {
+      if (workspace != null) {
         final ready = await prepareBackupBrowser(
           isCurrent: isCurrent,
           onBusyChanged: (preparing) => setState(() {
@@ -1824,13 +1824,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }),
           prepare: () {
             requireConfirmedMutationState();
-            return prepareBackupSession(
-              session: unlocked,
-              isCurrent: isCurrent,
-              authorize: () => authorizeSelectedEditing({
-                ...session!,
-                'selection': selection,
-              }),
+            return workspace.prepareBackupRevision(
+              isCommandCurrent: isCurrent,
               save: (revision) async {
                 await saveBoundSession(session!, expectedRevision: revision.toInt());
                 if (isCurrent()) setState(() => dirty = false);
@@ -1847,15 +1842,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       await browseBackups(
         access: access,
         selection: selection,
-        session: unlocked,
+        session: workspace?.session,
         isCurrent: isCurrent,
         present: <T>(builder) => showBackupDialog<T>(
           context: context,
           builder: builder,
         ),
-        restore: unlocked == null ? null : restoreBackup,
-        unavailableRestoreHint: unlocked == null
+        restore: workspace?.writeAccess == null ? null : restoreBackup,
+        unavailableRestoreHint: workspace == null
             ? '解锁当前密码库后，可重新浏览并恢复备份。'
+            : workspace.writeAccess == null
+            ? '可以校验备份内容。'
             : null,
       );
     } on PlatformException catch (e) {
@@ -1899,8 +1896,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   ) async {
     if (busy || leaving || workspaceOpen) return;
     final request = operation, selection = sourceSelection, session = token;
-    final unlocked = BridgeUnlockState.parse(session);
-    if (unlocked == null) return;
+    final workspace = workspaceAccess;
+    if (workspace == null) return;
     bool isCurrent() =>
         mounted &&
         request == operation &&
@@ -1916,7 +1913,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool restored = false, restoring = false;
     try {
       restored = await confirmAndRestoreBackup(
-        session: unlocked,
+        session: workspace.session,
         isCurrent: isCurrent,
         present: (builder) => showBackupDialog<bool>(
           context: context,
@@ -1929,18 +1926,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         restore: (revision) {
           restoring = true;
           setState(() => busy = true);
-          return restoreBackupAfterConfirmation(
-            session: unlocked,
-            read: scope,
-            verification: verification,
-            revision: revision,
-            password: password,
-            writeAccess: () => _safeWriteAccess,
-            isCurrent: isCurrent,
-            renewAuthorization: () => authorizeSelectedEditing({
-              ...session!,
-              'selection': selection,
-            }),
+          return workspace.restoreBackup(
+            scope,
+            verification,
+            password,
+            revision,
+            isCommandCurrent: isCurrent,
           );
         },
       );
@@ -4286,7 +4277,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         prepare: () => access.prepareBackup(
           transport,
           isCommandCurrent: commandCurrent,
-          authorize: () => authorizeSelectedEditing(current),
           save: (revision) async {
             await saveBoundSession(current, expectedRevision: revision.toInt());
             if (isCurrent()) setState(() => dirty = false);

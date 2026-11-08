@@ -626,11 +626,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     try {
       final ready = await prepareBackupBrowser(
         isCurrent: current,
-        prepare: () => prepareBackupSession(
-          session: access.session,
-          isCurrent: current,
-          save: access.writeAccess == null ? null : access.saveDocument,
-        ),
+        prepare: () => access.prepareBackupRevision(isCommandCurrent: current),
         presentRetry: present<bool>,
       );
       if (!ready) return;
@@ -648,7 +644,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                     isCurrent: current,
                     present: present<bool>,
                     requireWriter: true,
-                    restore: (revision) => access.restoreDocumentBackup(
+                    restore: (revision) => access.restoreBackup(
                       read, verification, password, revision,
                       isCommandCurrent: current,
                     ),

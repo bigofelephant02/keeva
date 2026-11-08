@@ -158,7 +158,7 @@ void main() {
       ),
     );
     final confirmed = await access.documentCleanRevision();
-    Future<void> run() => access.restoreDocumentBackup(
+    Future<void> run() => access.restoreBackup(
       read, verification, 'synthetic-existing-only', confirmed,
       isCommandCurrent: () => true,
     );
@@ -177,21 +177,21 @@ void main() {
     final confirmed = api.observedRevision;
     api.canSave = false;
     var renewals = 0;
+    final workspace = RustVaultWorkspaceAccess(
+      session,
+      () => current,
+      writeAccess: () => macosSafeWriteAccess,
+      authorizeWrite: () async {
+        renewals++;
+        api.canSave = true;
+        api.observedRevision += BigInt.one;
+        return true;
+      },
+    );
     await expectLater(
-      restoreBackupAfterConfirmation(
-        session: session,
-        read: read,
-        verification: verification,
-        revision: confirmed,
-        password: 'synthetic-existing-only',
-        writeAccess: () => macosSafeWriteAccess,
-        isCurrent: () => current,
-        renewAuthorization: () async {
-          renewals++;
-          api.canSave = true;
-          api.observedRevision += BigInt.one;
-          return true;
-        },
+      workspace.restoreBackup(
+        read, verification, 'synthetic-existing-only', confirmed,
+        isCommandCurrent: () => current,
       ),
       code('core_10'),
     );
