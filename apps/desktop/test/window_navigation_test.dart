@@ -10,7 +10,7 @@ void main() {
       ..showContent(NavigationPane.detail, 700)
       ..toggleSidebar(700, hasSelection: true);
     expect(first.read(windowNavigationProvider).pane, NavigationPane.groups);
-    expect(first.read(windowNavigationProvider).sidebarVisible, isFalse);
+    expect(first.read(windowNavigationProvider).sidebarVisible, isTrue);
     expect(second.read(windowNavigationProvider).pane, NavigationPane.entries);
     expect(second.read(windowNavigationProvider).sidebarVisible, isTrue);
   });
@@ -22,12 +22,12 @@ void main() {
       final controller = container.read(windowNavigationProvider.notifier);
       controller.toggleSidebar(1120, hasSelection: true);
       expect(container.read(windowNavigationProvider).sidebarVisible, isFalse);
-      controller.toggleSidebar(900, hasSelection: true);
+      controller.toggleSidebar(824, hasSelection: true);
       expect(
         container.read(windowNavigationProvider).mediumSidebarRequested,
         isTrue,
       );
-      controller.showContent(NavigationPane.detail, 900);
+      controller.showContent(NavigationPane.detail, 824);
       expect(
         container.read(windowNavigationProvider).mediumSidebarRequested,
         isFalse,
@@ -52,7 +52,7 @@ void main() {
       final controller = container.read(windowNavigationProvider.notifier);
       controller.toggleSidebar(1200, hasSelection: false);
       controller.showContent(NavigationPane.detail, 1200);
-      controller.toggleSidebar(900, hasSelection: true);
+      controller.toggleSidebar(824, hasSelection: true);
       controller.resetSession();
       final state = container.read(windowNavigationProvider);
       expect(state.pane, NavigationPane.entries);

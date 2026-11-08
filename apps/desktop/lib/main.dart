@@ -3683,36 +3683,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> restoreNavigationLocation(int started) async {
     final session = token;
-    if (session == null || started != operation) return;
+    if (session == null) return;
+    bool isCurrent() =>
+        mounted && started == operation && identical(session, token);
     try {
-      final location = await coreChannel.invokeMapMethod<String, dynamic>(
-        'navigationLocation',
-        session,
-      );
-      if (!mounted || started != operation || location == null) return;
-      final destination = VaultNavigationLocation.parse(location);
-      if (destination == null) return;
-      final section = destination.section;
-      final group = destination.group;
-      if (section == VaultNavigationSection.group && group != null) {
-        // Group pages remain Rust projections. Find the saved UUID in the
-        // current tree before applying it; deleted groups fall back to All.
-        while (!groups.any((item) => item['id'] == group) &&
-            groups.length < groupTotal) {
+      final destination = await restoreVaultNavigation(
+        read: () async => VaultNavigationLocation.parse(
+          await coreChannel.invokeMapMethod<String, dynamic>(
+            'navigationLocation',
+            session,
+          ),
+        ),
+        isCurrent: isCurrent,
+        hasGroup: (id) => groups.any((item) => item['id'] == id),
+        loadMoreGroups: () async {
+          if (groups.length >= groupTotal) return false;
           final previous = groups.length;
           await loadGroups(more: true);
-          if (!mounted || started != operation) return;
-          if (groups.length <= previous) break;
-        }
-      }
-      if (!mounted || started != operation) return;
+          return groups.length > previous;
+        },
+      );
+      if (!isCurrent() || destination == null) return;
       setState(() {
-        selectedGroup =
-            section == VaultNavigationSection.group &&
-                group != null &&
-                groups.any((item) => item['id'] == group)
-            ? group
-            : null;
+        selectedGroup = destination.group;
         favoritesOnly = destination.favorites;
         recentOnly = destination.recent;
       });

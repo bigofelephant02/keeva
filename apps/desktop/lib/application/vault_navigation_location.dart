@@ -52,3 +52,24 @@ class VaultNavigationLocation {
     if (group != null) 'group': group,
   };
 }
+
+
+/// Resolve optional stored navigation against the current Rust group projection.
+Future<VaultNavigationLocation?> restoreVaultNavigation({
+  required Future<VaultNavigationLocation?> Function() read,
+  required bool Function() isCurrent,
+  required bool Function(String) hasGroup,
+  Future<bool> Function()? loadMoreGroups,
+}) async {
+  if (!isCurrent()) return null;
+  final location = await read();
+  if (!isCurrent() || location == null) return null;
+  final group = location.group;
+  if (group == null) return location;
+  while (!hasGroup(group) && loadMoreGroups != null) {
+    final loaded = await loadMoreGroups();
+    if (!isCurrent()) return null;
+    if (!loaded) break;
+  }
+  return VaultNavigationLocation.forGroup(hasGroup(group) ? group : null);
+}

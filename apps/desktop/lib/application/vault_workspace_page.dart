@@ -182,13 +182,24 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final metadataLoaded = refreshEntryMetadata();
     if (ref.read(appPreferencesProvider).restoreNavigation) {
       try {
-        final location = await access.navigationLocation();
-        await groupsLoaded;
-        if (mounted && access.active && !navigationChosen &&
-            search.text.isEmpty && location != null) {
-          final match = groups.where((item) => item.id == location.group).firstOrNull;
+        bool isCurrent() =>
+            mounted &&
+            access.active &&
+            identical(access, widget.access) &&
+            !navigationChosen &&
+            search.text.isEmpty;
+        final location = await restoreVaultNavigation(
+          read: () async {
+            final location = await access.navigationLocation();
+            await groupsLoaded;
+            return location;
+          },
+          isCurrent: isCurrent,
+          hasGroup: (id) => groupIndex.containsKey(id),
+        );
+        if (isCurrent() && location != null) {
           setState(() {
-            group = match?.id;
+            group = location.group;
             favoritesOnly = location.favorites;
             recentOnly = location.recent;
           });
