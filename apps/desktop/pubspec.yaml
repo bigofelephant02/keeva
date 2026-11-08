@@ -13,6 +13,7 @@ dependencies:
     sdk: flutter
   lpinyin: 2.0.3
   clock: 1.1.3
+  crypto: 3.0.8
   flutter_riverpod: 3.4.3
   flutter_rust_bridge: 2.13.0
 dev_dependencies:

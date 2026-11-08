@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -757,6 +758,37 @@ void main() {
     expect(core.cleanups, 1);
     expect(files.cleanupClosed, 1);
     expect(core.unlocks, 1);
+  });
+
+  test('Linux reopens an old stored path by its stable recent ID', () async {
+    final directory = await Directory.systemTemp.createTemp('keelune-recent-id-');
+    addTearDown(() => directory.delete(recursive: true));
+    final path = (await File('${directory.path}/synthetic.kdbx').writeAsBytes([0])).path;
+    const channel = MethodChannel('dev.keeplune/linux-documents');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var stored = jsonEncode([path]);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'readRecent':
+          return stored;
+        case 'writeRecent':
+          stored = call.arguments as String;
+          return null;
+        default:
+          fail('unexpected recent storage call');
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    const files = LinuxDocumentFiles();
+    final id = (await files.recent()).single.id;
+
+    expect(id, isNot(contains(path)));
+    expect((await files.reopen(id)).encryptedPath, path);
+    expect(await files.remember(path), id);
+    expect((await files.recent()).single.id, id);
+    expect(stored, jsonEncode([path]));
+    await files.forget(id);
+    expect(await files.recent(), isEmpty);
   });
 
   test('Linux document unlock sends exact recovery and save identities', () async {

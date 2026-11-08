@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -60,6 +63,16 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
 
   String _name(String path) => File(path).uri.pathSegments.last;
 
+  String _recentId(String path) => sha256.convert(utf8.encode(path)).toString();
+
+  Future<String?> _recentPath(String id) async {
+    for (final path in await _history.locations()) {
+      if (_recentId(path) == id) return path;
+    }
+    return null;
+  }
+
+
   @override
   Future<SelectedDocument?> choose() async {
     try {
@@ -82,30 +95,34 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   @override
   Future<List<RecentLocation>> recent() async => [
     for (final path in await _history.locations())
-      RecentLocation(id: path, name: _name(path)),
+      RecentLocation(id: _recentId(path), name: _name(path)),
   ];
 
   @override
   Future<String> remember(String selectionId) async {
     await _history.remember(selectionId);
-    return selectionId;
+    return _recentId(selectionId);
   }
 
   @override
   Future<void> release(String id) async {}
 
   @override
-  Future<void> forget(String id) => _history.forget(id);
+  Future<void> forget(String id) async {
+    final path = await _recentPath(id);
+    if (path != null) await _history.forget(path);
+  }
 
   @override
   Future<void> clearRecent() => _history.clear();
 
   @override
   Future<SelectedDocument> reopen(String id) async {
-    if (!(await _history.locations()).contains(id)) {
+    final path = await _recentPath(id);
+    if (path == null) {
       throw const PlatformFailure('file_access', '最近记录已失效，请重新选择密码库。');
     }
-    return refresh(id);
+    return refresh(path);
   }
 
   @override
