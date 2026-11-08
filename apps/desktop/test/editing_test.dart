@@ -175,7 +175,10 @@ class SyntheticCore {
     switch (call.method) {
       case 'preferences':
         // Most editor tests explicitly start with automatic recent opening disabled.
-        return {'restoreRecentVault': false};
+        return {
+          'restoreRecentVault': false,
+          'restoreNavigation': navigationLocation != null || navigationCompletion != null,
+        };
       case 'navigationLocation':
         if (navigationCompletion != null) return navigationCompletion!.future;
         return navigationLocation;

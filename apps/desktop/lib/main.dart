@@ -3437,6 +3437,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await navigationController.restoreLocation(
       read: access.navigationLocation,
       isCurrent: () => access.active && started == operation,
+      enabled: () => ref.read(appPreferencesProvider).restoreNavigation,
       hasGroup: (id) => groups.any((item) => item['id'] == id),
       loadMoreGroups: () async {
         if (groups.length >= groupTotal) return false;
@@ -3458,6 +3459,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     unawaited(navigationController.rememberLocation(
       write: access.rememberNavigation,
       isCurrent: () => access.active,
+      enabled: () => ref.read(appPreferencesProvider).restoreNavigation,
     ));
     unawaited(refreshStructuralHistory());
     void clearBatch() {

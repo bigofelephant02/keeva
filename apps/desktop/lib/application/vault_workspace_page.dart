@@ -187,7 +187,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       execute: changeGroupStructure,
     ),
   );
-  bool navigationChosen = false;
+  bool navigationChosen = false, navigationReady = false;
   bool get loading => entryList.loading;
   bool get recentOnly => sidebarLocation.recent;
   bool get favoritesOnly => sidebarLocation.favorites;
@@ -227,34 +227,23 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final access = widget.access;
     final groupsLoaded = loadGroups();
     final metadataLoaded = refreshEntryMetadata();
-    if (ref.read(appPreferencesProvider).restoreNavigation) {
-      await navigationController.restoreLocation(
-        read: () async {
-          final location = await access.navigationLocation();
-          await groupsLoaded;
-          return location;
-        },
-        isCurrent: () =>
-            mounted && access.active && identical(access, widget.access) &&
-            !navigationChosen && search.text.isEmpty &&
-            ref.read(appPreferencesProvider).restoreNavigation,
-        hasGroup: groupIndex.containsKey,
-        loadMoreGroups: loadMoreGroups,
-      );
-    }
+    await navigationController.restoreLocation(
+      read: () async {
+        final location = await access.navigationLocation();
+        await groupsLoaded;
+        return location;
+      },
+      isCurrent: () =>
+          mounted && access.active && identical(access, widget.access) &&
+          !navigationChosen && search.text.isEmpty,
+      enabled: () => ref.read(appPreferencesProvider).restoreNavigation,
+      hasGroup: groupIndex.containsKey,
+      loadMoreGroups: loadMoreGroups,
+    );
+    if (!mounted || !access.active || !identical(access, widget.access)) return;
+    navigationReady = true;
     await metadataLoaded;
     if (mounted && access.active && !navigationChosen) await load();
-  }
-
-  void rememberNavigation() {
-    navigationChosen = true;
-    if (!ref.read(appPreferencesProvider).restoreNavigation) return;
-    final access = widget.access;
-    unawaited(navigationController.rememberLocation(
-      write: access.rememberNavigation,
-      isCurrent: () => mounted && access.active &&
-          ref.read(appPreferencesProvider).restoreNavigation,
-    ));
   }
 
   @override
@@ -298,6 +287,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   Future<void> load([int next = 0]) async {
     debounce?.cancel();
     final access = widget.access;
+    if (navigationReady || navigationChosen) {
+      unawaited(navigationController.rememberLocation(
+        write: access.rememberNavigation,
+        isCurrent: () => mounted && access.active && identical(access, widget.access),
+        enabled: () => ref.read(appPreferencesProvider).restoreNavigation,
+      ));
+    }
     await entryList.load(
       read: access.entries,
       location: sidebarLocation,
@@ -384,7 +380,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       if (clearSearch) search.clear();
       navigationController.chooseLocation(location, showContent: clearSearch);
     });
-    rememberNavigation();
+    navigationChosen = true;
     unawaited(load());
   }
 

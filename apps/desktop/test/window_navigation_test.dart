@@ -58,6 +58,30 @@ void main() {
     expect(writes, ['first', 'current']);
   });
 
+  test('disabling navigation restoration revokes pending reads and writes', () async {
+    final container = ProviderContainer.test();
+    final controller = container.read(windowNavigationProvider.notifier);
+    final location = Completer<VaultNavigationLocation?>();
+    var enabled = true, writes = 0;
+    final restoration = controller.restoreLocation(
+      read: () => location.future,
+      isCurrent: () => true,
+      hasGroup: (_) => true,
+      enabled: () => enabled,
+    );
+    final queued = controller.rememberLocation(
+      write: (_) async { writes++; },
+      isCurrent: () => true,
+      enabled: () => enabled,
+    );
+    enabled = false;
+    location.complete(VaultNavigationLocation.forGroup('obsolete'));
+    await Future.wait([restoration, queued]);
+
+    expect(container.read(windowNavigationProvider).location.group, isNull);
+    expect(writes, 0);
+  });
+
   test('window routing does not leak between provider scopes', () {
     final first = ProviderContainer.test();
     final second = ProviderContainer.test();

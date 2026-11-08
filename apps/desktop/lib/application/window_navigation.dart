@@ -37,9 +37,12 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     required bool Function() isCurrent,
     required bool Function(String) hasGroup,
     Future<bool> Function()? loadMoreGroups,
+    bool Function()? enabled,
   }) async {
     final revision = _locationRevision;
-    bool current() => isCurrent() && revision == _locationRevision;
+    bool current() => isCurrent() &&
+        revision == _locationRevision && (enabled?.call() ?? true);
+    if (!current()) return;
     try {
       final location = await restoreVaultNavigation(
         read: read,
@@ -56,11 +59,14 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   Future<void> rememberLocation({
     required Future<void> Function(VaultNavigationLocation) write,
     required bool Function() isCurrent,
+    bool Function()? enabled,
   }) {
     final location = state.location;
     final revision = _locationRevision;
     return _locationWrite = _locationWrite.then((_) async {
-      if (isCurrent() && revision == _locationRevision) await write(location);
+      if (isCurrent() && revision == _locationRevision && (enabled?.call() ?? true)) {
+        await write(location);
+      }
     }).catchError((Object _) {
       // Browsing remains available when local navigation storage fails.
     });
