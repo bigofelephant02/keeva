@@ -42,16 +42,15 @@ class ClipboardRelay implements GuardedSensitiveClipboard {
   }
 
   @override
-  Future<bool?> withCopyAuthority(
-    Future<bool> Function(bool Function() authorityIsCurrent) copy,
+  Future<T?> withCopyAuthority<T extends Object>(
+    Future<T> Function(bool Function() authorityIsCurrent) copy,
   ) async {
     final started = revision;
     final context = await contextForInput();
     bool current() => started == revision && accepts(context);
     if (!current()) return null;
-    final copied = await copy(current);
-    // The relay reports rejected writes while its authority is current.
-    return current() && copied ? true : null;
+    final result = await copy(current);
+    return current() ? result : null;
   }
 
   @override

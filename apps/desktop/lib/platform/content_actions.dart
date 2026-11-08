@@ -13,8 +13,8 @@ abstract interface class SensitiveClipboard {
 
 /// Optional system clipboard authority that must survive a delayed field read.
 abstract interface class GuardedSensitiveClipboard implements SensitiveClipboard {
-  Future<bool?> withCopyAuthority(
-    Future<bool> Function(bool Function() authorityIsCurrent) copy,
+  Future<T?> withCopyAuthority<T extends Object>(
+    Future<T> Function(bool Function() authorityIsCurrent) copy,
   );
 }
 

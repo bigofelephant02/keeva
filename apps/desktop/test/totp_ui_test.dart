@@ -5,6 +5,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/main.dart' show coreChannel;
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 
@@ -101,6 +102,31 @@ void main() {
     expect(core.pasteboardWrites, 0);
     expect(find.text('已复制验证码，将自动清除'), findsNothing);
   });
+  totpTest(
+    'clipboard context changes revoke a pending fresh-code read',
+    (tester) async {
+      final core = TotpCore()..copyQuery = Completer<String?>();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('copy-totp')));
+      await tester.pump();
+      expect(core.queries, 2);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+        coreChannel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('clipboardContextChanged'),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+      core.copyQuery!.complete(core.projection(fresh: true));
+      await tester.pumpAndSettle();
+
+      expect(core.copies, isEmpty);
+      expect(find.text('已复制验证码，将自动清除'), findsNothing);
+      expect(find.byKey(const Key('totp-panel')), findsOneWidget);
+    },
+  );
+
   totpTest(
     'lock while a native clipboard write is queued prevents late success feedback',
     (tester) async {

@@ -418,9 +418,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       copy: (value) =>
           transport.copy(value, lifetimeSeconds: clipboardSeconds?.call()),
     );
-    return transport is GuardedSensitiveClipboard
-        ? transport.withCopyAuthority(copy)
-        : copy(() => true);
+    if (transport is GuardedSensitiveClipboard) {
+      // The relay already reports a rejected write while its authority is live.
+      return await transport.withCopyAuthority(copy) == true ? true : null;
+    }
+    return copy(() => true);
   }
 
   @override
@@ -487,18 +489,23 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final transport = clipboard;
     if (transport == null) return TotpCopyResult.unavailable;
-    return copyEntryTotp(
-      session,
-      id,
-      revision,
-      isCurrent: () => active && isSelected(),
-      copy: (value, _) => transport.copy(
-        value.code,
-        lifetimeSeconds: clipboardSeconds?.call(),
-        notBeforeUnixSeconds: value.periodStart,
-        notAfterUnixSeconds: value.validUntil,
-      ),
-    );
+    Future<TotpCopyResult> copy(bool Function() authorityIsCurrent) =>
+        copyEntryTotp(
+          session,
+          id,
+          revision,
+          isCurrent: () => active && isSelected() && authorityIsCurrent(),
+          copy: (value, _) => transport.copy(
+            value.code,
+            lifetimeSeconds: clipboardSeconds?.call(),
+            notBeforeUnixSeconds: value.periodStart,
+            notAfterUnixSeconds: value.validUntil,
+          ),
+        );
+    if (transport is GuardedSensitiveClipboard) {
+      return await transport.withCopyAuthority(copy) ?? TotpCopyResult.revoked;
+    }
+    return copy(() => true);
   }
 
   @override
