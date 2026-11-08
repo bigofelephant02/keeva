@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/bridge/document_restore.dart';
@@ -93,6 +94,7 @@ class SaveApi extends SyntheticRustApi {
 
 class RecoverySaveApi extends SaveApi {
   int abandoned = 0;
+  BigInt observedRevision = BigInt.from(4);
   frb.BridgeRecoveryUnlockError? restoreFailure;
   @override
   Future<frb.BridgeRecoveryUnlock> crateApiRestoreVault({
@@ -120,7 +122,7 @@ class RecoverySaveApi extends SaveApi {
     required BigInt epoch,
   }) async => frb.BridgeSessionWriteState(
     epoch: epoch,
-    revision: BigInt.from(4),
+    revision: observedRevision,
     dirty: true,
     canSave: true,
     needsRecovery: false,
@@ -264,6 +266,44 @@ void main() {
   );
   Future<frb.BridgeSaveState> save() =>
       safeSaveVault(session, access: macosSafeWriteAccess, isCurrent: () => current);
+  for (final revisionChanged in [false, true]) {
+    test('workspace rechecks the revision after renewing write access: changed=$revisionChanged', () async {
+      final rust = RecoverySaveApi();
+      RustLib.dispose();
+      RustLib.initMock(api: rust);
+      var renewals = 0, scopeRequests = 0;
+      final authorizationChanges = <bool>[];
+      scopeWait = () async {
+        if (++scopeRequests == 1) throw PlatformException(code: 'grant_missing');
+      };
+      final workspace = RustVaultWorkspaceAccess(
+        session,
+        () => current,
+        writeAccess: () => macosSafeWriteAccess,
+        authorizeWrite: () async {
+          renewals++;
+          if (revisionChanged) rust.observedRevision += BigInt.one;
+          return true;
+        },
+        onWriteAuthorizationChanged: authorizationChanges.add,
+      );
+      final save = workspace.saveWorkspace(expectedRevision: 4);
+      if (revisionChanged) {
+        await expectLater(save, throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_10')));
+        expect(rust.calls, 0);
+        expect(scopeRequests, 1);
+        expect(authorizationChanges, isEmpty);
+      } else {
+        await save;
+        expect(rust.calls, 1);
+        expect(rust.expected, BigInt.from(4));
+        expect(scopeRequests, 2);
+        expect(authorizationChanges, [true]);
+      }
+      expect(renewals, 1);
+    });
+  }
+
   for (final outcome in ['saved', 'rejected', 'uncertain', 'password', 'late lock']) {
     test('document recovery only publishes a confirmed save: $outcome', () async {
       final recovery = RecoverySaveApi();

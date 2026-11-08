@@ -660,6 +660,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       writeAccess: session.editable && services.safeWriteAccess != null
           ? () => services.safeWriteAccess!
           : null,
+      authorizeWrite: () => authorizeSelectedEditing(token),
+      onWriteAuthorizationChanged: (canSave) {
+        if (mounted) setState(() => authorized = canSave);
+      },
     );
   }
 
@@ -4133,55 +4137,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     required bool Function() isCurrent,
     int? expectedRevision,
   }) async {
-    return safeSaveVault(
-      session,
-      access: _safeWriteAccess,
+    final access = workspaceAccess;
+    final current = access?.session;
+    if (!isCurrent() ||
+        access == null ||
+        current == null ||
+        current.host != session.host ||
+        current.handle != session.handle ||
+        current.epoch != session.epoch ||
+        current.selection != session.selection) {
+      throw PlatformException(code: 'core_4', message: '保存操作已失效');
+    }
+    return access.saveWorkspace(
       expectedRevision: expectedRevision,
-      isCurrent: isCurrent,
-      renewAuthorization: (revision) async {
-        final current = token;
-        final active = BridgeUnlockState.parse(current);
-        if (!isCurrent() ||
-            active == null ||
-            active.host != session.host ||
-            active.handle != session.handle ||
-            active.epoch != session.epoch ||
-            active.selection != session.selection) {
-          throw PlatformException(code: 'core_4', message: '保存操作已失效');
-        }
-        final before = await state_bridge.readSessionWriteState(
-          session,
-          isCurrent: isCurrent,
-        );
-        if (before.needsRecovery) {
-          throw PlatformException(
-            code: 'core_14',
-            message: '上次保存尚未完成，修改仍保留，请重新打开密码库。',
-          );
-        }
-        if (before.revision != BigInt.from(revision)) {
-          throw PlatformException(code: 'core_10', message: '密码库已改变，修改仍保留。');
-        }
-        if (!await authorizeSelectedEditing(current)) return false;
-        if (!isCurrent()) {
-          throw PlatformException(code: 'core_4', message: '保存操作已失效');
-        }
-        final after = await state_bridge.readSessionWriteState(
-          session,
-          isCurrent: isCurrent,
-        );
-        if (after.needsRecovery) {
-          throw PlatformException(
-            code: 'core_14',
-            message: '上次保存尚未完成，修改仍保留，请重新打开密码库。',
-          );
-        }
-        if (after.revision != BigInt.from(revision)) {
-          throw PlatformException(code: 'core_10', message: '密码库已改变，修改仍保留。');
-        }
-        if (isCurrent()) setState(() => authorized = after.canSave);
-        return after.canSave;
-      },
+      isCommandCurrent: isCurrent,
     );
   }
 
