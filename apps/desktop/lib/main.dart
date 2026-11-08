@@ -3930,10 +3930,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final session = BridgeUnlockState.parse(current);
     if (session == null)
       throw PlatformException(code: 'core_1', message: '保存会话无效，请重新打开密码库');
+    bool stillCurrent() =>
+        mounted && started == operation && identical(current, token);
     final saved = await saveCurrentSession(
       session,
-      isCurrent: () =>
-          mounted && started == operation && identical(current, token),
+      isCurrent: stillCurrent,
       expectedRevision:
           expectedRevision ??
           (identical(current, pendingWorkspaceSession)
@@ -3944,6 +3945,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               : null) ??
           pendingStructuralUndo?.pendingRevision,
     );
+    if (!stillCurrent()) {
+      throw PlatformException(code: 'core_4', message: '保存操作已失效');
+    }
     pendingStructuralUndo = null;
     if (identical(current, pendingWorkspaceSession)) {
       pendingWorkspaceSave = null;
@@ -3974,6 +3978,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       session,
       isCurrent: isCurrent,
     );
+    if (!isCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
     setState(() {
       dirty = state.dirty;
       authorized = state.canSave && !state.needsRecovery;

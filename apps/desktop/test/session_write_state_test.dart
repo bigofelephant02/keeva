@@ -12,7 +12,7 @@ import 'flutter_test_config.dart';
 
 class StateApi extends SyntheticRustApi {
   int calls = 0, epoch = 1, abandoned = 0;
-  bool save = false;
+  bool save = false, dirty = true;
   Object? failure;
   void Function()? completing;
   @override
@@ -42,7 +42,7 @@ class StateApi extends SyntheticRustApi {
     return frb.BridgeSessionWriteState(
       epoch: BigInt.from(this.epoch),
       revision: BigInt.from(7),
-      dirty: true,
+      dirty: dirty,
       canSave: save,
       needsRecovery: false,
       readOnlyReasons: [frb.BridgeReadOnlyReason.writePermissionRequired],
@@ -85,6 +85,18 @@ void main() {
     api.completing = () => current = false;
     await expectLater(read(), throwsA(isA<PlatformException>()));
   });
+  test('a clean state cannot authorize leaving if observation retires its session', () async {
+    api.dirty = false;
+    final workspace = RustVaultWorkspaceAccess(session, () => current);
+    final finished = await workspace.finishSubmittedChanges(
+      isCommandCurrent: () => true,
+      onObserved: (_) => current = false,
+      saveRevision: (_) async => fail('a retired session cannot save'),
+    );
+    expect(finished, isFalse);
+    expect(api.calls, 1);
+  });
+
   test('workspace publication cancels a revoked unlock but reports live failure', () async {
     final controller = WindowSessionController()
       ..clearSession(selection: (id: session.selection, filename: null));

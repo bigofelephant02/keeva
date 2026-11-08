@@ -565,6 +565,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     final state = await readSessionWriteState(session, isCurrent: current);
     if (!current()) return false;
     onObserved?.call(state);
+    if (!current()) return false;
     if (state.needsRecovery) {
       throw PlatformException(
         code: 'core_14',
