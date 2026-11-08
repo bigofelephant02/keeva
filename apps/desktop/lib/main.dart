@@ -47,10 +47,9 @@ import 'bridge/manual_backup.dart' as manual_backup;
 import 'bridge/session_copy.dart' as session_copy;
 import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'bridge/reconcile_output.dart';
-import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
 import 'application/manual_backup_flow.dart';
-import 'application/backup_verification_flow.dart';
+import 'application/backup_browser_flow.dart';
 import 'application/app_preferences.dart';
 import 'application/entry_shortcuts.dart';
 import 'application/window_navigation.dart';
@@ -2064,7 +2063,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (access == null) return;
     final started = operation, selection = sourceSelection;
     final session = token;
-    BackupReadScope? scope;
     bool isCurrent() =>
         mounted &&
         started == operation &&
@@ -2164,46 +2162,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           if (!retryPreparation) break;
         }
       }
-      if (!isCurrent()) return;
-      scope = await access.open(selection: selection, session: unlocked);
-      if (!isCurrent()) return;
-      final currentScope = scope;
-      final first = currentScope == null
-          ? BridgeBackupList(
-              registration: BigInt.zero,
-              sourceEpoch: BigInt.zero,
-              total: BigInt.zero,
-              offset: BigInt.zero,
-              items: const [],
-            )
-          : await currentScope.page(0);
-      if (!isCurrent()) return;
-      await showBackupDialog<void>(
-        context: context,
-        builder: (dialog) => BackupBrowserDialog(
-          initial: first,
-          loadPage: (offset) async {
-            if (!isCurrent() || currentScope == null)
-              throw PlatformException(code: 'stale', message: '密码库已改变，请重新浏览备份');
-            final next = await currentScope.page(offset);
-            if (!isCurrent())
-              throw PlatformException(code: 'stale', message: '密码库已改变，请重新浏览备份');
-            return next;
-          },
-          onOpen: (item) {
-            if (isCurrent() && currentScope != null)
-              unawaited(verifyBackup(currentScope, item));
-          },
+      await browseBackups(
+        access: access,
+        selection: selection,
+        session: unlocked,
+        isCurrent: isCurrent,
+        present: <T>(builder) => showBackupDialog<T>(
+          context: context,
+          builder: builder,
         ),
+        restore: unlocked == null ? null : restoreBackup,
+        unavailableRestoreHint: unlocked == null
+            ? '解锁当前密码库后，可重新浏览并恢复备份。'
+            : null,
       );
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));
     } finally {
-      if (scope != null) {
-        try {
-          await access.close(scope);
-        } catch (_) {}
-      }
       if (mounted && started == operation) setState(() => editing = false);
     }
   }
@@ -2233,30 +2208,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     for (final route in routes) {
       if (route.isActive) route.navigator?.removeRoute(route);
     }
-  }
-
-  Future<void> verifyBackup(
-    BackupReadScope scope,
-    BridgeBackupItem item,
-  ) {
-    final request = operation, selection = sourceSelection;
-    final session = token;
-    return verifyBackupFlow(
-      scope: scope,
-      item: item,
-      isCurrent: () => mounted && request == operation &&
-          selection == sourceSelection && identical(session, token),
-      present: <T>(builder) => showBackupDialog<T>(
-        context: context,
-        builder: builder,
-      ),
-      restore: session == null
-          ? null
-          : (value, password) => restoreBackup(scope, value, password),
-      unavailableRestoreHint: session == null
-          ? '解锁当前密码库后，可重新浏览并恢复备份。'
-          : null,
-    );
   }
 
   Future<void> restoreBackup(

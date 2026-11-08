@@ -1,3 +1,7 @@
+## 2026-11-08 共用备份浏览与授权生命周期
+
+browseBackups 持有 BackupReadAccess 授权，连接 BackupBrowserDialog 和 verifyBackupFlow。Mac 已接入；文档宿主还需要 Rust 来源绑定及受信备份索引，手动备份目标不等同于受管理的索引。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用备份校验流程
 
 verifyBackupFlow 通过通用会话路由回调展示校验，恢复回调可按写入资格注入。Mac 已接入，Linux 和 Android 仍缺备份浏览授权。Linux 只构建，不开窗。
