@@ -2,7 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import '../bridge/editing_state.dart';
+import '../bridge/vault_settings.dart';
 import 'mutation_save.dart';
+
+/// Keyboard recycle is a trash-only intent. Recheck it before the first
+/// mutation because vault settings can change while confirmation is visible.
+Future<bool?> readRecycleBinDisabled({
+  required BridgeUnlockState session,
+  required Future<VaultSettingsSnapshot> Function() read,
+  required bool Function() isCurrent,
+  required bool trashOnly,
+}) async {
+  if (!isCurrent()) return null;
+  final settings = await read();
+  if (!isCurrent() || !settings.matches(session)) return null;
+  final disabled = settings.recycleBinEnabled == false;
+  if (disabled && trashOnly) {
+    throw PlatformException(
+      code: 'recycle_disabled',
+      message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
+    );
+  }
+  return disabled;
+}
 
 Widget recycleMutationDialog({
   required String title,

@@ -5220,17 +5220,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       bool disabled = false;
       if (kind.startsWith('trash_')) {
-        final settings = await readVaultSettings(session);
-        if (!valid() || !settings.matches(session) || !matchesSelection())
-          return;
-        disabled = settings.recycleBinEnabled == false;
-        if (disabled && trashOnly)
-          throw PlatformException(
-            code: 'recycle_disabled',
-            message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
-          );
-        if (disabled)
-          kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
+        final state = await readRecycleBinDisabled(
+          session: session,
+          read: () => readVaultSettings(session),
+          isCurrent: () => valid() && matchesSelection(),
+          trashOnly: trashOnly,
+        );
+        if (state == null) return;
+        disabled = state;
+        if (disabled) kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
       }
       if (!authorized) {
         final granted = await authorizeSelectedEditing(current);
@@ -5279,16 +5277,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onConflict: () => conflict = true,
         confirm: (isCurrent) async {
           if (trashOnly && !staged) {
-            final settings = await readVaultSettings(session);
-            if (!isCurrent() || !settings.matches(session)) {
-              return MutationSaveResult.revoked;
-            }
-            if (settings.recycleBinEnabled == false) {
-              throw PlatformException(
-                code: 'recycle_disabled',
-                message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
-              );
-            }
+            final state = await readRecycleBinDisabled(
+              session: session,
+              read: () => readVaultSettings(session),
+              isCurrent: isCurrent,
+              trashOnly: true,
+            );
+            if (state == null) return MutationSaveResult.revoked;
           }
           return coordinator.run(
             staged: staged,

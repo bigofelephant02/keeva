@@ -120,7 +120,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         ),
     for (final (shortcut, command) in [
       (AppCommand.entryEditSelection, AppCommand.editEntry),
-      (AppCommand.recycleSelection, AppCommand.trashEntry),
+      (AppCommand.recycleSelection, AppCommand.recycleSelection),
     ])
       shortcut: CommandBinding(
         enabled: () => workspaceCurrent && !editingEntry &&
@@ -1228,6 +1228,10 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         enabled: () => canEdit && !editing,
         execute: () => changeEntryStructure('move_entry'),
       ),
+    AppCommand.recycleSelection: CommandBinding(
+      enabled: () => canEdit && !editing,
+      execute: () => changeEntryStructure('trash_entry', trashOnly: true),
+    ),
     AppCommand.trashEntry: CommandBinding(
       enabled: () => canEdit && !editing,
       execute: () => changeEntryStructure('trash_entry'),
@@ -1262,7 +1266,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     super.dispose();
   }
 
-  Future<void> changeEntryStructure(String kind) async {
+  Future<void> changeEntryStructure(String kind, {bool trashOnly = false}) async {
     final access = widget.access;
     final metadata = detail;
     if (!canWrite || metadata == null || access is! RustVaultWorkspaceAccess) {
@@ -1276,10 +1280,18 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     widget.onEditingChanged?.call(true);
     final coordinator = MutationSaveCoordinator(onUnconfirmed: access.blockDocumentWrites);
     try {
-      final disabled = kind == 'trash_entry' &&
-          (await access.settings()).recycleBinEnabled == false;
-      if (!current()) return;
-      if (disabled) kind = 'delete_entry';
+      var disabled = false;
+      if (kind == 'trash_entry') {
+        final state = await readRecycleBinDisabled(
+          session: access.session,
+          read: access.settings,
+          isCurrent: current,
+          trashOnly: trashOnly,
+        );
+        if (state == null) return;
+        disabled = state;
+        if (disabled) kind = 'delete_entry';
+      }
       final permanent = kind == 'delete_entry', restoring = kind == 'restore_entry';
       final label = permanent ? '永久删除' : restoring ? '恢复' : '移入回收站';
       bool staged() => coordinator.receipt.pendingRevision != null;
@@ -1337,7 +1349,18 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
               retryBlocked: () => coordinator.retryBlocked,
               onSaved: () {},
               onConflict: conflict,
-              confirm: (isCurrent) => confirm(isCurrent),
+              confirm: (isCurrent) async {
+                if (trashOnly && !staged()) {
+                  final state = await readRecycleBinDisabled(
+                    session: access.session,
+                    read: access.settings,
+                    isCurrent: isCurrent,
+                    trashOnly: true,
+                  );
+                  if (state == null) return MutationSaveResult.revoked;
+                }
+                return confirm(isCurrent);
+              },
             );
       final saved = await structureDialogs.show<bool>(
         context,

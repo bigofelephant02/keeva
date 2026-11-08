@@ -423,6 +423,17 @@ class _ShortcutEntryAccess extends _VaultSettingsAccess {
   _ShortcutEntryAccess({required this.writable});
 
   final bool writable;
+  bool recycleBinEnabled = true;
+
+  @override
+  Future<VaultSettingsSnapshot> settings() async => VaultSettingsSnapshot.fromFrb(
+    BridgeVaultSettings(
+      epoch: BigInt.from(3),
+      revision: BigInt.one,
+      recycleBinEnabled: recycleBinEnabled,
+    ),
+    session,
+  )!;
 
   @override
   SafeWriteAccess Function()? get writeAccess =>
@@ -498,6 +509,46 @@ void main() {
     expect(access.reads, ['UserName']);
     expect(published, ['new']);
   });
+
+  for (final disableAfterDialog in [false, true]) {
+    testWidgets('the recycle shortcut never offers permanent delete: disable late=$disableAfterDialog', (tester) async {
+      tester.view.physicalSize = const Size(1200, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final access = _ShortcutEntryAccess(writable: true)
+        ..recycleBinEnabled = disableAfterDialog;
+      await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+          theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+          home: VaultWorkspacePage(
+            access: access,
+            name: 'Synthetic',
+            windowCommands: ActionRegistry({}),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('entry-0')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+
+      if (disableAfterDialog) {
+        access.recycleBinEnabled = false;
+        await tester.tap(find.byKey(const Key('confirm-recycle')));
+        await tester.pumpAndSettle();
+      } else {
+        expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+      }
+      expect(find.textContaining('回收站已关闭，无法移入回收站'), findsOneWidget);
+      expect(find.textContaining('永久删除'), findsNothing);
+      expect(access.recycleMutations, 0);
+      expect(access.saves, 0);
+    });
+  }
 
   for (final (width, writable) in [(1200.0, true), (700.0, true), (1200.0, false)]) {
     testWidgets('selected document entry shortcuts respect width and write access: $width/$writable', (
