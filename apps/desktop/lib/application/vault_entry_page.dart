@@ -297,25 +297,13 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         // The system picker can briefly hide the app without ending file work.
         onBackground: revokeSession,
         accessPage: (_) => accessPage(),
+        workspaceNavigator: workspaceNavigator,
         workspace: workspace == null
             ? null
-            : NavigatorPopHandler(
-                enabled: !model.busy,
-                onPopWithResult: (_) =>
-                    workspaceNavigator.currentState?.maybePop(),
-                child: Navigator(
-                  key: workspaceNavigator,
-                  onGenerateRoute: (_) => MaterialPageRoute<void>(
-                    builder: (_) => ListenableBuilder(
-                      listenable: model,
-                      builder: (context, _) => VaultWorkspacePage(
-                        access: workspace,
-                        name: model.vaultTitle ?? vaultFileLabel(model.name ?? '密码库'),
-                        windowCommands: commands,
-                      ),
-                    ),
-                  ),
-                ),
+            : VaultWorkspacePage(
+                access: workspace,
+                name: model.vaultTitle ?? vaultFileLabel(model.name ?? '密码库'),
+                windowCommands: commands,
               ),
       ),
     );

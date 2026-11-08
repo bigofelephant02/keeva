@@ -6992,6 +6992,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ],
           ),
       ],
+      workspaceSessionKey: ValueKey((token?['handle'], token?['epoch'])),
       workspace: unlocked
           ? VaultWorkspaceBody.session(
               key: workspaceNavigationCommands.bodyKey,

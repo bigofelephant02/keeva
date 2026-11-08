@@ -99,6 +99,33 @@ void main() {
     expect(presses, 1);
   });
 
+  testWidgets('changing sessions removes the previous workspace routes', (tester) async {
+    Future<void> show(String session) => tester.pumpWidget(MaterialApp(
+      home: VaultSessionSurface(
+        commands: ActionRegistry({}),
+        useMetaForShortcuts: false,
+        accessPage: (_) => const SizedBox.shrink(),
+        workspaceSessionKey: ValueKey(session),
+        workspace: Builder(builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(
+            builder: (_) => const Center(child: Text('上一库的对话框')),
+          )),
+          child: Text(session),
+        )),
+      ),
+    ));
+
+    await show('第一库');
+    await tester.tap(find.text('第一库'));
+    await tester.pumpAndSettle();
+    expect(find.text('上一库的对话框'), findsOneWidget);
+
+    await show('第二库');
+    await tester.pumpAndSettle();
+    expect(find.text('上一库的对话框'), findsNothing);
+    expect(find.text('第二库'), findsOneWidget);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('session surface and login avatar agree in ${brightness.name}', (
       tester,

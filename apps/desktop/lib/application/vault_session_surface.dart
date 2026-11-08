@@ -17,6 +17,8 @@ class VaultSessionSurface extends StatefulWidget {
     required this.commands,
     required this.useMetaForShortcuts,
     this.workspace,
+    this.workspaceNavigator,
+    this.workspaceSessionKey,
     this.workspaceBusy = false,
     this.workspaceNotices = const [],
     this.appBar,
@@ -31,6 +33,8 @@ class VaultSessionSurface extends StatefulWidget {
   final ActionRegistry commands;
   final bool useMetaForShortcuts;
   final Widget? workspace;
+  final GlobalKey<NavigatorState>? workspaceNavigator;
+  final Key? workspaceSessionKey;
   final bool workspaceBusy;
   final List<Widget> workspaceNotices;
   final PreferredSizeWidget? appBar;
@@ -47,6 +51,7 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
   StreamSubscription<Object?>? _systemLocks;
   final _shortcutFocus = FocusNode(debugLabel: 'vault-window-shortcuts');
   FocusNode? _workspaceFocus;
+  var _navigator = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -80,6 +85,9 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
   @override
   void didUpdateWidget(VaultSessionSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.workspaceSessionKey != widget.workspaceSessionKey) {
+      _navigator = GlobalKey<NavigatorState>();
+    }
     if (oldWidget.systemLockEvents != widget.systemLockEvents) {
       unawaited(_systemLocks?.cancel());
       _subscribe();
@@ -121,6 +129,7 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
   @override
   Widget build(BuildContext context) {
     final content = widget.workspace;
+    final navigator = widget.workspaceNavigator ?? _navigator;
     final theme = content != null
         ? KeepluneTheme.workspace(context)
         : entryTheme(context);
@@ -139,7 +148,21 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
                       ignoring: widget.workspaceBusy,
                       child: ExcludeFocus(
                         excluding: widget.workspaceBusy,
-                        child: content,
+                        child: NavigatorPopHandler(
+                          enabled: !widget.workspaceBusy,
+                          onPopWithResult: (_) =>
+                              navigator.currentState?.maybePop(),
+                          child: Navigator(
+                            key: navigator,
+                            pages: [
+                              MaterialPage<void>(
+                                key: const ValueKey('vault-workspace'),
+                                child: content,
+                              ),
+                            ],
+                            onDidRemovePage: (_) {},
+                          ),
+                        ),
                       ),
                     ),
                   ),
