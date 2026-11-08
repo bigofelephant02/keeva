@@ -61,6 +61,7 @@ import 'application/draft_form.dart';
 import 'application/draft_submission.dart';
 import 'application/draft_save.dart';
 import 'application/mutation_save.dart';
+import 'application/move_mutation_dialog.dart';
 import 'application/recycle_mutation_dialog.dart';
 import 'application/batch_mutation.dart';
 import 'application/draft_lifecycle.dart';
@@ -6150,12 +6151,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     editing = true;
     final coordinator = mutationCoordinator(current, started);
-    bool saving = false, staged = false, conflict = false;
-    String? destination, dialogError;
+    bool staged = false, conflict = false;
+    String? destination;
     bool allowed(Map<String, dynamic> candidate) {
+      if (group == null) return canMoveEntryTo(candidate, selectedEntryGroup);
       if (candidate['recycle_bin'] == true || candidate['recycled'] == true)
         return false;
-      if (group == null) return candidate['id'] != selectedEntryGroup;
       String? ancestor = candidate['id'] as String;
       final seen = <String>{};
       while (ancestor != null && seen.add(ancestor)) {
@@ -6165,159 +6166,45 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       return candidate['id'] != group['parent'];
     }
 
+    final confirmation = moveMutationDialog(
+      title: group == null ? '移动条目' : '移动分组',
+      groups: () => groups,
+      allowed: allowed,
+      hasMore: () => groups.length < groupTotal,
+      loadMore: () => loadGroups(more: true),
+      isCurrent: valid,
+      isStaged: () => staged,
+      retryBlocked: () => coordinator.retryBlocked,
+      onSaved: (target) {
+        destination = target;
+        setState(() => dirty = false);
+      },
+      onConflict: () => conflict = true,
+      confirm: (target, isCurrent) => coordinator.run(
+        staged: staged,
+        method: 'mutate',
+        arguments: {
+          'mutation': jsonEncode({
+            'kind': group == null ? 'move_entry' : 'move_group',
+            'id': id,
+            group == null ? 'group' : 'parent': target,
+          }),
+        },
+        isCurrent: isCurrent,
+        invoke: (method, arguments) => invokeSessionCommand(current!, method, arguments),
+        onStaged: (candidateDirty) {
+          publishMutationReceipt(coordinator, current);
+          staged = true;
+          setState(() => dirty = candidateDirty);
+        },
+      ),
+    );
     final route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialog) {
         editorContext = dialog;
-        return StatefulBuilder(
-          builder: (dialog, update) => KAlertDialog(
-            title: Text(group == null ? '移动条目' : '移动分组'),
-            content: SizedBox(
-              width: 440,
-              height: 320,
-              child: Column(
-                children: [
-                  const Text('选择目标分组'),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: ListView(
-                      children: [
-                        for (final candidate in groups.where(allowed))
-                          KItem(
-                            key: ValueKey('move-target-${candidate['id']}'),
-                            selected: destination == candidate['id'],
-                            leading: const Icon(Icons.folder_outlined),
-                            title: Text(
-                              groupChoiceLabel(candidate, groups),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: destination == candidate['id']
-                                ? const Icon(Icons.check)
-                                : null,
-                            onTap: saving || staged
-                                ? null
-                                : () => update(
-                                    () =>
-                                        destination = candidate['id'] as String,
-                                  ),
-                          ),
-                        if (groups.length < groupTotal)
-                          KTextAction(
-                            onPressed: saving || staged
-                                ? null
-                                : () async {
-                                    await loadGroups(more: true);
-                                    if (dialog.mounted && started == operation)
-                                      update(() {});
-                                  },
-                            child: const Text('更多分组'),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (dialogError != null)
-                    Text(
-                      dialogError!,
-                      style: TextStyle(
-                        color: Theme.of(dialog).colorScheme.error,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            actions: [
-              KTextAction(
-                onPressed: saving ? null : () => Navigator.pop(dialog, false),
-                child: Text(staged ? '保留并关闭' : '取消'),
-              ),
-              KPrimaryAction(
-                key: const Key('apply-move'),
-                onPressed:
-                    saving || coordinator.retryBlocked || destination == null
-                    ? null
-                    : () async {
-                        update(() {
-                          saving = true;
-                          dialogError = null;
-                        });
-                        try {
-                          final result = await coordinator.run(
-                            staged: staged,
-                            method: 'mutate',
-                            arguments: {
-                              'mutation': jsonEncode({
-                                'kind': group == null
-                                    ? 'move_entry'
-                                    : 'move_group',
-                                'id': id,
-                                group == null ? 'group' : 'parent': destination,
-                              }),
-                            },
-                            isCurrent: () =>
-                                mounted &&
-                                started == operation &&
-                                dialog.mounted,
-                            invoke: (method, arguments) => invokeSessionCommand(
-                              current!,
-                              method,
-                              arguments,
-                            ),
-                            onStaged: (candidateDirty) {
-                              publishMutationReceipt(coordinator, current);
-                              staged = true;
-                              setState(() => dirty = candidateDirty);
-                            },
-                          );
-                          if (!mounted ||
-                              started != operation ||
-                              !dialog.mounted)
-                            return;
-                          if (result == MutationSaveResult.saved) {
-                            setState(() => dirty = false);
-                            Navigator.pop(dialog, true);
-                          } else {
-                            update(() {
-                              saving = false;
-                              dialogError = coordinator.retryBlocked
-                                  ? '无法确认修改结果，请关闭后重新打开密码库核对'
-                                  : staged
-                                  ? '移动已保留，尚未写入密码库，请重试保存'
-                                  : '无法确认移动结果，请重新打开密码库核对';
-                            });
-                          }
-                        } on PlatformException catch (e) {
-                          if (mounted &&
-                              started == operation &&
-                              dialog.mounted &&
-                              e.code == 'core_10') {
-                            conflict = true;
-                            Navigator.pop(dialog, false);
-                            return;
-                          }
-                          if (mounted && started == operation && dialog.mounted)
-                            update(() {
-                              saving = false;
-                              dialogError =
-                                  e.code == 'core_1' || e.code == 'core_11'
-                                  ? '目标分组不可用，请选择其他分组'
-                                  : staged
-                                  ? '移动已保留，尚未写入密码库，请重试保存'
-                                  : '无法移动，请重试';
-                            });
-                        }
-                      },
-                child: Text(
-                  saving
-                      ? '正在保存…'
-                      : staged
-                      ? '重试保存'
-                      : '移动',
-                ),
-              ),
-            ],
-          ),
-        );
+        return confirmation;
       },
     );
     try {

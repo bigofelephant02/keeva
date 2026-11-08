@@ -100,7 +100,7 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
     fields: const [BridgeEntryField(name: 'Title', protected: false, empty: false)],
     location: recycled
         ? const BridgeEntryLocation(group: 'trash', name: '回收站', recycled: true)
-        : null,
+        : const BridgeEntryLocation(group: 'source', name: 'Source', recycled: false),
     tags: const [],
     inheritedTags: const [],
   );
@@ -152,9 +152,14 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
     String id,
     int revision,
     String kind, {
+    String? destination,
     required bool Function() isSelected,
   }) async {
-    expect((id, revision, kind), ('synthetic-entry', 1, 'restore_entry'));
+    expect(
+      (id, revision, kind, destination),
+      ('synthetic-entry', 1, recycled ? 'restore_entry' : 'move_entry',
+       recycled ? null : 'target'),
+    );
     expect(isSelected(), isTrue);
     recycleMutations++;
     return {'dirty': true, 'revision': 2};
@@ -168,6 +173,43 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
 }
 
 void main() {
+  testWidgets('document move excludes current and recycled group targets', (
+    tester,
+  ) async {
+    final access = _EditableAccess()..saves = 1;
+    var moved = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VaultEntryDetailPane(
+          access: access,
+          id: 'synthetic-entry',
+          title: 'Synthetic entry',
+          draftGroups: () => const [
+            {'id': 'source', 'name': 'Source'},
+            {'id': 'target', 'name': 'Target'},
+            {'id': 'trash', 'name': 'Trash', 'recycle_bin': true},
+            {'id': 'trashed-group', 'name': 'Trashed', 'recycled': true},
+          ],
+          onStructureChanged: () => moved = true,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移动到…'));
+    await tester.pumpAndSettle();
+    for (final id in ['source', 'trash', 'trashed-group']) {
+      expect(find.byKey(ValueKey('move-target-$id')), findsNothing);
+    }
+    await tester.tap(find.byKey(const Key('move-target-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(moved, isTrue);
+    expect(access.recycleMutations, 1);
+  });
+
   testWidgets('document recycle restore retries only the accepted save', (
     tester,
   ) async {
@@ -179,7 +221,7 @@ void main() {
           access: access,
           id: 'synthetic-entry',
           title: 'Synthetic entry',
-          onRecycled: () => restored = true,
+          onStructureChanged: () => restored = true,
         ),
       ),
     ));

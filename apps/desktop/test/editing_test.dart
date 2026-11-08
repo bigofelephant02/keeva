@@ -3938,7 +3938,9 @@ void main() {
     ]);
     core.groupItems.first['name'] = '';
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('移动条目'));
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移动到…'));
     await tester.pumpAndSettle();
     expect(find.text('密码库根目录'), findsOneWidget);
     for (final id in ['source', 'bin', 'recycled-child']) {

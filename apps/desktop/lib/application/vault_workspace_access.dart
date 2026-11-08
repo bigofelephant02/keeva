@@ -198,13 +198,14 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String id,
     int revision,
     String kind, {
+    String? destination,
     required bool Function() isSelected,
   }) async {
     final access = documentWriteAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     return withWriteAccess(session, access, () => mutateVault(
       session,
-      {'kind': kind, 'id': id},
+      {'kind': kind, 'id': id, if (destination != null) 'group': destination},
       access: access,
       expectedRevision: revision,
       isCurrent: () => active && isSelected(),
