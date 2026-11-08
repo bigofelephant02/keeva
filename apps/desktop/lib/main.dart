@@ -1950,28 +1950,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }),
       );
       if (!restored || !isCurrent()) return;
-      dismissBackupDialogs();
-      setState(() {
-        clearView();
-        sessionController.selectSource(sourceSelection);
-      });
-      final VaultLocation result;
-      try {
-        result = await reloadLocation(selection);
-      } catch (_) {
-        throw PlatformException(
-          code: 'core_15',
-          message: '文件可能已恢复，但无法重新打开。请重新打开密码库并核对内容。',
-        );
-      }
-      if (!mounted || request != operation) return;
-      dismissBackupDialogs();
-      setState(() {
-        adoptLocation(result);
-        busy = false;
-      });
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const KToast(content: Text('备份已恢复，请使用该备份密码解锁')));
+      await finishRestoredBackup(
+        context: context,
+        reopen: () async {
+          dismissBackupDialogs();
+          setState(() {
+            clearView();
+            sessionController.selectSource(sourceSelection);
+          });
+          final VaultLocation result;
+          try {
+            result = await reloadLocation(selection);
+          } catch (_) {
+            throw PlatformException(
+              code: 'core_15',
+              message: '文件可能已恢复，但无法重新打开。请重新打开密码库并核对内容。',
+            );
+          }
+          if (!mounted || request != operation) return false;
+          dismissBackupDialogs();
+          setState(() {
+            adoptLocation(result);
+            busy = false;
+          });
+          return true;
+        },
+      );
     } on PlatformException catch (e) {
       if (!mounted || request != operation) return;
       final uncertain = restored || e.code == 'core_15';

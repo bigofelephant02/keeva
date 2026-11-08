@@ -668,12 +668,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                     read, verification, password, revision,
                   );
                   if (!completed || !current()) return;
-                  final messenger = ScaffoldMessenger.maybeOf(context);
-                  if (await restored(uncertain: false) && messenger?.mounted == true) {
-                    messenger!.showSnackBar(
-                      const KToast(content: Text('备份已恢复，请使用该备份密码解锁')),
-                    );
-                  }
+                  await finishRestoredBackup(
+                    context: context,
+                    reopen: () => restored(uncertain: false),
+                  );
                 } on PlatformException catch (failure) {
                   if (!current()) return;
                   if (failure.code == 'core_15') {

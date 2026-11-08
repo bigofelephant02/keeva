@@ -190,6 +190,19 @@ Future<bool> restoreBackupAfterConfirmation({
   return true;
 }
 
+/// Report success only after the restored selection reaches its unlock page.
+Future<void> finishRestoredBackup({
+  required BuildContext context,
+  required Future<bool> Function() reopen,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (await reopen() && messenger?.mounted == true) {
+    messenger!.showSnackBar(
+      const KToast(content: Text('备份已恢复，请使用该备份密码解锁')),
+    );
+  }
+}
+
 const backupRestoreNeedsReopen =
     '文件可能已恢复，已关闭密码库。请重新打开并核对内容。';
 
