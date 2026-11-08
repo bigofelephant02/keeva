@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/backup_browser.dart';
 import 'package:keeplune/backup_browser_dialog.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -106,7 +107,13 @@ void main() {
       expect(
         () => BackupReadScope.parse(
           {'host': 1, 'source': 2, 'sourceEpoch': 1, 'registration': 9},
-          {'host': 2},
+          const BridgeUnlockState(
+            host: 2,
+            handle: 3,
+            epoch: 1,
+            editable: false,
+            selection: 'synthetic-selection',
+          ),
         ),
         throwsA(isA<PlatformException>()),
       );

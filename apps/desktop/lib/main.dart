@@ -2058,6 +2058,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> showBackupList() async {
     if (busy || editing || leaving) return;
+    final access = ref.read(platformServicesProvider).backupReadAccess;
+    if (access == null) return;
     final started = operation, selection = sourceSelection;
     final session = token;
     BackupReadScope? scope;
@@ -2161,15 +2163,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         }
       }
       if (!isCurrent()) return;
-      final identity = await coreChannel.invokeMapMethod<String, dynamic>(
-        'backupReadScopeIdentity',
-        {
-          'selection': selection,
-          'handle': session?['handle'],
-          'epoch': session?['epoch'],
-        },
-      );
-      scope = BackupReadScope.parse(identity, session);
+      scope = await access.open(selection: selection, session: unlocked);
       if (!isCurrent()) return;
       final currentScope = scope;
       final first = currentScope == null
@@ -2205,9 +2199,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     } finally {
       if (scope != null) {
         try {
-          await coreChannel.invokeMethod<void>('closeBackupReadScope', {
-            'registration': scope.request.registration.toInt(),
-          });
+          await access.close(scope);
         } catch (_) {}
       }
       if (mounted && started == operation) setState(() => editing = false);

@@ -1,3 +1,4 @@
+import 'backup_read_access.dart';
 import 'preference_storage.dart';
 import 'safe_write_access.dart';
 import 'content_actions.dart';
@@ -84,6 +85,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
       safeWriteAccess: macosSafeWriteAccess,
+      backupReadAccess: const ChannelBackupReadAccess(
+        MethodChannel('dev.keeplune/core'),
+      ),
       websiteLauncher: const MacosWebsiteLauncher(
         MethodChannel('dev.keeplune/core'),
       ),

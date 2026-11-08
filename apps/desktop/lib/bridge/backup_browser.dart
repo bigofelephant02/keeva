@@ -1,12 +1,13 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import 'editing_state.dart';
 
 class BackupReadScope {
   const BackupReadScope(this.request);
   final frb.BridgeBackupReadRequest request;
 
-  static BackupReadScope? parse(Object? raw, Map<String, dynamic>? session) {
+  static BackupReadScope? parse(Object? raw, BridgeUnlockState? session) {
     if (raw == null) return null;
     if (raw is! Map ||
         ![
@@ -15,7 +16,7 @@ class BackupReadScope {
           'sourceEpoch',
           'registration',
         ].every((key) => raw[key] is int && (raw[key] as int) > 0) ||
-        (session != null && raw['host'] != session['host'])) {
+        (session != null && raw['host'] != session.host)) {
       throw PlatformException(code: 'backup', message: '备份位置已改变，请重新浏览备份');
     }
     return BackupReadScope(
@@ -26,8 +27,8 @@ class BackupReadScope {
         registration: BigInt.from(raw['registration'] as int),
         sessionHandle: session == null
             ? null
-            : BigInt.from(session['handle'] as int),
-        epoch: session == null ? null : BigInt.from(session['epoch'] as int),
+            : BigInt.from(session.handle),
+        epoch: session == null ? null : BigInt.from(session.epoch),
       ),
     );
   }

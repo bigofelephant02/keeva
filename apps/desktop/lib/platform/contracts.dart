@@ -1,3 +1,4 @@
+import 'backup_read_access.dart';
 import 'document_publication.dart';
 import 'safe_write_access.dart';
 import 'preference_storage.dart';
@@ -70,6 +71,7 @@ class PlatformServices {
     this.preferences,
     this.documentPublication,
     this.safeWriteAccess,
+    this.backupReadAccess,
     this.entryMetadataDirectory,
     this.systemLockEvents,
   }) : capabilities = Set.unmodifiable(capabilities);
@@ -82,6 +84,7 @@ class PlatformServices {
   final PreferenceStorage? preferences;
   final DocumentPublication? documentPublication;
   final SafeWriteAccess? safeWriteAccess;
+  final BackupReadAccess? backupReadAccess;
   final Future<String> Function()? entryMetadataDirectory;
   final Stream<Object?>? systemLockEvents;
   bool supports(PlatformCapability capability) =>
