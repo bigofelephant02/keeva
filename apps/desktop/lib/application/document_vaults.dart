@@ -206,7 +206,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _workspace = null;
       _document = selected;
       entries = const [];
-      if (previous != null) await files.release(previous.id);
+      if (previous != null && previous.id != selected.id) {
+        await files.release(previous.id);
+      }
       if (!remember || generation != _generation) return;
       try {
         await files.remember(selected.id);
@@ -461,13 +463,25 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             ? null
             : () => saveAccess(writer),
         backupReadAccess: backupReadAccess?.call(source.toInt()),
-        onBackupRestored: ({required uncertain}) {
-          if (!sessionCurrent()) return;
+        onBackupRestored: ({required uncertain}) async {
+          if (!sessionCurrent()) return false;
           lock();
           if (uncertain) {
             error = '文件可能已恢复，请重新解锁密码库并核对内容。';
             notifyListeners();
+            return false;
           }
+          return _run((generation) async {
+            try {
+              final refreshed = await files.refresh(selection);
+              await _adopt(refreshed, generation, remember: false);
+            } catch (_) {
+              throw const PlatformFailure(
+                'file_access',
+                '备份已恢复，但无法重新打开密码库。请重新选择文件并核对内容。',
+              );
+            }
+          });
         },
         clipboard: clipboard,
         entryMetadataDirectory: entryMetadataDirectory,

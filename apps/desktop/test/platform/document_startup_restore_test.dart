@@ -235,6 +235,21 @@ class _ResumeCore extends _RecoveryCore {
 
 class _EditingFiles extends _RecoveryFiles implements DocumentEditingAccess {
   bool denyWriteScope = false;
+  SelectedDocument? refreshed;
+  bool denyRefresh = false;
+  int refreshes = 0;
+  final released = <String>[];
+
+  @override
+  Future<SelectedDocument> refresh(String selectionId) async {
+    refreshes++;
+    if (denyRefresh) throw const PlatformFailure('file_access', 'Synthetic denial');
+    return refreshed ?? await super.refresh(selectionId);
+  }
+
+  @override
+  Future<void> release(String id) async => released.add(id);
+
 
   @override
   Future<int> openRestoreScope(String selection, BigInt host, BigInt source) {
@@ -351,6 +366,45 @@ class _EditingCore extends _ResumeCore {
 }
 
 void main() {
+  for (final outcome in ['reopened', 'denied', 'uncertain']) {
+    test('document backup restore returns to a locked vault: $outcome', () async {
+      final core = _EditingCore();
+      RustLib.dispose();
+      RustLib.initMock(api: core);
+      final files = _EditingFiles();
+      final model = DocumentVaults(
+        files,
+        _Runtime(),
+        editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+          writer,
+          () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
+        ),
+      );
+      addTearDown(model.dispose);
+      expect(await model.openRecent(location.id), isTrue);
+      expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
+      final access = model.workspace! as RustVaultWorkspaceAccess;
+      final refreshesBefore = files.refreshes;
+      files.refreshed = SelectedDocument(location.id, 'Restored.kdbx', 'restored.kdbx');
+      core.expectedPath = 'restored.kdbx';
+      files.denyRefresh = outcome == 'denied';
+
+      final reopened = await access.onBackupRestored!(uncertain: outcome == 'uncertain');
+      expect(reopened, outcome == 'reopened');
+      expect(access.active, isFalse);
+      expect(model.unlocked, isFalse);
+      expect(model.workspace, isNull);
+      expect(files.released, isEmpty);
+      expect(files.refreshes, refreshesBefore + (outcome == 'uncertain' ? 0 : 1));
+      if (outcome == 'reopened') {
+        expect(model.name, 'Restored.kdbx');
+        expect(model.error, isNull);
+      } else {
+        expect(model.error, contains('核对内容'));
+      }
+    });
+  }
+
   test('missing write scope preserves the unlocked browsing session', () async {
     final core = _EditingCore();
     RustLib.dispose();

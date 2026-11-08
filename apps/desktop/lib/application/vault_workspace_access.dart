@@ -162,7 +162,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final DocumentSafeWriteAccess Function()? documentWriteAccess;
   final BackupReadAccess? backupReadAccess;
 
-  final void Function({required bool uncertain})? onBackupRestored;
+  final Future<bool> Function({required bool uncertain})? onBackupRestored;
 
   Future<BigInt> documentCleanRevision() async {
     final state = await readCleanSessionWriteState(

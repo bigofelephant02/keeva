@@ -515,14 +515,16 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                   if (confirmed != true || !current()) return;
                   await access.restoreDocumentBackup(read, verification, password, revision);
                   if (!current()) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const KToast(content: Text('备份已恢复，请使用该备份密码解锁')),
-                  );
-                  restored(uncertain: false);
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  if (await restored(uncertain: false) && messenger?.mounted == true) {
+                    messenger!.showSnackBar(
+                      const KToast(content: Text('备份已恢复，请使用该备份密码解锁')),
+                    );
+                  }
                 } on PlatformException catch (failure) {
                   if (!current()) return;
                   if (failure.code == 'core_15') {
-                    restored(uncertain: true);
+                    await restored(uncertain: true);
                   } else {
                     await present<void>((dialog) => KAlertDialog(
                       key: const Key('backup-restore-error'),
