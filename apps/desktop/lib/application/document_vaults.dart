@@ -44,11 +44,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.files,
     this.runtime, {
     this.clipboard,
+    this.entryMetadataDirectory,
     this.websiteLauncher,
     this.preferences,
   });
   final AppPreferences Function()? preferences;
   final SensitiveClipboard? clipboard;
+  final Future<String> Function()? entryMetadataDirectory;
   final EntryWebsiteLauncher? websiteLauncher;
   final DocumentFiles files;
   final CoreRuntime runtime;
@@ -279,6 +281,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             generation == _generation &&
             identical(_session, result),
         clipboard: clipboard,
+        entryMetadataDirectory: entryMetadataDirectory,
         websiteLauncher: websiteLauncher,
         clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
       );

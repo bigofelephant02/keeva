@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import '../bridge/directory_entry_metadata.dart';
+import '../bridge/local_entry_metadata.dart';
 import '../bridge/website.dart';
 import '../bridge/attachments.dart';
 import '../platform/content_actions.dart';
@@ -15,6 +19,8 @@ import '../src/rust/api.dart' as core;
 /// Content depends on a session capability, not an OS, channel or file URI.
 abstract interface class VaultWorkspaceAccess {
   bool get active;
+  bool get canManageEntryMetadata;
+  Future<EntryMetadata> entryMetadata({String? record, String? toggle});
   bool get canCopy;
   bool get canOpenWebsite;
   Future<bool> openWebsite(String id, int revision);
@@ -63,9 +69,37 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.session,
     this.isCurrent, {
     this.clipboard,
+    this.entryMetadataDirectory,
     this.websiteLauncher,
     this.clipboardSeconds,
   });
+  final Future<String> Function()? entryMetadataDirectory;
+  Future<LocalEntryMetadataRepository>? _metadataRepository;
+
+  @override
+  bool get canManageEntryMetadata => entryMetadataDirectory != null;
+
+  Future<LocalEntryMetadataRepository> _metadata() async {
+    final page = await groups(0);
+    final root = page.groups.firstWhere(
+      (group) => group.depth == 0 && group.parent == null,
+    );
+    final directory = Directory(await entryMetadataDirectory!());
+    _current();
+    return LocalEntryMetadataRepository(
+      DirectoryEntryMetadataStore(directory, root.id, isCurrent),
+    );
+  }
+
+  @override
+  Future<EntryMetadata> entryMetadata({String? record, String? toggle}) async {
+    _current();
+    final repository = await (_metadataRepository ??= _metadata());
+    return record == null && toggle == null
+        ? repository.read(session, isCurrent)
+        : repository.change(session, isCurrent, record: record, toggle: toggle);
+  }
+
   final int Function()? clipboardSeconds;
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;

@@ -42,6 +42,29 @@ class VaultSidebarItem extends StatelessWidget {
   }
 }
 
+class VaultFavoriteEntriesItem extends StatelessWidget {
+  const VaultFavoriteEntriesItem({
+    super.key,
+    required this.selected,
+    required this.count,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final int count;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => VaultSidebarItem(
+    key: const Key('favorites-filter'),
+    selected: selected,
+    leading: const Icon(Icons.star_outline),
+    title: const Text('收藏'),
+    trailing: count == 0 ? null : Text('$count'),
+    onTap: onTap,
+  );
+}
+
 class VaultRecentEntriesItem extends StatelessWidget {
   const VaultRecentEntriesItem({
     super.key,

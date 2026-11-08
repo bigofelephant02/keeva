@@ -54,6 +54,7 @@ class AppEntry extends ConsumerWidget {
                   services.documentFiles!,
                   services.runtime,
                   clipboard: services.clipboard,
+                  entryMetadataDirectory: services.entryMetadataDirectory,
                   websiteLauncher: services.websiteLauncher,
                   preferences: () => ref.read(appPreferencesProvider),
                 ),

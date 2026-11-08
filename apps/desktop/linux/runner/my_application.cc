@@ -76,6 +76,17 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
     app_state(call, "preferences.json", g_strcmp0(method, "writePreferences") == 0);
     return;
   }
+  if (g_strcmp0(method, "entryMetadataDirectory") == 0) {
+    g_autofree gchar* path = g_build_filename(
+        g_get_user_state_dir(), "keelune", "entries", nullptr);
+    if (g_mkdir_with_parents(path, 0700) != 0) {
+      fl_method_call_respond_error(call, "metadata_unavailable", nullptr, nullptr, nullptr);
+    } else {
+      g_autoptr(FlValue) value = fl_value_new_string(path);
+      fl_method_call_respond_success(call, value, nullptr);
+    }
+    return;
+  }
   if (g_strcmp0(method, "choose") != 0) {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;

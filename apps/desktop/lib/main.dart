@@ -9386,20 +9386,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 title: const Text('全部条目'),
                                                 onTap: () => chooseGroup(null),
                                               ),
-                                              VaultSidebarItem(
-                                                key: const Key(
-                                                  'favorites-filter',
-                                                ),
+                                              VaultFavoriteEntriesItem(
                                                 selected: favoritesOnly,
-                                                leading: const Icon(
-                                                  Icons.star_outline,
-                                                ),
-                                                title: const Text('收藏'),
-                                                trailing: favoriteIDs.isEmpty
-                                                    ? null
-                                                    : Text(
-                                                        '${favoriteIDs.length}',
-                                                      ),
+                                                count: favoriteIDs.length,
                                                 onTap: busy || editing
                                                     ? null
                                                     : () async {

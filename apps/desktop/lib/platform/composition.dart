@@ -16,6 +16,12 @@ final platformServicesProvider = Provider<PlatformServices>(
   (ref) => createPlatformServices(defaultTargetPlatform),
 );
 
+Future<String> _entryMetadataDirectory(MethodChannel channel) async {
+  final path = await channel.invokeMethod<String>('entryMetadataDirectory');
+  if (path == null || path.isEmpty) throw PlatformException(code: 'metadata_unavailable');
+  return path;
+}
+
 PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.android) {
     return PlatformServices(
@@ -32,6 +38,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
       clipboard: const ChannelSensitiveClipboard(
         MethodChannel('dev.keeplune/content'),
+      ),
+      entryMetadataDirectory: () => _entryMetadataDirectory(
+        const MethodChannel('dev.keeplune/content'),
       ),
       preferences: const ChannelPreferenceStorage(
         MethodChannel('dev.keeplune/content'),
@@ -52,6 +61,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
       clipboard: const ChannelSensitiveClipboard(
         MethodChannel('dev.keeplune/content'),
+      ),
+      entryMetadataDirectory: () => _entryMetadataDirectory(
+        const MethodChannel('dev.keeplune/linux-documents'),
       ),
       preferences: const JsonPreferenceStorage(
         MethodChannel('dev.keeplune/linux-documents'),

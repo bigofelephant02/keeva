@@ -68,6 +68,7 @@ class PlatformServices {
     this.websiteLauncher,
     this.preferences,
     this.documentPublication,
+    this.entryMetadataDirectory,
   }) : capabilities = Set.unmodifiable(capabilities);
   final Set<PlatformCapability> capabilities;
   final VaultLocations locations;
@@ -77,6 +78,7 @@ class PlatformServices {
   final EntryWebsiteLauncher? websiteLauncher;
   final PreferenceStorage? preferences;
   final DocumentPublication? documentPublication;
+  final Future<String> Function()? entryMetadataDirectory;
   bool supports(PlatformCapability capability) =>
       capabilities.contains(capability);
 }

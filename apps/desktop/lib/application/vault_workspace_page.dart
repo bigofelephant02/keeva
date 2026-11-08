@@ -69,7 +69,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   int request = 0;
-  bool loading = true, recentOnly = false;
+  bool loading = true, recentOnly = false, favoritesOnly = false;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
   String? error, selected, group, groupName, tagFilter;
@@ -79,7 +79,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   List<Map<String, dynamic>> entries = [];
   List<core.BridgeGroupSummary> groups = [];
   final collapsedGroups = <String>{};
-  final List<String> recent = [];
+  List<String> recent = const [];
+  List<String> favorites = const [];
   @override
   void initState() {
     super.initState();
@@ -88,6 +89,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     activity();
     load();
     loadGroups();
+    refreshEntryMetadata();
   }
 
   @override
@@ -136,7 +138,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           offset, query: query, group: selectedGroup, tag: selectedTag,
         ),
         isCurrent: () => current(token),
-        wanted: recentOnly ? recent.toSet() : null,
+        wanted: recentOnly ? recent.toSet() : favoritesOnly ? favorites.toSet() : null,
       );
       if (result == null) return;
       orderEntries(result, order, descending, recent);
@@ -154,20 +156,50 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
-  void select(String id) => setState(() {
-    selected = id;
-    recent.remove(id);
-    recent.insert(0, id);
-    if (recent.length > 50) recent.removeLast();
-    navigationController.showContent(
-      NavigationPane.detail, MediaQuery.sizeOf(context).width,
-    );
-  });
+  Future<void> refreshEntryMetadata({String? record, String? toggle}) async {
+    final access = widget.access;
+    if (!access.canManageEntryMetadata) return;
+    try {
+      final value = await access.entryMetadata(record: record, toggle: toggle);
+      if (!mounted || !access.active || !identical(access, widget.access)) return;
+      setState(() {
+        recent = value.recent;
+        favorites = value.favorites;
+        if (order == EntryOrder.recent) orderEntries(entries, order, descending, recent);
+        if (favoritesOnly && selected != null && !favorites.contains(selected)) {
+          selected = null;
+          navigationController.showPane(NavigationPane.entries);
+        }
+      });
+      if (favoritesOnly || recentOnly) await load();
+    } catch (_) {
+      if (toggle != null && mounted && access.active && identical(access, widget.access)) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const KToast(content: Text('无法更新收藏，请重试。')),
+        );
+      }
+    }
+  }
+
+  void select(String id) {
+    setState(() {
+      selected = id;
+      if (!widget.access.canManageEntryMetadata) {
+        recent = [id, ...recent.where((value) => value != id)].take(50).toList();
+      }
+      navigationController.showContent(
+        NavigationPane.detail, MediaQuery.sizeOf(context).width,
+      );
+    });
+    unawaited(refreshEntryMetadata(record: id));
+  }
+
   void chooseGroup(String? id, String? name) {
     setState(() {
       group = id;
       groupName = name;
       recentOnly = false;
+      favoritesOnly = false;
       tagFilter = null;
       selected = null;
       navigationController.showContent(
@@ -181,6 +213,20 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   void toggleRecent() {
     setState(() {
       recentOnly = !recentOnly;
+      favoritesOnly = false;
+      tagFilter = null;
+      group = null;
+      groupName = null;
+      selected = null;
+      navigationController.showPane(NavigationPane.entries);
+    });
+    load();
+  }
+
+  void toggleFavorites() {
+    setState(() {
+      favoritesOnly = !favoritesOnly;
+      recentOnly = false;
       tagFilter = null;
       group = null;
       groupName = null;
@@ -201,6 +247,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       group = null;
       groupName = null;
       recentOnly = false;
+      favoritesOnly = false;
       selected = null;
       search.clear();
       navigationController.showPane(NavigationPane.entries);
@@ -280,9 +327,15 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           VaultSidebarItem(
             leading: const Icon(Icons.key_outlined),
             title: const Text('全部条目'),
-            selected: group == null && !recentOnly && tagFilter == null,
+            selected: group == null && !recentOnly && !favoritesOnly && tagFilter == null,
             onTap: () => chooseGroup(null, null),
           ),
+          if (widget.access.canManageEntryMetadata)
+            VaultFavoriteEntriesItem(
+              selected: favoritesOnly,
+              count: favorites.length,
+              onTap: toggleFavorites,
+            ),
           VaultRecentEntriesItem(
             selected: recentOnly,
             count: recent.length,
@@ -366,7 +419,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         EntryListHeader(
           title: search.text.isNotEmpty
               ? '搜索结果'
-              : recentOnly ? '最近使用' : tagFilter != null ? '标签条目' : group == null ? '全部条目' : '分组条目',
+              : favoritesOnly ? '收藏' : recentOnly ? '最近使用' : tagFilter != null ? '标签条目' : group == null ? '全部条目' : '分组条目',
           search: search,
           onSearch: (_) {
             debounce?.cancel();
@@ -480,6 +533,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       id: id,
       title: summary?['title'] as String? ?? '条目',
       locationSegments: entryLocationSegments,
+      favorite: favorites.contains(id),
+      onToggleFavorite: widget.access.canManageEntryMetadata
+          ? () => unawaited(refreshEntryMetadata(toggle: id))
+          : null,
       username: summary?['username'] as String?,
       entryType: summary?['entryType'] as String?,
       modifiedAt: summary?['modifiedAt'] as int?,
@@ -585,12 +642,16 @@ class VaultEntryDetailPane extends StatefulWidget {
     this.entryType,
     this.username,
     this.locationSegments,
+    this.favorite = false,
+    this.onToggleFavorite,
     this.modifiedAt,
   });
   final VaultWorkspaceAccess access;
   final String id, title;
   final String? entryType, username;
   final List<String> Function(String)? locationSegments;
+  final bool favorite;
+  final VoidCallback? onToggleFavorite;
   final int? modifiedAt;
   @override
   State<VaultEntryDetailPane> createState() => _VaultEntryDetailPaneState();
@@ -800,7 +861,18 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
             entryType: widget.entryType,
             size: 40,
           ),
-          actions: EntryDetailMoreMenu(
+          actions: Wrap(
+            spacing: KSpace.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (widget.onToggleFavorite != null)
+                KIconButton(
+                  key: const Key('favorite-entry'),
+                  tooltip: widget.favorite ? '取消收藏' : '收藏',
+                  onPressed: widget.onToggleFavorite,
+                  icon: Icon(widget.favorite ? Icons.star : Icons.star_border),
+                ),
+              EntryDetailMoreMenu(
             enabled: metadata != null,
             onSelected: (value) {
               switch (value) {
@@ -816,6 +888,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
               KMenuItem(value: 'attachments', child: Text('附件…')),
               KMenuItem(value: 'history', child: Text('历史记录…')),
               KMenuItem(value: 'generate', child: Text('生成密码')),
+            ],
+          ),
             ],
           ),
         ),

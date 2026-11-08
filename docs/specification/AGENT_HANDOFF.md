@@ -1,3 +1,7 @@
+## 2026-11-08 收藏与最近使用持久化
+
+文档宿主复用 LocalEntryMetadataRepository。DirectoryEntryMetadataStore 在平台提供的私有目录进行版本核对、原子更新和会话检查；macOS 保留原安全书签身份及旧记录读取。Linux 只构建，不开窗。
+
 ## 2026-11-08 共享标签筛选
 
 标签筛选 UI 位于 vault_sidebar.dart，三端继续使用 typed Rust 标签查询。收藏、持久条目元数据及安全写入仍待迁移。

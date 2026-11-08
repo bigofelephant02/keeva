@@ -40,6 +40,9 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                     result.success(consumeWebsite(host, handle, epoch, ticket) == 0)
                 } catch (_: LinkageError) { result.error("website", "无法打开网址，请重试。", null) }
                 catch (_: Exception) { result.error("website", "无法打开网址，请重试。", null) }
+                "entryMetadataDirectory" -> result.success(
+                    java.io.File(activity.filesDir, "entry-metadata").absolutePath
+                )
                 "preferences" -> try {
                     val data = org.json.JSONObject(preferences.getString("value", "{}"))
                     result.success(data.keys().asSequence().associateWith { data.get(it) })

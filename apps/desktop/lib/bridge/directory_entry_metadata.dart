@@ -1,0 +1,99 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import 'editing_state.dart';
+import 'local_entry_metadata.dart';
+
+/// Local presentation metadata. The directory is supplied by the host and the
+/// vault key is the root UUID obtained from the authorized Rust session.
+class DirectoryEntryMetadataStore implements EntryMetadataStore {
+  DirectoryEntryMetadataStore(this.directory, this.vaultId, this.isCurrent);
+
+  final Directory directory;
+  final String vaultId;
+  final bool Function() isCurrent;
+  static const _maxBytes = 512 * 1024;
+
+  void _checkCurrent() {
+    if (!isCurrent()) throw PlatformException(code: 'metadata_stale');
+  }
+
+  Future<T> _locked<T>(Future<T> Function(File) action) async {
+    _checkCurrent();
+    if (!RegExp(r'^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$')
+        .hasMatch(vaultId)) {
+      throw PlatformException(code: 'metadata_invalid');
+    }
+    try {
+      await directory.create(recursive: true);
+      final prefix = '${directory.path}/$vaultId';
+      final lock = await File('$prefix.lock').open(mode: FileMode.append);
+      try {
+        await lock.lock(FileLock.exclusive);
+        _checkCurrent();
+        return await action(File('$prefix.json'));
+      } finally {
+        await lock.close();
+      }
+    } on FileSystemException {
+      throw PlatformException(
+        code: 'metadata_unavailable',
+        message: '无法更新本地条目偏好，请重试',
+      );
+    }
+  }
+
+  Future<Object?> _read(File file) async {
+    if (!await file.exists()) {
+      return {'version': 0, 'favorites': <String>[], 'recent': <String>[]};
+    }
+    if (await file.length() > _maxBytes) {
+      throw PlatformException(code: 'metadata_invalid');
+    }
+    try {
+      return jsonDecode(await file.readAsString());
+    } on FormatException {
+      throw PlatformException(code: 'metadata_invalid');
+    }
+  }
+
+  @override
+  Future<Object?> read(BridgeUnlockState session) => _locked(_read);
+
+  @override
+  Future<Object?> write(BridgeUnlockState session, EntryMetadata value) =>
+      _locked((file) async {
+        final current = EntryMetadata.parse(await _read(file));
+        if (current.version != value.version) {
+          throw PlatformException(code: 'metadata_conflict');
+        }
+        if (value.version == 0x7fffffffffffffff) {
+          throw PlatformException(code: 'metadata_invalid');
+        }
+        final next = {
+          'version': value.version + 1,
+          'favorites': value.favorites,
+          'recent': value.recent,
+        };
+        final payload = utf8.encode(jsonEncode(next));
+        if (payload.length > _maxBytes) {
+          throw PlatformException(code: 'metadata_invalid');
+        }
+        final scratch = await directory.createTemp('.entry-metadata-');
+        try {
+          final candidate = File('${scratch.path}/candidate');
+          await candidate.writeAsBytes(payload, flush: true);
+          _checkCurrent();
+          candidate.renameSync(file.path);
+          return next;
+        } finally {
+          try {
+            await scratch.delete(recursive: true);
+          } on FileSystemException {
+            // The committed record is authoritative even if cleanup fails.
+          }
+        }
+      });
+}
