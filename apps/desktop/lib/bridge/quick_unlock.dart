@@ -34,16 +34,13 @@ void _current(bool Function() current) {
 }
 
 Future<QuickVaultStatus> queryQuickUnlock({
-  required MethodChannel channel,
+  required Future<Map<String, dynamic>?> Function(String selection) readContext,
   required String selection,
   required Map<String, dynamic>? session,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  final raw = await channel.invokeMapMethod<String, dynamic>(
-    'quickUnlockContext',
-    {'selection': selection},
-  );
+  final raw = await readContext(selection);
   _current(isCurrent);
   bool positive(Object? value) =>
       value is int && value > 0 && value <= 0x7fffffffffffffff;

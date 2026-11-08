@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart' show coreChannel;
+import 'package:keeplune_ui/keeplune_ui.dart' show KButton;
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 
@@ -201,7 +202,7 @@ void main() {
             'Unsubmitted primary input',
           );
           expect(
-            find.byKey(const Key('error')),
+            find.text('暂时无法使用 Touch ID，请使用主密码解锁。'),
             failure == 'cancelled' ? findsNothing : findsOneWidget,
           );
         }
@@ -430,7 +431,7 @@ void main() {
           unlockRect = tester.getRect(unlock);
       expect(rawQuick.hitTestable(), findsNothing);
       expect(find.semantics.byLabel('使用 Touch ID'), findsNothing);
-      expect(tester.widget<OutlinedButton>(rawQuick).onPressed, isNull);
+      expect(tester.widget<KButton>(rawQuick).onPressed, isNull);
       for (var index = 0; index < 4; index++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();

@@ -119,6 +119,10 @@ PlatformServices createPlatformServices(
       vaultUnlockAccess: const ChannelVaultUnlockAccess(
         MethodChannel('dev.keeplune/core'),
       ),
+      readQuickUnlockContext: (selection) =>
+          const MethodChannel('dev.keeplune/core').invokeMapMethod<String, dynamic>(
+            'quickUnlockContext', {'selection': selection},
+          ),
       useMetaForShortcuts: true,
       workspaceWindow: window,
       systemLockEvents: window.systemLockEvents,

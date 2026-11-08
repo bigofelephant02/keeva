@@ -361,6 +361,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> refreshQuickUnlock() async {
     if (!mounted || busy || editing || leaving || quickWorking) return;
+    final readContext = ref.read(platformServicesProvider).readQuickUnlockContext;
+    if (readContext == null) return;
     final selection = sourceSelection,
         current = token,
         started = operation,
@@ -375,7 +377,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         !quickWorking;
     try {
       final status = await quick_bridge.queryQuickUnlock(
-        channel: coreChannel,
+        readContext: readContext,
         selection: selection,
         session: current,
         isCurrent: valid,
@@ -406,6 +408,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> changeQuickUnlock(bool enabled, {String? presentation}) async {
     if (!mounted || busy || editing || leaving || quickWorking) return;
+    final readContext = ref.read(platformServicesProvider).readQuickUnlockContext;
+    if (readContext == null) return;
     final selection = sourceSelection,
         current = token,
         session = BridgeUnlockState.parse(token),
@@ -427,7 +431,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     });
     try {
       final status = await quick_bridge.queryQuickUnlock(
-        channel: coreChannel,
+        readContext: readContext,
         selection: selection,
         session: current,
         isCurrent: valid,
@@ -6469,14 +6473,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         showSettings: nativeWindow,
         canSwitchSelection: !leaving,
         recovering: recovery == VaultRecoveryStatus.detachedCopy,
-        alternative: showQuickUnlock
-            ? KButton(
-                '使用 Touch ID',
-                key: const Key('quick-unlock'),
-                onPressed: busy ? null : unlockWithTouchId,
-                icon: Icons.fingerprint,
-              )
-            : null,
+        alternative: services.readQuickUnlockContext == null ||
+                recovery == VaultRecoveryStatus.detachedCopy
+            ? null
+            : Visibility(
+                visible: showQuickUnlock,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: KButton(
+                  '使用 Touch ID',
+                  key: const Key('quick-unlock'),
+                  onPressed: showQuickUnlock && !busy ? unlockWithTouchId : null,
+                  icon: Icons.fingerprint,
+                ),
+              ),
       ),
     );
   }

@@ -102,6 +102,7 @@ class PlatformServices {
     required this.runtime,
     this.documentFiles,
     this.vaultUnlockAccess,
+    this.readQuickUnlockContext,
     this.clipboard,
     this.websiteLauncher,
     this.totpQrImages,
@@ -130,6 +131,7 @@ class PlatformServices {
   final CoreRuntime runtime;
   final DocumentFiles? documentFiles;
   final VaultUnlockAccess? vaultUnlockAccess;
+  final Future<Map<String, dynamic>?> Function(String selection)? readQuickUnlockContext;
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
   final TotpQrImages? totpQrImages;
