@@ -37,6 +37,9 @@ class WindowSession {
   WindowSession retire() => WindowSession(operation: operation + 1);
 
   bool accepts(int generation) => operation == generation;
+
+  WindowSession? publish(BridgeUnlockState next, {required int operation}) =>
+      accepts(operation) ? withSession(next) : null;
 }
 
 final windowSessionProvider =
@@ -54,8 +57,9 @@ class WindowSessionController extends Notifier<WindowSession> {
   }
 
   bool publish(BridgeUnlockState session, {required int operation}) {
-    if (!state.accepts(operation)) return false;
-    state = state.withSession(session);
+    final next = state.publish(session, operation: operation);
+    if (next == null) return false;
+    state = next;
     return true;
   }
 

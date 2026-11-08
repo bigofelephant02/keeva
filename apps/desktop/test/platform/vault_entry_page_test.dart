@@ -31,8 +31,6 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   String? name;
   @override
   bool unlocked = false;
-  @override
-  List<DocumentEntry> entries = [];
   int creates = 0, locks = 0;
   @override
   Future<bool> create(String title, String password) async {

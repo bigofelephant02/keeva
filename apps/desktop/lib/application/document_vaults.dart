@@ -14,6 +14,7 @@ import 'vault_open_flow.dart';
 import 'window_session.dart';
 import '../bridge/editing_state.dart';
 import '../bridge/editing_authorization.dart';
+import '../bridge/session_write_state.dart';
 
 import 'dart:async';
 
@@ -23,11 +24,6 @@ import '../platform/contracts.dart';
 import '../src/rust/api.dart' as core;
 
 import '../platform/document_files.dart';
-
-class DocumentEntry {
-  const DocumentEntry(this.id, this.title);
-  final String id, title;
-}
 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
@@ -41,7 +37,6 @@ abstract interface class VaultEntryUseCase implements Listenable {
   String? get name;
   bool get unlocked;
   VaultWorkspaceAccess? get workspace;
-  List<DocumentEntry> get entries;
   Future<bool> open();
   Future<bool> create(String title, String password);
   Future<bool> unlock(String password);
@@ -133,7 +128,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   VaultWorkspaceAccess? _workspace;
   VaultWorkspaceAccess? get workspace => _workspace;
 
-  List<DocumentEntry> entries = const [];
   Future<void> _initialize() => _initializing ??= runtime.initialize();
   String _message(Object e) => switch (e) {
     PlatformFailure() => e.message,
@@ -206,7 +200,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _windowSession = _windowSession.withSession(null);
       _workspace = null;
       _document = selected;
-      entries = const [];
       if (previous != null && previous.id != selected.id) {
         await files.release(previous.id);
       }
@@ -341,17 +334,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       });
   Future<void> _unlock(String password, int generation) async {
     if (_document == null) return;
-    if (_host == null) {
-      _host = core.createDocumentHost();
-      _source = await core.openDocumentSource(
-        hostHandle: _host!,
-        encryptedPath: _document!.encryptedPath,
-      );
-      if (generation != _generation) return;
-    }
-    final owner = _host!;
+    final owner = _host ??= core.createDocumentHost();
     RestoredDocument? restored;
     try {
+      if (_source == null) {
+        final source = await core.openDocumentSource(
+          hostHandle: owner,
+          encryptedPath: _document!.encryptedPath,
+        );
+        if (generation != _generation || _host != owner) return;
+        _source = source;
+      }
       if (files case final DocumentRecoveryAccess recovery) {
         final source = _source!;
         final selection = _document!.id;
@@ -445,18 +438,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
       bool sessionCurrent() => openingCurrent() && identical(_windowSession.session, session);
-      final page = await core.queryEntryPage(
-        hostHandle: result.host,
-        sessionHandle: result.sessionHandle,
-        epoch: result.epoch,
-        offset: BigInt.zero,
-        query: const core.BridgeEntryQuery(
-          kind: core.BridgeEntryQueryKind.all,
-          value: '',
-        ),
-      );
+      await readSessionWriteState(session, isCurrent: openingCurrent);
       if (!openingCurrent()) return;
-      _windowSession = _windowSession.withSession(session);
+      final next = _windowSession.publish(session, operation: generation);
+      if (next == null) return;
+      _windowSession = next;
       _workspace = RustVaultWorkspaceAccess(
         session,
         sessionCurrent,
@@ -490,9 +476,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         attachmentExportAccess: attachmentExportAccess,
         clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
       );
-      entries = [
-        for (final e in page.entries) DocumentEntry(e.id, e.title ?? '未命名条目'),
-      ];
     } catch (_) {
       core.closeDocumentHost(hostHandle: owner);
       if (_host == owner) {
@@ -539,7 +522,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _host = null;
     _source = null;
     _workspace = null;
-    entries = const [];
     busy = false;
     error = null;
     notifyListeners();
@@ -557,7 +539,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     final old = _document;
     _document = null;
     _activeRecentId = null;
-    entries = const [];
     busy = false;
     error = null;
     notifyListeners();
