@@ -217,27 +217,58 @@ struct RestoreDirectories {
     DirectoryGrant::Release(recovery);
   }
 
+  static void Retain(void* raw) {
+    ++static_cast<RestoreDirectories*>(raw)->references;
+  }
+
+  static void Release(void* raw) {
+    auto* scopes = static_cast<RestoreDirectories*>(raw);
+    if (--scopes->references == 0) delete scopes;
+  }
+
   KlRestoreScopePort Port() {
-    return {1, 0, this,
-      [](void* raw) { ++static_cast<RestoreDirectories*>(raw)->references; },
-      [](void* raw) {
-        auto* scopes = static_cast<RestoreDirectories*>(raw);
-        if (--scopes->references == 0) delete scopes;
-      },
+    return {1, 0, this, Retain, Release,
       [](void* raw, KlRestoreScopeAction action, void* data) {
         auto* scopes = static_cast<RestoreDirectories*>(raw);
         return scopes->vault->WithRestoreScope(*scopes->recovery, action, data);
       }};
   }
+
+  KlSaveScopePort SavePort() {
+    return {2, 0, this, Retain, Release,
+      [](void* raw, uint32_t requested, KlSaveScopeAction action, void* data) -> uint32_t {
+        if (requested & KL_SAVE_SCOPE_BACKUP) return KL_BACKUP_FAILED;
+        if (requested != (KL_SAVE_SCOPE_VAULT | KL_SAVE_SCOPE_RECOVERY)) {
+          return KL_INVALID_ARGUMENT;
+        }
+        struct Call {
+          KlSaveScopeAction action;
+          void* data;
+        } call{action, data};
+        auto* scopes = static_cast<RestoreDirectories*>(raw);
+        return scopes->vault->WithRestoreScope(*scopes->recovery,
+          [](void* raw_call, KlLocalScope vault, KlLocalScope recovery) {
+            auto* call = static_cast<Call*>(raw_call);
+            return call->action(call->data, vault, recovery, {-1, 0, {}});
+          }, &call);
+      }};
+  }
 };
 
-void document_restore_scope(FlMethodCall* call, bool prepare, bool read_only) {
+enum class DocumentScopeKind { Read, Restore, Save };
+
+void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
+  const bool read_only = kind == DocumentScopeKind::Read;
+  const bool save = kind == DocumentScopeKind::Save;
   auto* args = fl_method_call_get_args(call);
   if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
     fl_method_call_respond_error(call, "file_access", nullptr, nullptr, nullptr);
     return;
   }
   const auto host = output_argument(args, "host");
+  const auto writer = save ? output_argument(args, "writer") : 0;
+  const KlSessionToken token{save ? output_argument(args, "handle") : 0,
+                             save ? output_argument(args, "epoch") : 0};
   void* library = host == 0 ? nullptr : loaded_vault_library();
   uint64_t registration = 0;
   uint32_t status = KL_STORAGE_UNAVAILABLE;
@@ -247,14 +278,18 @@ void document_restore_scope(FlMethodCall* call, bool prepare, bool read_only) {
           dlsym(library, "kl_restore_scope_register"));
       auto register_read = reinterpret_cast<decltype(&kl_recovery_read_scope_register)>(
           dlsym(library, "kl_recovery_read_scope_register"));
+      auto register_save = reinterpret_cast<decltype(&kl_local_save_port_register)>(
+          dlsym(library, "kl_local_save_port_register"));
       const auto source = output_argument(args, "source");
       const auto* selection = string_argument(args, "selection");
       g_autofree gchar* resolved = read_only && selection != nullptr &&
           g_path_is_absolute(selection) ? realpath(selection, nullptr) : nullptr;
       const auto* path = read_only ? resolved : selection;
       struct stat selected {};
-      if ((read_only ? register_read != nullptr : register_scope != nullptr) &&
-          source != 0 && path != nullptr &&
+      const bool available = save ? register_save != nullptr && writer != 0 &&
+          token.handle != 0 && token.epoch != 0
+          : source != 0 && (read_only ? register_read != nullptr : register_scope != nullptr);
+      if (available && path != nullptr &&
           g_path_is_absolute(path) && lstat(path, &selected) == 0 &&
           S_ISREG(selected.st_mode)) {
         g_autofree gchar* parent = g_path_get_dirname(path);
@@ -274,7 +309,15 @@ void document_restore_scope(FlMethodCall* call, bool prepare, bool read_only) {
             recovery_directory.st_uid == geteuid() &&
             (recovery_directory.st_mode & 0777) == 0700) {
           auto* store = DirectoryGrant::Open(recovery);
-          if (store != nullptr) {
+          if (store != nullptr && save) {
+            if (auto* vault = DirectoryGrant::Open(canonical)) {
+              auto* scopes = new RestoreDirectories{vault, store};
+              status = register_save(host, writer, token, scopes->SavePort(), &registration);
+              RestoreDirectories::Release(scopes);
+            } else {
+              DirectoryGrant::Release(store);
+            }
+          } else if (store != nullptr) {
             g_autofree gchar* identity_path = g_build_filename(canonical, basename, nullptr);
             auto* hash = g_checksum_new(G_CHECKSUM_SHA256);
             g_checksum_update(hash, reinterpret_cast<const guchar*>(identity_path), -1);
@@ -300,6 +343,13 @@ void document_restore_scope(FlMethodCall* call, bool prepare, bool read_only) {
             }
           }
         }
+      }
+    } else if (save) {
+      auto unregister = reinterpret_cast<decltype(&kl_local_save_port_unregister)>(
+          dlsym(library, "kl_local_save_port_unregister"));
+      registration = output_argument(args, "registration");
+      if (unregister != nullptr && registration != 0) {
+        status = unregister(host, writer, token, registration);
       }
     } else {
       auto unregister = reinterpret_cast<decltype(&kl_restore_scope_unregister)>(
@@ -572,14 +622,19 @@ void backup_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
                              gpointer user_data) {
   const gchar* method = fl_method_call_get_name(call);
+  const bool prepare_save = g_strcmp0(method, "prepareDocumentSaveScope") == 0;
+  if (prepare_save || g_strcmp0(method, "closeDocumentSaveScope") == 0) {
+    document_scope(call, prepare_save, DocumentScopeKind::Save);
+    return;
+  }
   const bool prepare_restore = g_strcmp0(method, "prepareDocumentRestoreScope") == 0;
   if (prepare_restore || g_strcmp0(method, "closeDocumentRestoreScope") == 0) {
-    document_restore_scope(call, prepare_restore, false);
+    document_scope(call, prepare_restore, DocumentScopeKind::Restore);
     return;
   }
   const bool prepare_read = g_strcmp0(method, "prepareDocumentRecoveryReadScope") == 0;
   if (prepare_read || g_strcmp0(method, "closeDocumentRecoveryReadScope") == 0) {
-    document_restore_scope(call, prepare_read, true);
+    document_scope(call, prepare_read, DocumentScopeKind::Read);
     return;
   }
   if (g_strcmp0(method, "prepareCreationScope") == 0 ||

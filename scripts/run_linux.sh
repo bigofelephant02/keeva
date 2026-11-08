@@ -27,7 +27,8 @@ mkdir -p "$output"
     symbols=$(nm -D --defined-only "$bundle/lib/libvault_native.so")
     for symbol in kl_creation_scope_register kl_creation_scope_unregister \
                   kl_creation_scope_created kl_output_scope_register \
-                  kl_output_scope_unregister; do
+                  kl_output_scope_unregister kl_local_save_port_register \
+                  kl_local_save_port_unregister; do
         if ! awk -v expected="$symbol" '$NF == expected {found=1} END {exit !found}' <<< "$symbols"; then
             echo "Linux Release 缺少文件授权接口：$symbol" >&2
             exit 1
