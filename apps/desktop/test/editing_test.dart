@@ -2644,7 +2644,14 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(coreChannel, null),
     );
-    await tester.pumpWidget(const KeepluneApp());
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        platformServicesProvider.overrideWithValue(
+          createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false),
+        ),
+      ],
+      child: const KeepluneApp(),
+    ));
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.enterText(

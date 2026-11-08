@@ -14,9 +14,32 @@ PlatformException _unavailable() => PlatformException(
   message: '暂时无法检查此前保留的修改，请重新打开密码库后重试',
 );
 
+/// The last case is the compatibility selection for a detached recovery copy.
+enum VaultRecoveryStatus { none, unsaved, alreadySaved, conflict, detachedCopy }
+
+/// Inspect before authenticating. Only Rust's confirmed saved disposition can
+/// retire the old record and continue to ordinary unlock.
+Future<VaultRecoveryStatus?> prepareRecoveryForUnlock({
+  required Future<VaultRecoveryStatus> Function() inspect,
+  required Future<void> Function() cleanup,
+  required bool Function() isCurrent,
+}) async {
+  if (!isCurrent()) return null;
+  try {
+    final status = await inspect();
+    if (!isCurrent()) return null;
+    if (status != VaultRecoveryStatus.alreadySaved) return status;
+    await cleanup();
+    return isCurrent() ? VaultRecoveryStatus.none : null;
+  } catch (_) {
+    if (!isCurrent()) return null;
+    rethrow;
+  }
+}
+
 /// Native supplies only a refreshed source and private-directory capability.
 /// A failed inspection must never be interpreted as "no recovery record".
-Future<int> readRecoveryState({
+Future<VaultRecoveryStatus> readRecoveryState({
   required String? selection,
   required bool Function() isCurrent,
 }) async {
@@ -38,7 +61,7 @@ Future<int> readRecoveryState({
   }
   // No app-private location: the existing platform open result explicitly
   // explains read-only access. This is not a failed Rust record inspection.
-  if (scope == null) return 0;
+  if (scope == null) return VaultRecoveryStatus.none;
   if (!_identity(scope['registration'])) throw _unavailable();
   final registration = scope['registration'] as int;
   try {
@@ -59,7 +82,7 @@ Future<int> readRecoveryState({
   }
 }
 
-Future<int> queryRecoveryDisposition({
+Future<VaultRecoveryStatus> queryRecoveryDisposition({
   required BigInt host,
   required BigInt source,
   required BigInt registration,
@@ -92,10 +115,10 @@ Future<int> queryRecoveryDisposition({
     throw _unavailable();
   }
   return switch (result.disposition) {
-    frb.BridgeRecoveryDisposition.none => 0,
-    frb.BridgeRecoveryDisposition.unsaved => 1,
-    frb.BridgeRecoveryDisposition.alreadySaved => 2,
-    frb.BridgeRecoveryDisposition.conflict => 3,
+    frb.BridgeRecoveryDisposition.none => VaultRecoveryStatus.none,
+    frb.BridgeRecoveryDisposition.unsaved => VaultRecoveryStatus.unsaved,
+    frb.BridgeRecoveryDisposition.alreadySaved => VaultRecoveryStatus.alreadySaved,
+    frb.BridgeRecoveryDisposition.conflict => VaultRecoveryStatus.conflict,
   };
 }
 

@@ -527,34 +527,38 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         final selection = _document!.id;
         bool current() => !_disposed && generation == _generation &&
             _host == owner && _source == source;
-        final registration = await recovery.openRecoveryRead(selection, owner, source);
-        var disposition = 0;
-        if (registration != null) {
-          try {
-            disposition = await queryRecoveryDisposition(
-              host: owner,
-              source: source,
-              registration: BigInt.from(registration),
-              isCurrent: current,
-            );
-          } finally {
-            await recovery.closeRecoveryRead(owner, registration);
-          }
-        }
-        if (!current()) return;
-        if (disposition == 2) {
-          final cleanup = await recovery.openRestoreScope(selection, owner, source);
-          try {
-            await cleanupSavedRecoveryWithScope(
-              host: owner,
-              source: source,
-              registration: BigInt.from(cleanup),
-              isCurrent: current,
-            );
-          } finally {
-            await recovery.closeRestoreScope(owner, cleanup);
-          }
-        } else if (disposition == 1 &&
+        final disposition = await prepareRecoveryForUnlock(
+          isCurrent: current,
+          inspect: () async {
+            final registration = await recovery.openRecoveryRead(selection, owner, source);
+            if (registration == null) return VaultRecoveryStatus.none;
+            try {
+              return await queryRecoveryDisposition(
+                host: owner,
+                source: source,
+                registration: BigInt.from(registration),
+                isCurrent: current,
+              );
+            } finally {
+              await recovery.closeRecoveryRead(owner, registration);
+            }
+          },
+          cleanup: () async {
+            final registration = await recovery.openRestoreScope(selection, owner, source);
+            try {
+              await cleanupSavedRecoveryWithScope(
+                host: owner,
+                source: source,
+                registration: BigInt.from(registration),
+                isCurrent: current,
+              );
+            } finally {
+              await recovery.closeRestoreScope(owner, registration);
+            }
+          },
+        );
+        if (disposition == null || !current()) return;
+        if (disposition == VaultRecoveryStatus.unsaved &&
             recovery is DocumentRestoreAccess &&
             recoverySaveAccess != null) {
           restored = await restoreDocumentAndSave(
@@ -566,7 +570,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             saveAccess: recoverySaveAccess!,
             isCurrent: current,
           );
-        } else if (disposition != 0) {
+        } else if (disposition != VaultRecoveryStatus.none) {
           throw PlatformException(
             code: 'recovery_required',
             message: '此密码库有待处理的恢复记录。请保留原文件和恢复记录，当前无法继续解锁。',

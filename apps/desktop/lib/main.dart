@@ -37,7 +37,7 @@ import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'bridge/recovery_discard.dart' as recovery_discard;
 import 'bridge/vault_creation.dart' as vault_creation;
 import 'bridge/recovery_copy.dart' as recovery_copy;
-import 'bridge/recovery_state.dart' as recovery_state;
+import 'bridge/recovery_state.dart';
 import 'bridge/recovery_catalog.dart' as recovery_catalog;
 import 'bridge/session_copy.dart' as session_copy;
 import 'bridge/quick_unlock.dart' as quick_bridge;
@@ -241,7 +241,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   String? get name => mounted ? sessionController.selectedFilename : null;
   String? get vaultTitle => mounted ? sessionController.vaultTitle : null;
   String? get sourceSelection => mounted ? sessionController.selectedSource : null;
-  int recovery = 0;
+  VaultRecoveryStatus recovery = VaultRecoveryStatus.none;
   int get groupTotal => groupList.total;
   String? get selectedGroup => sidebarLocation.group;
   final inspector = WorkspaceEntryDetailState();
@@ -492,7 +492,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         quickStatus?.available != true ||
         quickStatus?.state.canAuthenticate != true ||
         token != null ||
-        (recovery != 0 && recovery != 2) ||
+        (recovery != VaultRecoveryStatus.none && recovery != VaultRecoveryStatus.alreadySaved) ||
         busy ||
         editing)
       return;
@@ -1580,7 +1580,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     navigationController.resetSession();
     dirty = false;
     authorized = false;
-    recovery = 0;
+    recovery = VaultRecoveryStatus.none;
     sourceNotice = null;
     entryList.reset();
     clearSelection();
@@ -2099,7 +2099,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void adoptLocation(VaultLocation location) {
     clearView();
     sessionController.selectSource(location.selection, filename: location.name);
-    recovery = location.recovery;
+    recovery = VaultRecoveryStatus.values.elementAtOrNull(location.recovery) ??
+        VaultRecoveryStatus.none;
     sourceNotice = location.readOnlyNotice;
   }
 
@@ -2176,49 +2177,39 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final initialOperation = operation;
     try {
       final opened = operation;
-      // The hint is not a disk-write permission: typed restore and safeSave
-      // still re-read the original and enforce their source/revision gates.
-      if (recovery != 4) {
-        setState(() {
-          busy = true;
-          error = null;
-        });
-        try {
-          await refreshLockedRecovery(requireResult: true);
-        } finally {
-          if (mounted && opened == operation) setState(() => busy = false);
-        }
-        if (!mounted || opened != operation) return;
-      }
       final selection = sourceSelection;
       bool openedCurrent() =>
           mounted && opened == operation && sourceSelection == selection;
-      if (recovery == 2) {
-        setState(() {
-          busy = true;
-          error = null;
-        });
-        try {
-          await recovery_cleanup.cleanupSavedRecovery(
+      setState(() {
+        busy = true;
+        error = null;
+      });
+      if (recovery != VaultRecoveryStatus.detachedCopy) {
+        final disposition = await prepareRecoveryForUnlock(
+          isCurrent: openedCurrent,
+          inspect: () => readRecoveryState(
             selection: selection,
             isCurrent: openedCurrent,
-          );
-          if (!openedCurrent()) return;
-          setState(() => recovery = 0);
-        } on PlatformException {
-          if (openedCurrent()) {
-            setState(() {
-              busy = false;
-              error = '暂时无法确认上次修改是否已保存，请重新打开密码库后重试。';
-            });
-          }
-          return;
-        }
+          ),
+          cleanup: () async {
+            try {
+              await recovery_cleanup.cleanupSavedRecovery(
+                selection: selection,
+                isCurrent: openedCurrent,
+              );
+            } on PlatformException {
+              throw PlatformException(
+                code: 'recovery_unavailable',
+                message: '暂时无法确认上次修改是否已保存，请重新打开密码库后重试。',
+              );
+            }
+          },
+        );
+        if (disposition == null || !openedCurrent()) return;
+        setState(() => recovery = disposition);
       }
-      if (!openedCurrent()) return;
-      setState(() => busy = true);
-      final resumeSubmittedSave = recovery == 1;
-      var restore = false, preserveCopy = recovery == 4;
+      final resumeSubmittedSave = recovery == VaultRecoveryStatus.unsaved;
+      var restore = false, preserveCopy = recovery == VaultRecoveryStatus.detachedCopy;
       if (resumeSubmittedSave) {
         // The user already submitted these changes. Resume that save without
         // asking them to choose how to handle an internal recovery record.
@@ -2227,7 +2218,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         });
         if (!openedCurrent() || allowed != true) return;
         restore = true;
-      } else if (recovery == 3) {
+      } else if (recovery == VaultRecoveryStatus.conflict) {
         // Only a real external-file conflict needs a content decision. Bind a
         // discard witness before the explicit reload choice, never for case 1.
         try {
@@ -2293,7 +2284,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
         preserveCopy = choice == 'copy';
       }
-      if (quick && recovery != 0) {
+      if (quick && recovery != VaultRecoveryStatus.none) {
         throw PlatformException(
           code: 'quick_unlock',
           message: '请使用主密码解锁，以完成上次修改。',
@@ -2404,7 +2395,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             resumedSaved = true;
             setState(() {
               dirty = false;
-              recovery = 0;
+              recovery = VaultRecoveryStatus.none;
             });
           } on PlatformException catch (issue) {
             if (!sameRestoredSession()) return;
@@ -2453,7 +2444,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           // a different original must enter the real external-conflict choice.
           await refreshLockedRecovery(requireResult: true);
           if (!current()) return;
-          if (recovery == 2 || recovery == 3) {
+          if (recovery == VaultRecoveryStatus.alreadySaved || recovery == VaultRecoveryStatus.conflict) {
             setState(() => busy = false);
             await unlockWithRecovery(
               suppliedSecret: secret,
@@ -3263,14 +3254,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> refreshLockedRecovery({bool requireResult = false}) async {
     final selection = sourceSelection, started = operation;
-    if (selection == null || token != null || recovery == 4) return;
+    if (selection == null || token != null || recovery == VaultRecoveryStatus.detachedCopy) return;
     bool isCurrent() =>
         mounted &&
         started == operation &&
         sourceSelection == selection &&
         token == null;
     try {
-      final disposition = await recovery_state.readRecoveryState(
+      final disposition = await readRecoveryState(
         selection: selection,
         isCurrent: isCurrent,
       );
@@ -6181,7 +6172,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         quickStatusCurrent &&
         quickStatus?.available == true &&
         quickStatus?.state.canAuthenticate == true &&
-        (recovery == 0 || recovery == 2);
+        (recovery == VaultRecoveryStatus.none || recovery == VaultRecoveryStatus.alreadySaved);
     final quickStamp =
         '$operation/$sourceSelection/${token?['handle']}/${token?['epoch']}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
     if (quickQueryStamp != quickStamp) {
@@ -6453,7 +6444,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         information: sourceNotice,
         showSettings: nativeWindow,
         canSwitchSelection: !leaving,
-        recovering: recovery == 4,
+        recovering: recovery == VaultRecoveryStatus.detachedCopy,
         alternative: showQuickUnlock
             ? KButton(
                 '使用 Touch ID',

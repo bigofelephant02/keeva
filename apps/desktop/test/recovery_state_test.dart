@@ -37,6 +37,25 @@ class RecoveryStateApi extends SyntheticRustApi {
 }
 
 void main() {
+  for (final revoke in [false, true]) {
+    test('failed cleanup cannot turn a saved record into ordinary unlock: revoke=$revoke', () async {
+      var current = true;
+      final result = prepareRecoveryForUnlock(
+        inspect: () async => VaultRecoveryStatus.alreadySaved,
+        cleanup: () async {
+          if (revoke) current = false;
+          throw PlatformException(code: 'cleanup_failed');
+        },
+        isCurrent: () => current,
+      );
+      if (revoke) {
+        expect(await result, isNull);
+      } else {
+        await expectLater(result, throwsA(isA<PlatformException>()));
+      }
+    });
+  }
+
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('dev.keeplune/core');
   late RecoveryStateApi api;
@@ -84,13 +103,13 @@ void main() {
     RustLib.dispose();
     RustLib.initMock(api: SyntheticRustApi());
   });
-  Future<int> read() =>
+  Future<VaultRecoveryStatus> read() =>
       readRecoveryState(selection: 'synthetic', isCurrent: () => current);
   for (final (disposition, expected) in [
-    (frb.BridgeRecoveryDisposition.none, 0),
-    (frb.BridgeRecoveryDisposition.unsaved, 1),
-    (frb.BridgeRecoveryDisposition.alreadySaved, 2),
-    (frb.BridgeRecoveryDisposition.conflict, 3),
+    (frb.BridgeRecoveryDisposition.none, VaultRecoveryStatus.none),
+    (frb.BridgeRecoveryDisposition.unsaved, VaultRecoveryStatus.unsaved),
+    (frb.BridgeRecoveryDisposition.alreadySaved, VaultRecoveryStatus.alreadySaved),
+    (frb.BridgeRecoveryDisposition.conflict, VaultRecoveryStatus.conflict),
   ]) {
     test(
       'typed recovery disposition $disposition is scoped and closed',
@@ -104,7 +123,7 @@ void main() {
   }
   test('no private platform location does not dispatch a Rust query', () async {
     unavailable = true;
-    expect(await read(), 0);
+    expect(await read(), VaultRecoveryStatus.none);
     expect(api.calls, 0);
     expect(closed, isEmpty);
   });
