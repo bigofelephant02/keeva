@@ -107,7 +107,6 @@ class CoreBridge {
     private var idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
     private var idleTimer: Timer?
     private var activityMonitor: Any?
-    private var editableToken: KlSessionToken?
     private var local: NativeLocalWriteBinding?
     private var recoveryDiscard: (attempt: String, selection: String, generation: UInt64, session: KlSessionToken?, scope: NativeRecoveryDiscardScopeRegistration)?
     private var closePending = false
@@ -116,7 +115,6 @@ class CoreBridge {
     var quickUnlockSnapshot: [String: Any] { quickUnlockPresentation }
     private var interfaceBlocked = false
     private var commandAvailability = NativeCommandAvailability()
-    private var draftSaveAvailable = false
     // Window presentation only. Rust owns the history, its cursor and commands.
     private var historyUndoTitle = "撤销"
     private var historyRedoTitle = "重做"
@@ -187,7 +185,7 @@ class CoreBridge {
             workspace == nil ? "当前以只读方式打开，暂时无法检查此前未保存的修改。请检查本机存储空间与权限，然后重新打开以恢复编辑。" : nil
         }
     }
-    private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding?; let vaultName: String? }
+    private struct UnlockPayload { let token: KlSessionToken; let local: NativeLocalWriteBinding?; let vaultName: String? }
     // A restored token is claimed on the worker before MainActor publication.
     // If the work result is revoked or discarded, release that exact token;
     // another source/session can never be closed by a late payload destructor.
@@ -378,10 +376,9 @@ class CoreBridge {
         interfaceBlocked = false
         quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
 
-        draftSaveAvailable = false
         clearHistoryPresentation()
         detachedRecoveryName = nil; recoveryListing = [:]
-        editableToken = nil; activeSession = nil
+        activeSession = nil
         displayVaultName = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
         recoveryCopySelection?.close(); recoveryCopySelection = nil
@@ -421,10 +418,9 @@ class CoreBridge {
         interfaceBlocked = false
         quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
 
-        draftSaveAvailable = false
         clearHistoryPresentation()
         detachedRecoveryName = nil; recoveryListing = [:]
-        editableToken = nil; activeSession = nil
+        activeSession = nil
         displayVaultName = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
         recoveryCopySelection?.close(); recoveryCopySelection = nil
@@ -470,7 +466,6 @@ class CoreBridge {
         activeSession = value.token
         displayVaultName = value.vaultName
         idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
-        editableToken = value.editable ? value.token : nil
     }
 
     private func select(_ args: [String: Any], _ result: @escaping FlutterResult) {
@@ -537,14 +532,9 @@ class CoreBridge {
         let fallback = vaultURL?.deletingPathExtension().lastPathComponent ?? ""
         return fallback.isEmpty ? "密码库" : fallback
     }
-    var canSaveWorkspace: Bool { draftSaveAvailable && canSaveAs }
     var canUseCommands: Bool { !interfaceBlocked }
     var canSearch: Bool {
         guard let token = activeSession else { return false }
-        return attachmentSessionIsCurrent(token.handle, token.epoch)
-    }
-    var canSaveAs: Bool {
-        guard let token = editableToken else { return false }
         return attachmentSessionIsCurrent(token.handle, token.epoch)
     }
     var documentEdited: Bool { commandAvailability.documentEdited }
@@ -1191,7 +1181,7 @@ class CoreBridge {
               args["ticket"] as? String == choice.ticket, args["request"] as? UInt64 == choice.owner?.opaqueContext,
               choice.readBookmark != nil else { result(false); return }
         choice.presentationHidden = true
-        editableToken = nil; activeSession = nil
+        activeSession = nil
         revokeInputs(); clearClipboard(); clearHistoryPresentation()
         clipboardContext = UUID().uuidString
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
@@ -1285,7 +1275,6 @@ class CoreBridge {
                 quickUnlockPresentation = value
             }
 
-            draftSaveAvailable = args["draftSaveAvailable"] as? Bool ?? false
             clearHistoryPresentation()
             commandAvailability.update(args["commandAvailability"], documentEdited: activeSession != nil && args["documentEdited"] as? Bool == true, contextMatches:
                 args["handle"] as? UInt64 == activeSession?.handle &&
@@ -1761,7 +1750,7 @@ class CoreBridge {
             clipboardContext = UUID().uuidString
             revokeInputs()
             channel?.invokeMethod("clipboardContextChanged", arguments: nil)
-            activeSession = nil; editableToken = nil; clearHistoryPresentation(); clearClipboard(); local = nil
+            activeSession = nil; clearHistoryPresentation(); clearClipboard(); local = nil
             channel?.invokeMethod("sessionRevoked", arguments: nil)
             result(true)
         case "lock": sessionLock(); result(nil)
@@ -1913,7 +1902,7 @@ class CoreBridge {
                         claimed = true
                         candidate = nil
                     }
-                    try publishUnlocked(UnlockPayload(token: token, editable: editable, local: candidate, vaultName: vaultName))
+                    try publishUnlocked(UnlockPayload(token: token, local: candidate, vaultName: vaultName))
                     unlockPublication = nil; unlockEditingSelection = nil; choice.close()
                     result(true)
                 } catch {
@@ -1954,7 +1943,7 @@ class CoreBridge {
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 let local = try restoreScope.adopt(token: token, writer: writer, authority: authority)
                 let owned = RestoredUnlockPublication(host: self.host,
-                    payload: UnlockPayload(token: token, editable: editable, local: local, vaultName: vaultName))
+                    payload: UnlockPayload(token: token, local: local, vaultName: vaultName))
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 return owned
             }

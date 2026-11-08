@@ -2342,7 +2342,7 @@ void main() {
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
     expect(core.reportedInterface?['blocked'], isTrue);
-    expect(core.reportedInterface?['draftSaveAvailable'], isTrue);
+    expect((core.reportedInterface?['commandAvailability'] as Map?)?['saveRequested'], isTrue);
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Revised synthetic title',
@@ -2356,7 +2356,7 @@ void main() {
           (_) {},
         );
     await tester.pumpAndSettle();
-    expect(core.reportedInterface?['draftSaveAvailable'], isFalse);
+    expect((core.reportedInterface?['commandAvailability'] as Map?)?['saveRequested'], isFalse);
     expect(core.fieldEdits, 1);
     expect(core.saves, 1);
     expect(find.byKey(const Key('workspace-save')), findsNothing);
@@ -4539,7 +4539,7 @@ void main() {
           .onPressed,
       isNull,
     );
-    expect(core.reportedInterface?['draftSaveAvailable'], isFalse);
+    expect((core.reportedInterface?['commandAvailability'] as Map?)?['saveRequested'], isFalse);
     await tester.tap(find.byKey(const Key('cancel-generated-password')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-cancel')));

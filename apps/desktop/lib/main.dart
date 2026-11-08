@@ -6194,14 +6194,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             unawaited(refreshQuickUnlock());
         });
       }
-      final draftSaveAvailable =
-          workspaceOpen && commands.isEnabled(AppCommand.save);
       final commandAvailability = nativeCommands.availability();
       final presentationToken = token, presentationSelection = sourceSelection;
       final presentationOperation = operation;
       final documentEdited = token != null && (dirty || hasWorkspaceEdits);
       final interfaceState =
-          '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability/${quickPresentation.toMap()}';
+          '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability/${quickPresentation.toMap()}';
       final window = workspaceWindow;
       if (window != null && interfaceState != reportedInterfaceState) {
         reportedInterfaceState = interfaceState;
@@ -6220,7 +6218,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   'documentEdited': documentEdited,
                   'commandAvailability': commandAvailability,
                   'blocked': busy || editing || leaving,
-                  'draftSaveAvailable': draftSaveAvailable,
                   'handle': presentationToken?['handle'],
                   'epoch': presentationToken?['epoch'],
                   'entryActionStamp': selectionRequest,

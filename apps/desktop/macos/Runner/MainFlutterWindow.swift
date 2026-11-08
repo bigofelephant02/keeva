@@ -44,9 +44,6 @@ class MainFlutterWindow: NSWindow {
   @discardableResult func requestQuickUnlockEvent(_ name: String, arguments: Any? = nil) -> Bool { core?.requestQuickUnlockEvent(name, arguments: arguments) ?? false }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
-  var canSaveAs: Bool { core?.canSaveAs ?? false }
-  var canSaveWorkspace: Bool { core?.canSaveWorkspace ?? false }
-  var canCreateEntry: Bool { canUseCommands && canSaveAs }
   var currentPreferences: NativeAppPreferences { core?.currentPreferences ?? NativePreferencesStore().load() }
   func updatePreferences(_ value: NativeAppPreferences) throws {
     guard let core else { throw PreferencesFailure.invalid }
