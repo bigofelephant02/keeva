@@ -2003,7 +2003,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       editing = false;
     });
     final recoveryId = id;
-    if (recoveryId == null) return;
+    if (recoveryId == null || sourceSelection != selection) return;
     final request = sessionController.advance();
     setState(() {
       busy = true;

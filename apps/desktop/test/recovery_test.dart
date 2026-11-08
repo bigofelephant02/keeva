@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/recovery_picker.dart';
+import 'package:keeplune/bridge/recovery_catalog.dart' show RecoveryCatalogEntry;
 
 import 'editing_test.dart' show SyntheticCore;
 
@@ -207,15 +208,16 @@ void main() {
                   selected = await showDialog<String>(
                     context: context,
                     builder: (_) => RecoveryPicker(
-                      load: (_) async => {
-                        'items': [
-                          {
-                            'id': 'opaque-retry',
-                            'name': 'retained.kdbx',
-                            'unavailable': true,
-                          },
+                      load: (_) async => (
+                        items: [
+                          (
+                            id: 'opaque-retry',
+                            name: 'retained.kdbx',
+                            unavailable: true,
+                          ),
                         ],
-                      },
+                        next: null,
+                      ),
                     ),
                   );
                 },
@@ -253,10 +255,7 @@ void main() {
                           code: 'unavailable',
                           message: '暂时无法读取',
                         );
-                      return {
-                        'items': <Map<String, dynamic>>[],
-                        if (offset == 0) 'next': 20,
-                      };
+                      return (items: const <RecoveryCatalogEntry>[], next: offset == 0 ? 20 : null);
                     },
                   ),
                 ),

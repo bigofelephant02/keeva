@@ -2,15 +2,17 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'bridge/recovery_catalog.dart' show RecoveryCatalogEntry, RecoveryCatalogPage;
+
 class RecoveryPicker extends StatefulWidget {
   const RecoveryPicker({super.key, required this.load});
-  final Future<Map<String, dynamic>?> Function(int) load;
+  final Future<RecoveryCatalogPage> Function(int) load;
   @override
   State<RecoveryPicker> createState() => _RecoveryPickerState();
 }
 
 class _RecoveryPickerState extends State<RecoveryPicker> {
-  List<Map<String, dynamic>> items = [];
+  List<RecoveryCatalogEntry> items = const [];
   final List<int> previous = [];
   int offset = 0, request = 0, lastRequested = 0;
   List<int> pendingHistory = [];
@@ -35,22 +37,13 @@ class _RecoveryPickerState extends State<RecoveryPicker> {
     try {
       final page = await widget.load(start);
       if (!mounted || current != request) return;
-      if (page == null) throw const FormatException();
-      final values = (page['items'] as List).cast<Map>();
-      final following = page['next'] as int?;
-      if (values.length > 20 ||
-          (following != null && (following <= start || following > 8192))) {
-        throw const FormatException();
-      }
       setState(() {
-        items = values
-            .map((value) => Map<String, dynamic>.from(value))
-            .toList();
+        items = page.items;
         previous
           ..clear()
           ..addAll(nextHistory);
         offset = start;
-        next = following;
+        next = page.next;
         loading = false;
       });
     } on PlatformException catch (e) {
@@ -100,17 +93,17 @@ class _RecoveryPickerState extends State<RecoveryPicker> {
                         key: Key('recovery-item-$index'),
                         leading: const Icon(Icons.restore_outlined),
                         title: Text(
-                          item['name'] as String,
+                          item.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          item['unavailable'] == true
+                          item.unavailable
                               ? '暂时无法检查，选择后可重试'
                               : '验证后保存为新密码库',
                         ),
                         onTap: () =>
-                            Navigator.pop(context, item['id'] as String),
+                            Navigator.pop(context, item.id),
                       );
                     },
                   ),

@@ -100,7 +100,7 @@ void main() {
     RustLib.dispose();
     RustLib.initMock(api: SyntheticRustApi());
   });
-  Future<Map<String, dynamic>> read({int offset = 0, String? selection}) =>
+  Future<RecoveryCatalogPage> read({int offset = 0, String? selection}) =>
       readRecoveryCatalog(
         access: const ChannelRecoveryCatalogAccess(channel),
         selection: selection,
@@ -113,10 +113,10 @@ void main() {
       () async {
         final page = await read(selection: selection);
         expect(
-          (page['items'] as List).single['id'],
+          page.items.single.id,
           base64Encode(List.filled(32, 7)),
         );
-        expect(page['next'], 20);
+        expect(page.next, 20);
         expect(api.calls, 1);
         expect(ended, prepared);
       },
@@ -125,8 +125,8 @@ void main() {
   test(
     'each page uses its original anchor, no local missing-record compaction',
     () async {
-      expect((await read())['next'], 20);
-      expect((await read(offset: 20))['next'], isNull);
+      expect((await read()).next, 20);
+      expect((await read(offset: 20)).next, isNull);
       expect(api.calls, 2);
       expect(ended, prepared);
       expect(prepared.toSet().length, 2);
@@ -229,9 +229,9 @@ void main() {
       ],
     );
     final page = await read();
-    expect((page['items'] as List).length, 1);
-    expect((page['items'] as List).single['unavailable'], true);
-    expect(page['next'], 20);
+    expect(page.items.length, 1);
+    expect(page.items.single.unavailable, true);
+    expect(page.next, 20);
   });
   for (final lostAck in [false, true]) {
     test(
@@ -306,8 +306,8 @@ void main() {
         ],
       );
       final page = await read();
-      expect((page['items'] as List).length, 20);
-      expect(page['next'], 19);
+      expect(page.items.length, 20);
+      expect(page.next, 19);
     },
   );
   test('welcome host generation zero is a valid successful page', () async {
@@ -319,7 +319,7 @@ void main() {
       nextOffset: null,
       items: const [],
     );
-    expect((await read())['items'], isEmpty);
+    expect((await read()).items, isEmpty);
     expect(ended, prepared);
   });
   test(

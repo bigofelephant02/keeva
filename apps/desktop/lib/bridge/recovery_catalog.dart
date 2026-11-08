@@ -13,9 +13,12 @@ PlatformException _stale() =>
 PlatformException _unavailable() =>
     PlatformException(code: 'recovery_unavailable', message: '无法检查保留的修改，请重试');
 
+typedef RecoveryCatalogEntry = ({String id, String name, bool unavailable});
+typedef RecoveryCatalogPage = ({List<RecoveryCatalogEntry> items, int? next});
+
 /// Reads one Rust-authoritative catalog page; Native only supplies a bounded
 /// locator list and directory lease. No decrypted draft is transported here.
-Future<Map<String, dynamic>> readRecoveryCatalog({
+Future<RecoveryCatalogPage> readRecoveryCatalog({
   required RecoveryCatalogAccess access,
   required String? selection,
   required int offset,
@@ -76,7 +79,7 @@ Future<Map<String, dynamic>> readRecoveryCatalog({
             (next <= BigInt.from(offset) || next > BigInt.from(8192))))
       throw _unavailable();
     final ids = <String>{};
-    final items = <Map<String, dynamic>>[];
+    final items = <RecoveryCatalogEntry>[];
     for (final item in page.items) {
       if (item.sourceId.length != 32 ||
           item.name.isEmpty ||
@@ -89,10 +92,10 @@ Future<Map<String, dynamic>> readRecoveryCatalog({
         throw _unavailable();
       final id = base64Encode(item.sourceId);
       if (!ids.add(id)) throw _unavailable();
-      items.add({'id': id, 'name': item.name, 'unavailable': item.unavailable});
+      items.add((id: id, name: item.name, unavailable: item.unavailable));
     }
     parsed = true;
-    return {'items': items, 'next': next?.toInt()};
+    return (items: List<RecoveryCatalogEntry>.unmodifiable(items), next: next?.toInt());
   } finally {
     var accepted = false;
     PlatformException? endFailure;
