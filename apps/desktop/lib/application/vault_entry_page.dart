@@ -238,7 +238,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     showCreate: widget.canCreate,
     onRetry: model.busy ? null : model.loadRecent,
     onUnlock: model.busy || model.name == null ? null : submit,
-    passwordFeedback: validation,
+    passwordError: validation,
     feedback: validation == null && model.error != null
         ? KNotice(model.error!, kind: KNoticeKind.error)
         : null,
@@ -246,34 +246,12 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     recent: model.recent,
     name: model.name,
     canSwitchSelection: !model.busy,
-    passwordField: Semantics(
-      label: '主密码',
-      child: KTextInput(
-        textAlignVertical: TextAlignVertical.center,
-        controller: password,
-        enabled: !model.busy && model.name != null,
-        obscureText: obscure,
-        autocorrect: false,
-        enableSuggestions: false,
-        enableIMEPersonalizedLearning: false,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) {
-          if (!creating && !model.busy) submit();
-        },
-        onChanged: (_) {
-          if (validation != null) setState(() => validation = null);
-        },
-        decoration: InputDecoration(
-          suffixIcon: KIconButton(
-            tooltip: obscure ? '显示主密码' : '隐藏主密码',
-            onPressed: model.busy ? null : () => setState(() => obscure = !obscure),
-            icon: Icon(
-              obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-            ),
-          ),
-        ),
-      ),
-    ),
+    password: password,
+    obscurePassword: obscure,
+    onPasswordVisibilityChanged: () => setState(() => obscure = !obscure),
+    onPasswordChanged: (_) {
+      if (validation != null) setState(() => validation = null);
+    },
   );
 
   @override

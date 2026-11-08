@@ -5,6 +5,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_theme.dart';
 import '../platform/contracts.dart' show RecentLocation;
+import '../secure_input.dart';
 import '../vault_switch_menu.dart';
 import 'action_registry.dart';
 
@@ -43,7 +44,6 @@ class VaultAccessPage extends StatelessWidget {
     this.showCreate = true,
     this.onRetry,
     this.feedback,
-    this.passwordFeedback,
     this.alternative,
     this.busy = false,
     this.title = '解锁密码库',
@@ -55,7 +55,7 @@ class VaultAccessPage extends StatelessWidget {
     required VaultAccessState state,
     required ActionRegistry commands,
     required List<RecentLocation> recent,
-    required Widget passwordField,
+    required TextEditingController password,
     required VoidCallback? onUnlock,
     String? name,
     bool showCreate = true,
@@ -63,7 +63,11 @@ class VaultAccessPage extends StatelessWidget {
     bool canSwitchSelection = true,
     VoidCallback? onRetry,
     Widget? feedback,
-    String? passwordFeedback,
+    String? passwordError,
+    bool obscurePassword = true,
+    bool autofocusPassword = false,
+    VoidCallback? onPasswordVisibilityChanged,
+    ValueChanged<String>? onPasswordChanged,
     Widget? alternative,
     String title = '解锁密码库',
     String submitLabel = '解锁',
@@ -77,8 +81,50 @@ class VaultAccessPage extends StatelessWidget {
     onRetry: onRetry,
     onUnlock: onUnlock,
     feedback: feedback,
-    passwordFeedback: passwordFeedback,
-    passwordField: passwordField,
+    passwordField: Builder(
+      builder: (context) => Semantics(
+        label: '主密码',
+        child: protectedTextField(
+          KTextInput(
+            key: const Key('password'),
+            style: KDesign.of(context).typography.body,
+            textAlignVertical: TextAlignVertical.center,
+            controller: password,
+            autofocus: autofocusPassword,
+            enabled: onUnlock != null,
+            obscureText: obscurePassword,
+            autofillHints: null,
+            autocorrect: false,
+            enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
+            smartDashesType: SmartDashesType.disabled,
+            smartQuotesType: SmartQuotesType.disabled,
+            spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => onUnlock?.call(),
+            onChanged: onPasswordChanged,
+            decoration: InputDecoration(
+              errorText: passwordError,
+              errorMaxLines: 2,
+              suffixIcon: onPasswordVisibilityChanged == null
+                  ? null
+                  : KIconButton(
+                      tooltip: obscurePassword ? '显示主密码' : '隐藏主密码',
+                      onPressed: onUnlock == null
+                          ? null
+                          : onPasswordVisibilityChanged,
+                      icon: Icon(
+                        obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+            ),
+          ),
+          semanticLabel: '主密码',
+        ),
+      ),
+    ),
     alternative: alternative,
     title: title,
     submitLabel: submitLabel,
@@ -109,7 +155,6 @@ class VaultAccessPage extends StatelessWidget {
   final VaultAccessState state;
   final Widget selector, passwordField;
   final Widget? feedback, alternative;
-  final String? passwordFeedback;
   final VoidCallback? onUnlock, onOpen, onCreate, onRetry;
   final bool showCreate;
   final bool busy;
@@ -197,15 +242,6 @@ class VaultAccessPage extends StatelessWidget {
                             children: [
                               const EntryFieldLabel('主密码'),
                               passwordField,
-                              if (passwordFeedback case final message?) ...[
-                                const SizedBox(height: KSpace.labelField),
-                                Text(
-                                  message,
-                                  style: design.typography.caption.copyWith(
-                                    color: design.danger,
-                                  ),
-                                ),
-                              ],
                               const SizedBox(height: KSpace.fieldGap),
                               KButton(
                                 submitLabel,

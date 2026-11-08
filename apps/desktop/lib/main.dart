@@ -8782,48 +8782,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               ),
                           ],
                           onUnlock: busy || name == null ? null : unlock,
-                          passwordField: Semantics(
-                                          label: '主密码',
-                                          child: protectedTextField(
-                                            KTextInput(
-                                              autofillHints: null,
-                                              enableIMEPersonalizedLearning:
-                                                  false,
-                                              enableSuggestions: false,
-                                              autocorrect: false,
-                                              smartDashesType:
-                                                  SmartDashesType.disabled,
-                                              smartQuotesType:
-                                                  SmartQuotesType.disabled,
-                                              spellCheckConfiguration:
-                                                  const SpellCheckConfiguration.disabled(),
-                                              key: const Key('password'),
-                                              style: entryDesign(context)
-                                                  .typography
-                                                  .body,
-                                              textAlignVertical:
-                                                  TextAlignVertical.center,
-                                              autofocus: true,
-                                              controller: password,
-                                              obscureText: true,
-                                              textInputAction: TextInputAction.done,
-                                              onSubmitted: (_) {
-                                                if (!busy) unlock();
-                                              },
-                                              onChanged: (_) {
-                                                if (showPasswordError)
-                                                  setState(() => error = null);
-                                              },
-                                              decoration: InputDecoration(
-                                                errorText: showPasswordError
-                                                    ? error
-                                                    : null,
-                                                errorMaxLines: 2,
-                                              ),
-                                            ),
-                                            semanticLabel: '主密码',
-                                          ),
-                                        ),
+                          password: password,
+                          autofocusPassword: true,
+                          passwordError: showPasswordError ? error : null,
+                          onPasswordChanged: (_) {
+                            if (showPasswordError) setState(() => error = null);
+                          },
                           alternative: showQuickUnlock ? KButton(
                             '使用 Touch ID', key: const Key('quick-unlock'),
                             onPressed: busy ? null : unlockWithTouchId,
