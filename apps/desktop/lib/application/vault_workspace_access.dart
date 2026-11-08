@@ -378,6 +378,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
             session, revision, id, token, access: access, isCurrent: current,
           );
           accepted = true;
+          // The document port permits only one live registration per writer.
+          // The caller saves the accepted revision using a new registration.
+          if (access is DocumentSafeWriteAccess) {
+            await (access as DocumentSafeWriteAccess).close(session).catchError((Object _) {});
+          }
           return revisionAccepted;
         });
       } finally {

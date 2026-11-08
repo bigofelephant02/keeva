@@ -3795,9 +3795,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         submission: submission,
         receipt: workspaceReceipt,
         isCurrent: valid,
-        attachmentAccess: submission.attachmentTokens.isEmpty
-            ? null
-            : draftAttachmentsController.writer,
+        attachmentAccess: draftAttachmentsController.writer,
         onCommit: (accepted) => workspaceAcceptedEntryId = accepted.entryId,
         onAccepted: (_) => setState(() {
           pendingStructuralUndo = null;

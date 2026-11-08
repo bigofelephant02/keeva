@@ -502,6 +502,26 @@ class _WorkspaceSaveCore extends _EditingCore {
   }) async => throw BridgeSaveError.internal;
 
   @override
+  Future<BridgeSaveState> crateApiAddEntryAttachment({
+    required BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required String id,
+    required String attachmentToken,
+  }) async {
+    expect(expectedRevision, BigInt.zero);
+    expect(id, 'synthetic-entry');
+    expect(attachmentToken, 'synthetic-token');
+    writes.add(('attachment', request.registration.toInt()));
+    commits++;
+    return BridgeSaveState(
+      epoch: request.epoch,
+      revision: BigInt.one,
+      savedRevision: BigInt.zero,
+      phase: BridgeSavePhase.dirty,
+    );
+  }
+
+  @override
   Future<BridgeSaveState> crateApiSafeSave({
     required BridgeSafeSaveRequest request,
     required BridgeSafeSavePolicy policy,
@@ -1208,6 +1228,62 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  test('Linux attachment acceptance returns its registration before borrowing the save registration', () async {
+    final core = _WorkspaceSaveCore(authorized: true);
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    const channel = MethodChannel('test/attachment-save-handoff');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    int? active;
+    var issued = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final args = call.arguments as Map;
+      expect(args['writer'], 8);
+      switch (call.method) {
+        case 'prepareDocumentSaveScope':
+          expect(active, isNull);
+          return active = ++issued;
+        case 'stageDocumentAttachment':
+          expect(args['registration'], active);
+          return {'name': 'synthetic.bin', 'bytes': 0, 'token': 'synthetic-token'};
+        case 'closeDocumentSaveScope':
+          expect(args['registration'], active);
+          active = null;
+          return true;
+        default:
+          fail('unexpected attachment operation');
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final model = DocumentVaults(
+      _EditingFiles(),
+      _Runtime(),
+      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+        writer,
+        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
+        channel: channel,
+      ),
+    );
+    addTearDown(model.dispose);
+    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.unlock('synthetic-only'), isTrue, reason: model.error);
+    final workspace = model.workspace! as RustVaultWorkspaceAccess;
+    final revision = await workspace.withStagedEntryAttachment(
+      'synthetic-entry',
+      0,
+      isSelected: () => true,
+      use: (accept) async {
+        final accepted = await accept();
+        expect(active, isNull);
+        await workspace.saveDocument(BigInt.from(accepted));
+        return accepted;
+      },
+    );
+    expect(revision, 1);
+    expect(core.writes, [('attachment', 1), ('save', 2)]);
+    expect(active, isNull);
+  });
+
   for (final authorized in [true, false]) {
     testWidgets('the production workspace uses the confirmed document writer: $authorized', (tester) async {
       tester.view.physicalSize = const Size(1200, 760);
@@ -1223,15 +1299,22 @@ void main() {
       const channel = MethodChannel('test/production-document-writer');
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       var issued = 0;
+      int? cancelledPickerRegistration;
       final active = <int>{};
       final released = <int>{};
       messenger.setMockMethodCallHandler(channel, (call) async {
         final args = call.arguments as Map;
         expect(args['writer'], 8);
         if (call.method == 'prepareDocumentSaveScope') {
+          expect(active, isEmpty, reason: 'Rust permits one registration per writer');
           final registration = ++issued;
           active.add(registration);
           return registration;
+        }
+        if (call.method == 'stageDocumentAttachment') {
+          cancelledPickerRegistration = args['registration'] as int;
+          expect(active, {cancelledPickerRegistration});
+          return null;
         }
         expect(call.method, 'closeDocumentSaveScope');
         final registration = args['registration'] as int;
@@ -1276,6 +1359,23 @@ void main() {
       await tester.tap(create);
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('workspace-Title')), 'Saved synthetic entry');
+      final extras = find.text('补充信息');
+      final editorScroll = find.descendant(
+        of: find.byKey(const Key('workspace-scroll')),
+        matching: find.byType(Scrollable),
+      ).first;
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(extras, 250, scrollable: editorScroll);
+      await tester.pumpAndSettle();
+      await tester.tap(extras);
+      await tester.pumpAndSettle();
+      final addAttachment = find.byKey(const Key('workspace-add-attachment'));
+      await tester.scrollUntilVisible(addAttachment, 250, scrollable: editorScroll);
+      await tester.pumpAndSettle();
+      await tester.tap(addAttachment);
+      await tester.pumpAndSettle();
+      expect(cancelledPickerRegistration, isNotNull);
       final save = find.byKey(const Key('workspace-save'));
       await tester.ensureVisible(save);
       await tester.pumpAndSettle();
@@ -1285,6 +1385,8 @@ void main() {
       expect(core.saves, 1);
       expect(save, findsNothing);
       expect(core.writes.map((step) => step.$1), ['read', 'commit', 'save']);
+      expect(core.writes[1].$2, cancelledPickerRegistration);
+      expect(core.writes[2].$2, isNot(cancelledPickerRegistration));
       expect(core.writes.every((step) => released.contains(step.$2)), isTrue);
       expect(active, isEmpty);
       expect(find.byType(VaultWindow), findsOneWidget);

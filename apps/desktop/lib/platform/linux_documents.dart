@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -309,6 +310,26 @@ class LinuxDocumentSafeWriteAccess implements DocumentAttachmentWriteAccess {
   ({int host, int handle, int epoch, String selection})? _owner;
   Future<int?>? _registration;
   Future<void>? _closing;
+  Completer<void>? _released;
+
+  // Rust registers a single port per writer, including temporary read scopes.
+  static final _queued = <(MethodChannel, int, int, int, int), Future<void>>{};
+
+  (MethodChannel, int, int, int, int) _queueKey(BridgeUnlockState session) =>
+      (channel, session.host, writer, session.handle, session.epoch);
+
+  Future<int?> _register(BridgeUnlockState session) async {
+    final key = _queueKey(session);
+    final previous = _queued[key];
+    final released = _released = Completer<void>();
+    _queued[key] = released.future;
+    if (previous != null) await previous;
+    if (_closing != null) return null;
+    return channel.invokeMethod<int>(
+      'prepareDocumentSaveScope',
+      {..._arguments(session), 'selection': session.selection},
+    );
+  }
 
   ({int host, int handle, int epoch, String selection}) _identity(
     BridgeUnlockState session,
@@ -332,10 +353,7 @@ class LinuxDocumentSafeWriteAccess implements DocumentAttachmentWriteAccess {
     if (_closing != null || (_owner != null && _owner != owner)) return null;
     _owner = owner;
     final arguments = _arguments(session);
-    final request = _registration ??= channel.invokeMethod<int>(
-      'prepareDocumentSaveScope',
-      {...arguments, 'selection': session.selection},
-    );
+    final request = _registration ??= _register(session);
     final id = await request;
     if (_closing != null || id == null || id <= 0) return null;
     final policy = readPolicy();
@@ -375,6 +393,13 @@ class LinuxDocumentSafeWriteAccess implements DocumentAttachmentWriteAccess {
       });
     } catch (_) {
       // Host retirement can release the scope before this exact close arrives.
+    } finally {
+      final released = _released;
+      if (released != null) {
+        final key = _queueKey(session);
+        if (identical(_queued[key], released.future)) _queued.remove(key);
+        released.complete();
+      }
     }
   }
 
