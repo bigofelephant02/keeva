@@ -1,5 +1,5 @@
 //! Document-provider entry adapter. Only encrypted staging files cross platforms.
-use crate::api::{BridgeReadError as Error, BridgeVaultUnlock};
+use crate::api::{BridgeReadError as Error, BridgeUnlockError, BridgeVaultUnlock};
 use std::io::Read;
 
 fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
@@ -98,13 +98,21 @@ pub(crate) fn unlock_with_mode(
     if unsafe { kl_unlock_attempt_register(owner, source, &mut attempt) } != 0 {
         return Err(Error::StaleEpoch);
     }
-    let result = unlock_attempt(owner, source, attempt, password, request_editable).map_err(|e| match e {
-        crate::api::BridgeUnlockError::AuthenticationFailed => Error::AuthenticationFailed,
-        crate::api::BridgeUnlockError::InvalidDatabase => Error::InvalidDatabase,
-        crate::api::BridgeUnlockError::ResourceLimit => Error::ResourceLimit,
-        crate::api::BridgeUnlockError::UnsupportedFormat => Error::UnsupportedFormat,
-        _ => Error::StaleEpoch,
-    });
+    let result = unlock_attempt(owner, source, attempt, password, request_editable)
+        .map_err(|error| match error {
+            BridgeUnlockError::InvalidArgument => Error::InvalidArgument,
+            BridgeUnlockError::InvalidHandle => Error::InvalidHandle,
+            BridgeUnlockError::Locked => Error::Locked,
+            BridgeUnlockError::StaleEpoch => Error::StaleEpoch,
+            BridgeUnlockError::AuthenticationFailed => Error::AuthenticationFailed,
+            BridgeUnlockError::InvalidDatabase => Error::InvalidDatabase,
+            BridgeUnlockError::InvalidKeyFile => Error::InvalidKeyFile,
+            BridgeUnlockError::UnsupportedFormat => Error::UnsupportedFormat,
+            BridgeUnlockError::Conflict => Error::Conflict,
+            BridgeUnlockError::NotFound => Error::NotFound,
+            BridgeUnlockError::ResourceLimit => Error::ResourceLimit,
+            BridgeUnlockError::Internal => Error::Internal,
+        });
     let result = result.and_then(|r| {
         let token = crate::KlSessionToken {
             handle: r.session_handle,

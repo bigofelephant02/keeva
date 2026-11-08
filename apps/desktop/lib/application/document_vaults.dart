@@ -158,6 +158,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     core.BridgeReadError.authenticationFailed => vaultAuthenticationFailure(e)!.message!,
     core.BridgeReadError.notFound => '文件已无法访问，请重新选择密码库。',
     core.BridgeReadError.conflict => '读取期间密码库文件已改变，请重新打开。',
+    core.BridgeReadError.invalidHandle ||
+    core.BridgeReadError.locked ||
+    core.BridgeReadError.staleEpoch => '解锁操作已失效，请重试',
     core.BridgeReadError.invalidDatabase => '这不是有效的密码库文件。',
     core.BridgeReadError.resourceLimit => '密码库超出当前可处理范围。',
     core.BridgeReadError.unsupportedFormat => '暂不支持此密码库格式。',
