@@ -22,16 +22,3 @@ class AcceptedMutationSaveCoordinator {
     return isCurrent();
   }
 }
-
-/// A file-changing command can leave only after an already submitted revision
-/// is clean. Input that has not been submitted never reaches this flow.
-Future<bool> finishSubmittedVaultChanges({
-  required bool Function() isCurrent,
-  required Future<bool> Function() hasSubmittedChanges,
-  required Future<bool> Function() save,
-}) async {
-  if (!isCurrent()) return false;
-  final dirty = await hasSubmittedChanges();
-  if (!isCurrent()) return false;
-  return (!dirty || await save()) && isCurrent();
-}

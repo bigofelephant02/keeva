@@ -4049,7 +4049,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() => dirty = false);
   }
 
-  Future<bool> save() async {
+  Future<bool> save({int? expectedRevision}) async {
     if (busy || editing || token == null) return false;
     final started = operation;
     setState(() {
@@ -4057,7 +4057,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       error = null;
     });
     try {
-      await saveBoundSession(token!);
+      await saveBoundSession(token!, expectedRevision: expectedRevision);
       if (!mounted || started != operation) return false;
       setState(() => dirty = false);
       return true;
@@ -4561,14 +4561,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         identical(current, token);
     setState(() => leaving = true);
     try {
-      return await finishSubmittedVaultChanges(
-        isCurrent: isCurrent,
-        hasSubmittedChanges: () async {
-          requireConfirmedMutationState();
-          await refreshEditingState();
-          return dirty;
-        },
-        save: save,
+      requireConfirmedMutationState();
+      if (current == null) return isCurrent();
+      final access = workspaceAccess;
+      if (access == null) return false;
+      return await access.finishSubmittedChanges(
+        isCommandCurrent: isCurrent,
+        onObserved: (state) => setState(() {
+          dirty = state.dirty;
+          authorized = state.canSave && !state.needsRecovery;
+        }),
+        saveRevision: (revision) => save(expectedRevision: revision),
       );
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));

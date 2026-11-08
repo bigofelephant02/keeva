@@ -1,5 +1,3 @@
-import 'accepted_mutation_save.dart';
-import '../bridge/session_write_state.dart';
 import 'backup_browser_flow.dart' show backupRestoreNeedsReopen;
 import '../bridge/vault_unlock.dart' show vaultAuthenticationFailure, verifyVaultUnlockSession;
 import 'package:flutter/services.dart';
@@ -281,26 +279,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<bool> _finishSubmittedChanges(int generation) async {
     final access = workspace;
     if (access is! RustVaultWorkspaceAccess) return true;
-    bool current() => !_disposed && generation == _generation &&
-        access.active && identical(access, workspace);
-    late BigInt revision;
-    return finishSubmittedVaultChanges(
-      isCurrent: current,
-      hasSubmittedChanges: () async {
-        final state = await readSessionWriteState(access.session, isCurrent: current);
-        if (state.needsRecovery) {
-          throw PlatformException(
-            code: 'core_14',
-            message: '上次修改仍需恢复，请锁定后重新解锁密码库。',
-          );
-        }
-        revision = state.revision;
-        return state.dirty;
-      },
-      save: () async {
-        await access.saveDocument(revision);
-        return true;
-      },
+    return access.finishSubmittedChanges(
+      isCommandCurrent: () =>
+          !_disposed && generation == _generation && identical(access, workspace),
     );
   }
 

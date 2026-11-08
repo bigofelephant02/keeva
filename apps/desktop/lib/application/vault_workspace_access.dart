@@ -485,6 +485,32 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
   }
 
+  /// A file-changing command can leave only after an already submitted revision
+  /// is clean. Input that has not been submitted never reaches this flow.
+  Future<bool> finishSubmittedChanges({
+    required bool Function() isCommandCurrent,
+    void Function(core.BridgeSessionWriteState)? onObserved,
+    Future<bool> Function(int revision)? saveRevision,
+  }) async {
+    bool current() => active && isCommandCurrent();
+    if (!current()) return false;
+    final state = await readSessionWriteState(session, isCurrent: current);
+    if (!current()) return false;
+    onObserved?.call(state);
+    if (state.needsRecovery) {
+      throw PlatformException(
+        code: 'core_14',
+        message: '上次修改仍需恢复，请锁定后重新解锁密码库。',
+      );
+    }
+    if (!state.dirty) return true;
+    if (saveRevision != null) {
+      return await saveRevision(state.revision.toInt()) && current();
+    }
+    await saveDocument(state.revision, isCommandCurrent: current);
+    return current();
+  }
+
   Future<void> saveDocument(
     BigInt revision, {
     bool Function()? isCommandCurrent,

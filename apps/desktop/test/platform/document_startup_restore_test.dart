@@ -704,7 +704,7 @@ void main() {
       receipt: AcceptedMutationSaveCoordinator(),
       isCurrent: () => access.active,
       validateTotp: (_) async => true,
-      accept: (submission) async => (await access.commitDocumentDraft(
+      accept: (submission) async => (await access.commitDraft(
         0,
         submission,
         isSelected: () => true,
