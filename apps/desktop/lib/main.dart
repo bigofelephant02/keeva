@@ -19,6 +19,7 @@ import 'application/vault_navigation_location.dart';
 import 'application/vault_workspace_layout.dart';
 import 'application/vault_workspace_access.dart';
 import 'application/entry_website_action.dart';
+import 'application/entry_field_copy_action.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
 import 'platform/safe_write_access.dart';
@@ -240,7 +241,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Timer? timer, searchTimer;
   final Map<String, Timer> revealTimers = {};
   final Map<String, int> fieldRequests = {};
-  int fieldCopyRequest = 0;
+  final fieldCopyAction = EntryFieldCopyAction();
   String? name,
       lockedVaultName,
       vaultName,
@@ -1680,7 +1681,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     selectionRequest++;
     fieldRequests.clear();
-    fieldCopyRequest++;
+    fieldCopyAction.reset();
     selected = null;
     selectedTitle = null;
     selectedUsername = null;
@@ -3984,62 +3985,54 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         revision = detailRevision;
     final session = BridgeUnlockState.parse(current);
     if (session == null || id == null || revision == null) return;
-    final fieldRequest = copy
-        ? ++fieldCopyRequest
-        : (fieldRequests[field] ?? 0) + 1;
-    if (!copy) fieldRequests[field] = fieldRequest;
-    bool valid() =>
+    bool inspectorCurrent() =>
         mounted &&
         generation == operation &&
         request == selectionRequest &&
         identical(current, token) &&
         selected == id &&
-        detailRevision == revision &&
-        (copy
-            ? fieldCopyRequest == fieldRequest
-            : fieldRequests[field] == fieldRequest);
-    if (!copy && revealed.containsKey(field)) {
+        detailRevision == revision;
+    if (copy) {
+      final clipboardRevision = protectedClipboard.revision;
+      await fieldCopyAction.run(
+        context: context,
+        isCurrent: inspectorCurrent,
+        copy: (current) async {
+          final clipboardContext = await protectedClipboard.contextForInput();
+          bool clipboardCurrent() =>
+              clipboardRevision == protectedClipboard.revision &&
+              protectedClipboard.accepts(clipboardContext);
+          if (!current() || !clipboardCurrent()) return null;
+          final access = RustVaultWorkspaceAccess(
+            session,
+            clipboardCurrent,
+            clipboard: protectedClipboard,
+          );
+          final copied = await access.copyField(
+            id,
+            field,
+            revision,
+            isSelected: current,
+          );
+          // The native relay already reports rejected writes.
+          return clipboardCurrent() && copied ? true : null;
+        },
+        onFailure: (error) => setState(() => failure(error)),
+      );
+      return;
+    }
+
+    final fieldRequest = (fieldRequests[field] ?? 0) + 1;
+    fieldRequests[field] = fieldRequest;
+    bool valid() => inspectorCurrent() && fieldRequests[field] == fieldRequest;
+    if (revealed.containsKey(field)) {
       setState(() {
         revealed.remove(field);
         revealTimers.remove(field)?.cancel();
       });
       return;
     }
-    final clipboardRevision = protectedClipboard.revision;
-    String? clipboardContext;
-    if (copy) {
-      clipboardContext = await protectedClipboard.contextForInput();
-      if (!valid() ||
-          clipboardContext == null ||
-          clipboardRevision != protectedClipboard.revision ||
-          !protectedClipboard.accepts(clipboardContext))
-        return;
-    }
-    bool clipboardCurrent() =>
-        clipboardRevision == protectedClipboard.revision &&
-        protectedClipboard.accepts(clipboardContext);
     try {
-      if (copy) {
-        final access = RustVaultWorkspaceAccess(
-          session,
-          clipboardCurrent,
-          clipboard: protectedClipboard,
-        );
-        final copied = await access.copyField(
-          id,
-          field,
-          revision,
-          isSelected: valid,
-        );
-        if (valid() && clipboardCurrent() && copied)
-          ScaffoldMessenger.of(context).showSnackBar(
-            const KToast(
-              content: Text('已复制，将自动清除'),
-              duration: Duration(seconds: 2),
-            ),
-          );
-        return;
-      }
       final access = RustVaultWorkspaceAccess(session, valid);
       final value = await access.field(id, field, revision);
       if (!valid()) return;

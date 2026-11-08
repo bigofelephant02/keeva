@@ -33,6 +33,7 @@ import 'action_registry.dart';
 import 'manual_backup_flow.dart';
 import 'vault_workspace_access.dart';
 import 'entry_website_action.dart';
+import 'entry_field_copy_action.dart';
 import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
 import 'window_navigation.dart';
@@ -776,7 +777,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   final Map<String, Timer> timers = {};
   bool busy = true;
   final websiteAction = EntryWebsiteAction();
-  int copyRequest = 0, detailRequest = 0;
+  final fieldCopyAction = EntryFieldCopyAction();
+  int detailRequest = 0;
 
   bool get detailCurrent =>
       mounted && detail != null && widget.access.active &&
@@ -886,32 +888,23 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     final metadata = detail;
     if (metadata == null || !detailCurrent) return;
     final access = widget.access;
-    final request = ++copyRequest;
-    bool current() =>
-        mounted && request == copyRequest && access.active &&
-        (widget.isSelected?.call() ?? true) &&
-        identical(access, widget.access) && identical(metadata, detail);
-    try {
-      final copied = await access.copyField(
-        widget.id,
+    final id = widget.id;
+    await fieldCopyAction.run(
+      context: context,
+      isCurrent: () =>
+          detailCurrent &&
+          id == widget.id &&
+          identical(access, widget.access) &&
+          identical(metadata, detail),
+      copy: (current) => access.copyField(
+        id,
         field.name,
         metadata.revision.toInt(),
         isSelected: current,
-      );
-      if (!current()) return;
-      if (copied) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const KToast(
-            content: Text('已复制，将自动清除'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      } else {
-        setState(() => error = '未能复制，请重试。');
-      }
-    } catch (_) {
-      if (current()) setState(() => error = '未能复制，请重试。');
-    }
+      ),
+      onFailure: (failure) =>
+          setState(() => error = failure.message ?? '未能复制，请重试。'),
+    );
   }
 
   void generator() {

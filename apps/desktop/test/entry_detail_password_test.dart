@@ -10,6 +10,7 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
 
   final bool recycled;
   final reads = <String>[];
+  final copies = <(String, String, int)>[];
 
   @override
   bool get active => true;
@@ -42,6 +43,18 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
   Future<String> field(String id, String name, int revision) async {
     reads.add(name);
     return 'synthetic-user';
+  }
+
+  @override
+  Future<bool> copyField(
+    String id,
+    String name,
+    int revision, {
+    required bool Function() isSelected,
+  }) async {
+    if (!isSelected()) return false;
+    copies.add((id, name, revision));
+    return true;
   }
 
   @override
@@ -85,6 +98,11 @@ void main() {
       findsNothing,
     );
     expect(access.reads, ['UserName']);
+
+    await tester.tap(find.bySemanticsLabel('复制用户名'));
+    await tester.pumpAndSettle();
+    expect(access.copies, [('synthetic-entry', 'UserName', 1)]);
+    expect(find.text('已复制，将自动清除'), findsOneWidget);
   });
 
   testWidgets('shows inherited tags without loading TOTP for a recycled entry', (
