@@ -1,0 +1,38 @@
+#ifndef KEELUNE_DIRECTORY_GRANT_H_
+#define KEELUNE_DIRECTORY_GRANT_H_
+
+#include <atomic>
+#include <mutex>
+#include <string>
+
+#include "keeplune.h"
+
+// Owns an OS directory descriptor. Rust owns the corresponding registration
+// and may borrow the descriptor only within its synchronous scope callback.
+class DirectoryGrant {
+ public:
+  static DirectoryGrant* Open(const char* path);
+  static void Retain(void* context);
+  static void Release(void* context);
+
+  KlOutputScopePort OutputPort();
+  void Revoke();
+
+ private:
+  DirectoryGrant(int descriptor, const char* path);
+  ~DirectoryGrant();
+
+  uint32_t CheckIdentity() const;
+  static uint32_t Check(void* context);
+  static uint32_t Publish(void* context, KlLocalAction action, void* data);
+  static uint32_t BorrowOutput(void* context, KlOutputScopeAction action,
+                               void* data);
+
+  const int descriptor_;
+  const std::string path_;
+  std::atomic_uint references_{1};
+  std::mutex mutex_;
+  bool revoked_ = false;
+};
+
+#endif  // KEELUNE_DIRECTORY_GRANT_H_

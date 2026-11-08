@@ -1,13 +1,10 @@
 #include "my_application.h"
 #include "content_actions.h"
+#include "directory_grant.h"
 #include "session_events.h"
 
 #include <flutter_linux/flutter_linux.h>
 #include <dlfcn.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <atomic>
 #include <cstring>
 #include <string>
 
@@ -75,50 +72,6 @@ static void app_state(FlMethodCall* call, const gchar* filename, bool write) {
 }
 
 namespace {
-struct OutputDirectory {
-  int descriptor;
-  const std::string path;
-  std::atomic_uint references{1};
-};
-
-void retain_output(void* raw) {
-  ++static_cast<OutputDirectory*>(raw)->references;
-}
-
-void release_output(void* raw) {
-  auto* directory = static_cast<OutputDirectory*>(raw);
-  if (--directory->references == 0) {
-    close(directory->descriptor);
-    delete directory;
-  }
-}
-
-uint32_t output_check(void* raw) {
-  const auto* directory = static_cast<const OutputDirectory*>(raw);
-  struct stat opened {}, selected {};
-  if (fstat(directory->descriptor, &opened) != 0 ||
-      stat(directory->path.c_str(), &selected) != 0 ||
-      !S_ISDIR(selected.st_mode) ||
-      opened.st_dev != selected.st_dev || opened.st_ino != selected.st_ino) {
-    return KL_STALE_EPOCH;
-  }
-  return KL_OK;
-}
-
-uint32_t output_publish(void* raw, KlLocalAction action, void* context) {
-  const auto status = output_check(raw);
-  return status == KL_OK ? action(context) : status;
-}
-
-uint32_t borrow_output(void* raw, KlOutputScopeAction action, void* context) {
-  auto* directory = static_cast<OutputDirectory*>(raw);
-  const auto status = output_check(directory);
-  if (status != KL_OK) return status;
-  const auto result = action(context, KlLocalScope{
-      directory->descriptor, 0, {directory, output_check, output_publish, nullptr}});
-  return result == KL_OK ? output_check(directory) : result;
-}
-
 uint64_t output_argument(FlValue* args, const char* key) {
   auto* value = fl_value_lookup_string(args, key);
   if (value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_INT) return 0;
@@ -194,17 +147,15 @@ void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
   g_autofree gchar* basename = path == nullptr ? nullptr : g_path_get_basename(path);
   g_autofree gchar* utf8 = basename == nullptr ? nullptr :
       g_filename_to_utf8(basename, -1, nullptr, nullptr, nullptr);
-  const int descriptor = parent != nullptr && utf8 != nullptr &&
-      g_strcmp0(basename, utf8) == 0
-      ? open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
+  auto* output = utf8 != nullptr && g_strcmp0(basename, utf8) == 0
+      ? DirectoryGrant::Open(parent) : nullptr;
   uint64_t registration = 0;
   uint32_t status = KL_STORAGE_UNAVAILABLE;
-  if (descriptor >= 0) {
-    auto* output = new OutputDirectory{descriptor, parent};
+  if (output != nullptr) {
     status = register_scope(host, token, reinterpret_cast<const uint8_t*>(utf8),
-        strlen(utf8), {1, 0, output, retain_output, release_output, borrow_output},
+        strlen(utf8), output->OutputPort(),
         &registration);
-    release_output(output);
+    DirectoryGrant::Release(output);
   }
   dlclose(library);
   if (status != KL_OK) {
@@ -229,18 +180,19 @@ struct CreationDestination {
   std::string attempt;
   std::string path;
   std::string basename;
-  OutputDirectory* directory;
+  DirectoryGrant* directory;
 };
 
 void release_creation(gpointer raw) {
   auto* destination = static_cast<CreationDestination*>(raw);
+  destination->directory->Revoke();
   if (void* library = loaded_vault_library()) {
     auto unregister = reinterpret_cast<decltype(&kl_creation_scope_unregister)>(
         dlsym(library, "kl_creation_scope_unregister"));
     if (unregister != nullptr) unregister(destination->host, destination->registration);
     dlclose(library);
   }
-  release_output(destination->directory);
+  DirectoryGrant::Release(destination->directory);
   delete destination;
 }
 
@@ -312,12 +264,10 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
     if (utf8 != nullptr && g_strcmp0(path, utf8) == 0) {
       g_autofree gchar* parent = g_path_get_dirname(path);
       g_autofree gchar* basename = g_path_get_basename(path);
-      const int descriptor = open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-      if (descriptor >= 0) {
-        auto* output = new OutputDirectory{descriptor, parent};
+      if (auto* output = DirectoryGrant::Open(parent)) {
         uint64_t registration = 0;
         if (register_scope(host, 0, reinterpret_cast<const uint8_t*>(basename),
-            strlen(basename), {1, 0, output, retain_output, release_output, borrow_output},
+            strlen(basename), output->OutputPort(),
             &registration) == KL_OK) {
           target = new CreationDestination{host, registration, attempt, path, basename, output};
           g_object_set_data_full(G_OBJECT(window), creation_key, target, release_creation);
@@ -325,7 +275,7 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
           respond_creation_scope(call, *target);
           return;
         }
-        release_output(output);
+        DirectoryGrant::Release(output);
       }
     }
   } else if (!prepare && matches && host == target->host && request != 0) {
@@ -334,7 +284,7 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
       uint64_t registration = 0;
       if (register_scope(host, request,
           reinterpret_cast<const uint8_t*>(target->basename.data()), target->basename.size(),
-          {1, 0, target->directory, retain_output, release_output, borrow_output},
+          target->directory->OutputPort(),
           &registration) == KL_OK) {
         unregister(host, target->registration);
         target->registration = registration;
@@ -373,18 +323,19 @@ struct BackupDestination {
   std::string selection;
   std::string ticket;
   std::string basename;
-  OutputDirectory* directory;
+  DirectoryGrant* directory;
 };
 
 void release_backup(gpointer raw) {
   auto* target = static_cast<BackupDestination*>(raw);
+  target->directory->Revoke();
   if (void* library = loaded_vault_library()) {
     auto unregister = reinterpret_cast<decltype(&kl_output_scope_unregister)>(
         dlsym(library, "kl_output_scope_unregister"));
     if (unregister != nullptr) unregister(target->host, target->registration);
     dlclose(library);
   }
-  release_output(target->directory);
+  DirectoryGrant::Release(target->directory);
   delete target;
 }
 
@@ -464,13 +415,12 @@ void backup_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
       g_autofree gchar* parent = g_path_get_dirname(path);
       g_autofree gchar* basename = g_path_get_basename(path);
       g_autofree gchar* utf8 = g_filename_to_utf8(basename, -1, nullptr, nullptr, nullptr);
-      const int descriptor = utf8 != nullptr && g_strcmp0(basename, utf8) == 0
-          ? open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
-      if (descriptor >= 0) {
-        auto* output = new OutputDirectory{descriptor, parent};
+      auto* output = utf8 != nullptr && g_strcmp0(basename, utf8) == 0
+          ? DirectoryGrant::Open(parent) : nullptr;
+      if (output != nullptr) {
         uint64_t registration = 0;
         if (register_scope(host, token, reinterpret_cast<const uint8_t*>(utf8),
-            strlen(utf8), {1, 0, output, retain_output, release_output, borrow_output},
+            strlen(utf8), output->OutputPort(),
             &registration) == KL_OK) {
           g_autofree gchar* new_ticket = g_uuid_string_random();
           target = new BackupDestination{
@@ -480,7 +430,7 @@ void backup_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
           respond_backup_scope(call, *target);
           return;
         }
-        release_output(output);
+        DirectoryGrant::Release(output);
       }
     }
   } else if (!prepare && matches && request != 0 && request == target->request &&
@@ -488,7 +438,7 @@ void backup_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
     uint64_t registration = 0;
     if (register_scope(target->host, target->token,
         reinterpret_cast<const uint8_t*>(target->basename.data()), target->basename.size(),
-        {1, 0, target->directory, retain_output, release_output, borrow_output},
+        target->directory->OutputPort(),
         &registration) == KL_OK) {
       target->registration = registration;
       dlclose(library);
