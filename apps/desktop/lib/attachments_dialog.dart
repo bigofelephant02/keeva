@@ -125,7 +125,12 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
     if (exporting ? export == null || name == null : action == null || submissionBlocked) {
       return;
     }
-    if (savePending && (method != 'removeAttachment' || name != removing)) return;
+    if (savePending) {
+      final retry = removing == null
+          ? method == 'addAttachment'
+          : method == 'removeAttachment' && name == removing;
+      if (!retry) return;
+    }
     final id = request;
     setState(() {
       working = true;
@@ -333,11 +338,12 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       if (widget.editable && widget.allowAdd && previewName == null)
         KTextAction.icon(
           key: const Key('add-attachment'),
-          onPressed: working || loading || readFailed || submissionBlocked
+          onPressed: working || loading || readFailed || submissionBlocked ||
+                  removing != null
               ? null
               : () => perform('addAttachment'),
           icon: const Icon(Icons.attach_file),
-          label: const Text('添加附件…'),
+          label: Text(savePending && removing == null ? '重试保存' : '添加附件…'),
         ),
       if (readFailed)
         KTextAction(

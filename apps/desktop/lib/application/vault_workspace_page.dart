@@ -1458,7 +1458,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     final writable = canEdit && access is RustVaultWorkspaceAccess ? access : null;
     var coordinator = MutationSaveCoordinator(onUnconfirmed: writable?.blockDocumentWrites);
     final metadata = detail;
-    (String, int)? pendingRemoval;
+    (String, String?, int)? pendingAttachment;
     bool changed = false, blocked = false;
     bool current() => detailCurrent && identical(access, widget.access) &&
         identical(metadata, detail) && widget.id == id;
@@ -1466,21 +1466,31 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     try {
       await structureDialogs.show<void>(context, (dialog) {
         bool dialogCurrent() => current() && dialog.mounted;
-        Future<bool> remove(String method, Map<String, dynamic> arguments) async {
-          if (method != 'removeAttachment' || !dialogCurrent() || blocked) return false;
-          final name = arguments['name'] as String;
+        Future<bool> apply(String method, Map<String, dynamic> arguments) async {
+          final adding = method == 'addAttachment';
+          if ((!adding && method != 'removeAttachment') || !dialogCurrent() || blocked) {
+            return false;
+          }
+          final name = arguments['name'] as String?;
           final expected = arguments['revision'] as int;
-          if (pendingRemoval != null && pendingRemoval != (name, expected)) return false;
+          if (pendingAttachment != null && pendingAttachment != (method, name, expected)) return false;
           try {
             final result = await coordinator.run(
-              staged: pendingRemoval != null,
+              staged: pendingAttachment != null,
               method: 'mutate',
               arguments: const {},
               isCurrent: dialogCurrent,
-              invoke: (method, arguments) async {
-                if (method == 'mutate') {
+              invoke: (command, arguments) async {
+                if (command == 'mutate') {
                   if (await writable!.documentCleanRevision() != BigInt.from(expected)) {
                     throw PlatformException(code: 'core_10');
+                  }
+                  if (adding) {
+                    final accepted = await writable.addDocumentAttachment(
+                      id, expected, isSelected: dialogCurrent,
+                    );
+                    if (accepted == null) throw PlatformException(code: 'attachment_cancelled');
+                    return {'dirty': true, 'revision': accepted};
                   }
                   return writable.mutateDocumentStructure(
                     {'kind': 'remove_attachment', 'id': id, 'name': name, 'revision': expected},
@@ -1491,10 +1501,10 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
                 await writable!.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
                 return {'dirty': false};
               },
-              onStaged: (_) => pendingRemoval = (name, expected),
+              onStaged: (_) => pendingAttachment = (method, name, expected),
             );
             if (result == MutationSaveResult.saved && dialogCurrent()) {
-              pendingRemoval = null;
+              pendingAttachment = null;
               coordinator = MutationSaveCoordinator(onUnconfirmed: writable?.blockDocumentWrites);
               changed = true;
               return true;
@@ -1504,15 +1514,16 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
             }
             return false;
           } on PlatformException catch (failure) {
-            if (coordinator.retryBlocked || (pendingRemoval != null && failure.code == 'core_10')) {
+            if (failure.code == 'attachment_cancelled') return false;
+            if (coordinator.retryBlocked || (pendingAttachment != null && failure.code == 'core_10')) {
               blocked = true;
               writable!.blockDocumentWrites();
               throw PlatformException(code: 'workspace_unconfirmed');
             }
-            if (pendingRemoval != null) {
+            if (pendingAttachment != null) {
               throw PlatformException(
                 code: 'save_pending',
-                message: failure.message ?? '附件删除已保留，请重试保存。',
+                message: failure.message ?? '附件修改已保留，请重试保存。',
               );
             }
             rethrow;
@@ -1524,9 +1535,9 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
             access: access,
             id: id,
             revision: revision,
-            allowAdd: false,
-            isSavePending: () => pendingRemoval != null && !blocked,
-            action: writable == null ? null : remove,
+            allowAdd: writable?.canStageDocumentAttachment ?? false,
+            isSavePending: () => pendingAttachment != null && !blocked,
+            action: writable == null ? null : apply,
           ),
         );
       });

@@ -3,6 +3,7 @@ import '../bridge/backup_browser.dart';
 import '../bridge/backup_restore.dart';
 import '../bridge/session_write_state.dart';
 import 'draft_submission.dart';
+import 'draft_attachments.dart';
 import '../bridge/entry_workspace.dart';
 import '../bridge/safe_save.dart';
 import '../bridge/mutations.dart';
@@ -224,6 +225,45 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final BackupReadAccess? backupReadAccess;
 
   final Future<bool> Function({required bool uncertain})? onBackupRestored;
+
+  bool get canStageDocumentAttachment =>
+      documentWriteAccess?.call() is DocumentAttachmentWriteAccess;
+
+  Future<int?> addDocumentAttachment(
+    String id,
+    int revision, {
+    required bool Function() isSelected,
+  }) async {
+    final access = documentWriteAccess?.call();
+    if (access is! DocumentAttachmentWriteAccess) throw _documentWriteUnavailable();
+    bool current() => active && isSelected();
+    return withWriteAccess(session, access, () async {
+      final staging = await access.attachmentStaging(session);
+      if (!current()) return null;
+      if (staging == null) throw _documentWriteUnavailable();
+      final attachment = await stageDraftAttachment(
+        access: staging, session: session, isCurrent: current,
+      );
+      if (attachment == null) return null;
+      final token = attachment.token!;
+      var accepted = false;
+      try {
+        final revisionAccepted = await addEntryAttachment(
+          session, revision, id, token, access: access, isCurrent: current,
+        );
+        accepted = true;
+        return revisionAccepted;
+      } finally {
+        if (!accepted) {
+          try {
+            await staging.discard(token);
+          } catch (_) {
+            // Retiring the grant also retires its unused tokens.
+          }
+        }
+      }
+    });
+  }
 
   Future<int> mutateDocumentHistory(
     String id, int revision, int index, {

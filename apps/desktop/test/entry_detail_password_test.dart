@@ -260,16 +260,30 @@ class _HistoryAccess extends _EditableAccess {
 }
 
 class _AttachmentAccess extends _EditableAccess {
-  int removals = 0;
+  _AttachmentAccess({this.adding = false});
+
+  final bool adding;
+  int removals = 0, additions = 0;
+  bool get hasAttachment => adding ? saves >= 2 : saves < 2;
+
+  @override
+  Future<int?> addDocumentAttachment(
+    String id, int revision, {required bool Function() isSelected}
+  ) async {
+    expect((id, revision), ('synthetic-entry', 1));
+    expect(isSelected(), isTrue);
+    additions++;
+    return 2;
+  }
 
   @override
   Future<BridgeAttachmentPage> attachments(String id, int revision, int offset) async =>
       BridgeAttachmentPage(
         epoch: BigInt.from(3), revision: BigInt.one,
-        total: saves < 2 ? BigInt.one : BigInt.zero,
+        total: hasAttachment ? BigInt.one : BigInt.zero,
         offset: BigInt.zero,
         attachments: [
-          if (saves < 2) BridgeAttachmentSummary(name: 'fixture.bin', bytes: BigInt.one),
+          if (hasAttachment) BridgeAttachmentSummary(name: 'fixture.bin', bytes: BigInt.one),
         ],
       );
 
@@ -290,6 +304,34 @@ class _AttachmentAccess extends _EditableAccess {
 }
 
 void main() {
+  testWidgets('document attachment addition retries without selecting another file', (
+    tester,
+  ) async {
+    final access = _AttachmentAccess(adding: true);
+    await tester.pumpWidget(MaterialApp(
+      theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+      home: Scaffold(
+        body: VaultEntryDetailPane(
+          access: access, id: 'synthetic-entry', title: 'Synthetic entry',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('附件…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-attachment')));
+    await tester.pumpAndSettle();
+    expect(access.additions, 1);
+    expect(find.text('重试保存'), findsOneWidget);
+    await tester.tap(find.text('重试保存'));
+    await tester.pumpAndSettle();
+    expect(access.additions, 1);
+    expect(access.saves, 2);
+    expect(find.text('fixture.bin'), findsOneWidget);
+  });
+
   testWidgets('document attachment removal retries the accepted save only', (
     tester,
   ) async {
