@@ -4,6 +4,7 @@ import 'package:keeplune/credentials_dialog.dart';
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/bridge/vault_settings.dart';
 import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
@@ -292,6 +293,51 @@ class _GroupMoveAccess extends _EditableAccess {
     groupMoves++;
     return {'dirty': true, 'revision': 2};
   }
+}
+
+class _StructuralHistoryAccess extends _GroupMoveAccess {
+  int inverses = 0;
+  final saveRevisions = <int>[];
+
+  @override
+  Future<BridgeStructuralHistory> structuralHistory({
+    required bool Function() isCommandCurrent,
+  }) async => BridgeStructuralHistory(
+    epoch: BigInt.from(3),
+    revision: BigInt.one,
+    savedRevision: BigInt.one,
+    cursor: BigInt.one,
+    canUndo: saveRevisions.isEmpty,
+    canRedo: saveRevisions.length == 2,
+    pending: false,
+    undoKind: BridgeStructuralActionKind.groupMove,
+    redoKind: BridgeStructuralActionKind.groupMove,
+    undoCount: 1,
+    redoCount: 1,
+    blocked: BridgeStructuralHistoryBlocked.none,
+  );
+
+  @override
+  Future<bool> applyStructuralHistory({
+    required BridgeStructuralHistory expected,
+    required bool redo,
+    required AcceptedMutationSaveCoordinator coordinator,
+    required bool Function() isCommandCurrent,
+    Future<void> Function()? beforeExecute,
+    void Function(int revision)? onAccepted,
+  }) => coordinator.run(
+    isCurrent: isCommandCurrent,
+    execute: () async {
+      expect(redo, isFalse);
+      expect(expected.cursor, BigInt.one);
+      inverses++;
+      return 2;
+    },
+    save: (revision) async {
+      saveRevisions.add(revision);
+      if (saveRevisions.length == 1) throw PlatformException(code: 'core_13');
+    },
+  );
 }
 
 class _HistoryAccess extends _EditableAccess {
@@ -907,6 +953,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(access.groupMoves, 1);
     expect(access.saves, 2);
+  });
+
+  testWidgets('workspace undo retries the accepted revision without repeating the inverse', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final access = _StructuralHistoryAccess();
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: VaultWorkspacePage(
+          access: access,
+          name: 'Synthetic',
+          windowCommands: ActionRegistry({}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-vault-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('撤销'));
+    await tester.pumpAndSettle();
+    expect(find.text('撤销尚未保存'), findsOneWidget);
+    expect(access.inverses, 1);
+    await tester.tap(find.text('重试保存'));
+    await tester.pumpAndSettle();
+    expect(access.inverses, 1);
+    expect(access.saveRevisions, [2, 2]);
+    expect(find.text('撤销尚未保存'), findsNothing);
   });
 
   testWidgets('document sidebar empties the recycle bin through its dedicated command', (

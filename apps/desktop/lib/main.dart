@@ -1017,23 +1017,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             barrierDismissible: false,
             builder: (dialog) {
               editorContext = dialog;
-              return KAlertDialog(
-                title: Text(redo ? '重做尚未保存' : '撤销尚未保存'),
-                content: Text(
-                  ['backup', 'core_16'].contains(failure.code)
-                      ? '无法创建备份，修改已保留，尚未写入密码库。请检查备份位置、磁盘连接、空间与权限后重试保存。'
-                      : '修改已保留，尚未写入密码库。请检查空间与权限后重试保存。',
-                ),
-                actions: [
-                  KTextAction(
-                    onPressed: () => Navigator.pop(dialog, false),
-                    child: const Text('保留并关闭'),
-                  ),
-                  KPrimaryAction(
-                    onPressed: () => Navigator.pop(dialog, true),
-                    child: const Text('重试保存'),
-                  ),
-                ],
+              return structuralHistoryRetryDialog(
+                dialog,
+                redo: redo,
+                backupFailed: ['backup', 'core_16'].contains(failure.code),
               );
             },
           );

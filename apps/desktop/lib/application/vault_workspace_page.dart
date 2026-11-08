@@ -12,6 +12,7 @@ import '../vault_sidebar.dart';
 import '../vault_settings_dialog.dart';
 import '../credentials_dialog.dart';
 import 'accepted_mutation_save.dart';
+import 'structural_undo_save.dart';
 import 'entry_supplemental_flow.dart';
 import 'history_mutation.dart';
 import '../history_dialog.dart' show HistoryRestoreSaveResult;
@@ -96,6 +97,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool backingUp = false, browsingBackups = false;
   bool editingEntry = false, creatingEntry = false;
   final groupDialogs = DraftDialogs();
+  final structuralDialogs = DraftDialogs();
+  core.BridgeStructuralHistory? structuralHistory;
+  int structuralHistoryRequest = 0;
+  bool structuralBusy = false;
   final backupDialogs = DraftDialogs(allowNested: true);
   late final workspaceCommands = ActionRegistry({
     ...workspaceNavigationCommands.bindings(
@@ -136,6 +141,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           await currentInspectorCommands?.invoke(command);
         },
       ),
+    for (final (command, redo) in [(AppCommand.undo, false), (AppCommand.redo, true)])
+      if (widget.access case RustVaultWorkspaceAccess(writeAccess: final _?))
+        command: CommandBinding(
+          enabled: () => canApplyStructuralHistory(redo),
+          execute: () => applyStructuralHistory(redo),
+        ),
     AppCommand.newEntry: CommandBinding(
       enabled: () {
         final access = widget.access;
@@ -231,6 +242,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   @override
   void dispose() {
     groupDialogs.close(afterFrame: true);
+    structuralDialogs.close(afterFrame: true);
     backupDialogs.close(afterFrame: true);
     entryList.reset();
     idle?.cancel();
@@ -278,6 +290,85 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       onPublished: () => entrySelection.refresh(entries),
       onFailure: entrySelection.clear,
     );
+    unawaited(refreshStructuralHistory());
+  }
+
+  Future<void> refreshStructuralHistory() async {
+    final access = widget.access;
+    if (!mounted || access is! RustVaultWorkspaceAccess ||
+        !access.active || access.writeAccess == null) return;
+    final request = ++structuralHistoryRequest;
+    bool current() => mounted && identical(access, widget.access) &&
+        access.active && request == structuralHistoryRequest;
+    try {
+      final history = await access.structuralHistory(isCommandCurrent: current);
+      if (current()) setState(() => structuralHistory = history);
+    } catch (_) {
+      if (current()) setState(() => structuralHistory = null);
+    }
+  }
+
+  bool canApplyStructuralHistory(bool redo) {
+    final history = structuralHistory;
+    final access = widget.access;
+    return access is RustVaultWorkspaceAccess && access.writeAccess != null &&
+        workspaceCurrent && !editingEntry &&
+        !searchFocus.hasFocus &&
+        history != null &&
+        !history.pending && history.blocked == core.BridgeStructuralHistoryBlocked.none &&
+        (redo ? history.canRedo : history.canUndo);
+  }
+
+  Future<void> applyStructuralHistory(bool redo) async {
+    final access = widget.access;
+    final expected = structuralHistory;
+    if (access is! RustVaultWorkspaceAccess || expected == null ||
+        !canApplyStructuralHistory(redo)) return;
+    bool current() => mounted && identical(access, widget.access) && access.active;
+    final coordinator = AcceptedMutationSaveCoordinator();
+    setState(() => structuralBusy = true);
+    try {
+      while (current()) {
+        try {
+          final saved = await access.applyStructuralHistory(
+            expected: expected,
+            redo: redo,
+            coordinator: coordinator,
+            isCommandCurrent: current,
+          );
+          if (!saved || !current()) return;
+          setState(entrySelection.clear);
+          await loadGroups();
+          if (!current()) return;
+          if (group != null && !groupList.hasMore && !groupIndex.containsKey(group)) {
+            navigationController.clearGroup();
+          }
+          await load();
+          return;
+        } on PlatformException catch (failure) {
+          if (!current()) return;
+          final pending = coordinator.pendingRevision != null;
+          if (!pending || !{'backup', 'core_13', 'save_scope_unavailable'}.contains(failure.code)) {
+            setState(() => error = failure.message ?? '无法完成操作，请重试。');
+            return;
+          }
+          final retry = await structuralDialogs.show<bool>(
+            context,
+            (dialog) => structuralHistoryRetryDialog(
+              dialog,
+              redo: redo,
+              backupFailed: failure.code == 'backup',
+            ),
+          );
+          if (retry != true) return;
+        }
+      }
+    } finally {
+      if (current()) {
+        setState(() => structuralBusy = false);
+        unawaited(refreshStructuralHistory());
+      }
+    }
   }
 
   Future<void> refreshEntryMetadata({String? record, String? toggle}) async {
@@ -671,7 +762,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
-  bool get workspaceCurrent => mounted && widget.access.active &&
+  bool get workspaceCurrent => mounted && widget.access.active && !structuralBusy &&
       (ModalRoute.of(context)?.isCurrent ?? false);
 
   final workspaceNavigationCommands = WorkspaceNavigationCommands();
@@ -705,7 +796,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   bool canEditGroup(GroupEditorRequest request) {
     final access = widget.access;
-    if (!mounted || !access.active || editingEntry ||
+    if (!mounted || !access.active || editingEntry || structuralBusy ||
         access is! RustVaultWorkspaceAccess || access.writeAccess == null) {
       return false;
     }
@@ -780,7 +871,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   bool canOperateGroup(GroupOperationRequest request) {
     final access = widget.access, item = groupIndex[request.id];
-    if (!mounted || !access.active || editingEntry ||
+    if (!mounted || !access.active || editingEntry || structuralBusy ||
         access is! RustVaultWorkspaceAccess || access.writeAccess == null ||
         item == null || !request.allowsTarget(
           root: item.parent == null,

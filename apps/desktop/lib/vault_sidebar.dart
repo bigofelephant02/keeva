@@ -263,6 +263,8 @@ Map<AppCommand, String> _vaultActions(ActionRegistry commands) => {
     (AppCommand.settings, '设置…'),
     (AppCommand.vaultSettings, '当前密码库设置…'),
     (AppCommand.openRecent, '切换密码库…'),
+    (AppCommand.undo, '撤销'),
+    (AppCommand.redo, '重做'),
   ])
     if (commands.bindings.containsKey(command)) command: label,
 };
