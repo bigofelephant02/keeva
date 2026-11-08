@@ -93,8 +93,8 @@ class PlatformServices {
   final PreferenceStorage? preferences;
   final DocumentPublication? documentPublication;
   final SafeWriteAccess? safeWriteAccess;
-  final DocumentSafeWriteAccess Function(int writer)? documentRecoverySaveAccess;
-  final DocumentSafeWriteAccess Function(int writer)? documentEditingSaveAccess;
+  final DocumentSaveAccessFactory? documentRecoverySaveAccess;
+  final DocumentSaveAccessFactory? documentEditingSaveAccess;
   final BackupReadAccess? backupReadAccess;
   final BackupReadAccess Function(int source)? documentBackupReadAccess;
   final ManualBackupAccess? manualBackupAccess;

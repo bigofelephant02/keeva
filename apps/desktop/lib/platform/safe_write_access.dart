@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
+import '../src/rust/api.dart' show BridgeSafeSavePolicy;
 import 'attachment_staging_access.dart';
 
 /// The platform lends existing file authority and may refresh its location
@@ -21,6 +22,11 @@ abstract interface class SafeWriteAccess {
 abstract interface class DocumentSafeWriteAccess implements SafeWriteAccess {
   Future<void> close(BridgeUnlockState session);
 }
+
+typedef DocumentSaveAccessFactory = DocumentSafeWriteAccess Function(
+  int writer,
+  BridgeSafeSavePolicy Function() readPolicy,
+);
 
 abstract interface class DocumentAttachmentWriteAccess
     implements DocumentSafeWriteAccess {

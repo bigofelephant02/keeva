@@ -6,7 +6,6 @@ import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/bridge/document_restore.dart';
-import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/safe_save.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -294,7 +293,7 @@ void main() {
         password: 'synthetic-only',
         access: access,
         saveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-          writer, const AppPreferences(), channel: linux,
+          writer, () => const frb.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12), channel: linux,
         ),
         isCurrent: () => current,
       );
@@ -337,7 +336,7 @@ void main() {
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
-    final access = LinuxDocumentSafeWriteAccess(17, const AppPreferences(), channel: linux);
+    final access = LinuxDocumentSafeWriteAccess(17, () => const frb.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12), channel: linux);
     final first = access.scope(session);
     final second = access.scope(session);
     final close = access.close(session);
@@ -355,12 +354,20 @@ void main() {
       const linux = MethodChannel('test/linux-document-save');
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final calls = <String>[];
+      var policy = const frb.BridgeSafeSavePolicy(
+        automaticEnabled: false,
+        retentionLimit: 12,
+      );
       final identity = {'host': 2, 'handle': 1, 'epoch': 1, 'writer': 17};
       messenger.setMockMethodCallHandler(linux, (call) async {
         calls.add(call.method);
         if (call.method == 'prepareDocumentSaveScope') {
           expect(call.arguments, {...identity, 'selection': 'synthetic'});
           if (outcome == 'revoked') current = false;
+          policy = const frb.BridgeSafeSavePolicy(
+            automaticEnabled: true,
+            retentionLimit: 6,
+          );
           return 23;
         }
         expect(call.method, 'closeDocumentSaveScope');
@@ -374,7 +381,7 @@ void main() {
       final revoked = outcome.endsWith('revoked');
       final scope = LinuxDocumentSafeWriteAccess(
         17,
-        const AppPreferences(backupLimit: 6),
+        () => policy,
         channel: linux,
       );
       final saving = saveDocumentWithScope(

@@ -6,7 +6,6 @@ import 'package:keeplune/bridge/entry_workspace.dart';
 import 'package:keeplune/entry_workspace.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
-import 'package:keeplune/preferences_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_entry_editor.dart';
@@ -78,7 +77,7 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
       host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
     ),
     () => true,
-    documentWriteAccess: () => LinuxDocumentSafeWriteAccess(4, const AppPreferences()),
+    documentWriteAccess: () => LinuxDocumentSafeWriteAccess(4, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
   );
 
   int commits = 0, saves = 0;

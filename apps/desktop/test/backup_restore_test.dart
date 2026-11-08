@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
-import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/backup_browser.dart';
 import 'package:keeplune/bridge/backup_restore.dart';
@@ -153,7 +152,7 @@ void main() {
       session,
       () => current,
       documentWriteAccess: () => LinuxDocumentSafeWriteAccess(
-        17, const AppPreferences(backupLimit: 6), channel: linux,
+        17, () => const frb.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 6), channel: linux,
       ),
     );
     final confirmed = await access.documentCleanRevision();

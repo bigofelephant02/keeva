@@ -10,6 +10,8 @@ import 'document_vaults.dart';
 import 'vault_entry_page.dart';
 import '../platform/composition.dart';
 import '../platform/contracts.dart';
+import '../platform/safe_write_access.dart';
+import '../src/rust/api.dart' show BridgeSafeSavePolicy;
 import '../welcome_page.dart';
 import '../adaptive_page_surface.dart';
 
@@ -30,6 +32,19 @@ class AppEntry extends ConsumerWidget {
       );
     }
     final preferences = ref.watch(appPreferencesProvider);
+    DocumentSafeWriteAccess Function(int)? bindSaveAccess(
+      DocumentSaveAccessFactory? factory,
+    ) {
+      if (factory == null) return null;
+      return (writer) => factory(writer, () {
+        final current = ref.read(appPreferencesProvider);
+        return BridgeSafeSavePolicy(
+          automaticEnabled: current.backupEnabled,
+          retentionLimit: current.backupLimit,
+        );
+      });
+    }
+
     return KeeluneAppShell(
       themeMode: preferences.themeMode,
       home: Builder(
@@ -45,8 +60,8 @@ class AppEntry extends ConsumerWidget {
                   websiteLauncher: services.websiteLauncher,
                   attachmentExportAccess: services.attachmentExportAccess,
                   creationAccess: services.vaultCreationAccess,
-                  recoverySaveAccess: services.documentRecoverySaveAccess,
-                  editingSaveAccess: services.documentEditingSaveAccess,
+                  recoverySaveAccess: bindSaveAccess(services.documentRecoverySaveAccess),
+                  editingSaveAccess: bindSaveAccess(services.documentEditingSaveAccess),
                   backupReadAccess: services.documentBackupReadAccess,
                   preferences: () => ref.read(appPreferencesProvider),
                   restoreRecentOnStartup: () => ref

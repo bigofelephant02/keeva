@@ -15,7 +15,6 @@ import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune/platform/linux_documents.dart';
-import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -360,7 +359,7 @@ void main() {
       files,
       _Runtime(),
       editingSaveAccess: (writer) =>
-          LinuxDocumentSafeWriteAccess(writer, const AppPreferences()),
+          LinuxDocumentSafeWriteAccess(writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
     );
     addTearDown(model.dispose);
     expect(await model.openRecent(location.id), isTrue);
@@ -510,10 +509,10 @@ void main() {
       const LinuxDocumentFiles(),
       _Runtime(),
       recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer, const AppPreferences(),
+        writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
       ),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer, const AppPreferences(),
+        writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
       ),
     );
     addTearDown(model.dispose);

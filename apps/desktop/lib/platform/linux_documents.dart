@@ -6,8 +6,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import '../application/recent_file_history.dart';
 import '../bridge/editing_state.dart';
 import '../bridge/backup_browser.dart';
-import '../preferences_dialog.dart';
-import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
+import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSavePolicy;
 import '../src/rust/frb_generated.dart';
 import 'attachment_staging_access.dart';
 import 'backup_read_access.dart';
@@ -252,13 +251,13 @@ class LinuxDocumentAttachmentStagingAccess implements AttachmentStagingAccess {
 class LinuxDocumentSafeWriteAccess implements DocumentAttachmentWriteAccess {
   LinuxDocumentSafeWriteAccess(
     this.writer,
-    this.preferences, {
+    this.readPolicy, {
     this.channel = LinuxDocumentFiles._channel,
   });
 
   final MethodChannel channel;
   final int writer;
-  final AppPreferences preferences;
+  final BridgeSafeSavePolicy Function() readPolicy;
   ({int host, int handle, int epoch, String selection})? _owner;
   Future<int?>? _registration;
   Future<void>? _closing;
@@ -291,11 +290,12 @@ class LinuxDocumentSafeWriteAccess implements DocumentAttachmentWriteAccess {
     );
     final id = await request;
     if (_closing != null || id == null || id <= 0) return null;
+    final policy = readPolicy();
     return {
       ...arguments,
       'registration': id,
-      'backupEnabled': preferences.backupEnabled,
-      'backupLimit': preferences.backupLimit,
+      'backupEnabled': policy.automaticEnabled,
+      'backupLimit': policy.retentionLimit,
     };
   }
 
