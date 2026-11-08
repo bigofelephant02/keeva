@@ -642,7 +642,7 @@ void main() {
         find.byKey(const Key('vault-settings-name')),
         'Narrow settings',
       );
-      await click(tester, find.widgetWithText(FilledButton, '保存'));
+      await click(tester, find.text('保存'));
       expect(core.saves, 1);
       expect(tester.takeException(), isNull);
       await finish(tester);

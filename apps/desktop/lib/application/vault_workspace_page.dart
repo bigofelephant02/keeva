@@ -416,21 +416,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     try {
       final snapshot = await access.settings();
       if (!current()) return;
-      final name = TextEditingController(text: snapshot.name ?? '');
-      final items = TextEditingController(
-        text: snapshot.historyMaxItems?.toString() ?? '',
-      );
-      final size = TextEditingController(
-        text: snapshot.historyMaxSize?.toString() ?? '',
-      );
+      final inputs = VaultSettingsInputs(snapshot);
       final route = DialogRoute<VaultSettingsExit>(
         context: context,
         barrierDismissible: false,
         builder: (_) => VaultSettingsDialog(
           snapshot: snapshot,
-          name: name,
-          items: items,
-          size: size,
+          inputs: inputs,
           readOnly: true,
           apply: (_) async =>
               const VaultSettingsSaveResult(saved: false, staged: false),
@@ -440,9 +432,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         await Navigator.of(context).push(route);
         await route.completed;
       } finally {
-        name.dispose();
-        items.dispose();
-        size.dispose();
+        inputs.dispose();
       }
     } on PlatformException catch (failure) {
       if (current()) {

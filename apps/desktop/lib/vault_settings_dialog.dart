@@ -40,14 +40,32 @@ class VaultSettingsDraft {
   final bool? recycleEnabled;
 }
 
+/// Form inputs shared by both session hosts. The host may clear these
+/// controllers immediately when it revokes the current dialog.
+class VaultSettingsInputs {
+  VaultSettingsInputs(VaultSettingsSnapshot snapshot)
+    : name = TextEditingController(text: snapshot.name ?? ''),
+      items = TextEditingController(text: snapshot.historyMaxItems?.toString() ?? ''),
+      size = TextEditingController(text: snapshot.historyMaxSize?.toString() ?? '');
+
+  final TextEditingController name, items, size;
+
+  List<TextEditingController> get controllers => [name, items, size];
+
+  void dispose() {
+    for (final controller in controllers) {
+      controller.clear();
+      controller.dispose();
+    }
+  }
+}
+
 /// Form state only. Rust validates and owns the metadata and saved revision.
 class VaultSettingsDialog extends StatefulWidget {
   const VaultSettingsDialog({
     super.key,
     required this.snapshot,
-    required this.name,
-    required this.items,
-    required this.size,
+    required this.inputs,
     required this.readOnly,
     required this.apply,
     this.initialDraft,
@@ -56,7 +74,7 @@ class VaultSettingsDialog extends StatefulWidget {
   final VaultSettingsSnapshot snapshot;
   final VaultSettingsDraft? initialDraft;
   final ValueChanged<VaultSettingsDraft>? onDraftCaptured;
-  final TextEditingController name, items, size;
+  final VaultSettingsInputs inputs;
   final bool readOnly;
   final Future<VaultSettingsSaveResult> Function(Map<String, dynamic>) apply;
 
@@ -85,18 +103,18 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
         bytes > BigInt.zero &&
         bytes % BigInt.from(1048576) == BigInt.zero) {
       sizeUnit = 1048576;
-      widget.size.text = (bytes ~/ BigInt.from(sizeUnit)).toString();
+      widget.inputs.size.text = (bytes ~/ BigInt.from(sizeUnit)).toString();
     }
     final draft = widget.initialDraft;
-    if (draft?.name != null) widget.name.text = draft!.name!;
+    if (draft?.name != null) widget.inputs.name.text = draft!.name!;
     if (draft?.items case final value?) {
       itemsMode = value.mode;
-      widget.items.text = value.text;
+      widget.inputs.items.text = value.text;
     }
     if (draft?.size case final value?) {
       sizeMode = value.mode;
       sizeUnit = value.unit;
-      widget.size.text = value.text;
+      widget.inputs.size.text = value.text;
     }
     if (draft?.recycleEnabled != null) recycleEnabled = draft!.recycleEnabled;
   }
@@ -122,18 +140,18 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   };
 
   bool get historyChanged =>
-      limit(itemsMode, widget.items, 1, widget.snapshot.historyMaxItems) !=
+      limit(itemsMode, widget.inputs.items, 1, widget.snapshot.historyMaxItems) !=
           widget.snapshot.historyMaxItems ||
-      limit(sizeMode, widget.size, sizeUnit, widget.snapshot.historyMaxSize) !=
+      limit(sizeMode, widget.inputs.size, sizeUnit, widget.snapshot.historyMaxSize) !=
           widget.snapshot.historyMaxSize;
   bool get changed =>
-      widget.name.text != (widget.snapshot.name ?? '') ||
+      widget.inputs.name.text != (widget.snapshot.name ?? '') ||
       historyChanged ||
       recycleEnabled != widget.snapshot.recycleBinEnabled ||
       (itemsMode == VaultSettingsLimitMode.limited &&
-          BigInt.tryParse(widget.items.text.trim()) == null) ||
+          BigInt.tryParse(widget.inputs.items.text.trim()) == null) ||
       (sizeMode == VaultSettingsLimitMode.limited &&
-          BigInt.tryParse(widget.size.text.trim()) == null);
+          BigInt.tryParse(widget.inputs.size.text.trim()) == null);
 
   void changedInput() => setState(() {
     confirmed = false;
@@ -144,16 +162,16 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   Future<void> save() async {
     if (working || widget.readOnly) return;
     if (!staged) {
-      final name = widget.name.text;
+      final name = widget.inputs.name.text;
       final items = limit(
         itemsMode,
-        widget.items,
+        widget.inputs.items,
         1,
         widget.snapshot.historyMaxItems,
       );
       final size = limit(
         sizeMode,
-        widget.size,
+        widget.inputs.size,
         sizeUnit,
         widget.snapshot.historyMaxSize,
       );
@@ -190,28 +208,28 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
     if (!staged)
       widget.onDraftCaptured?.call(
         VaultSettingsDraft(
-          name: widget.name.text != (widget.snapshot.name ?? '')
-              ? widget.name.text
+          name: widget.inputs.name.text != (widget.snapshot.name ?? '')
+              ? widget.inputs.name.text
               : null,
           items:
               limit(
                     itemsMode,
-                    widget.items,
+                    widget.inputs.items,
                     1,
                     widget.snapshot.historyMaxItems,
                   ) !=
                   widget.snapshot.historyMaxItems
-              ? VaultSettingsLimitDraft(itemsMode, widget.items.text, 1)
+              ? VaultSettingsLimitDraft(itemsMode, widget.inputs.items.text, 1)
               : null,
           size:
               limit(
                     sizeMode,
-                    widget.size,
+                    widget.inputs.size,
                     sizeUnit,
                     widget.snapshot.historyMaxSize,
                   ) !=
                   widget.snapshot.historyMaxSize
-              ? VaultSettingsLimitDraft(sizeMode, widget.size.text, sizeUnit)
+              ? VaultSettingsLimitDraft(sizeMode, widget.inputs.size.text, sizeUnit)
               : null,
           recycleEnabled: recycleEnabled != widget.snapshot.recycleBinEnabled
               ? recycleEnabled
@@ -366,7 +384,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 label: '密码库名称',
                 child: KTextInput(
                   key: const Key('vault-settings-name'),
-                  controller: widget.name,
+                  controller: widget.inputs.name,
                   enabled: editable,
                   onChanged: (_) => changedInput(),
                   decoration: const InputDecoration(
@@ -396,14 +414,14 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 label: '每个条目的历史版本上限',
                 keyName: 'history-items',
                 value: itemsMode,
-                controller: widget.items,
+                controller: widget.inputs.items,
                 onMode: (value) => itemsMode = value,
               ),
               historyLimit(
                 label: '每个条目的历史累计大小',
                 keyName: 'history-size',
                 value: sizeMode,
-                controller: widget.size,
+                controller: widget.inputs.size,
                 onMode: (value) => sizeMode = value,
                 bytes: true,
               ),
@@ -412,6 +430,8 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
               DropdownButtonFormField<bool>(
                 key: const Key('vault-recycle-policy'),
                 initialValue: recycleEnabled,
+                isExpanded: true,
+                itemHeight: null,
                 decoration: const InputDecoration(labelText: '回收站'),
                 hint: const Text('库内未设置（按默认启用）'),
                 items: const [

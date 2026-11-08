@@ -7136,25 +7136,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       bool reloadRequested = false;
       final originalSelection = sourceSelection;
       VaultSettingsDraft? capturedDraft = initialDraft;
-      TextEditingController? nameController, itemsController, sizeController;
+      VaultSettingsInputs? inputs;
+      final access = RustVaultWorkspaceAccess(session, valid);
       try {
         await refreshEditingState();
         if (!valid()) return;
-        final snapshot = await readVaultSettings(session);
+        final snapshot = await access.settings();
         if (!valid() || !snapshot.matches(BridgeUnlockState.parse(token)!))
           return;
-        nameController = TextEditingController(text: snapshot.name ?? '');
-        itemsController = TextEditingController(
-          text: snapshot.historyMaxItems?.toString() ?? '',
-        );
-        sizeController = TextEditingController(
-          text: snapshot.historyMaxSize?.toString() ?? '',
-        );
-        structureControllers = [
-          nameController,
-          itemsController,
-          sizeController,
-        ];
+        final form = inputs = VaultSettingsInputs(snapshot);
+        structureControllers = form.controllers;
         late final DialogRoute<VaultSettingsExit> route;
         route = DialogRoute<VaultSettingsExit>(
           context: context,
@@ -7165,9 +7156,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               snapshot: snapshot,
               initialDraft: initialDraft,
               onDraftCaptured: (value) => capturedDraft = value,
-              name: nameController!,
-              items: itemsController!,
-              size: sizeController!,
+              inputs: form,
               readOnly: !session.editable,
               apply: (mutation) async {
                 if (mutationBlocked)
@@ -7425,14 +7414,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       } finally {
         editorContext = null;
         structureControllers = [];
-        for (final controller in [
-          nameController,
-          itemsController,
-          sizeController,
-        ]) {
-          controller?.clear();
-          controller?.dispose();
-        }
+        inputs?.dispose();
         if (mounted) {
           setState(() => editing = false);
         } else {
