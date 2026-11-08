@@ -1367,6 +1367,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         hasExplicitNavigation: () => navigationChosen || filter.text.isNotEmpty,
       ));
     }
+    if (ownsSession || widget.entryPresentation != null) {
+      timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        unawaited(synchronize());
+      });
+    }
     if (!ownsSession) return;
     protectedClipboard.invalidate();
     unawaited(protectedClipboard.refresh());
@@ -1488,9 +1493,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
     });
     unawaited(restoreStartupVault());
-    timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      unawaited(synchronize());
-    });
   }
 
   @override
