@@ -68,7 +68,7 @@ import 'application/draft_attachments.dart';
 import 'password_generator.dart';
 import 'totp_setup_dialog.dart';
 import 'history_dialog.dart';
-import 'attachments_dialog.dart';
+import 'application/entry_supplemental_flow.dart';
 import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
 import 'settings_window.dart';
@@ -7493,61 +7493,54 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     );
     bool changed = false;
     editing = true;
-    final route = DialogRoute<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialog) {
-        editorContext = dialog;
-        return AttachmentsDialog(
-          editable: current['editable'] == true && !selectedRecycled,
-          initialRevision: initialRevision,
-          preview: (name, revision) =>
-              access.previewAttachment(id, revision, name),
-          refreshRevision: () async => (await access.detail(id)).revision.toInt(),
-          request: (offset, revision) => access.attachments(id, revision, offset),
-          export: access.canExportAttachment
-              ? (name, revision) => access.exportAttachment(id, revision, name)
-              : null,
-          action: (method, args) async {
-            if (!valid()) return false;
-            await saveSubmittedChangesForTask(
+    Future<bool> mutateAttachment(String method, Map<String, dynamic> args) async {
+      if (!valid()) return false;
+      await saveSubmittedChangesForTask(
+        current,
+        args['revision'] as int,
+        valid,
+      );
+      if (!valid()) return false;
+      if (!authorized) {
+        final granted = await authorizeSelectedEditing(current);
+        if (!valid() || granted != true) return false;
+        await refreshEditingState();
+        if (!valid() || !authorized) return false;
+      }
+      final result = method == 'addAttachment'
+          ? await addAttachmentAndSave(
               current,
+              id,
               args['revision'] as int,
               valid,
+            )
+          : await saveConfirmedMutation(
+              current,
+              jsonEncode({
+                'kind': 'remove_attachment',
+                'id': id,
+                ...args,
+              }),
+              isCurrent: valid,
             );
-            if (!valid()) return false;
-            if (!authorized) {
-              final granted = await authorizeSelectedEditing(current);
-              if (!valid() || granted != true) return false;
-              await refreshEditingState();
-              if (!valid() || !authorized) return false;
-            }
-            final result = method == 'addAttachment'
-                ? await addAttachmentAndSave(
-                    current,
-                    id,
-                    args['revision'] as int,
-                    valid,
-                  )
-                : await saveConfirmedMutation(
-                    current,
-                    jsonEncode({
-                      'kind': 'remove_attachment',
-                      'id': id,
-                      ...args,
-                    }),
-                    isCurrent: valid,
-                  );
-            if (!valid() || result == null) return false;
-            setState(() {
-              dirty = result['dirty'] == true;
-              authorized = result['authorized'] == true;
-            });
-            changed = true;
-            return true;
-          },
-        );
-      },
+      if (!valid() || result == null) return false;
+      setState(() {
+        dirty = result['dirty'] == true;
+        authorized = result['authorized'] == true;
+      });
+      changed = true;
+      return true;
+    }
+
+    final route = entryAttachmentsRoute(
+      context,
+      access: access,
+      id: id,
+      revision: initialRevision,
+      onOpen: (dialog) => editorContext = dialog,
+      action: current['editable'] == true && !selectedRecycled
+          ? mutateAttachment
+          : null,
     );
     try {
       await Navigator.of(context).push(route);
@@ -7702,18 +7695,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           }
         }
 
-        return HistoryDialog(
+        final editable = current['editable'] == true;
+        return entryHistoryDialog(
+          access: access,
+          id: id,
+          revision: initialRevision,
           controllers: controllers,
-          editable: current['editable'] == true,
-          initialRevision: initialRevision,
-          refreshRevision: () async => (await access.detail(id)).revision.toInt(),
-          page: (offset, revision) => access.history(id, revision, offset),
-          detail: (index, revision) => access.historyDetail(id, revision, index),
-          field: (index, revision, name) =>
-              access.historyField(id, revision, index, name),
-          restore: (index, revision) => applyHistory(index, revision),
-          remove: (index, revision) =>
-              applyHistory(index, revision, deleting: true),
+          restore: editable ? (index, revision) => applyHistory(index, revision) : null,
+          remove: editable
+              ? (index, revision) => applyHistory(index, revision, deleting: true)
+              : null,
         );
       },
     );

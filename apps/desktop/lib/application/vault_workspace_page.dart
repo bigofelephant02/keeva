@@ -13,8 +13,7 @@ import '../group_labels.dart';
 import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
 import '../vault_settings_dialog.dart';
-import '../history_dialog.dart';
-import '../attachments_dialog.dart';
+import 'entry_supplemental_flow.dart';
 
 import 'dart:async';
 
@@ -1111,40 +1110,25 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     final id = widget.id;
     final revision = metadata.revision.toInt();
     if (!history) {
-      await showDialog<void>(
-        context: context,
-        useRootNavigator: false,
-        barrierDismissible: false,
-        builder: (_) => AttachmentsDialog(
-          editable: false,
-          export: access.canExportAttachment
-              ? (name, revision) => access.exportAttachment(id, revision, name)
-              : null,
-          initialRevision: revision,
-          request: (offset, revision) =>
-              access.attachments(id, revision, offset),
-          preview: (name, revision) =>
-              access.previewAttachment(id, revision, name),
-          refreshRevision: () async => (await access.detail(id)).revision.toInt(),
-        ),
+      final route = entryAttachmentsRoute(
+        context,
+        access: access,
+        id: id,
+        revision: revision,
       );
+      await Navigator.of(context).push(route);
+      await route.completed;
       return;
     }
     final controllers = List.generate(256, (_) => TextEditingController());
     final route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => HistoryDialog(
+      builder: (_) => entryHistoryDialog(
+        access: access,
+        id: id,
+        revision: revision,
         controllers: controllers,
-        initialRevision: revision,
-        page: (offset, revision) => access.history(id, revision, offset),
-        detail: (index, revision) => access.historyDetail(id, revision, index),
-        field: (index, revision, name) =>
-            access.historyField(id, revision, index, name),
-        refreshRevision: () async => (await access.detail(id)).revision.toInt(),
-        restore: (_, _) async =>
-            const HistoryRestoreSaveResult(saved: false, staged: false),
-        editable: false,
         canCopy: access.canCopy,
         copyValue: access.copyGenerated,
       ),
