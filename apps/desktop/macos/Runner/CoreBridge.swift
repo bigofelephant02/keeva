@@ -483,7 +483,9 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
-    private func openLocation(url: URL, bookmark: Data, expectedSource: Data? = nil, selectedWrites: NewLocation? = nil, result: @escaping FlutterResult) {
+    private func openLocation(url: URL, bookmark: Data, expectedSource: Data? = nil,
+                              selectedWrites: NewLocation? = nil, requireMetadata: Bool = false,
+                              result: @escaping FlutterResult) {
         let fileAccess = NativeFileAccess(backend: SecurityScopedBookmarks())
         do {
             let capability = try fileAccess.openBookmark(bookmark)
@@ -499,7 +501,8 @@ class CoreBridge {
             work(finish, publish: { payload in
                 guard let snapshot = payload as? EncryptedFileRead else { throw FileAccessFailure.unavailable }
                 try self.adoptLocation(url: url, bookmark: bookmark, expectedSource: expectedSource,
-                    selectedWrites: selectedWrites, fileAccess: fileAccess, capability: capability,
+                    selectedWrites: selectedWrites, requireMetadata: requireMetadata,
+                    fileAccess: fileAccess, capability: capability,
                     snapshot: snapshot, result: finish)
                 return DeferredResult.pending
             }) {
@@ -513,7 +516,7 @@ class CoreBridge {
     }
 
     private func adoptLocation(url: URL, bookmark: Data, expectedSource: Data?, selectedWrites: NewLocation?,
-                               fileAccess: NativeFileAccess, capability: FileCapability,
+                               requireMetadata: Bool, fileAccess: NativeFileAccess, capability: FileCapability,
                                snapshot: EncryptedFileRead, result: @escaping FlutterResult) throws {
         reset()
         channel?.invokeMethod("sourceChanging", arguments: nil)
@@ -545,8 +548,8 @@ class CoreBridge {
                 try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
                 return OpenPayload(workspace: workspace, id: id)
             } catch {
-                // A recent-item identity check must never be bypassed.
-                if expectedSource != nil { throw error }
+                // Creation requires metadata and recent opens require an identity match.
+                if requireMetadata || expectedSource != nil { throw error }
                 return OpenPayload(workspace: nil, id: nil)
             }
         }
@@ -782,34 +785,6 @@ class CoreBridge {
         result(true)
     }
 
-    private func activateCreated(_ location: NewLocation, bookmark: Data, _ result: @escaping FlutterResult) {
-        // All file work succeeded under the complete writer accessor. Switch
-        // sources only now; old queued projections are canceled by generation.
-        reset()
-        let selection = UUID().uuidString; selectionID = selection
-        channel?.invokeMethod("sourceChanging", arguments: selection)
-        do {
-            let reads = NativeFileAccess()
-            let grant = try reads.openBookmark(bookmark)
-            let source = try NativeReadSourceBinding(host: host, access: reads, capability: grant)
-            access = reads; binding = source; readCapability = grant; readBookmark = bookmark
-            vaultURL = location.url; writeAccess = location.access; writeCapability = location.capability
-            work(result, publish: { payload in
-                guard let payload = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
-                self.workspace = payload.workspace; self.sourceID = payload.id
-                return ["name": location.url.lastPathComponent, "selection": selection]
-            }) {
-                _ = try source.refresh()
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                let identity = try workspace.sourceIdentity(forVaultAt: location.url)
-                let previous = try workspace.location(sourceID: identity)
-                try workspace.rememberSelection(.init(sourceID: identity, filename: location.url.lastPathComponent,
-                    readBookmark: bookmark, writeDirectoryBookmark: location.bookmark.storedData(), lastOpened: Date()), replacing: previous?.version)
-                try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: identity, workspace: workspace)
-                return OpenPayload(workspace: workspace, id: identity)
-            }
-        } catch { result(FlutterError(code: "created_not_opened", message: "密码库已创建，请使用“打开密码库”重新打开它", details: nil)) }
-    }
     private func creationTransport(_ choice: CreationSelection) -> [String: Any] {
         ["host": host, "registration": choice.scope.registration,
          "basename": choice.location.url.lastPathComponent,
@@ -897,7 +872,15 @@ class CoreBridge {
                   choice.selection == self.selectionID, choice.generation == self.generation,
                   choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
             choice.transferred = true; self.creationSelection = nil; choice.scope.close()
-            self.activateCreated(choice.location, bookmark: bookmark, result)
+            self.openLocation(url: choice.location.url, bookmark: bookmark,
+                selectedWrites: choice.location, requireMetadata: true) { value in
+                if value is FlutterError {
+                    result(FlutterError(code: "created_not_opened",
+                        message: "密码库已创建，请使用“打开密码库”重新打开它", details: nil))
+                } else {
+                    result(value)
+                }
+            }
             return DeferredResult.pending
         }) {
             guard choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
