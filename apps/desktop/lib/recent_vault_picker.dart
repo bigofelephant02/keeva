@@ -1,22 +1,85 @@
+import 'application/action_registry.dart';
+import 'platform/contracts.dart';
+
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 
 class RecentVaultChoice {
   const RecentVaultChoice._({
     this.id,
-    this.retry = false,
     this.chooseFile = false,
     this.create = false,
     this.forget = false,
   });
   const RecentVaultChoice.open(String id) : this._(id: id);
-  const RecentVaultChoice.retry() : this._(retry: true);
   const RecentVaultChoice.chooseFile() : this._(chooseFile: true);
   const RecentVaultChoice.create() : this._(create: true);
   const RecentVaultChoice.forget(String id) : this._(id: id, forget: true);
 
   final String? id;
-  final bool retry, chooseFile, create, forget;
+  final bool chooseFile, create, forget;
+}
+
+Future<RecentVaultChoice?> showRecentVaultPicker({
+  required BuildContext context,
+  required List<RecentLocation> Function() records,
+  required bool Function() unavailable,
+  required Future<void> Function() refresh,
+  required bool Function() isCurrent,
+  bool useRootNavigator = true,
+  bool allowOpen = false,
+  bool allowCreate = false,
+  bool allowForget = false,
+  ValueChanged<BuildContext>? onDialogOpened,
+}) => showDialog<RecentVaultChoice>(
+  context: context,
+  useRootNavigator: useRootNavigator,
+  builder: (dialog) {
+    onDialogOpened?.call(dialog);
+    var vaults = records();
+    var failed = unavailable();
+    var loading = false;
+    return StatefulBuilder(
+      builder: (context, update) => RecentVaultPicker(
+        vaults: [for (final vault in vaults) (id: vault.id, name: vault.name)],
+        failed: failed,
+        loading: loading,
+        allowOpen: allowOpen,
+        allowCreate: allowCreate,
+        allowForget: allowForget,
+        onRetry: () async {
+          if (loading || !isCurrent()) return;
+          update(() => loading = true);
+          try {
+            await refresh();
+            if (!context.mounted || !isCurrent()) return;
+            update(() {
+              vaults = records();
+              failed = unavailable();
+            });
+          } finally {
+            if (context.mounted && isCurrent()) update(() => loading = false);
+          }
+        },
+      ),
+    );
+  },
+);
+
+Future<void> dispatchRecentVaultChoice(
+  RecentVaultChoice choice,
+  ActionRegistry commands,
+) async {
+  if (choice.chooseFile) {
+    await commands.invoke(AppCommand.open);
+  } else if (choice.create) {
+    await commands.invoke(AppCommand.newVault);
+  } else if (choice.id case final id?) {
+    await commands.invokeArgument(
+      choice.forget ? forgetRecentVaultCommand : selectRecentVaultCommand,
+      id,
+    );
+  }
 }
 
 class RecentVaultPicker extends StatelessWidget {
@@ -101,8 +164,7 @@ class RecentVaultPicker extends StatelessWidget {
       ),
       if (failed)
         KPrimaryAction(
-          onPressed: loading ? null : onRetry ?? () =>
-              Navigator.pop(context, const RecentVaultChoice.retry()),
+          onPressed: loading ? null : onRetry,
           child: const Text('重试'),
         ),
     ],

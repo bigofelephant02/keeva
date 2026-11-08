@@ -1,8 +1,58 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/recent_vault_picker.dart';
+import 'package:keeplune/platform/contracts.dart';
 
 void main() {
+  testWidgets('retry refreshes the same recent picker without dispatching a choice', (tester) async {
+    final pending = Completer<void>();
+    var failed = true;
+    var refreshes = 0;
+    RecentVaultChoice? choice;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              choice = await showRecentVaultPicker(
+                context: context,
+                records: () => failed ? const [] : const [
+                  RecentLocation(id: 'synthetic', name: 'Synthetic vault'),
+                ],
+                unavailable: () => failed,
+                refresh: () async {
+                  refreshes++;
+                  await pending.future;
+                  failed = false;
+                },
+                isCurrent: () => context.mounted,
+              );
+            },
+            child: const Text('Recent'),
+          ),
+        )),
+      ),
+    );
+
+    await tester.tap(find.text('Recent'));
+    await tester.pumpAndSettle();
+    final picker = tester.element(find.byType(RecentVaultPicker));
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(refreshes, 1);
+    expect(choice, isNull);
+
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byType(RecentVaultPicker)), same(picker));
+    await tester.tap(find.text('Synthetic vault'));
+    await tester.pumpAndSettle();
+    expect(choice?.id, 'synthetic');
+  });
+
   testWidgets(
     'recent chooser scrolls long names at doubled text in compact window',
     (tester) async {

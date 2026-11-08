@@ -198,33 +198,20 @@ class _VaultEntryPageState extends State<VaultEntryPage>
 
   Future<void> switchVault() async {
     final access = model.workspace;
-    final choice = await showDialog<RecentVaultChoice>(
+    bool isCurrent() => mounted && identical(access, model.workspace);
+    final choice = await showRecentVaultPicker(
       context: workspaceNavigator.currentContext ?? context,
       useRootNavigator: false,
-      builder: (_) => RecentVaultPicker(
-        vaults: [for (final item in model.recent) (id: item.id, name: item.name)],
-        failed: model.recentError != null,
-        allowOpen: true,
-        allowCreate: widget.canCreate,
-        allowForget: true,
-      ),
+      records: () => model.recent,
+      unavailable: () => model.recentError != null,
+      refresh: model.loadRecent,
+      isCurrent: isCurrent,
+      allowOpen: true,
+      allowCreate: widget.canCreate,
+      allowForget: true,
     );
-    if (!mounted || !identical(access, model.workspace) || choice == null) return;
-    if (choice.chooseFile) {
-      await commands.invoke(AppCommand.open);
-    } else if (choice.create) {
-      await commands.invoke(AppCommand.newVault);
-    } else if (choice.retry) {
-      await model.loadRecent();
-      if (mounted && identical(access, model.workspace)) {
-        await commands.invoke(AppCommand.openRecent);
-      }
-    } else if (choice.id case final id?) {
-      await commands.invokeArgument(
-        choice.forget ? forgetRecentVaultCommand : selectRecentVaultCommand,
-        id,
-      );
-    }
+    if (!isCurrent() || choice == null) return;
+    await dispatchRecentVaultChoice(choice, commands);
   }
 
   Widget accessPage() => VaultAccessPage.forSession(

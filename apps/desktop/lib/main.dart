@@ -2355,52 +2355,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       await loadRecentVaults();
       if (!mounted || started != operation) return;
-      var vaults = [
-        for (final item in recentVaults)
-          (id: item['id'] as String, name: item['name'] as String),
-      ];
-      choice = await showDialog<RecentVaultChoice>(
+      choice = await showRecentVaultPicker(
         context: context,
-        builder: (context) {
-          editorContext = context;
-          var failed = recentError != null;
-          var reloading = false;
-          return StatefulBuilder(
-            builder: (dialogContext, updateDialog) => RecentVaultPicker(
-              vaults: vaults,
-              failed: failed,
-              loading: reloading,
-              onRetry: () async {
-                if (reloading) return;
-                updateDialog(() => reloading = true);
-                await loadRecentVaults();
-                if (!mounted || started != operation || !dialogContext.mounted)
-                  return;
-                updateDialog(() {
-                  reloading = false;
-                  failed = recentError != null;
-                  vaults = [
-                    for (final item in recentVaults)
-                      (id: item['id'] as String, name: item['name'] as String),
-                  ];
-                });
-              },
-            ),
-          );
-        },
+        records: () => vaultOpenFlow.records,
+        unavailable: () => recentError != null,
+        refresh: loadRecentVaults,
+        isCurrent: () => mounted && started == operation,
+        onDialogOpened: (dialog) => editorContext = dialog,
       );
     } finally {
       editorContext = null;
       if (mounted && started == operation) setState(() => busy = false);
     }
     if (!mounted || started != operation || choice == null) return;
-    if (choice.chooseFile) {
-      await open();
-    } else if (choice.retry) {
-      await chooseRecentVault();
-    } else if (choice.id case final id?) {
-      await commands.invokeArgument(selectRecentVaultCommand, id);
-    }
+    await dispatchRecentVaultChoice(choice, commands);
   }
 
   Widget recentMenu() => KMenu<String>(
