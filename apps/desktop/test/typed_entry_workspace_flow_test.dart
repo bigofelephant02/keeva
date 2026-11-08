@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 import 'flutter_test_config.dart' show syntheticRustApi;
@@ -74,6 +75,13 @@ class RetryAttachmentCore extends SyntheticCore {
   }
 }
 
+Future<void> openAttachments(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('entry-more-actions')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('附件…'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
     'accepted structural undo retires a committed workspace receipt before later saves',
@@ -102,7 +110,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('关闭'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('全部条目'));
+      await tester.tap(find.descendant(
+        of: find.byKey(const Key('sidebar-pane')),
+        matching: find.text('全部条目'),
+      ));
       await tester.pumpAndSettle();
       await undoMenu(tester);
       expect(core.executions, 1);
@@ -122,8 +133,7 @@ void main() {
       await tester.tap(find.text('Synthetic title'));
       await tester.pumpAndSettle();
       core.failSave = true;
-      await tester.tap(find.byTooltip('附件'));
-      await tester.pumpAndSettle();
+      await openAttachments(tester);
       await tester.tap(find.byKey(const Key('add-attachment')));
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -154,8 +164,7 @@ void main() {
         final start = syntheticRustApi.safeSaveExpectedRevisions.length;
         await prepare(tester, core);
         if (attachment) {
-          await tester.tap(find.byTooltip('附件'));
-          await tester.pumpAndSettle();
+          await openAttachments(tester);
           await tester.tap(find.byKey(const Key('add-attachment')));
           for (var i = 0; i < 10; i++) {
             await tester.pump(const Duration(milliseconds: 100));
@@ -177,7 +186,7 @@ void main() {
           expect(find.text('修改已保留，但无法确认是否完成保存，请重试保存'), findsOneWidget);
           expect(
             tester
-                .widget<FilledButton>(find.byKey(const Key('workspace-save')))
+                .widget<KButton>(find.byKey(const Key('workspace-save')))
                 .onPressed,
             isNotNull,
           );
@@ -218,7 +227,7 @@ void main() {
       );
       expect(
         tester
-            .widget<FilledButton>(find.byKey(const Key('workspace-save')))
+            .widget<KButton>(find.byKey(const Key('workspace-save')))
             .onPressed,
         isNull,
       );
@@ -235,8 +244,7 @@ void main() {
     (tester) async {
       final core = UnconfirmedAttachmentCore();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('附件'));
-      await tester.pumpAndSettle();
+      await openAttachments(tester);
       await tester.tap(find.byKey(const Key('add-attachment')));
       await tester.pumpAndSettle();
       expect(find.text('无法确认提交结果，请关闭后重新打开密码库核对'), findsOneWidget);
@@ -269,8 +277,7 @@ void main() {
       final core = RetryAttachmentCore();
       final start = syntheticRustApi.safeSaveExpectedRevisions.length;
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('附件'));
-      await tester.pumpAndSettle();
+      await openAttachments(tester);
       await tester.tap(find.byKey(const Key('add-attachment')));
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
