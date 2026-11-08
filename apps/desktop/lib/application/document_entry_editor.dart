@@ -64,8 +64,10 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   List<EntryDraftField> fields = [];
   DraftHistoryController get history => ref.read(draftHistoryProvider.notifier);
   final receipt = AcceptedMutationSaveCoordinator();
-  final removed = <String>{};
-  final added = <DraftAttachment>[];
+  DraftAttachments draftAttachments = DraftAttachments();
+  Set<String> get removed => draftAttachments.removed;
+  List<DraftAttachment> get added => draftAttachments.added;
+  List<DraftAttachment> get attachments => draftAttachments.existing;
   late final DocumentSafeWriteAccess? draftWriteAccess = widget
       .access
       .documentWriteAccess
@@ -73,7 +75,6 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   bool selectingAttachment = false, generating = false;
   final draftDialogs = DraftDialogs();
 
-  List<DraftAttachment> attachments = [];
   bool loadingMoreAttachments = false;
   String? get rootGroup =>
       widget.groups
@@ -146,10 +147,10 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         for (final field in draft.fields) {
           fields.add(EntryDraftField(field.name, field.protected, field.value));
         }
-        attachments = [
+        draftAttachments = draftAttachments.withExisting([
           for (final item in draft.attachments.attachments)
             DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
-        ];
+        ]);
         attachmentTotal = draft.attachments.total.toInt();
         loaded = true;
       });
@@ -177,7 +178,9 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         read: (offset) => widget.access.attachments(detail.id, revision, offset),
         isCurrent: valid,
       );
-      if (items != null && valid()) setState(() => attachments = items);
+      if (items != null && valid()) {
+        setState(() => draftAttachments = draftAttachments.withExisting(items));
+      }
     } on PlatformException catch (failure) {
       if (valid()) setState(() => error = failure.message ?? '无法读取更多附件，请重试');
     } finally {
@@ -226,7 +229,10 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       initialGroup: initialGroup,
       initialTags: initialTags,
       rootGroup: rootGroup,
-      attachmentTokens: [for (final attachment in added) attachment.token!],
+      attachmentTokens: [
+        for (final attachment in added)
+          if (attachment.token case final token?) token,
+      ],
       removedAttachments: removed.toList(),
     );
   }
@@ -292,7 +298,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         await staging.discard(removeToken);
         if (current)
           setState(
-            () => added.removeWhere((item) => item.token == removeToken),
+            () => draftAttachments = draftAttachments.withoutAdded(removeToken),
           );
       } else {
         bool ownsToken(String token) =>
@@ -304,7 +310,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
           alreadyOwned: ownsToken,
         );
         if (attachment != null && current && !ownsToken(attachment.token!)) {
-          setState(() => added.add(attachment));
+          setState(() => draftAttachments = draftAttachments.withAdded(attachment));
         }
       }
     } catch (_) {
@@ -348,7 +354,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
             revision,
             draft,
             isSelected: () => current,
-            attachmentAccess: added.isEmpty
+            attachmentAccess: draft.attachmentTokens.isEmpty
                 ? null
                 : draftWriteAccess as DocumentAttachmentWriteAccess,
           );
@@ -358,7 +364,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         save: (revision) => widget.access.saveDocument(BigInt.from(revision)),
         onAccepted: (_) {
           closeAttachmentScope();
-          if (current) setState(added.clear);
+          if (current) setState(() => draftAttachments = draftAttachments.accepted());
         },
       );
       if (!current) return;
@@ -505,7 +511,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       onRemoveAddedAttachment: (token) => changeAttachment(removeToken: token),
       removedAttachments: removed,
       onToggleAttachmentRemoval: (name) => setState(() {
-        if (!removed.add(name)) removed.remove(name);
+        draftAttachments = draftAttachments.toggleRemoval(name);
       }),
       tags: tags,
       onTagsChanged: (value) {

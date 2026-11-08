@@ -105,6 +105,36 @@ class DraftAttachments {
   final List<DraftAttachment> existing;
   final List<DraftAttachment> added;
   final Set<String> removed;
+
+  DraftAttachments withExisting(List<DraftAttachment> attachments) =>
+      DraftAttachments(instance: instance, existing: attachments, added: added, removed: removed);
+
+  DraftAttachments withAdded(DraftAttachment attachment) =>
+      DraftAttachments(instance: instance, existing: existing, added: [...added, attachment], removed: removed);
+
+  DraftAttachments withoutAdded(String token) => DraftAttachments(
+    instance: instance,
+    existing: existing,
+    added: added.where((item) => item.token != token).toList(),
+    removed: removed,
+  );
+
+  DraftAttachments toggleRemoval(String name) {
+    if (!existing.any((item) => item.name == name)) return this;
+    final next = {...removed};
+    if (!next.remove(name)) next.add(name);
+    return DraftAttachments(instance: instance, existing: existing, added: added, removed: next);
+  }
+
+  DraftAttachments accepted() => DraftAttachments(
+    instance: instance,
+    existing: existing,
+    added: [
+      for (final item in added) DraftAttachment(name: item.name, bytes: item.bytes),
+    ],
+    removed: removed,
+  );
+
 }
 
 final draftAttachmentsProvider =
@@ -150,12 +180,7 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
 
   bool load(int instance, List<DraftAttachment> existing) {
     if (!_current(instance)) return false;
-    state = DraftAttachments(
-      instance: instance,
-      existing: existing,
-      added: state.added,
-      removed: state.removed,
-    );
+    state = state.withExisting(existing);
     return true;
   }
 
@@ -165,53 +190,26 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
         state.added.any((item) => item.token == attachment.token))
       return false;
     _ownedTokens.add(attachment.token!);
-    state = DraftAttachments(
-      instance: instance,
-      existing: state.existing,
-      added: [...state.added, attachment],
-      removed: state.removed,
-    );
+    state = state.withAdded(attachment);
     return true;
   }
 
   bool remove(int instance, String token) {
     if (!_current(instance, editing: true)) return false;
     _ownedTokens.remove(token);
-    state = DraftAttachments(
-      instance: instance,
-      existing: state.existing,
-      added: state.added.where((item) => item.token != token).toList(),
-      removed: state.removed,
-    );
+    state = state.withoutAdded(token);
     return true;
   }
 
   void toggleRemoval(int instance, String name) {
-    if (!_current(instance, editing: true) ||
-        !state.existing.any((item) => item.name == name))
-      return;
-    final removed = {...state.removed};
-    if (!removed.remove(name)) removed.add(name);
-    state = DraftAttachments(
-      instance: instance,
-      existing: state.existing,
-      added: state.added,
-      removed: removed,
-    );
+    if (!_current(instance, editing: true)) return;
+    state = state.toggleRemoval(name);
   }
 
   void accepted(int instance) {
     if (!_current(instance)) return;
     _ownedTokens.clear();
-    state = DraftAttachments(
-      instance: instance,
-      existing: state.existing,
-      added: [
-        for (final item in state.added)
-          DraftAttachment(name: item.name, bytes: item.bytes),
-      ],
-      removed: state.removed,
-    );
+    state = state.accepted();
   }
 
   void saved(int instance) {

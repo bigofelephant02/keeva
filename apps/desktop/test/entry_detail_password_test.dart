@@ -1066,6 +1066,10 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('重试保存'), findsOneWidget);
+    final accepted = tester.widget<InputChip>(
+      find.byKey(const Key('workspace-added-fixture.bin')),
+    );
+    expect(accepted.onDeleted, isNull);
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(access.commits, 1);
