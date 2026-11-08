@@ -19,6 +19,7 @@ import 'accepted_mutation_save.dart';
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 import 'draft_history.dart';
+import 'draft_lifecycle.dart';
 import 'draft_dialogs.dart';
 import 'draft_save.dart';
 import 'draft_submission.dart';
@@ -93,13 +94,18 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   List<String> get initialTags => widget.detail?.tags ?? const [];
   late List<String> tags = List.of(initialTags);
   late WorkspaceDraft initialDraft;
-  bool loading = true, loaded = false, saving = false, blocked = false;
+  late DraftLifecycle lifecycle = DraftLifecycle(
+    phase: DraftPhase.loading,
+    creating: creating,
+  );
+  bool loading = true, loaded = false, blocked = false;
+  bool get saving => lifecycle.saving;
   String? error, createdId;
   int attachmentTotal = 0;
   late int revision;
   bool get creating => widget.detail == null;
   bool get current => mounted && widget.access.active && widget.isSelected();
-  bool get staged => receipt.pendingRevision != null;
+  bool get staged => lifecycle.staged;
 
   @override
   void initState() {
@@ -118,7 +124,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   }
 
   Future<void> load() async {
-    if (!current) return;
+    if (!current || !lifecycle.loading) return;
     setState(() {
       loading = true;
       error = null;
@@ -127,10 +133,11 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       final detail = widget.detail;
       if (detail == null) {
         final observed = await widget.access.documentCleanRevision();
-        if (!current) return;
+        if (!current || !lifecycle.loading) return;
         setState(() {
           revision = observed.toInt();
           fields = newEntryDraftFields(EntryTemplate.login);
+          lifecycle = lifecycle.loaded()!;
           loaded = true;
         });
         initialDraft = snapshot();
@@ -142,7 +149,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         for (final field in detail.fields)
           (name: field.name, protected: field.protected),
       ], isSelected: () => current);
-      if (draft == null || !current) return;
+      if (draft == null || !current || !lifecycle.loading) return;
       setState(() {
         for (final field in draft.fields) {
           fields.add(EntryDraftField(field.name, field.protected, field.value));
@@ -152,6 +159,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
             DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
         ]);
         attachmentTotal = draft.attachments.total.toInt();
+        lifecycle = lifecycle.loaded()!;
         loaded = true;
       });
       initialDraft = snapshot();
@@ -339,8 +347,10 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       setState(() => error = validation);
       return;
     }
+    final savingState = lifecycle.beginSave();
+    if (savingState == null) return;
     setState(() {
-      saving = true;
+      lifecycle = savingState;
       error = null;
     });
     try {
@@ -364,7 +374,12 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         save: (revision) => widget.access.saveDocument(BigInt.from(revision)),
         onAccepted: (_) {
           closeAttachmentScope();
-          if (current) setState(() => draftAttachments = draftAttachments.accepted());
+          if (current) {
+            setState(() {
+              lifecycle = lifecycle.markStaged()!;
+              draftAttachments = draftAttachments.accepted();
+            });
+          }
         },
       );
       if (!current) return;
@@ -389,7 +404,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         });
       }
     } finally {
-      if (current) setState(() => saving = false);
+      if (current) setState(() => lifecycle = lifecycle.endSave() ?? lifecycle);
     }
   }
 

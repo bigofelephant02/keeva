@@ -19,6 +19,28 @@ class DraftLifecycle {
       phase == DraftPhase.saving || phase == DraftPhase.stagedSaving;
   bool get staged =>
       phase == DraftPhase.staged || phase == DraftPhase.stagedSaving;
+
+  DraftLifecycle? _transition(Set<DraftPhase> from, DraftPhase next) =>
+      from.contains(phase)
+          ? DraftLifecycle(instance: instance, phase: next, creating: creating)
+          : null;
+
+  DraftLifecycle? loaded() =>
+      _transition({DraftPhase.loading}, DraftPhase.editing);
+
+  DraftLifecycle? beginSave() => _transition(
+    {DraftPhase.editing, DraftPhase.staged},
+    staged ? DraftPhase.stagedSaving : DraftPhase.saving,
+  );
+
+  DraftLifecycle? markStaged() =>
+      _transition({DraftPhase.saving}, DraftPhase.stagedSaving);
+
+  DraftLifecycle? endSave() => _transition(
+    {DraftPhase.saving, DraftPhase.stagedSaving},
+    staged ? DraftPhase.staged : DraftPhase.editing,
+  );
+
 }
 
 final draftLifecycleProvider =
@@ -45,35 +67,17 @@ class DraftLifecycleController extends Notifier<DraftLifecycle> {
     state = DraftLifecycle(instance: state.instance + 1);
   }
 
-  bool _transition(int instance, Set<DraftPhase> from, DraftPhase to) {
-    if (!accepts(instance) || !from.contains(state.phase)) return false;
-    state = DraftLifecycle(
-      instance: instance,
-      phase: to,
-      creating: state.creating,
-    );
+  bool _update(int instance, DraftLifecycle? next) {
+    if (!accepts(instance) || next == null) return false;
+    state = next;
     return true;
   }
 
-  bool loaded(int instance) =>
-      _transition(instance, {DraftPhase.loading}, DraftPhase.editing);
+  bool loaded(int instance) => _update(instance, state.loaded());
 
-  bool beginSave(int instance) {
-    final phase = state.staged ? DraftPhase.stagedSaving : DraftPhase.saving;
-    return _transition(instance, {
-      DraftPhase.editing,
-      DraftPhase.staged,
-    }, phase);
-  }
+  bool beginSave(int instance) => _update(instance, state.beginSave());
 
-  bool markStaged(int instance) =>
-      _transition(instance, {DraftPhase.saving}, DraftPhase.stagedSaving);
+  bool markStaged(int instance) => _update(instance, state.markStaged());
 
-  bool saveFailed(int instance) {
-    final phase = state.staged ? DraftPhase.staged : DraftPhase.editing;
-    return _transition(instance, {
-      DraftPhase.saving,
-      DraftPhase.stagedSaving,
-    }, phase);
-  }
+  bool saveFailed(int instance) => _update(instance, state.endSave());
 }
