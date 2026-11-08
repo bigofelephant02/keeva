@@ -4,6 +4,7 @@ import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'manual_backup_access.dart';
 import 'vault_creation_access.dart';
+import 'session_copy_access.dart';
 import 'attachment_export_access.dart';
 import 'backup_read_access.dart';
 import 'document_publication.dart';
@@ -115,6 +116,7 @@ class PlatformServices {
     this.manualBackupAccess,
     this.attachmentExportAccess,
     this.vaultCreationAccess,
+    this.sessionCopyAccess,
     this.entryMetadataDirectory,
     this.entryMetadataStore,
     this.vaultNavigationStore,
@@ -142,6 +144,7 @@ class PlatformServices {
   final ManualBackupAccess? manualBackupAccess;
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? vaultCreationAccess;
+  final SessionCopyAccess? sessionCopyAccess;
   final Future<String> Function()? entryMetadataDirectory;
   final EntryMetadataStore? entryMetadataStore;
   final ChannelVaultNavigationStore? vaultNavigationStore;

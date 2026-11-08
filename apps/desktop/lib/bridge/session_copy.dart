@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 
-const _platform = MethodChannel('dev.keeplune/core');
+import '../platform/session_copy_access.dart';
+
 const _maxInteger = 0x7fffffffffffffff;
 bool _positive(Object? value) =>
     value is int && value > 0 && value <= _maxInteger;
@@ -49,12 +50,14 @@ class SessionCopyRequest {
     this.request,
     this._scope,
     this._isCurrent,
+    this._access,
   );
   final BridgeUnlockState session;
   final BigInt revision;
   final int request;
   _Scope _scope;
   final bool Function() _isCurrent;
+  final SessionCopyAccess _access;
   bool _closed = false;
 
   Future<frb.BridgeSessionCopyOutcome> run({required bool reconcile}) async {
@@ -97,10 +100,7 @@ class SessionCopyRequest {
     if (_closed || !_isCurrent()) throw _stale();
     Map<String, dynamic>? value;
     try {
-      value = await _platform.invokeMapMethod<String, dynamic>(
-        'prepareSessionCopyCheckScope',
-        {'ticket': _scope.ticket, 'request': request},
-      );
+      value = await _access.check(_scope.ticket, request);
     } catch (_) {
       throw _pending();
     }
@@ -118,18 +118,12 @@ class SessionCopyRequest {
   Future<void> finish({required void Function() onClosing}) async {
     if (_closed || !_isCurrent()) throw _stale();
     try {
-      final raw = await _platform.invokeMapMethod<String, dynamic>(
-        'prepareSessionCopyCompletion',
-        {'ticket': _scope.ticket, 'request': request},
-      );
+      final raw = await _access.completion(_scope.ticket, request);
       if (!_isCurrent()) throw _stale();
       if (raw == null) throw _pending();
       final completion = _parseScope(raw, session, _scope.ticket);
       _copyAvailable = true;
-      final hidden = await _platform.invokeMethod<bool>(
-        'hideSessionCopyPresentation',
-        {'ticket': _scope.ticket, 'request': request},
-      );
+      final hidden = await _access.hideOriginal(_scope.ticket, request);
       if (hidden != true || !_isCurrent()) throw _stale();
       onClosing();
       final value = await frb.finishSessionCopy(
@@ -172,10 +166,7 @@ class SessionCopyRequest {
 
   Future<Map<String, dynamic>> openSavedCopy() async {
     if (_closed || !_isCurrent() || !_copyAvailable) throw _stale();
-    final value = await _platform.invokeMapMethod<String, dynamic>(
-      'openSessionCopy',
-      {'ticket': _scope.ticket, 'request': request},
-    );
+    final value = await _access.open(_scope.ticket, request);
     if (value == null ||
         value['selection'] is! String ||
         (value['selection'] as String).isEmpty ||
@@ -200,21 +191,20 @@ class SessionCopyRequest {
     } catch (_) {
       /* Native's exact opaque owner also closes on reset/end. */
     }
-    await _end(_scope.ticket);
+    await _end(_access, _scope.ticket);
   }
 }
 
-Future<void> _end(String ticket) async {
+Future<void> _end(SessionCopyAccess access, String ticket) async {
   try {
-    await _platform.invokeMethod<bool>('endSessionCopySelection', {
-      'ticket': ticket,
-    });
+    await access.close(ticket);
   } catch (_) {
     /* Lock/source reset may already have retired this selection. */
   }
 }
 
 Future<SessionCopyRequest?> prepareSessionCopy({
+  required SessionCopyAccess access,
   required BridgeUnlockState session,
   required BigInt expectedRevision,
   required bool Function() isCurrent,
@@ -226,15 +216,7 @@ Future<SessionCopyRequest?> prepareSessionCopy({
     throw _stale();
   Map<String, dynamic>? raw;
   try {
-    raw = await _platform.invokeMapMethod<String, dynamic>(
-      'prepareSessionCopyScope',
-      {
-        'host': session.host,
-        'handle': session.handle,
-        'epoch': session.epoch,
-        'selection': session.selection,
-      },
-    );
+    raw = await access.choose(session);
   } catch (_) {
     throw _prepareFailed();
   }
@@ -292,14 +274,12 @@ Future<SessionCopyRequest?> prepareSessionCopy({
     if (!isCurrent()) throw _stale();
     bool? accepted;
     try {
-      accepted = await _platform.invokeMethod<bool>('adoptSessionCopyRequest', {
-        'host': session.host,
-        'handle': session.handle,
-        'epoch': session.epoch,
-        'registration': scope.registration,
-        'request': request,
-        'ticket': scope.ticket,
-      });
+      accepted = await access.adopt(
+        session,
+        registration: scope.registration,
+        request: request,
+        ticket: scope.ticket,
+      );
     } catch (_) {
       throw _prepareFailed();
     }
@@ -324,6 +304,7 @@ Future<SessionCopyRequest?> prepareSessionCopy({
       request,
       scope,
       isCurrent,
+      access,
     );
   } finally {
     if (!adopted) {
@@ -335,7 +316,7 @@ Future<SessionCopyRequest?> prepareSessionCopy({
           );
         } catch (_) {}
       }
-      if (ticket != null) await _end(ticket);
+      if (ticket != null) await _end(access, ticket);
     }
   }
 }

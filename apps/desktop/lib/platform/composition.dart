@@ -3,6 +3,7 @@ import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'manual_backup_access.dart';
 import 'vault_creation_access.dart';
+import 'session_copy_access.dart';
 import 'attachment_export_access.dart';
 import 'backup_read_access.dart';
 import 'preference_storage.dart';
@@ -136,6 +137,9 @@ PlatformServices createPlatformServices(
         MethodChannel('dev.keeplune/core'),
       ),
       vaultCreationAccess: const ChannelVaultCreationAccess(
+        MethodChannel('dev.keeplune/core'),
+      ),
+      sessionCopyAccess: const ChannelSessionCopyAccess(
         MethodChannel('dev.keeplune/core'),
       ),
       attachmentExportAccess: const ChannelAttachmentExportAccess(

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/session_copy_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/session_copy.dart' as copy;
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -255,6 +256,7 @@ void main() {
     RustLib.initMock(api: SyntheticRustApi());
   });
   Future<copy.SessionCopyRequest?> prepare() => copy.prepareSessionCopy(
+    access: const ChannelSessionCopyAccess(MethodChannel('dev.keeplune/core')),
     session: session,
     expectedRevision: BigInt.from(7),
     isCurrent: () => current,
@@ -281,6 +283,7 @@ void main() {
   test('missing source selection never opens a destination panel', () async {
     await expectLater(
       copy.prepareSessionCopy(
+        access: const ChannelSessionCopyAccess(MethodChannel('dev.keeplune/core')),
         session: const BridgeUnlockState(
           host: 2,
           handle: 1,

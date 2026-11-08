@@ -1151,6 +1151,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   !mutationBlocked &&
                   mounted &&
                   token?['editable'] == true &&
+                  ref.read(platformServicesProvider).sessionCopyAccess != null &&
                   !busy &&
                   !editing &&
                   !leaving,
@@ -4142,7 +4143,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     void Function(String selection)? onCopied,
   }) async {
     final session = BridgeUnlockState.parse(arguments), started = operation;
-    if (session == null) return;
+    final access = ref.read(platformServicesProvider).sessionCopyAccess;
+    if (session == null || access == null) return;
     bool isCurrent() =>
         mounted && started == operation && sourceSelection == session.selection;
     session_copy.SessionCopyRequest? request;
@@ -4180,6 +4182,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
       if (!isCurrent()) return;
       request = await session_copy.prepareSessionCopy(
+        access: access,
         session: session,
         expectedRevision: state.revision,
         isCurrent: isCurrent,
