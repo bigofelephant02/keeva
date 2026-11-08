@@ -1564,14 +1564,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     pendingWorkspaceSession = null;
     structuralQuery++;
     retireWorkspace();
-    protectedClipboard.invalidate();
-    unawaited(protectedClipboard.refresh());
     for (final controller in structureControllers) {
       controller.clear();
     }
     sessionController.clearSession(
       revokePending: revokePending,
       preserveVaultTitle: preserveVaultTitle,
+      revokeCapabilities: () {
+        protectedClipboard.invalidate();
+        unawaited(protectedClipboard.refresh());
+      },
     );
     groupList.reset();
     favoriteIDs.clear();

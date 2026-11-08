@@ -315,13 +315,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (generation != _generation) return;
       final previous = _document;
-      if (_windowSession.value.session != null) _revokeClipboard();
+      _windowSession.clearSession(
+        revokeCapabilities: unlocked ? _revokeClipboard : null,
+      );
       if (_host != null) core.closeDocumentHost(hostHandle: _host!);
       _host = candidate;
       _openingHost = null;
       candidate = null;
       _source = source;
-      _windowSession.clearSession();
       _document = selected;
       _windowSession.selectSource(selected.id, filename: selected.name);
       if (recentId != null || previous?.id != selected.id) {
@@ -672,15 +673,23 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  @override
-  void lock() {
-    _windowSession.clearSession(revokePending: true, preserveVaultTitle: true);
+  void _retireHost({bool preserveVaultTitle = false}) {
+    _windowSession.clearSession(
+      revokePending: true,
+      preserveVaultTitle: preserveVaultTitle,
+      revokeCapabilities: _revokeClipboard,
+    );
     _revokeOpening();
     _revokeCreation();
-    _revokeClipboard();
-    if (_host != null) core.closeDocumentHost(hostHandle: _host!);
+    final host = _host;
     _host = null;
     _source = null;
+    if (host != null) core.closeDocumentHost(hostHandle: host);
+  }
+
+  @override
+  void lock() {
+    _retireHost(preserveVaultTitle: true);
     busy = false;
     error = null;
     canReselect = false;
@@ -694,13 +703,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             generation != _generation)) {
       return;
     }
-    _windowSession.clearSession(revokePending: true);
-    _revokeOpening();
-    _revokeCreation();
-    _revokeClipboard();
-    if (_host != null) core.closeDocumentHost(hostHandle: _host!);
-    _host = null;
-    _source = null;
+    _retireHost();
     final old = _document;
     _document = null;
     _windowSession.selectSource(null);
@@ -715,11 +718,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   @override
   void dispose() {
     _disposed = true;
-    _windowSession.clearSession(revokePending: true);
-    _revokeOpening();
-    _revokeCreation();
-    _revokeClipboard();
-    if (_host != null) core.closeDocumentHost(hostHandle: _host!);
+    _retireHost();
     final selection = _document;
     if (selection != null) {
       unawaited(releaseRetiredVaultSelection(() => files.release(selection.id)));

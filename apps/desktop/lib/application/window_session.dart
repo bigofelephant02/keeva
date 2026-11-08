@@ -150,9 +150,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   void clearSession({
     bool revokePending = false,
     bool preserveVaultTitle = false,
+    VoidCallback? revokeCapabilities,
   }) {
     if (!preserveVaultTitle) _vaultTitle = null;
     _workspace = null;
     value = revokePending ? value.retire() : value.withSession(null);
+    revokeCapabilities?.call();
   }
 }

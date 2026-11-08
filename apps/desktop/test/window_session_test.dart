@@ -30,10 +30,24 @@ void main() {
     final controller = container.read(windowSessionProvider);
     final operation = controller.advance();
     controller.publish(session, operation: operation);
+    final access = controller.bindWorkspace(
+      RustVaultWorkspaceAccess.new,
+      isOwnerCurrent: () => true,
+    )!;
+    var revoked = false;
     final updates = <WindowSession>[];
     container.listen(windowSessionProvider, (_, controller) => updates.add(controller.value));
 
-    controller.clearSession(revokePending: true);
+    controller.clearSession(
+      revokePending: true,
+      revokeCapabilities: () {
+        expect(access.active, isFalse);
+        expect(controller.workspace, isNull);
+        expect(controller.value.session, isNull);
+        revoked = true;
+      },
+    );
+    expect(revoked, isTrue);
     expect(updates.single.operation, operation + 1);
     expect(updates.single.session, isNull);
     expect(updates.single.arguments, isNull);
