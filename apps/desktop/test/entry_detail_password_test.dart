@@ -147,7 +147,7 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
 }
 
 void main() {
-  testWidgets('document draft closes its shared TOTP dialog when removed', (
+  testWidgets('retiring a draft removes its TOTP route beneath another dialog', (
     tester,
   ) async {
     final access = _EditableAccess();
@@ -178,9 +178,21 @@ void main() {
     expect(find.byType(TotpSetupDialog), findsOneWidget);
     expect(editor.fields.where((field) => field.name == 'otp'), isEmpty);
 
+    final setupContext = tester.element(find.byType(TotpSetupDialog));
+    final navigator = Navigator.of(setupContext);
+    final overlay = showDialog<void>(
+      context: setupContext,
+      builder: (_) => const AlertDialog(title: Text('Separate dialog')),
+    );
+    await tester.pumpAndSettle();
+
     editing.value = false;
     await tester.pumpAndSettle();
-    expect(find.byType(TotpSetupDialog), findsNothing);
+    expect(find.byType(TotpSetupDialog, skipOffstage: false), findsNothing);
+    expect(find.text('Separate dialog'), findsOneWidget);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await overlay;
   });
 
   testWidgets('new document entry uses the shared login draft and returns the created ID', (

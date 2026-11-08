@@ -57,6 +57,7 @@ import 'application/entry_shortcuts.dart';
 import 'application/window_navigation.dart';
 import 'application/window_session.dart';
 import 'application/draft_history.dart';
+import 'application/draft_dialogs.dart';
 import 'application/draft_form.dart';
 import 'application/draft_submission.dart';
 import 'application/draft_save.dart';
@@ -509,6 +510,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   BuildContext? editorContext;
+  final draftDialogs = DraftDialogs();
   final Set<Route<dynamic>> backupDialogs = {};
   List<EntryDraftField> workspaceFields = [];
   DraftAttachmentsController get draftAttachmentsController =>
@@ -1628,6 +1630,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   @override
   void dispose() {
+    draftDialogs.close(afterFrame: true);
     FocusManager.instance.removeListener(undoFocusChanged);
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
@@ -4001,6 +4004,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void retireWorkspace() {
+    draftDialogs.close();
     if (!workspaceOpen && workspaceFields.isEmpty) return;
     releaseUndoTextFocus();
     draftLifecycleController.close();
@@ -4311,21 +4315,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> chooseWorkspaceGroup() async {
     final started = operation, instance = workspaceInstance;
     if (!workspaceOpen || workspaceSaving || workspaceStaged) return;
-    final accepted = await showDialog<WorkspaceGroupChoice>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialog) {
-        editorContext = dialog;
-        return workspaceGroupPicker(
-          initial: workspaceGroup,
-          groups: () => groups,
-          isCurrent: () => mounted && started == operation,
-          hasMore: () => groups.length < groupTotal,
-          loadMore: () => loadGroups(more: true),
-        );
-      },
+    final accepted = await draftDialogs.show<WorkspaceGroupChoice>(
+      context,
+      (_) => workspaceGroupPicker(
+        initial: workspaceGroup,
+        groups: () => groups,
+        isCurrent: () => mounted && started == operation,
+        hasMore: () => groups.length < groupTotal,
+        loadMore: () => loadGroups(more: true),
+      ),
     );
-    editorContext = null;
     if (accepted != null &&
         mounted &&
         started == operation &&
@@ -4370,16 +4369,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       return;
     }
     final started = operation, instance = workspaceInstance;
-    final uri = await showDialog<String>(
-      context: context,
-      builder: (dialog) {
-        editorContext = dialog;
-        return TotpSetupDialog.forEditor(
-          ref.read(platformServicesProvider).totpQrImages,
-        );
-      },
+    final images = ref.read(platformServicesProvider).totpQrImages;
+    final uri = await draftDialogs.show<String>(
+      context,
+      (_) => TotpSetupDialog.forEditor(images),
+      barrierDismissible: true,
     );
-    editorContext = null;
     if (!mounted ||
         started != operation ||
         !draftLifecycleController.accepts(instance) ||
@@ -4482,14 +4477,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (!workspaceOpen || workspaceSaving) return;
     final started = operation, instance = workspaceInstance;
     if (!workspaceStaged && !workspaceSubmissionBlocked && hasWorkspaceEdits) {
-      final discard = await showDialog<bool>(
-        context: context,
-        builder: (dialog) {
-          editorContext = dialog;
-          return discardEntryDraftDialog(dialog);
-        },
+      final discard = await draftDialogs.show<bool>(
+        context,
+        discardEntryDraftDialog,
+        barrierDismissible: true,
       );
-      editorContext = null;
       if (!mounted ||
           started != operation ||
           !draftLifecycleController.accepts(instance) ||

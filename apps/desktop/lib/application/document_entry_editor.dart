@@ -17,6 +17,7 @@ import '../workspace_group_picker.dart';
 import '../src/rust/api.dart' show BridgeEntryDetail;
 import 'accepted_mutation_save.dart';
 import 'draft_history.dart';
+import 'draft_dialogs.dart';
 import 'draft_save.dart';
 import 'draft_submission.dart';
 import 'vault_workspace_access.dart';
@@ -62,7 +63,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       .documentWriteAccess
       ?.call();
   bool selectingAttachment = false;
-  DialogRoute<String>? totpRoute;
+  final draftDialogs = DraftDialogs();
 
   List<Map<String, dynamic>> attachments = [];
   String? get rootGroup =>
@@ -99,12 +100,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   @override
   void dispose() {
     closeAttachmentScope();
-    final route = totpRoute;
-    if (route != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (route.isActive) route.navigator?.removeRoute(route);
-      });
-    }
+    draftDialogs.close(afterFrame: true);
     for (final field in fields) {
       field.dispose();
     }
@@ -209,29 +205,22 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         !staged &&
         !blocked &&
         !fields.any((field) => field.name == 'otp' && !field.removed);
-    if (!canAdd() || totpRoute != null) return;
+    if (!canAdd()) return;
     final images = ref.read(platformServicesProvider).totpQrImages;
-    final route = DialogRoute<String>(
-      context: context,
-      builder: (_) => TotpSetupDialog.forEditor(images),
+    final uri = await draftDialogs.show<String>(
+      context,
+      (_) => TotpSetupDialog.forEditor(images),
+      barrierDismissible: true,
     );
-    totpRoute = route;
-    try {
-      final uri = await Navigator.of(context).push(route);
-      if (uri == null || !canAdd()) return;
-      setState(() => installDraftTotp(fields, uri));
-      record(immediate: true);
-    } finally {
-      totpRoute = null;
-    }
+    if (uri == null || !canAdd()) return;
+    setState(() => installDraftTotp(fields, uri));
+    record(immediate: true);
   }
 
   Future<void> chooseGroup() async {
-    final choice = await showDialog<WorkspaceGroupChoice>(
-      context: context,
-      useRootNavigator: false,
-      barrierDismissible: false,
-      builder: (_) => workspaceGroupPicker(
+    final choice = await draftDialogs.show<WorkspaceGroupChoice>(
+      context,
+      (_) => workspaceGroupPicker(
         initial: group,
         groups: () => widget.groups,
         isCurrent: () => current,
@@ -379,11 +368,9 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     }
     confirmingDiscard = true;
     try {
-      final discard = await showDialog<bool>(
-        context: context,
-        useRootNavigator: false,
-        barrierDismissible: false,
-        builder: discardEntryDraftDialog,
+      final discard = await draftDialogs.show<bool>(
+        context,
+        discardEntryDraftDialog,
       );
       if (discard == true && current) widget.onClose(false);
     } finally {
