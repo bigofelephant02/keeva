@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/app_entry.dart';
 import 'package:keeplune/platform/composition.dart';
-import 'package:keeplune/main.dart' show KeepluneApp, buildDocumentVaultWindow;
+import 'package:keeplune/main.dart' show KeepluneApp, VaultWindow, buildVaultWindow;
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
 
@@ -45,8 +45,7 @@ void main() {
         overrides: [platformServicesProvider.overrideWithValue(services)],
         child: const KeepluneApp(
           home: AppEntry(
-            readyWorkspace: Text('session UI'),
-            buildWindow: buildDocumentVaultWindow,
+            buildWindow: buildVaultWindow,
           ),
         ),
       ),
@@ -58,7 +57,7 @@ void main() {
     pending.complete();
     await tester.pumpAndSettle();
 
-    expect(find.text('session UI'), findsOneWidget);
+    expect(find.byType(VaultWindow), findsOneWidget);
     expect(find.byType(MaterialApp), findsOneWidget);
     expect(
       tester.state<NavigatorState>(find.byType(Navigator)),
@@ -82,8 +81,7 @@ void main() {
       overrides: [platformServicesProvider.overrideWithValue(services)],
       child: const KeepluneApp(
         home: AppEntry(
-            readyWorkspace: Text('native session UI'),
-            buildWindow: buildDocumentVaultWindow,
+            buildWindow: buildVaultWindow,
           ),
       ),
     ));
@@ -92,6 +90,7 @@ void main() {
     pending.complete();
     await tester.pumpAndSettle();
     expect(find.text('打开密码库'), findsOneWidget);
+    expect(find.byType(VaultWindow), findsOneWidget);
     expect(runtime.starts, 1);
   });
 
@@ -109,8 +108,7 @@ void main() {
         overrides: [platformServicesProvider.overrideWithValue(services)],
         child: const KeepluneApp(
           home: AppEntry(
-            readyWorkspace: Text('session UI'),
-            buildWindow: buildDocumentVaultWindow,
+            buildWindow: buildVaultWindow,
           ),
         ),
       ),
@@ -118,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('打开密码库'), findsOneWidget);
     expect(find.text('新建密码库'), findsOneWidget);
-    expect(find.text('session UI'), findsNothing);
+    expect(find.byType(VaultWindow), findsNothing);
     expect(runtime.starts, 0);
     await tester.tap(find.text('打开密码库'));
     await tester.pumpAndSettle();

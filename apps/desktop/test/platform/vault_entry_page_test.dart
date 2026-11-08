@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:keeplune/main.dart' show KeepluneApp, buildDocumentVaultWindow;
+import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:flutter/material.dart';
@@ -115,7 +115,7 @@ void main() {
       ..canReselect = true;
     await tester.pumpWidget(KeepluneApp(
       home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
       ),
     ));
@@ -136,7 +136,7 @@ void main() {
       ..rejectPassword = true;
     await tester.pumpWidget(KeepluneApp(
       home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
       ),
     ));
@@ -180,7 +180,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
       child: KeepluneApp(home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
       )),
     ));
@@ -206,7 +206,7 @@ void main() {
       ..busy = true;
     await tester.pumpWidget(KeepluneApp(
       home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
       ),
     ));
@@ -227,7 +227,7 @@ void main() {
     final entry = Entry();
     await tester.pumpWidget(KeepluneApp(
       home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
       ),
     ));
@@ -249,7 +249,7 @@ void main() {
     final entry = Entry()..busy = true;
     await tester.pumpWidget(KeepluneApp(
       home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
         systemLockEvents: locks.stream,
       ),
@@ -273,7 +273,7 @@ void main() {
     final entry = Entry();
     await tester.pumpWidget(KeepluneApp(
       home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
         systemLockEvents: locks.stream,
       ),
@@ -292,7 +292,7 @@ void main() {
   testWidgets('retrying the selected creation target freezes the form', (tester) async {
     final entry = Entry()..creationOutcome = VaultCreationOutcome.retrySameDestination;
     await tester.pumpWidget(KeepluneApp(home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
       )));
     await tester.pumpAndSettle();
@@ -316,7 +316,7 @@ void main() {
   testWidgets('uncertain creation closes without offering another creation', (tester) async {
     final entry = Entry()..creationOutcome = VaultCreationOutcome.checkDestination;
     await tester.pumpWidget(KeepluneApp(home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
       )));
     await tester.pumpAndSettle();
@@ -345,7 +345,7 @@ void main() {
     final entry = Entry();
     await tester.pumpWidget(
       KeepluneApp(home: VaultEntryPage(
-        buildWindow: buildDocumentVaultWindow,
+        buildWindow: buildVaultWindow,
         createUseCase: () => entry,
       )),
     );

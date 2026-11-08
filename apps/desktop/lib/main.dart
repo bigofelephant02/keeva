@@ -115,10 +115,7 @@ void main() {
     ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
       child: const KeepluneApp(
-        home: AppEntry(
-          readyWorkspace: _PreferenceVaultWindow(inheritSession: true),
-          buildWindow: buildDocumentVaultWindow,
-        ),
+        home: AppEntry(buildWindow: buildVaultWindow),
       ),
     ),
   );
@@ -173,13 +170,13 @@ class _PreferenceVaultWindow extends ConsumerWidget {
   );
 }
 
-Widget buildDocumentVaultWindow(VaultEntryPresentation entry) =>
+Widget buildVaultWindow(VaultEntryPresentation? entry) =>
     _PreferenceVaultWindow(
-      key: ObjectKey(entry.workspace),
+      key: entry == null ? null : ObjectKey(entry.workspace),
       inheritSession: true,
-      unlockedAccess: entry.workspace,
-      unlockedTitle: entry.title,
-      windowCommands: entry.commands,
+      unlockedAccess: entry?.workspace,
+      unlockedTitle: entry?.title,
+      windowCommands: entry?.commands,
       entryPresentation: entry,
     );
 

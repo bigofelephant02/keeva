@@ -20,11 +20,9 @@ import '../adaptive_page_surface.dart';
 class AppEntry extends ConsumerWidget {
   const AppEntry({
     super.key,
-    required this.readyWorkspace,
     required this.buildWindow,
   });
-  final Widget readyWorkspace;
-  final VaultEntryWindowBuilder buildWindow;
+  final Widget Function(VaultEntryPresentation?) buildWindow;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,7 +35,7 @@ class AppEntry extends ConsumerWidget {
         initialize: runtime.initialize,
         child: VaultWindowScope(
           child: files == null
-            ? readyWorkspace
+            ? buildWindow(null)
             : Consumer(
                 builder: (context, windowRef, _) => VaultEntryPage(
                   buildWindow: buildWindow,

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/app_entry.dart';
-import 'package:keeplune/main.dart' show KeepluneApp, VaultWindow, buildDocumentVaultWindow;
+import 'package:keeplune/main.dart' show KeepluneApp, VaultWindow, buildVaultWindow;
 import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart' show VaultWorkspaceBody;
 import 'package:keeplune/application/vault_session_surface.dart' show VaultSessionSurface, VaultSessionSurfaceState;
@@ -1335,8 +1335,7 @@ void main() {
       overrides: [platformServicesProvider.overrideWithValue(services)],
       child: const MaterialApp(
         home: AppEntry(
-          readyWorkspace: SizedBox.shrink(),
-          buildWindow: buildDocumentVaultWindow,
+          buildWindow: buildVaultWindow,
         ),
       ),
     ));
@@ -1488,8 +1487,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [platformServicesProvider.overrideWithValue(services)],
         child: const KeepluneApp(home: AppEntry(
-          readyWorkspace: SizedBox.shrink(),
-          buildWindow: buildDocumentVaultWindow,
+          buildWindow: buildVaultWindow,
         )),
       ));
       await tester.pumpAndSettle();
@@ -1574,8 +1572,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [platformServicesProvider.overrideWithValue(services)],
         child: const MaterialApp(home: AppEntry(
-          readyWorkspace: SizedBox.shrink(),
-          buildWindow: buildDocumentVaultWindow,
+          buildWindow: buildVaultWindow,
         )),
       ));
       await tester.pumpAndSettle();
@@ -1657,7 +1654,7 @@ void main() {
       );
       await tester.pumpWidget(KeepluneApp(
         home: VaultEntryPage(
-          buildWindow: buildDocumentVaultWindow,
+          buildWindow: buildVaultWindow,
           createUseCase: () => model,
         ),
       ));
