@@ -651,7 +651,7 @@ fn claim_restore(value: &BridgeRecoveryUnlock) -> u32 {
     )
 }
 #[test]
-fn typed_document_recovery_resumes_save_after_backup_grant_returns() {
+fn typed_document_recovery_reopens_after_save_acknowledgement_is_lost() {
     let _gate = crate::ABI_TEST_GATE
         .lock()
         .unwrap_or_else(|p| p.into_inner());
@@ -707,16 +707,38 @@ fn typed_document_recovery_resumes_save_after_backup_grant_returns() {
         )
     };
     let draft = f.recovery_blob().unwrap().encoded().to_vec();
+    let key = || keepass::DatabaseKey::new().with_password(PASSWORD);
+    let mut external = keepass::db::Database::parse(&original, key()).unwrap();
+    external.meta.database_name = Some("External Synthetic".into());
+    let mut replacement = Vec::new();
+    external.save(&mut replacement, key()).unwrap();
+    std::fs::write(&path, &replacement).unwrap();
+    assert!(matches!(save(), Err(BridgeSaveError::Conflict)));
+    assert_eq!(f.bytes(), replacement);
+    assert_eq!(f.recovery_blob().unwrap().encoded(), draft);
+    assert!(f.backup_ciphers().is_empty());
+    std::fs::write(&path, &original).unwrap();
+
     f.deny_backup(true);
     assert!(matches!(save(), Err(BridgeSaveError::BackupFailed)));
     assert_eq!(f.bytes(), original);
     assert_eq!(f.recovery_blob().unwrap().encoded(), draft);
     f.deny_backup(false);
-    let saved = save().unwrap();
-    assert_eq!(saved.phase, BridgeSavePhase::Clean);
-    assert_eq!(saved.saved_revision, state.revision);
+    f.set_fault(1);
+    assert!(matches!(save(), Err(BridgeSaveError::CommitUncertain)));
+    f.set_fault(0);
+    let published = f.bytes();
+    assert_ne!(published, original);
     assert!(f.backup_ciphers().contains(&original));
     assert_eq!(kl_restore_scope_unregister(owner, reg), 0);
+    crate::api::abandon_recovery_unlock(owner, token.handle, token.epoch, value.writer).unwrap();
+
+    let reopened_source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
+    let reopened_registration = register_restore(&f, reopened_source, &provider);
+    crate::api::cleanup_saved_recovery(owner, reopened_source, reopened_registration).unwrap();
+    assert_eq!(f.bytes(), published);
+    assert!(matches!(f.recovery_blob(), Err(StorageError::NotFound)));
+    assert_eq!(kl_restore_scope_unregister(owner, reopened_registration), 0);
 
     let reopened = keepass::db::Database::open(
         &mut std::fs::File::open(path).unwrap(),
