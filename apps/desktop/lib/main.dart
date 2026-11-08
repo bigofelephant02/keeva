@@ -14,7 +14,6 @@ import 'entry_avatar.dart';
 import 'entry_totp_view.dart';
 import 'vault_detail_field.dart';
 import 'entry_detail_layout.dart';
-import 'entry_presentation.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
 import 'application/vault_open_flow.dart';
@@ -663,7 +662,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     return access;
   }
 
-  List<Map<String, dynamic>> entries = [], fields = [];
+  List<Map<String, dynamic>> entries = [];
+  List<BridgeEntryField> fields = const [];
   final Set<String> favoriteIDs = {};
   bool favoritesOnly = false;
   String? tagFilter;
@@ -3848,20 +3848,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       final detail = await access.detail(id);
       if (!valid()) return;
-      final loaded = <Map<String, dynamic>>[
-        for (final field in detail.fields)
-          {
-            'name': field.name,
-            'protected': field.protected,
-            'empty': field.empty,
-          },
-      ];
       String? publicURL;
-      if (loaded.any(
-        (field) =>
-            field['name'] == 'URL' &&
-            field['protected'] != true &&
-            field['empty'] != true,
+      if (detail.fields.any(
+        (field) => field.name == 'URL' &&
+            !field.empty &&
+            showsEntryFieldByDefault(field.name, protected: field.protected),
       )) {
         publicURL = await access.field(
           id, 'URL', detail.revision.toInt(), isSelected: valid,
@@ -3870,7 +3861,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       final iconBytes = decodeEntryIcon(detail.icon);
       setState(() {
-        fields = loaded;
+        fields = detail.fields;
         selectedURL = publicURL;
         detailRevision = detail.revision.toInt();
         final location = detail.location;
@@ -3901,7 +3892,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final current = token, id = selected, revision = detailRevision;
     final access = workspaceAccess;
     if (access == null || id == null || revision == null || selectedRecycled ||
-        !fields.any((field) => field['name'] == 'otp' && field['empty'] != true)) {
+        !fields.any((field) => field.name == 'otp' && !field.empty)) {
       return const SizedBox.shrink();
     }
     final request = selectionRequest, started = operation;
@@ -4173,7 +4164,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final instance = draftLifecycleController.begin(creating: false);
     final metadata = [
       for (final field in fields)
-        (name: field['name'] as String, protected: field['protected'] == true),
+        (name: field.name, protected: field.protected),
     ];
     setState(() {
       editing = true;
@@ -7888,9 +7879,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           modifiedAt: selectedEntrySummary?['modifiedAt'] as int?,
         );
 
-  Widget detailField(Map<String, dynamic> field) {
-    final name = field['name'] as String;
-    final hidden = field['protected'] == true;
+  Widget detailField(BridgeEntryField field) {
+    final name = field.name;
+    final hidden = field.protected;
     final value = revealed[name];
     final publicValue = switch (name) {
       'UserName' => selectedUsername,
@@ -7910,21 +7901,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     );
   }
 
-  Widget detailFields() {
-    final visible = fields.where(
-      (field) =>
-          field['empty'] != true &&
-          field['name'] != 'otp' &&
-          !isEntryPresentationField(field['name'] as String) &&
-          field['name'] != 'Title',
-    );
-    return EntryDetailSections<Map<String, dynamic>>(
-      fields: visible,
-      nameOf: (field) => field['name'] as String,
-      buildField: detailField,
-      isLogin: selectedEntrySummary?['entryType'] == 'login',
-    );
-  }
+  Widget detailFields() => EntryDetailSections(
+    fields: fields,
+    buildField: detailField,
+    isLogin: selectedEntrySummary?['entryType'] == 'login',
+  );
 
   Widget? entryFeedback() {
     final message = error ?? sourceNotice;

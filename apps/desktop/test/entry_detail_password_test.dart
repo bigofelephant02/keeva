@@ -39,6 +39,7 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
     fields: [
       const BridgeEntryField(name: 'UserName', protected: false, empty: false),
       const BridgeEntryField(name: 'Password', protected: true, empty: true),
+      const BridgeEntryField(name: entryTypeField, protected: false, empty: false),
       if (recycled)
         const BridgeEntryField(name: 'otp', protected: true, empty: false),
     ],
@@ -309,6 +310,7 @@ void main() {
     expect(edit.onPressed, isNull);
 
     expect(find.text('synthetic-user'), findsOneWidget);
+    expect(find.text(entryTypeField), findsNothing);
     final passwordRow = find.ancestor(
       of: find.text('未填写'),
       matching: find.byType(KDetailField),

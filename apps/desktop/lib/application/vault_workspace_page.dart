@@ -24,7 +24,6 @@ import '../entry_avatar.dart';
 import '../entry_totp_view.dart';
 import '../entry_detail_layout.dart';
 import '../vault_detail_field.dart';
-import '../entry_presentation.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
 import 'entry_shortcuts.dart';
@@ -1158,13 +1157,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   Widget build(BuildContext context) {
     if (busy) return const Center(child: CircularProgressIndicator());
     final metadata = detail;
-    final fields = metadata?.fields.where(
-      (field) =>
-          !field.empty &&
-          field.name != 'Title' &&
-          field.name != 'otp' &&
-          !isEntryPresentationField(field.name),
-    );
     final location = metadata?.location;
     final groupLocation = entryGroupLocation(
       location?.group,
@@ -1240,11 +1232,10 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
                   : null,
             )
           : null,
-      fields: fields == null
+      fields: metadata == null
           ? null
-          : EntryDetailSections<core.BridgeEntryField>(
-              fields: fields,
-              nameOf: (field) => field.name,
+          : EntryDetailSections(
+              fields: metadata.fields,
               buildField: fieldRow,
               isLogin: widget.entryType == 'login',
             ),

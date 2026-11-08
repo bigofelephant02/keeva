@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_theme.dart';
+import 'entry_presentation.dart';
+import 'src/rust/api.dart' show BridgeEntryField;
 import 'application/action_registry.dart';
 
 const entryDetailCredentialNames = {'UserName', 'Password', 'URL'};
@@ -27,26 +29,31 @@ Widget? entryDetailCredentials({
 }
 
 /// The Mac reading layout is shared across all session hosts.
-class EntryDetailSections<T> extends StatelessWidget {
+class EntryDetailSections extends StatelessWidget {
   const EntryDetailSections({
     super.key,
     required this.fields,
-    required this.nameOf,
     required this.buildField,
     required this.isLogin,
   });
 
-  final Iterable<T> fields;
-  final String Function(T) nameOf;
-  final Widget Function(T) buildField;
+  final Iterable<BridgeEntryField> fields;
+  final Widget Function(BridgeEntryField) buildField;
   final bool isLogin;
 
   @override
   Widget build(BuildContext context) {
-    final byName = {for (final field in fields) nameOf(field): field};
+    final byName = {
+      for (final field in fields)
+        if (!field.empty &&
+            field.name != 'Title' &&
+            field.name != 'otp' &&
+            !isEntryPresentationField(field.name))
+          field.name: field,
+    };
     final credentials = entryDetailCredentials(
       field: (name) =>
-          byName.containsKey(name) ? buildField(byName[name] as T) : null,
+          byName.containsKey(name) ? buildField(byName[name]!) : null,
       isLogin: isLogin,
     );
     final extra = [
@@ -61,7 +68,7 @@ class EntryDetailSections<T> extends StatelessWidget {
         if (credentials != null) credentials,
         if (extra.isNotEmpty) KDetailSection('其他字段', children: extra),
         if (byName.containsKey('Notes'))
-          KDetailSection('备注', children: [buildField(byName['Notes'] as T)]),
+          KDetailSection('备注', children: [buildField(byName['Notes']!)]),
       ],
     );
   }
