@@ -412,34 +412,22 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     unawaited(load(next));
   }
 
-  Future<void> appSettings() async {
+  Future<void> appSettings() {
     final access = widget.access;
-    if (preferencesOpen || !workspaceCurrent) return;
-    setState(() => preferencesOpen = true);
-    bool current() => mounted && identical(access, widget.access) && access.active;
-    AppCommand? requested;
-    try {
-      requested = await openWorkspacePreferences(
-        context: context,
-        ref: ref,
-        backupActions: {
-          if (workspaceCommands.isEnabled(AppCommand.manualBackup))
-            AppCommand.manualBackup,
-          if (workspaceCommands.isEnabled(AppCommand.backupList))
-            AppCommand.backupList,
-        },
-        isCurrent: () => current() && workspaceCurrent && !editingEntry,
-        useRootNavigator: false,
-        showRestoreNavigation: access.canManageEntryMetadata,
-        showBackupOptions:
-            access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
-      );
-    } finally {
-      if (mounted) setState(() => preferencesOpen = false);
-    }
-    if (requested != null && current()) {
-      await workspaceCommands.invoke(requested);
-    }
+    return runAppPreferences(
+      context: context,
+      ref: ref,
+      commands: workspaceCommands,
+      isCurrent: () => mounted && identical(access, widget.access) && access.active,
+      canShowForm: () => workspaceCurrent && !editingEntry,
+      onOpenChanged: (open) {
+        if (mounted) setState(() => preferencesOpen = open);
+      },
+      useRootNavigator: false,
+      showRestoreNavigation: access.canManageEntryMetadata,
+      showBackupOptions:
+          access is RustVaultWorkspaceAccess && access.documentWriteAccess != null,
+    );
   }
 
   Future<void> showSettings() async {

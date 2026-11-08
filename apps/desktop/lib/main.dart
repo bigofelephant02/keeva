@@ -1260,12 +1260,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               execute: () => saveAs(),
             ),
             AppCommand.backupList: CommandBinding(
-              enabled: () => mounted && !busy && !editing && !leaving,
+              enabled: () => mounted && !busy && !editing && !leaving &&
+                  ref.read(platformServicesProvider).backupReadAccess != null,
               execute: showBackupList,
             ),
             AppCommand.manualBackup: CommandBinding(
-              enabled: () =>
-                  mounted && token != null && !busy && !editing && !leaving,
+              enabled: () => mounted && token != null && !busy && !editing && !leaving &&
+                  ref.read(platformServicesProvider).manualBackupAccess != null,
               execute: manualBackup,
             ),
             AppCommand.help: CommandBinding(
@@ -1801,46 +1802,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       mounted && token != null && !busy && !editing && !leaving;
 
   Future<void> showPreferences() async {
-    final openWindow = ref.read(platformServicesProvider).openPreferencesWindow;
-    if (openWindow != null) {
-      try {
-        await openWindow();
-      } on PlatformException catch (e) {
-        if (mounted) setState(() => failure(e));
-      }
-      return;
-    }
-    if (busy || editing || leaving) return;
     final started = operation;
     bool current() => mounted && started == operation;
-    final services = ref.read(platformServicesProvider);
-    final backupActions = {
-      if (services.manualBackupAccess != null && commands.isEnabled(AppCommand.manualBackup))
-        AppCommand.manualBackup,
-      if (services.backupReadAccess != null && commands.isEnabled(AppCommand.backupList))
-        AppCommand.backupList,
-    };
-    AppCommand? requested;
-    setState(() => editing = true);
     try {
-      requested = await openWorkspacePreferences(
+      await runAppPreferences(
         context: context,
         ref: ref,
-        backupActions: backupActions,
+        commands: commands,
         isCurrent: current,
         showRestoreNavigation: true,
         showBackupOptions: true,
         onDialogOpened: (dialog) => editorContext = dialog,
+        onOpenChanged: (open) {
+          if (!current()) return;
+          if (!open) editorContext = null;
+          setState(() => editing = open);
+        },
       );
     } on PlatformException catch (e) {
       if (current()) setState(() => failure(e));
-    } finally {
-      if (current()) {
-        editorContext = null;
-        setState(() => editing = false);
-      }
     }
-    if (requested != null && current()) await commands.invoke(requested);
   }
 
   Future<void> showBackupList() async {

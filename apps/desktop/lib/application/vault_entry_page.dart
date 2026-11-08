@@ -192,22 +192,19 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     }
   }
 
-  Future<void> openPreferences() async {
-    setState(() => preferencesOpen = true);
-    try {
-      await openWorkspacePreferences(
-        context: context,
-        ref: ref,
-        backupActions: const {},
-        isCurrent: () => mounted && !model.unlocked,
-        showRestoreNavigation:
-            ref.read(platformServicesProvider).entryMetadataDirectory != null,
-        showBackupOptions:
-            ref.read(platformServicesProvider).documentEditingSaveAccess != null,
-      );
-    } finally {
-      if (mounted) setState(() => preferencesOpen = false);
-    }
+  Future<void> openPreferences() {
+    final services = ref.read(platformServicesProvider);
+    return runAppPreferences(
+      context: context,
+      ref: ref,
+      commands: commands,
+      isCurrent: () => mounted && !model.unlocked,
+      onOpenChanged: (open) {
+        if (mounted) setState(() => preferencesOpen = open);
+      },
+      showRestoreNavigation: services.entryMetadataDirectory != null,
+      showBackupOptions: services.documentEditingSaveAccess != null,
+    );
   }
 
   late final commands = ActionRegistry({

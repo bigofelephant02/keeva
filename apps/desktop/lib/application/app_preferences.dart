@@ -57,7 +57,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
 }
 
 /// Presents the same Flutter form from any in-window workspace.
-Future<AppCommand?> openWorkspacePreferences({
+Future<AppCommand?> _openWorkspacePreferences({
   required BuildContext context,
   required WidgetRef ref,
   required Set<AppCommand> backupActions,
@@ -88,4 +88,48 @@ Future<AppCommand?> openWorkspacePreferences({
         : null,
   );
   return requested;
+}
+
+/// Runs the standard settings command, including actions selected in the form.
+Future<void> runAppPreferences({
+  required BuildContext context,
+  required WidgetRef ref,
+  required ActionRegistry commands,
+  required bool Function() isCurrent,
+  required ValueChanged<bool> onOpenChanged,
+  required bool showRestoreNavigation,
+  required bool showBackupOptions,
+  bool useRootNavigator = true,
+  bool Function()? canShowForm,
+  ValueChanged<BuildContext>? onDialogOpened,
+}) async {
+  final services = ref.read(platformServicesProvider);
+  final openWindow = services.openPreferencesWindow;
+  if (!isCurrent()) return;
+  if (openWindow != null) {
+    await openWindow();
+    return;
+  }
+
+  final backupActions = {
+    for (final command in [AppCommand.manualBackup, AppCommand.backupList])
+      if (commands.isEnabled(command)) command,
+  };
+  AppCommand? requested;
+  onOpenChanged(true);
+  try {
+    requested = await _openWorkspacePreferences(
+      context: context,
+      ref: ref,
+      backupActions: backupActions,
+      isCurrent: () => isCurrent() && (canShowForm?.call() ?? true),
+      showRestoreNavigation: showRestoreNavigation,
+      showBackupOptions: showBackupOptions,
+      useRootNavigator: useRootNavigator,
+      onDialogOpened: onDialogOpened,
+    );
+  } finally {
+    onOpenChanged(false);
+  }
+  if (requested != null && isCurrent()) await commands.invoke(requested);
 }

@@ -157,10 +157,17 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  testWidgets('workspace preferences return only the selected available backup action', (
+  testWidgets('workspace preferences invoke the selected backup action after closing', (
     tester,
   ) async {
-    AppCommand? requested;
+    var open = false;
+    var backupRuns = 0;
+    final commands = ActionRegistry({
+      AppCommand.backupList: CommandBinding(
+        enabled: () => !open,
+        execute: () => backupRuns++,
+      ),
+    });
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(
@@ -170,16 +177,15 @@ void main() {
       child: KeeluneAppShell(
         home: Consumer(builder: (context, ref, _) => Scaffold(
           body: TextButton(
-            onPressed: () async {
-              requested = await openWorkspacePreferences(
-                context: context,
-                ref: ref,
-                backupActions: {AppCommand.backupList},
-                isCurrent: () => context.mounted,
-                showRestoreNavigation: true,
-                showBackupOptions: false,
-              );
-            },
+            onPressed: () => runAppPreferences(
+              context: context,
+              ref: ref,
+              commands: commands,
+              isCurrent: () => context.mounted,
+              onOpenChanged: (value) => open = value,
+              showRestoreNavigation: true,
+              showBackupOptions: false,
+            ),
             child: const Text('打开设置'),
           ),
         )),
@@ -193,7 +199,8 @@ void main() {
     await tap(tester, find.byKey(const Key('settings-browse-backups')));
     await tester.pumpAndSettle();
     expect(find.byType(PreferencesAutosaveDialog), findsNothing);
-    expect(requested, AppCommand.backupList);
+    expect(open, isFalse);
+    expect(backupRuns, 1);
   });
 
   testWidgets('document preferences autosave and retry the retained value', (
