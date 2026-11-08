@@ -8656,148 +8656,65 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         )
       : EntryDetailSurface(
           children: [
-            KDetailHeader(
+            EntryDetailHeader(
               leading: entryIcon(),
               title: selectedTitle?.isNotEmpty == true ? selectedTitle! : '条目',
               subtitle: selectedEntryGroupLabel,
               locationSegments: entryLocationSegments(selectedEntryGroup),
-              primaryAction:
-                  defaultTargetPlatform == TargetPlatform.macOS &&
-                      !selectedRecycled
-                  ? KTooltip(
-                      message: token?['editable'] == true
-                          ? '编辑条目'
-                          : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-                      child: KButton(
-                        '编辑',
-                        kind: KButtonKind.accentTonal,
-                        key: const Key('edit-entry-workspace'),
-                        onPressed: commandHandler(AppCommand.editEntry),
-                        icon: Icons.edit_outlined,
-                      ),
-                    )
-                  : null,
-              actions: Wrap(
-                spacing: KSpace.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  KIconButton(
-                    key: const Key('favorite-entry'),
-                    tooltip: favoriteIDs.contains(selected) ? '取消收藏' : '收藏',
-                    onPressed: commandHandler(AppCommand.favoriteEntry),
-                    icon: Icon(
-                      favoriteIDs.contains(selected)
-                          ? Icons.star
-                          : Icons.star_border,
-                      semanticLabel: favoriteIDs.contains(selected)
-                          ? '取消收藏'
-                          : '收藏',
-                    ),
+              favorite: favoriteIDs.contains(selected),
+              onFavorite: commandHandler(AppCommand.favoriteEntry),
+              showEdit: !selectedRecycled,
+              onEdit: commandHandler(AppCommand.editEntry),
+              editTooltip: token?['editable'] == true
+                  ? '编辑条目'
+                  : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
+              more: EntryDetailMoreMenu(
+                enabled: [
+                  'attachments',
+                  'history',
+                  'move',
+                  'restore',
+                  'trash',
+                  'delete',
+                ].any(entryMenuEnabled),
+                onSelected: (action) {
+                  final command = entryMenuCommand(action);
+                  if (command != null)
+                    unawaited(commands.invoke(command));
+                },
+                itemBuilder: (_) => [
+                  KMenuItem<String>(
+                    value: 'attachments',
+                    enabled: entryMenuEnabled('attachments'),
+                    child: Text('附件…'),
                   ),
-                  if (defaultTargetPlatform == TargetPlatform.macOS) ...[
-                    EntryDetailMoreMenu(
-                      enabled: [
-                        'attachments',
-                        'history',
-                        'move',
-                        'restore',
-                        'trash',
-                        'delete',
-                      ].any(entryMenuEnabled),
-                      onSelected: (action) {
-                        final command = entryMenuCommand(action);
-                        if (command != null)
-                          unawaited(commands.invoke(command));
-                      },
-                      itemBuilder: (_) => [
-                        KMenuItem<String>(
-                          value: 'attachments',
-                          enabled: entryMenuEnabled('attachments'),
-                          child: Text('附件…'),
-                        ),
-                        KMenuItem<String>(
-                          value: 'history',
-                          enabled: entryMenuEnabled('history'),
-                          child: Text('历史记录…'),
-                        ),
-                        if (token?['editable'] == true) ...[
-                          const KMenuDivider(),
-                          if (!selectedRecycled)
-                            KMenuItem<String>(
-                              value: 'move',
-                              enabled: entryMenuEnabled('move'),
-                              child: Text('移动到…'),
-                            ),
-                          if (selectedRecycled)
-                            KMenuItem<String>(
-                              value: 'restore',
-                              enabled: entryMenuEnabled('restore'),
-                              child: Text('恢复条目'),
-                            ),
-                          KMenuItem(
-                            value: selectedRecycled ? 'delete' : 'trash',
-                            enabled: commands.isEnabled(
-                              selectedRecycled
-                                  ? AppCommand.deleteEntry
-                                  : AppCommand.trashEntry,
-                            ),
-                            child: Text(selectedRecycled ? '永久删除…' : '移入回收站'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ] else ...[
-                    KIconButton(
-                      tooltip: '附件',
-                      onPressed: commandHandler(AppCommand.attachments),
-                      icon: const Icon(Icons.attach_file, semanticLabel: '附件'),
-                    ),
-                    KIconButton(
-                      tooltip: '历史记录',
-                      onPressed: commandHandler(AppCommand.history),
-                      icon: const Icon(Icons.history, semanticLabel: '历史记录'),
-                    ),
-                    if (token?['editable'] == true && selectedRecycled)
-                      KIconButton(
-                        tooltip: '恢复条目',
-                        onPressed: commandHandler(AppCommand.restoreEntry),
-                        icon: const Icon(
-                          Icons.restore_outlined,
-                          semanticLabel: '恢复条目',
-                        ),
+                  KMenuItem<String>(
+                    value: 'history',
+                    enabled: entryMenuEnabled('history'),
+                    child: Text('历史记录…'),
+                  ),
+                  if (token?['editable'] == true) ...[
+                    const KMenuDivider(),
+                    if (!selectedRecycled)
+                      KMenuItem<String>(
+                        value: 'move',
+                        enabled: entryMenuEnabled('move'),
+                        child: Text('移动到…'),
                       ),
-                    if (token?['editable'] == true)
-                      KIconButton(
-                        tooltip: selectedRecycled ? '永久删除条目' : '移入回收站',
-                        onPressed: commandHandler(
-                          selectedRecycled
-                              ? AppCommand.deleteEntry
-                              : AppCommand.trashEntry,
-                        ),
-                        icon: Icon(
-                          Icons.delete_outline,
-                          semanticLabel: selectedRecycled ? '永久删除条目' : '移入回收站',
-                        ),
+                    if (selectedRecycled)
+                      KMenuItem<String>(
+                        value: 'restore',
+                        enabled: entryMenuEnabled('restore'),
+                        child: Text('恢复条目'),
                       ),
-                    if (token?['editable'] == true)
-                      KIconButton(
-                        tooltip: '移动条目',
-                        onPressed: commandHandler(AppCommand.moveEntry),
-                        icon: const Icon(
-                          Icons.drive_file_move_outlined,
-                          semanticLabel: '移动条目',
-                        ),
+                    KMenuItem(
+                      value: selectedRecycled ? 'delete' : 'trash',
+                      enabled: commands.isEnabled(
+                        selectedRecycled
+                            ? AppCommand.deleteEntry
+                            : AppCommand.trashEntry,
                       ),
-                    KTooltip(
-                      message: token?['editable'] == true
-                          ? '编辑条目'
-                          : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-                      child: KTextAction.icon(
-                        key: const Key('edit-entry-workspace'),
-                        onPressed: commandHandler(AppCommand.editEntry),
-                        icon: const Icon(Icons.edit_note_outlined),
-                        label: const Text('编辑条目'),
-                      ),
+                      child: Text(selectedRecycled ? '永久删除…' : '移入回收站'),
                     ),
                   ],
                 ],

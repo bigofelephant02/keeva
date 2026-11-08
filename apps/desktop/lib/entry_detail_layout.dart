@@ -64,6 +64,70 @@ class EntryDetailSections<T> extends StatelessWidget {
   }
 }
 
+class EntryDetailHeader extends StatelessWidget {
+  const EntryDetailHeader({
+    super.key,
+    required this.title,
+    required this.leading,
+    required this.favorite,
+    required this.more,
+    this.subtitle,
+    this.locationSegments = const [],
+    this.onFavorite,
+    this.showFavorite = true,
+    this.showEdit = false,
+    this.onEdit,
+    this.editTooltip = '编辑条目',
+  });
+
+  final String title, editTooltip;
+  final String? subtitle;
+  final List<String> locationSegments;
+  final Widget leading, more;
+  final bool favorite, showFavorite, showEdit;
+  final VoidCallback? onFavorite, onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final favoriteLabel = favorite ? '取消收藏' : '收藏';
+    return KDetailHeader(
+      leading: leading,
+      title: title,
+      subtitle: subtitle,
+      locationSegments: locationSegments,
+      primaryAction: showEdit
+          ? KTooltip(
+              message: editTooltip,
+              child: KButton(
+                '编辑',
+                kind: KButtonKind.accentTonal,
+                key: const Key('edit-entry-workspace'),
+                onPressed: onEdit,
+                icon: Icons.edit_outlined,
+              ),
+            )
+          : null,
+      actions: Wrap(
+        spacing: KSpace.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (showFavorite)
+            KIconButton(
+              key: const Key('favorite-entry'),
+              tooltip: favoriteLabel,
+              onPressed: onFavorite,
+              icon: Icon(
+                favorite ? Icons.star : Icons.star_border,
+                semanticLabel: favoriteLabel,
+              ),
+            ),
+          more,
+        ],
+      ),
+    );
+  }
+}
+
 class EntryDetailMoreMenu extends StatelessWidget {
   const EntryDetailMoreMenu({
     super.key,

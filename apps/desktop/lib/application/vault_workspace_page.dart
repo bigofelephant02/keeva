@@ -938,7 +938,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     final location = metadata?.location;
     return EntryDetailSurface(
       children: [
-        KDetailHeader(
+        EntryDetailHeader(
           title: widget.title,
           subtitle: location?.name,
           locationSegments: location == null
@@ -950,18 +950,10 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
             entryType: widget.entryType,
             size: 40,
           ),
-          actions: Wrap(
-            spacing: KSpace.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (widget.onToggleFavorite != null)
-                KIconButton(
-                  key: const Key('favorite-entry'),
-                  tooltip: widget.favorite ? '取消收藏' : '收藏',
-                  onPressed: widget.onToggleFavorite,
-                  icon: Icon(widget.favorite ? Icons.star : Icons.star_border),
-                ),
-              EntryDetailMoreMenu(
+          favorite: widget.favorite,
+          showFavorite: widget.onToggleFavorite != null,
+          onFavorite: widget.onToggleFavorite,
+          more: EntryDetailMoreMenu(
             enabled: metadata != null,
             onSelected: (value) {
               switch (value) {
@@ -977,8 +969,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
               KMenuItem(value: 'attachments', child: Text('附件…')),
               KMenuItem(value: 'history', child: Text('历史记录…')),
               KMenuItem(value: 'generate', child: Text('生成密码')),
-            ],
-          ),
             ],
           ),
         ),
