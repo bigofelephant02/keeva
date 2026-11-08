@@ -33,9 +33,11 @@ class VaultEntryPage extends ConsumerStatefulWidget {
     this.canCreate = true,
     this.useMetaForShortcuts = false,
     this.systemLockEvents,
+    this.windowNavigation,
   });
   final bool canCreate, useMetaForShortcuts;
   final Stream<Object?>? systemLockEvents;
+  final WindowNavigationController? windowNavigation;
   final VaultEntryUseCase Function() createUseCase;
   @override
   ConsumerState<VaultEntryPage> createState() => _VaultEntryPageState();
@@ -67,12 +69,12 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   void changed() {
     if (!mounted) return;
     final workspace = model.workspace;
-    setState(() {
-      if (!identical(shownWorkspace, workspace)) {
-        shownWorkspace = workspace;
-        workspaceNavigator = GlobalKey<NavigatorState>();
-      }
-    });
+    if (!identical(shownWorkspace, workspace)) {
+      widget.windowNavigation?.resetSession();
+      shownWorkspace = workspace;
+      workspaceNavigator = GlobalKey<NavigatorState>();
+    }
+    setState(() {});
   }
 
   void revokeForSystemEvent({bool cancelFileWork = false}) {
@@ -339,18 +341,22 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
                 child: Navigator(
                   key: workspaceNavigator,
                   onGenerateRoute: (_) => MaterialPageRoute<void>(
-                    builder: (_) => ProviderScope(
-                      overrides: [
-                        windowNavigationProvider.overrideWith(
-                          WindowNavigationController.new,
-                        ),
-                      ],
-                      child: VaultWorkspacePage(
+                    builder: (_) {
+                      final page = VaultWorkspacePage(
                         access: workspace,
                         name: vaultDisplayName(model.name ?? '密码库'),
                         windowCommands: commands,
-                      ),
-                    ),
+                      );
+                      if (widget.windowNavigation != null) return page;
+                      return ProviderScope(
+                        overrides: [
+                          windowNavigationProvider.overrideWith(
+                            WindowNavigationController.new,
+                          ),
+                        ],
+                        child: page,
+                      );
+                    },
                   ),
                 ),
               ),

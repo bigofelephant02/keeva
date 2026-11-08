@@ -195,9 +195,10 @@ class VaultWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ProviderScope(
     overrides: [
-      windowNavigationProvider.overrideWith(WindowNavigationController.new),
-      if (!inheritSession)
+      if (!inheritSession) ...[
+        windowNavigationProvider.overrideWith(WindowNavigationController.new),
         windowSessionProvider.overrideWith((_) => WindowSessionController()),
+      ],
       draftHistoryProvider.overrideWith(DraftHistoryController.new),
       draftFormProvider.overrideWith(DraftFormController.new),
       draftLifecycleProvider.overrideWith(DraftLifecycleController.new),

@@ -8,6 +8,7 @@ import '../bridge_bootstrap.dart';
 import 'document_vaults.dart';
 import 'vault_entry_page.dart';
 import 'window_session.dart';
+import 'window_navigation.dart';
 import '../platform/composition.dart';
 import '../platform/contracts.dart';
 import '../platform/content_actions.dart';
@@ -52,12 +53,14 @@ class AppEntry extends ConsumerWidget {
         child: ProviderScope(
           overrides: [
             windowSessionProvider.overrideWith((_) => WindowSessionController()),
+            windowNavigationProvider.overrideWith(WindowNavigationController.new),
           ],
           child: files == null
             ? readyWorkspace
             : Consumer(
                 builder: (context, windowRef, _) => VaultEntryPage(
                   systemLockEvents: services.systemLockEvents,
+                  windowNavigation: windowRef.read(windowNavigationProvider.notifier),
                   useMetaForShortcuts: services.useMetaForShortcuts,
                   canCreate: services.supports(PlatformCapability.documentCreation),
                   createUseCase: () => DocumentVaults(

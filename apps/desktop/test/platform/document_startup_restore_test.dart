@@ -3,6 +3,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune/application/app_entry.dart';
+import 'package:keeplune/application/vault_navigation_location.dart';
+import 'package:keeplune/application/vault_workspace_page.dart';
+import 'package:keeplune/application/window_navigation.dart';
+import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/window_session.dart';
@@ -772,6 +778,50 @@ void main() {
     expect(model.name, isNull);
     expect(model.unlocked, isFalse);
     expect(core.closed, 1);
+  });
+
+  testWidgets('the application window retains sidebar preference after locking a document', (
+    tester,
+  ) async {
+    RustLib.dispose();
+    RustLib.initMock(api: _EditingCore());
+    final locks = StreamController<Object?>();
+    addTearDown(locks.close);
+    final services = PlatformServices(
+      capabilities: {PlatformCapability.coreRuntime},
+      locations: UnsupportedLocations(),
+      runtime: _Runtime(),
+      documentFiles: _EditingFiles(),
+      systemLockEvents: locks.stream,
+      documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [platformServicesProvider.overrideWithValue(services)],
+      child: const MaterialApp(home: AppEntry(readyWorkspace: SizedBox.shrink())),
+    ));
+    await tester.pumpAndSettle();
+
+    final entry = find.byType(VaultEntryPage);
+    final window = ProviderScope.containerOf(tester.element(entry), listen: false);
+    final navigation = window.read(windowNavigationProvider.notifier);
+    await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    final workspace = find.byType(VaultWorkspacePage);
+    final contentScope = ProviderScope.containerOf(tester.element(workspace), listen: false);
+    expect(contentScope.read(windowNavigationProvider.notifier), same(navigation));
+
+    navigation.toggleSidebar(WorkspacePaneMode.wide, hasSelection: false);
+    navigation.chooseLocation(
+      VaultNavigationLocation.forGroup('synthetic-group'),
+      showContent: false,
+    );
+    locks.add(null);
+    await tester.pumpAndSettle();
+    expect(workspace, findsNothing);
+    expect(window.read(windowNavigationProvider).location.group, isNull);
+    expect(window.read(windowNavigationProvider).sidebarVisible, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   for (final restore in [true, false]) {
