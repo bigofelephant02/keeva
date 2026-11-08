@@ -43,7 +43,7 @@ import 'bridge/recovery_state.dart' as recovery_state;
 import 'bridge/recovery_catalog.dart' as recovery_catalog;
 import 'bridge/session_copy.dart' as session_copy;
 import 'bridge/quick_unlock.dart' as quick_bridge;
-import 'bridge/reconcile_output.dart';
+import 'application/vault_copy_flow.dart';
 import 'application/action_registry.dart';
 import 'application/manual_backup_flow.dart';
 import 'application/backup_browser_flow.dart';
@@ -4152,26 +4152,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       busy = true;
       error = null;
     });
-    Future<void> openCopy() async {
-      final result = await request!.openSavedCopy();
-      if (!mounted || started != operation) return;
-      final selection = result['selection'] as String;
-      if (sourceSelection != session.selection && sourceSelection != selection)
-        throw PlatformException(
-          code: 'saved_not_opened',
-          message: '无法确认副本位置，请重新打开密码库核对',
-        );
-      setState(() {
-        clearView();
-        sessionController.selectSource(selection, filename: result['name'] as String);
-        recovery = result['recovery'] as int? ?? 0;
-        sourceNotice = result['readOnlyNotice'] as String?;
-      });
-      onCopied?.call(selection);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));
-    }
-
     try {
       final state = await state_bridge.readSessionWriteState(
         session,
@@ -4188,113 +4168,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: isCurrent,
       );
       if (request == null || !isCurrent()) return;
-      var execute = true,
-          explicitRetry = false,
-          created = false,
-          readyToCreate = false;
-      var message = '';
-      var presentationClosed = false;
-      while (isCurrent()) {
-        if (execute) {
-          try {
-            if (!created) {
-              final outcome = await runOutputWithReconciliation(
-                run: (check) => request!.run(reconcile: check),
-                reconcile: false,
-                explicitRetry: explicitRetry,
-                readyToCreate: (value) =>
-                    value == BridgeSessionCopyOutcome.readyToCreate,
-                isCurrent: isCurrent,
-              );
-              if (!isCurrent()) return;
-              created = outcome == BridgeSessionCopyOutcome.created;
-              readyToCreate = outcome == BridgeSessionCopyOutcome.readyToCreate;
-              if (readyToCreate) message = '尚未生成副本。可以在刚才选择的位置重试保存。';
-            }
-            if (created) {
-              await finishOutputWithRetry(
-                finish: () => request!.finish(
-                  onClosing: () {
-                    if (!presentationClosed && isCurrent()) {
-                      presentationClosed = true;
-                      setState(clearView);
-                    }
-                  },
-                ),
-                isCurrent: isCurrent,
-              );
-              if (!isCurrent()) return;
-              await openCopy();
-              return;
-            }
-          } on PlatformException catch (e) {
-            // Opening transfers the platform location and changes the source
-            // before the file read completes. Its terminal failure belongs to
-            // this operation even though the original selection has retired.
-            if (e.code == 'saved_not_opened') {
-              if (mounted && started == operation) setState(() => failure(e));
-              return;
-            }
-            if (!isCurrent()) return;
-            if (e.code == 'core_4') {
-              setState(() => failure(e));
-              return;
-            }
-            message = created
-                ? '副本已保存，暂时无法打开。可以重试打开或稍后处理；原文件不会被覆盖。'
-                : '暂时无法完成保存，可以重试；原文件不会被覆盖。';
-          }
-        }
-        execute = false;
-        final choice = await showSettingsSubdialog<String>((context) {
-          editorContext = context;
-          return KAlertDialog(
-            title: Text(created ? '副本已保存但暂时无法打开' : '保存未完成'),
-            content: Text('$message\n取消不会删除已经保存的文件。'),
-            actions: [
-              KTextAction(
-                onPressed: () => Navigator.pop(context, 'cancel'),
-                child: Text(created ? '稍后' : '取消另存'),
-              ),
-              KPrimaryAction(
-                onPressed: () => Navigator.pop(
-                  context,
-                  request!.copyAvailable ? 'open' : 'retry',
-                ),
-                child: Text(
-                  request!.copyAvailable
-                      ? '打开已保存副本'
-                      : created
-                      ? '重试打开'
-                      : '重试保存',
-                ),
-              ),
-            ],
-          );
-        });
-        editorContext = null;
-        if (!isCurrent()) return;
-        if (choice == 'open') {
-          await openCopy();
-          return;
-        }
-        if (choice != 'retry') return;
-        try {
-          if (await request.selectCheckScope()) {
-            execute = true;
-            explicitRetry = true;
-          } else {
-            message = '保存暂时无法完成，可以重试保存或稍后处理。';
-          }
-        } on PlatformException catch (error) {
-          if (!isCurrent()) return;
-          if (error.code == 'core_4') {
-            setState(() => failure(error));
-            return;
-          }
-          message = '保存暂时无法完成，请检查保存位置的连接和权限后重试。';
-        }
-      }
+      final copy = request;
+      final result = await runVaultCopy(
+        run: (reconcile) => copy.run(reconcile: reconcile),
+        readyToCreate: BridgeSessionCopyOutcome.readyToCreate,
+        finish: copy.finish,
+        open: copy.openSavedCopy,
+        regrant: copy.selectCheckScope,
+        copyAvailable: () => copy.copyAvailable,
+        isCurrent: isCurrent,
+        onClosing: () => setState(clearView),
+        presentRetry: showVaultCopyRetry,
+      );
+      adoptSavedVaultCopy(result, session.selection, started, onCopied: onCopied);
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
@@ -4317,138 +4203,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       busy = true;
       error = null;
     });
-    Future<void> openCopy() async {
-      final result = await request.openSavedCopy();
-      if (!mounted || started != operation) return;
-      final selection = result['selection'] as String;
-      if (sourceSelection != originalSelection && sourceSelection != selection)
-        throw PlatformException(
-          code: 'saved_not_opened',
-          message: '无法确认副本位置，请重新打开密码库核对',
-        );
-      setState(() {
-        clearView();
-        sessionController.selectSource(selection, filename: result['name'] as String);
-        recovery = result['recovery'] as int? ?? 0;
-        sourceNotice = result['readOnlyNotice'] as String?;
-      });
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));
-    }
-
     try {
       if (!isCurrent() || !await request.selectDestination() || !isCurrent())
         return;
-      var execute = true,
-          explicitRetry = false,
-          created = false,
-          readyToCreate = false,
-          presentationClosed = false;
-      var message = '';
-      while (isCurrent()) {
-        if (execute) {
-          try {
-            if (!created) {
-              final outcome = await runOutputWithReconciliation(
-                run: (check) => request.run(reconcile: check),
-                reconcile: false,
-                explicitRetry: explicitRetry,
-                readyToCreate: (value) =>
-                    value == BridgeRecoveryCopyOutcome.readyToCreate,
-                isCurrent: isCurrent,
-              );
-              if (!isCurrent()) return;
-              created = outcome == BridgeRecoveryCopyOutcome.created;
-              readyToCreate =
-                  outcome == BridgeRecoveryCopyOutcome.readyToCreate;
-              if (readyToCreate) message = '尚未生成副本。可以在刚才选择的位置重试保存。';
-            }
-            if (created) {
-              await finishOutputWithRetry(
-                finish: () => request.finish(
-                  onClosing: () {
-                    if (!presentationClosed && isCurrent()) {
-                      presentationClosed = true;
-                      setState(clearView);
-                    }
-                  },
-                ),
-                isCurrent: isCurrent,
-              );
-              if (!isCurrent()) return;
-              await openCopy();
-              return;
-            }
-          } on PlatformException catch (e) {
-            // Opening transfers the platform location and changes the source
-            // before the file read completes. Its terminal failure belongs to
-            // this operation even though the original selection has retired.
-            if (e.code == 'saved_not_opened') {
-              if (mounted && started == operation) setState(() => failure(e));
-              return;
-            }
-            if (!isCurrent()) return;
-            if (e.code == 'core_4') {
-              setState(() => failure(e));
-              return;
-            }
-            message = created
-                ? '副本已保存，暂时无法打开。可以重试打开或稍后处理；原文件不会被覆盖。'
-                : '暂时无法完成保存，可以重试；原文件不会被覆盖。';
-          }
-        }
-        execute = false;
-        final choice = await showSettingsSubdialog<String>((context) {
-          editorContext = context;
-          return KAlertDialog(
-            title: Text(created ? '副本已保存但暂时无法打开' : '保存未完成'),
-            content: Text('$message\n取消不会删除已经保存的文件。'),
-            actions: [
-              KTextAction(
-                onPressed: () => Navigator.pop(context, 'cancel'),
-                child: Text(created ? '稍后' : '取消另存'),
-              ),
-              KPrimaryAction(
-                onPressed: () => Navigator.pop(
-                  context,
-                  request.copyAvailable ? 'open' : 'retry',
-                ),
-                child: Text(
-                  request.copyAvailable
-                      ? '打开已保存副本'
-                      : created
-                      ? '重试打开'
-                      : '重试保存',
-                ),
-              ),
-            ],
-          );
-        });
-        editorContext = null;
-        if (!isCurrent()) return;
-        if (choice == 'open') {
-          await openCopy();
-          return;
-        }
-        if (choice != 'retry') return;
-        try {
-          if (await request.selectCheckScope()) {
-            execute = true;
-            explicitRetry = true;
-          } else {
-            message = '保存暂时无法完成，可以重试保存或稍后处理。';
-          }
-        } on PlatformException catch (e) {
-          if (!isCurrent()) return;
-          if (e.code == 'core_4') {
-            setState(() => failure(e));
-            return;
-          }
-          // A lost regrant ACK never means the pinned copy was absent or
-          // created. Keep this request for a task retry or cancellation.
-          message = e.message ?? '保存暂时无法完成，请检查保存位置的连接和权限后重试。';
-        }
-      }
+      final result = await runVaultCopy(
+        run: (reconcile) => request.run(reconcile: reconcile),
+        readyToCreate: BridgeRecoveryCopyOutcome.readyToCreate,
+        finish: request.finish,
+        open: request.openSavedCopy,
+        regrant: request.selectCheckScope,
+        copyAvailable: () => request.copyAvailable,
+        isCurrent: isCurrent,
+        onClosing: () => setState(clearView),
+        presentRetry: showVaultCopyRetry,
+      );
+      adoptSavedVaultCopy(result, originalSelection, started);
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
@@ -4459,6 +4228,42 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         await loadRecentVaults();
       }
     }
+  }
+
+  Future<VaultCopyChoice?> showVaultCopyRetry(WidgetBuilder builder) async {
+    try {
+      return await showSettingsSubdialog<VaultCopyChoice>((dialog) {
+        editorContext = dialog;
+        return builder(dialog);
+      });
+    } finally {
+      editorContext = null;
+    }
+  }
+
+  void adoptSavedVaultCopy(
+    Map<String, dynamic>? result,
+    String originalSelection,
+    int started, {
+    void Function(String selection)? onCopied,
+  }) {
+    if (result == null || !mounted || started != operation) return;
+    final selection = result['selection'] as String;
+    if (sourceSelection != originalSelection && sourceSelection != selection) {
+      throw PlatformException(
+        code: 'saved_not_opened',
+        message: '无法确认副本位置，请重新打开密码库核对',
+      );
+    }
+    setState(() {
+      clearView();
+      sessionController.selectSource(selection, filename: result['name'] as String);
+      recovery = result['recovery'] as int? ?? 0;
+      sourceNotice = result['readOnlyNotice'] as String?;
+    });
+    onCopied?.call(selection);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));
   }
 
   Future<void> closeCurrentVault() async {

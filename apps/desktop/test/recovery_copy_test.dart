@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/recovery_copy.dart';
+import 'package:keeplune/application/vault_copy_flow.dart';
 import 'package:keeplune/bridge/reconcile_output.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
@@ -567,6 +568,30 @@ void main() {
       },
     );
   }
+  test('the shared copy flow finishes and opens an authenticated recovery copy', () async {
+    final request = await prepare();
+    addTearDown(request.close);
+    expect(await request.selectDestination(), isTrue);
+    var closing = 0;
+    final result = await runVaultCopy(
+      run: (reconcile) => request.run(reconcile: reconcile),
+      readyToCreate: frb.BridgeRecoveryCopyOutcome.readyToCreate,
+      finish: request.finish,
+      open: request.openSavedCopy,
+      regrant: request.selectCheckScope,
+      copyAvailable: () => request.copyAvailable,
+      isCurrent: () => current,
+      onClosing: () {
+        expect(native.last.method, 'hideRecoveryCopyPresentation');
+        closing++;
+      },
+      presentRetry: (_) async => fail('Unexpected retry'),
+    );
+    expect(result?['selection'], 'saved-copy');
+    expect(closing, 1);
+    expect(api.events, ['prepare', 'confirm', 'create', 'finish']);
+  });
+
   test('cancelled destination preserves the draft and closes the exact pending owner', () async {
     final request = await prepare();
     cancelDestination = true;
