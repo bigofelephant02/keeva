@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/draft_history.dart';
 import 'package:keeplune/application/draft_save.dart';
 import 'package:keeplune/application/draft_submission.dart';
@@ -440,6 +441,32 @@ void main() {
     expect(files.releasedIds, ['temporary-grant']);
     expect(files.openedIds, [location.id]);
     expect(model.name, location.name);
+  });
+
+  test('document session retires on dispose while the window owns its controller', () async {
+    RustLib.dispose();
+    RustLib.initMock(api: _EditingCore());
+    final controller = WindowSessionController();
+    addTearDown(controller.dispose);
+    final model = DocumentVaults(
+      _EditingFiles(),
+      _Runtime(),
+      windowSession: controller,
+      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+        writer,
+        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
+      ),
+    );
+
+    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
+    expect(controller.value.session, isNotNull);
+
+    final operation = controller.value.operation;
+    model.dispose();
+    expect(controller.value.session, isNull);
+    expect(controller.value.operation, operation + 1);
+    expect(controller.advance(), operation + 2);
   });
 
   for (final interrupted in [false, true]) {

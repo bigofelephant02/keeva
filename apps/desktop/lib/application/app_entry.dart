@@ -7,6 +7,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import '../bridge_bootstrap.dart';
 import 'document_vaults.dart';
 import 'vault_entry_page.dart';
+import 'window_session.dart';
 import '../platform/composition.dart';
 import '../platform/contracts.dart';
 import '../platform/content_actions.dart';
@@ -48,31 +49,39 @@ class AppEntry extends ConsumerWidget {
       return BridgeBootstrap(
         key: ObjectKey(runtime),
         initialize: runtime.initialize,
-        child: files == null
+        child: ProviderScope(
+          overrides: [
+            windowSessionProvider.overrideWith((_) => WindowSessionController()),
+          ],
+          child: files == null
             ? readyWorkspace
-            : VaultEntryPage(
-                systemLockEvents: services.systemLockEvents,
-                useMetaForShortcuts: services.useMetaForShortcuts,
-                canCreate: services.supports(PlatformCapability.documentCreation),
-                createUseCase: () => DocumentVaults(
-                  files,
-                  runtime,
-                  clipboard: clipboard ?? services.clipboard,
-                  entryMetadataDirectory: services.entryMetadataDirectory,
-                  websiteLauncher: services.websiteLauncher,
-                  attachmentExportAccess: services.attachmentExportAccess,
-                  creationAccess: services.vaultCreationAccess,
-                  recoverySaveAccess: bindSaveAccess(
-                    services.documentRecoverySaveAccess,
+            : Consumer(
+                builder: (context, windowRef, _) => VaultEntryPage(
+                  systemLockEvents: services.systemLockEvents,
+                  useMetaForShortcuts: services.useMetaForShortcuts,
+                  canCreate: services.supports(PlatformCapability.documentCreation),
+                  createUseCase: () => DocumentVaults(
+                    files,
+                    runtime,
+                    windowSession: windowRef.read(windowSessionProvider),
+                    clipboard: clipboard ?? services.clipboard,
+                    entryMetadataDirectory: services.entryMetadataDirectory,
+                    websiteLauncher: services.websiteLauncher,
+                    attachmentExportAccess: services.attachmentExportAccess,
+                    creationAccess: services.vaultCreationAccess,
+                    recoverySaveAccess: bindSaveAccess(
+                      services.documentRecoverySaveAccess,
+                    ),
+                    editingSaveAccess: bindSaveAccess(services.documentEditingSaveAccess),
+                    backupReadAccess: services.documentBackupReadAccess,
+                    preferences: () => ref.read(appPreferencesProvider),
+                    restoreRecentOnStartup: () => ref
+                        .read(appPreferencesProvider.notifier)
+                        .restoreRecentOnStartup(),
                   ),
-                  editingSaveAccess: bindSaveAccess(services.documentEditingSaveAccess),
-                  backupReadAccess: services.documentBackupReadAccess,
-                  preferences: () => ref.read(appPreferencesProvider),
-                  restoreRecentOnStartup: () => ref
-                      .read(appPreferencesProvider.notifier)
-                      .restoreRecentOnStartup(),
                 ),
               ),
+        ),
       );
     }
 

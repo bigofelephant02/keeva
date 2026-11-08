@@ -142,7 +142,7 @@ Future<void> main() async {
       overrides: [platformServicesProvider.overrideWithValue(services)],
       child: KeepluneApp(
         home: AppEntry(
-          readyWorkspace: const _PreferenceVaultWindow(),
+          readyWorkspace: const _PreferenceVaultWindow(inheritSession: true),
           clipboard: documentClipboard == null ? null : protectedClipboard,
         ),
       ),
@@ -173,25 +173,31 @@ class KeepluneApp extends StatelessWidget {
 }
 
 class _PreferenceVaultWindow extends ConsumerWidget {
-  const _PreferenceVaultWindow();
+  const _PreferenceVaultWindow({this.inheritSession = false});
+
+  final bool inheritSession;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => VaultWindow(
     listDensity: ref.watch(appPreferencesProvider).listDensity,
+    inheritSession: inheritSession,
   );
 }
 
 class VaultWindow extends StatelessWidget {
   final String listDensity;
+  final bool inheritSession;
   const VaultWindow({
     super.key,
     this.listDensity = 'standard',
+    this.inheritSession = false,
   });
   @override
   Widget build(BuildContext context) => ProviderScope(
     overrides: [
       windowNavigationProvider.overrideWith(WindowNavigationController.new),
-      windowSessionProvider.overrideWith((_) => WindowSessionController()),
+      if (!inheritSession)
+        windowSessionProvider.overrideWith((_) => WindowSessionController()),
       draftHistoryProvider.overrideWith(DraftHistoryController.new),
       draftFormProvider.overrideWith(DraftFormController.new),
       draftLifecycleProvider.overrideWith(DraftLifecycleController.new),

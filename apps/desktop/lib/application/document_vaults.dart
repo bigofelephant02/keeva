@@ -60,7 +60,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.recoverySaveAccess,
     this.editingSaveAccess,
     this.backupReadAccess,
-  });
+    WindowSessionController? windowSession,
+  }) : _windowSession = windowSession ?? WindowSessionController(),
+       _ownsWindowSession = windowSession == null;
   final AppPreferences Function()? preferences;
   final BackupReadAccess Function(int source)? backupReadAccess;
   final DocumentSafeWriteAccess Function(int writer)? recoverySaveAccess;
@@ -77,7 +79,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   BigInt? _host, _source;
   BigInt? _creationHost, _openingHost;
   StagedDocument? _creationStage;
-  final _windowSession = WindowSessionController();
+  final WindowSessionController _windowSession;
+  final bool _ownsWindowSession;
   SelectedDocument? _document;
   String? _activeRecentId;
   int get _generation => _windowSession.value.operation;
@@ -610,7 +613,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     if (_document != null) unawaited(files.release(_document!.id));
-    _windowSession.dispose();
+    if (_ownsWindowSession) _windowSession.dispose();
     super.dispose();
   }
 }
