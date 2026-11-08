@@ -182,7 +182,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
 
   @override
   Widget build(BuildContext context) => widget.inline
-      ? SingleChildScrollView(child: _panel(context))
+      ? SingleChildScrollView(primary: false, child: _panel(context))
       : OverlayPortal(
           controller: portal,
           overlayChildBuilder: (overlayContext) {
@@ -236,7 +236,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                           maxWidth: width,
                           maxHeight: panelHeight,
                         ),
-                        child: SingleChildScrollView(child: _panel(context)),
+                        child: SingleChildScrollView(primary: false, child: _panel(context)),
                       ),
                     ),
                   ),
@@ -402,6 +402,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 100),
               child: SingleChildScrollView(
+                primary: false,
                 child: SelectableText(
                   value.value,
                   key: const Key('generated-preview'),

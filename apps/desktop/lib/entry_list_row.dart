@@ -214,6 +214,7 @@ class EntryListContent extends StatelessWidget {
     }
     final design = KDesign.of(context);
     return ListView.builder(
+      primary: false,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       itemCount: entries.length,
       itemBuilder: (_, index) {

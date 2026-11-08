@@ -107,13 +107,13 @@ class VaultSidebarPane extends StatelessWidget {
           ];
           final minimumHeight = MediaQuery.textScalerOf(context).scale(320);
           if (bounds.maxHeight < minimumHeight) {
-            return ListView(children: [...header, ...groups, ...footer]);
+            return ListView(primary: false, children: [...header, ...groups, ...footer]);
           }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ...header,
-              Expanded(child: ListView(children: groups)),
+              Expanded(child: ListView(primary: false, children: groups)),
               ...footer,
             ],
           );

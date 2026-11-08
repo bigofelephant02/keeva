@@ -17,6 +17,7 @@ class KDetailPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scroll = ListView(
+      primary: false,
       key: scrollKey,
       padding: EdgeInsets.all(KDesign.of(context).metrics.pageInset),
       keyboardDismissBehavior: footer == null
