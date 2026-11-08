@@ -188,7 +188,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool get favoritesOnly => sidebarLocation.favorites;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
-  String? error, selected, tagFilter;
+  String? error, selected;
+  String? get tagFilter => ref.read(windowNavigationProvider).tagFilter;
   String? get entryListError => entryList.error;
   String? get group => sidebarLocation.group;
   ({String id, Uint8List bytes})? selectedIcon;
@@ -367,7 +368,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     bool clearSearch = false,
   }) {
     setState(() {
-      tagFilter = null;
       selected = null;
       if (clearSearch) search.clear();
       navigationController.chooseLocation(location, showContent: clearSearch);
@@ -384,13 +384,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
     navigationChosen = true;
     setState(() {
-      tagFilter = tag.isEmpty ? null : tag;
       selected = null;
       search.clear();
-      navigationController.chooseLocation(
-        const VaultNavigationLocation(VaultNavigationSection.all),
-        showContent: false,
-      );
+      navigationController.chooseTag(tag);
     });
     await load();
   }
@@ -1005,8 +1001,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     search: search,
     searchFocus: searchFocus,
     onSearch: (_) {
+      navigationController.clearTag();
       setState(() {
-        tagFilter = null;
         selected = null;
         entryList.beginSearch(load);
       });

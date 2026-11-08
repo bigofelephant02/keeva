@@ -668,7 +668,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   List<Map<String, dynamic>> get entries => entryList.entries;
   final Set<String> favoriteIDs = {};
   bool get favoritesOnly => sidebarLocation.favorites;
-  String? tagFilter;
+  String? get tagFilter => navigation.tagFilter;
   List<String> recentEntryIDs = [];
   bool get recentOnly => sidebarLocation.recent;
   EntryListSort get entrySort => ref.read(windowNavigationProvider).entrySort;
@@ -1647,7 +1647,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     indexedGroupSource = null;
     cachedGroupIndex = const {};
     favoriteIDs.clear();
-    tagFilter = null;
     recentEntryIDs = [];
 
     batchSelecting = false;
@@ -1771,7 +1770,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }) async {
     if (busy || editing || leaving) return;
     setState(() {
-      tagFilter = null;
       clearSelection();
       if (clearSearch) filter.clear();
       navigationController.chooseLocation(location, showContent: clearSearch);
@@ -3202,14 +3200,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final tag = await chooseVaultTag(context, tagFilter);
     if (!mounted || started != operation || tag == null) return;
     setState(() {
-      tagFilter = tag.isEmpty ? null : tag;
-
       filter.clear();
       clearSelection();
-      navigationController.chooseLocation(
-        const VaultNavigationLocation(VaultNavigationSection.all),
-        showContent: false,
-      );
+      navigationController.chooseTag(tag);
     });
     await page(0);
   }
@@ -3378,7 +3371,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void searchChanged(String _) {
-    if (tagFilter != null) tagFilter = null;
+    navigationController.clearTag();
     setState(() {
       entryList.beginSearch(() => page(0));
       clearSelection();

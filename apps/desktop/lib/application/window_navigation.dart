@@ -15,6 +15,7 @@ class WindowNavigation {
     this.pane = NavigationPane.entries,
     this.collapsedGroups = const {},
     this.entrySort = const EntryListSort(),
+    this.tagFilter,
     this.location = const VaultNavigationLocation(VaultNavigationSection.all),
   });
   final bool sidebarVisible;
@@ -23,6 +24,7 @@ class WindowNavigation {
   final VaultNavigationLocation location;
   final Set<String> collapsedGroups;
   final EntryListSort entrySort;
+  final String? tagFilter;
 
   WindowNavigation copyWith({
     bool? sidebarVisible,
@@ -31,6 +33,8 @@ class WindowNavigation {
     VaultNavigationLocation? location,
     Set<String>? collapsedGroups,
     EntryListSort? entrySort,
+    String? tagFilter,
+    bool clearTagFilter = false,
   }) => WindowNavigation(
     sidebarVisible: sidebarVisible ?? this.sidebarVisible,
     mediumSidebarRequested: mediumSidebarRequested ?? this.mediumSidebarRequested,
@@ -38,6 +42,7 @@ class WindowNavigation {
     location: location ?? this.location,
     collapsedGroups: collapsedGroups ?? this.collapsedGroups,
     entrySort: entrySort ?? this.entrySort,
+    tagFilter: clearTagFilter ? null : tagFilter ?? this.tagFilter,
   );
 }
 
@@ -116,6 +121,7 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   void chooseLocation(
     VaultNavigationLocation location, {
     required bool showContent,
+    String? tagFilter,
   }) {
     _locationRevision++;
     state = state.copyWith(
@@ -123,7 +129,23 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
       mediumSidebarRequested: !showContent && state.mediumSidebarRequested,
       pane: NavigationPane.entries,
       location: location,
+      tagFilter: tagFilter,
+      clearTagFilter: tagFilter == null,
     );
+  }
+
+  void chooseTag(String tag) {
+    chooseLocation(
+      const VaultNavigationLocation(VaultNavigationSection.all),
+      showContent: false,
+      tagFilter: tag.isEmpty ? null : tag,
+    );
+  }
+
+  void clearTag() {
+    if (state.tagFilter != null) {
+      state = state.copyWith(clearTagFilter: true);
+    }
   }
 
   void toggleGroup(String id) {
