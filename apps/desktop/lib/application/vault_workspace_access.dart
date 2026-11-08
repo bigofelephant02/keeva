@@ -61,7 +61,7 @@ abstract interface class VaultWorkspaceAccess {
     int revision, {
     required bool Function() isSelected,
   });
-  Future<EntryTotp?> totp(String id, int revision);
+  Future<EntryTotp?> totp(String id, int revision, {bool Function()? isSelected});
   Future<GeneratedPassword> generate(
     int revision,
     Map<String, dynamic> options,

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'bridge/totp.dart';
+import 'application/vault_workspace_access.dart';
+import 'src/rust/api.dart' show BridgeEntryField;
 import 'entry_totp_panel.dart';
 
 class EntryTotpView extends StatefulWidget {
@@ -14,6 +16,30 @@ class EntryTotpView extends StatefulWidget {
     this.copy,
     this.actionsEnabled = true,
   });
+  static EntryTotpView? forEntry({
+    required Key key,
+    required VaultWorkspaceAccess access,
+    required String id,
+    required int revision,
+    required Iterable<BridgeEntryField> fields,
+    required bool recycled,
+    required bool Function() isCurrent,
+    bool actionsEnabled = true,
+  }) {
+    if (recycled || !fields.any((field) => field.name == 'otp' && !field.empty)) {
+      return null;
+    }
+    return EntryTotpView(
+      key: key,
+      isCurrent: isCurrent,
+      actionsEnabled: actionsEnabled,
+      read: (current) => access.totp(id, revision, isSelected: current),
+      copy: access.canCopy
+          ? (current) => access.copyTotp(id, revision, isSelected: current)
+          : null,
+    );
+  }
+
   final bool Function() isCurrent;
   final Future<EntryTotp?> Function(bool Function() current) read;
   final Future<TotpCopyResult> Function(bool Function() current)? copy;

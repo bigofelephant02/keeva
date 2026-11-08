@@ -3814,24 +3814,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Widget entryTotp() {
+  Widget? entryTotp() {
     final current = token, id = selected, revision = detailRevision;
     final access = workspaceAccess;
-    if (access == null || id == null || revision == null || selectedRecycled ||
-        !fields.any((field) => field.name == 'otp' && !field.empty)) {
-      return const SizedBox.shrink();
-    }
+    if (access == null || id == null || revision == null) return null;
     final request = selectionRequest, started = operation;
     bool valid() =>
         mounted && started == operation && identical(token, current) &&
         request == selectionRequest && selected == id && detailRevision == revision;
-    return EntryTotpView(
+    return EntryTotpView.forEntry(
       key: ValueKey((request, revision)),
+      access: access,
+      id: id,
+      revision: revision,
+      fields: fields,
+      recycled: selectedRecycled,
       isCurrent: valid,
       actionsEnabled: !busy && !editing && !leaving,
-      read: (_) => access.totp(id, revision, isSelected: valid),
-      copy: (current) =>
-          access.copyTotp(id, revision, isSelected: () => valid() && current()),
     );
   }
 
@@ -7782,7 +7781,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           inheritedTags: selectedInheritedTags,
           hasRevealedFields: revealed.isNotEmpty,
           totp: entryTotp(),
-          fields: detailFields(),
+          fields: fields,
+          buildField: detailField,
+          isLogin: selectedEntrySummary?['entryType'] == 'login',
           modifiedAt: selectedEntrySummary?['modifiedAt'] as int?,
         );
 
@@ -7807,12 +7808,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       onCopy: () => fieldAction(name, copy: true),
     );
   }
-
-  Widget detailFields() => EntryDetailSections(
-    fields: fields,
-    buildField: detailField,
-    isLogin: selectedEntrySummary?['entryType'] == 'login',
-  );
 
   Widget? entryFeedback() {
     final message = error ?? sourceNotice;

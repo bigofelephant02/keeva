@@ -255,13 +255,18 @@ class EntryDetailReadingPane extends StatelessWidget {
     this.notice,
     this.totp,
     this.fields,
+    required this.buildField,
+    required this.isLogin,
     this.modifiedAt,
   });
 
   final EntryDetailHeader header;
   final List<String> tags, inheritedTags;
   final bool hasRevealedFields;
-  final Widget? notice, totp, fields;
+  final Widget? notice, totp;
+  final List<BridgeEntryField>? fields;
+  final Widget Function(BridgeEntryField) buildField;
+  final bool isLogin;
   final int? modifiedAt;
 
   @override
@@ -280,7 +285,7 @@ class EntryDetailReadingPane extends StatelessWidget {
       if (fields != null) ...[
         const SizedBox(height: KSpace.xl),
         if (totp != null) totp!,
-        fields!,
+        EntryDetailSections(fields: fields!, buildField: buildField, isLogin: isLogin),
         EntryDetailModified(modifiedAt),
       ],
     ],

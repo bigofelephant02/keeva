@@ -1189,29 +1189,20 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         ),
         null => null,
       },
-      totp: location?.recycled != true &&
-              metadata != null &&
-              metadata.fields.any((field) => field.name == 'otp' && !field.empty)
-          ? EntryTotpView(
-              key: ValueKey(metadata.revision),
-              isCurrent: () => detailCurrent && identical(metadata, detail),
-              read: (_) => widget.access.totp(widget.id, metadata.revision.toInt()),
-              copy: widget.access.canCopy
-                  ? (current) => widget.access.copyTotp(
-                      widget.id,
-                      metadata.revision.toInt(),
-                      isSelected: current,
-                    )
-                  : null,
-            )
-          : null,
-      fields: metadata == null
+      totp: metadata == null
           ? null
-          : EntryDetailSections(
+          : EntryTotpView.forEntry(
+              key: ValueKey((widget.id, metadata.revision)),
+              access: access,
+              id: widget.id,
+              revision: metadata.revision.toInt(),
               fields: metadata.fields,
-              buildField: fieldRow,
-              isLogin: widget.entryType == 'login',
+              recycled: location?.recycled == true,
+              isCurrent: () => detailCurrent && identical(metadata, detail),
             ),
+      fields: metadata?.fields,
+      buildField: fieldRow,
+      isLogin: widget.entryType == 'login',
       modifiedAt: widget.modifiedAt,
     );
   }
