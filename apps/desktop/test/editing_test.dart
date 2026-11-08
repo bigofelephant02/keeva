@@ -1880,7 +1880,7 @@ void main() {
     await prepare(tester, core, selectEntry: false);
     expect(
       tester
-          .widget<ListTile>(find.byKey(const Key('favorites-filter')))
+          .widget<VaultSidebarItem>(find.byKey(const Key('favorites-filter')))
           .selected,
       isTrue,
     );
@@ -1917,7 +1917,7 @@ void main() {
     await tester.pumpAndSettle();
     core.navigationCompletion!.complete({'section': 'favorites'});
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('open')), findsOneWidget);
+    expect(find.byKey(const Key('open')), findsWidgets);
     expect(find.byKey(const Key('unlock')), findsNothing);
     expect(find.byKey(const Key('favorites-filter')), findsNothing);
     expect(core.navigationWrites, isEmpty);

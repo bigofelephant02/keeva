@@ -18,6 +18,20 @@ class VaultNavigationLocation {
     group: group,
   );
 
+  bool get favorites => section == VaultNavigationSection.favorites;
+  bool get recent => section == VaultNavigationSection.recent;
+
+  VaultNavigationLocation selectSection(VaultNavigationSection next) =>
+      VaultNavigationLocation(
+        section == next ? VaultNavigationSection.all : next,
+      );
+
+  factory VaultNavigationLocation.forGroup(String? id) =>
+      VaultNavigationLocation(
+        id == null ? VaultNavigationSection.all : VaultNavigationSection.group,
+        group: id,
+      );
+
   static VaultNavigationLocation? parse(Object? raw) {
     if (raw is! Map) return null;
     final section = VaultNavigationSection.values

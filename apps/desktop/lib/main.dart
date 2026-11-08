@@ -1982,14 +1982,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> selectSidebarSection(VaultNavigationSection section) async {
+  VaultNavigationLocation get sidebarLocation => VaultNavigationLocation.fromView(
+    group: selectedGroup,
+    favorites: favoritesOnly,
+    recent: recentOnly,
+  );
+
+  Future<void> selectSidebarSection(VaultNavigationSection section) =>
+      applySidebarLocation(sidebarLocation.selectSection(section));
+
+  Future<void> applySidebarLocation(
+    VaultNavigationLocation location, {
+    bool clearSearch = false,
+  }) async {
+    if (busy || editing || leaving) return;
     setState(() {
-      selectedGroup = null;
-      favoritesOnly = section == VaultNavigationSection.favorites && !favoritesOnly;
-      recentOnly = section == VaultNavigationSection.recent && !recentOnly;
+      selectedGroup = location.group;
+      favoritesOnly = location.favorites;
+      recentOnly = location.recent;
       tagFilter = null;
       clearSelection();
-      navigationController.showPane(NavigationPane.entries);
+      if (clearSearch) {
+        filter.clear();
+        navigationController.showContent(
+          NavigationPane.entries,
+          MediaQuery.sizeOf(context).width,
+        );
+      } else {
+        navigationController.showPane(NavigationPane.entries);
+      }
     });
     await page(0);
   }
@@ -3677,6 +3698,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       recentOnly = false;
       filter.clear();
       clearSelection();
+      navigationController.showPane(NavigationPane.entries);
     });
     await page(0);
   }
@@ -3813,8 +3835,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 groups.any((item) => item['id'] == group)
             ? group
             : null;
-        favoritesOnly = section == VaultNavigationSection.favorites;
-        recentOnly = section == VaultNavigationSection.recent;
+        favoritesOnly = destination.favorites;
+        recentOnly = destination.recent;
       });
     } on PlatformException {
       // Optional presentation metadata must never block authentication.
@@ -3825,11 +3847,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       await coreChannel.invokeMethod<void>('rememberNavigation', {
         ...session,
-        'location': VaultNavigationLocation.fromView(
-          group: selectedGroup,
-          favorites: favoritesOnly,
-          recent: recentOnly,
-        ).toMap(),
+        'location': sidebarLocation.toMap(),
       });
     } on PlatformException {
       // Browsing remains available when optional local metadata cannot be saved.
@@ -6461,22 +6479,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   double groupIndent(Map<String, dynamic> group) =>
       sidebarGroupIndent((group['depth'] as int?) ?? 0, sidebarWidth);
 
-  Future<void> chooseGroup(String? id) async {
-    if (busy || editing || leaving) return;
-    setState(() {
-      selectedGroup = id;
-      favoritesOnly = false;
-      recentOnly = false;
-      tagFilter = null;
-      filter.clear();
-      clearSelection();
-      navigationController.showContent(
-        NavigationPane.entries,
-        MediaQuery.sizeOf(context).width,
-      );
-    });
-    await page(0);
-  }
+  Future<void> chooseGroup(String? id) => applySidebarLocation(
+    VaultNavigationLocation.forGroup(id),
+    clearSearch: true,
+  );
 
   bool canPerformGroupOperation(GroupOperationRequest request) {
     if (mutationBlocked) return false;
@@ -8920,11 +8926,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                   ),
                                                 ),
                                               VaultSidebarSections(
-                                                section: VaultNavigationLocation.fromView(
-                                                  group: selectedGroup,
-                                                  favorites: favoritesOnly,
-                                                  recent: recentOnly,
-                                                ).section,
+                                                section: sidebarLocation.section,
                                                 tag: tagFilter,
                                                 favoriteCount: favoriteIDs.length,
                                                 recentCount: recentEntryIDs.length,

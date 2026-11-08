@@ -163,8 +163,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           final match = groups.where((item) => item.id == location.group).firstOrNull;
           setState(() {
             group = match?.id;
-            favoritesOnly = location.section == VaultNavigationSection.favorites;
-            recentOnly = location.section == VaultNavigationSection.recent;
+            favoritesOnly = location.favorites;
+            recentOnly = location.recent;
           });
         }
       } catch (_) {
@@ -179,11 +179,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     navigationChosen = true;
     if (!ref.read(appPreferencesProvider).restoreNavigation) return;
     final access = widget.access;
-    final location = VaultNavigationLocation.fromView(
-      group: group,
-      favorites: favoritesOnly,
-      recent: recentOnly,
-    );
+    final location = sidebarLocation;
     navigationWrite = navigationWrite.then((_) async {
       if (access.active) await access.rememberNavigation(location);
     }).catchError((Object _) {});
@@ -313,46 +309,42 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     unawaited(refreshEntryMetadata(record: id));
   }
 
-  void chooseGroup(String? id) {
-    setState(() {
-      group = id;
-      recentOnly = false;
-      favoritesOnly = false;
-      tagFilter = null;
-      selected = null;
-      navigationController.showContent(
-        NavigationPane.entries, MediaQuery.sizeOf(context).width,
-      );
-      search.clear();
-    });
-    rememberNavigation();
-    load();
-  }
+  void chooseGroup(String? id) => applySidebarLocation(
+    VaultNavigationLocation.forGroup(id),
+    clearSearch: true,
+  );
 
-  void toggleRecent() {
-    setState(() {
-      recentOnly = !recentOnly;
-      favoritesOnly = false;
-      tagFilter = null;
-      group = null;
-      selected = null;
-      navigationController.showPane(NavigationPane.entries);
-    });
-    rememberNavigation();
-    load();
-  }
+  VaultNavigationLocation get sidebarLocation => VaultNavigationLocation.fromView(
+    group: group,
+    favorites: favoritesOnly,
+    recent: recentOnly,
+  );
 
-  void toggleFavorites() {
+  void chooseSection(VaultNavigationSection section) =>
+      applySidebarLocation(sidebarLocation.selectSection(section));
+
+  void applySidebarLocation(
+    VaultNavigationLocation location, {
+    bool clearSearch = false,
+  }) {
     setState(() {
-      favoritesOnly = !favoritesOnly;
-      recentOnly = false;
+      group = location.group;
+      recentOnly = location.recent;
+      favoritesOnly = location.favorites;
       tagFilter = null;
-      group = null;
       selected = null;
-      navigationController.showPane(NavigationPane.entries);
+      if (clearSearch) {
+        search.clear();
+        navigationController.showContent(
+          NavigationPane.entries,
+          MediaQuery.sizeOf(context).width,
+        );
+      } else {
+        navigationController.showPane(NavigationPane.entries);
+      }
     });
     rememberNavigation();
-    load();
+    unawaited(load());
   }
 
   Future<void> filterByTag() async {
@@ -529,17 +521,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         padding: const EdgeInsets.all(12),
         children: [
           VaultSidebarSections(
-            section: VaultNavigationLocation.fromView(
-              group: group,
-              favorites: favoritesOnly,
-              recent: recentOnly,
-            ).section,
+            section: sidebarLocation.section,
             tag: tagFilter,
             favoriteCount: widget.access.canManageEntryMetadata ? favorites.length : null,
             recentCount: recent.length,
             onAll: () => chooseGroup(null),
-            onFavorites: toggleFavorites,
-            onRecent: toggleRecent,
+            onFavorites: () => chooseSection(VaultNavigationSection.favorites),
+            onRecent: () => chooseSection(VaultNavigationSection.recent),
             onTags: filterByTag,
           ),
           for (final item in visibleSidebarGroups(
