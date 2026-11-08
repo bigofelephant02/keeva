@@ -8,7 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'welcome_page.dart';
-import 'entry_theme.dart';
+import 'application/vault_session_surface.dart';
 import 'vault_creation_fields.dart';
 import 'save_conflict_dialog.dart';
 import 'entry_avatar.dart';
@@ -7122,628 +7122,621 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       },
       child: Focus(
         autofocus: true,
-        child: Theme(
-          data: unlocked
-              ? KeepluneTheme.workspace(context)
-              : token == null
-              ? entryTheme(context)
-              : Theme.of(context),
-          child: Scaffold(
-            backgroundColor: KDesign.of(context).surface,
-            appBar: nativeWindow
-                ? null
-                : AppBar(
-                    key: ValueKey((unlocked, token == null)),
-                    title: Text(
-                      '${token == null ? (name ?? 'Keelune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    actions: [
-                      if (compactWindow)
+        child: VaultSessionSurface(
+          unlocked: unlocked,
+          appBar: nativeWindow
+              ? null
+              : AppBar(
+                  key: ValueKey((unlocked, token == null)),
+                  title: Text(
+                    '${token == null ? (name ?? 'Keelune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  actions: [
+                    if (compactWindow)
+                      KMenu<String>(
+                        key: const Key('compact-actions'),
+                        tooltip: '更多操作',
+                        onSelected: (action) {
+                          final command = compactMenuCommand(action);
+                          if (command != null)
+                            unawaited(commands.invoke(command));
+                        },
+                        itemBuilder: (_) => [
+                          KMenuItem(
+                            value: 'preferences',
+                            enabled: compactMenuEnabled('preferences'),
+                            child: const Text('设置…'),
+                          ),
+                          KMenuItem(
+                            value: 'new-vault',
+                            enabled: compactMenuEnabled('new-vault'),
+                            child: const Text('新建密码库…'),
+                          ),
+                          KMenuItem(
+                            value: 'open',
+                            enabled: compactMenuEnabled('open'),
+                            child: const Text('打开密码库…'),
+                          ),
+                          if (unlocked && token?['editable'] == true) ...[
+                            KMenuItem(
+                              value: 'save',
+                              enabled: compactMenuEnabled('save'),
+                              child: const Text('保存'),
+                            ),
+                            KMenuItem(
+                              value: 'save-as',
+                              enabled: compactMenuEnabled('save-as'),
+                              child: const Text('另存为…'),
+                            ),
+                            KMenuItem(
+                              value: 'vault-settings',
+                              enabled: compactMenuEnabled('vault-settings'),
+                              child: const Text('当前密码库设置…'),
+                            ),
+                          ],
+                          if (name != null || unlocked || busy)
+                            KMenuItem(
+                              value: 'lock',
+                              enabled: compactMenuEnabled('lock'),
+                              child: Text('锁定'),
+                            ),
+                          if (sourceSelection != null)
+                            KMenuItem(
+                              value: 'close-vault',
+                              enabled: compactMenuEnabled('close-vault'),
+                              child: const Text('关闭密码库'),
+                            ),
+                        ],
+                      ),
+                    if (compactWindow) recentMenu(),
+                    if (!compactWindow) ...[
+                      KIconButton(
+                        key: const Key('preferences'),
+                        tooltip: '设置',
+                        onPressed: commands.isEnabled(AppCommand.settings)
+                            ? () => commands.invoke(AppCommand.settings)
+                            : null,
+                        icon: const Icon(
+                          Icons.settings_outlined,
+                          semanticLabel: '设置',
+                        ),
+                      ),
+                      KIconButton(
+                        key: const Key('new-vault'),
+                        tooltip: '新建密码库',
+                        onPressed: commands.isEnabled(AppCommand.newVault)
+                            ? () => commands.invoke(AppCommand.newVault)
+                            : null,
+                        icon: const Icon(
+                          Icons.note_add_outlined,
+                          semanticLabel: '新建密码库',
+                        ),
+                      ),
+                      if (unlocked && token?['editable'] == true)
                         KMenu<String>(
-                          key: const Key('compact-actions'),
-                          tooltip: '更多操作',
-                          onSelected: (action) {
-                            final command = compactMenuCommand(action);
-                            if (command != null)
-                              unawaited(commands.invoke(command));
+                          tooltip: '密码库操作',
+                          icon: const Icon(
+                            Icons.more_vert,
+                            semanticLabel: '密码库操作',
+                          ),
+                          enabled:
+                              commands.isEnabled(AppCommand.saveAs) ||
+                              commands.isEnabled(AppCommand.vaultSettings),
+                          onSelected: (value) {
+                            if (value == 'save-as')
+                              unawaited(commands.invoke(AppCommand.saveAs));
+                            if (value == 'vault-settings')
+                              unawaited(
+                                commands.invoke(AppCommand.vaultSettings),
+                              );
                           },
                           itemBuilder: (_) => [
                             KMenuItem(
-                              value: 'preferences',
-                              enabled: compactMenuEnabled('preferences'),
-                              child: const Text('设置…'),
+                              value: 'save-as',
+                              enabled: commands.isEnabled(AppCommand.saveAs),
+                              child: Text('另存为…'),
                             ),
                             KMenuItem(
-                              value: 'new-vault',
-                              enabled: compactMenuEnabled('new-vault'),
-                              child: const Text('新建密码库…'),
+                              value: 'vault-settings',
+                              enabled: commands.isEnabled(
+                                AppCommand.vaultSettings,
+                              ),
+                              child: Text('当前密码库设置…'),
                             ),
-                            KMenuItem(
-                              value: 'open',
-                              enabled: compactMenuEnabled('open'),
-                              child: const Text('打开密码库…'),
-                            ),
-                            if (unlocked && token?['editable'] == true) ...[
-                              KMenuItem(
-                                value: 'save',
-                                enabled: compactMenuEnabled('save'),
-                                child: const Text('保存'),
-                              ),
-                              KMenuItem(
-                                value: 'save-as',
-                                enabled: compactMenuEnabled('save-as'),
-                                child: const Text('另存为…'),
-                              ),
-                              KMenuItem(
-                                value: 'vault-settings',
-                                enabled: compactMenuEnabled('vault-settings'),
-                                child: const Text('当前密码库设置…'),
-                              ),
-                            ],
-                            if (name != null || unlocked || busy)
-                              KMenuItem(
-                                value: 'lock',
-                                enabled: compactMenuEnabled('lock'),
-                                child: Text('锁定'),
-                              ),
-                            if (sourceSelection != null)
-                              KMenuItem(
-                                value: 'close-vault',
-                                enabled: compactMenuEnabled('close-vault'),
-                                child: const Text('关闭密码库'),
-                              ),
                           ],
                         ),
-                      if (compactWindow) recentMenu(),
-                      if (!compactWindow) ...[
-                        KIconButton(
-                          key: const Key('preferences'),
-                          tooltip: '设置',
-                          onPressed: commands.isEnabled(AppCommand.settings)
-                              ? () => commands.invoke(AppCommand.settings)
-                              : null,
-                          icon: const Icon(
-                            Icons.settings_outlined,
-                            semanticLabel: '设置',
-                          ),
-                        ),
-                        KIconButton(
-                          key: const Key('new-vault'),
-                          tooltip: '新建密码库',
-                          onPressed: commands.isEnabled(AppCommand.newVault)
-                              ? () => commands.invoke(AppCommand.newVault)
-                              : null,
-                          icon: const Icon(
-                            Icons.note_add_outlined,
-                            semanticLabel: '新建密码库',
-                          ),
-                        ),
-                        if (unlocked && token?['editable'] == true)
-                          KMenu<String>(
-                            tooltip: '密码库操作',
-                            icon: const Icon(
-                              Icons.more_vert,
-                              semanticLabel: '密码库操作',
-                            ),
-                            enabled:
-                                commands.isEnabled(AppCommand.saveAs) ||
-                                commands.isEnabled(AppCommand.vaultSettings),
-                            onSelected: (value) {
-                              if (value == 'save-as')
-                                unawaited(commands.invoke(AppCommand.saveAs));
-                              if (value == 'vault-settings')
-                                unawaited(
-                                  commands.invoke(AppCommand.vaultSettings),
-                                );
-                            },
-                            itemBuilder: (_) => [
-                              KMenuItem(
-                                value: 'save-as',
-                                enabled: commands.isEnabled(AppCommand.saveAs),
-                                child: Text('另存为…'),
-                              ),
-                              KMenuItem(
-                                value: 'vault-settings',
-                                enabled: commands.isEnabled(
-                                  AppCommand.vaultSettings,
-                                ),
-                                child: Text('当前密码库设置…'),
-                              ),
-                            ],
-                          ),
-                        if (unlocked && token?['editable'] == true)
-                          KTextAction.icon(
-                            key: const Key('new-entry'),
-                            onPressed: commands.isEnabled(AppCommand.newEntry)
-                                ? () => commands.invoke(AppCommand.newEntry)
-                                : null,
-                            icon: const Icon(Icons.add),
-                            label: const Text('新建条目'),
-                          ),
-                        if (unlocked && token?['editable'] == true)
-                          KTextAction.icon(
-                            key: const Key('save'),
-                            onPressed: commands.isEnabled(AppCommand.save)
-                                ? () => commands.invoke(AppCommand.save)
-                                : null,
-                            icon: const Icon(Icons.save_outlined),
-                            label: const Text('保存'),
-                          ),
-                        if (name != null || unlocked || busy)
-                          KTextAction.icon(
-                            key: const Key('lock'),
-                            onPressed: commandHandler(AppCommand.lock),
-                            icon: const Icon(Icons.lock_outline),
-                            label: const Text('锁定'),
-                          ),
+                      if (unlocked && token?['editable'] == true)
                         KTextAction.icon(
-                          key: const Key('open'),
-                          onPressed: commands.isEnabled(AppCommand.open)
-                              ? () => commands.invoke(AppCommand.open)
+                          key: const Key('new-entry'),
+                          onPressed: commands.isEnabled(AppCommand.newEntry)
+                              ? () => commands.invoke(AppCommand.newEntry)
                               : null,
-                          icon: const Icon(Icons.folder_open),
-                          label: const Text('打开密码库'),
+                          icon: const Icon(Icons.add),
+                          label: const Text('新建条目'),
                         ),
-                        recentMenu(),
-                        const SizedBox(width: 16),
-                      ],
-                    ],
-                  ),
-            body: Column(
-              children: [
-                if (sourceNotice != null && token != null)
-                  MaterialBanner(
-                    key: const Key('read-only-notice'),
-                    content: Text(sourceNotice!),
-                    actions: [
-                      KTextAction(
+                      if (unlocked && token?['editable'] == true)
+                        KTextAction.icon(
+                          key: const Key('save'),
+                          onPressed: commands.isEnabled(AppCommand.save)
+                              ? () => commands.invoke(AppCommand.save)
+                              : null,
+                          icon: const Icon(Icons.save_outlined),
+                          label: const Text('保存'),
+                        ),
+                      if (name != null || unlocked || busy)
+                        KTextAction.icon(
+                          key: const Key('lock'),
+                          onPressed: commandHandler(AppCommand.lock),
+                          icon: const Icon(Icons.lock_outline),
+                          label: const Text('锁定'),
+                        ),
+                      KTextAction.icon(
+                        key: const Key('open'),
                         onPressed: commands.isEnabled(AppCommand.open)
                             ? () => commands.invoke(AppCommand.open)
                             : null,
-                        child: const Text('重新打开'),
+                        icon: const Icon(Icons.folder_open),
+                        label: const Text('打开密码库'),
                       ),
+                      recentMenu(),
+                      const SizedBox(width: 16),
                     ],
-                  ),
-                if (error != null && !showPasswordError && token != null)
-                  MaterialBanner(
-                    key: const Key('error'),
-                    content: Semantics(liveRegion: true, child: Text(error!)),
-                    actions: [
-                      if (vaultReselectionAvailable)
-                        KTextAction(
-                          onPressed: commands.isEnabled(AppCommand.open)
-                              ? () =>
-                                    unawaited(commands.invoke(AppCommand.open))
-                              : null,
-                          child: const Text('重新选择密码库'),
-                        ),
-                      if (savedContentReloadAvailable)
-                        KTextAction(
-                          onPressed: busy || editing || token == null
-                              ? null
-                              : () => unawaited(reloadSavedContent()),
-                          child: const Text('重新加载'),
-                        ),
+                  ],
+                ),
+          child: Column(
+            children: [
+              if (sourceNotice != null && token != null)
+                MaterialBanner(
+                  key: const Key('read-only-notice'),
+                  content: Text(sourceNotice!),
+                  actions: [
+                    KTextAction(
+                      onPressed: commands.isEnabled(AppCommand.open)
+                          ? () => commands.invoke(AppCommand.open)
+                          : null,
+                      child: const Text('重新打开'),
+                    ),
+                  ],
+                ),
+              if (error != null && !showPasswordError && token != null)
+                MaterialBanner(
+                  key: const Key('error'),
+                  content: Semantics(liveRegion: true, child: Text(error!)),
+                  actions: [
+                    if (vaultReselectionAvailable)
                       KTextAction(
-                        onPressed: () => setState(() {
-                          error = null;
-                          vaultReselectionAvailable = false;
-                          savedContentReloadAvailable = false;
-                        }),
-                        child: const Text('关闭'),
+                        onPressed: commands.isEnabled(AppCommand.open)
+                            ? () =>
+                                  unawaited(commands.invoke(AppCommand.open))
+                            : null,
+                        child: const Text('重新选择密码库'),
                       ),
-                    ],
-                  ),
-                Expanded(
-                  child: unlocked
-                      ? VaultWorkspaceBody(
-                            key: workspaceBodyKey,
-                            toolbarTitle: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
-                            toolbarCommands: nativeWindow ? commands : null,
-                            onBack: () => navigationController.showPane(NavigationPane.entries),
-                            onEditorBack: () => unawaited(closeEntryWorkspace()),
-                            navigation: navigation,
-                            hasSelection: selected != null,
-                            editorOpen: workspaceOpen,
-                            window: workspaceWindow,
-                            sidebar: (_, layout) => VaultSidebarPane(
-                                        key: const Key('sidebar-pane'),
-                                        onEntries: layout.narrow
-                                            ? () => navigationController.showPane(
-                                                NavigationPane.entries,
-                                              )
-                                            : null,
-                                        sections: VaultSidebarSections(
-                                          section: sidebarLocation.section,
-                                          tag: tagFilter,
-                                          favoriteCount: favoriteIDs.length,
-                                          recentCount: recentEntryIDs.length,
-                                          onAll: () => chooseGroup(null),
-                                          onFavorites: busy || editing
-                                              ? null
-                                              : () => selectSidebarSection(
-                                                  VaultNavigationSection.favorites,
-                                                ),
-                                          onRecent: busy || editing
-                                              ? null
-                                              : () => selectSidebarSection(
-                                                  VaultNavigationSection.recent,
-                                                ),
-                                          onTags: busy || editing ? null : filterByTag,
-                                        ),
-                                        groups: vaultSidebarGroupRows(
-                                          groups: groups,
-                                          describe: (group) => (
-                                            id: group['id'] as String,
-                                            name: group['name'] as String,
-                                            path: '${group['path'] ?? group['name']}',
-                                            depth: group['depth'] as int,
-                                            root: group['parent'] == null,
-                                            recycleBin: group['recycle_bin'] == true,
-                                            recycled: group['recycled'] == true,
-                                            hasChildren: group['has_children'] == true,
-                                          ),
-                                          width: layout.sidebarPaneWidth,
-                                          collapsed: collapsedGroups,
-                                          selected: selectedGroup,
-                                          writable: token?['editable'] == true,
-                                          commands: commands,
-                                          onSelect: chooseGroup,
-                                          onToggle: (id) => setState(() {
-                                            if (!collapsedGroups.add(id)) {
-                                              collapsedGroups.remove(id);
-                                            }
-                                          }),
-                                          onLongPress: (group) =>
-                                              commands.isArgumentEnabled(
-                                                groupEditorCommand,
-                                                GroupEditorRequest(id: group['id'] as String),
-                                              )
-                                              ? () => dispatchGroupEditor(group: group)
-                                              : null,
-                                          decorate: groupDragSurface,
-                                          onLoadMore: groups.length < groupTotal
-                                              ? () => loadGroups(more: true)
-                                              : null,
-                                        ),
-                                        footer: [
-                                          if (token?['editable'] == true &&
-                                              !nativeWindow)
-                                            KTextAction.icon(
-                                              key: const Key('new-group'),
-                                              onPressed:
-                                                  commands.isArgumentEnabled(
-                                                    groupEditorCommand,
-                                                    const GroupEditorRequest(),
-                                                  )
-                                                  ? () =>
-                                                        dispatchGroupEditor()
-                                                  : null,
-                                              icon: const Icon(
-                                                Icons
-                                                    .create_new_folder_outlined,
+                    if (savedContentReloadAvailable)
+                      KTextAction(
+                        onPressed: busy || editing || token == null
+                            ? null
+                            : () => unawaited(reloadSavedContent()),
+                        child: const Text('重新加载'),
+                      ),
+                    KTextAction(
+                      onPressed: () => setState(() {
+                        error = null;
+                        vaultReselectionAvailable = false;
+                        savedContentReloadAvailable = false;
+                      }),
+                      child: const Text('关闭'),
+                    ),
+                  ],
+                ),
+              Expanded(
+                child: unlocked
+                    ? VaultWorkspaceBody(
+                          key: workspaceBodyKey,
+                          toolbarTitle: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
+                          toolbarCommands: nativeWindow ? commands : null,
+                          onBack: () => navigationController.showPane(NavigationPane.entries),
+                          onEditorBack: () => unawaited(closeEntryWorkspace()),
+                          navigation: navigation,
+                          hasSelection: selected != null,
+                          editorOpen: workspaceOpen,
+                          window: workspaceWindow,
+                          sidebar: (_, layout) => VaultSidebarPane(
+                                      key: const Key('sidebar-pane'),
+                                      onEntries: layout.narrow
+                                          ? () => navigationController.showPane(
+                                              NavigationPane.entries,
+                                            )
+                                          : null,
+                                      sections: VaultSidebarSections(
+                                        section: sidebarLocation.section,
+                                        tag: tagFilter,
+                                        favoriteCount: favoriteIDs.length,
+                                        recentCount: recentEntryIDs.length,
+                                        onAll: () => chooseGroup(null),
+                                        onFavorites: busy || editing
+                                            ? null
+                                            : () => selectSidebarSection(
+                                                VaultNavigationSection.favorites,
                                               ),
-                                              label: const Text('新建分组'),
-                                            ),
-                                          if (dirty ||
-                                              token?['editable'] != true)
-                                            Text(dirty ? '有未保存的修改' : '只读'),
-                                        ],
+                                        onRecent: busy || editing
+                                            ? null
+                                            : () => selectSidebarSection(
+                                                VaultNavigationSection.recent,
+                                              ),
+                                        onTags: busy || editing ? null : filterByTag,
                                       ),
-                              entries: (context, layout) {
-                                return EntryListPane(
-                                        onGroups: layout.narrow
-                                            ? () => navigationController.showPane(
-                                                NavigationPane.groups,
-                                              )
-                                            : null,
-                                        header: EntryListHeader(
-                                          section: sidebarLocation.section,
-                                          tag: tagFilter,
-                                          search: filter,
-                                          searchFocus: searchFocus,
-                                          onSearch: searchChanged,
-                                          onNavigate: moveSelectionBy,
-                                          sort: entrySort,
-                                          onSort: busy || editing || loadingFilteredEntries
-                                              ? null
-                                              : (value) {
-                                                  setState(() => entrySort = entrySort.select(value));
-                                                  unawaited(page(0));
-                                                },
+                                      groups: vaultSidebarGroupRows(
+                                        groups: groups,
+                                        describe: (group) => (
+                                          id: group['id'] as String,
+                                          name: group['name'] as String,
+                                          path: '${group['path'] ?? group['name']}',
+                                          depth: group['depth'] as int,
+                                          root: group['parent'] == null,
+                                          recycleBin: group['recycle_bin'] == true,
+                                          recycled: group['recycled'] == true,
+                                          hasChildren: group['has_children'] == true,
                                         ),
-                                        commands: Padding(
-                                          padding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: 16,
+                                        width: layout.sidebarPaneWidth,
+                                        collapsed: collapsedGroups,
+                                        selected: selectedGroup,
+                                        writable: token?['editable'] == true,
+                                        commands: commands,
+                                        onSelect: chooseGroup,
+                                        onToggle: (id) => setState(() {
+                                          if (!collapsedGroups.add(id)) {
+                                            collapsedGroups.remove(id);
+                                          }
+                                        }),
+                                        onLongPress: (group) =>
+                                            commands.isArgumentEnabled(
+                                              groupEditorCommand,
+                                              GroupEditorRequest(id: group['id'] as String),
+                                            )
+                                            ? () => dispatchGroupEditor(group: group)
+                                            : null,
+                                        decorate: groupDragSurface,
+                                        onLoadMore: groups.length < groupTotal
+                                            ? () => loadGroups(more: true)
+                                            : null,
+                                      ),
+                                      footer: [
+                                        if (token?['editable'] == true &&
+                                            !nativeWindow)
+                                          KTextAction.icon(
+                                            key: const Key('new-group'),
+                                            onPressed:
+                                                commands.isArgumentEnabled(
+                                                  groupEditorCommand,
+                                                  const GroupEditorRequest(),
+                                                )
+                                                ? () =>
+                                                      dispatchGroupEditor()
+                                                : null,
+                                            icon: const Icon(
+                                              Icons
+                                                  .create_new_folder_outlined,
+                                            ),
+                                            label: const Text('新建分组'),
+                                          ),
+                                        if (dirty ||
+                                            token?['editable'] != true)
+                                          Text(dirty ? '有未保存的修改' : '只读'),
+                                      ],
+                                    ),
+                            entries: (context, layout) {
+                              return EntryListPane(
+                                      onGroups: layout.narrow
+                                          ? () => navigationController.showPane(
+                                              NavigationPane.groups,
+                                            )
+                                          : null,
+                                      header: EntryListHeader(
+                                        section: sidebarLocation.section,
+                                        tag: tagFilter,
+                                        search: filter,
+                                        searchFocus: searchFocus,
+                                        onSearch: searchChanged,
+                                        onNavigate: moveSelectionBy,
+                                        sort: entrySort,
+                                        onSort: busy || editing || loadingFilteredEntries
+                                            ? null
+                                            : (value) {
+                                                setState(() => entrySort = entrySort.select(value));
+                                                unawaited(page(0));
+                                              },
+                                      ),
+                                      commands: Padding(
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                            ),
+                                        child: Row(
+                                          children: [
+                                            if (batchSelecting) ...[
+                                              Text(
+                                                batchIDs.isEmpty
+                                                    ? '选择条目'
+                                                    : '已选 ${batchIDs.length}',
                                               ),
-                                          child: Row(
-                                            children: [
-                                              if (batchSelecting) ...[
-                                                Text(
-                                                  batchIDs.isEmpty
-                                                      ? '选择条目'
-                                                      : '已选 ${batchIDs.length}',
+                                              const Spacer(),
+                                              if (batchIDs.isNotEmpty &&
+                                                  !recycledGroup)
+                                                KIconButton(
+                                                  key: const Key(
+                                                    'batch-move',
+                                                  ),
+                                                  tooltip: '移动所选条目',
+                                                  onPressed:
+                                                      commandHandler(
+                                                        AppCommand
+                                                            .batchMove,
+                                                      ),
+                                                  icon: const Icon(
+                                                    Icons
+                                                        .drive_file_move_outlined,
+                                                    semanticLabel:
+                                                        '移动所选条目',
+                                                  ),
                                                 ),
-                                                const Spacer(),
-                                                if (batchIDs.isNotEmpty &&
-                                                    !recycledGroup)
-                                                  KIconButton(
-                                                    key: const Key(
-                                                      'batch-move',
-                                                    ),
-                                                    tooltip: '移动所选条目',
-                                                    onPressed:
-                                                        commandHandler(
-                                                          AppCommand
-                                                              .batchMove,
-                                                        ),
-                                                    icon: const Icon(
-                                                      Icons
-                                                          .drive_file_move_outlined,
-                                                      semanticLabel:
-                                                          '移动所选条目',
-                                                    ),
+                                              if (batchIDs.isNotEmpty)
+                                                KIconButton(
+                                                  key: const Key(
+                                                    'batch-tags',
                                                   ),
-                                                if (batchIDs.isNotEmpty)
-                                                  KIconButton(
-                                                    key: const Key(
-                                                      'batch-tags',
-                                                    ),
-                                                    tooltip: '添加标签',
-                                                    onPressed:
-                                                        commandHandler(
-                                                          AppCommand
-                                                              .batchTags,
-                                                        ),
-                                                    icon: const Icon(
-                                                      Icons.label_outline,
-                                                      semanticLabel:
-                                                          '为所选条目添加标签',
-                                                    ),
+                                                  tooltip: '添加标签',
+                                                  onPressed:
+                                                      commandHandler(
+                                                        AppCommand
+                                                            .batchTags,
+                                                      ),
+                                                  icon: const Icon(
+                                                    Icons.label_outline,
+                                                    semanticLabel:
+                                                        '为所选条目添加标签',
                                                   ),
-                                                if (batchIDs.isNotEmpty)
-                                                  KIconButton(
-                                                    key: const Key(
-                                                      'batch-recycle',
-                                                    ),
-                                                    tooltip: recycledGroup
+                                                ),
+                                              if (batchIDs.isNotEmpty)
+                                                KIconButton(
+                                                  key: const Key(
+                                                    'batch-recycle',
+                                                  ),
+                                                  tooltip: recycledGroup
+                                                      ? '恢复所选条目'
+                                                      : '移入回收站',
+                                                  onPressed: commandHandler(
+                                                    recycledGroup
+                                                        ? AppCommand
+                                                              .batchRestore
+                                                        : AppCommand
+                                                              .batchTrash,
+                                                  ),
+                                                  icon: Icon(
+                                                    recycledGroup
+                                                        ? Icons
+                                                              .restore_outlined
+                                                        : Icons
+                                                              .delete_outline,
+                                                    semanticLabel:
+                                                        recycledGroup
                                                         ? '恢复所选条目'
                                                         : '移入回收站',
-                                                    onPressed: commandHandler(
-                                                      recycledGroup
-                                                          ? AppCommand
-                                                                .batchRestore
-                                                          : AppCommand
-                                                                .batchTrash,
-                                                    ),
-                                                    icon: Icon(
-                                                      recycledGroup
-                                                          ? Icons
-                                                                .restore_outlined
-                                                          : Icons
-                                                                .delete_outline,
-                                                      semanticLabel:
-                                                          recycledGroup
-                                                          ? '恢复所选条目'
-                                                          : '移入回收站',
-                                                    ),
                                                   ),
-                                                KTextAction(
-                                                  key: const Key(
-                                                    'batch-cancel',
-                                                  ),
-                                                  onPressed: busy
-                                                      ? null
-                                                      : () => setState(() {
-                                                          batchSelecting =
-                                                              false;
-                                                          batchIDs.clear();
-                                                          batchAnchorID =
-                                                              null;
-                                                          selectionRequest++;
-                                                        }),
-                                                  child: const Text('取消'),
                                                 ),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                        content: Focus(
-                                          focusNode: entryListFocus,
-                                          onKeyEvent: (node, event) {
-                                            if (event is! KeyDownEvent ||
-                                                event.logicalKey !=
-                                                    LogicalKeyboardKey
-                                                        .keyA ||
-                                                !HardwareKeyboard
-                                                    .instance
-                                                    .isMetaPressed ||
-                                                token?['editable'] !=
-                                                    true ||
-                                                busy ||
-                                                editing ||
-                                                entries.isEmpty) {
-                                              return KeyEventResult
-                                                  .ignored;
-                                            }
-                                            selectAllVisibleEntries();
-                                            return KeyEventResult.handled;
-                                          },
-                                          child: Builder(
-                                            builder: (context) {
-                                              final shown = entries;
-                                              return EntryListContent(
-                                                loading: loadingFilteredEntries,
-                                                section: sidebarLocation.section,
-                                                error: entryListError,
-                                                onRetry: busy || editing || leaving
-                                                    ? null
-                                                    : () => unawaited(page(0)),
-                                                entries: shown,
-                                                order: entrySort.order,
-                                                recent: displayedRecentOrder,
-                                                buildRow: (index, entry) => GestureDetector(
-                                                    onSecondaryTapDown:
-                                                        (
-                                                          details,
-                                                        ) => unawaited(
-                                                          showEntryContextMenu(
-                                                            entry,
-                                                            details
-                                                                .globalPosition,
-                                                          ),
-                                                        ),
-                                                    child: Listener(
-                                                      onPointerDown: (_) {
-                                                        pointerEntryID =
-                                                            entry['id']
-                                                                as String;
-                                                        pointerModifiers = workspaceWindow
-                                                            ?.pointerModifiers()
-                                                            .catchError((Object _) => null);
-                                                      },
-                                                      child: EntryListRow(
-                                                        key: Key('entry-$index'),
-                                                        compact: widget.listDensity == 'compact',
-                                                        selected: selected == entry['id'],
-                                                        entry: entry,
-                                                        iconBytes: selected == entry['id'] ? selectedIconBytes : null,
-                                                        leading:
-                                                            batchSelecting
-                                                            ? KCheckbox(
-                                                                key: Key(
-                                                                  'batch-check-${entry['id']}',
-                                                                ),
-                                                                value: batchIDs
-                                                                    .contains(
-                                                                      entry['id'],
-                                                                    ),
-                                                                onChanged:
-                                                                    busy
-                                                                    ? null
-                                                                    : (
-                                                                        _,
-                                                                      ) {
-                                                                        pointerEntryID = null;
-                                                                        pointerModifiers = null;
-                                                                        toggleBatchSelection(
-                                                                          entry['id'] as String,
-                                                                        );
-                                                                      },
-                                                              )
-                                                            : null,
-                                                        onTap: busy
-                                                            ? null
-                                                            : () => unawaited(
-                                                                activateEntry(
-                                                                  entry,
-                                                                  shown,
-                                                                ),
-                                                              ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                        footer: EntryListFooter(
-                                          total: total,
-                                          offset: offset,
-                                          visibleCount: entries.length,
-                                          onPage: busy || editing || loadingFilteredEntries
-                                              ? null
-                                              : (next) => unawaited(page(next)),
-                                        ),
-                                    );
-                              },
-                              detail: (context, layout) => Material(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .surface,
-                                      child: Column(
-                                        children: [
-                                          if (layout.narrow && !nativeWindow && !workspaceOpen)
-                                            Align(
-                                              alignment: Alignment.centerLeft,
-                                              child: KTextAction.icon(
+                                              KTextAction(
                                                 key: const Key(
-                                                  'detail-to-list',
+                                                  'batch-cancel',
                                                 ),
-                                                onPressed: () =>
-                                                    navigationController
-                                                        .showPane(
-                                                          NavigationPane
-                                                              .entries,
-                                                        ),
-                                                icon: const Icon(
-                                                  Icons.arrow_back,
-                                                ),
-                                                label: const Text('条目'),
-                                              ),
-                                            ),
-                                          Expanded(
-                                            child: Focus(
-                                              focusNode: inspectorActionFocus,
-                                              child: GestureDetector(
-                                                behavior:
-                                                    HitTestBehavior.translucent,
-                                                onTap: workspaceOpen
+                                                onPressed: busy
                                                     ? null
-                                                    : () => inspectorActionFocus
-                                                          .requestFocus(),
-                                                child: workspaceOpen
-                                                    ? entryEditor()
-                                                    : detailPanel(),
+                                                    : () => setState(() {
+                                                        batchSelecting =
+                                                            false;
+                                                        batchIDs.clear();
+                                                        batchAnchorID =
+                                                            null;
+                                                        selectionRequest++;
+                                                      }),
+                                                child: const Text('取消'),
                                               ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      content: Focus(
+                                        focusNode: entryListFocus,
+                                        onKeyEvent: (node, event) {
+                                          if (event is! KeyDownEvent ||
+                                              event.logicalKey !=
+                                                  LogicalKeyboardKey
+                                                      .keyA ||
+                                              !HardwareKeyboard
+                                                  .instance
+                                                  .isMetaPressed ||
+                                              token?['editable'] !=
+                                                  true ||
+                                              busy ||
+                                              editing ||
+                                              entries.isEmpty) {
+                                            return KeyEventResult
+                                                .ignored;
+                                          }
+                                          selectAllVisibleEntries();
+                                          return KeyEventResult.handled;
+                                        },
+                                        child: Builder(
+                                          builder: (context) {
+                                            final shown = entries;
+                                            return EntryListContent(
+                                              loading: loadingFilteredEntries,
+                                              section: sidebarLocation.section,
+                                              error: entryListError,
+                                              onRetry: busy || editing || leaving
+                                                  ? null
+                                                  : () => unawaited(page(0)),
+                                              entries: shown,
+                                              order: entrySort.order,
+                                              recent: displayedRecentOrder,
+                                              buildRow: (index, entry) => GestureDetector(
+                                                  onSecondaryTapDown:
+                                                      (
+                                                        details,
+                                                      ) => unawaited(
+                                                        showEntryContextMenu(
+                                                          entry,
+                                                          details
+                                                              .globalPosition,
+                                                        ),
+                                                      ),
+                                                  child: Listener(
+                                                    onPointerDown: (_) {
+                                                      pointerEntryID =
+                                                          entry['id']
+                                                              as String;
+                                                      pointerModifiers = workspaceWindow
+                                                          ?.pointerModifiers()
+                                                          .catchError((Object _) => null);
+                                                    },
+                                                    child: EntryListRow(
+                                                      key: Key('entry-$index'),
+                                                      compact: widget.listDensity == 'compact',
+                                                      selected: selected == entry['id'],
+                                                      entry: entry,
+                                                      iconBytes: selected == entry['id'] ? selectedIconBytes : null,
+                                                      leading:
+                                                          batchSelecting
+                                                          ? KCheckbox(
+                                                              key: Key(
+                                                                'batch-check-${entry['id']}',
+                                                              ),
+                                                              value: batchIDs
+                                                                  .contains(
+                                                                    entry['id'],
+                                                                  ),
+                                                              onChanged:
+                                                                  busy
+                                                                  ? null
+                                                                  : (
+                                                                      _,
+                                                                    ) {
+                                                                      pointerEntryID = null;
+                                                                      pointerModifiers = null;
+                                                                      toggleBatchSelection(
+                                                                        entry['id'] as String,
+                                                                      );
+                                                                    },
+                                                            )
+                                                          : null,
+                                                      onTap: busy
+                                                          ? null
+                                                          : () => unawaited(
+                                                              activateEntry(
+                                                                entry,
+                                                                shown,
+                                                              ),
+                                                            ),
+                                                    ),
+                                                  ),
+                                                ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                      footer: EntryListFooter(
+                                        total: total,
+                                        offset: offset,
+                                        visibleCount: entries.length,
+                                        onPage: busy || editing || loadingFilteredEntries
+                                            ? null
+                                            : (next) => unawaited(page(next)),
+                                      ),
+                                  );
+                            },
+                            detail: (context, layout) => Material(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surface,
+                                    child: Column(
+                                      children: [
+                                        if (layout.narrow && !nativeWindow && !workspaceOpen)
+                                          Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: KTextAction.icon(
+                                              key: const Key(
+                                                'detail-to-list',
+                                              ),
+                                              onPressed: () =>
+                                                  navigationController
+                                                      .showPane(
+                                                        NavigationPane
+                                                            .entries,
+                                                      ),
+                                              icon: const Icon(
+                                                Icons.arrow_back,
+                                              ),
+                                              label: const Text('条目'),
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                        Expanded(
+                                          child: Focus(
+                                            focusNode: inspectorActionFocus,
+                                            child: GestureDetector(
+                                              behavior:
+                                                  HitTestBehavior.translucent,
+                                              onTap: workspaceOpen
+                                                  ? null
+                                                  : () => inspectorActionFocus
+                                                        .requestFocus(),
+                                              child: workspaceOpen
+                                                  ? entryEditor()
+                                                  : detailPanel(),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                        )
-                      : VaultAccessPage.forSession(
-                          state: VaultAccessState(
-                            loading: entryRestoring,
-                            hasRecords: recentVaults.isNotEmpty,
-                            hasSelection: name != null,
-                            recordsUnavailable: recentError != null,
-                          ),
-                          focusKey: ValueKey('authentication-focus-$sourceSelection'),
-                          title: recovery == 4 ? '恢复保留的修改' : '解锁密码库',
-                          submitLabel: recovery == 4 ? '验证并恢复' : '解锁',
-                          feedback: showPasswordError ? null : entryFeedback(),
-                          busy: busy,
-                          onRetry: loadRecentVaults,
-                          commands: commands,
-                          name: lockedVaultName ?? name,
-                          canSwitchSelection: !busy && !leaving,
-                          recent: [
-                            for (final item in recentVaults)
-                              RecentLocation(
-                                id: item['id'] as String,
-                                name: item['name'] as String,
-                              ),
-                          ],
-                          onUnlock: busy || name == null ? null : unlock,
-                          password: password,
-                          autofocusPassword: true,
-                          passwordError: showPasswordError ? error : null,
-                          onPasswordChanged: (_) {
-                            if (showPasswordError) setState(() => error = null);
-                          },
-                          alternative: showQuickUnlock ? KButton(
-                            '使用 Touch ID', key: const Key('quick-unlock'),
-                            onPressed: busy ? null : unlockWithTouchId,
-                            icon: Icons.fingerprint,
-                          ) : null,
+                                  ),
+                      )
+                    : VaultAccessPage.forSession(
+                        state: VaultAccessState(
+                          loading: entryRestoring,
+                          hasRecords: recentVaults.isNotEmpty,
+                          hasSelection: name != null,
+                          recordsUnavailable: recentError != null,
                         ),
-                ),
-              ],
-            ),
+                        focusKey: ValueKey('authentication-focus-$sourceSelection'),
+                        title: recovery == 4 ? '恢复保留的修改' : '解锁密码库',
+                        submitLabel: recovery == 4 ? '验证并恢复' : '解锁',
+                        feedback: showPasswordError ? null : entryFeedback(),
+                        busy: busy,
+                        onRetry: loadRecentVaults,
+                        commands: commands,
+                        name: lockedVaultName ?? name,
+                        canSwitchSelection: !busy && !leaving,
+                        recent: [
+                          for (final item in recentVaults)
+                            RecentLocation(
+                              id: item['id'] as String,
+                              name: item['name'] as String,
+                            ),
+                        ],
+                        onUnlock: busy || name == null ? null : unlock,
+                        password: password,
+                        autofocusPassword: true,
+                        passwordError: showPasswordError ? error : null,
+                        onPasswordChanged: (_) {
+                          if (showPasswordError) setState(() => error = null);
+                        },
+                        alternative: showQuickUnlock ? KButton(
+                          '使用 Touch ID', key: const Key('quick-unlock'),
+                          onPressed: busy ? null : unlockWithTouchId,
+                          icon: Icons.fingerprint,
+                        ) : null,
+                      ),
+              ),
+            ],
           ),
         ),
       ),

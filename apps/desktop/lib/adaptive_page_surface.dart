@@ -8,9 +8,11 @@ class AdaptivePageSurface extends StatelessWidget {
     super.key,
     required this.color,
     required this.child,
+    this.appBar,
   });
   final Color color;
   final Widget child;
+  final PreferredSizeWidget? appBar;
   @override
   Widget build(BuildContext context) {
     final dark = ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
@@ -29,6 +31,7 @@ class AdaptivePageSurface extends StatelessWidget {
       ),
       child: Scaffold(
         backgroundColor: color,
+        appBar: appBar,
         resizeToAvoidBottomInset: true,
         body: SafeArea(child: child),
       ),

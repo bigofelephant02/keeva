@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/application/vault_session_surface.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
 import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/window_navigation.dart';
@@ -42,20 +43,43 @@ void main() {
     expect(row.groupIndent, 90);
   });
 
-  testWidgets('shared row uses the login avatar and preserves a missing title', (
-    tester,
-  ) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: KeepluneTheme.create(Brightness.light),
-      home: const Scaffold(
-        body: EntryListRow(entry: {'id': 'entry', 'username': 'synthetic'}),
-      ),
-    ));
+  for (final brightness in Brightness.values) {
+    testWidgets('session surface and login avatar agree in ${brightness.name}', (
+      tester,
+    ) async {
+      final baseline = KDesign(
+        profile: KProfile.desktop,
+        brightness: brightness,
+        colorway: KColorway.slateDraft,
+      );
+      for (final platform in [
+        TargetPlatform.macOS,
+        TargetPlatform.linux,
+        TargetPlatform.android,
+      ]) {
+        await tester.pumpWidget(MaterialApp(
+          theme: KeepluneTheme.create(brightness, platform: platform),
+          home: const VaultSessionSurface(
+            unlocked: true,
+            child: EntryListRow(entry: {'id': 'entry', 'username': 'synthetic'}),
+          ),
+        ));
+        await tester.pumpAndSettle();
 
-    expect(find.text('条目'), findsOneWidget);
-    expect(find.text('synthetic'), findsOneWidget);
-    expect(find.byIcon(Icons.key_rounded), findsOneWidget);
-  });
+        final row = tester.element(find.byType(EntryListRow));
+        expect(Theme.of(row).platform, platform);
+        final design = KDesign.of(row);
+        expect(design.colorway, KColorway.slateDraft);
+        expect(design.selection, baseline.selection);
+        expect(design.text, baseline.text);
+        expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+            baseline.surface);
+        expect(find.text('条目'), findsOneWidget);
+        expect(find.text('synthetic'), findsOneWidget);
+        expect(find.byIcon(Icons.key_rounded), findsOneWidget);
+      }
+    });
+  }
 
   testWidgets('search arrow keys use the shared result selection boundaries', (
     tester,

@@ -1,15 +1,13 @@
 import 'dart:async';
 
 import 'vault_workspace_page.dart';
-import '../entry_theme.dart';
 import '../vault_creation_fields.dart';
-import '../keelune_theme.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-import '../adaptive_page_surface.dart';
+import 'vault_session_surface.dart';
 import '../recent_vault_picker.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
@@ -308,39 +306,33 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   @override
   Widget build(BuildContext context) {
     final workspace = model.workspace;
-    final theme = workspace == null
-        ? entryTheme(context)
-        : KeepluneTheme.workspace(context);
-    return Theme(
-      data: theme,
+    return VaultSessionSurface(
+      unlocked: workspace != null,
       child: PopScope(
         canPop: !creating && !model.busy,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) back();
         },
-        child: AdaptivePageSurface(
-          color: theme.colorScheme.surface,
-          child: workspace == null
-              ? accessPage()
-              : NavigatorPopHandler(
-                  onPopWithResult: (_) => workspaceNavigator.currentState?.maybePop(),
-                  child: Navigator(
-                    key: workspaceNavigator,
-                    onGenerateRoute: (_) => MaterialPageRoute<void>(
-                      builder: (_) => ProviderScope(
-                        overrides: [
-                          windowNavigationProvider.overrideWith(WindowNavigationController.new),
-                        ],
-                        child: VaultWorkspacePage(
-                          access: workspace,
-                          name: vaultDisplayName(model.name ?? '密码库'),
-                          windowCommands: commands,
-                        ),
+        child: workspace == null
+            ? accessPage()
+            : NavigatorPopHandler(
+                onPopWithResult: (_) => workspaceNavigator.currentState?.maybePop(),
+                child: Navigator(
+                  key: workspaceNavigator,
+                  onGenerateRoute: (_) => MaterialPageRoute<void>(
+                    builder: (_) => ProviderScope(
+                      overrides: [
+                        windowNavigationProvider.overrideWith(WindowNavigationController.new),
+                      ],
+                      child: VaultWorkspacePage(
+                        access: workspace,
+                        name: vaultDisplayName(model.name ?? '密码库'),
+                        windowCommands: commands,
                       ),
                     ),
                   ),
                 ),
-        ),
+              ),
       ),
     );
   }
