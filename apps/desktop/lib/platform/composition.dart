@@ -105,6 +105,7 @@ PlatformServices createPlatformServices(
     );
   }
   if (platform == TargetPlatform.macOS) {
+    final window = MacosWorkspaceWindow(const MethodChannel('dev.keeplune/core'));
     return PlatformServices(
       capabilities: {
         if (nativeWindowChrome) PlatformCapability.nativeWindowChrome,
@@ -118,9 +119,8 @@ PlatformServices createPlatformServices(
         MethodChannel('dev.keeplune/core'),
       ),
       useMetaForShortcuts: true,
-      workspaceWindow: const MacosWorkspaceWindow(
-        MethodChannel('dev.keeplune/core'),
-      ),
+      workspaceWindow: window,
+      systemLockEvents: window.systemLockEvents,
       totpQrImages: (
         select: () => const MethodChannel('dev.keeplune/core')
             .invokeMethod<String>('selectTotpQrImage'),

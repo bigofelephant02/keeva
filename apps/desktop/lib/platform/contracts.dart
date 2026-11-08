@@ -88,6 +88,7 @@ abstract interface class WorkspacePaneWidthStorage {
 
 /// Native window integration. The workspace owns command decisions and state.
 abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
+  Stream<Object?> get systemLockEvents;
   Future<void> revokeSession();
   Future<void> present(Map<String, Object?> state);
   void handleEvents(Future<Object?> Function(String, Object?)? handler);

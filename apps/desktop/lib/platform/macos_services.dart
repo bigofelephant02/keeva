@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
@@ -137,9 +139,13 @@ class MacosCoreRuntime implements CoreRuntime {
 
 /// Adapts the AppKit title bar, menus and pointer state to the Flutter window.
 class MacosWorkspaceWindow implements WorkspaceWindow {
-  const MacosWorkspaceWindow(this.channel);
+  MacosWorkspaceWindow(this.channel);
 
   final MethodChannel channel;
+  final _systemLocks = StreamController<Object?>.broadcast(sync: true);
+
+  @override
+  Stream<Object?> get systemLockEvents => _systemLocks.stream;
 
   @override
   Future<WorkspacePaneWidths?> readPaneWidths() async {
@@ -172,7 +178,13 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   @override
   void handleEvents(Future<Object?> Function(String, Object?)? handler) {
     channel.setMethodCallHandler(
-      handler == null ? null : (call) => handler(call.method, call.arguments),
+      handler == null ? null : (call) async {
+        if (call.method == 'locked') {
+          _systemLocks.add(null);
+          return null;
+        }
+        return handler(call.method, call.arguments);
+      },
     );
   }
 }

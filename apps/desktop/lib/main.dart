@@ -1435,10 +1435,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (!mounted || started != operation || workspaceOpen) return false;
         return await mayLeave();
       }
-      if (method == 'locked' && mounted) {
-        retireToAuthentication();
-        unawaited(refreshLockedRecovery());
-      }
     });
     unawaited(restoreStartupVault());
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -6353,6 +6349,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return VaultSessionSurface(
       commands: commands,
       workspaceBusy: unlocked && (busy || leaving),
+      systemLockEvents: services.systemLockEvents ?? workspaceWindow?.systemLockEvents,
+      onSystemLock: () {
+        retireToAuthentication();
+        unawaited(refreshLockedRecovery());
+      },
       onResume: () {
         unawaited(synchronize());
         unawaited(refreshQuickUnlock());
