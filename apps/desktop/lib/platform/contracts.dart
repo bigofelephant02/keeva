@@ -76,6 +76,17 @@ typedef TotpQrImages = ({
   Widget Function(ValueChanged<int>)? dropTarget,
 });
 
+typedef WorkspacePaneWidths = ({double sidebar, double entries});
+
+/// Native window integration. The workspace owns command decisions and state.
+abstract interface class WorkspaceWindow {
+  Future<WorkspacePaneWidths?> readPaneWidths();
+  Future<void> writePaneWidths(WorkspacePaneWidths widths);
+  Future<Map<String, bool>?> pointerModifiers();
+  Future<void> present(Map<String, Object?> state);
+  void handleEvents(Future<Object?> Function(String, Object?)? handler);
+}
+
 class PlatformServices {
   PlatformServices({
     required Set<PlatformCapability> capabilities,
@@ -100,6 +111,7 @@ class PlatformServices {
     this.entryMetadataStore,
     this.vaultNavigationStore,
     this.systemLockEvents,
+    this.workspaceWindow,
   }) : capabilities = Set.unmodifiable(capabilities);
   final Set<PlatformCapability> capabilities;
   final VaultLocations locations;
@@ -123,6 +135,7 @@ class PlatformServices {
   final EntryMetadataStore? entryMetadataStore;
   final ChannelVaultNavigationStore? vaultNavigationStore;
   final Stream<Object?>? systemLockEvents;
+  final WorkspaceWindow? workspaceWindow;
   bool supports(PlatformCapability capability) =>
       capabilities.contains(capability);
 }

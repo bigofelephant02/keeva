@@ -121,3 +121,46 @@ class MacosCoreRuntime implements CoreRuntime {
     }
   }
 }
+
+/// Adapts the AppKit title bar, menus and pointer state to the Flutter window.
+class MacosWorkspaceWindow implements WorkspaceWindow {
+  const MacosWorkspaceWindow(this.channel);
+
+  final MethodChannel channel;
+
+  @override
+  Future<WorkspacePaneWidths?> readPaneWidths() async {
+    final values = await channel.invokeMapMethod<String, Object?>(
+      'windowPaneWidths',
+    );
+    final sidebar = values?['sidebar'], entries = values?['entries'];
+    if (sidebar is! num ||
+        entries is! num ||
+        !sidebar.isFinite ||
+        !entries.isFinite) return null;
+    return (sidebar: sidebar.toDouble(), entries: entries.toDouble());
+  }
+
+  @override
+  Future<void> writePaneWidths(WorkspacePaneWidths widths) async {
+    await channel.invokeMethod<bool>('setWindowPaneWidths', {
+      'sidebar': widths.sidebar,
+      'entries': widths.entries,
+    });
+  }
+
+  @override
+  Future<Map<String, bool>?> pointerModifiers() =>
+      channel.invokeMapMethod<String, bool>('pointerModifiers');
+
+  @override
+  Future<void> present(Map<String, Object?> state) =>
+      channel.invokeMethod<void>('interfaceState', state);
+
+  @override
+  void handleEvents(Future<Object?> Function(String, Object?)? handler) {
+    channel.setMethodCallHandler(
+      handler == null ? null : (call) => handler(call.method, call.arguments),
+    );
+  }
+}

@@ -105,6 +105,9 @@ PlatformServices createPlatformServices(
       },
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
+      workspaceWindow: const MacosWorkspaceWindow(
+        MethodChannel('dev.keeplune/core'),
+      ),
       totpQrImages: (
         select: () => const MethodChannel('dev.keeplune/core')
             .invokeMethod<String>('selectTotpQrImage'),

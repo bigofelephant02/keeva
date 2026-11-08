@@ -1408,22 +1408,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
         );
 
+  late final WorkspaceWindow? workspaceWindow =
+      ref.read(platformServicesProvider).workspaceWindow;
+
   Future<void> restorePaneWidths() async {
     final revision = paneWidthRevision;
     try {
-      final values = await coreChannel.invokeMapMethod<String, dynamic>(
-        'windowPaneWidths',
-      );
-      if (!mounted || revision != paneWidthRevision || values == null) return;
-      final sidebar = values['sidebar'], entries = values['entries'];
-      if (sidebar is! num ||
-          entries is! num ||
-          !sidebar.isFinite ||
-          !entries.isFinite)
-        return;
+      final widths = await workspaceWindow?.readPaneWidths();
+      if (!mounted || revision != paneWidthRevision || widths == null) return;
       setState(() {
-        sidebarWidth = sidebar.toDouble().clamp(180.0, 360.0).toDouble();
-        entryListWidth = entries.toDouble().clamp(260.0, 480.0).toDouble();
+        sidebarWidth = widths.sidebar.clamp(180.0, 360.0).toDouble();
+        entryListWidth = widths.entries.clamp(260.0, 480.0).toDouble();
       });
     } catch (_) {
       /* Window preferences do not block opening a vault. */
@@ -1432,10 +1427,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> rememberPaneWidths() async {
     try {
-      await coreChannel.invokeMethod<bool>('setWindowPaneWidths', {
-        'sidebar': sidebarWidth,
-        'entries': entryListWidth,
-      });
+      await workspaceWindow?.writePaneWidths(
+        (sidebar: sidebarWidth, entries: entryListWidth),
+      );
     } catch (_) {
       /* Retain current-window geometry if preferences are unavailable. */
     }
@@ -1455,9 +1449,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           context,
         ).showSnackBar(const KToast(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
     };
-    coreChannel.setMethodCallHandler((call) async {
-      if (call.method == 'quickUnlockRequested' && mounted) {
-        final args = call.arguments;
+    workspaceWindow?.handleEvents((method, arguments) async {
+      if (method == 'quickUnlockRequested' && mounted) {
+        final args = arguments;
         if (args is Map &&
             args.length == 2 &&
             (args['action'] == 'enable' || args['action'] == 'disable') &&
@@ -1473,12 +1467,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         }
         return null;
       }
-      if (call.method == 'quickUnlockRefreshRequested' && mounted) {
+      if (method == 'quickUnlockRefreshRequested' && mounted) {
         unawaited(refreshQuickUnlock());
         return null;
       }
-      if (call.method == 'quickUnlockCancelRequested' && mounted) {
-        final args = call.arguments;
+      if (method == 'quickUnlockCancelRequested' && mounted) {
+        final args = arguments;
         if (args is Map &&
             args.length == 1 &&
             args['presentation'] is String &&
@@ -1487,8 +1481,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           await cancelQuickUnlockSetting(args['presentation'] as String);
         return null;
       }
-      if (call.method == 'editingCommand') {
-        final args = call.arguments;
+      if (method == 'editingCommand') {
+        final args = arguments;
         if (args is Map && protectedClipboard.accepts(args['context'])) {
           if (args['action'] == 'selectAll' && entryListFocus.hasFocus) {
             selectAllVisibleEntries();
@@ -1511,15 +1505,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         }
         return null;
       }
-      if (call.method == 'clipboardContextChanged') {
+      if (method == 'clipboardContextChanged') {
         protectedClipboard.invalidate();
         if (mounted) setState(() => reportedInterfaceState = null);
         unawaited(protectedClipboard.refresh());
         return null;
       }
-      if (call.method == 'sourceChanging' && mounted) {
-        if (call.arguments is String)
-          sourceSelection = call.arguments as String;
+      if (method == 'sourceChanging' && mounted) {
+        if (arguments is String)
+          sourceSelection = arguments as String;
         if (!creatingVault) dismissEditor();
         setState(() {
           clearView();
@@ -1527,7 +1521,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         });
         return null;
       }
-      if (call.method == 'sessionRevoked' && mounted && token != null) {
+      if (method == 'sessionRevoked' && mounted && token != null) {
         dismissEditor();
         setState(() {
           clearView();
@@ -1535,19 +1529,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         });
         return null;
       }
-      if (call.method == 'preferencesChanged' &&
+      if (method == 'preferencesChanged' &&
           mounted &&
-          call.arguments is Map) {
+          arguments is Map) {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(
           AppPreferences.fromMap(
-            Map<String, dynamic>.from(call.arguments as Map),
+            Map<String, dynamic>.from(arguments as Map),
           ),
         );
         return null;
       }
-      if (call.method == 'entryEditRequested' ||
-          call.method == 'recycleSelectionRequested') {
-        final stamp = call.arguments;
+      if (method == 'entryEditRequested' ||
+          method == 'recycleSelectionRequested') {
+        final stamp = arguments;
         if (token == null ||
             stamp is! Map ||
             stamp['selection'] != sourceSelection ||
@@ -1556,8 +1550,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             stamp['entryActionStamp'] != selectionRequest)
           return null;
       }
-      if (call.method == 'undoRequested' || call.method == 'redoRequested') {
-        final stamp = call.arguments;
+      if (method == 'undoRequested' || method == 'redoRequested') {
+        final stamp = arguments;
         if (stamp is! Map ||
             stamp['selection'] != sourceSelection ||
             stamp['handle'] != token?['handle'] ||
@@ -1565,16 +1559,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           return null;
         if (!textUndoFocus && !secureUndoFocus && token == null) return null;
       }
-      final nativeCommand = switch (call.method) {
+      final nativeCommand = switch (method) {
         'entryEditRequested' => AppCommand.entryEditSelection,
         'recycleSelectionRequested' => AppCommand.recycleSelection,
-        _ => nativeCommands[call.method],
+        _ => nativeCommands[method],
       };
       if (nativeCommand != null) {
         await commands.invoke(nativeCommand);
         return null;
       }
-      if (call.method == 'requestClose') {
+      if (method == 'requestClose') {
         final started = operation;
         final presentation = quickActionPresentation;
         if (quickWorking && presentation != null) {
@@ -1585,7 +1579,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         if (!mounted || started != operation || workspaceOpen) return false;
         return await mayLeave();
       }
-      if (call.method == 'locked' && mounted) {
+      if (method == 'locked' && mounted) {
         retireToAuthentication();
         unawaited(refreshLockedRecovery());
       }
@@ -1609,7 +1603,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       timer.cancel();
     }
     revealTimers.clear();
-    coreChannel.setMethodCallHandler(null);
+    workspaceWindow?.handleEvents(null);
     WidgetsBinding.instance.removeObserver(this);
     protectedClipboard.invalidate();
     protectedClipboard.onFailure = null;
@@ -7355,7 +7349,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final documentEdited = token != null && (dirty || hasWorkspaceEdits);
     final interfaceState =
         '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability/${quickPresentation.toMap()}';
-    if (interfaceState != reportedInterfaceState) {
+    final window = workspaceWindow;
+    if (window != null && interfaceState != reportedInterfaceState) {
       reportedInterfaceState = interfaceState;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted ||
@@ -7365,8 +7360,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             presentationOperation != operation)
           return;
         unawaited(
-          coreChannel
-              .invokeMethod<void>('interfaceState', {
+          window
+              .present({
                 'selection': presentationSelection,
                 'quickUnlock': quickPresentation.toMap(),
                 'documentEdited': documentEdited,
@@ -7976,21 +7971,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         pointerEntryID =
                                                             entry['id']
                                                                 as String;
-                                                        pointerModifiers =
-                                                            coreChannel
-                                                                .invokeMapMethod<
-                                                                  String,
-                                                                  bool
-                                                                >(
-                                                                  'pointerModifiers',
-                                                                )
-                                                                .catchError(
-                                                                  (
-                                                                    Object
-                                                                    _,
-                                                                  ) =>
-                                                                      null,
-                                                                );
+                                                        pointerModifiers = workspaceWindow
+                                                            ?.pointerModifiers()
+                                                            .catchError((Object _) => null);
                                                       },
                                                       child: EntryListRow(
                                                         key: Key('entry-$index'),
