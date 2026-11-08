@@ -429,6 +429,20 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
+  List<String> entryLocationSegments(String id) {
+    final index = {for (final group in groups) group.id: group};
+    final names = <String>[];
+    final seen = <String>{};
+    String? current = id;
+    while (current != null && seen.add(current)) {
+      final group = index[current];
+      if (group == null || group.name.trim().isEmpty) return const [];
+      names.add(group.name.trim());
+      current = group.parent;
+    }
+    return current == null ? names.reversed.toList(growable: false) : const [];
+  }
+
   Widget detailPane() {
     final id = selected;
     if (id == null) return const Center(child: Text('选择条目查看详情'));
@@ -438,6 +452,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       access: widget.access,
       id: id,
       title: summary?['title'] as String? ?? '条目',
+      locationSegments: entryLocationSegments,
       username: summary?['username'] as String?,
       entryType: summary?['entryType'] as String?,
       modifiedAt: summary?['modifiedAt'] as int?,
@@ -550,11 +565,13 @@ class VaultEntryDetailPane extends StatefulWidget {
     required this.title,
     this.entryType,
     this.username,
+    this.locationSegments,
     this.modifiedAt,
   });
   final VaultWorkspaceAccess access;
   final String id, title;
   final String? entryType, username;
+  final List<String> Function(String)? locationSegments;
   final int? modifiedAt;
   @override
   State<VaultEntryDetailPane> createState() => _VaultEntryDetailPaneState();
@@ -749,31 +766,40 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           field.name != 'otp' &&
           !isEntryPresentationField(field.name),
     );
-    final extra = fields?.where(
-      (field) =>
-          !entryDetailCredentialNames.contains(field.name) &&
-          field.name != 'Notes',
-    );
-    final notes = fields?.where((field) => field.name == 'Notes');
+    final location = metadata?.location;
     return EntryDetailSurface(
       children: [
         KDetailHeader(
           title: widget.title,
-          subtitle: metadata?.location?.name,
-          selectableTitle: false,
+          subtitle: location?.name,
+          locationSegments: location == null
+              ? const []
+              : widget.locationSegments?.call(location.group) ?? const [],
           leading: EntryAvatar(
             title: widget.title,
             username: widget.username,
             entryType: widget.entryType,
-            size: 48,
+            size: 40,
           ),
-          actions: KIconButton(
-            tooltip: '生成密码',
-            onPressed: metadata == null ? null : generator,
-            icon: const Icon(Icons.casino_outlined),
+          actions: EntryDetailMoreMenu(
+            enabled: metadata != null,
+            onSelected: (value) {
+              switch (value) {
+                case 'attachments':
+                  supplemental(false);
+                case 'history':
+                  supplemental(true);
+                case 'generate':
+                  generator();
+              }
+            },
+            itemBuilder: (_) => const [
+              KMenuItem(value: 'attachments', child: Text('附件…')),
+              KMenuItem(value: 'history', child: Text('历史记录…')),
+              KMenuItem(value: 'generate', child: Text('生成密码')),
+            ],
           ),
         ),
-        const SizedBox(height: KSpace.xl),
         if (error case final message?) ...[
           KNotice(
             message,
@@ -783,24 +809,18 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           const SizedBox(height: KSpace.fieldGap),
         ],
         if (metadata != null && fields != null) ...[
-          if (entryDetailCredentials(
-            field: (name) {
-              final field = fields.where((field) => field.name == name).firstOrNull;
-              return field == null ? null : fieldRow(field);
-            },
-            isLogin: widget.entryType == 'login',
-          ) case final credentials?)
-            credentials,
           if (metadata.fields.any((field) => field.name == 'otp' && !field.empty))
             _TotpView(
               access: widget.access,
               id: widget.id,
               revision: metadata.revision.toInt(),
             ),
-          if (extra != null && extra.isNotEmpty)
-            KDetailSection('其他字段', children: extra.map(fieldRow).toList()),
-          if (notes != null && notes.isNotEmpty)
-            KDetailSection('备注', children: notes.map(fieldRow).toList()),
+          EntryDetailSections<core.BridgeEntryField>(
+            fields: fields,
+            nameOf: (field) => field.name,
+            buildField: fieldRow,
+            isLogin: widget.entryType == 'login',
+          ),
           if (metadata.tags.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: KSpace.lg),
@@ -812,19 +832,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
                 ],
               ),
             ),
-          KItem(
-            leading: const Icon(Icons.history),
-            title: const Text('历史版本'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => supplemental(true),
-          ),
-          KItem(
-            leading: const Icon(Icons.attach_file),
-            title: const Text('附件'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => supplemental(false),
-          ),
-          const SizedBox(height: KSpace.sm),
           EntryDetailModified(widget.modifiedAt),
         ],
       ],

@@ -8730,9 +8730,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     ),
                   ),
                   if (defaultTargetPlatform == TargetPlatform.macOS) ...[
-                    KMenu<String>(
-                      key: const Key('entry-more-actions'),
-                      tooltip: '更多条目操作',
+                    EntryDetailMoreMenu(
                       enabled: [
                         'attachments',
                         'history',
@@ -8741,10 +8739,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         'trash',
                         'delete',
                       ].any(entryMenuEnabled),
-                      icon: const Icon(
-                        Icons.more_horiz,
-                        semanticLabel: '更多条目操作',
-                      ),
                       onSelected: (action) {
                         final command = entryMenuCommand(action);
                         if (command != null)
@@ -8997,28 +8991,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           (defaultTargetPlatform != TargetPlatform.macOS ||
               field['name'] != 'Title'),
     );
-    final notes = visible.where((field) => field['name'] == 'Notes');
-    final extra = visible.where(
-      (field) =>
-          !entryDetailCredentialNames.contains(field['name']) &&
-          field['name'] != 'Notes',
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (entryDetailCredentials(
-          field: (name) {
-            final field = visible.where((field) => field['name'] == name).firstOrNull;
-            return field == null ? null : detailField(field);
-          },
-          isLogin: selectedEntrySummary?['entryType'] == 'login',
-        ) case final credentials?)
-          credentials,
-        if (extra.isNotEmpty)
-          KDetailSection('其他字段', children: extra.map(detailField).toList()),
-        if (notes.isNotEmpty)
-          KDetailSection('备注', children: notes.map(detailField).toList()),
-      ],
+    return EntryDetailSections<Map<String, dynamic>>(
+      fields: visible,
+      nameOf: (field) => field['name'] as String,
+      buildField: detailField,
+      isLogin: selectedEntrySummary?['entryType'] == 'login',
     );
   }
 

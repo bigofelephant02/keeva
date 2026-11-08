@@ -23,6 +23,70 @@ Widget? entryDetailCredentials({
   return fields.isEmpty ? null : KDetailSection('登录信息', children: fields);
 }
 
+/// The Mac reading layout is shared across all session hosts.
+class EntryDetailSections<T> extends StatelessWidget {
+  const EntryDetailSections({
+    super.key,
+    required this.fields,
+    required this.nameOf,
+    required this.buildField,
+    required this.isLogin,
+  });
+
+  final Iterable<T> fields;
+  final String Function(T) nameOf;
+  final Widget Function(T) buildField;
+  final bool isLogin;
+
+  @override
+  Widget build(BuildContext context) {
+    final byName = {for (final field in fields) nameOf(field): field};
+    final credentials = entryDetailCredentials(
+      field: (name) =>
+          byName.containsKey(name) ? buildField(byName[name] as T) : null,
+      isLogin: isLogin,
+    );
+    final extra = [
+      for (final entry in byName.entries)
+        if (!entryDetailCredentialNames.contains(entry.key) &&
+            entry.key != 'Notes')
+          buildField(entry.value),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (credentials != null) credentials,
+        if (extra.isNotEmpty) KDetailSection('其他字段', children: extra),
+        if (byName.containsKey('Notes'))
+          KDetailSection('备注', children: [buildField(byName['Notes'] as T)]),
+      ],
+    );
+  }
+}
+
+class EntryDetailMoreMenu extends StatelessWidget {
+  const EntryDetailMoreMenu({
+    super.key,
+    required this.enabled,
+    required this.onSelected,
+    required this.itemBuilder,
+  });
+
+  final bool enabled;
+  final ValueChanged<String> onSelected;
+  final PopupMenuItemBuilder<String> itemBuilder;
+
+  @override
+  Widget build(BuildContext context) => KMenu<String>(
+    key: const Key('entry-more-actions'),
+    tooltip: '更多条目操作',
+    enabled: enabled,
+    icon: const Icon(Icons.more_horiz, semanticLabel: '更多条目操作'),
+    onSelected: onSelected,
+    itemBuilder: itemBuilder,
+  );
+}
+
 class EntryDetailSurface extends StatelessWidget {
   const EntryDetailSurface({super.key, required this.children});
 

@@ -1,3 +1,7 @@
+## 2026-11-08 共享详情结构
+
+详情公共分区和更多菜单位于 entry_detail_layout.dart。保留原有附件、历史、密码生成和桌面可编辑命令，下一切片继续合并列表和工作区命令。
+
 ## 2026-11-08 Linux 共享应用设置
 
 Linux 已使用 JsonPreferenceStorage 接入现有 PreferencesDialog 与应用偏好控制器。后续继续合并工作区页面和命令，并逐项补齐剩余平台能力。
