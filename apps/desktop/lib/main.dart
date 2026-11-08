@@ -2517,6 +2517,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         busy = true;
         error = null;
       });
+      final unlockAccess = ref.read(platformServicesProvider).vaultUnlockAccess;
       Map<String, dynamic>? acceptedUnlock, restoredReference;
       var keepRestoredSession = false, resumedSaved = false;
       var resumedSaveConflict = false;
@@ -2552,8 +2553,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           await runRecoveryCopy(prepared);
           return;
         }
+        if (unlockAccess == null) {
+          throw PlatformException(code: 'unlock', message: '当前平台暂不支持此解锁操作');
+        }
         final result = await unlockSelectedVault(
-          channel: coreChannel,
+          access: unlockAccess,
           selection: selection,
           password: secret,
           restore: restore,
@@ -2562,7 +2566,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         );
         acceptedUnlock = result;
         if (!current()) {
-          await revokeVaultUnlockResult(coreChannel, result);
+          await revokeVaultUnlockResult(unlockAccess, result);
           return;
         }
         final session = BridgeUnlockState.parse(result);
@@ -2576,7 +2580,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           restoringSubmittedSave: resumeSubmittedSave,
         );
         if (!published || !current()) {
-          await revokeVaultUnlockResult(coreChannel, result);
+          await revokeVaultUnlockResult(unlockAccess, result);
           return;
         }
         setState(() {
@@ -2655,8 +2659,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           }
           setState(() => failure(issue));
         } else {
-          if (acceptedUnlock != null)
-            await revokeVaultUnlockResult(coreChannel, acceptedUnlock);
+          if (acceptedUnlock != null && unlockAccess != null)
+            await revokeVaultUnlockResult(unlockAccess, acceptedUnlock);
           if (current()) {
             setState(() {
               sessionController.clearSession();

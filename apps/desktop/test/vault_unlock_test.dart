@@ -1,3 +1,4 @@
+import 'package:keeplune/platform/vault_unlock_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,7 +96,7 @@ void main() {
               .setMockMethodCallHandler(channel, null),
         );
         final future = unlockSelectedVault(
-          channel: channel,
+          access: ChannelVaultUnlockAccess(channel),
           selection: 'synthetic',
           password: mode == 'empty-password' ? '' : 'synthetic-only',
           isCurrent: () => current,

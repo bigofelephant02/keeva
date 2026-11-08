@@ -1,3 +1,4 @@
+import 'package:keeplune/platform/vault_unlock_access.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/vault_unlock.dart';
@@ -114,7 +115,7 @@ void main() {
               .setMockMethodCallHandler(channel, null),
         );
         final result = unlockSelectedVault(
-          channel: channel,
+          access: ChannelVaultUnlockAccess(channel),
           selection: 'synthetic',
           password: 'synthetic-only',
           restore: true,
@@ -218,7 +219,7 @@ void main() {
             .setMockMethodCallHandler(channel, null),
       );
       final result = await unlockSelectedVault(
-        channel: channel,
+        access: ChannelVaultUnlockAccess(channel),
         selection: 'synthetic',
         password: 'synthetic-only',
         restore: true,
@@ -244,7 +245,7 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null),
     );
-    await revokeVaultUnlockResult(channel, {
+    await revokeVaultUnlockResult(ChannelVaultUnlockAccess(channel), {
       'host': 2,
       'handle': 7,
       'epoch': 4,

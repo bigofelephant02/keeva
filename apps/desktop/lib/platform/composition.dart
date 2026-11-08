@@ -18,6 +18,7 @@ import 'core_runtime.dart';
 import 'android_documents.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
+import 'vault_unlock_access.dart';
 
 const _sessionLockChannel = EventChannel('dev.keeplune/session-lock');
 
@@ -112,6 +113,9 @@ PlatformServices createPlatformServices(
       },
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
+      vaultUnlockAccess: const ChannelVaultUnlockAccess(
+        MethodChannel('dev.keeplune/core'),
+      ),
       useMetaForShortcuts: true,
       workspaceWindow: const MacosWorkspaceWindow(
         MethodChannel('dev.keeplune/core'),

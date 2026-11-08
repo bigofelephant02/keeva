@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import '../platform/vault_unlock_access.dart';
 import 'editing_authorization.dart';
 import 'editing_state.dart';
 import 'quick_unlock.dart' show quickUnlockError;
@@ -10,17 +11,15 @@ int _ordinaryAttempt = 0;
 bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
 
 Future<void> _endOrdinaryUnlock(
-  MethodChannel channel, {
+  VaultUnlockAccess access, {
   required String selection,
   required String ticket,
   int? registration,
 }) async {
   try {
-    await channel.invokeMethod<bool>('endUnlockEditingScope', {
-      'selection': selection,
-      'ticket': ticket,
-      'registration': registration,
-    });
+    await access.endScope(
+      selection: selection, ticket: ticket, restoring: false, registration: registration,
+    );
   } catch (_) {
     // A source/lock transition may already have closed this exact attempt.
   }
@@ -28,7 +27,7 @@ Future<void> _endOrdinaryUnlock(
 
 /// The platform supplies file capabilities; Rust authenticates and owns sessions.
 Future<Map<String, dynamic>> unlockSelectedVault({
-  required MethodChannel channel,
+  required VaultUnlockAccess access,
   required String? selection,
   required String password,
   required bool Function() isCurrent,
@@ -45,22 +44,19 @@ Future<Map<String, dynamic>> unlockSelectedVault({
   final attempt = restore ? null : 'vault-unlock-${++_ordinaryAttempt}';
   Map<String, dynamic>? scope;
   try {
-    scope = await channel.invokeMapMethod<String, dynamic>(
-      restore ? 'prepareRestoreUnlock' : 'prepareUnlock',
-      {'selection': selection, if (attempt != null) 'attempt': attempt},
-    );
+    scope = await access.prepare(selection, attempt);
   } on PlatformException {
     if (attempt != null)
-      await _endOrdinaryUnlock(channel, selection: selection, ticket: attempt);
+      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
     rethrow;
   } catch (_) {
     if (attempt != null)
-      await _endOrdinaryUnlock(channel, selection: selection, ticket: attempt);
+      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
     throw PlatformException(code: 'unlock', message: '无法准备解锁，请重新打开密码库');
   }
   if (!isCurrent()) {
     if (attempt != null)
-      await _endOrdinaryUnlock(channel, selection: selection, ticket: attempt);
+      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
     throw stale();
   }
   if (scope == null ||
@@ -80,7 +76,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
           (scope['registration'] is! int ||
               (scope['registration'] as int) <= 0))) {
     if (attempt != null)
-      await _endOrdinaryUnlock(channel, selection: selection, ticket: attempt);
+      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
     throw PlatformException(code: 'invalid', message: '无法确认密码库文件，请重新打开');
   }
   frb.BridgeVaultUnlock? unlocked;
@@ -141,7 +137,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
     }
     if (!restore && unlocked.editable && ordinaryRegistration != null) {
       ordinaryWriter = await authorizeUnlockVaultEditing(
-        channel: channel,
+        adopt: access.adoptWriter,
         session: BridgeUnlockState(
           host: unlocked.host.toInt(),
           handle: unlocked.sessionHandle.toInt(),
@@ -156,7 +152,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
       );
       if (!isCurrent()) throw stale();
     }
-    final accepted = await channel.invokeMethod<bool>('activateUnlocked', {
+    final accepted = await access.activate({
       'selection': selection,
       'ticket': scope['ticket'],
       'host': unlocked.host.toInt(),
@@ -242,7 +238,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
     }
     if (attempt != null) {
       await _endOrdinaryUnlock(
-        channel,
+        access,
         selection: selection,
         ticket: attempt,
         registration: ordinaryRegistration ?? 0,
@@ -250,11 +246,12 @@ Future<Map<String, dynamic>> unlockSelectedVault({
     }
     if (restore) {
       try {
-        await channel.invokeMethod<bool>('endRestoreUnlockScope', {
-          'selection': selection,
-          'ticket': scope['ticket'],
-          'registration': scope['registration'],
-        });
+        await access.endScope(
+          selection: selection,
+          ticket: scope['ticket'] as String,
+          restoring: true,
+          registration: scope['registration'] as int,
+        );
       } catch (_) {
         // A successful activation or later source already closed this scope.
       }
@@ -267,7 +264,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
         unlocked.epoch > BigInt.zero) {
       if (unlocked.sessionHandle <= BigInt.from(0x7fffffffffffffff) &&
           unlocked.epoch <= BigInt.from(0x7fffffffffffffff)) {
-        await revokeVaultUnlockResult(channel, {
+        await revokeVaultUnlockResult(access, {
           'selection': selection,
           'host': unlocked.host.toInt(),
           'handle': unlocked.sessionHandle.toInt(),
@@ -294,7 +291,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
 /// First post-unlock queries may still fail. Revoke only this exact returned
 /// session and its matching platform presentation, never a newer UI session.
 Future<void> revokeVaultUnlockResult(
-  MethodChannel channel,
+  VaultUnlockAccess access,
   Map<String, dynamic> result,
 ) async {
   if (result['host'] is! int ||
@@ -314,7 +311,7 @@ Future<void> revokeVaultUnlockResult(
     ordinaryWriter: result.containsKey('authority'),
   );
   try {
-    await channel.invokeMethod<bool>('revokeUnlocked', {
+    await access.revoke({
       'selection': result['selection'],
       'host': result['host'],
       'handle': result['handle'],

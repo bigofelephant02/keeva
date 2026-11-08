@@ -1,3 +1,4 @@
+import 'package:keeplune/platform/vault_unlock_access.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/editing_authorization.dart';
@@ -325,7 +326,7 @@ void main() {
     RustLib.initMock(api: SyntheticRustApi());
   });
   Future<Map<String, dynamic>> unlock() => unlockSelectedVault(
-    channel: channel,
+    access: ChannelVaultUnlockAccess(channel),
     selection: 'synthetic',
     password: 'synthetic-only',
     isCurrent: () => current,
@@ -369,7 +370,7 @@ void main() {
         isCurrent: () => current,
       );
       if (claimAccepted) {
-        expect((await result).writer, BigInt.from(17));
+        expect((await result)?.writer, BigInt.from(17));
       } else {
         await expectLater(result, throwsA(failure('core_4')));
       }
@@ -399,7 +400,7 @@ void main() {
         if (mode == 'cancelled')
           api.unlockError = frb.BridgeQuickUnlockError.cancelled;
         final work = unlockSelectedVault(
-          channel: channel,
+          access: ChannelVaultUnlockAccess(channel),
           selection: 'synthetic',
           password: '',
           quick: true,
@@ -697,7 +698,7 @@ void main() {
   }
   test('post-publication read failure uses the ordinary owner rather than recovery owner', () async {
     final result = await unlock();
-    await revokeVaultUnlockResult(channel, result);
+    await revokeVaultUnlockResult(ChannelVaultUnlockAccess(channel), result);
     expect(calls('abandon-writer'), 1);
     expect(calls('abandon-token'), 1);
     expect(calls('native:revoke'), 1);
@@ -705,7 +706,7 @@ void main() {
   test('late post-publication cleanup keeps the subsequently unlocked Native token', () async {
     final result = await unlock();
     newerNativeToken = true;
-    await revokeVaultUnlockResult(channel, result);
+    await revokeVaultUnlockResult(ChannelVaultUnlockAccess(channel), result);
     expect(newerNativeToken, true);
     expect(calls('abandon-writer'), 1);
     expect(calls('abandon-token'), 1);
