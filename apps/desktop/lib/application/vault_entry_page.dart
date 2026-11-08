@@ -77,7 +77,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     setState(() {});
   }
 
-  void revokeForSystemEvent({bool cancelFileWork = false}) {
+  void revokeSession({bool cancelFileWork = false}) {
     if (!mounted) return;
     final shouldLock = model.unlocked ||
         authentication != null ||
@@ -245,8 +245,8 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       execute: createVault,
     ),
     AppCommand.lock: CommandBinding(
-      enabled: () => mounted && model.unlocked,
-      execute: model.lock,
+      enabled: () => mounted && (model.unlocked || model.busy),
+      execute: () => revokeSession(cancelFileWork: true),
     ),
   })
     ..registerRecentVaultCommands(
@@ -328,10 +328,10 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
             KNotice(message, kind: KNoticeKind.error),
         ],
         systemLockEvents: widget.systemLockEvents,
-        onSystemLock: () => revokeForSystemEvent(cancelFileWork: true),
-        onDetach: () => revokeForSystemEvent(cancelFileWork: true),
+        onSystemLock: () => revokeSession(cancelFileWork: true),
+        onDetach: () => revokeSession(cancelFileWork: true),
         // The system picker can briefly hide the app without ending file work.
-        onBackground: revokeForSystemEvent,
+        onBackground: revokeSession,
         accessPage: (_) => accessPage(),
         workspace: workspace == null
             ? null

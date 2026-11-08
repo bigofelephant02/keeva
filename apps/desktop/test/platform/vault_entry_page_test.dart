@@ -164,6 +164,28 @@ void main() {
     expect(entry.name, 'Synthetic.kdbx');
   });
 
+  testWidgets('the standard lock shortcut cancels a pending document unlock', (
+    tester,
+  ) async {
+    final entry = Entry()
+      ..name = 'Synthetic.kdbx'
+      ..busy = true;
+    await tester.pumpWidget(MaterialApp(
+      home: VaultEntryPage(createUseCase: () => entry),
+    ));
+    await tester.pump();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(entry.locks, 1);
+    expect(entry.busy, isFalse);
+    expect(entry.unlocked, isFalse);
+    expect(entry.name, 'Synthetic.kdbx');
+  });
+
   testWidgets('locked vault uses the shared open keyboard command', (tester) async {
     final entry = Entry();
     await tester.pumpWidget(MaterialApp(
