@@ -119,7 +119,6 @@ class EntryDetailHeader extends StatelessWidget {
     this.showFavorite = true,
     this.recycled = false,
     this.editable = false,
-    this.showGenerator = false,
     this.editTooltip = '编辑条目',
   });
 
@@ -128,7 +127,7 @@ class EntryDetailHeader extends StatelessWidget {
   final List<String> locationSegments;
   final Widget leading;
   final ActionRegistry commands;
-  final bool favorite, showFavorite, recycled, editable, showGenerator;
+  final bool favorite, showFavorite, recycled, editable;
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +167,6 @@ class EntryDetailHeader extends StatelessWidget {
             commands: commands,
             editable: editable,
             recycled: recycled,
-            showGenerator: showGenerator,
           ),
         ],
       ),
@@ -182,18 +180,16 @@ class EntryDetailMoreMenu extends StatelessWidget {
     required this.commands,
     this.editable = false,
     this.recycled = false,
-    this.showGenerator = false,
   });
 
   final ActionRegistry commands;
-  final bool editable, recycled, showGenerator;
+  final bool editable, recycled;
 
   @override
   Widget build(BuildContext context) {
     final readActions = {
       AppCommand.attachments: '附件…',
       AppCommand.history: '历史记录…',
-      if (showGenerator) AppCommand.generatePassword: '生成密码',
     };
     final editActions = {
       if (editable && !recycled) ...{
@@ -332,7 +328,6 @@ class EntryDetailReadingPane extends StatelessWidget {
         editable: editable,
         recycled: recycled,
         editTooltip: editTooltip,
-        showGenerator: commands.bindings.containsKey(AppCommand.generatePassword),
       ),
       tags: detail?.tags ?? const [],
       inheritedTags: detail?.inheritedTags ?? const [],

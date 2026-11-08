@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../platform/composition.dart';
 import 'app_preferences.dart';
-import '../password_generator.dart';
 import '../entry_list_row.dart';
 import '../group_labels.dart';
 import '../group_editor_dialog.dart';
@@ -1264,10 +1263,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       enabled: () => detailCurrent,
       execute: () => supplemental(true),
     ),
-    AppCommand.generatePassword: CommandBinding(
-      enabled: () => detailCurrent,
-      execute: generator,
-    ),
   });
   @override
   void initState() {
@@ -1394,32 +1389,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         actionError = null;
       },
       onLoaded: (result) => widget.onIconLoaded?.call(result.icon),
-    );
-  }
-
-  Future<void> generator() async {
-    final metadata = detail;
-    if (metadata == null || !detailCurrent) return;
-    final access = widget.access;
-    await structureDialogs.show<void>(
-      context,
-      (_) => KDialog(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: PasswordGenerator(
-            inline: true,
-            showUseAction: false,
-            generate: (options) => access.generate(
-              metadata.revision.toInt(),
-              options,
-            ),
-            copy: access.canCopy ? access.copyGenerated : null,
-            onGenerated: (_) {},
-            onBusyChanged: (_) {},
-          ),
-        ),
-      ),
-      barrierDismissible: true,
     );
   }
 
