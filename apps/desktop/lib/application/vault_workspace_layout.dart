@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'action_registry.dart';
 import 'window_navigation.dart';
 
 /// The desktop layout baseline, evaluated against the available content width.
@@ -20,6 +21,14 @@ class VaultWorkspaceLayout {
   bool get wide => width >= threeColumnMinimum;
   bool get medium => !wide && width >= 820;
   bool get narrow => !wide && !medium;
+
+  NavigationPane? returnFrom(
+    WindowNavigation navigation, {
+    bool editorOpen = false,
+  }) =>
+      narrow && !editorOpen && navigation.pane != NavigationPane.entries
+          ? navigation.pane
+          : null;
 
   ({bool sidebar, bool entries, bool detail}) visiblePanes(
     WindowNavigation navigation, {
@@ -108,21 +117,19 @@ class VaultWorkspacePanes extends StatelessWidget {
   );
 }
 
-
 class VaultWorkspaceToolbar extends StatelessWidget implements PreferredSizeWidget {
   const VaultWorkspaceToolbar({
     super.key,
     required this.title,
-    required this.onToggleSidebar,
-    required this.onNewEntry,
-    required this.onLock,
+    required this.commands,
     this.returnFrom,
     this.onBack,
   });
 
   final String title;
   final NavigationPane? returnFrom;
-  final VoidCallback? onToggleSidebar, onNewEntry, onLock, onBack;
+  final ActionRegistry commands;
+  final VoidCallback? onBack;
 
   @override
   Size get preferredSize => const Size.fromHeight(48);
@@ -141,7 +148,7 @@ class VaultWorkspaceToolbar extends StatelessWidget implements PreferredSizeWidg
                   key: const Key('workspace-sidebar'),
                   tooltip: onBack == null ? '显示或隐藏侧边栏' : '返回',
                   icon: Icon(onBack == null ? Icons.view_sidebar_outlined : Icons.arrow_back),
-                  onPressed: onBack ?? onToggleSidebar,
+                  onPressed: onBack ?? commands.callback(AppCommand.toggleSidebar),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -160,13 +167,13 @@ class VaultWorkspaceToolbar extends StatelessWidget implements PreferredSizeWidg
                   key: const Key('new-entry'),
                   tooltip: '新建条目',
                   icon: const Icon(Icons.add),
-                  onPressed: onNewEntry,
+                  onPressed: commands.callback(AppCommand.newEntry),
                 ),
                 KIconButton(
                   key: const Key('lock'),
                   tooltip: '锁定密码库',
                   icon: const Icon(Icons.lock_outline),
-                  onPressed: onLock,
+                  onPressed: commands.callback(AppCommand.lock),
                 ),
               ],
             ),

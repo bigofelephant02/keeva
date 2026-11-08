@@ -703,22 +703,20 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               navigation,
               hasSelection: selected != null,
             );
-            final back = layout.narrow && navigation.pane != NavigationPane.entries;
+            final returnFrom = layout.returnFrom(navigation);
             void showEntries() => navigationController.showPane(NavigationPane.entries);
             return PopScope(
-              canPop: !back,
+              canPop: returnFrom == null,
               onPopInvokedWithResult: (didPop, _) {
-                if (!didPop && back) showEntries();
+                if (!didPop && returnFrom != null) showEntries();
               },
               child: Column(
                 children: [
                   VaultWorkspaceToolbar(
                     title: widget.name,
-                    returnFrom: back ? navigation.pane : null,
-                    onBack: back ? showEntries : null,
-                    onToggleSidebar: workspaceCommands.callback(AppCommand.toggleSidebar),
-                    onNewEntry: workspaceCommands.callback(AppCommand.newEntry),
-                    onLock: workspaceCommands.callback(AppCommand.lock),
+                    returnFrom: returnFrom,
+                    onBack: returnFrom == null ? null : showEntries,
+                    commands: workspaceCommands,
                   ),
                   Expanded(
                     child: VaultWorkspacePanes(

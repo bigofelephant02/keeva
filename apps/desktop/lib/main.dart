@@ -8247,10 +8247,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       });
     }
     final unlocked = token != null;
-    final compactWindow = MediaQuery.sizeOf(context).width < 820;
+    final windowLayout = VaultWorkspaceLayout(MediaQuery.sizeOf(context).width);
+    final compactWindow = windowLayout.narrow;
     final nativeWindow = defaultTargetPlatform == TargetPlatform.macOS;
-    final toolbarBack = compactWindow && !workspaceOpen &&
-        navigation.pane != NavigationPane.entries;
+    final returnFrom = windowLayout.returnFrom(
+      navigation,
+      editorOpen: workspaceOpen,
+    );
     return CallbackShortcuts(
       bindings: {
         ...workspaceShortcutBindings(commands, useMeta: true),
@@ -8326,13 +8329,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 ? unlocked
                     ? VaultWorkspaceToolbar(
                         title: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
-                        returnFrom: toolbarBack ? navigation.pane : null,
-                        onBack: toolbarBack
-                            ? () => navigationController.showPane(NavigationPane.entries)
-                            : null,
-                        onToggleSidebar: commandHandler(AppCommand.toggleSidebar),
-                        onNewEntry: commandHandler(AppCommand.newEntry),
-                        onLock: commandHandler(AppCommand.lock),
+                        returnFrom: returnFrom,
+                        onBack: returnFrom == null
+                            ? null
+                            : () => navigationController.showPane(NavigationPane.entries),
+                        commands: commands,
                       )
                     : null
                 : AppBar(

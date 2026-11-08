@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
 import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/keelune_theme.dart';
@@ -10,6 +11,50 @@ const entries = Key('test-entries');
 const detail = Key('test-detail');
 
 void main() {
+  testWidgets('toolbar returns from a narrow detail and uses shared commands',
+      (tester) async {
+    const navigation = WindowNavigation(pane: NavigationPane.detail);
+    final invoked = <AppCommand>[];
+    final commands = ActionRegistry({
+      for (final command in [AppCommand.toggleSidebar, AppCommand.lock])
+        command: CommandBinding(
+          enabled: () => true,
+          execute: () => invoked.add(command),
+        ),
+    });
+    var returned = false;
+
+    Future<void> show(double width, {bool editorOpen = false}) async {
+      final returnFrom = VaultWorkspaceLayout(width).returnFrom(
+        navigation,
+        editorOpen: editorOpen,
+      );
+      await tester.pumpWidget(MaterialApp(
+        theme: KeepluneTheme.create(Brightness.light),
+        home: Scaffold(
+          appBar: VaultWorkspaceToolbar(
+            title: '密码库',
+            returnFrom: returnFrom,
+            onBack: returnFrom == null ? null : () => returned = true,
+            commands: commands,
+          ),
+        ),
+      ));
+    }
+
+    await show(600);
+    await tester.tap(find.byTooltip('返回'));
+    expect(returned, isTrue);
+    expect(invoked, isEmpty);
+    await show(600, editorOpen: true);
+    expect(find.byTooltip('返回'), findsNothing);
+    await show(850);
+    await tester.tap(find.byTooltip('显示或隐藏侧边栏'));
+    await tester.tap(find.byTooltip('锁定密码库'));
+    await tester.pump();
+    expect(invoked, [AppCommand.toggleSidebar, AppCommand.lock]);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('shared panes fit their constraints in ${brightness.name}', (
       tester,
