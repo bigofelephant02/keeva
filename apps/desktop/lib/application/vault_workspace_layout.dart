@@ -141,6 +141,65 @@ class VaultWorkspaceBody extends StatefulWidget {
     this.paneWidthStorage,
   });
 
+  factory VaultWorkspaceBody.session({
+    required GlobalKey<VaultWorkspaceBodyState> key,
+    required WindowNavigation navigation,
+    required WindowNavigationController navigationController,
+    required bool hasSelection,
+    required bool editorOpen,
+    required String title,
+    required ActionRegistry commands,
+    required WorkspacePaneBuilder sidebar,
+    required WorkspacePaneBuilder entries,
+    required FocusNode inspectorFocus,
+    required WidgetBuilder inspector,
+    WorkspacePaneWidthStorage? paneWidthStorage,
+    bool showToolbar = true,
+    VoidCallback? onEditorBack,
+  }) {
+    void back() => navigationController.showPane(NavigationPane.entries);
+    return VaultWorkspaceBody(
+      key: key,
+      navigation: navigation,
+      hasSelection: hasSelection,
+      editorOpen: editorOpen,
+      toolbarTitle: title,
+      toolbarCommands: showToolbar ? commands : null,
+      paneWidthStorage: paneWidthStorage,
+      onBack: back,
+      onEditorBack: onEditorBack,
+      sidebar: sidebar,
+      entries: entries,
+      detail: (context, layout) => Material(
+        color: Theme.of(context).colorScheme.surface,
+        child: Column(
+          children: [
+            if (layout.narrow && !showToolbar && !editorOpen)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: KTextAction.icon(
+                  key: const Key('detail-to-list'),
+                  onPressed: back,
+                  icon: const Icon(Icons.arrow_back),
+                  label: const Text('条目'),
+                ),
+              ),
+            Expanded(
+              child: Focus(
+                focusNode: inspectorFocus,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: editorOpen ? null : inspectorFocus.requestFocus,
+                  child: inspector(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   final WindowNavigation navigation;
   final bool hasSelection, editorOpen;
   final double sidebarWidth, preferredListWidth;

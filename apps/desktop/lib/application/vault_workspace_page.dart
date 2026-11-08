@@ -1167,30 +1167,19 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         enabled: () => canMoveEntrySelection,
         move: moveSelectionBy,
       ),
-      child: VaultWorkspaceBody(
+      child: VaultWorkspaceBody.session(
         key: workspaceNavigationCommands.bodyKey,
-        paneWidthStorage: services.paneWidthStorage,
         navigation: navigation,
+        navigationController: navigationController,
         hasSelection: selected != null,
         editorOpen: editingEntry,
-        onBack: () => navigationController.showPane(NavigationPane.entries),
-        toolbarTitle: savedVaultName?.isNotEmpty == true
-            ? savedVaultName
-            : widget.name,
-        toolbarCommands: workspaceCommands,
+        title: savedVaultName?.isNotEmpty == true ? savedVaultName! : widget.name,
+        commands: workspaceCommands,
+        paneWidthStorage: services.paneWidthStorage,
         sidebar: (_, layout) => navigationPane(layout),
         entries: (_, layout) => listPane(narrow: layout.narrow),
-        detail: (context, _) => Material(
-          color: Theme.of(context).colorScheme.surface,
-          child: Focus(
-            focusNode: inspectorFocus,
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: editingEntry ? null : inspectorFocus.requestFocus,
-              child: detailPane(),
-            ),
-          ),
-        ),
+        inspectorFocus: inspectorFocus,
+        inspector: (_) => detailPane(),
       ),
     );
   }

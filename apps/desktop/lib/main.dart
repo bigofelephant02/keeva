@@ -7292,62 +7292,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             ),
         ],
         workspace: unlocked
-            ? VaultWorkspaceBody(
-                  key: workspaceNavigationCommands.bodyKey,
-                  toolbarTitle: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
-                  toolbarCommands: nativeWindow ? commands : null,
-                  onBack: () => navigationController.showPane(NavigationPane.entries),
-                  onEditorBack: () => unawaited(closeEntryWorkspace()),
-                  navigation: navigation,
-                  hasSelection: selected != null,
-                  editorOpen: workspaceOpen,
-                  paneWidthStorage: workspaceWindow,
-                  sidebar: (_, layout) => sidebarPane(layout, nativeWindow),
-                    entries: (_, layout) => entryListPane(layout),
-                    detail: (context, layout) => Material(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surface,
-                            child: Column(
-                              children: [
-                                if (layout.narrow && !nativeWindow && !workspaceOpen)
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: KTextAction.icon(
-                                      key: const Key(
-                                        'detail-to-list',
-                                      ),
-                                      onPressed: () =>
-                                          navigationController
-                                              .showPane(
-                                                NavigationPane
-                                                    .entries,
-                                              ),
-                                      icon: const Icon(
-                                        Icons.arrow_back,
-                                      ),
-                                      label: const Text('条目'),
-                                    ),
-                                  ),
-                                Expanded(
-                                  child: Focus(
-                                    focusNode: inspectorActionFocus,
-                                    child: GestureDetector(
-                                      behavior:
-                                          HitTestBehavior.translucent,
-                                      onTap: workspaceOpen
-                                          ? null
-                                          : () => inspectorActionFocus
-                                                .requestFocus(),
-                                      child: workspaceOpen
-                                          ? entryEditor()
-                                          : detailPanel(),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+            ? VaultWorkspaceBody.session(
+                key: workspaceNavigationCommands.bodyKey,
+                navigation: navigation,
+                navigationController: navigationController,
+                hasSelection: selected != null,
+                editorOpen: workspaceOpen,
+                title: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
+                commands: commands,
+                showToolbar: nativeWindow,
+                paneWidthStorage: workspaceWindow,
+                onEditorBack: () => unawaited(closeEntryWorkspace()),
+                sidebar: (_, layout) => sidebarPane(layout, nativeWindow),
+                entries: (_, layout) => entryListPane(layout),
+                inspectorFocus: inspectorActionFocus,
+                inspector: (_) => workspaceOpen ? entryEditor() : detailPanel(),
               )
             : null,
         accessPage: (_) => VaultAccessPage.forSession(
