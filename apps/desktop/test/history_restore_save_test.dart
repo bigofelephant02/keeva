@@ -41,7 +41,9 @@ class HistoryCore extends SyntheticCore {
 }
 
 Future<void> openHistory(WidgetTester tester, {int index = 0}) async {
-  await tester.tap(find.byTooltip('历史记录'));
+  await tester.tap(find.byTooltip('更多条目操作'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('历史记录…'));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(ValueKey('history-$index')));
   await tester.pumpAndSettle();

@@ -17,6 +17,7 @@ import 'application/workspace_entry_query.dart';
 import 'application/vault_open_flow.dart';
 import 'application/vault_navigation_location.dart';
 import 'application/vault_workspace_layout.dart';
+import 'application/vault_workspace_access.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
 import 'platform/safe_write_access.dart';
@@ -35,7 +36,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'bridge/group_queries.dart';
 import 'bridge/backup_browser.dart';
 import 'bridge/backup_restore.dart' as backup_restore;
-import 'bridge/attachment_export.dart' as attachment_export;
 import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'bridge/recovery_discard.dart' as recovery_discard;
@@ -8018,6 +8018,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         started == operation &&
         selected == id &&
         selectionRequest == selection;
+    final access = RustVaultWorkspaceAccess(
+      session,
+      valid,
+      attachmentExportAccess:
+          ref.read(platformServicesProvider).attachmentExportAccess,
+    );
     bool changed = false;
     editing = true;
     final route = DialogRoute<void>(
@@ -8028,46 +8034,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return AttachmentsDialog(
           editable: current['editable'] == true && !selectedRecycled,
           initialRevision: initialRevision,
-          preview: (name, revision) async {
-            if (!valid()) return null;
-            return attachment_bridge.previewEntryAttachmentText(
-              session,
-              id,
-              revision,
-              name,
-              isCurrent: valid,
-            );
-          },
-          refreshRevision: () async {
-            final detail = await readEntryDetail(session, id);
-            return valid() ? detail.revision.toInt() : null;
-          },
-          request: (offset, revision) async {
-            if (!valid()) return null;
-            return attachment_bridge.readEntryAttachments(
-              session,
-              id,
-              revision,
-              offset,
-              isCurrent: valid,
-            );
-          },
+          preview: (name, revision) =>
+              access.previewAttachment(id, revision, name),
+          refreshRevision: () async => (await access.detail(id)).revision.toInt(),
+          request: (offset, revision) => access.attachments(id, revision, offset),
+          export: access.canExportAttachment
+              ? (name, revision) => access.exportAttachment(id, revision, name)
+              : null,
           action: (method, args) async {
             if (!valid()) return false;
-            if (method == 'exportAttachment') {
-              final unlocked = BridgeUnlockState.parse(current);
-              final access = ref.read(platformServicesProvider).attachmentExportAccess;
-              if (unlocked == null || access == null) return false;
-              final exported = await attachment_export.exportEntryAttachment(
-                session: unlocked,
-                access: access,
-                entryId: id,
-                attachmentName: args['name'] as String,
-                expectedRevision: BigInt.from(args['revision'] as int),
-                isCurrent: valid,
-              );
-              return valid() && exported == true;
-            }
             await saveSubmittedChangesForTask(
               current,
               args['revision'] as int,
@@ -8152,6 +8127,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     bool sameSession() => mounted && started == operation && token == current;
     bool valid() =>
         sameSession() && selected == id && selectionRequest == selection;
+    final access = RustVaultWorkspaceAccess(session, valid);
     final route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
@@ -8263,41 +8239,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           controllers: controllers,
           editable: current['editable'] == true,
           initialRevision: initialRevision,
-          refreshRevision: () async {
-            final detail = await readEntryDetail(session, id);
-            return valid() ? detail.revision.toInt() : null;
-          },
-          page: (offset, revision) async {
-            if (!valid()) return null;
-            return history_bridge.readHistoryPage(
-              session,
-              id,
-              revision,
-              offset,
-              isCurrent: valid,
-            );
-          },
-          detail: (index, revision) async {
-            if (!valid()) return null;
-            return history_bridge.readHistoryDetail(
-              session,
-              id,
-              revision,
-              index,
-              isCurrent: valid,
-            );
-          },
-          field: (index, revision, name) async {
-            if (!valid()) return null;
-            return history_bridge.readHistoryField(
-              session,
-              id,
-              revision,
-              index,
-              name,
-              isCurrent: valid,
-            );
-          },
+          refreshRevision: () async => (await access.detail(id)).revision.toInt(),
+          page: (offset, revision) => access.history(id, revision, offset),
+          detail: (index, revision) => access.historyDetail(id, revision, index),
+          field: (index, revision, name) =>
+              access.historyField(id, revision, index, name),
           restore: (index, revision) => applyHistory(index, revision),
           remove: (index, revision) =>
               applyHistory(index, revision, deleting: true),

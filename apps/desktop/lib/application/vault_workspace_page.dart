@@ -1013,14 +1013,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         barrierDismissible: false,
         builder: (_) => AttachmentsDialog(
           editable: false,
-          action: access.canExportAttachment
-              ? (method, args) async =>
-                  method == 'exportAttachment' &&
-                  await access.exportAttachment(
-                    id,
-                    args['revision'] as int,
-                    args['name'] as String,
-                  )
+          export: access.canExportAttachment
+              ? (name, revision) => access.exportAttachment(id, revision, name)
               : null,
           initialRevision: revision,
           request: (offset, revision) =>

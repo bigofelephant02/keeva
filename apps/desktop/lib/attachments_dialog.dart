@@ -12,6 +12,7 @@ class AttachmentsDialog extends StatefulWidget {
     required this.initialRevision,
     required this.refreshRevision,
     this.action,
+    this.export,
     this.preview,
   }) : assert(!editable || action != null);
   final bool editable;
@@ -20,6 +21,7 @@ class AttachmentsDialog extends StatefulWidget {
   final Future<int?> Function() refreshRevision;
   final Future<bool> Function(String, Map<String, dynamic>)? action;
   final Future<String?> Function(String, int)? preview;
+  final Future<bool> Function(String, int)? export;
   @override
   State<AttachmentsDialog> createState() => _AttachmentsDialogState();
 }
@@ -114,7 +116,11 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
 
   Future<void> perform(String method, [String? name]) async {
     final action = widget.action;
-    if (action == null || (submissionBlocked && method != 'exportAttachment')) return;
+    final export = widget.export;
+    final exporting = method == 'exportAttachment';
+    if (exporting ? export == null || name == null : action == null || submissionBlocked) {
+      return;
+    }
     final id = request;
     setState(() {
       working = true;
@@ -122,12 +128,14 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       status = null;
     });
     try {
-      final accepted = await action(method, {
-        'revision': revision,
-        if (name != null) 'name': name,
-      });
+      final accepted = exporting
+          ? await export!(name!, revision)
+          : await action!(method, {
+              'revision': revision,
+              if (name != null) 'name': name,
+            });
       if (!current(id) || !accepted) return;
-      if (method == 'exportAttachment') {
+      if (exporting) {
         setState(() => status = '已导出附件');
       } else {
         setState(() => status = method == 'addAttachment' ? '附件已添加' : '附件已删除');
@@ -209,7 +217,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                                   onPressed: working ? null : () => openPreview(item),
                                   icon: const Icon(Icons.preview_outlined),
                                 ),
-                              if (widget.action != null)
+                              if (widget.export != null)
                                 KIconButton(
                                   tooltip: '导出附件',
                                   onPressed: working
