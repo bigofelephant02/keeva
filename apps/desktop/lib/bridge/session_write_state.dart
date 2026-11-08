@@ -55,3 +55,31 @@ Future<frb.BridgeSessionWriteState> readCleanSessionWriteState(
   }
   return state;
 }
+
+/// Acquires write authority for the exact clean revision observed before the
+/// system prompt. A revoked command or a refused grant never reaches a write.
+Future<frb.BridgeSessionWriteState?> authorizeCleanSessionWrite(
+  BridgeUnlockState session, {
+  required bool Function() isCurrent,
+  BigInt? expectedRevision,
+  Future<bool> Function()? renewAuthorization,
+  required String conflictMessage,
+}) async {
+  if (!isCurrent()) return null;
+  final state = await readCleanSessionWriteState(
+    session,
+    isCurrent: isCurrent,
+    expectedRevision: expectedRevision,
+    requireWriter: renewAuthorization == null,
+    conflictMessage: conflictMessage,
+  );
+  if (state.canSave) return state;
+  if (!isCurrent() || !await renewAuthorization!() || !isCurrent()) return null;
+  return readCleanSessionWriteState(
+    session,
+    isCurrent: isCurrent,
+    expectedRevision: state.revision,
+    requireWriter: true,
+    conflictMessage: conflictMessage,
+  );
+}

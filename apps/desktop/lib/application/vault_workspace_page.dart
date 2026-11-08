@@ -710,7 +710,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                     session: access.session,
                     isCurrent: current,
                     present: present<bool>,
-                    requireWriter: true,
+                    requireWriter: access.authorizeWrite == null,
                     restore: (revision) => access.restoreBackup(
                       read, verification, password, revision,
                       isCommandCurrent: current,

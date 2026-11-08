@@ -234,12 +234,14 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
+    bool current() => active && isCurrent();
+    final confirmed = await _authorizeMutation(revision, current);
     return withWriteAccess(session, access, () => mutateVault(
       session,
       mutation,
       access: access,
-      expectedRevision: revision,
-      isCurrent: () => active && isCurrent(),
+      expectedRevision: confirmed,
+      isCurrent: current,
     ));
   }
   Future<core.BridgeStructuralHistory> structuralHistory({
@@ -502,10 +504,27 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     final state = await readCleanSessionWriteState(
       session,
       isCurrent: isCurrent,
-      requireWriter: true,
+      requireWriter: authorizeWrite == null,
       conflictMessage: '密码库状态已改变，请重新打开后重试。',
     );
     return state.revision;
+  }
+
+  Future<int?> _authorizeMutation(int? revision, bool Function() current) async {
+    final authorize = authorizeWrite;
+    // Scoped writers obtained during unlock already carry their file grant.
+    if (authorize == null) return revision;
+    final state = await authorizeCleanSessionWrite(
+      session,
+      isCurrent: current,
+      expectedRevision: revision == null ? null : BigInt.from(revision),
+      renewAuthorization: authorize,
+      conflictMessage: '密码库状态已改变，请重新打开后重试。',
+    );
+    if (!current()) throw PlatformException(code: 'core_4', message: '操作已失效');
+    if (state == null) throw _documentWriteUnavailable();
+    onWriteAuthorizationChanged?.call(state.canSave);
+    return state.revision.toInt();
   }
 
   Future<bool> restoreBackup(
@@ -666,16 +685,18 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     DraftSubmission submission, {
     required bool Function() isSelected,
     AttachmentWriteAccess? attachmentAccess,
-  }) {
+  }) async {
     final access = writeAccess;
     if (access == null) throw _documentWriteUnavailable();
+    bool current() => active && isSelected();
+    await _authorizeMutation(revision, current);
     return commitEntryWorkspace(
       session,
       revision,
       submission,
       access: attachmentAccess ?? access(),
       retainAccess: attachmentAccess != null,
-      isCurrent: () => active && isSelected(),
+      isCurrent: current,
     );
   }
 

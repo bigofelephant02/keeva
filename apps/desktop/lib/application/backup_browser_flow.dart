@@ -157,28 +157,14 @@ Future<bool> restoreBackupAfterConfirmation({
   required bool Function() isCurrent,
   Future<bool> Function()? renewAuthorization,
 }) async {
-  if (!isCurrent()) return false;
-  final state = await readCleanSessionWriteState(
+  final state = await authorizeCleanSessionWrite(
     session,
     isCurrent: isCurrent,
     expectedRevision: revision,
-    requireWriter: renewAuthorization == null,
+    renewAuthorization: renewAuthorization,
     conflictMessage: '密码库状态已改变，请重新确认恢复。',
   );
-  if (!isCurrent()) return false;
-  if (!state.canSave) {
-    if (renewAuthorization == null || !await renewAuthorization() || !isCurrent()) {
-      return false;
-    }
-    await readCleanSessionWriteState(
-      session,
-      isCurrent: isCurrent,
-      expectedRevision: revision,
-      requireWriter: true,
-      conflictMessage: '授权期间密码库状态已改变，请重新确认恢复。',
-    );
-    if (!isCurrent()) return false;
-  }
+  if (state == null || !isCurrent()) return false;
   await restoreVerifiedBackup(
     session: session,
     read: read,

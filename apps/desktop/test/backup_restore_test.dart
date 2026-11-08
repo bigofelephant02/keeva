@@ -200,6 +200,41 @@ void main() {
     expect(api.calls, 0);
   });
 
+  for (final revoke in [false, true]) {
+    test('mutation never borrows a scope after authorization changes its target: $revoke', () async {
+      final revision = api.observedRevision;
+      api.canSave = false;
+      var renewals = 0;
+      final workspace = RustVaultWorkspaceAccess(
+        session,
+        () => current,
+        writeAccess: () => macosSafeWriteAccess,
+        authorizeWrite: () async {
+          renewals++;
+          api.canSave = true;
+          if (revoke) {
+            current = false;
+          } else {
+            api.observedRevision += BigInt.one;
+          }
+          return true;
+        },
+      );
+      expect(await workspace.documentCleanRevision(), revision);
+      expect(renewals, 0);
+      await expectLater(
+        workspace.mutateStructure(
+          {'kind': 'empty_recycle_bin'},
+          revision.toInt(),
+          isCurrent: () => current,
+        ),
+        code(revoke ? 'core_4' : 'core_10'),
+      );
+      expect(renewals, 1);
+      expect(scopeCalls, 0);
+    });
+  }
+
   test('typed restore carries frozen revision and retention even when automatic backup disabled', () async {
     await restore();
     expect(api.calls, 1);
