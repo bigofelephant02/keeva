@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../bridge/editing_state.dart';
 import '../bridge/session_write_state.dart';
+import '../bridge/vault_unlock.dart' show VaultUnlockReceipt;
 import 'vault_workspace_access.dart';
 
 /// A UI reference to the Rust-owned session, never a decrypted vault model.
@@ -106,46 +107,52 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   Future<bool> confirmAndPublish(
-    BridgeUnlockState session, {
+    VaultUnlockReceipt receipt, {
     required int operation,
     required bool Function() isCurrent,
-    required String? authenticatedTitle,
-    WorkspaceAccessFactory? createWorkspace,
-    Future<void> Function()? onRejected,
+    required WorkspaceAccessFactory createWorkspace,
+    required Future<void> Function() onRejected,
     bool restoringSubmittedSave = false,
   }) async {
+    final session = receipt.session;
     bool current() => isCurrent() &&
         value.accepts(operation) && selectedSource == session.selection;
-    Future<bool> reject() async {
-      await onRejected?.call();
-      return false;
-    }
-    if (!current()) return reject();
-    // An accepted recovery must finish its pending save before the regular
-    // session readback. Its caller still checks the recovery revision.
-    if (!restoringSubmittedSave) {
-      try {
-        await readSessionWriteState(session, isCurrent: current);
-      } on PlatformException {
-        if (!current()) return reject();
-        rethrow;
+    var published = false;
+    try {
+      if (!current()) return false;
+      // An accepted recovery must finish its pending save before the regular
+      // session readback. Its caller still checks the recovery revision.
+      if (!restoringSubmittedSave) {
+        try {
+          await readSessionWriteState(session, isCurrent: current);
+        } on PlatformException {
+          if (!current()) return false;
+          rethrow;
+        }
+      }
+      if (!current()) return false;
+      final next = value.withSession(session);
+      final access = createWorkspace(
+        session,
+        () => current() && identical(value, next),
+      );
+      if (!current()) return false;
+      vaultTitle = receipt.vaultName;
+      _workspace = (window: next, access: access);
+      value = next;
+      if (!identical(value, next)) return false;
+      published = current();
+      if (!published) clearSession();
+      return published;
+    } finally {
+      if (!published) {
+        try {
+          await onRejected();
+        } catch (_) {
+          // A revoked host may have already returned this exact grant.
+        }
       }
     }
-    if (!current()) return reject();
-    final next = value.withSession(session);
-    final access = createWorkspace?.call(
-      session,
-      () => current() && identical(value, next),
-    );
-    if (!current()) return reject();
-    vaultTitle = authenticatedTitle;
-    _workspace = access == null ? null : (window: next, access: access);
-    value = next;
-    if (identical(value, next)) {
-      if (current()) return true;
-      clearSession();
-    }
-    return reject();
   }
 
   bool publish(BridgeUnlockState session, {required int operation}) {

@@ -2329,6 +2329,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       });
       final unlockAccess = ref.read(platformServicesProvider).vaultUnlockAccess;
       VaultUnlockReceipt? acceptedUnlock;
+      var authenticated = false;
       Map<String, dynamic>? restoredReference;
       var keepRestoredSession = false, resumedSaved = false;
       var resumedSaveConflict = false;
@@ -2375,19 +2376,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           quick: quick,
           isCurrent: current,
         );
-        acceptedUnlock = result;
+        authenticated = true;
         final session = result.session;
         if (quick) password.clear();
         final published = await sessionController.confirmAndPublish(
-          session,
+          result,
           operation: started,
           isCurrent: current,
-          authenticatedTitle: result.vaultName,
           createWorkspace: createWorkspaceAccess,
           onRejected: () => revokeVaultUnlockResult(unlockAccess, result),
           restoringSubmittedSave: resumeSubmittedSave,
         );
         if (!published) return;
+        acceptedUnlock = result;
         if (!current()) {
           await revokeVaultUnlockResult(unlockAccess, result);
           return;
@@ -2455,7 +2456,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             setState(() => error = resumedMessage(issue));
           }
         } else if (resumeSubmittedSave &&
-            acceptedUnlock == null &&
+            !authenticated &&
             issue.code == 'core_10' &&
             !recheckedConflict &&
             current()) {

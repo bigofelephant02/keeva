@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/session_write_state.dart';
+import 'package:keeplune/bridge/vault_unlock.dart' show VaultUnlockReceipt;
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -78,10 +79,9 @@ void main() {
     addTearDown(controller.dispose);
     var rejected = 0;
     Future<bool> confirm() => controller.confirmAndPublish(
-      session,
+      const VaultUnlockReceipt(session, vaultName: 'Synthetic'),
       operation: controller.advance(),
       isCurrent: () => current,
-      authenticatedTitle: 'Synthetic',
       createWorkspace: RustVaultWorkspaceAccess.new,
       onRejected: () async {
         rejected++;
@@ -114,7 +114,7 @@ void main() {
     api.failure = frb.BridgeReadError.internal;
     await expectLater(confirm(), throwsA(isA<PlatformException>()));
     expect(controller.value.session, isNull);
-    expect(rejected, 2);
+    expect(rejected, 3);
   });
   test(
     'epoch mismatch and inconsistent save/restrictions refuse results',

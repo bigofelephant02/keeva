@@ -1,5 +1,5 @@
 import 'backup_browser_flow.dart' show backupRestoreNeedsReopen;
-import '../bridge/vault_unlock.dart' show vaultAuthenticationFailure, verifyVaultUnlockSession;
+import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, vaultAuthenticationFailure, verifyVaultUnlockSession;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
@@ -619,10 +619,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
       final published = await _windowSession.confirmAndPublish(
-        session,
+        VaultUnlockReceipt(session, vaultName: result.vaultName, writer: writer),
         operation: generation,
         isCurrent: openingCurrent,
-        authenticatedTitle: result.vaultName,
         onRejected: () async {
           if (_host != owner || generation != _generation) return;
           _host = null;
