@@ -7312,6 +7312,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               hasSelection: name != null,
               recordsUnavailable: recentError != null,
             ),
+            showSettings: nativeWindow,
             focusKey: ValueKey('authentication-focus-$sourceSelection'),
             title: recovery == 4 ? '恢复保留的修改' : '解锁密码库',
             submitLabel: recovery == 4 ? '验证并恢复' : '解锁',

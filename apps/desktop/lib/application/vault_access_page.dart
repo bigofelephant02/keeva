@@ -43,6 +43,7 @@ class VaultAccessPage extends StatelessWidget {
     required this.onCreate,
     this.showCreate = true,
     this.onRetry,
+    this.onSettings,
     this.feedback,
     this.alternative,
     this.busy = false,
@@ -59,6 +60,7 @@ class VaultAccessPage extends StatelessWidget {
     required VoidCallback? onUnlock,
     String? name,
     bool showCreate = true,
+    bool showSettings = true,
     bool busy = false,
     bool canSwitchSelection = true,
     VoidCallback? onRetry,
@@ -79,6 +81,7 @@ class VaultAccessPage extends StatelessWidget {
     onOpen: commands.callback(AppCommand.open),
     onCreate: commands.callback(AppCommand.newVault),
     onRetry: onRetry,
+    onSettings: showSettings ? commands.callback(AppCommand.settings) : null,
     onUnlock: onUnlock,
     feedback: feedback,
     passwordField: Builder(
@@ -156,6 +159,7 @@ class VaultAccessPage extends StatelessWidget {
   final Widget selector, passwordField;
   final Widget? feedback, alternative;
   final VoidCallback? onUnlock, onOpen, onCreate, onRetry;
+  final VoidCallback? onSettings;
   final bool showCreate;
   final bool busy;
   final String title, submitLabel;
@@ -276,6 +280,15 @@ class VaultAccessPage extends StatelessWidget {
                             onPressed: onCreate,
                           ),
                         ],
+                      ],
+                      if (onSettings != null) ...[
+                        const SizedBox(height: KSpace.md),
+                        KButton(
+                          '设置',
+                          icon: Icons.settings_outlined,
+                          kind: KButtonKind.quiet,
+                          onPressed: onSettings,
+                        ),
                       ],
                     ],
                   ],

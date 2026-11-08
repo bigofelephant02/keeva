@@ -4,9 +4,12 @@ import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/preference_storage.dart';
 
 class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override VaultWorkspaceAccess? get workspace => null;
@@ -76,6 +79,35 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 }
 
 void main() {
+  testWidgets('locked vault opens settings through the shared shortcut', (
+    tester,
+  ) async {
+    const channel = MethodChannel('test/preferences');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => <String, dynamic>{});
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final entry = Entry()..name = 'Synthetic.kdbx';
+    final services = PlatformServices(
+      capabilities: {},
+      locations: UnsupportedLocations(),
+      runtime: UnsupportedRuntime(),
+      preferences: const ChannelPreferenceStorage(channel),
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [platformServicesProvider.overrideWithValue(services)],
+      child: MaterialApp(home: VaultEntryPage(createUseCase: () => entry)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(entry.unlocked, isFalse);
+    expect(entry.name, 'Synthetic.kdbx');
+  });
+
   testWidgets('locked vault uses the shared open keyboard command', (tester) async {
     final entry = Entry();
     await tester.pumpWidget(MaterialApp(

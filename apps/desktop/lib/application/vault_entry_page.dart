@@ -9,6 +9,8 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'vault_session_surface.dart';
 import '../recent_vault_picker.dart';
+import '../platform/composition.dart';
+import 'app_preferences.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'draft_dialogs.dart';
@@ -24,7 +26,7 @@ String vaultDisplayName(String value) {
 }
 
 /// Shared entry presentation. The injected use case owns all work and state.
-class VaultEntryPage extends StatefulWidget {
+class VaultEntryPage extends ConsumerStatefulWidget {
   const VaultEntryPage({
     super.key,
     required this.createUseCase,
@@ -36,10 +38,10 @@ class VaultEntryPage extends StatefulWidget {
   final Stream<Object?>? systemLockEvents;
   final VaultEntryUseCase Function() createUseCase;
   @override
-  State<VaultEntryPage> createState() => _VaultEntryPageState();
+  ConsumerState<VaultEntryPage> createState() => _VaultEntryPageState();
 }
 
-class _VaultEntryPageState extends State<VaultEntryPage>
+class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
     with WidgetsBindingObserver {
   late final VaultEntryUseCase model = widget.createUseCase();
   var workspaceNavigator = GlobalKey<NavigatorState>();
@@ -49,7 +51,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   final recentPicker = RecentVaultPickerFlow();
   bool creating = false, obscure = true;
   Object? authentication;
-  bool restoring = true;
+  bool restoring = true, preferencesOpen = false;
   String? validation;
   StreamSubscription<Object?>? systemLockSubscription;
   @override
@@ -216,7 +218,31 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     }
   }
 
+  Future<void> openPreferences() async {
+    setState(() => preferencesOpen = true);
+    try {
+      await openWorkspacePreferences(
+        context: context,
+        ref: ref,
+        backupActions: const {},
+        isCurrent: () => mounted && !model.unlocked,
+        showRestoreNavigation:
+            ref.read(platformServicesProvider).entryMetadataDirectory != null,
+        showBackupOptions:
+            ref.read(platformServicesProvider).documentEditingSaveAccess != null,
+      );
+    } finally {
+      if (mounted) setState(() => preferencesOpen = false);
+    }
+  }
+
   late final commands = ActionRegistry({
+    AppCommand.settings: CommandBinding(
+      enabled: () => mounted && !restoring && !model.unlocked &&
+          !preferencesOpen && canChangeVault &&
+          ref.read(platformServicesProvider).preferences != null,
+      execute: openPreferences,
+    ),
     AppCommand.open: CommandBinding(
       enabled: () => canChangeVault,
       execute: () async {
