@@ -31,13 +31,13 @@ class SettingsCore extends SyntheticCore {
   }
 }
 
-Future<void> nativeSettings(WidgetTester tester) async {
+Future<void> nativeSettings(WidgetTester tester, SyntheticCore core) async {
   unawaited(
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           coreChannel.name,
           const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('vaultSettingsRequested'),
+            MethodCall('vaultSettingsRequested', core.reportedInterface),
           ),
           (_) {},
         ),
@@ -151,7 +151,7 @@ void main() {
   ) async {
     final core = SettingsCore();
     await prepare(tester, core);
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     expect(find.byType(VaultSettingsDialog), findsOneWidget);
     expect(core.settingsReads, 1);
     await tester.enterText(
@@ -175,7 +175,7 @@ void main() {
   ) async {
     final core = SettingsCore();
     await prepare(tester, core);
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     await click(tester, find.byKey(const Key('vault-recycle-policy')));
     await click(tester, find.text('停用').last);
     expect(find.textContaining('已有回收站内容会保留'), findsOneWidget);
@@ -196,7 +196,7 @@ void main() {
     final core = SettingsCore();
     core.settings['recycle_bin_enabled'] = null;
     await prepare(tester, core);
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     expect(find.text('库内未设置（按默认启用）'), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('vault-settings-name')),
@@ -287,7 +287,7 @@ void main() {
     (tester) async {
       final core = SettingsCore();
       await prepare(tester, core);
-      await nativeSettings(tester);
+      await nativeSettings(tester, core);
       await tester.enterText(find.byKey(const Key('history-size')), '2');
       await click(tester, find.widgetWithText(FilledButton, '保存'));
       expect(core.mutations, 0);
@@ -310,7 +310,7 @@ void main() {
     (tester) async {
       final core = SettingsCore()..failSave = true;
       await prepare(tester, core);
-      await nativeSettings(tester);
+      await nativeSettings(tester, core);
       await tester.enterText(find.byKey(const Key('history-items')), '0');
       await click(tester, find.byType(CheckboxListTile));
       await click(tester, find.widgetWithText(FilledButton, '保存'));
@@ -336,7 +336,7 @@ void main() {
       (tester) async {
         final core = SettingsCore()..failSave = true;
         await prepare(tester, core);
-        await nativeSettings(tester);
+        await nativeSettings(tester, core);
         await tester.enterText(
           find.byKey(const Key('vault-settings-name')),
           'Preserved settings',
@@ -374,7 +374,7 @@ void main() {
       core.settings['history_max_items'] = null;
       core.settings['history_max_size'] = 9007199254740993;
       await prepare(tester, core);
-      await nativeSettings(tester);
+      await nativeSettings(tester, core);
       expect(
         tester
             .widget<TextField>(find.byKey(const Key('history-size')))
@@ -399,7 +399,7 @@ void main() {
   testWidgets('changing history again clears its confirmation', (tester) async {
     final core = SettingsCore();
     await prepare(tester, core);
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     await tester.enterText(find.byKey(const Key('history-items')), '3');
     await click(tester, find.byType(CheckboxListTile));
     await tester.enterText(find.byKey(const Key('history-items')), '2');
@@ -413,7 +413,7 @@ void main() {
   ) async {
     final core = SettingsCore();
     await prepare(tester, core);
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     await tester.enterText(
       find.byKey(const Key('vault-settings-name')),
       'Unsaved settings',
@@ -432,7 +432,7 @@ void main() {
   testWidgets('read-only settings offer inspection only', (tester) async {
     final core = SettingsCore()..readOnly = true;
     await prepare(tester, core);
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     expect(find.text('当前密码库为只读，可查看设置。'), findsOneWidget);
     expect(find.widgetWithText(KPrimaryAction, '保存'), findsNothing);
     expect(core.authorizations, 0);
@@ -444,7 +444,7 @@ void main() {
   ) async {
     final core = SettingsCore()..cancelAuthorization = true;
     await prepare(tester, core);
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     await tester.enterText(
       find.byKey(const Key('vault-settings-name')),
       'Kept after cancel',
@@ -461,7 +461,7 @@ void main() {
   ) async {
     final core = SettingsCore()..saveCompletion = Completer<Object?>();
     await prepare(tester, core);
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     final controller = tester
         .widget<TextField>(find.byKey(const Key('vault-settings-name')))
         .controller!;
@@ -494,7 +494,7 @@ void main() {
     final core = SettingsCore();
     await prepare(tester, core);
     core.dirty = true;
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     expect(core.saves, 1);
     expect(core.dirty, isFalse);
     // Safe-save reads the expected revision and verified title, then settings
@@ -519,14 +519,14 @@ void main() {
       core
         ..dirty = true
         ..failSave = true;
-      await nativeSettings(tester);
+      await nativeSettings(tester, core);
       expect(core.saves, 1);
       expect(core.dirty, isTrue);
       expect(core.settingsReads, 1);
       expect(core.mutations, 0);
       expect(find.byType(VaultSettingsDialog), findsNothing);
       core.failSave = false;
-      await nativeSettings(tester);
+      await nativeSettings(tester, core);
       expect(core.saves, 2);
       expect(core.settingsReads, 4);
       expect(find.byType(VaultSettingsDialog), findsOneWidget);
@@ -542,11 +542,11 @@ void main() {
       core
         ..dirty = true
         ..saveCompletion = Completer<Object?>();
-      await nativeSettings(tester);
+      await nativeSettings(tester, core);
       expect(core.saves, 1);
       expect(core.settingsReads, 1);
       expect(find.byType(VaultSettingsDialog), findsNothing);
-      await nativeSettings(tester);
+      await nativeSettings(tester, core);
       expect(core.saves, 1);
       core.saveCompletion!.complete(null);
       await tester.pumpAndSettle();
@@ -564,7 +564,7 @@ void main() {
     core
       ..dirty = true
       ..saveCompletion = Completer<Object?>();
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     expect(core.saves, 1);
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
@@ -592,7 +592,7 @@ void main() {
       core
         ..dirty = true
         ..conflictSave = true;
-      await nativeSettings(tester);
+      await nativeSettings(tester, core);
       expect(find.text('密码库文件已改变'), findsOneWidget);
       expect(find.byType(VaultSettingsDialog), findsNothing);
       expect(core.mutations, 0);
@@ -609,7 +609,7 @@ void main() {
   ) async {
     final core = SettingsCore()..settingsRead = Completer<Object?>();
     await prepare(tester, core);
-    await nativeSettings(tester);
+    await nativeSettings(tester, core);
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           coreChannel.name,
@@ -637,7 +637,7 @@ void main() {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-      await nativeSettings(tester);
+      await nativeSettings(tester, core);
       expect(tester.takeException(), isNull);
       await tester.enterText(
         find.byKey(const Key('vault-settings-name')),

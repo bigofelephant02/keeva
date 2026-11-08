@@ -552,12 +552,15 @@ class CoreBridge {
         historyMenuContext != "blocked" && commandIsEnabled(redo ? "redoRequested" : "undoRequested")
     }
     func historyMenuTitle(redo: Bool) -> String { redo ? historyRedoTitle : historyUndoTitle }
-    func requestHistoryCommand(redo: Bool) {
-        guard historyMenuEnabled(redo: redo) else { return }
+    private func commandStamp() -> [String: Any] {
         var stamp: [String: Any] = ["selection": NSNull(), "handle": NSNull(), "epoch": NSNull()]
         if let selectionID { stamp["selection"] = selectionID }
         if let activeSession { stamp["handle"] = activeSession.handle; stamp["epoch"] = activeSession.epoch }
-        channel?.invokeMethod(redo ? "redoRequested" : "undoRequested", arguments: stamp)
+        return stamp
+    }
+    func requestHistoryCommand(redo: Bool) {
+        guard historyMenuEnabled(redo: redo) else { return }
+        channel?.invokeMethod(redo ? "redoRequested" : "undoRequested", arguments: commandStamp())
     }
     func entryMenuEnabled(recycle: Bool) -> Bool {
         guard !interfaceBlocked, entryActionStamp != nil,
@@ -582,7 +585,7 @@ class CoreBridge {
     }
     func requestAction(_ name: String) {
         guard commandIsEnabled(name) else { return }
-        channel?.invokeMethod(name, arguments: nil)
+        channel?.invokeMethod(name, arguments: commandStamp())
     }
     func requestClose(_ completion: @escaping (Bool) -> Void) {
         guard !closePending else { completion(false); return }

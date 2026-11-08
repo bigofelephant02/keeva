@@ -33,13 +33,13 @@ class RetryBackupCore extends SyntheticCore {
   }
 }
 
-Future<void> begin(WidgetTester tester) async {
+Future<void> begin(WidgetTester tester, SyntheticCore core) async {
   unawaited(
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           coreChannel.name,
           const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('manualBackupRequested'),
+            MethodCall('manualBackupRequested', core.reportedInterface),
           ),
           (_) {},
         ),
@@ -53,7 +53,7 @@ void main() {
     (tester) async {
       final core = RetryBackupCore();
       await prepare(tester, core);
-      await begin(tester);
+      await begin(tester, core);
       expect(find.text('保存未完成'), findsOneWidget);
       expect(core.attempts, ['create', 'check'], reason: core.calls.join(', '));
       expect(core.saveAsChecks, 0);
@@ -78,7 +78,7 @@ void main() {
     (tester) async {
       final core = RetryBackupCore()..cancelCheck = true;
       await prepare(tester, core);
-      await begin(tester);
+      await begin(tester, core);
       await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
       expect(core.attempts, ['create', 'check']);

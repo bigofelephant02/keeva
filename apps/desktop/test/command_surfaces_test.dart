@@ -9,7 +9,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'typed_entry_workspace_flow_test.dart' show UnconfirmedWorkspaceCore;
 import 'editing_test.dart' show SyntheticCore, prepare, stageGroup;
-import 'entry_selection_shortcut_test.dart' show menu;
+import 'entry_selection_shortcut_test.dart' show menu, stamp;
 
 void main() {
   testWidgets(
@@ -31,6 +31,14 @@ void main() {
         tester.widget<TextButton>(find.byKey(const Key('save'))).onPressed,
         isNotNull,
       );
+      await menu(
+        tester,
+        core,
+        'saveRequested',
+        captured: {...stamp(core), 'epoch': -1},
+      );
+      expect(core.saves, 0);
+      expect(core.dirty, isTrue);
       await menu(tester, core, 'saveRequested');
       expect(core.mutations, pendingMutations);
       expect(core.saves, 1);

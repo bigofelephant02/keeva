@@ -49,7 +49,7 @@ Future<void> conflict(
   bool history = false,
 }) async {
   await prepare(tester, core);
-  await nativeSettings(tester);
+  await nativeSettings(tester, core);
   await tester.enterText(
     find.byKey(const Key('vault-settings-name')),
     'Kept settings intent',

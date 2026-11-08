@@ -49,7 +49,18 @@ class WorkspaceNativeCommands {
     final selectionAction = command == AppCommand.entryEditSelection ||
         command == AppCommand.recycleSelection;
     final undoAction = command == AppCommand.undo || command == AppCommand.redo;
-    if (selectionAction || undoAction) {
+    const scoped = {
+      AppCommand.find,
+      AppCommand.newEntry,
+      AppCommand.save,
+      AppCommand.saveAs,
+      AppCommand.vaultSettings,
+      AppCommand.toggleSidebar,
+      AppCommand.closeVault,
+      AppCommand.manualBackup,
+      AppCommand.backupList,
+    };
+    if (selectionAction || undoAction || scoped.contains(command)) {
       if (arguments is! Map ||
           arguments['selection'] != selection ||
           arguments['handle'] != session?.handle ||

@@ -100,7 +100,7 @@ void main() {
     expect(find.textContaining('完成上次保存的恢复'), findsOneWidget);
     expect(find.text('Synthetic recovery candidate'), findsOneWidget);
     expect(tester.widget<KButton>(find.byKey(const Key('workspace-save'))).onPressed, isNull);
-    await nativeEvent(tester, const MethodCall('saveRequested'));
+    await nativeEvent(tester, MethodCall('saveRequested', core.reportedInterface));
     expect(core.fieldEdits, 1);
     expect(core.saves, 1);
   });
@@ -141,7 +141,7 @@ void main() {
       expect(core.executions, 1);
       expect(core.saves, 2);
       expect(core.historyRevision, 2);
-      await nativeEvent(tester, const MethodCall('saveRequested'));
+      await nativeEvent(tester, MethodCall('saveRequested', core.reportedInterface));
       expect(core.saves, 2);
       expect(
         (core.reportedInterface!['commandAvailability']

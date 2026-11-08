@@ -33,7 +33,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('saveRequested'),
+              MethodCall('saveRequested', core.reportedInterface),
             ),
             (_) {},
           );

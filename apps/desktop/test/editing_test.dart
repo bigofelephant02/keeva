@@ -2089,7 +2089,7 @@ void main() {
             .handlePlatformMessage(
               coreChannel.name,
               const StandardMethodCodec().encodeMethodCall(
-                const MethodCall('manualBackupRequested'),
+                MethodCall('manualBackupRequested', core.reportedInterface),
               ),
               (_) {},
             ),
@@ -2139,7 +2139,7 @@ void main() {
               .handlePlatformMessage(
                 coreChannel.name,
                 const StandardMethodCodec().encodeMethodCall(
-                  const MethodCall('manualBackupRequested'),
+                  MethodCall('manualBackupRequested', core.reportedInterface),
                 ),
                 (_) {},
               ),
@@ -2296,7 +2296,7 @@ void main() {
       Future<void> native(String name) async {
         await messenger.handlePlatformMessage(
           coreChannel.name,
-          StandardMethodCodec().encodeMethodCall(MethodCall(name)),
+          StandardMethodCodec().encodeMethodCall(MethodCall(name, core.reportedInterface)),
           (_) {},
         );
         await tester.pumpAndSettle();
@@ -2352,7 +2352,7 @@ void main() {
         .handlePlatformMessage(
           coreChannel.name,
           StandardMethodCodec().encodeMethodCall(
-            const MethodCall('saveRequested'),
+            MethodCall('saveRequested', core.reportedInterface),
           ),
           (_) {},
         );
@@ -2373,7 +2373,7 @@ void main() {
         .handlePlatformMessage(
           coreChannel.name,
           StandardMethodCodec().encodeMethodCall(
-            const MethodCall('newEntryRequested'),
+            MethodCall('newEntryRequested', core.reportedInterface),
           ),
           (_) {},
         );
@@ -2443,7 +2443,7 @@ void main() {
               .handlePlatformMessage(
                 coreChannel.name,
                 const StandardMethodCodec().encodeMethodCall(
-                  const MethodCall('manualBackupRequested'),
+                  MethodCall('manualBackupRequested', core.reportedInterface),
                 ),
                 (_) {},
               ),
@@ -2470,7 +2470,7 @@ void main() {
             .handlePlatformMessage(
               coreChannel.name,
               const StandardMethodCodec().encodeMethodCall(
-                const MethodCall('manualBackupRequested'),
+                MethodCall('manualBackupRequested', core.reportedInterface),
               ),
               (_) {},
             ),
@@ -2706,7 +2706,7 @@ void main() {
                   .handlePlatformMessage(
                     coreChannel.name,
                     const StandardMethodCodec().encodeMethodCall(
-                      const MethodCall('manualBackupRequested'),
+                      MethodCall('manualBackupRequested', core.reportedInterface),
                     ),
                     (_) {},
                   ),
@@ -6079,7 +6079,7 @@ void main() {
         .handlePlatformMessage(
           coreChannel.name,
           const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('saveRequested'),
+            MethodCall('saveRequested', core.reportedInterface),
           ),
           (_) {},
         );
