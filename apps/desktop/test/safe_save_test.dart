@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
+import 'package:keeplune/platform/document_files.dart';
+import 'package:keeplune/bridge/document_restore.dart';
 import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/safe_save.dart';
@@ -56,6 +58,81 @@ class SaveApi extends SyntheticRustApi {
     if (failure != null) throw failure!;
     return complete == null ? clean() : complete!();
   }
+}
+
+class RecoverySaveApi extends SaveApi {
+  int abandoned = 0;
+  @override
+  Future<frb.BridgeRecoveryUnlock> crateApiRestoreVault({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required String password,
+  }) async => frb.BridgeRecoveryUnlock(
+    host: hostHandle,
+    source: sourceHandle,
+    registration: registration,
+    sessionHandle: BigInt.one,
+    epoch: BigInt.one,
+    writer: BigInt.from(17),
+    authority: BigInt.from(18),
+  );
+
+  @override
+  Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async => frb.BridgeSessionWriteState(
+    epoch: epoch,
+    revision: BigInt.from(4),
+    dirty: true,
+    canSave: true,
+    needsRecovery: false,
+    readOnlyReasons: const [],
+  );
+
+  @override
+  Future<void> crateApiAbandonRecoveryUnlock({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt writer,
+  }) async {
+    expect(hostHandle, BigInt.two);
+    expect(sessionHandle, BigInt.one);
+    expect(epoch, BigInt.one);
+    expect(writer, BigInt.from(17));
+    abandoned++;
+  }
+}
+
+class RestoreAccess implements DocumentRestoreAccess {
+  RestoreAccess(this.accept);
+  final bool accept;
+  final calls = <String>[];
+
+  @override
+  Future<int> openRestoreScope(String selection, BigInt host, BigInt source) async {
+    calls.add('open');
+    return 30;
+  }
+
+  @override
+  Future<bool> claimRecovery(frb.BridgeRecoveryUnlock receipt) async {
+    calls.add('claim');
+    expect(receipt.registration, BigInt.from(30));
+    return accept;
+  }
+
+  @override
+  Future<void> closeRestoreScope(BigInt host, int registration) async {
+    calls.add('close');
+    expect(registration, 30);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 frb.BridgeSaveState clean({
@@ -150,6 +227,47 @@ void main() {
   );
   Future<frb.BridgeSaveState> save() =>
       safeSaveVault(session, access: macosSafeWriteAccess, isCurrent: () => current);
+  for (final outcome in ['saved', 'rejected', 'uncertain']) {
+    test('document recovery only publishes a confirmed save: $outcome', () async {
+      final recovery = RecoverySaveApi();
+      RustLib.dispose();
+      RustLib.initMock(api: recovery);
+      if (outcome == 'uncertain') recovery.failure = frb.BridgeSaveError.commitUncertain;
+      final access = RestoreAccess(outcome != 'rejected');
+      const linux = MethodChannel('test/linux-recovery-save');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final saves = <String>[];
+      messenger.setMockMethodCallHandler(linux, (call) async {
+        saves.add(call.method);
+        return call.method == 'prepareDocumentSaveScope' ? 23 : true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
+
+      final restore = restoreDocumentAndSave(
+        host: BigInt.two,
+        source: BigInt.from(3),
+        selection: 'synthetic',
+        password: 'synthetic-only',
+        access: access,
+        saveAccess: (writer) => LinuxDocumentSafeWriteAccess(
+          writer, const AppPreferences(), channel: linux,
+        ),
+        isCurrent: () => true,
+      );
+      if (outcome == 'saved') {
+        expect((await restore).sessionHandle, BigInt.one);
+      } else {
+        await expectLater(restore, throwsA(isA<PlatformException>()));
+      }
+      expect(access.calls, ['open', 'claim', 'close']);
+      expect(recovery.abandoned, outcome == 'saved' ? 0 : 1);
+      expect(recovery.calls, outcome == 'rejected' ? 0 : 1);
+      expect(saves, outcome == 'rejected'
+          ? isEmpty
+          : ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
+    });
+  }
+
   for (final outcome in ['saved', 'uncertain', 'revoked']) {
     test('Linux document save closes the exact registration after $outcome', () async {
       const linux = MethodChannel('test/linux-document-save');

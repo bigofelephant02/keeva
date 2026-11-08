@@ -358,7 +358,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         if (!current()) return;
         if (disposition == 2) {
-          final cleanup = await recovery.openRecoveryCleanup(selection, owner, source);
+          final cleanup = await recovery.openRestoreScope(selection, owner, source);
           try {
             await cleanupSavedRecoveryWithScope(
               host: owner,
@@ -367,7 +367,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               isCurrent: current,
             );
           } finally {
-            await recovery.closeRecoveryCleanup(owner, cleanup);
+            await recovery.closeRestoreScope(owner, cleanup);
           }
         } else if (disposition != 0) {
           throw PlatformException(

@@ -63,13 +63,13 @@ class _RecoveryFiles extends _Files implements DocumentRecoveryAccess {
   }
 
   @override
-  Future<int> openRecoveryCleanup(String selection, BigInt host, BigInt source) async {
+  Future<int> openRestoreScope(String selection, BigInt host, BigInt source) async {
     expect(closed, 1);
     return 4;
   }
 
   @override
-  Future<void> closeRecoveryCleanup(BigInt host, int registration) async {
+  Future<void> closeRestoreScope(BigInt host, int registration) async {
     expect(registration, 4);
     cleanupClosed++;
   }

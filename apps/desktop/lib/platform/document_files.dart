@@ -1,3 +1,4 @@
+import '../src/rust/api.dart' show BridgeRecoveryUnlock;
 import 'contracts.dart' show RecentLocation;
 
 /// File transport is injected; only encrypted staging locators enter this layer.
@@ -17,8 +18,12 @@ abstract interface class DocumentFiles {
 abstract interface class DocumentRecoveryAccess {
   Future<int?> openRecoveryRead(String selection, BigInt host, BigInt source);
   Future<void> closeRecoveryRead(BigInt host, int registration);
-  Future<int> openRecoveryCleanup(String selection, BigInt host, BigInt source);
-  Future<void> closeRecoveryCleanup(BigInt host, int registration);
+  Future<int> openRestoreScope(String selection, BigInt host, BigInt source);
+  Future<void> closeRestoreScope(BigInt host, int registration);
+}
+
+abstract interface class DocumentRestoreAccess implements DocumentRecoveryAccess {
+  Future<bool> claimRecovery(BridgeRecoveryUnlock receipt);
 }
 
 class SelectedDocument {
