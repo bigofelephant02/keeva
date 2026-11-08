@@ -482,10 +482,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
       bool sessionCurrent() => openingCurrent() && identical(_windowSession.value.session, session);
-      final confirmed = await confirmWindowSession(session, isCurrent: openingCurrent);
-      if (!confirmed || !openingCurrent()) return;
+      final published = await _windowSession.confirmAndPublish(
+        session,
+        operation: generation,
+        isCurrent: openingCurrent,
+      );
+      if (!published || !sessionCurrent()) return;
       final authenticatedName = result.vaultName?.trim();
-      if (!_windowSession.publish(session, operation: generation)) return;
       _authenticatedName =
           authenticatedName?.isNotEmpty == true ? authenticatedName : null;
       _workspace = RustVaultWorkspaceAccess(

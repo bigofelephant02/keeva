@@ -5,22 +5,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../bridge/editing_state.dart';
 import '../bridge/session_write_state.dart';
 
-/// Observe the Rust session before showing its workspace. A lock or source
-/// replacement cancels publication even when Rust has already accepted unlock.
-Future<bool> confirmWindowSession(
-  BridgeUnlockState session, {
-  required bool Function() isCurrent,
-}) async {
-  if (!isCurrent()) return false;
-  try {
-    await readSessionWriteState(session, isCurrent: isCurrent);
-  } on PlatformException {
-    if (!isCurrent()) return false;
-    rethrow;
-  }
-  return isCurrent();
-}
-
 /// A UI reference to the Rust-owned session, never a decrypted vault model.
 class WindowSession {
   WindowSession({required this.operation, this.session})
@@ -72,6 +56,27 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   int advance() {
     value = value.advance();
     return value.operation;
+  }
+
+  Future<bool> confirmAndPublish(
+    BridgeUnlockState session, {
+    required int operation,
+    required bool Function() isCurrent,
+    bool restoringSubmittedSave = false,
+  }) async {
+    bool current() => isCurrent() && value.accepts(operation);
+    if (!current()) return false;
+    // An accepted recovery must finish its pending save before the regular
+    // session readback. Its caller still checks the recovery revision.
+    if (!restoringSubmittedSave) {
+      try {
+        await readSessionWriteState(session, isCurrent: current);
+      } on PlatformException {
+        if (!current()) return false;
+        rethrow;
+      }
+    }
+    return current() && publish(session, operation: operation);
   }
 
   bool publish(BridgeUnlockState session, {required int operation}) {

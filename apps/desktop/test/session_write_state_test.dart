@@ -72,15 +72,26 @@ void main() {
     await expectLater(read(), throwsA(isA<PlatformException>()));
   });
   test('workspace publication cancels a revoked unlock but reports live failure', () async {
-    Future<bool> confirm() =>
-        confirmWindowSession(session, isCurrent: () => current);
+    final controller = WindowSessionController();
+    addTearDown(controller.dispose);
+    Future<bool> confirm() => controller.confirmAndPublish(
+      session,
+      operation: controller.advance(),
+      isCurrent: () => current,
+    );
 
-    api.completing = () => current = false;
+    api.completing = () => controller.clearSession(revokePending: true);
     expect(await confirm(), isFalse);
-    current = true;
+    expect(controller.value.session, isNull);
+
     api.completing = null;
+    expect(await confirm(), isTrue);
+    expect(controller.value.session, same(session));
+
+    controller.clearSession(revokePending: true);
     api.failure = frb.BridgeReadError.internal;
     await expectLater(confirm(), throwsA(isA<PlatformException>()));
+    expect(controller.value.session, isNull);
   });
   test(
     'epoch mismatch and inconsistent save/restrictions refuse results',

@@ -2569,14 +2569,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         if (session == null)
           throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
         if (quick) password.clear();
-        final confirmed = resumeSubmittedSave ||
-            await confirmWindowSession(session, isCurrent: current);
-        if (!confirmed || !current()) {
+        final published = await sessionController.confirmAndPublish(
+          session,
+          operation: started,
+          isCurrent: current,
+          restoringSubmittedSave: resumeSubmittedSave,
+        );
+        if (!published || !current()) {
           await revokeVaultUnlockResult(coreChannel, result);
           return;
         }
         setState(() {
-          sessionController.publish(session, operation: started);
           vaultName = (result['vaultName'] as String?)?.trim();
           if (resumeSubmittedSave) {
             dirty = true;
