@@ -259,7 +259,67 @@ class _HistoryAccess extends _EditableAccess {
   }
 }
 
+class _AttachmentAccess extends _EditableAccess {
+  int removals = 0;
+
+  @override
+  Future<BridgeAttachmentPage> attachments(String id, int revision, int offset) async =>
+      BridgeAttachmentPage(
+        epoch: BigInt.from(3), revision: BigInt.one,
+        total: saves < 2 ? BigInt.one : BigInt.zero,
+        offset: BigInt.zero,
+        attachments: [
+          if (saves < 2) BridgeAttachmentSummary(name: 'fixture.bin', bytes: BigInt.one),
+        ],
+      );
+
+  @override
+  Future<Map<String, dynamic>> mutateDocumentStructure(
+    Map<String, dynamic> mutation, int revision, {
+    required bool Function() isCurrent,
+  }) async {
+    expect(isCurrent(), isTrue);
+    expect(revision, 1);
+    expect(mutation, {
+      'kind': 'remove_attachment', 'id': 'synthetic-entry',
+      'name': 'fixture.bin', 'revision': 1,
+    });
+    removals++;
+    return {'dirty': true, 'revision': 2};
+  }
+}
+
 void main() {
+  testWidgets('document attachment removal retries the accepted save only', (
+    tester,
+  ) async {
+    final access = _AttachmentAccess();
+    await tester.pumpWidget(MaterialApp(
+      theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+      home: Scaffold(
+        body: VaultEntryDetailPane(
+          access: access, id: 'synthetic-entry', title: 'Synthetic entry',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('附件…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('删除附件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认删除'));
+    await tester.pumpAndSettle();
+    expect(access.removals, 1);
+    expect(find.text('重试保存'), findsOneWidget);
+    await tester.tap(find.text('重试保存'));
+    await tester.pumpAndSettle();
+    expect(access.removals, 1);
+    expect(access.saves, 2);
+    expect(find.text('fixture.bin'), findsNothing);
+  });
+
   testWidgets('document history restore retries its accepted revision without repeating the mutation', (
     tester,
   ) async {

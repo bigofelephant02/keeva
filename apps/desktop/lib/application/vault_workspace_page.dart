@@ -1452,6 +1452,93 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     );
   }
 
+  Future<void> showEntryAttachments(
+    VaultWorkspaceAccess access, String id, int revision,
+  ) async {
+    final writable = canEdit && access is RustVaultWorkspaceAccess ? access : null;
+    var coordinator = MutationSaveCoordinator(onUnconfirmed: writable?.blockDocumentWrites);
+    final metadata = detail;
+    (String, int)? pendingRemoval;
+    bool changed = false, blocked = false;
+    bool current() => detailCurrent && identical(access, widget.access) &&
+        identical(metadata, detail) && widget.id == id;
+    widget.onEditingChanged?.call(true);
+    try {
+      await structureDialogs.show<void>(context, (dialog) {
+        bool dialogCurrent() => current() && dialog.mounted;
+        Future<bool> remove(String method, Map<String, dynamic> arguments) async {
+          if (method != 'removeAttachment' || !dialogCurrent() || blocked) return false;
+          final name = arguments['name'] as String;
+          final expected = arguments['revision'] as int;
+          if (pendingRemoval != null && pendingRemoval != (name, expected)) return false;
+          try {
+            final result = await coordinator.run(
+              staged: pendingRemoval != null,
+              method: 'mutate',
+              arguments: const {},
+              isCurrent: dialogCurrent,
+              invoke: (method, arguments) async {
+                if (method == 'mutate') {
+                  if (await writable!.documentCleanRevision() != BigInt.from(expected)) {
+                    throw PlatformException(code: 'core_10');
+                  }
+                  return writable.mutateDocumentStructure(
+                    {'kind': 'remove_attachment', 'id': id, 'name': name, 'revision': expected},
+                    expected,
+                    isCurrent: dialogCurrent,
+                  );
+                }
+                await writable!.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
+                return {'dirty': false};
+              },
+              onStaged: (_) => pendingRemoval = (name, expected),
+            );
+            if (result == MutationSaveResult.saved && dialogCurrent()) {
+              pendingRemoval = null;
+              coordinator = MutationSaveCoordinator(onUnconfirmed: writable?.blockDocumentWrites);
+              changed = true;
+              return true;
+            }
+            if (result == MutationSaveResult.editUnconfirmed) {
+              throw PlatformException(code: 'workspace_unconfirmed');
+            }
+            return false;
+          } on PlatformException catch (failure) {
+            if (coordinator.retryBlocked || (pendingRemoval != null && failure.code == 'core_10')) {
+              blocked = true;
+              writable!.blockDocumentWrites();
+              throw PlatformException(code: 'workspace_unconfirmed');
+            }
+            if (pendingRemoval != null) {
+              throw PlatformException(
+                code: 'save_pending',
+                message: failure.message ?? '附件删除已保留，请重试保存。',
+              );
+            }
+            rethrow;
+          }
+        }
+        return PopScope(
+          canPop: writable == null,
+          child: entryAttachmentsDialog(
+            access: access,
+            id: id,
+            revision: revision,
+            allowAdd: false,
+            isSavePending: () => pendingRemoval != null && !blocked,
+            action: writable == null ? null : remove,
+          ),
+        );
+      });
+      if (changed && current()) {
+        widget.onSaved?.call();
+        await load();
+      }
+    } finally {
+      if (mounted) widget.onEditingChanged?.call(false);
+    }
+  }
+
   Future<void> supplemental(bool history) async {
     final metadata = detail;
     if (metadata == null) return;
@@ -1459,14 +1546,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     final id = widget.id;
     final revision = metadata.revision.toInt();
     if (!history) {
-      final route = entryAttachmentsRoute(
-        context,
-        access: access,
-        id: id,
-        revision: revision,
-      );
-      await Navigator.of(context).push(route);
-      await route.completed;
+      await showEntryAttachments(access, id, revision);
       return;
     }
     final controllers = List.generate(256, (_) => TextEditingController());

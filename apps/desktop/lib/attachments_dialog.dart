@@ -14,8 +14,11 @@ class AttachmentsDialog extends StatefulWidget {
     this.action,
     this.export,
     this.preview,
+    this.allowAdd = true,
+    this.isSavePending,
   }) : assert(!editable || action != null);
-  final bool editable;
+  final bool editable, allowAdd;
+  final bool Function()? isSavePending;
   final Future<BridgeAttachmentPage?> Function(int, int) request;
   final int initialRevision;
   final Future<int?> Function() refreshRevision;
@@ -32,6 +35,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
   bool loading = true, working = false, submissionBlocked = false, readFailed = false;
   String? error, status, removing, previewName;
   final previewText = TextEditingController();
+  bool get savePending => widget.isSavePending?.call() ?? false;
 
   @override
   void dispose() {
@@ -46,7 +50,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           .contains(item.name.split('.').last.toLowerCase());
 
   Future<void> openPreview(BridgeAttachmentSummary item) async {
-    if (working || loading || previewName != null) return;
+    if (working || loading || savePending || previewName != null) return;
     final id = request;
     setState(() { working = true; error = null; status = null; removing = null; });
     try {
@@ -121,6 +125,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
     if (exporting ? export == null || name == null : action == null || submissionBlocked) {
       return;
     }
+    if (savePending && (method != 'removeAttachment' || name != removing)) return;
     final id = request;
     setState(() {
       working = true;
@@ -220,7 +225,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                               if (widget.export != null)
                                 KIconButton(
                                   tooltip: '导出附件',
-                                  onPressed: working
+                                  onPressed: working || savePending
                                       ? null
                                       : () => perform(
                                           'exportAttachment',
@@ -234,7 +239,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                               if (widget.editable)
                                 KIconButton(
                                   tooltip: '删除附件',
-                                  onPressed: working || submissionBlocked
+                                  onPressed: working || submissionBlocked || savePending
                                       ? null
                                       : () => setState(() {
                                           removing = item.name;
@@ -263,12 +268,14 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           if (removing != null)
             Column(
               children: [
-                Text('删除附件“$removing”？历史记录中的附件会保留。'),
+                Text(savePending
+                    ? '附件删除已保留，尚未写入密码库。'
+                    : '删除附件“$removing”？历史记录中的附件会保留。'),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     KTextAction(
-                      onPressed: working
+                      onPressed: working || savePending
                           ? null
                           : () => setState(() => removing = null),
                       child: const Text('取消'),
@@ -277,7 +284,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                       onPressed: working
                           ? null
                           : () => perform('removeAttachment', removing),
-                      child: const Text('确认删除'),
+                      child: Text(savePending ? '重试保存' : '确认删除'),
                     ),
                   ],
                 ),
@@ -295,7 +302,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
             children: [
               KIconButton(
                 tooltip: '上一页附件',
-                onPressed: offset > 0 && !working && !loading
+                onPressed: offset > 0 && !working && !loading && !savePending
                     ? () => load(offset - 100)
                     : null,
                 icon: const Icon(Icons.chevron_left, semanticLabel: '上一页附件'),
@@ -303,7 +310,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
               Expanded(child: Text('$total 个附件', textAlign: TextAlign.center)),
               KIconButton(
                 tooltip: '下一页附件',
-                onPressed: offset + items.length < total && !working && !loading
+                onPressed: offset + items.length < total && !working && !loading && !savePending
                     ? () => load(offset + 100)
                     : null,
                 icon: const Icon(Icons.chevron_right, semanticLabel: '下一页附件'),
@@ -323,7 +330,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           icon: const Icon(Icons.arrow_back),
           label: const Text('返回附件'),
         ),
-      if (widget.editable && previewName == null)
+      if (widget.editable && widget.allowAdd && previewName == null)
         KTextAction.icon(
           key: const Key('add-attachment'),
           onPressed: working || loading || readFailed || submissionBlocked
@@ -340,7 +347,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           child: const Text('重试加载'),
         ),
       KTextAction(
-        onPressed: working ? null : () => Navigator.pop(context),
+        onPressed: working || savePending ? null : () => Navigator.pop(context),
         child: const Text('关闭'),
       ),
     ],

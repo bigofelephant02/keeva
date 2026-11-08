@@ -4746,7 +4746,9 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failMutation = true;
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('附件'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('附件…'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('删除附件'));
       await tester.pumpAndSettle();
