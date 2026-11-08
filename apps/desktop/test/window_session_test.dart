@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/window_session.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 
 const session = BridgeUnlockState(
@@ -56,6 +57,32 @@ void main() {
       identical(captured, container.read(windowSessionProvider).value.arguments),
       isFalse,
     );
+  });
+
+  test('workspace access is reused only while its window session is current', () {
+    final container = ProviderContainer.test();
+    final controller = container.read(windowSessionProvider);
+    final operation = controller.advance();
+    controller.publish(session, operation: operation);
+
+    RustVaultWorkspaceAccess? bind() => controller.bindWorkspace(
+      RustVaultWorkspaceAccess.new,
+      isOwnerCurrent: () => true,
+    );
+    final first = bind()!;
+    expect(bind(), same(first));
+    expect(first.active, isTrue);
+
+    controller.advance();
+    expect(first.active, isFalse);
+    expect(controller.workspace, isNull);
+    final next = bind()!;
+    expect(next, isNot(same(first)));
+    expect(next.active, isTrue);
+
+    controller.clearSession(revokePending: true);
+    expect(next.active, isFalse);
+    expect(bind(), isNull);
   });
 
   test('window scope does not share its session or operation counter', () {

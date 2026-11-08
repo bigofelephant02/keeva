@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../bridge/editing_state.dart';
 import '../bridge/session_write_state.dart';
+import 'vault_workspace_access.dart';
 
 /// A UI reference to the Rust-owned session, never a decrypted vault model.
 class WindowSession {
@@ -70,7 +71,31 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _vaultTitle = title == null || title.isEmpty ? null : title;
   }
 
+  ({WindowSession window, RustVaultWorkspaceAccess access})? _workspace;
+
+  RustVaultWorkspaceAccess? get workspace {
+    final bound = _workspace;
+    return bound != null && identical(value, bound.window) ? bound.access : null;
+  }
+
+  RustVaultWorkspaceAccess? bindWorkspace(
+    RustVaultWorkspaceAccess Function(BridgeUnlockState, bool Function()) create, {
+    required bool Function() isOwnerCurrent,
+  }) {
+    final window = value, session = value.session;
+    if (session == null) return null;
+    final current = workspace;
+    if (current != null) return current;
+    final access = create(
+      session,
+      () => isOwnerCurrent() && identical(value, window),
+    );
+    _workspace = (window: window, access: access);
+    return access;
+  }
+
   int advance() {
+    _workspace = null;
     value = value.advance();
     return value.operation;
   }
@@ -100,6 +125,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   bool publish(BridgeUnlockState session, {required int operation}) {
     final next = value.publish(session, operation: operation);
     if (next == null) return false;
+    _workspace = null;
     value = next;
     return true;
   }
@@ -109,6 +135,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     bool preserveVaultTitle = false,
   }) {
     if (!preserveVaultTitle) _vaultTitle = null;
+    _workspace = null;
     value = revokePending ? value.retire() : value.withSession(null);
   }
 }

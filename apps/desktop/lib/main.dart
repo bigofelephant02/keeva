@@ -643,26 +643,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   int get operation => mounted ? sessionController.value.operation : -1;
   Map<String, dynamic>? get token =>
       mounted ? sessionController.value.arguments : null;
-  ({WindowSession window, RustVaultWorkspaceAccess access})? _workspaceAccess;
-
   RustVaultWorkspaceAccess? get workspaceAccess {
     if (!mounted) return null;
-    final window = sessionController.value;
-    final session = window.session;
-    if (session == null) return null;
-    if (_workspaceAccess case final cached? when identical(cached.window, window)) {
-      return cached.access;
-    }
-    final access = RustVaultWorkspaceAccess(
-      session,
-      () => mounted && identical(sessionController.value, window),
-      clipboard: protectedClipboard,
-      platformEntryMetadata: entryMetadataRepository,
-      vaultNavigationStore: ref.read(platformServicesProvider).vaultNavigationStore,
-      websiteLauncher: ref.read(platformServicesProvider).websiteLauncher,
+    return sessionController.bindWorkspace(
+      (session, current) => RustVaultWorkspaceAccess(
+        session,
+        current,
+        clipboard: protectedClipboard,
+        platformEntryMetadata: entryMetadataRepository,
+        vaultNavigationStore: ref.read(platformServicesProvider).vaultNavigationStore,
+        websiteLauncher: ref.read(platformServicesProvider).websiteLauncher,
+      ),
+      isOwnerCurrent: () => mounted,
     );
-    _workspaceAccess = (window: window, access: access);
-    return access;
   }
 
   List<Map<String, dynamic>> get entries => entryList.entries;
@@ -1607,7 +1600,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool revokePending = false,
     bool preserveVaultTitle = false,
   }) {
-    _workspaceAccess = null;
     vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
     quickIntent++;

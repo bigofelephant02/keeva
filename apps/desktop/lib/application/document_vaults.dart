@@ -225,8 +225,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   String? get selectedSource => _windowSession.selectedSource;
   String? get name => vaultTitle ?? _windowSession.selectedFilename;
   bool get unlocked => _windowSession.value.session != null;
-  VaultWorkspaceAccess? _workspace;
-  VaultWorkspaceAccess? get workspace => _workspace;
+  VaultWorkspaceAccess? get workspace => _windowSession.workspace;
 
   Future<void> _initialize() => _initializing ??= runtime.initialize();
   String _message(Object e) => switch (e) {
@@ -281,10 +280,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<bool> _finishSubmittedChanges(int generation) async {
-    final access = _workspace;
+    final access = workspace;
     if (access is! RustVaultWorkspaceAccess) return true;
     bool current() => !_disposed && generation == _generation &&
-        access.active && identical(access, _workspace);
+        access.active && identical(access, workspace);
     late BigInt revision;
     return finishSubmittedVaultChanges(
       isCurrent: current,
@@ -343,7 +342,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       candidate = null;
       _source = source;
       _windowSession.clearSession();
-      _workspace = null;
       _document = selected;
       _windowSession.selectSource(selected.id, filename: selected.name);
       if (recentId != null || previous?.id != selected.id) {
@@ -623,57 +621,59 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           : null;
       final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
-      bool sessionCurrent() => openingCurrent() && identical(_windowSession.value.session, session);
       final published = await _windowSession.confirmAndPublish(
         session,
         operation: generation,
         isCurrent: openingCurrent,
       );
-      if (!published || !sessionCurrent()) return;
+      if (!published || !openingCurrent()) return;
       _windowSession.vaultTitle = result.vaultName;
-      _workspace = RustVaultWorkspaceAccess(
-        session,
-        sessionCurrent,
-        documentWriteAccess: writer == null || saveAccess == null
-            ? null
-            : () => saveAccess(writer),
-        backupReadAccess: backupReadAccess?.call(source.toInt()),
-        onVaultRenamed: (name) {
-          if (!sessionCurrent()) return;
-          _windowSession.vaultTitle = name;
-          notifyListeners();
-        },
-        onBackupRestored: ({required uncertain}) async {
-          if (!sessionCurrent()) return false;
-          lock();
-          final retiredGeneration = _generation;
-          if (!uncertain) {
-            final reloaded = await _run((generation) async {
-              final recentId = _activeRecentId;
-              final refreshed = await vaultOpenFlow.reload(selection);
-              await _adopt(refreshed, generation, remember: false, recentId: recentId);
-            });
-            if (reloaded) return true;
-          }
-          if (_disposed || retiredGeneration != _generation) return false;
-          final closing = close();
-          final closedGeneration = _generation;
-          try {
-            await closing;
-          } catch (_) {
-            // The selection is already gone even if its grant was revoked.
-          }
-          if (!_disposed && closedGeneration == _generation) {
-            error = backupRestoreNeedsReopen;
+      _windowSession.bindWorkspace(
+        (session, sessionCurrent) => RustVaultWorkspaceAccess(
+          session,
+          sessionCurrent,
+          documentWriteAccess: writer == null || saveAccess == null
+              ? null
+              : () => saveAccess(writer),
+          backupReadAccess: backupReadAccess?.call(source.toInt()),
+          onVaultRenamed: (name) {
+            if (!sessionCurrent()) return;
+            _windowSession.vaultTitle = name;
             notifyListeners();
-          }
-          return false;
-        },
-        clipboard: clipboard,
-        entryMetadataDirectory: entryMetadataDirectory,
-        websiteLauncher: websiteLauncher,
-        attachmentExportAccess: attachmentExportAccess,
-        clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
+          },
+          onBackupRestored: ({required uncertain}) async {
+            if (!sessionCurrent()) return false;
+            lock();
+            final retiredGeneration = _generation;
+            if (!uncertain) {
+              final reloaded = await _run((generation) async {
+                final recentId = _activeRecentId;
+                final refreshed = await vaultOpenFlow.reload(selection);
+                await _adopt(refreshed, generation, remember: false, recentId: recentId);
+              });
+              if (reloaded) return true;
+            }
+            if (_disposed || retiredGeneration != _generation) return false;
+            final closing = close();
+            final closedGeneration = _generation;
+            try {
+              await closing;
+            } catch (_) {
+              // The selection is already gone even if its grant was revoked.
+            }
+            if (!_disposed && closedGeneration == _generation) {
+              error = backupRestoreNeedsReopen;
+              notifyListeners();
+            }
+            return false;
+          },
+          clipboard: clipboard,
+          entryMetadataDirectory: entryMetadataDirectory,
+          websiteLauncher: websiteLauncher,
+          attachmentExportAccess: attachmentExportAccess,
+          clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
+        ),
+        isOwnerCurrent: openingCurrent,
       );
     } catch (_) {
       core.closeDocumentHost(hostHandle: owner);
@@ -681,7 +681,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _host = null;
         _source = null;
         _windowSession.clearSession(preserveVaultTitle: true);
-        _workspace = null;
       }
       rethrow;
     }
@@ -720,7 +719,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     _host = null;
     _source = null;
-    _workspace = null;
     busy = false;
     error = null;
     canReselect = false;
@@ -741,7 +739,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     _host = null;
     _source = null;
-    _workspace = null;
     final old = _document;
     _document = null;
     _windowSession.selectSource(null);
