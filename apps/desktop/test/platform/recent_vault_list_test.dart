@@ -182,6 +182,42 @@ void main() {
     expect(flow.restoring, isFalse);
   });
 
+  test('forgetting a record cancels pending startup reopen immediately', () async {
+    const record = RecentLocation(id: 'old', name: 'Old.kdbx');
+    final preference = Completer<bool>();
+    final removal = Completer<bool>();
+    var records = [record];
+    final flow = VaultOpenFlow<String>(
+      choose: () async => null,
+      reopen: (id) async => id,
+      reload: (id) async => id,
+      readRecent: () async => records,
+    );
+    final restoring = flow.restore(
+      readPreference: () => preference.future,
+      active: () => true,
+      isCurrent: () => true,
+      changed: () {},
+      canReopen: () => true,
+      open: (_) async => fail('startup must not reopen a record during removal'),
+    );
+    final forgetting = flow.forget(
+      remove: () => removal.future,
+      active: () => true,
+      changed: () {},
+      canClose: () => false,
+      close: () async => fail('there is no current vault to close'),
+      open: (_) async => fail('there is no replacement to open'),
+    );
+    preference.complete(true);
+    await restoring;
+    expect(flow.restoring, isFalse);
+    records = [];
+    removal.complete(false);
+    await forgetting;
+    expect(flow.records, isEmpty);
+  });
+
   test('clearing records cancels pending startup restore before storage responds', () async {
     const old = RecentLocation(id: 'old', name: 'Old.kdbx');
     final preference = Completer<bool>(), storage = Completer<void>();

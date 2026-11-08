@@ -130,6 +130,8 @@ class VaultOpenFlow<T> {
     required Future<bool> Function() close,
     required Future<void> Function(String) open,
   }) async {
+    // A pending startup restore must not reopen a record while it is being removed.
+    _selectionIntent++;
     final removedCurrent = await remove();
     final refreshRevision = _revision + 1;
     final refreshed = await refresh(active: active, changed: changed);
