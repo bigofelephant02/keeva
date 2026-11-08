@@ -649,7 +649,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       writeAccess: session.editable && services.safeWriteAccess != null
           ? () => services.safeWriteAccess!
           : null,
-      authorizeWrite: () => authorizeSelectedEditing(token),
+      authorizeWrite: () async => current() && await authorizeSelectedEditing(token),
       onBackupRestored: ({required uncertain}) =>
           reopenNativeRestoredVault(session.selection, operation, uncertain: uncertain),
       onWriteAuthorizationChanged: (canSave) {
@@ -962,7 +962,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             isCommandCurrent: valid,
             beforeExecute: () async {
               if (!authorized) {
-                final granted = await authorizeSelectedEditing(current);
+                final granted = await authorizeWorkspaceEditing(current);
                 if (!valid() || granted != true)
                   throw PlatformException(code: 'undo_cancelled');
                 await refreshEditingState();
@@ -4346,14 +4346,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<bool> authorizeSelectedEditing(Map<String, dynamic>? args) async {
-    if (args == null || args['selection'] != sourceSelection) return false;
-    if (!ownsSession) {
+  Future<bool> authorizeWorkspaceEditing(Map<String, dynamic>? expected) async {
+    if (expected == null || !identical(token, expected)) return false;
+    final authorizeWrite = workspaceAccess?.authorizeWrite;
+    if (authorizeWrite == null) {
       throw PlatformException(
         code: 'file_access',
         message: '写入授权已失效，请锁定并重新解锁密码库。',
       );
     }
+    return authorizeWrite();
+  }
+
+  Future<bool> authorizeSelectedEditing(Map<String, dynamic>? args) async {
+    if (args == null || args['selection'] != sourceSelection) return false;
     final started = operation, selection = sourceSelection;
     final hasSession =
         args.containsKey('handle') ||
@@ -4386,7 +4392,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       error = null;
     });
     try {
-      final granted = await authorizeSelectedEditing(token);
+      final granted = await authorizeWorkspaceEditing(token);
       if (mounted && started == operation && granted == true) {
         await refreshEditingState();
         return mounted && started == operation && authorized;
@@ -4860,7 +4866,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (disabled) kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
       }
       if (!authorized) {
-        final granted = await authorizeSelectedEditing(current);
+        final granted = await authorizeWorkspaceEditing(current);
         if (!valid() || granted != true || !matchesSelection()) return;
         await refreshEditingState();
         if (!valid() || !authorized || !matchesSelection()) return;
@@ -5026,7 +5032,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       staged: staged,
                     );
                   if (!authorized) {
-                    final granted = await authorizeSelectedEditing(current);
+                    final granted = await authorizeWorkspaceEditing(current);
                     if (!valid() || !dialog.mounted)
                       return VaultSettingsSaveResult(
                         saved: false,
@@ -5315,7 +5321,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!authorized) {
       setState(() => busy = true);
       try {
-        final granted = await authorizeSelectedEditing(current);
+        final granted = await authorizeWorkspaceEditing(current);
         if (!valid() || granted != true) return;
         setState(() => authorized = true);
       } on PlatformException catch (error) {
@@ -5624,7 +5630,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
       if (!valid()) return false;
       if (!authorized) {
-        final granted = await authorizeSelectedEditing(current);
+        final granted = await authorizeWorkspaceEditing(current);
         if (!valid() || granted != true) return false;
         await refreshEditingState();
         if (!valid() || !authorized) return false;
@@ -5739,7 +5745,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               if (!currentHistory()) return null;
             }
             if (!authorized) {
-              final granted = await authorizeSelectedEditing(current);
+              final granted = await authorizeWorkspaceEditing(current);
               if (!currentHistory()) return null;
               if (granted == true) {
                 await refreshEditingState();
