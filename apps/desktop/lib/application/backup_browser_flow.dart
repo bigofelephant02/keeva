@@ -177,6 +177,26 @@ Future<bool> restoreBackupAfterConfirmation({
   return true;
 }
 
+/// Reopen only after a confirmed restore, and retire a location whose result
+/// cannot be confirmed. Late operations cannot close a newer selection.
+Future<bool> reopenRestoredVault({
+  required bool uncertain,
+  required bool Function() isCurrent,
+  required Future<bool> Function() reopen,
+  required Future<void> Function() closeUncertain,
+}) async {
+  if (!isCurrent()) return false;
+  if (!uncertain) {
+    try {
+      if (await reopen()) return true;
+    } catch (_) {
+      // Replacement succeeded, but the restored location could not be reopened.
+    }
+  }
+  if (isCurrent()) await closeUncertain();
+  return false;
+}
+
 /// Report success only after the restored selection reaches its unlock page.
 Future<void> finishRestoredBackup({
   required BuildContext context,

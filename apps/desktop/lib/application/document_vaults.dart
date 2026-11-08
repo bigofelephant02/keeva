@@ -1,4 +1,4 @@
-import 'backup_browser_flow.dart' show backupRestoreNeedsReopen;
+import 'backup_browser_flow.dart' show backupRestoreNeedsReopen, reopenRestoredVault;
 import '../bridge/vault_unlock.dart'
     show VaultUnlockReceipt, authenticateVaultPassword, verifyVaultUnlockSession;
 import 'package:flutter/services.dart';
@@ -638,27 +638,28 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             if (!sessionCurrent()) return false;
             lock();
             final retiredGeneration = _generation;
-            if (!uncertain) {
-              final reloaded = await _run((generation) async {
+            return reopenRestoredVault(
+              uncertain: uncertain,
+              isCurrent: () => !_disposed && retiredGeneration == _generation,
+              reopen: () => _run((generation) async {
                 final recentId = _activeRecentId;
                 final refreshed = await vaultOpenFlow.reload(selection);
                 await _adopt(refreshed, generation, remember: false, recentId: recentId);
-              });
-              if (reloaded) return true;
-            }
-            if (_disposed || retiredGeneration != _generation) return false;
-            final closing = close();
-            final closedGeneration = _generation;
-            try {
-              await closing;
-            } catch (_) {
-              // The selection is already gone even if its grant was revoked.
-            }
-            if (!_disposed && closedGeneration == _generation) {
-              error = backupRestoreNeedsReopen;
-              notifyListeners();
-            }
-            return false;
+              }),
+              closeUncertain: () async {
+                final closing = close();
+                final closedGeneration = _generation;
+                try {
+                  await closing;
+                } catch (_) {
+                  // The selection is already gone even if its grant was revoked.
+                }
+                if (!_disposed && closedGeneration == _generation) {
+                  error = backupRestoreNeedsReopen;
+                  notifyListeners();
+                }
+              },
+            );
           },
           clipboard: clipboard,
           entryMetadataDirectory: entryMetadataDirectory,

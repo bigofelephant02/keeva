@@ -135,6 +135,22 @@ void main() {
   Matcher code(String value) =>
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', value));
 
+  test('a failed reopen never closes a selection adopted in the meantime', () async {
+    var current = true;
+    var closed = false;
+    final reopened = await reopenRestoredVault(
+      uncertain: false,
+      isCurrent: () => current,
+      reopen: () async {
+        current = false;
+        throw PlatformException(code: 'file_access');
+      },
+      closeUncertain: () async { closed = true; },
+    );
+    expect(reopened, isFalse);
+    expect(closed, isFalse);
+  });
+
   test('document restore rejects a changed revision and closes its exact write grant', () async {
     const linux = MethodChannel('test/document-backup-restore');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

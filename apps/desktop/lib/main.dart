@@ -1851,6 +1851,51 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       backupDialogs.close();
       return;
     }
+    Future<bool> reopen({required bool uncertain}) async {
+      backupDialogs.close();
+      final reopenDocument = workspace.onBackupRestored;
+      if (reopenDocument != null) return reopenDocument(uncertain: uncertain);
+      // Reload may emit a fresh selection ID for this same operation.
+      bool currentLocation() => mounted && request == operation;
+      return reopenRestoredVault(
+        uncertain: uncertain,
+        isCurrent: currentLocation,
+        reopen: () async {
+          setState(() => clearView(selection: (id: selection, filename: null)));
+          final result = await reloadLocation(selection);
+          if (!currentLocation()) return false;
+          setState(() {
+            adoptLocation(result);
+            busy = false;
+          });
+          return true;
+        },
+        closeUncertain: () async {
+          try {
+            final location = sourceSelection;
+            if (location != null) {
+              await platformCall((locations) => locations.close(location));
+            }
+          } catch (_) {
+            // Reopening may already have reset the platform source.
+          }
+          if (!currentLocation()) return;
+          setState(() {
+            clearView(selection: (id: null, filename: null));
+            busy = false;
+          });
+          await showBackupDialog<void>(
+            context: context,
+            builder: (dialog) => backupRestoreFailureDialog(
+              dialog,
+              PlatformException(code: 'core_15'),
+              uncertain: true,
+            ),
+          );
+        },
+      );
+    }
+
     bool restored = false, restoring = false;
     try {
       restored = await confirmAndRestoreBackup(
@@ -1880,61 +1925,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (!restored || !isCurrent()) return;
       await finishRestoredBackup(
         context: context,
-        reopen: () async {
-          backupDialogs.close();
-          final reopenDocument = workspace.onBackupRestored;
-          if (reopenDocument != null) return reopenDocument(uncertain: false);
-          setState(() {
-            clearView(selection: (id: sourceSelection, filename: null));
-          });
-          final VaultLocation result;
-          try {
-            result = await reloadLocation(selection);
-          } catch (_) {
-            throw PlatformException(
-              code: 'core_15',
-              message: '文件可能已恢复，但无法重新打开。请重新打开密码库并核对内容。',
-            );
-          }
-          if (!mounted || request != operation) return false;
-          backupDialogs.close();
-          setState(() {
-            adoptLocation(result);
-            busy = false;
-          });
-          return true;
-        },
+        reopen: () => reopen(uncertain: false),
       );
     } on PlatformException catch (e) {
       if (!mounted || request != operation) return;
-      final uncertain = restored || e.code == 'core_15';
-      if ((uncertain, workspace.onBackupRestored) case (true, final reopenDocument?)) {
-        backupDialogs.close();
-        await reopenDocument(uncertain: true);
+      if (restored || e.code == 'core_15') {
+        await reopen(uncertain: true);
         return;
       }
-      if (uncertain) {
-        try {
-          final location = sourceSelection;
-          if (location != null) {
-            await platformCall((locations) => locations.close(location));
-          }
-        } catch (_) {
-          /* Reopening may already have reset the platform source. */
-        }
-        if (!mounted || request != operation) return;
-      }
-      if (!uncertain && (token == null || sourceSelection != selection)) return;
-      if (uncertain) {
-        backupDialogs.close();
-        setState(() {
-          clearView(selection: (id: null, filename: null));
-          busy = false;
-        });
-      }
+      if (!isCurrent()) return;
       await showBackupDialog<void>(
         context: context,
-        builder: (dialog) => backupRestoreFailureDialog(dialog, e, uncertain: uncertain),
+        builder: (dialog) => backupRestoreFailureDialog(dialog, e),
       );
     } finally {
       if (restoring && mounted && request == operation) setState(() => busy = false);
