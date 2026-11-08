@@ -117,7 +117,7 @@ class EntryWorkspace extends StatefulWidget {
   final bool submissionBlocked;
   final String? error;
   final VoidCallback onSave;
-  final VoidCallback onCancel;
+  final VoidCallback? onCancel;
   final void Function(String name, bool protected) onAddField;
   final EntryTemplate template;
   final Future<void> Function(EntryTemplate) onTemplateSelected;
@@ -125,7 +125,7 @@ class EntryWorkspace extends StatefulWidget {
   generatePassword;
   final String groupName;
   final List<String> locationSegments;
-  final VoidCallback onChooseGroup;
+  final VoidCallback? onChooseGroup;
   final bool canUndo;
   final bool canRedo;
   final VoidCallback onUndo;
@@ -138,7 +138,7 @@ class EntryWorkspace extends StatefulWidget {
   final bool loadingMoreAttachments;
   final VoidCallback? onLoadMoreAttachments;
   final List<Map<String, dynamic>> addedAttachments;
-  final VoidCallback onAddAttachment;
+  final VoidCallback? onAddAttachment;
   final void Function(String token) onRemoveAddedAttachment;
   final Set<String> removedAttachments;
   final void Function(String name) onToggleAttachmentRemoval;

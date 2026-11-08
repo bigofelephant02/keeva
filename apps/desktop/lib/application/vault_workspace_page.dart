@@ -34,6 +34,7 @@ import 'manual_backup_flow.dart';
 import 'vault_workspace_access.dart';
 import 'entry_website_action.dart';
 import 'entry_field_copy_action.dart';
+import 'document_entry_editor.dart';
 import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
 import 'window_navigation.dart';
@@ -668,6 +669,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       access: widget.access,
       id: id,
       onIconLoaded: (bytes) => updateSelectedIcon(id, bytes),
+      onSaved: () => unawaited(load(offset)),
       isSelected: () => mounted && selected == id,
       title: summary?['title'] as String? ?? '条目',
       groupLocationNode: groupLocationNode,
@@ -726,6 +728,7 @@ class VaultEntryDetailPane extends StatefulWidget {
     required this.title,
     this.entryType,
     this.onIconLoaded,
+    this.onSaved,
     this.isSelected,
     this.username,
     this.groupLocationNode,
@@ -740,7 +743,7 @@ class VaultEntryDetailPane extends StatefulWidget {
   final bool Function()? isSelected;
   final GroupLocationNode? Function(String)? groupLocationNode;
   final bool favorite;
-  final VoidCallback? onToggleFavorite;
+  final VoidCallback? onToggleFavorite, onSaved;
   final int? modifiedAt;
   @override
   State<VaultEntryDetailPane> createState() => _VaultEntryDetailPaneState();
@@ -753,7 +756,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   final Map<String, String> values = {};
   final Set<String> reading = {};
   final Map<String, Timer> timers = {};
-  bool busy = true;
+  bool busy = true, editing = false;
   final websiteAction = EntryWebsiteAction();
   final fieldCopyAction = EntryFieldCopyAction();
   int detailRequest = 0;
@@ -1023,6 +1026,24 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       widget.groupLocationNode ?? (_) => null,
       fallbackName: location?.name,
     );
+    final access = widget.access;
+    final canEdit = access is RustVaultWorkspaceAccess &&
+        access.documentWriteAccess != null &&
+        access.active && metadata != null && location?.recycled != true;
+    if (editing && canEdit && access is RustVaultWorkspaceAccess && metadata != null) {
+      return DocumentEntryEditor(
+        access: access,
+        detail: metadata,
+        isSelected: () => detailCurrent && identical(metadata, detail),
+        onClose: (saved) {
+          setState(() => editing = false);
+          if (saved) {
+            widget.onSaved?.call();
+            unawaited(load());
+          }
+        },
+      );
+    }
     return EntryDetailReadingPane(
       header: EntryDetailHeader(
         title: widget.title,
@@ -1035,6 +1056,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           bytes: iconBytes,
           size: 40,
         ),
+        showEdit: canEdit,
+        onEdit: canEdit ? () => setState(() => editing = true) : null,
         favorite: widget.favorite,
         showFavorite: widget.onToggleFavorite != null,
         onFavorite: widget.onToggleFavorite,

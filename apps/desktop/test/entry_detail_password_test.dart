@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:keeplune/application/draft_submission.dart';
+import 'package:keeplune/bridge/editing_state.dart';
+import 'package:keeplune/bridge/entry_workspace.dart';
+import 'package:keeplune/entry_workspace.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/vault_workspace_page.dart';
@@ -61,7 +66,90 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _EditableAccess extends RustVaultWorkspaceAccess {
+  _EditableAccess() : super(
+    const BridgeUnlockState(
+      host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
+    ),
+    () => true,
+    documentWriteAccess: () => throw StateError('Synthetic writer'),
+  );
+
+  int commits = 0, saves = 0;
+
+  @override
+  Future<BridgeEntryDetail> detail(String id) async => BridgeEntryDetail(
+    epoch: BigInt.from(3),
+    revision: BigInt.one,
+    id: id,
+    fields: const [BridgeEntryField(name: 'Title', protected: false, empty: false)],
+    tags: const [],
+    inheritedTags: const [],
+  );
+
+  @override
+  Future<({List<DraftFieldValue> fields, BridgeAttachmentPage attachments})?> loadDraft(
+    String id,
+    int revision,
+    List<DraftFieldMetadata> metadata, {
+    required bool Function() isSelected,
+  }) async => (
+    fields: [(name: 'Title', protected: false, value: 'Original title')],
+    attachments: BridgeAttachmentPage(
+      epoch: BigInt.from(3), revision: BigInt.one,
+      total: BigInt.zero, offset: BigInt.zero, attachments: const [],
+    ),
+  );
+
+  @override
+  Future<WorkspaceCommitReceipt> commitDocumentDraft(
+    int revision,
+    DraftSubmission submission, {
+    required bool Function() isSelected,
+  }) async {
+    commits++;
+    expect(revision, 1);
+    expect(submission.changed.single.value, 'Edited title');
+    return const WorkspaceCommitReceipt(2, 'synthetic-entry');
+  }
+
+  @override
+  Future<void> saveDocument(BigInt revision) async {
+    expect(revision, BigInt.two);
+    if (++saves == 1) throw PlatformException(code: 'save', message: '请重试保存');
+  }
+}
+
 void main() {
+  testWidgets('writable document uses the shared editor and retries only the save', (
+    tester,
+  ) async {
+    final access = _EditableAccess();
+    await tester.pumpWidget(MaterialApp(
+      theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+      home: Scaffold(body: VaultEntryDetailPane(
+        access: access,
+        id: 'synthetic-entry',
+        title: 'Original title',
+      )),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.byType(EntryWorkspace), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('workspace-Title')), 'Edited title');
+    final save = find.byKey(const Key('workspace-save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('重试保存'), findsOneWidget);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(access.commits, 1);
+    expect(access.saves, 2);
+    expect(find.byType(EntryWorkspace), findsNothing);
+  });
+
   testWidgets('shows an unfilled password without reading or offering actions', (
     tester,
   ) async {
