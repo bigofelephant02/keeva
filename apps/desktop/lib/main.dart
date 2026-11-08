@@ -1,4 +1,5 @@
 import 'entry_list_header.dart';
+import 'vault_sidebar.dart';
 import 'entry_list_row.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -6685,18 +6686,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Iterable<Map<String, dynamic>> visibleGroups() sync* {
-    final hiddenAtDepth = <bool>[];
-    for (final group in groups) {
-      final depth = (group['depth'] as int?) ?? 0;
-      while (hiddenAtDepth.length > depth) {
-        hiddenAtDepth.removeLast();
-      }
-      final hidden = hiddenAtDepth.isNotEmpty && hiddenAtDepth.last;
-      if (!hidden) yield group;
-      hiddenAtDepth.add(hidden || collapsedGroups.contains(group['id']));
-    }
-  }
+  Iterable<Map<String, dynamic>> visibleGroups() => visibleSidebarGroups(
+    groups,
+    depthOf: (group) => (group['depth'] as int?) ?? 0,
+    collapsed: (group) => collapsedGroups.contains(group['id']),
+  );
 
   bool groupHasChildren(Map<String, dynamic> group) {
     if (group['has_children'] is bool) return group['has_children'] as bool;
@@ -6705,9 +6699,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   double groupIndent(Map<String, dynamic> group) =>
-      (((group['depth'] as int?) ?? 0) * 14.0)
-          .clamp(0.0, sidebarWidth * 0.25)
-          .toDouble();
+      sidebarGroupIndent((group['depth'] as int?) ?? 0, sidebarWidth);
 
   Future<void> chooseGroup(String? id) async {
     if (busy || editing || leaving) return;
@@ -9444,21 +9436,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     label: const Text('条目'),
                                                   ),
                                                 ),
-                                              KItem(
-                                                minTileHeight: 38,
-                                                selectedTileColor: KDesign.of(
-                                                  context,
-                                                ).navigationSelection,
-                                                selectedColor: KDesign.of(
-                                                  context,
-                                                ).onNavigationSelection,
-                                                minVerticalPadding: 0,
-                                                visualDensity:
-                                                    VisualDensity.standard,
-                                                contentPadding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                    ),
+                                              VaultSidebarItem(
                                                 selected:
                                                     selectedGroup == null &&
                                                     !favoritesOnly &&
@@ -9470,24 +9448,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 title: const Text('全部条目'),
                                                 onTap: () => chooseGroup(null),
                                               ),
-                                              KItem(
-                                                minTileHeight: 38,
-                                                selectedTileColor: KDesign.of(
-                                                  context,
-                                                ).navigationSelection,
-                                                selectedColor: KDesign.of(
-                                                  context,
-                                                ).onNavigationSelection,
-                                                minVerticalPadding: 0,
-                                                visualDensity:
-                                                    VisualDensity.standard,
+                                              VaultSidebarItem(
                                                 key: const Key(
                                                   'favorites-filter',
                                                 ),
-                                                contentPadding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                    ),
                                                 selected: favoritesOnly,
                                                 leading: const Icon(
                                                   Icons.star_outline,
@@ -9517,22 +9481,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         await page(0);
                                                       },
                                               ),
-                                              KItem(
-                                                minTileHeight: 38,
-                                                selectedTileColor: KDesign.of(
-                                                  context,
-                                                ).navigationSelection,
-                                                selectedColor: KDesign.of(
-                                                  context,
-                                                ).onNavigationSelection,
-                                                minVerticalPadding: 0,
-                                                visualDensity:
-                                                    VisualDensity.standard,
+                                              VaultSidebarItem(
                                                 key: const Key('recent-filter'),
-                                                contentPadding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                    ),
                                                 selected: recentOnly,
                                                 leading: const Icon(
                                                   Icons.history,
@@ -9562,22 +9512,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         await page(0);
                                                       },
                                               ),
-                                              KItem(
-                                                minTileHeight: 38,
-                                                selectedTileColor: KDesign.of(
-                                                  context,
-                                                ).navigationSelection,
-                                                selectedColor: KDesign.of(
-                                                  context,
-                                                ).onNavigationSelection,
-                                                minVerticalPadding: 0,
-                                                visualDensity:
-                                                    VisualDensity.standard,
+                                              VaultSidebarItem(
                                                 key: const Key('tag-filter'),
-                                                contentPadding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                    ),
                                                 selected: tagFilter != null,
                                                 leading: const Icon(
                                                   Icons.label_outline,
@@ -9603,37 +9539,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         in visibleGroups())
                                                       groupDragSurface(
                                                         group,
-                                                        KItem(
-                                                          minTileHeight: 38,
-                                                          selectedTileColor:
-                                                              KDesign.of(
-                                                                context,
-                                                              ).navigationSelection,
-                                                          selectedColor: KDesign.of(
-                                                            context,
-                                                          ).onNavigationSelection,
-                                                          minVerticalPadding: 0,
-                                                          visualDensity:
-                                                              VisualDensity
-                                                                  .standard,
+                                                        VaultSidebarItem(
                                                           key: ValueKey(
                                                             'group-${group['id']}',
                                                           ),
-                                                          dense: true,
-                                                          minLeadingWidth: 36,
-                                                          horizontalTitleGap: 8,
-                                                          selected:
-                                                              selectedGroup ==
-                                                              group['id'],
-                                                          contentPadding:
-                                                              EdgeInsets.only(
-                                                                right: 12,
-                                                                left:
-                                                                    12 +
-                                                                    groupIndent(
-                                                                      group,
-                                                                    ),
-                                                              ),
+                                                          selected: selectedGroup == group['id'],
+                                                          groupIndent: groupIndent(group),
                                                           leading:
                                                               groupHasChildren(
                                                                 group,

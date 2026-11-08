@@ -1,3 +1,7 @@
+## 2026-11-08 共享侧栏与分组折叠
+
+侧栏行和折叠遍历位于 vault_sidebar.dart。后续继续统一侧栏命令和工作区会话。Linux 只构建，不开窗。
+
 ## 2026-11-08 共享工作区导航
 
 工作区可见分栏由 VaultWorkspaceLayout.visiblePanes 决定，WindowNavigationController 管理展示导航。文档会话对导航提供独立 ProviderScope，锁定后销毁。Linux 使用 --build-only。

@@ -9,6 +9,7 @@ import '../password_generator.dart';
 import '../bridge/totp.dart';
 import '../entry_list_row.dart';
 import '../entry_list_header.dart';
+import '../vault_sidebar.dart';
 
 import 'dart:async';
 
@@ -76,6 +77,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   String listDensity = 'standard';
   List<Map<String, dynamic>> entries = [];
   List<core.BridgeGroupSummary> groups = [];
+  final collapsedGroups = <String>{};
   final List<String> recent = [];
   @override
   void initState() {
@@ -245,38 +247,64 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       ),
     ),
   );
-  Widget navigationPane() {
+  Widget navigationPane(double width) {
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainer,
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          KItem(
+          VaultSidebarItem(
             leading: const Icon(Icons.key_outlined),
             title: const Text('全部条目'),
             selected: group == null,
             onTap: () => chooseGroup(null, null),
           ),
-          const SizedBox(height: 16),
-          for (final item in groups.where((g) => !g.recycled))
-            Padding(
-              padding: EdgeInsets.only(
-                left: (item.depth * 12).clamp(0, 48).toDouble(),
-              ),
-              child: KItem(
-                leading: Icon(
-                  item.recycleBin
-                      ? Icons.delete_outline
-                      : Icons.folder_outlined,
-                ),
-                title: Text(
-                  item.name,
+          const SizedBox(height: 8),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+          for (final item in visibleSidebarGroups(
+            groups,
+            depthOf: (item) => item.depth,
+            collapsed: (item) => collapsedGroups.contains(item.id),
+          ).where((item) => !item.recycled))
+            VaultSidebarItem(
+              key: ValueKey('group-${item.id}'),
+              groupIndent: sidebarGroupIndent(item.depth, width),
+              leading: item.hasChildren
+                  ? KIconButton(
+                      tooltip: collapsedGroups.contains(item.id) ? '展开分组' : '折叠分组',
+                      onPressed: () => setState(() {
+                        if (!collapsedGroups.add(item.id)) {
+                          collapsedGroups.remove(item.id);
+                        }
+                      }),
+                      icon: Icon(
+                        collapsedGroups.contains(item.id)
+                            ? Icons.chevron_right
+                            : Icons.expand_more,
+                        size: 18,
+                      ),
+                    )
+                  : SizedBox(
+                      width: 36,
+                      child: Icon(
+                        item.recycleBin ? Icons.delete_outline : Icons.folder_outlined,
+                        size: 18,
+                      ),
+                    ),
+              title: KTooltip(
+                message: item.path,
+                child: Text(
+                  item.name.isEmpty ? '密码库' : item.name,
+                  style: item.parent == null
+                      ? const TextStyle(fontWeight: FontWeight.w500)
+                      : null,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                selected: group == item.id,
-                onTap: () => chooseGroup(item.id, item.name),
               ),
+              selected: group == item.id,
+              onTap: () => chooseGroup(item.id, item.name),
             ),
           const Divider(height: 32),
           if (ref.watch(platformServicesProvider).preferences != null)
@@ -495,7 +523,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                   sidebar: panes.sidebar
                       ? SizedBox(
                           width: layout.narrow ? layout.width : layout.sidebarWidth,
-                          child: navigationPane(),
+                          child: navigationPane(layout.sidebarWidth),
                         )
                       : null,
                   entries: panes.entries
