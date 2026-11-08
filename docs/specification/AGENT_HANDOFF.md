@@ -1,3 +1,7 @@
+## 2026-11-08 共用当前密码库设置表单
+
+VaultWorkspaceAccess.settings 返回和 Mac 相同的 VaultSettingsSnapshot。文档宿主把设置弹窗放在会话导航器内，锁定时随会话销毁。安全写入资格尚未接入。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用网址命令与应用外层主题
 
 bridge/website.dart 的 openEntryWebsite 统一票据准备及调用，平台端保留原有票据消费与系统浏览器交接。文档宿主的应用外层与 Mac 共用 KeepluneTheme，进入工作区后继续使用共享石板蓝灰主题。Linux 只构建，不开窗。

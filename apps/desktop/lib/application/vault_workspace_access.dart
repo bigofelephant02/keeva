@@ -3,6 +3,7 @@ import 'dart:io';
 import '../bridge/directory_entry_metadata.dart';
 import '../bridge/local_entry_metadata.dart';
 import '../bridge/website.dart';
+import '../bridge/vault_settings.dart';
 import '../bridge/attachments.dart';
 import '../platform/content_actions.dart';
 import '../bridge/totp.dart';
@@ -49,7 +50,7 @@ abstract interface class VaultWorkspaceAccess {
   Future<core.BridgeGroupPage> groups(int offset);
   Future<core.BridgeEntryDetail> detail(String id);
   Future<String> field(String id, String name, int revision);
-  Future<core.BridgeVaultSettings> settings();
+  Future<VaultSettingsSnapshot> settings();
   Future<core.BridgeHistoryPage> history(String id, int revision, int offset);
   Future<core.BridgeHistoryDetail> historyDetail(
     String id,
@@ -230,13 +231,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     () => readEntryField(session, id, name, revision, isCurrent: isCurrent),
   );
   @override
-  Future<core.BridgeVaultSettings> settings() => _read(
-    () => core.queryVaultSettings(
-      hostHandle: BigInt.from(session.host),
-      sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch),
-    ),
-  );
+  Future<VaultSettingsSnapshot> settings() =>
+      _read(() => readVaultSettings(session));
   @override
   Future<core.BridgeHistoryPage> history(String id, int revision, int offset) =>
       _read(

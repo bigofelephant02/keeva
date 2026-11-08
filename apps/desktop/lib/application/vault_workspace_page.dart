@@ -10,6 +10,7 @@ import '../bridge/totp.dart';
 import '../entry_list_row.dart';
 import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
+import '../vault_settings_dialog.dart';
 
 import 'dart:async';
 
@@ -69,6 +70,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   int request = 0;
+  bool settingsOpen = false;
   bool loading = true, recentOnly = false, favoritesOnly = false;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
@@ -274,50 +276,53 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       save: ref.read(appPreferencesProvider.notifier).save,
     ),
   );
-  void showSettings() => showDialog<void>(
-    context: context,
-    builder: (_) => KDialog(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: FutureBuilder<core.BridgeVaultSettings>(
-          future: widget.access.settings(),
-          builder: (context, snapshot) {
-            final data = snapshot.data;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '密码库信息',
-                  style: KDesign.of(context).typography.dialogTitle,
-                ),
-                const SizedBox(height: 20),
-                if (snapshot.hasError)
-                  const Text('无法读取密码库信息。')
-                else if (data == null)
-                  const Center(child: CircularProgressIndicator())
-                else ...[
-                  Text(data.name ?? widget.name),
-                  const SizedBox(height: 16),
-                  Text('回收站：${data.recycleBinEnabled == true ? '已开启' : '未开启'}'),
-                  const SizedBox(height: 12),
-                  Text('历史版本上限：${data.historyMaxItems ?? '不限'}'),
-                ],
-                const SizedBox(height: 20),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: KTextAction(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('完成'),
-                  ),
-                ),
-              ],
-            );
-          },
+  Future<void> showSettings() async {
+    final access = widget.access;
+    if (settingsOpen || !access.active) return;
+    settingsOpen = true;
+    bool current() => mounted && identical(access, widget.access) && access.active;
+    try {
+      final snapshot = await access.settings();
+      if (!current()) return;
+      final name = TextEditingController(text: snapshot.name ?? '');
+      final items = TextEditingController(
+        text: snapshot.historyMaxItems?.toString() ?? '',
+      );
+      final size = TextEditingController(
+        text: snapshot.historyMaxSize?.toString() ?? '',
+      );
+      final route = DialogRoute<VaultSettingsExit>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => VaultSettingsDialog(
+          snapshot: snapshot,
+          name: name,
+          items: items,
+          size: size,
+          readOnly: true,
+          apply: (_) async =>
+              const VaultSettingsSaveResult(saved: false, staged: false),
         ),
-      ),
-    ),
-  );
+      );
+      try {
+        await Navigator.of(context).push(route);
+        await route.completed;
+      } finally {
+        name.dispose();
+        items.dispose();
+        size.dispose();
+      }
+    } on PlatformException catch (failure) {
+      if (current()) {
+        setState(() => error = failure.message ?? '无法读取密码库设置，请重试。');
+      }
+    } catch (_) {
+      if (current()) setState(() => error = '无法读取密码库设置，请重试。');
+    } finally {
+      settingsOpen = false;
+    }
+  }
+
   Widget navigationPane(double width) {
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainer,
