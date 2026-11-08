@@ -152,6 +152,7 @@ class _RecoveryCore extends _Core {
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required String password,
+    required bool requestEditable,
   }) async {
     unlocks++;
     throw BridgeReadError.authenticationFailed;

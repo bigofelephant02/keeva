@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 938807337;
+  int get rustContentHash => 938807338;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -584,6 +584,7 @@ abstract class RustLibApi extends BaseApi {
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required String password,
+    required bool requestEditable,
   });
 
   Future<BridgeVaultUnlock> crateApiUnlockVault({
@@ -3717,6 +3718,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required String password,
+    required bool requestEditable,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -3725,6 +3727,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_64(hostHandle, serializer);
           sse_encode_u_64(sourceHandle, serializer);
           sse_encode_String(password, serializer);
+          sse_encode_bool(requestEditable, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -3737,7 +3740,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_bridge_read_error,
         ),
         constMeta: kCrateApiUnlockDocumentSourceConstMeta,
-        argValues: [hostHandle, sourceHandle, password],
+        argValues: [hostHandle, sourceHandle, password, requestEditable],
         apiImpl: this,
       ),
     );
@@ -3746,7 +3749,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiUnlockDocumentSourceConstMeta =>
       const TaskConstMeta(
         debugName: "unlock_document_source",
-        argNames: ["hostHandle", "sourceHandle", "password"],
+        argNames: ["hostHandle", "sourceHandle", "password", "requestEditable"],
       );
 
   @override

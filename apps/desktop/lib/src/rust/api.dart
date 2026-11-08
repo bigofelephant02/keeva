@@ -906,10 +906,12 @@ Future<BridgeVaultUnlock> unlockDocumentSource({
   required BigInt hostHandle,
   required BigInt sourceHandle,
   required String password,
+  bool requestEditable = false,
 }) => RustLib.instance.api.crateApiUnlockDocumentSource(
   hostHandle: hostHandle,
   sourceHandle: sourceHandle,
   password: password,
+  requestEditable: requestEditable,
 );
 
 /// Creates a verified encrypted staging candidate, NOT a saved provider document.

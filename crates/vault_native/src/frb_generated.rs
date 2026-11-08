@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 938807337;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 938807338;
 
 // Section: executor
 
@@ -3013,6 +3013,7 @@ fn wire__crate__api__unlock_document_source_impl(
             let api_host_handle = <u64>::sse_decode(&mut deserializer);
             let api_source_handle = <u64>::sse_decode(&mut deserializer);
             let api_password = <String>::sse_decode(&mut deserializer);
+            let api_request_editable = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, crate::api::BridgeReadError>((move || {
@@ -3020,6 +3021,7 @@ fn wire__crate__api__unlock_document_source_impl(
                         api_host_handle,
                         api_source_handle,
                         api_password,
+                        api_request_editable,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())

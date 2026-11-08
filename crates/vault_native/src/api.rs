@@ -3221,9 +3221,14 @@ pub fn unlock_document_source(
     host_handle: u64,
     source_handle: u64,
     password: String,
+    request_editable: bool,
 ) -> Result<BridgeVaultUnlock, BridgeReadError> {
     let password = zeroize::Zeroizing::new(password);
-    super::document_entry::unlock(host_handle, source_handle, &password)
+    if request_editable {
+        super::document_entry::unlock_with_mode(host_handle, source_handle, &password, true)
+    } else {
+        super::document_entry::unlock(host_handle, source_handle, &password)
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeDocumentStageError {
