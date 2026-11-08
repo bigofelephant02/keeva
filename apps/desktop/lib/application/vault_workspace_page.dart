@@ -7,7 +7,6 @@ import '../platform/composition.dart';
 import '../preferences_dialog.dart';
 import 'app_preferences.dart';
 import '../password_generator.dart';
-import '../bridge/totp.dart';
 import '../bridge/entry_detail.dart' show decodeEntryIcon;
 import '../entry_list_row.dart';
 import '../entry_list_header.dart';
@@ -22,7 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_avatar.dart';
-import '../entry_totp_panel.dart';
+import '../entry_totp_view.dart';
 import '../entry_detail_layout.dart';
 import '../vault_detail_field.dart';
 import '../entry_presentation.dart';
@@ -1128,11 +1127,17 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         if (metadata != null && fields != null) ...[
           if (location?.recycled != true &&
               metadata.fields.any((field) => field.name == 'otp' && !field.empty))
-            _TotpView(
+            EntryTotpView(
               key: ValueKey(metadata.revision),
-              access: widget.access,
-              id: widget.id,
-              revision: metadata.revision.toInt(),
+              isCurrent: () => detailCurrent && identical(metadata, detail),
+              read: (_) => widget.access.totp(widget.id, metadata.revision.toInt()),
+              copy: widget.access.canCopy
+                  ? (current) => widget.access.copyTotp(
+                      widget.id,
+                      metadata.revision.toInt(),
+                      isSelected: current,
+                    )
+                  : null,
             ),
           EntryDetailSections<core.BridgeEntryField>(
             fields: fields,
@@ -1143,133 +1148,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           EntryDetailModified(widget.modifiedAt),
         ],
       ],
-    );
-  }
-}
-
-class _TotpView extends StatefulWidget {
-  const _TotpView({
-    super.key,
-    required this.access,
-    required this.id,
-    required this.revision,
-  });
-  final VaultWorkspaceAccess access;
-  final String id;
-  final int revision;
-  @override
-  State<_TotpView> createState() => _TotpViewState();
-}
-
-class _TotpViewState extends State<_TotpView> with WidgetsBindingObserver {
-  EntryTotp? value;
-  Timer? clock;
-  bool reading = false, copying = false, copyFailed = false;
-  String? error;
-  int get now => totpUnixSeconds();
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    unawaited(refresh());
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(refresh());
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    clock?.cancel();
-    value = null;
-    super.dispose();
-  }
-
-  Future<void> refresh() async {
-    if (reading || !widget.access.active) return;
-    reading = true;
-    clock?.cancel();
-    bool current() => mounted && widget.access.active;
-    setState(() {
-      value = null;
-      copyFailed = false;
-      error = null;
-    });
-    try {
-      final result = await readCurrentTotp(
-        read: () => widget.access.totp(widget.id, widget.revision),
-        isCurrent: current,
-      );
-      if (!current()) return;
-      setState(() {
-        value = result;
-        error = result == null ? '暂时无法加载验证码。' : null;
-      });
-      if (result == null) return;
-      clock = watchTotp(
-        result,
-        isCurrent: () => current() && identical(value, result),
-        onTick: (_) => setState(() {}),
-        onExpire: () => unawaited(refresh()),
-      );
-    } catch (_) {
-      if (current()) setState(() => error = '暂时无法加载验证码。');
-    } finally {
-      reading = false;
-    }
-  }
-
-  Future<void> copy() async {
-    if (copying || !widget.access.active) return;
-    setState(() {
-      copying = true;
-      copyFailed = false;
-      error = null;
-    });
-    var result = TotpCopyResult.unavailable;
-    try {
-      result = await widget.access.copyTotp(widget.id, widget.revision);
-    } catch (_) {
-      // The common panel offers the same retry for failed clipboard writes.
-    }
-    if (!mounted || !widget.access.active || result == TotpCopyResult.revoked) {
-      return;
-    }
-    if (result == TotpCopyResult.expired) {
-      setState(() {
-        copying = false;
-        value = null;
-      });
-      await refresh();
-      return;
-    }
-    final copied = result == TotpCopyResult.copied;
-    setState(() {
-      copying = false;
-      copyFailed = !copied;
-      error = copied ? null : '未能复制验证码，请重试。';
-    });
-    if (copied) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const KToast(content: Text('已复制验证码，将自动清除')),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final timestamp = now;
-    final code = value?.validAt(timestamp) == true ? value : null;
-    return EntryTotpPanel(
-      code: code?.code,
-      remaining: code?.remainingAt(timestamp) ?? 0,
-      error: error,
-      loading: error == null && code == null,
-      onCopy: widget.access.canCopy && !copying ? copy : null,
-      retryCopy: copyFailed && code != null,
-      onRetry: copying ? null : copyFailed && code != null ? copy : refresh,
     );
   }
 }

@@ -8,7 +8,7 @@ import 'welcome_page.dart';
 import 'entry_theme.dart';
 import 'save_conflict_dialog.dart';
 import 'entry_avatar.dart';
-import 'entry_totp_panel.dart';
+import 'entry_totp_view.dart';
 import 'vault_detail_field.dart';
 import 'entry_detail_layout.dart';
 import 'entry_presentation.dart';
@@ -724,11 +724,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   String? pointerEntryID;
   Future<Map<String, bool>?>? pointerModifiers;
   int entryActivationRequest = 0;
-  totp_bridge.EntryTotp? totp;
-  bool copyingTotp = false, totpCopyFailed = false;
-  String? totpError;
-  Timer? totpTimer;
-  int totpRemaining = 0, totpRequest = 0;
   DraftHistoryController get draftHistoryController =>
       ref.read(draftHistoryProvider.notifier);
   bool workspaceRestoring = false;
@@ -1713,7 +1708,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
     searchTimer?.cancel();
-    totpTimer?.cancel();
     for (final timer in revealTimers.values) {
       timer.cancel();
     }
@@ -1739,7 +1733,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (state == AppLifecycleState.resumed) {
       unawaited(synchronize());
       unawaited(refreshQuickUnlock());
-      if (totp != null) unawaited(loadTotp());
     }
     if (state == AppLifecycleState.detached)
       unawaited(coreChannel.invokeMethod<void>('lock'));
@@ -1752,14 +1745,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     selectionRequest++;
     fieldRequests.clear();
     fieldCopyRequest++;
-    totpTimer?.cancel();
-    totpTimer = null;
-    totp = null;
-    totpError = null;
-    totpCopyFailed = false;
-    copyingTotp = false;
-    totpRemaining = 0;
-    totpRequest++;
     selected = null;
     selectedTitle = null;
     selectedUsername = null;
@@ -4035,9 +4020,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         selectedInheritedTags = detail.inheritedTags;
       });
       unawaited(recordRecentEntry(id));
-      if (!selectedRecycled && loaded.any((field) => field['name'] == 'otp')) {
-        unawaited(loadTotp());
-      }
     } on PlatformException catch (e) {
       if (valid())
         setState(() {
@@ -4053,138 +4035,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  int get totpUnixNow => totp_bridge.totpUnixSeconds();
-
-  Future<void> loadTotp() async {
-    final current = token,
-        id = selected,
-        started = operation,
-        revision = detailRevision;
+  Widget entryTotp() {
+    final current = token, id = selected, revision = detailRevision;
     final session = BridgeUnlockState.parse(current);
-    if (session == null || id == null || revision == null || selectedRecycled)
-      return;
-    final request = selectionRequest, generation = ++totpRequest;
-    bool valid() =>
-        mounted &&
-        started == operation &&
-        identical(current, token) &&
-        id == selected &&
-        request == selectionRequest &&
-        generation == totpRequest &&
-        detailRevision == revision;
-    totpTimer?.cancel();
-    setState(() {
-      totp = null;
-      totpError = null;
-      totpCopyFailed = false;
-      totpRemaining = 0;
-    });
-    try {
-      final value = await totp_bridge.readCurrentTotp(
-        isCurrent: valid,
-        read: () => totp_bridge.readEntryTotp(
-          session,
-          id,
-          revision,
-          isCurrent: valid,
-        ),
-      );
-      if (!valid()) return;
-      setState(() {
-        totp = value;
-        totpRemaining = value?.remainingAt(totpUnixNow) ?? 0;
-      });
-      if (value == null) return;
-      totpTimer = totp_bridge.watchTotp(
-        value,
-        isCurrent: () => valid() && identical(totp, value),
-        onTick: (remaining) => setState(() => totpRemaining = remaining),
-        onExpire: () => unawaited(loadTotp()),
-      );
-    } on PlatformException {
-      // An absent or invalid optional OTP must not hide the entry itself.
-      if (valid())
-        setState(() {
-          totp = null;
-          totpRemaining = 0;
-          totpCopyFailed = false;
-          totpError = '暂时无法加载验证码。';
-        });
+    if (session == null || id == null || revision == null || selectedRecycled ||
+        !fields.any((field) => field['name'] == 'otp' && field['empty'] != true)) {
+      return const SizedBox.shrink();
     }
-  }
-
-  Future<void> copyTotp() async {
-    final current = token,
-        id = selected,
-        started = operation,
-        request = selectionRequest,
-        revision = detailRevision;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null ||
-        id == null ||
-        revision == null ||
-        selectedRecycled ||
-        copyingTotp ||
-        busy ||
-        editing ||
-        totp?.validAt(totpUnixNow) != true)
-      return;
+    final request = selectionRequest, started = operation;
     bool valid() =>
-        mounted &&
-        started == operation &&
-        identical(current, token) &&
-        id == selected &&
-        request == selectionRequest &&
-        detailRevision == revision;
-    setState(() {
-      copyingTotp = true;
-      totpError = null;
-      totpCopyFailed = false;
-    });
-    try {
-      final result = await totp_bridge.copyEntryTotp(
+        mounted && started == operation && identical(token, current) &&
+        request == selectionRequest && selected == id && detailRevision == revision;
+    return EntryTotpView(
+      key: ValueKey((request, revision)),
+      isCurrent: valid,
+      actionsEnabled: !busy && !editing && !leaving,
+      read: (isCurrent) =>
+          totp_bridge.readEntryTotp(session, id, revision, isCurrent: isCurrent),
+      copy: (isCurrent) => totp_bridge.copyEntryTotp(
         session,
         id,
         revision,
-        isCurrent: valid,
-        copy: (fresh, _) => protectedClipboard.copy(
-          fresh.code,
-          notBeforeUnixSeconds: fresh.periodStart,
-          notAfterUnixSeconds: fresh.validUntil,
+        isCurrent: isCurrent,
+        copy: (value, _) => protectedClipboard.copy(
+          value.code,
+          notBeforeUnixSeconds: value.periodStart,
+          notAfterUnixSeconds: value.validUntil,
         ),
-      );
-      if (!valid() || result == totp_bridge.TotpCopyResult.revoked) return;
-      if (result == totp_bridge.TotpCopyResult.expired) {
-        setState(() {
-          totp = null;
-          totpRemaining = 0;
-        });
-        unawaited(loadTotp());
-        return;
-      }
-      final copied = result == totp_bridge.TotpCopyResult.copied;
-      if (!copied) {
-        setState(() {
-          totpCopyFailed = true;
-          totpError = '未能复制验证码，请重试。';
-        });
-      }
-      if (copied)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const KToast(
-            content: Text('已复制验证码，将自动清除'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-    } on PlatformException {
-      if (valid())
-        setState(() {
-          totpCopyFailed = true;
-          totpError = '暂时无法复制验证码，请重试。';
-        });
-    } finally {
-      if (valid()) setState(() => copyingTotp = false);
-    }
+      ),
+    );
   }
 
   Future<void> openWebsite() async {
@@ -8414,20 +8293,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               const Text('已显示的字段将在 30 秒后隐藏'),
             ],
             const SizedBox(height: KSpace.xl),
-            if (!selectedRecycled &&
-                (totpError != null || totp?.validAt(totpUnixNow) == true))
-              EntryTotpPanel(
-                code: totp?.validAt(totpUnixNow) == true ? totp!.code : null,
-                remaining: totpRemaining,
-                error: totpError,
-                onCopy: busy || editing || copyingTotp ? null : copyTotp,
-                retryCopy: totpCopyFailed && totp?.validAt(totpUnixNow) == true,
-                onRetry: busy || editing || copyingTotp
-                    ? null
-                    : totpCopyFailed && totp?.validAt(totpUnixNow) == true
-                    ? copyTotp
-                    : loadTotp,
-              ),
+            entryTotp(),
             detailFields(),
             EntryDetailModified(selectedEntrySummary?['modifiedAt'] as int?),
           ],
