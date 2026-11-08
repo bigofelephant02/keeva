@@ -34,7 +34,6 @@ import 'move_mutation_dialog.dart';
 import 'recycle_mutation_dialog.dart';
 import 'manual_backup_flow.dart';
 import 'backup_browser_flow.dart';
-import 'backup_verification_flow.dart';
 import 'vault_workspace_access.dart';
 import 'entry_website_action.dart';
 import 'entry_field_copy_action.dart';
@@ -667,10 +666,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         restore: canRestore
             ? (read, verification, password) async {
                 try {
-                  final revision = await access.documentCleanRevision();
-                  if (!current()) return;
-                  final confirmed = await present<bool>(backupRestoreConfirmation);
-                  if (confirmed != true || !current()) return;
+                  final revision = await confirmBackupRestore(
+                    session: access.session,
+                    isCurrent: current,
+                    present: present<bool>,
+                    requireWriter: true,
+                  );
+                  if (revision == null || !current()) return;
                   final completed = await access.restoreDocumentBackup(
                     read, verification, password, revision,
                   );

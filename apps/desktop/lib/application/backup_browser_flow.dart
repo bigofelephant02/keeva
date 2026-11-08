@@ -77,6 +77,34 @@ Future<void> browseBackups({
   }
 }
 
+/// Read the revision the user is confirming before presenting the dialog.
+Future<BigInt?> confirmBackupRestore({
+  required BridgeUnlockState session,
+  required bool Function() isCurrent,
+  required Future<bool?> Function(WidgetBuilder) present,
+  bool requireWriter = false,
+  void Function(PlatformException)? onPreparationFailure,
+}) async {
+  if (!isCurrent()) return null;
+  final BigInt revision;
+  try {
+    final state = await readCleanSessionWriteState(
+      session,
+      isCurrent: isCurrent,
+      requireWriter: requireWriter,
+      conflictMessage: '当前密码库状态已改变，请重新浏览备份。',
+    );
+    revision = state.revision;
+  } on PlatformException catch (error) {
+    if (onPreparationFailure == null) rethrow;
+    if (isCurrent()) onPreparationFailure(error);
+    return null;
+  }
+  if (!isCurrent()) return null;
+  final confirmed = await present(backupRestoreConfirmation);
+  return confirmed == true && isCurrent() ? revision : null;
+}
+
 /// The confirmation is valid only for the exact clean revision it observed.
 Future<bool> restoreBackupAfterConfirmation({
   required BridgeUnlockState session,

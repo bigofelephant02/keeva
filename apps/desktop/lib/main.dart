@@ -1,4 +1,3 @@
-import 'application/backup_verification_flow.dart';
 import 'platform/attachment_staging_access.dart';
 import 'workspace_group_picker.dart';
 import 'vault_sidebar.dart';
@@ -1969,32 +1968,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         request == operation &&
         selection == sourceSelection &&
         identical(session, token);
-    BigInt observedRevision;
     try {
       requireConfirmedMutationState();
-      final state = await state_bridge.readCleanSessionWriteState(
-        unlocked,
-        isCurrent: isCurrent,
-        conflictMessage: '当前密码库状态已改变，请重新浏览备份。',
-      );
-      if (!isCurrent()) return;
-      observedRevision = state.revision;
-    } on PlatformException catch (e) {
-      if (isCurrent()) setState(() => failure(e));
+    } on PlatformException catch (error) {
+      if (isCurrent()) setState(() => failure(error));
       dismissBackupDialogs();
       return;
     }
-    final confirmed = await showBackupDialog<bool>(
-      context: context,
-      builder: backupRestoreConfirmation,
+    final observedRevision = await confirmBackupRestore(
+      session: unlocked,
+      isCurrent: isCurrent,
+      present: (builder) => showBackupDialog<bool>(
+        context: context,
+        builder: builder,
+      ),
+      onPreparationFailure: (error) {
+        setState(() => failure(error));
+        dismissBackupDialogs();
+      },
     );
-    if (confirmed != true ||
-        !mounted ||
-        request != operation ||
-        sourceSelection != selection ||
-        token == null)
-      return;
-    if (!isCurrent()) return;
+    if (observedRevision == null || !isCurrent()) return;
     setState(() => busy = true);
     bool restored = false;
     try {
