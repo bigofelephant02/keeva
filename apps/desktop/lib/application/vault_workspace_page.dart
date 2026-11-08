@@ -907,7 +907,23 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       mounted && detail != null && widget.access.active &&
       (widget.isSelected?.call() ?? true);
 
+  bool get canEdit => detailCurrent &&
+      detail?.location?.recycled != true &&
+      widget.access is RustVaultWorkspaceAccess &&
+      (widget.access as RustVaultWorkspaceAccess).documentWriteAccess != null;
+
   late final detailCommands = ActionRegistry({
+    AppCommand.editEntry: CommandBinding(
+      enabled: () => canEdit && !editing,
+      execute: () {
+        setState(() => editing = true);
+        widget.onEditingChanged?.call(true);
+      },
+    ),
+    AppCommand.favoriteEntry: CommandBinding(
+      enabled: () => detailCurrent && !editing && widget.onToggleFavorite != null,
+      execute: () => widget.onToggleFavorite?.call(),
+    ),
     AppCommand.attachments: CommandBinding(
       enabled: () => detailCurrent,
       execute: () => supplemental(false),
@@ -1159,9 +1175,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       size: 40,
     );
     final access = widget.access;
-    final canEdit = access is RustVaultWorkspaceAccess &&
-        access.documentWriteAccess != null &&
-        access.active && metadata != null && location?.recycled != true;
     if (editing && canEdit && access is RustVaultWorkspaceAccess && metadata != null) {
       return ProviderScope(
         overrides: [draftHistoryProvider.overrideWith(DraftHistoryController.new)],
@@ -1189,20 +1202,12 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         subtitle: groupLocation.label,
         locationSegments: groupLocation.segments,
         leading: avatar,
-        showEdit: canEdit,
-        onEdit: canEdit
-            ? () {
-                setState(() => editing = true);
-                widget.onEditingChanged?.call(true);
-              }
-            : null,
+        commands: detailCommands,
+        recycled: location?.recycled == true,
+        editTooltip: canEdit ? '编辑条目' : '当前密码库为只读，无法编辑条目',
         favorite: widget.favorite,
         showFavorite: widget.onToggleFavorite != null,
-        onFavorite: widget.onToggleFavorite,
-        more: EntryDetailMoreMenu(
-          commands: detailCommands,
-          showGenerator: true,
-        ),
+        showGenerator: true,
       ),
       tags: metadata?.tags ?? const [],
       inheritedTags: metadata?.inheritedTags ?? const [],

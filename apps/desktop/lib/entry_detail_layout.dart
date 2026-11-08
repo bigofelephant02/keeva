@@ -73,22 +73,22 @@ class EntryDetailHeader extends StatelessWidget {
     required this.title,
     required this.leading,
     required this.favorite,
-    required this.more,
+    required this.commands,
     this.subtitle,
     this.locationSegments = const [],
-    this.onFavorite,
     this.showFavorite = true,
-    this.showEdit = false,
-    this.onEdit,
+    this.recycled = false,
+    this.editable = false,
+    this.showGenerator = false,
     this.editTooltip = '编辑条目',
   });
 
   final String title, editTooltip;
   final String? subtitle;
   final List<String> locationSegments;
-  final Widget leading, more;
-  final bool favorite, showFavorite, showEdit;
-  final VoidCallback? onFavorite, onEdit;
+  final Widget leading;
+  final ActionRegistry commands;
+  final bool favorite, showFavorite, recycled, editable, showGenerator;
 
   @override
   Widget build(BuildContext context) {
@@ -98,14 +98,14 @@ class EntryDetailHeader extends StatelessWidget {
       title: title,
       subtitle: subtitle,
       locationSegments: locationSegments,
-      primaryAction: showEdit
+      primaryAction: !recycled
           ? KTooltip(
               message: editTooltip,
               child: KButton(
                 '编辑',
                 kind: KButtonKind.accentTonal,
                 key: const Key('edit-entry-workspace'),
-                onPressed: onEdit,
+                onPressed: commands.callback(AppCommand.editEntry),
                 icon: Icons.edit_outlined,
               ),
             )
@@ -118,13 +118,18 @@ class EntryDetailHeader extends StatelessWidget {
             KIconButton(
               key: const Key('favorite-entry'),
               tooltip: favoriteLabel,
-              onPressed: onFavorite,
+              onPressed: commands.callback(AppCommand.favoriteEntry),
               icon: Icon(
                 favorite ? Icons.star : Icons.star_border,
                 semanticLabel: favoriteLabel,
               ),
             ),
-          more,
+          EntryDetailMoreMenu(
+            commands: commands,
+            editable: editable,
+            recycled: recycled,
+            showGenerator: showGenerator,
+          ),
         ],
       ),
     );

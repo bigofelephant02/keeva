@@ -305,6 +305,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final edit = tester.widget<KButton>(find.byKey(const Key('edit-entry-workspace')));
+    expect(edit.onPressed, isNull);
 
     expect(find.text('synthetic-user'), findsOneWidget);
     final passwordRow = find.ancestor(
@@ -348,6 +350,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
 
     expect(find.text('工作 · 继承'), findsOneWidget);
     expect(find.text('暂时无法加载验证码。'), findsNothing);

@@ -7875,17 +7875,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             subtitle: selectedGroupLocation.label,
             locationSegments: selectedGroupLocation.segments,
             favorite: favoriteIDs.contains(selected),
-            onFavorite: commandHandler(AppCommand.favoriteEntry),
-            showEdit: !selectedRecycled,
-            onEdit: commandHandler(AppCommand.editEntry),
+            commands: commands,
+            editable: token?['editable'] == true,
+            recycled: selectedRecycled,
             editTooltip: token?['editable'] == true
                 ? '编辑条目'
                 : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-            more: EntryDetailMoreMenu(
-              commands: commands,
-              editable: token?['editable'] == true,
-              recycled: selectedRecycled,
-            ),
           ),
           tags: selectedTags,
           inheritedTags: selectedInheritedTags,
