@@ -42,6 +42,24 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
+  final receipt = await withWriteAccess(
+    session,
+    access,
+    () => _commitEntryWorkspace(
+      session, expectedRevision, submission, access: access, isCurrent: isCurrent,
+    ),
+  );
+  _current(isCurrent);
+  return receipt;
+}
+
+Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
+  BridgeUnlockState session,
+  int expectedRevision,
+  DraftSubmission submission, {
+  required SafeWriteAccess access,
+  required bool Function() isCurrent,
+}) async {
   _current(isCurrent);
   final scope = await prepareSafeWriteScope(
     session,
@@ -85,6 +103,7 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
     removeAttachments: submission.removedAttachments,
     attachmentTokens: submission.attachmentTokens,
   );
+  _current(isCurrent);
   try {
     final result = await frb.commitEntryWorkspace(
       request: scope.request,

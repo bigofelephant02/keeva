@@ -12,7 +12,6 @@ import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import '../bridge/editing_state.dart';
 import '../bridge/editing_authorization.dart';
-import '../bridge/safe_save.dart';
 
 import 'dart:async';
 
@@ -453,16 +452,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _workspace = RustVaultWorkspaceAccess(
         session,
         sessionCurrent,
-        saveDocument: authorization == null
+        documentWriteAccess: authorization == null
             ? null
-            : (revision) async {
-                await saveDocumentWithScope(
-                  session,
-                  revision: revision.toInt(),
-                  isCurrent: sessionCurrent,
-                  access: saveAccess!(authorization.writer.toInt()),
-                );
-              },
+            : () => saveAccess!(authorization.writer.toInt()),
         clipboard: clipboard,
         entryMetadataDirectory: entryMetadataDirectory,
         websiteLauncher: websiteLauncher,

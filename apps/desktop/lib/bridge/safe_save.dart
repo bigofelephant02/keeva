@@ -254,27 +254,40 @@ Future<frb.BridgeSaveState> safeSaveVault(
 }
 
 
+Future<T> withWriteAccess<T>(
+  BridgeUnlockState session,
+  SafeWriteAccess access,
+  Future<T> Function() run,
+) async {
+  try {
+    return await run();
+  } finally {
+    if (access is DocumentSafeWriteAccess) {
+      try {
+        await access.close(session);
+      } catch (_) {
+        // Scope cleanup cannot change the outcome of a Rust transaction.
+      }
+    }
+  }
+}
+
 Future<frb.BridgeSaveState> saveDocumentWithScope(
   BridgeUnlockState session, {
   required int revision,
   required bool Function() isCurrent,
   required DocumentSafeWriteAccess access,
 }) async {
-  final frb.BridgeSaveState saved;
-  try {
-    saved = await safeSaveVault(
+  final saved = await withWriteAccess(
+    session,
+    access,
+    () => safeSaveVault(
       session,
       isCurrent: isCurrent,
       access: access,
       expectedRevision: revision,
-    );
-  } finally {
-    try {
-      await access.close(session);
-    } catch (_) {
-      // Scope cleanup cannot change the outcome of a Rust save transaction.
-    }
-  }
+    ),
+  );
   if (!isCurrent()) throw _revoked();
   return saved;
 }

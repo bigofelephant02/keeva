@@ -3,7 +3,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/draft_history.dart';
+import 'package:keeplune/application/draft_save.dart';
+import 'package:keeplune/application/draft_submission.dart';
+import 'package:keeplune/entry_templates.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
@@ -239,6 +244,29 @@ class _EditingFiles extends _RecoveryFiles implements DocumentEditingAccess {
 }
 
 class _EditingCore extends _ResumeCore {
+  int commits = 0;
+
+  @override
+  Future<BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({
+    required BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required BridgeEntryWorkspace workspace,
+  }) async {
+    commits++;
+    expect(request.writer, BigInt.from(8));
+    expect(expectedRevision, BigInt.zero);
+    expect(workspace.fields.single.name, 'Title');
+    return BridgeEntryWorkspaceResult(
+      state: BridgeSaveState(
+        epoch: request.epoch,
+        revision: BigInt.one,
+        savedRevision: BigInt.zero,
+        phase: BridgeSavePhase.dirty,
+      ),
+      entryId: 'entry',
+    );
+  }
+
   @override
   BridgeRecoveryDisposition get disposition => BridgeRecoveryDisposition.none;
 
@@ -338,15 +366,57 @@ void main() {
     expect(await model.openRecent(location.id), isTrue);
     expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
     expect(files.cleanupClosed, 1);
-    final save = (model.workspace! as RustVaultWorkspaceAccess).saveDocument!;
-    await save(BigInt.one);
+    final access = model.workspace! as RustVaultWorkspaceAccess;
+    final draft = DraftSubmission(
+      draft: WorkspaceDraft(
+        fields: const [
+          DraftFieldState(
+            name: 'Title',
+            protected: false,
+            value: 'Synthetic title',
+            original: 'Previous title',
+            removed: false,
+            isNew: false,
+          ),
+        ],
+        group: null,
+        template: EntryTemplate.login,
+        tags: const [],
+      ),
+      creating: false,
+      id: 'entry',
+      revision: 0,
+      initialGroup: null,
+      initialTags: const [],
+      rootGroup: null,
+      attachmentTokens: const [],
+      removedAttachments: const [],
+    );
+    final result = await const DraftSaveCoordinator().run(
+      submission: draft,
+      receipt: AcceptedMutationSaveCoordinator(),
+      isCurrent: () => access.active,
+      validateTotp: (_) async => true,
+      accept: (submission) async => (await access.commitDocumentDraft(
+        0,
+        submission,
+        isSelected: () => true,
+      )).revision,
+      save: (revision) => access.saveDocument(BigInt.from(revision)),
+      onAccepted: (_) {},
+    );
+    expect(result, DraftSaveResult.saved);
+    expect(core.commits, 1);
     expect(core.saves, 1);
-    expect(saves, ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
+    expect(saves, [
+      'prepareDocumentSaveScope', 'closeDocumentSaveScope',
+      'prepareDocumentSaveScope', 'closeDocumentSaveScope',
+    ]);
 
     model.lock();
-    await expectLater(save(BigInt.one), throwsA(isA<PlatformException>()));
+    await expectLater(access.saveDocument(BigInt.one), throwsA(isA<PlatformException>()));
     expect(core.saves, 1);
-    expect(saves.length, 2);
+    expect(saves.length, 4);
   });
 
   test('pending recovery prevents ordinary unlock and closes its read grant', () async {

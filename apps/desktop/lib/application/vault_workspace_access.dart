@@ -1,3 +1,7 @@
+import 'draft_submission.dart';
+import '../bridge/entry_workspace.dart';
+import '../bridge/safe_save.dart';
+import '../platform/safe_write_access.dart';
 import '../bridge/manual_backup.dart';
 import 'manual_backup_flow.dart';
 import '../platform/manual_backup_access.dart';
@@ -102,7 +106,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.websiteLauncher,
     this.attachmentExportAccess,
     this.clipboardSeconds,
-    this.saveDocument,
+    this.documentWriteAccess,
   });
   final Future<String> Function()? entryMetadataDirectory;
   Future<LocalEntryMetadataRepository>? _metadataRepository;
@@ -145,7 +149,38 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         : repository.change(session, isCurrent, record: record, toggle: toggle);
   }
 
-  final Future<void> Function(BigInt revision)? saveDocument;
+  final DocumentSafeWriteAccess Function()? documentWriteAccess;
+
+  Future<void> saveDocument(BigInt revision) async {
+    final access = documentWriteAccess;
+    if (access == null) throw _documentWriteUnavailable();
+    await saveDocumentWithScope(
+      session,
+      revision: revision.toInt(),
+      isCurrent: isCurrent,
+      access: access(),
+    );
+  }
+
+  Future<WorkspaceCommitReceipt> commitDocumentDraft(
+    int revision,
+    DraftSubmission submission, {
+    required bool Function() isSelected,
+  }) {
+    final access = documentWriteAccess;
+    if (access == null) throw _documentWriteUnavailable();
+    return commitEntryWorkspace(
+      session,
+      revision,
+      submission,
+      access: access(),
+      isCurrent: () => active && isSelected(),
+    );
+  }
+
+  PlatformException _documentWriteUnavailable() =>
+      PlatformException(code: 'file_access', message: '当前密码库无法安全写入。');
+
 
   final int Function()? clipboardSeconds;
   final SensitiveClipboard? clipboard;
@@ -345,7 +380,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       session: session,
       isCurrent: current,
       authorize: authorize,
-      save: save ?? saveDocument,
+      save: save ?? (documentWriteAccess == null ? null : saveDocument),
     );
     if (revision == null || !current()) return null;
     return prepareManualBackup(
