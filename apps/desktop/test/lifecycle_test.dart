@@ -1,8 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
+import 'package:keeplune/platform/composition.dart';
+
+import 'history_restore_save_test.dart' show nativeEvent;
+
+Widget macosVault() => ProviderScope(
+  overrides: [
+    platformServicesProvider.overrideWithValue(
+      createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false),
+    ),
+  ],
+  child: const KeepluneApp(),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,14 +69,14 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(coreChannel, null),
     );
-    await tester.pumpWidget(const KeepluneApp());
+    await tester.pumpWidget(macosVault());
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('lock')));
-    await tester.pumpAndSettle();
+    await nativeEvent(tester, const MethodCall('locked'));
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty);
     pending.complete({
       'host': 2,
       'handle': 1,
@@ -130,15 +144,15 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(coreChannel, null),
     );
-    await tester.pumpWidget(const KeepluneApp());
+    await tester.pumpWidget(macosVault());
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
     expect(writeQueries, 1);
-    await tester.tap(find.byKey(const Key('lock')));
-    await tester.pumpAndSettle();
+    await nativeEvent(tester, const MethodCall('locked'));
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty);
     delayed.complete(
       '{"epoch":1,"revision":0,"can_save":false,"read_only_reasons":["writer_unavailable"]}',
     );

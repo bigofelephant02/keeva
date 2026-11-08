@@ -190,7 +190,7 @@ class VaultWindow extends StatelessWidget {
   Widget build(BuildContext context) => ProviderScope(
     overrides: [
       windowNavigationProvider.overrideWith(WindowNavigationController.new),
-      windowSessionProvider.overrideWith(WindowSessionController.new),
+      windowSessionProvider.overrideWith((_) => WindowSessionController()),
       draftHistoryProvider.overrideWith(DraftHistoryController.new),
       draftFormProvider.overrideWith(DraftFormController.new),
       draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
@@ -644,16 +644,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   int get total => entryList.total;
   int get searchRequest => entryList.request;
   WindowSessionController get sessionController =>
-      ref.read(windowSessionProvider.notifier);
+      ref.read(windowSessionProvider);
   // Late callbacks may inspect these after unmount; never read a disposed ref.
-  int get operation => mounted ? ref.read(windowSessionProvider).operation : -1;
+  int get operation => mounted ? sessionController.value.operation : -1;
   Map<String, dynamic>? get token =>
-      mounted ? ref.read(windowSessionProvider).arguments : null;
+      mounted ? sessionController.value.arguments : null;
   ({WindowSession window, RustVaultWorkspaceAccess access})? _workspaceAccess;
 
   RustVaultWorkspaceAccess? get workspaceAccess {
     if (!mounted) return null;
-    final window = ref.read(windowSessionProvider);
+    final window = sessionController.value;
     final session = window.session;
     if (session == null) return null;
     if (_workspaceAccess case final cached? when identical(cached.window, window)) {
@@ -661,7 +661,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     final access = RustVaultWorkspaceAccess(
       session,
-      () => mounted && identical(ref.read(windowSessionProvider), window),
+      () => mounted && identical(sessionController.value, window),
       clipboard: protectedClipboard,
       platformEntryMetadata: entryMetadataRepository,
       vaultNavigationStore: ref.read(platformServicesProvider).vaultNavigationStore,

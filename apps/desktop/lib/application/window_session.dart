@@ -1,5 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../bridge/editing_state.dart';
 import '../bridge/session_write_state.dart';
@@ -60,28 +61,27 @@ class WindowSession {
       accepts(operation) ? withSession(next) : null;
 }
 
-final windowSessionProvider =
-    NotifierProvider<WindowSessionController, WindowSession>(
-      WindowSessionController.new,
-    );
+final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
+  (_) => WindowSessionController(),
+);
 
-class WindowSessionController extends Notifier<WindowSession> {
-  @override
-  WindowSession build() => WindowSession(operation: 0);
+/// Owns the current reference and generation for one vault window.
+class WindowSessionController extends ValueNotifier<WindowSession> {
+  WindowSessionController() : super(WindowSession(operation: 0));
 
   int advance() {
-    state = state.advance();
-    return state.operation;
+    value = value.advance();
+    return value.operation;
   }
 
   bool publish(BridgeUnlockState session, {required int operation}) {
-    final next = state.publish(session, operation: operation);
+    final next = value.publish(session, operation: operation);
     if (next == null) return false;
-    state = next;
+    value = next;
     return true;
   }
 
   void clearSession({bool revokePending = false}) {
-    state = revokePending ? state.retire() : state.withSession(null);
+    value = revokePending ? value.retire() : value.withSession(null);
   }
 }

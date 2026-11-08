@@ -14,11 +14,11 @@ const session = BridgeUnlockState(
 void main() {
   test('late unlock cannot publish after a lock operation supersedes it', () {
     final container = ProviderContainer.test();
-    final controller = container.read(windowSessionProvider.notifier);
+    final controller = container.read(windowSessionProvider);
     final unlocking = controller.advance();
     controller.clearSession(revokePending: true);
     expect(controller.publish(session, operation: unlocking), isFalse);
-    expect(container.read(windowSessionProvider).session, isNull);
+    expect(container.read(windowSessionProvider).value.session, isNull);
     final reopening = controller.advance();
     expect(controller.publish(session, operation: reopening), isTrue);
     expect(controller.publish(session, operation: unlocking), isFalse);
@@ -26,11 +26,11 @@ void main() {
 
   test('retirement publishes a single state without the old session', () {
     final container = ProviderContainer.test();
-    final controller = container.read(windowSessionProvider.notifier);
+    final controller = container.read(windowSessionProvider);
     final operation = controller.advance();
     controller.publish(session, operation: operation);
     final updates = <WindowSession>[];
-    container.listen(windowSessionProvider, (_, value) => updates.add(value));
+    container.listen(windowSessionProvider, (_, controller) => updates.add(controller.value));
 
     controller.clearSession(revokePending: true);
     expect(updates.single.operation, operation + 1);
@@ -40,20 +40,20 @@ void main() {
 
   test('transport identity is stable during operations and immutable', () {
     final container = ProviderContainer.test();
-    final controller = container.read(windowSessionProvider.notifier);
+    final controller = container.read(windowSessionProvider);
     controller.publish(session, operation: controller.advance());
-    final captured = container.read(windowSessionProvider).arguments!;
+    final captured = container.read(windowSessionProvider).value.arguments!;
     controller.advance();
     expect(
-      identical(captured, container.read(windowSessionProvider).arguments),
+      identical(captured, container.read(windowSessionProvider).value.arguments),
       isTrue,
     );
     expect(() => captured['epoch'] = 9, throwsUnsupportedError);
     controller.clearSession();
-    expect(container.read(windowSessionProvider).arguments, isNull);
+    expect(container.read(windowSessionProvider).value.arguments, isNull);
     controller.publish(session, operation: controller.advance());
     expect(
-      identical(captured, container.read(windowSessionProvider).arguments),
+      identical(captured, container.read(windowSessionProvider).value.arguments),
       isFalse,
     );
   });
@@ -61,9 +61,9 @@ void main() {
   test('window scope does not share its session or operation counter', () {
     final first = ProviderContainer.test();
     final second = ProviderContainer.test();
-    final controller = first.read(windowSessionProvider.notifier);
+    final controller = first.read(windowSessionProvider);
     controller.publish(session, operation: controller.advance());
-    expect(second.read(windowSessionProvider).session, isNull);
-    expect(second.read(windowSessionProvider).operation, 0);
+    expect(second.read(windowSessionProvider).value.session, isNull);
+    expect(second.read(windowSessionProvider).value.operation, 0);
   });
 }

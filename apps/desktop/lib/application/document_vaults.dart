@@ -77,10 +77,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   BigInt? _host, _source;
   BigInt? _creationHost, _openingHost;
   StagedDocument? _creationStage;
-  WindowSession _windowSession = WindowSession(operation: 0);
+  final _windowSession = WindowSessionController();
   SelectedDocument? _document;
   String? _activeRecentId;
-  int get _generation => _windowSession.operation;
+  int get _generation => _windowSession.value.operation;
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     choose: files.choose,
     reopen: files.reopen,
@@ -139,7 +139,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   String? error;
   String? _authenticatedName;
   String? get name => _authenticatedName ?? _document?.name;
-  bool get unlocked => _windowSession.session != null;
+  bool get unlocked => _windowSession.value.session != null;
   VaultWorkspaceAccess? _workspace;
   VaultWorkspaceAccess? get workspace => _workspace;
 
@@ -206,13 +206,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (generation != _generation) return;
       final previous = _document;
-      if (_windowSession.session != null) _revokeClipboard();
+      if (_windowSession.value.session != null) _revokeClipboard();
       if (_host != null) core.closeDocumentHost(hostHandle: _host!);
       _host = candidate;
       _openingHost = null;
       candidate = null;
       _source = source;
-      _windowSession = _windowSession.withSession(null);
+      _windowSession.clearSession();
       _workspace = null;
       _document = selected;
       _authenticatedName = null;
@@ -478,13 +478,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           : null;
       final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
-      bool sessionCurrent() => openingCurrent() && identical(_windowSession.session, session);
+      bool sessionCurrent() => openingCurrent() && identical(_windowSession.value.session, session);
       final confirmed = await confirmWindowSession(session, isCurrent: openingCurrent);
       if (!confirmed || !openingCurrent()) return;
       final authenticatedName = result.vaultName?.trim();
-      final next = _windowSession.publish(session, operation: generation);
-      if (next == null) return;
-      _windowSession = next;
+      if (!_windowSession.publish(session, operation: generation)) return;
       _authenticatedName =
           authenticatedName?.isNotEmpty == true ? authenticatedName : null;
       _workspace = RustVaultWorkspaceAccess(
@@ -531,7 +529,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (_host == owner) {
         _host = null;
         _source = null;
-        _windowSession = _windowSession.withSession(null);
+        _windowSession.clearSession();
         _workspace = null;
       }
       rethrow;
@@ -564,7 +562,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   void lock() {
-    _windowSession = _windowSession.retire();
+    _windowSession.clearSession(revokePending: true);
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
@@ -578,7 +576,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<void> close() async {
-    _windowSession = _windowSession.retire();
+    _windowSession.clearSession(revokePending: true);
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
@@ -599,12 +597,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   @override
   void dispose() {
     _disposed = true;
-    _windowSession = _windowSession.retire();
+    _windowSession.clearSession(revokePending: true);
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     if (_document != null) unawaited(files.release(_document!.id));
+    _windowSession.dispose();
     super.dispose();
   }
 }
