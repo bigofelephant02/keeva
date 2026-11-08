@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'vault_workspace_page.dart';
 import '../entry_theme.dart';
+import '../vault_creation_fields.dart';
 import '../keelune_theme.dart';
 
 import 'package:flutter/material.dart';
@@ -101,16 +102,11 @@ class _VaultEntryPageState extends State<VaultEntryPage>
 
   Future<void> submit() async {
     setState(() => validation = null);
-    if (creating && title.text.trim().isEmpty) {
-      setState(() => validation = '请输入密码库名称');
-      return;
-    }
-    if (password.text.isEmpty) {
-      setState(() => validation = '请输入主密码');
-      return;
-    }
-    if (creating && password.text != confirmation.text) {
-      setState(() => validation = '两次输入的密码不一致');
+    final problem = creating
+        ? validateVaultCreation(title.text, password.text, confirmation.text)
+        : password.text.isEmpty ? '请输入主密码' : null;
+    if (problem != null) {
+      setState(() => validation = problem);
       return;
     }
     if (creating) {
@@ -334,62 +330,14 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                     ),
                                     const SizedBox(height: 12),
                                     const SizedBox(height: 24),
-                                    if (creating) ...[
-                                      const EntryFieldLabel('密码库名称'),
-                                      KTextInput(
-                                        style: d.typography.body,
-                                        textAlignVertical:
-                                            TextAlignVertical.center,
-                                        controller: title,
-                                        enabled: !model.busy,
-                                        decoration: const InputDecoration(),
-                                      ),
-                                      const SizedBox(height: 16),
-                                    ],
-                                    const EntryFieldLabel('主密码'),
-                                    KTextInput(
-                                      style: d.typography.body,
-                                      textAlignVertical:
-                                          TextAlignVertical.center,
-                                      controller: password,
+                                    VaultCreationFields(
+                                      title: title,
+                                      password: password,
+                                      confirmation: confirmation,
                                       enabled: !model.busy,
-                                      obscureText: obscure,
-                                      autocorrect: false,
-                                      enableSuggestions: false,
-                                      enableIMEPersonalizedLearning: false,
-                                      onSubmitted: (_) {
-                                        if (!creating && !model.busy) submit();
-                                      },
-                                      decoration: InputDecoration(
-                                        suffixIcon: KIconButton(
-                                          tooltip: obscure ? '显示主密码' : '隐藏主密码',
-                                          onPressed: () => setState(
-                                            () => obscure = !obscure,
-                                          ),
-                                          icon: Icon(
-                                            obscure
-                                                ? Icons.visibility_outlined
-                                                : Icons.visibility_off_outlined,
-                                          ),
-                                        ),
-                                      ),
+                                      obscurePassword: obscure,
+                                      onTogglePassword: () => setState(() => obscure = !obscure),
                                     ),
-                                    if (creating) ...[
-                                      const SizedBox(height: 16),
-                                      const EntryFieldLabel('确认主密码'),
-                                      KTextInput(
-                                        style: d.typography.body,
-                                        textAlignVertical:
-                                            TextAlignVertical.center,
-                                        controller: confirmation,
-                                        enabled: !model.busy,
-                                        obscureText: obscure,
-                                        autocorrect: false,
-                                        enableSuggestions: false,
-                                        enableIMEPersonalizedLearning: false,
-                                        decoration: const InputDecoration(),
-                                      ),
-                                    ],
                                     if (validation ?? model.error
                                         case final String error)
                                       Padding(
@@ -401,15 +349,6 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                           ),
                                         ),
                                       ),
-                                    if (creating) ...[
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        '主密码无法找回，请妥善保管。',
-                                        style: d.typography.caption.copyWith(
-                                          color: d.secondary,
-                                        ),
-                                      ),
-                                    ],
                                     const SizedBox(height: 24),
                                     KButton(
                                       '创建',

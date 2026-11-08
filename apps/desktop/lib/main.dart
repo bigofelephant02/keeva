@@ -9,6 +9,7 @@ import 'dart:convert';
 
 import 'welcome_page.dart';
 import 'entry_theme.dart';
+import 'vault_creation_fields.dart';
 import 'save_conflict_dialog.dart';
 import 'entry_avatar.dart';
 import 'entry_totp_view.dart';
@@ -5305,20 +5306,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return StatefulBuilder(
           builder: (dialog, update) {
             Future<void> submit() async {
-              if (title.text.trim().isEmpty) {
-                update(() => dialogError = '请输入密码库名称');
-                return;
-              }
-              if (utf8.encode(title.text).length > 4096) {
-                update(() => dialogError = '名称过长，请缩短后重试');
-                return;
-              }
-              if (secret.text != confirmation.text || secret.text.isEmpty) {
-                update(
-                  () => dialogError = secret.text.isEmpty
-                      ? '请输入主密码'
-                      : '两次输入的密码不一致',
-                );
+              final validation = validateVaultCreation(
+                title.text, secret.text, confirmation.text,
+              );
+              if (validation != null) {
+                update(() => dialogError = validation);
                 return;
               }
               final entered = secret.text;
@@ -5408,99 +5400,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          '主密码无法找回，请妥善保管。',
-                          style: entryDesign(dialog).typography.body
-                              .copyWith(color: entryDesign(dialog).secondary),
-                        ),
-                        const SizedBox(height: 20),
-                        const EntryFieldLabel('密码库名称'),
-                        Semantics(
-                          label: '密码库名称',
-                          child: KTextInput(
-                            style: entryDesign(dialog).typography.body,
-                            textAlignVertical: TextAlignVertical.center,
-                            autofillHints: null,
-                            enableIMEPersonalizedLearning: false,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            smartDashesType: SmartDashesType.disabled,
-                            smartQuotesType: SmartQuotesType.disabled,
-                            spellCheckConfiguration:
-                                const SpellCheckConfiguration.disabled(),
-                            key: const Key('vault-name'),
-                            controller: title,
-                            enabled: !saving && creation == null,
-                            autofocus: true,
-                            decoration: const InputDecoration(),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const EntryFieldLabel('主密码'),
-                        Semantics(
-                          label: '主密码',
-                          child: protectedTextField(
-                            KTextInput(
-                              style: entryDesign(dialog).typography.body,
-                              textAlignVertical: TextAlignVertical.center,
-                              autofillHints: null,
-                              enableIMEPersonalizedLearning: false,
-                              enableSuggestions: false,
-                              autocorrect: false,
-                              smartDashesType: SmartDashesType.disabled,
-                              smartQuotesType: SmartQuotesType.disabled,
-                              spellCheckConfiguration:
-                                  const SpellCheckConfiguration.disabled(),
-                              key: const Key('vault-password'),
-                              controller: secret,
-                              enabled: !saving && creation == null,
-                              obscureText: hidden,
-                              decoration: InputDecoration(
-                                suffixIcon: const SizedBox(width: 34),
-                                suffixIconConstraints:
-                                    const BoxConstraints.tightFor(
-                                      width: 34,
-                                      height: 20,
-                                    ),
-                              ),
-                            ),
-                            visibilityControl: KIconButton(
-                              tooltip: hidden ? '显示密码' : '隐藏密码',
-                              onPressed: saving || creation != null
-                                  ? null
-                                  : () => update(() => hidden = !hidden),
-                              icon: Icon(
-                                hidden
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                semanticLabel: hidden ? '显示密码' : '隐藏密码',
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const EntryFieldLabel('确认主密码'),
-                        Semantics(
-                          label: '确认主密码',
-                          child: protectedTextField(
-                            KTextInput(
-                              style: entryDesign(dialog).typography.body,
-                              textAlignVertical: TextAlignVertical.center,
-                              autofillHints: null,
-                              enableIMEPersonalizedLearning: false,
-                              enableSuggestions: false,
-                              autocorrect: false,
-                              smartDashesType: SmartDashesType.disabled,
-                              smartQuotesType: SmartQuotesType.disabled,
-                              spellCheckConfiguration:
-                                  const SpellCheckConfiguration.disabled(),
-                              key: const Key('vault-confirmation'),
-                              controller: confirmation,
-                              enabled: !saving && creation == null,
-                              obscureText: true,
-                              decoration: const InputDecoration(),
-                            ),
-                          ),
+                        VaultCreationFields(
+                          title: title,
+                          password: secret,
+                          confirmation: confirmation,
+                          enabled: !saving && creation == null,
+                          obscurePassword: hidden,
+                          onTogglePassword: () => update(() => hidden = !hidden),
                         ),
                         if (dialogError != null)
                           Padding(

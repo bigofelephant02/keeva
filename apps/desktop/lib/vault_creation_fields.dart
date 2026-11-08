@@ -1,0 +1,103 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
+
+import 'entry_theme.dart';
+import 'secure_input.dart';
+
+String? validateVaultCreation(String title, String password, String confirmation) {
+  if (title.trim().isEmpty) return '请输入密码库名称';
+  if (utf8.encode(title).length > 4096) return '名称过长，请缩短后重试';
+  if (password.isEmpty) return '请输入主密码';
+  if (password != confirmation) return '两次输入的密码不一致';
+  return null;
+}
+
+class VaultCreationFields extends StatelessWidget {
+  const VaultCreationFields({
+    super.key,
+    required this.title,
+    required this.password,
+    required this.confirmation,
+    required this.enabled,
+    required this.obscurePassword,
+    required this.onTogglePassword,
+  });
+
+  final TextEditingController title, password, confirmation;
+  final bool enabled, obscurePassword;
+  final VoidCallback onTogglePassword;
+
+  @override
+  Widget build(BuildContext context) {
+    final design = entryDesign(context);
+    KTextInput input(
+      String key,
+      TextEditingController controller, {
+      bool obscure = false,
+      bool autofocus = false,
+      InputDecoration decoration = const InputDecoration(),
+    }) => KTextInput(
+      key: Key(key),
+      controller: controller,
+      style: design.typography.body,
+      textAlignVertical: TextAlignVertical.center,
+      enabled: enabled,
+      obscureText: obscure,
+      autofocus: autofocus,
+      autofillHints: null,
+      enableIMEPersonalizedLearning: false,
+      enableSuggestions: false,
+      autocorrect: false,
+      smartDashesType: SmartDashesType.disabled,
+      smartQuotesType: SmartQuotesType.disabled,
+      spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
+      decoration: decoration,
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '主密码无法找回，请妥善保管。',
+          style: design.typography.body.copyWith(color: design.secondary),
+        ),
+        const SizedBox(height: 20),
+        const EntryFieldLabel('密码库名称'),
+        Semantics(
+          label: '密码库名称',
+          child: input('vault-name', title, autofocus: true),
+        ),
+        const SizedBox(height: 16),
+        const EntryFieldLabel('主密码'),
+        protectedTextField(
+          input('vault-password', password, obscure: obscurePassword,
+            decoration: const InputDecoration(
+              suffixIcon: SizedBox(width: 34),
+              suffixIconConstraints: BoxConstraints.tightFor(width: 34, height: 20),
+            ),
+          ),
+          semanticLabel: '主密码',
+          visibilityControl: KIconButton(
+            tooltip: obscurePassword ? '显示密码' : '隐藏密码',
+            onPressed: enabled ? onTogglePassword : null,
+            icon: Icon(
+              obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const EntryFieldLabel('确认主密码'),
+        Semantics(
+          label: '确认主密码',
+          child: protectedTextField(
+            input('vault-confirmation', confirmation, obscure: true),
+            semanticLabel: '确认主密码',
+          ),
+        ),
+      ],
+    );
+  }
+}
