@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'application/entry_order.dart';
+import 'application/vault_navigation_location.dart';
 
 class EntryListHeader extends StatelessWidget {
   const EntryListHeader({
     super.key,
-    required this.title,
+    required this.section,
+    this.tag,
     required this.search,
     required this.onSearch,
     required this.order,
@@ -17,7 +19,8 @@ class EntryListHeader extends StatelessWidget {
     this.wrapSearch,
   });
 
-  final String title;
+  final VaultNavigationSection section;
+  final String? tag;
   final TextEditingController search;
   final ValueChanged<String> onSearch;
   final EntryOrder order;
@@ -29,6 +32,16 @@ class EntryListHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
+    final title = search.text.isNotEmpty
+        ? '搜索结果'
+        : tag != null
+        ? '标签条目'
+        : switch (section) {
+            VaultNavigationSection.favorites => '收藏',
+            VaultNavigationSection.recent => '最近使用',
+            VaultNavigationSection.group => '分组条目',
+            VaultNavigationSection.all => '全部条目',
+          };
     final input = KTextInput(
       key: const Key('filter'),
       controller: search,

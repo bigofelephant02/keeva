@@ -4,6 +4,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'entry_avatar.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
+import 'application/vault_navigation_location.dart';
 
 /// Shared identity and density for desktop panes and compact navigation.
 class EntryListRow extends StatelessWidget {
@@ -40,15 +41,23 @@ class EntryListRow extends StatelessWidget {
 }
 
 /// Shared list chrome. The caller provides the row and its input behavior.
-class GroupedEntryList extends StatelessWidget {
-  const GroupedEntryList({
+class EntryListContent extends StatelessWidget {
+  const EntryListContent({
     super.key,
+    required this.loading,
+    required this.section,
+    this.error,
+    this.onRetry,
     required this.entries,
     required this.order,
     required this.recent,
     required this.buildRow,
   });
 
+  final bool loading;
+  final VaultNavigationSection section;
+  final String? error;
+  final VoidCallback? onRetry;
   final List<Map<String, dynamic>> entries;
   final EntryOrder order;
   final List<String> recent;
@@ -56,6 +65,31 @@ class GroupedEntryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    if (error case final message?) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              KTextAction(onPressed: onRetry, child: const Text('重试加载')),
+            ],
+          ),
+        ),
+      );
+    }
+    if (entries.isEmpty) {
+      return Center(
+        child: Text(switch (section) {
+          VaultNavigationSection.recent => '没有最近使用的条目',
+          VaultNavigationSection.favorites => '没有收藏条目',
+          _ => '没有匹配的条目',
+        }),
+      );
+    }
     final design = KDesign.of(context);
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 12),

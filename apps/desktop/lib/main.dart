@@ -8986,17 +8986,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 ),
                                               ),
                                             EntryListHeader(
-                                              title: filter.text.isNotEmpty
-                                                  ? '搜索结果'
-                                                  : favoritesOnly
-                                                  ? '收藏'
-                                                  : recentOnly
-                                                  ? '最近使用'
-                                                  : tagFilter != null
-                                                  ? '标签条目'
-                                                  : selectedGroup != null
-                                                  ? '分组条目'
-                                                  : '全部条目',
+                                              section: sidebarLocation.section,
+                                              tag: tagFilter,
                                               search: filter,
                                               searchFocus: searchFocus,
                                               onSearch: searchChanged,
@@ -9013,7 +9004,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                           orderDescending = !orderDescending;
                                                         } else {
                                                           entryOrder = value;
-                                                          orderDescending = value != EntryOrder.title;
+                                                          orderDescending = value.defaultDescending;
                                                         }
                                                       });
                                                       unawaited(page(0));
@@ -9140,66 +9131,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 },
                                                 child: Builder(
                                                   builder: (context) {
-                                                    if (loadingFilteredEntries) {
-                                                      return const Center(
-                                                        child:
-                                                            CircularProgressIndicator(),
-                                                      );
-                                                    }
-                                                    if (entryListError !=
-                                                        null) {
-                                                      return Center(
-                                                        child: Padding(
-                                                          padding:
-                                                              const EdgeInsets.all(
-                                                                20,
-                                                              ),
-                                                          child: Column(
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .min,
-                                                            children: [
-                                                              Text(
-                                                                entryListError!,
-                                                                textAlign:
-                                                                    TextAlign
-                                                                        .center,
-                                                              ),
-                                                              const SizedBox(
-                                                                height: 8,
-                                                              ),
-                                                              KTextAction(
-                                                                onPressed:
-                                                                    busy ||
-                                                                        editing ||
-                                                                        leaving
-                                                                    ? null
-                                                                    : () =>
-                                                                          page(
-                                                                            0,
-                                                                          ),
-                                                                child:
-                                                                    const Text(
-                                                                      '重试加载',
-                                                                    ),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        ),
-                                                      );
-                                                    }
                                                     final shown = entries;
-                                                    if (shown.isEmpty)
-                                                      return Center(
-                                                        child: Text(
-                                                          recentOnly
-                                                              ? '没有最近使用的条目'
-                                                              : favoritesOnly
-                                                              ? '没有收藏条目'
-                                                              : '没有匹配的条目',
-                                                        ),
-                                                      );
-                                                    return GroupedEntryList(
+                                                    return EntryListContent(
+                                                      loading: loadingFilteredEntries,
+                                                      section: sidebarLocation.section,
+                                                      error: entryListError,
+                                                      onRetry: busy || editing || leaving
+                                                          ? null
+                                                          : () => unawaited(page(0)),
                                                       entries: shown,
                                                       order: entryOrder,
                                                       recent: displayedRecentOrder,
@@ -9291,7 +9230,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               total: total,
                                               offset: offset,
                                               visibleCount: entries.length,
-                                              onPage: (next) => unawaited(page(next)),
+                                              onPage: busy || editing || loadingFilteredEntries
+                                                  ? null
+                                                  : (next) => unawaited(page(next)),
                                             ),
                                           ],
                                         ),

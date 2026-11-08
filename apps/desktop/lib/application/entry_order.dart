@@ -4,6 +4,7 @@ enum EntryOrder {
   title('标题'), created('创建日期'), modified('修改日期'), recent('最近使用');
   const EntryOrder(this.label);
   final String label;
+  bool get defaultDescending => this != EntryOrder.title;
 }
 
 String titleOrderKey(String title) => PinyinHelper.getPinyinE(

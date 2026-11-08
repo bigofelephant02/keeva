@@ -122,7 +122,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool loading = true, recentOnly = false, favoritesOnly = false;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
-  String? error, selected, group, tagFilter;
+  String? error, entryListError, selected, group, tagFilter;
   ({String id, Uint8List bytes})? selectedIcon;
 
   void updateSelectedIcon(String id, Uint8List? bytes) {
@@ -229,12 +229,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   Future<void> load([int next = 0]) async {
+    debounce?.cancel();
     final token = ++request;
     final query = search.text, selectedGroup = group, selectedTag = tagFilter;
     final recentOrder = List<String>.of(recent);
     setState(() {
       loading = true;
-      error = null;
+      entryListError = null;
     });
     try {
       final result = await collectWorkspaceEntries(
@@ -265,7 +266,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       if (current(token))
         setState(() {
           loading = false;
-          error = '无法读取条目，请重试。';
+          entryListError = '无法读取条目，请重试。';
         });
     }
   }
@@ -370,7 +371,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         descending = !descending;
       } else {
         order = next;
-        descending = next == EntryOrder.recent || next == EntryOrder.modified;
+        descending = next.defaultDescending;
       }
     });
     unawaited(load());
@@ -565,18 +566,26 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         EntryListHeader(
-          title: search.text.isNotEmpty
-              ? '搜索结果'
-              : favoritesOnly ? '收藏' : recentOnly ? '最近使用' : tagFilter != null ? '标签条目' : group == null ? '全部条目' : '分组条目',
+          section: sidebarLocation.section,
+          tag: tagFilter,
           search: search,
           searchFocus: searchFocus,
           onSearch: (_) {
             debounce?.cancel();
+            request++;
+            setState(() {
+              tagFilter = null;
+              selected = null;
+              entries = [];
+              offset = total = 0;
+              loading = true;
+              entryListError = null;
+            });
             debounce = Timer(const Duration(milliseconds: 250), load);
           },
           order: order,
           descending: descending,
-          onSort: sort,
+          onSort: loading ? null : sort,
         ),
         if (error != null)
           Padding(
@@ -586,8 +595,9 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                 Text(error!),
                 KTextAction(
                   onPressed: () {
-                    load();
-                    loadGroups();
+                    setState(() => error = null);
+                    unawaited(load());
+                    unawaited(loadGroups());
                   },
                   child: const Text('重试'),
                 ),
@@ -595,41 +605,36 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             ),
           ),
         Expanded(
-          child: loading
-              ? const Center(child: CircularProgressIndicator())
-              : entries.isEmpty
-              ? Center(
-                  child: Text(
-                    search.text.isEmpty ? '暂无条目' : '未找到条目',
-                    style: d.typography.body.copyWith(color: d.secondary),
-                  ),
-                )
-              : GroupedEntryList(
-                  entries: entries,
-                  order: order,
-                  recent: displayedRecent,
-                  buildRow: (_, entry) {
-                    final title = entry['title'] as String? ?? '未命名条目';
-                    final username = entry['username'] as String? ?? '';
-                    return EntryListRow(
-                      selected: selected == entry['id'],
-                      title: title,
-                      username: username,
-                      leading: EntryAvatar(
-                        title: title,
-                        username: username,
-                        entryType: entry['entryType'] as String?,
-                        bytes: selected == entry['id'] &&
-                                selectedIcon?.id == selected
-                            ? selectedIcon?.bytes
-                            : null,
-                        size: d.metrics.workspaceRowIcon,
-                      ),
-                      compact: listDensity == 'compact',
-                      onTap: () => select(entry['id'] as String),
-                    );
-                  },
+          child: EntryListContent(
+            loading: loading,
+            section: sidebarLocation.section,
+            error: entryListError,
+            onRetry: () => unawaited(load()),
+            entries: entries,
+            order: order,
+            recent: displayedRecent,
+            buildRow: (_, entry) {
+              final title = entry['title'] as String? ?? '未命名条目';
+              final username = entry['username'] as String? ?? '';
+              return EntryListRow(
+                selected: selected == entry['id'],
+                title: title,
+                username: username,
+                leading: EntryAvatar(
+                  title: title,
+                  username: username,
+                  entryType: entry['entryType'] as String?,
+                  bytes: selected == entry['id'] &&
+                          selectedIcon?.id == selected
+                      ? selectedIcon?.bytes
+                      : null,
+                  size: d.metrics.workspaceRowIcon,
                 ),
+                compact: listDensity == 'compact',
+                onTap: () => select(entry['id'] as String),
+              );
+            },
+          ),
         ),
         EntryListFooter(
           total: total,
