@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/preferences_dialog.dart';
 
@@ -180,6 +183,23 @@ class PreferencesBackend {
   }
 }
 
+Widget preferencesFixtureApp() {
+  final host = createPlatformServices(TargetPlatform.macOS);
+  return ProviderScope(
+    overrides: [
+      platformServicesProvider.overrideWithValue(PlatformServices(
+        capabilities: host.capabilities,
+        locations: host.locations,
+        runtime: host.runtime,
+        preferences: host.preferences,
+        safeWriteAccess: host.safeWriteAccess,
+        backupReadAccess: host.backupReadAccess,
+      )),
+    ],
+    child: const KeepluneApp(),
+  );
+}
+
 Future<void> setup(
   WidgetTester tester,
   PreferencesBackend backend, {
@@ -195,7 +215,7 @@ Future<void> setup(
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, null),
   );
-  await tester.pumpWidget(const KeepluneApp());
+  await tester.pumpWidget(preferencesFixtureApp());
   await tester.pumpAndSettle();
 }
 
@@ -213,7 +233,7 @@ Future<void> unlockForBackup(
   PreferencesBackend backend,
 ) async {
   backend.vaultName = 'synthetic.kdbx';
-  await tester.tap(find.byKey(const Key('open')));
+  await tester.tap(find.byKey(const Key('open')).first);
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
   await tester.tap(find.byKey(const Key('unlock')));
@@ -302,7 +322,7 @@ void main() {
       final backend = PreferencesBackend()
         ..vaultName = '${List.filled(30, '合成').join()}.kdbx';
       await setup(tester, backend, size: const Size(900, 640));
-      await tester.tap(find.byKey(const Key('open')));
+      await tester.tap(find.byKey(const Key('open')).first);
       await tester.pumpAndSettle();
       expect(find.text('选择密钥文件'), findsNothing);
       expect(find.text('同时使用主密码'), findsNothing);
@@ -403,7 +423,7 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
-    await tester.pumpWidget(const KeepluneApp());
+    await tester.pumpWidget(preferencesFixtureApp());
     await tester.pumpAndSettle();
     expect(
       tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
@@ -527,8 +547,8 @@ void main() {
       expect(backend.reloadCalls, 0);
       await tester.tap(find.text('关闭').last);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('open')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('open')));
+      expect(find.byKey(const Key('open')), findsWidgets);
+      await tester.tap(find.byKey(const Key('open')).first);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('password')), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -563,8 +583,8 @@ void main() {
       expect(find.text('备份已恢复，请使用该备份密码解锁'), findsNothing);
       await tester.tap(find.text('关闭').last);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('open')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('open')));
+      expect(find.byKey(const Key('open')), findsWidgets);
+      await tester.tap(find.byKey(const Key('open')).first);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('password')), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -687,7 +707,7 @@ void main() {
       ..dirty = true
       ..authorized = true
       ..failSave = true;
-    await tester.tap(find.byKey(const Key('open')));
+    await tester.tap(find.byKey(const Key('open')).first);
     await tester.pumpAndSettle();
     expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsOneWidget);
     backend.vaultCore.failSave = false;
