@@ -4614,20 +4614,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         context: context,
         builder: (dialog) {
           editorContext = dialog;
-          return KAlertDialog(
-            title: const Text('放弃未保存的草稿？'),
-            content: const Text('输入的修改尚未写入密码库。'),
-            actions: [
-              KTextAction(
-                onPressed: () => Navigator.pop(dialog, false),
-                child: const Text('继续编辑'),
-              ),
-              KPrimaryAction(
-                onPressed: () => Navigator.pop(dialog, true),
-                child: const Text('放弃草稿'),
-              ),
-            ],
-          );
+          return discardEntryDraftDialog(dialog);
         },
       );
       editorContext = null;

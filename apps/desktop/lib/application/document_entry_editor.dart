@@ -292,33 +292,51 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     }
   }
 
+  bool confirmingDiscard = false;
+
   Future<void> cancel() async {
-    if (saving || staged || blocked) return;
+    if (!current ||
+        saving ||
+        selectingAttachment ||
+        staged ||
+        blocked ||
+        confirmingDiscard) {
+      return;
+    }
     if (!loaded || !submission().hasChanges) {
       widget.onClose(false);
       return;
     }
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (context) => KAlertDialog(
-        title: const Text('放弃未保存的修改？'),
-        actions: [
-          KTextAction(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('继续编辑'),
-          ),
-          KTextAction(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('放弃修改'),
-          ),
-        ],
-      ),
-    );
-    if (discard == true && current) widget.onClose(false);
+    confirmingDiscard = true;
+    try {
+      final discard = await showDialog<bool>(
+        context: context,
+        useRootNavigator: false,
+        barrierDismissible: false,
+        builder: discardEntryDraftDialog,
+      );
+      if (discard == true && current) widget.onClose(false);
+    } finally {
+      confirmingDiscard = false;
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) unawaited(cancel());
+    },
+    child: CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            unawaited(cancel()),
+      },
+      child: Focus(autofocus: true, child: editor(context)),
+    ),
+  );
+
+  Widget editor(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
     if (!loaded) {
       return Center(

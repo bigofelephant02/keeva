@@ -68,6 +68,21 @@ class EntryDraftField {
   }
 }
 
+Widget discardEntryDraftDialog(BuildContext context) => KAlertDialog(
+  title: const Text('放弃未保存的草稿？'),
+  content: const Text('输入的修改尚未写入密码库。'),
+  actions: [
+    KTextAction(
+      onPressed: () => Navigator.pop(context, false),
+      child: const Text('继续编辑'),
+    ),
+    KPrimaryAction(
+      onPressed: () => Navigator.pop(context, true),
+      child: const Text('放弃草稿'),
+    ),
+  ],
+);
+
 class EntryWorkspace extends StatefulWidget {
   const EntryWorkspace({
     super.key,

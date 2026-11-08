@@ -171,6 +171,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EntryWorkspace), findsOneWidget);
     await tester.enterText(find.byKey(const Key('workspace-Title')), 'Edited title');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EntryWorkspace), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 400));
     final title = find.byKey(const Key('workspace-Title'));
     final undo = find.byKey(const Key('workspace-undo'));
