@@ -1,13 +1,7 @@
 import Cocoa
 import FlutterMacOS
 
-private enum VaultToolbarItem {
-  static let sidebar = NSToolbarItem.Identifier("dev.keeplune.toolbar.sidebar")
-  static let entry = NSToolbarItem.Identifier("dev.keeplune.toolbar.entry")
-  static let lock = NSToolbarItem.Identifier("dev.keeplune.toolbar.lock")
-}
-
-class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
+class MainFlutterWindow: NSWindow {
   private var core: CoreBridge?
   private var searchInputs: NativeSecureInputFactory?
   var searchInputEditor: NSTextView? { searchInputs?.editor(in: self) }
@@ -43,18 +37,7 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     if title != desiredTitle { title = desiredTitle }
     let dirty = core?.documentEdited ?? false
     if isDocumentEdited != dirty { isDocumentEdited = dirty }
-    // Keep the toolbar/titlebar geometry, but expose vault actions only while
-    // a session exists. Editing/busy states still use ordinary item validation.
-    if let toolbar {
-      let desired = toolbarDefaultItemIdentifiers(toolbar)
-      if toolbar.items.map(\.itemIdentifier) != desired {
-        for index in toolbar.items.indices.reversed() { toolbar.removeItem(at: index) }
-        for (index, identifier) in desired.enumerated() {
-          toolbar.insertItem(withItemIdentifier: identifier, at: index)
-        }
-      }
-      toolbar.validateVisibleItems()
-    }
+    titleVisibility = core?.hasActiveSession == true ? .hidden : .visible
     platformPresentationChanged?()
   }
   var quickUnlockSnapshot: [String: Any] { core?.quickUnlockSnapshot ?? ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()] }
@@ -77,48 +60,6 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   func requestEntryCommand(recycle: Bool) { core?.requestEntryCommand(recycle: recycle) }
   func requestAction(_ name: String) { core?.requestAction(name) }
   func commandIsEnabled(_ name: String) -> Bool { core?.commandIsEnabled(name) ?? false }
-  @objc private func toggleSidebar(_ sender: Any?) { requestAction("toggleSidebarRequested") }
-  @objc private func newEntry(_ sender: Any?) { requestAction("newEntryRequested") }
-  @objc private func lockFromToolbar(_ sender: Any?) { requestAction("lockRequested") }
-  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    [.toggleSidebar, VaultToolbarItem.sidebar, .flexibleSpace,
-     VaultToolbarItem.entry, VaultToolbarItem.lock]
-  }
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    guard core?.hasActiveSession == true else { return [.flexibleSpace] }
-    return [VaultToolbarItem.sidebar, .flexibleSpace,
-            VaultToolbarItem.entry, VaultToolbarItem.lock]
-  }
-  func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
-               willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-    let item = NSToolbarItem(itemIdentifier: identifier)
-    switch identifier {
-    case VaultToolbarItem.sidebar:
-      item.label = "侧边栏"; item.toolTip = "显示或隐藏侧边栏"
-      item.image = NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: item.label)
-      item.action = #selector(toggleSidebar(_:))
-    case VaultToolbarItem.entry:
-      item.label = "新建条目"; item.toolTip = "新建条目 (⌘N)"
-      item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: item.label)
-      item.action = #selector(newEntry(_:))
-    case VaultToolbarItem.lock:
-      item.label = "锁定"; item.toolTip = "锁定密码库 (⌘L)"
-      item.image = NSImage(systemSymbolName: "lock", accessibilityDescription: item.label)
-      item.action = #selector(lockFromToolbar(_:))
-    default: return nil
-    }
-    item.target = self
-    return item
-  }
-  func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
-    guard NSApp.modalWindow == nil, attachedSheet == nil else { return false }
-    switch item.itemIdentifier {
-    case VaultToolbarItem.sidebar: return commandIsEnabled("toggleSidebarRequested")
-    case VaultToolbarItem.lock: return commandIsEnabled("lockRequested")
-    case VaultToolbarItem.entry: return commandIsEnabled("newEntryRequested")
-    default: return false
-    }
-  }
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     // Keep reserved app shortcuts on the Registry path even in revealed text
     // editors. OS lock notifications still synchronously revoke in CoreBridge.
@@ -149,12 +90,6 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   override func awakeFromNib() {
     isRestorable = false
     disableSnapshotRestoration()
-    let nativeToolbar = NSToolbar(identifier: "dev.keeplune.main")
-    nativeToolbar.delegate = self
-    nativeToolbar.displayMode = .iconOnly
-    nativeToolbar.allowsUserCustomization = false
-    toolbarStyle = .unified
-    toolbar = nativeToolbar
     initializeMainWindowFrame()
     let flutterViewController = FlutterViewController()
     backgroundColor = .windowBackgroundColor

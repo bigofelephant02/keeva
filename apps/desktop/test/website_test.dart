@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/vault_workspace_layout.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -98,6 +99,9 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Synthetic title'));
         await tester.pumpAndSettle();
+        expect(find.byType(VaultWorkspaceToolbar), findsOneWidget);
+        expect(find.byTooltip('显示或隐藏侧边栏'), findsOneWidget);
+        expect(find.byTooltip('新建条目'), findsOneWidget);
         expect(core.geometryCalls, isEmpty);
         final favorite = find.descendant(
           of: find.byKey(const Key('favorite-entry')),

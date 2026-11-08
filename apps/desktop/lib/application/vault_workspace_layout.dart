@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'window_navigation.dart';
 
@@ -104,5 +105,75 @@ class VaultWorkspacePanes extends StatelessWidget {
       if (entries != null && detail != null) detailDivider,
       if (detail case final pane?) Expanded(child: pane),
     ],
+  );
+}
+
+
+class VaultWorkspaceToolbar extends StatelessWidget implements PreferredSizeWidget {
+  const VaultWorkspaceToolbar({
+    super.key,
+    required this.title,
+    required this.onToggleSidebar,
+    required this.onNewEntry,
+    required this.onLock,
+    this.returnFrom,
+    this.onBack,
+  });
+
+  final String title;
+  final NavigationPane? returnFrom;
+  final VoidCallback? onToggleSidebar, onNewEntry, onLock, onBack;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(48);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: preferredSize.height,
+    child: Column(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                KIconButton(
+                  key: const Key('workspace-sidebar'),
+                  tooltip: onBack == null ? '显示或隐藏侧边栏' : '返回',
+                  icon: Icon(onBack == null ? Icons.view_sidebar_outlined : Icons.arrow_back),
+                  onPressed: onBack ?? onToggleSidebar,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    switch (returnFrom) {
+                      NavigationPane.groups => '密码库',
+                      NavigationPane.detail => '条目',
+                      _ => title,
+                    },
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: KDesign.of(context).typography.section,
+                  ),
+                ),
+                KIconButton(
+                  key: const Key('new-entry'),
+                  tooltip: '新建条目',
+                  icon: const Icon(Icons.add),
+                  onPressed: onNewEntry,
+                ),
+                KIconButton(
+                  key: const Key('lock'),
+                  tooltip: '锁定密码库',
+                  icon: const Icon(Icons.lock_outline),
+                  onPressed: onLock,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Divider(height: 1),
+      ],
+    ),
   );
 }

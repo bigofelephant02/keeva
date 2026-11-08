@@ -698,11 +698,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               hasSelection: selected != null,
             );
             final back = layout.narrow && navigation.pane != NavigationPane.entries;
-            final heading = layout.narrow && panes.detail
-                ? '条目'
-                : layout.narrow && panes.sidebar
-                ? '密码库'
-                : widget.name;
             void showEntries() => navigationController.showPane(NavigationPane.entries);
             return PopScope(
               canPop: !back,
@@ -711,34 +706,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               },
               child: Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                    child: Row(
-                      children: [
-                        KIconButton(
-                          tooltip: back ? '返回' : '显示或隐藏侧边栏',
-                          icon: Icon(back ? Icons.arrow_back : Icons.view_sidebar_outlined),
-                          onPressed: back
-                              ? showEntries
-                              : workspaceCommands.callback(AppCommand.toggleSidebar),
-                        ),
-                        Expanded(
-                          child: Text(
-                            heading,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: KDesign.of(context).typography.section,
-                          ),
-                        ),
-                        KIconButton(
-                          tooltip: '锁定密码库',
-                          onPressed: workspaceCommands.callback(AppCommand.lock),
-                          icon: const Icon(Icons.lock_outline),
-                        ),
-                      ],
-                    ),
+                  VaultWorkspaceToolbar(
+                    title: widget.name,
+                    returnFrom: back ? navigation.pane : null,
+                    onBack: back ? showEntries : null,
+                    onToggleSidebar: workspaceCommands.callback(AppCommand.toggleSidebar),
+                    onNewEntry: workspaceCommands.callback(AppCommand.newEntry),
+                    onLock: workspaceCommands.callback(AppCommand.lock),
                   ),
-                  const Divider(height: 1),
                   Expanded(
                     child: VaultWorkspacePanes(
                       layout: layout,

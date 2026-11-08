@@ -8335,6 +8335,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     final unlocked = token != null;
     final compactWindow = MediaQuery.sizeOf(context).width < 820;
+    final nativeWindow = defaultTargetPlatform == TargetPlatform.macOS;
+    final toolbarBack = compactWindow && !workspaceOpen &&
+        navigation.pane != NavigationPane.entries;
     return CallbackShortcuts(
       bindings: {
         ...workspaceShortcutBindings(commands, useMeta: true),
@@ -8406,8 +8409,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               : Theme.of(context),
           child: Scaffold(
             backgroundColor: KDesign.of(context).surface,
-            appBar: defaultTargetPlatform == TargetPlatform.macOS
-                ? null
+            appBar: nativeWindow
+                ? unlocked
+                    ? VaultWorkspaceToolbar(
+                        title: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
+                        returnFrom: toolbarBack ? navigation.pane : null,
+                        onBack: toolbarBack
+                            ? () => navigationController.showPane(NavigationPane.entries)
+                            : null,
+                        onToggleSidebar: commandHandler(AppCommand.toggleSidebar),
+                        onNewEntry: commandHandler(AppCommand.newEntry),
+                        onLock: commandHandler(AppCommand.lock),
+                      )
+                    : null
                 : AppBar(
                     key: ValueKey((unlocked, token == null)),
                     title: defaultTargetPlatform == TargetPlatform.macOS
@@ -8623,7 +8637,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             final layout = VaultWorkspaceLayout(
                               width, sidebarWidth: sidebarWidth,
                             );
-                            final narrow = layout.narrow;
+                            final narrow = layout.narrow && !nativeWindow;
                             final panes = layout.visiblePanes(
                               navigation,
                               hasSelection: selected != null,
