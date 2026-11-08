@@ -59,6 +59,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final CoreRuntime runtime;
   Future<void>? _initializing;
   BigInt? _host, _source;
+  BigInt? _creationHost;
+  StagedDocument? _creationStage;
   core.BridgeVaultUnlock? _session;
   SelectedDocument? _document;
   String? _activeRecentId;
@@ -204,8 +206,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     var created = false;
     await _run((generation) async {
       final staging = await files.stage();
-      final owner = core.createDocumentHost();
+      if (generation != _generation) {
+        await files.release(staging.id);
+        return;
+      }
+      _creationStage = staging;
+      BigInt? owner;
       try {
+        owner = core.createDocumentHost();
+        _creationHost = owner;
         await core.stageNewDocument(
           hostHandle: owner,
           directory: staging.directory,
@@ -214,7 +223,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         );
         if (generation != _generation) return;
         final published = await files.publish(staging, title.trim());
-        if (published == null) return;
+        if (published == null || generation != _generation) return;
         try {
           await _adopt(published, generation);
         } catch (_) {
@@ -226,8 +235,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         created = generation == _generation;
         if (created) await _unlock(password, generation);
       } finally {
-        core.closeDocumentHost(hostHandle: owner);
-        if (_document?.id != staging.id) await files.release(staging.id);
+        if (owner != null && _creationHost == owner) {
+          _creationHost = null;
+          core.closeDocumentHost(hostHandle: owner);
+        }
+        if (identical(_creationStage, staging)) {
+          _creationStage = null;
+          if (_document?.id != staging.id) await files.release(staging.id);
+        }
       }
     });
     return created;
@@ -304,9 +319,21 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
+  void _revokeCreation() {
+    final owner = _creationHost;
+    _creationHost = null;
+    if (owner != null) core.closeDocumentHost(hostHandle: owner);
+    final staging = _creationStage;
+    _creationStage = null;
+    if (staging != null && _document?.id != staging.id) {
+      unawaited(files.release(staging.id).catchError((Object _) {}));
+    }
+  }
+
   @override
   void lock() {
     _generation++;
+    _revokeCreation();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     _host = null;
     _source = null;
@@ -320,6 +347,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<void> close() async {
     _generation++;
+    _revokeCreation();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     _host = null;
     _source = null;
@@ -339,6 +367,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   void dispose() {
     _disposed = true;
     _generation++;
+    _revokeCreation();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     if (_document != null) unawaited(files.release(_document!.id));
     super.dispose();

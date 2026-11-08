@@ -9,6 +9,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,7 +18,9 @@ import org.json.JSONObject
 class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     private val worker = Executors.newSingleThreadExecutor()
     private val root = File(activity.cacheDir, "vault-entry").apply { mkdirs() }
-    private data class Selection(val file: File, val name: String, val uri: Uri?)
+    private data class Selection(val file: File, val name: String, val uri: Uri?) {
+        val revoked = AtomicBoolean()
+    }
     private val selections = mutableMapOf<String, Selection>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
     private data class Recent(val id: String, val name: String, val uri: Uri)
@@ -118,6 +121,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             }
             "release" -> {
                 val selected = selections.remove(call.argument<String>("id"))
+                selected?.revoked?.set(true)
                 selected?.file?.parentFile?.deleteRecursively()
                 selected?.uri?.let { releaseUnrecordedGrant(it) }
                 result.success(null)
@@ -132,7 +136,9 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         val staged = exporting; val stagedId = exportingId
         exporting = null; exportingId = null
         val uri = data?.data
-        if (code != Activity.RESULT_OK || uri == null) { result.success(null); return true }
+        if (code != Activity.RESULT_OK || uri == null ||
+            (request == 4702 && (staged == null || staged.revoked.get()))
+        ) { result.success(null); return true }
         try {
             if (data!!.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0) {
                 activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -146,17 +152,30 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     if (it.moveToFirst()) it.getString(0) else null
                 } ?: "密码库.kdbx"
                 if (request == 4702) {
-                    require(staged != null && stagedId != null)
+                    require(staged != null && stagedId != null && !staged.revoked.get())
                     // ACTION_CREATE_DOCUMENT creates a new document; never expose an overwrite operation.
                     resolver.openInputStream(uri)?.use { require(it.read() == -1) }
                         ?: throw IllegalStateException()
-                    resolver.openOutputStream(uri, "w")?.use { output -> staged.file.inputStream().use { it.copyTo(output) }; output.flush() }
-                        ?: throw IllegalStateException()
+                    staged.file.inputStream().use { input ->
+                        require(!staged.revoked.get())
+                        resolver.openOutputStream(uri, "w")?.use { output ->
+                            input.copyTo(output)
+                            output.flush()
+                        } ?: throw IllegalStateException()
+                    }
                     val expected = staged.file.inputStream().use { hash(it) }
                     val actual = resolver.openInputStream(uri)?.use { hash(it) } ?: throw IllegalStateException()
                     require(MessageDigest.isEqual(expected, actual))
                     val selected = Selection(staged.file, name, uri)
-                    activity.runOnUiThread { selections[stagedId] = selected; result.success(transport(stagedId, selected)) }
+                    activity.runOnUiThread {
+                        if (staged.revoked.get() || selections[stagedId] !== staged) {
+                            releaseUnrecordedGrant(uri)
+                            result.success(null)
+                        } else {
+                            selections[stagedId] = selected
+                            result.success(transport(stagedId, selected))
+                        }
+                    }
                 } else {
                     readDocument(uri, result)
 
