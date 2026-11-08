@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
 import '../platform/contracts.dart' show VaultLocation;
+import '../platform/recovery_copy_access.dart';
 import 'session_copy.dart' show verifiedCopyLocation;
 
 const _maximum = 0x7fffffffffffffff;
@@ -72,7 +73,7 @@ class _OutputScope {
 /// draft, destination identity, write/reconcile rules and completion state.
 class RecoveryCopyRequest {
   RecoveryCopyRequest._(
-    this.channel,
+    this._access,
     this.host,
     this.source,
     this.request,
@@ -80,7 +81,7 @@ class RecoveryCopyRequest {
     this.selection,
     this._isCurrent,
   );
-  final MethodChannel channel;
+  final RecoveryCopyAccess _access;
   final int host, source, request;
   final BigInt revision;
   final String selection;
@@ -112,10 +113,11 @@ class RecoveryCopyRequest {
   Future<bool> selectDestination() async {
     _current();
     if (_scope != null) throw _invalid();
-    final raw = await channel.invokeMapMethod<String, dynamic>(
-      'prepareRecoveryCopyOutputScope',
-      {'host': host, 'selection': selection, 'request': request},
-    );
+    final raw = await _access.choose({
+      'host': host,
+      'selection': selection,
+      'request': request,
+    });
     _current();
     if (raw == null) return false;
     _scope = _parseOutput(raw);
@@ -128,10 +130,7 @@ class RecoveryCopyRequest {
     if (scope == null) throw _invalid();
     Map<String, dynamic>? raw;
     try {
-      raw = await channel.invokeMapMethod<String, dynamic>(
-        'prepareRecoveryCopyCheckScope',
-        {'ticket': scope.ticket, 'request': request},
-      );
+      raw = await _access.check(scope.ticket, request);
     } catch (_) {
       throw _pending();
     }
@@ -182,18 +181,12 @@ class RecoveryCopyRequest {
     final scope = _scope;
     if (scope == null) throw _invalid();
     try {
-      final raw = await channel.invokeMapMethod<String, dynamic>(
-        'prepareRecoveryCopyCompletion',
-        {'ticket': scope.ticket, 'request': request},
-      );
+      final raw = await _access.completion(scope.ticket, request);
       _current();
       if (raw == null) throw _pending();
       final completion = _parseOutput(raw, ticket: scope.ticket);
       _copyAvailable = true;
-      final hidden = await channel.invokeMethod<bool>(
-        'hideRecoveryCopyPresentation',
-        {'ticket': scope.ticket, 'request': request},
-      );
+      final hidden = await _access.hideOriginal(scope.ticket, request);
       if (hidden != true) throw _stale();
       _current();
       onClosing();
@@ -240,10 +233,7 @@ class RecoveryCopyRequest {
     _current();
     final scope = _scope;
     if (!_copyAvailable || scope == null) throw _stale();
-    final raw = await channel.invokeMapMethod<String, dynamic>(
-      'openRecoveryCopy',
-      {'ticket': scope.ticket, 'request': request},
-    );
+    final raw = await _access.open(scope.ticket, request);
     // Opening deliberately retires the old source. Main validates its separate
     // operation stamp and permits only the old or returned new selection.
     if (_closed) throw _stale();
@@ -260,10 +250,7 @@ class RecoveryCopyRequest {
       );
     } catch (_) {}
     try {
-      await channel.invokeMethod<bool>('endRecoveryCopySelection', {
-        'request': request,
-        if (_scope != null) 'ticket': _scope!.ticket,
-      });
+      await _access.close(request, _scope?.ticket);
     } catch (_) {}
   }
 }
@@ -271,7 +258,7 @@ class RecoveryCopyRequest {
 /// Fresh authentication goes directly to Rust. Native receives only exact
 /// capability/opaque-owner metadata; Rust’s opaque confirmation pins the UI choice.
 Future<RecoveryCopyRequest> prepareSelectedRecoveryCopy({
-  required MethodChannel channel,
+  required RecoveryCopyAccess access,
   required String selection,
   required int confirmationTicket,
   required String password,
@@ -286,14 +273,11 @@ Future<RecoveryCopyRequest> prepareSelectedRecoveryCopy({
   int? host, source, registration, request;
   var transferred = false;
   try {
-    final raw = await channel.invokeMapMethod<String, dynamic>(
-      'prepareRecoveryCopyScope',
-      {
-        'selection': selection,
-        'confirmation': confirmationTicket,
-        'attempt': attempt,
-      },
-    );
+    final raw = await access.authenticate({
+      'selection': selection,
+      'confirmation': confirmationTicket,
+      'attempt': attempt,
+    });
     if (!isCurrent()) throw _stale();
     if (raw == null ||
         !_positive(raw['host']) ||
@@ -328,16 +312,13 @@ Future<RecoveryCopyRequest> prepareSelectedRecoveryCopy({
       throw _invalid();
     request = value.request.toInt();
     if (!isCurrent()) throw _stale();
-    final adopted = await channel.invokeMethod<bool>(
-      'adoptRecoveryCopyRequest',
-      {
-        'host': host,
-        'source': source,
-        'registration': registration,
-        'request': request,
-        'ticket': attempt,
-      },
-    );
+    final adopted = await access.adopt({
+      'host': host,
+      'source': source,
+      'registration': registration,
+      'request': request,
+      'ticket': attempt,
+    });
     if (adopted != true || !isCurrent()) throw _stale();
     try {
       await frb.confirmRecoveryCopy(
@@ -354,7 +335,7 @@ Future<RecoveryCopyRequest> prepareSelectedRecoveryCopy({
     if (!isCurrent()) throw _stale();
     transferred = true;
     return RecoveryCopyRequest._(
-      channel,
+      access,
       host,
       source,
       request,
@@ -378,10 +359,7 @@ Future<RecoveryCopyRequest> prepareSelectedRecoveryCopy({
       }
     }
     try {
-      await channel.invokeMethod<bool>('endRecoveryCopyAuthentication', {
-        'ticket': attempt,
-        if (!transferred && request != null) 'abandonRequest': request,
-      });
+      await access.endAuthentication(attempt, transferred ? null : request);
     } catch (_) {
       /* Lock/source reset can already retire this exact attempt. */
     }

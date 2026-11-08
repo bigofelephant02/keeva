@@ -2222,6 +2222,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (disposition == null || !openedCurrent()) return;
         setState(() => recovery = disposition);
       }
+      final copyAccess = ref.read(platformServicesProvider).recoveryCopyAccess;
       final resumeSubmittedSave = recovery == VaultRecoveryStatus.unsaved;
       var restore = false, preserveCopy = recovery == VaultRecoveryStatus.detachedCopy;
       if (resumeSubmittedSave) {
@@ -2266,7 +2267,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   child: const Text('重新载入'),
                 ),
                 KPrimaryAction(
-                  onPressed: () => Navigator.pop(dialog, 'copy'),
+                  onPressed: copyAccess == null
+                      ? null
+                      : () => Navigator.pop(dialog, 'copy'),
                   child: const Text('保留修改另存'),
                 ),
               ],
@@ -2343,11 +2346,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
       try {
         if (preserveCopy) {
-          if (selection == null || copyTicket == null) {
+          if (selection == null || copyTicket == null || copyAccess == null) {
             throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
           }
           final prepared = await recovery_copy.prepareSelectedRecoveryCopy(
-            channel: coreChannel,
+            access: copyAccess,
             selection: selection,
             confirmationTicket: copyTicket,
             password: secret,

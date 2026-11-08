@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/recovery_copy.dart';
+import 'package:keeplune/platform/recovery_copy_access.dart';
 import 'package:keeplune/application/vault_copy_flow.dart';
 import 'package:keeplune/bridge/reconcile_output.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -316,7 +317,7 @@ void main() {
     RustLib.initMock(api: SyntheticRustApi());
   });
   Future<RecoveryCopyRequest> prepare() => prepareSelectedRecoveryCopy(
-    channel: channel,
+    access: const ChannelRecoveryCopyAccess(channel),
     selection: 'synthetic-source',
     confirmationTicket: 97,
     password: 'synthetic-only',
@@ -361,7 +362,7 @@ void main() {
     () async {
       await expectLater(
         prepareSelectedRecoveryCopy(
-          channel: channel,
+          access: const ChannelRecoveryCopyAccess(channel),
           selection: '',
           confirmationTicket: 97,
           password: 'synthetic-only',
@@ -371,7 +372,7 @@ void main() {
       );
       await expectLater(
         prepareSelectedRecoveryCopy(
-          channel: channel,
+          access: const ChannelRecoveryCopyAccess(channel),
           selection: 'synthetic-source',
           confirmationTicket: 0,
           password: 'synthetic-only',
