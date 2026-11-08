@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
@@ -228,7 +229,126 @@ class _ResumeCore extends _RecoveryCore {
   }
 }
 
+class _EditingFiles extends _RecoveryFiles implements DocumentEditingAccess {
+  @override
+  Future<bool> claimEditing(BridgeEditingAuthorization receipt) async {
+    expect(receipt.registration, BigInt.from(4));
+    expect(receipt.writer, BigInt.from(8));
+    return true;
+  }
+}
+
+class _EditingCore extends _ResumeCore {
+  @override
+  BridgeRecoveryDisposition get disposition => BridgeRecoveryDisposition.none;
+
+  @override
+  Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required String password,
+    required bool requestEditable,
+  }) async {
+    expect(requestEditable, isTrue);
+    return BridgeVaultUnlock(
+      host: hostHandle,
+      source: sourceHandle,
+      sessionHandle: BigInt.one,
+      epoch: BigInt.one,
+      editable: true,
+      vaultName: 'Synthetic',
+    );
+  }
+
+  @override
+  Future<BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt expectedRevision,
+    BigInt? previousWriter,
+    BigInt? previousAuthority,
+  }) async => BridgeEditingAuthorization(
+    host: hostHandle,
+    source: sourceHandle,
+    registration: registration,
+    sessionHandle: sessionHandle,
+    epoch: epoch,
+    writer: BigInt.from(8),
+    authority: BigInt.from(9),
+    revision: expectedRevision,
+    savedRevision: BigInt.zero,
+    sourceEpoch: BigInt.one,
+    reusedWriter: false,
+  );
+
+  @override
+  Future<void> crateApiConfirmEditingAuthorization({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt writer,
+    required BigInt authority,
+  }) async {
+    expect(writer, BigInt.from(8));
+  }
+
+  @override
+  Future<BridgeEntryPage> crateApiQueryEntryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+    required BridgeEntryQuery query,
+  }) async => BridgeEntryPage(
+    epoch: epoch,
+    revision: BigInt.one,
+    offset: offset,
+    total: BigInt.zero,
+    entries: const [],
+  );
+}
+
 void main() {
+  test('document workspace saves only with its confirmed writer and live session', () async {
+    final core = _EditingCore();
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    final files = _EditingFiles();
+    const channel = MethodChannel('dev.keeplune/linux-documents');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final saves = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      saves.add(call.method);
+      expect((call.arguments as Map)['writer'], 8);
+      return call.method == 'prepareDocumentSaveScope' ? 5 : true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final model = DocumentVaults(
+      files,
+      _Runtime(),
+      editingSaveAccess: (writer) =>
+          LinuxDocumentSafeWriteAccess(writer, const AppPreferences()),
+    );
+    addTearDown(model.dispose);
+    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
+    expect(files.cleanupClosed, 1);
+    final save = (model.workspace! as RustVaultWorkspaceAccess).saveDocument!;
+    await save(BigInt.one);
+    expect(core.saves, 1);
+    expect(saves, ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
+
+    model.lock();
+    await expectLater(save(BigInt.one), throwsA(isA<PlatformException>()));
+    expect(core.saves, 1);
+    expect(saves.length, 2);
+  });
+
   test('pending recovery prevents ordinary unlock and closes its read grant', () async {
     final core = _RecoveryCore();
     final files = _RecoveryFiles();

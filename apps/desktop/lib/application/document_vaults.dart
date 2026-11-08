@@ -11,6 +11,8 @@ import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import '../bridge/editing_state.dart';
+import '../bridge/editing_authorization.dart';
+import '../bridge/safe_save.dart';
 
 import 'dart:async';
 
@@ -59,9 +61,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.preferences,
     this.restoreRecentOnStartup,
     this.recoverySaveAccess,
+    this.editingSaveAccess,
   });
   final AppPreferences Function()? preferences;
   final DocumentSafeWriteAccess Function(int writer)? recoverySaveAccess;
+  final DocumentSafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<bool> Function()? restoreRecentOnStartup;
   final SensitiveClipboard? clipboard;
   final Future<String> Function()? entryMetadataDirectory;
@@ -394,12 +398,46 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         if (!current()) return;
       }
+      final source = _source!;
+      final selection = _document!.id;
+      bool openingCurrent() => !_disposed &&
+          generation == _generation && _host == owner && _source == source;
+      final editingAccess = switch (files) {
+        DocumentEditingAccess access => access,
+        _ => null,
+      };
+      final saveAccess = editingSaveAccess;
       final result = restored ?? await core.unlockDocumentSource(
-        hostHandle: _host!,
-        sourceHandle: _source!,
+        hostHandle: owner,
+        sourceHandle: source,
         password: password,
+        requestEditable: editingAccess != null && saveAccess != null,
       );
-      if (generation != _generation) return;
+      if (!openingCurrent()) return;
+      final maximum = BigInt.from(0x7fffffffffffffff);
+      if (result.host != owner ||
+          result.source != source ||
+          [result.sessionHandle, result.epoch].any((value) => value <= BigInt.zero || value > maximum)) {
+        throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重新打开密码库。');
+      }
+      final session = BridgeUnlockState(
+        host: result.host.toInt(),
+        handle: result.sessionHandle.toInt(),
+        epoch: result.epoch.toInt(),
+        editable: result.editable,
+        selection: selection,
+      );
+      final authorization = restored == null && editingAccess != null &&
+              saveAccess != null && result.editable
+          ? await authorizeDocumentEditing(
+              access: editingAccess,
+              session: session,
+              source: source.toInt(),
+              isCurrent: openingCurrent,
+            )
+          : null;
+      if (!openingCurrent()) return;
+      bool sessionCurrent() => openingCurrent() && identical(_session, result);
       final page = await core.queryEntryPage(
         hostHandle: result.host,
         sessionHandle: result.sessionHandle,
@@ -413,17 +451,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (generation != _generation) return;
       _session = result;
       _workspace = RustVaultWorkspaceAccess(
-        BridgeUnlockState(
-          host: result.host.toInt(),
-          handle: result.sessionHandle.toInt(),
-          epoch: result.epoch.toInt(),
-          editable: result.editable,
-          selection: _document!.id,
-        ),
-        () =>
-            !_disposed &&
-            generation == _generation &&
-            identical(_session, result),
+        session,
+        sessionCurrent,
+        saveDocument: authorization == null
+            ? null
+            : (revision) async {
+                await saveDocumentWithScope(
+                  session,
+                  revision: revision.toInt(),
+                  isCurrent: sessionCurrent,
+                  access: saveAccess!(authorization.writer.toInt()),
+                );
+              },
         clipboard: clipboard,
         entryMetadataDirectory: entryMetadataDirectory,
         websiteLauncher: websiteLauncher,

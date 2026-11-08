@@ -75,6 +75,7 @@ class PlatformServices {
     this.documentPublication,
     this.safeWriteAccess,
     this.documentRecoverySaveAccess,
+    this.documentEditingSaveAccess,
     this.backupReadAccess,
     this.manualBackupAccess,
     this.attachmentExportAccess,
@@ -92,6 +93,7 @@ class PlatformServices {
   final DocumentPublication? documentPublication;
   final SafeWriteAccess? safeWriteAccess;
   final DocumentSafeWriteAccess Function(int writer)? documentRecoverySaveAccess;
+  final DocumentSafeWriteAccess Function(int writer)? documentEditingSaveAccess;
   final BackupReadAccess? backupReadAccess;
   final ManualBackupAccess? manualBackupAccess;
   final AttachmentExportAccess? attachmentExportAccess;

@@ -102,6 +102,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.websiteLauncher,
     this.attachmentExportAccess,
     this.clipboardSeconds,
+    this.saveDocument,
   });
   final Future<String> Function()? entryMetadataDirectory;
   Future<LocalEntryMetadataRepository>? _metadataRepository;
@@ -143,6 +144,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         ? repository.read(session, isCurrent)
         : repository.change(session, isCurrent, record: record, toggle: toggle);
   }
+
+  final Future<void> Function(BigInt revision)? saveDocument;
 
   final int Function()? clipboardSeconds;
   final SensitiveClipboard? clipboard;
@@ -342,7 +345,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       session: session,
       isCurrent: current,
       authorize: authorize,
-      save: save,
+      save: save ?? saveDocument,
     );
     if (revision == null || !current()) return null;
     return prepareManualBackup(
