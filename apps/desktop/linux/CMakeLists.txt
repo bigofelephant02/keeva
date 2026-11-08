@@ -50,12 +50,12 @@ endfunction()
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
-# Cargo owns incremental compilation. Build the read-only bridge as part of
-# every Linux bundle, using the repository toolchain and lockfile.
+# Cargo owns incremental compilation. The bundle needs the create-only
+# destination ABI for vault creation, attachment export and manual backup.
 get_filename_component(KEELUNE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 set(KEELUNE_CARGO_TARGET "${KEELUNE_ROOT}/target/linux-product")
 add_custom_target(keelune_core
-  COMMAND cargo build --locked -p vault_native --release
+  COMMAND cargo build --locked -p vault_native --release --features local-product
           --target-dir "${KEELUNE_CARGO_TARGET}"
   WORKING_DIRECTORY "${KEELUNE_ROOT}"
   BYPRODUCTS "${KEELUNE_CARGO_TARGET}/release/libvault_native.so"
