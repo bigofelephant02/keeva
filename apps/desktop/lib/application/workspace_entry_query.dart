@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import '../bridge/entry_page.dart';
@@ -82,6 +84,7 @@ class WorkspaceEntryListState {
   int total = 0, offset = 0, request = 0;
   bool loading;
   String? error;
+  Timer? _searchTimer;
 
   int begin({bool clearVisible = false}) {
     loading = true;
@@ -109,6 +112,8 @@ class WorkspaceEntryListState {
     void Function()? onFailure,
   }) async {
     if (!sessionIsCurrent()) return;
+    _searchTimer?.cancel();
+    _searchTimer = null;
     late final int generation;
     update(() {
       generation = begin(clearVisible: clearVisible);
@@ -149,10 +154,15 @@ class WorkspaceEntryListState {
     });
   }
 
-  void beginSearch() {
+  void beginSearch(Future<void> Function() reload) {
+    _searchTimer?.cancel();
     begin(clearVisible: true);
     total = 0;
     offset = 0;
+    _searchTimer = Timer(workspaceSearchDelay, () {
+      _searchTimer = null;
+      unawaited(reload());
+    });
   }
 
   void publish(WorkspaceEntryPage page, List<String> recent) {
@@ -176,6 +186,8 @@ class WorkspaceEntryListState {
   }
 
   void reset() {
+    _searchTimer?.cancel();
+    _searchTimer = null;
     request++;
     _clearPage();
     displayedRecent = const [];

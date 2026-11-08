@@ -148,7 +148,7 @@ class _VaultSessionSurfaceState extends State<VaultSessionSurface>
       ),
     );
     return VaultPageShortcuts(
-      lockOnly: content != null,
+      lockOnly: content != null && (widget.workspaceBusy || widget.appBar == null),
       focusNode: _shortcutFocus,
       commands: widget.commands,
       useMeta: widget.useMetaForShortcuts,

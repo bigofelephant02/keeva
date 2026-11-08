@@ -7,11 +7,26 @@ import 'package:keeplune/application/workspace_entry_query.dart';
 import 'package:keeplune/bridge/entry_page.dart';
 
 void main() {
+  testWidgets('search coalesces input and retires pending work on reset', (tester) async {
+    final list = WorkspaceEntryListState();
+    final searches = <String>[];
+    list.beginSearch(() async { searches.add('stale'); });
+    await tester.pump(const Duration(milliseconds: 100));
+    list.beginSearch(() async { searches.add('latest'); });
+    await tester.pump(workspaceSearchDelay);
+    expect(searches, ['latest']);
+
+    list.beginSearch(() async { searches.add('retired'); });
+    list.reset();
+    await tester.pump(workspaceSearchDelay);
+    expect(searches, ['latest']);
+  });
+
   test('new search clears the old page and advances the request', () {
     final list = WorkspaceEntryListState();
     final request = list.begin();
     list.publish((entries: [{'id': 'old'}], total: 101, offset: 100), ['old']);
-    list.beginSearch();
+    list.beginSearch(() async {});
     expect(list.request, request + 1);
     expect(list.entries, isEmpty);
     expect(list.total, 0);

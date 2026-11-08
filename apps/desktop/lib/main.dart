@@ -219,7 +219,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final searchFocus = FocusNode();
   final entryListFocus = FocusNode();
   final inspectorActionFocus = FocusNode();
-  Timer? timer, searchTimer;
+  Timer? timer;
   String? error, selected, sourceNotice;
   String? get name => mounted ? sessionController.selectedFilename : null;
   String? get vaultTitle => mounted ? sessionController.vaultTitle : null;
@@ -1539,7 +1539,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     FocusManager.instance.removeListener(undoFocusChanged);
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
-    searchTimer?.cancel();
+    entryList.reset();
     inspector.reset();
     workspaceWindow?.handleEvents(null);
     protectedClipboard.invalidate();
@@ -1659,7 +1659,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     recovery = 0;
     sourceNotice = null;
     entryList.reset();
-    searchTimer?.cancel();
     clearSelection();
     password.clear();
     filter.clear();
@@ -3379,16 +3378,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void searchChanged(String _) {
-    searchTimer?.cancel();
     if (tagFilter != null) tagFilter = null;
     setState(() {
-      entryList.beginSearch();
+      entryList.beginSearch(() => page(0));
       clearSelection();
     });
-    searchTimer = Timer(
-      workspaceSearchDelay,
-      () => unawaited(page(0)),
-    );
   }
 
   Future<void> selectRefreshedEntry(String? id) async {

@@ -65,7 +65,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   final inspectorFocus = FocusNode(debugLabel: 'workspace-inspector');
   GlobalKey<_VaultEntryDetailPaneState>? inspectorKey;
   String? inspectorID;
-  Timer? debounce, idle;
+  Timer? idle;
   int idleMinutes = 0;
   void activityPointer(PointerEvent event) {
     if (event is PointerDownEvent || event is PointerScrollEvent) activity();
@@ -244,7 +244,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   void dispose() {
     groupDialogs.close(afterFrame: true);
     entryList.reset();
-    debounce?.cancel();
     idle?.cancel();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(activityPointer);
     HardwareKeyboard.instance.removeHandler(activityKey);
@@ -279,7 +278,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   Future<void> load([int next = 0]) async {
-    debounce?.cancel();
     final access = widget.access;
     if (navigationReady || navigationChosen) {
       unawaited(navigationController.rememberLocation(
@@ -1007,13 +1005,11 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     search: search,
     searchFocus: searchFocus,
     onSearch: (_) {
-      debounce?.cancel();
       setState(() {
         tagFilter = null;
         selected = null;
-        entryList.beginSearch();
+        entryList.beginSearch(load);
       });
-      debounce = Timer(workspaceSearchDelay, load);
     },
     onNavigate: moveSelectionBy,
     sort: entrySort,
