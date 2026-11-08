@@ -12,6 +12,7 @@ import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
 import '../vault_settings_dialog.dart';
 import '../history_dialog.dart';
+import '../attachments_dialog.dart';
 
 import 'dart:async';
 
@@ -836,10 +837,15 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       await showDialog<void>(
         context: context,
         useRootNavigator: false,
-        builder: (_) => _EntryAttachmentsDialog(
-          access: access,
-          id: id,
-          revision: revision,
+        barrierDismissible: false,
+        builder: (_) => AttachmentsDialog(
+          editable: false,
+          initialRevision: revision,
+          request: (offset, revision) =>
+              access.attachments(id, revision, offset),
+          preview: (name, revision) =>
+              access.previewAttachment(id, revision, name),
+          refreshRevision: () async => (await access.detail(id)).revision.toInt(),
         ),
       );
       return;
@@ -968,174 +974,6 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       ],
     );
   }
-}
-
-class _EntryAttachmentsDialog extends StatefulWidget {
-  const _EntryAttachmentsDialog({
-    required this.access,
-    required this.id,
-    required this.revision,
-  });
-  final VaultWorkspaceAccess access;
-  final String id;
-  final int revision;
-  @override
-  State<_EntryAttachmentsDialog> createState() => _EntryAttachmentsDialogState();
-}
-
-class _EntryAttachmentsDialogState extends State<_EntryAttachmentsDialog> {
-  final List<(String, String, bool)> items = [];
-  String? previewName, previewText;
-
-  int total = 0;
-  bool busy = true;
-  String? error;
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  Future<void> load() async {
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final page = await widget.access.attachments(
-        widget.id,
-        widget.revision,
-        items.length,
-      );
-      if (!mounted || !widget.access.active) return;
-      total = page.total.toInt();
-      items.addAll(
-        page.attachments.map(
-          (e) => (
-            e.name,
-            '${e.bytes} 字节',
-            e.bytes <= BigInt.from(256 * 1024) &&
-                const {
-                  'txt',
-                  'md',
-                  'csv',
-                  'json',
-                  'xml',
-                  'yaml',
-                  'yml',
-                  'ini',
-                  'conf',
-                  'log',
-                }.contains(e.name.split('.').last.toLowerCase()),
-          ),
-        ),
-      );
-    } catch (_) {
-      if (mounted) error = '无法读取，请重试。';
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> preview(String name) async {
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final text = await widget.access.previewAttachment(
-        widget.id,
-        widget.revision,
-        name,
-      );
-      if (mounted && widget.access.active)
-        setState(() {
-          previewName = name;
-          previewText = text;
-        });
-    } catch (_) {
-      if (mounted) setState(() => error = '无法预览这个附件。');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => KDialog(
-    child: SizedBox(
-      width: 420,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              '附件',
-              style: KDesign.of(context).typography.dialogTitle,
-            ),
-            const SizedBox(height: 16),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    if (previewName != null) ...[
-                      KTextAction.icon(
-                        onPressed: () => setState(() {
-                          previewName = null;
-                          previewText = null;
-                        }),
-                        icon: const Icon(Icons.arrow_back),
-                        label: const Text('附件'),
-                      ),
-                      Text(
-                        previewName!,
-                        style: KDesign.of(context).typography.section,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(previewText ?? ''),
-                    ] else
-                      for (final item in items)
-                        KItem(
-                          title: Text(item.$1),
-                          subtitle: Text(item.$2),
-                          trailing: !item.$3
-                              ? null
-                              : const Icon(Icons.chevron_right),
-                          onTap: busy
-                              ? null
-                              : item.$3
-                              ? () => preview(item.$1)
-                              : null,
-                        ),
-                    if (busy) const CircularProgressIndicator(),
-                    if (!busy && items.isEmpty && error == null)
-                      Text('暂无附件'),
-                    if (error != null) Text(error!),
-                    if (!busy &&
-                        previewName == null &&
-                        (items.length < total || error != null))
-                      KTextAction(
-                        onPressed: load,
-                        child: Text(error == null ? '加载更多' : '重试'),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Align(
-              alignment: Alignment.centerRight,
-              child: KTextAction(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('完成'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _TotpView extends StatefulWidget {

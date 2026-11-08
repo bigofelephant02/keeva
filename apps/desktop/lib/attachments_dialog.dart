@@ -11,14 +11,14 @@ class AttachmentsDialog extends StatefulWidget {
     required this.request,
     required this.initialRevision,
     required this.refreshRevision,
-    required this.action,
+    this.action,
     this.preview,
-  });
+  }) : assert(!editable || action != null);
   final bool editable;
   final Future<BridgeAttachmentPage?> Function(int, int) request;
   final int initialRevision;
   final Future<int?> Function() refreshRevision;
-  final Future<bool> Function(String, Map<String, dynamic>) action;
+  final Future<bool> Function(String, Map<String, dynamic>)? action;
   final Future<String?> Function(String, int)? preview;
   @override
   State<AttachmentsDialog> createState() => _AttachmentsDialogState();
@@ -53,7 +53,11 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       previewText.text = text;
       setState(() => previewName = item.name);
     } catch (_) {
-      if (current(id)) setState(() => error = '无法预览此附件，请保存到文件后查看。');
+      if (current(id)) {
+        setState(() => error = widget.action == null
+            ? '无法预览此附件，请重试。'
+            : '无法预览此附件，请保存到文件后查看。');
+      }
     } finally {
       if (mounted) setState(() => working = false);
     }
@@ -109,7 +113,8 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
   }
 
   Future<void> perform(String method, [String? name]) async {
-    if (submissionBlocked && method != 'exportAttachment') return;
+    final action = widget.action;
+    if (action == null || (submissionBlocked && method != 'exportAttachment')) return;
     final id = request;
     setState(() {
       working = true;
@@ -117,7 +122,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       status = null;
     });
     try {
-      final accepted = await widget.action(method, {
+      final accepted = await action(method, {
         'revision': revision,
         if (name != null) 'name': name,
       });
@@ -204,19 +209,20 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                                   onPressed: working ? null : () => openPreview(item),
                                   icon: const Icon(Icons.preview_outlined),
                                 ),
-                              KIconButton(
-                                tooltip: '导出附件',
-                                onPressed: working
-                                    ? null
-                                    : () => perform(
-                                        'exportAttachment',
-                                        item.name,
-                                      ),
-                                icon: const Icon(
-                                  Icons.download_outlined,
-                                  semanticLabel: '导出附件',
+                              if (widget.action != null)
+                                KIconButton(
+                                  tooltip: '导出附件',
+                                  onPressed: working
+                                      ? null
+                                      : () => perform(
+                                          'exportAttachment',
+                                          item.name,
+                                        ),
+                                  icon: const Icon(
+                                    Icons.download_outlined,
+                                    semanticLabel: '导出附件',
+                                  ),
                                 ),
-                              ),
                               if (widget.editable)
                                 KIconButton(
                                   tooltip: '删除附件',
