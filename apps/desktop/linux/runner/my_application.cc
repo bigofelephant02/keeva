@@ -223,6 +223,80 @@ DirectoryGrant* open_backup_directory() {
   return DirectoryGrant::Open(path);
 }
 
+void source_identity(const char* canonical_path, uint8_t (&identity)[32]) {
+  auto* hash = g_checksum_new(G_CHECKSUM_SHA256);
+  g_checksum_update(hash, reinterpret_cast<const guchar*>(canonical_path), -1);
+  gsize size = sizeof(identity);
+  g_checksum_get_digest(hash, identity, &size);
+  g_checksum_free(hash);
+}
+
+void document_backup_read(FlMethodCall* call, bool prepare) {
+  auto* args = fl_method_call_get_args(call);
+  const auto host = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP
+      ? output_argument(args, "host") : 0;
+  void* library = host == 0 ? nullptr : loaded_vault_library();
+  if (library == nullptr) {
+    fl_method_call_respond_error(call, "backup", nullptr, nullptr, nullptr);
+    return;
+  }
+  if (!prepare) {
+    auto unregister = reinterpret_cast<decltype(&kl_backup_read_scope_unregister)>(
+        dlsym(library, "kl_backup_read_scope_unregister"));
+    const auto registration = output_argument(args, "registration");
+    const bool closed = unregister != nullptr && registration != 0 &&
+        unregister(host, registration) == KL_OK;
+    dlclose(library);
+    g_autoptr(FlValue) value = fl_value_new_bool(closed);
+    fl_method_call_respond_success(call, value, nullptr);
+    return;
+  }
+
+  auto register_scope = reinterpret_cast<decltype(&kl_backup_read_scope_register)>(
+      dlsym(library, "kl_backup_read_scope_register"));
+  const auto source = output_argument(args, "source");
+  const KlSessionToken token{output_argument(args, "handle"), output_argument(args, "epoch")};
+  const auto* selection = string_argument(args, "selection");
+  g_autofree gchar* resolved = selection != nullptr && g_path_is_absolute(selection)
+      ? realpath(selection, nullptr) : nullptr;
+  g_autofree gchar* backup = g_build_filename(
+      g_get_user_state_dir(), "keelune", "backups", nullptr);
+  struct stat file {}, directory {};
+  const bool valid = register_scope != nullptr && source != 0 &&
+      token.handle != 0 && token.epoch != 0 && resolved != nullptr &&
+      lstat(resolved, &file) == 0 && S_ISREG(file.st_mode);
+  KlBackupReadIdentity result{};
+  uint32_t status = KL_STORAGE_UNAVAILABLE;
+  if (valid && lstat(backup, &directory) != 0 && errno == ENOENT) {
+    status = KL_OK;
+  } else if (valid && is_private_directory(backup)) {
+    if (auto* grant = DirectoryGrant::Open(backup)) {
+      uint8_t identity[32];
+      source_identity(resolved, identity);
+      const auto port = grant->OutputPort();
+      status = register_scope(host, source, token, identity,
+          {1, 0, port.context, port.retain, port.release, port.with_scope}, &result);
+      DirectoryGrant::Release(grant);
+    }
+  }
+  dlclose(library);
+  if (status != KL_OK) {
+    fl_method_call_respond_error(call, "backup",
+        "无法访问备份位置，请检查磁盘与文件夹权限后重试。", nullptr, nullptr);
+    return;
+  }
+  if (result.registration == 0) {
+    fl_method_call_respond_success(call, nullptr, nullptr);
+    return;
+  }
+  g_autoptr(FlValue) value = fl_value_new_map();
+  fl_value_set_string_take(value, "host", fl_value_new_int(host));
+  fl_value_set_string_take(value, "source", fl_value_new_int(source));
+  fl_value_set_string_take(value, "sourceEpoch", fl_value_new_int(result.source_epoch));
+  fl_value_set_string_take(value, "registration", fl_value_new_int(result.registration));
+  fl_method_call_respond_success(call, value, nullptr);
+}
+
 enum class DocumentScopeKind { Read, Restore, Save };
 
 void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
@@ -284,12 +358,8 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
             }
           } else if (store != nullptr) {
             g_autofree gchar* identity_path = g_build_filename(canonical, basename, nullptr);
-            auto* hash = g_checksum_new(G_CHECKSUM_SHA256);
-            g_checksum_update(hash, reinterpret_cast<const guchar*>(identity_path), -1);
-            guint8 identity[32];
-            gsize size = sizeof(identity);
-            g_checksum_get_digest(hash, identity, &size);
-            g_checksum_free(hash);
+            uint8_t identity[32];
+            source_identity(identity_path, identity);
             if (read_only) {
               const auto port = store->OutputPort();
               status = register_read(host, source, identity,
@@ -738,6 +808,11 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
       g_strcmp0(method, "adoptManualBackupRequest") == 0 ||
       g_strcmp0(method, "endManualBackupSelection") == 0) {
     backup_output(call, GTK_WINDOW(user_data), method);
+    return;
+  }
+  const bool read_backups = g_strcmp0(method, "prepareDocumentBackupReadScope") == 0;
+  if (read_backups || g_strcmp0(method, "closeDocumentBackupReadScope") == 0) {
+    document_backup_read(call, read_backups);
     return;
   }
   const bool stage_attachment = g_strcmp0(method, "stageDocumentAttachment") == 0;

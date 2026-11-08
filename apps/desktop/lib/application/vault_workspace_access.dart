@@ -2,6 +2,7 @@ import 'draft_submission.dart';
 import '../bridge/entry_workspace.dart';
 import '../bridge/safe_save.dart';
 import '../platform/safe_write_access.dart';
+import '../platform/backup_read_access.dart';
 import '../bridge/manual_backup.dart';
 import 'manual_backup_flow.dart';
 import '../platform/manual_backup_access.dart';
@@ -110,6 +111,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.attachmentExportAccess,
     this.clipboardSeconds,
     this.documentWriteAccess,
+    this.backupReadAccess,
   });
   final Future<String> Function()? entryMetadataDirectory;
   Future<LocalEntryMetadataRepository>? _metadataRepository;
@@ -153,6 +155,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   final DocumentSafeWriteAccess Function()? documentWriteAccess;
+  final BackupReadAccess? backupReadAccess;
 
   Future<void> saveDocument(BigInt revision) async {
     final access = documentWriteAccess;

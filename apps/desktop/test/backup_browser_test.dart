@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/backup_browser.dart';
 import 'package:keeplune/backup_browser_dialog.dart';
+import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -72,6 +73,37 @@ class BackupApi extends SyntheticRustApi {
 }
 
 void main() {
+  test('Linux backup read binds the exact file source and closes its grant', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('test/linux-backup-read');
+    const session = BridgeUnlockState(
+      host: 2, handle: 3, epoch: 4, editable: false, selection: '/synthetic/vault.kdbx',
+    );
+    final calls = <MethodCall>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return call.method == 'prepareDocumentBackupReadScope'
+          ? {'host': 2, 'source': 5, 'sourceEpoch': 6, 'registration': 7}
+          : true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    const access = LinuxDocumentBackupReadAccess(5, channel: channel);
+    expect(await access.open(selection: '/other.kdbx', session: session), isNull);
+    final scope = await access.open(selection: session.selection, session: session);
+    expect(scope?.request.sourceHandle, BigInt.from(5));
+    expect(scope?.request.sessionHandle, BigInt.from(3));
+    await access.close(scope!);
+    expect(calls.map((call) => call.method), [
+      'prepareDocumentBackupReadScope',
+      'closeDocumentBackupReadScope',
+    ]);
+    expect(calls.first.arguments, {
+      'selection': session.selection, 'host': 2, 'source': 5, 'handle': 3, 'epoch': 4,
+    });
+    expect(calls.last.arguments, {'host': 2, 'registration': 7});
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   late BackupApi api;
   late BackupReadScope scope;

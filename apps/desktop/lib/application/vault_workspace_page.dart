@@ -31,6 +31,7 @@ import 'entry_order.dart';
 import 'entry_shortcuts.dart';
 import 'action_registry.dart';
 import 'manual_backup_flow.dart';
+import 'backup_browser_flow.dart';
 import 'vault_workspace_access.dart';
 import 'entry_website_action.dart';
 import 'entry_field_copy_action.dart';
@@ -85,7 +86,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   int request = 0, offset = 0, total = 0;
-  bool settingsOpen = false, backingUp = false;
+  bool settingsOpen = false, backingUp = false, browsingBackups = false;
   late final workspaceCommands = ActionRegistry({
     AppCommand.find: CommandBinding(
       enabled: () => workspaceCurrent,
@@ -115,6 +116,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     AppCommand.toggleSidebar: CommandBinding(
       enabled: () => mounted && widget.access.active,
       execute: toggleSidebar,
+    ),
+    AppCommand.backupList: CommandBinding(
+      enabled: () {
+        final access = widget.access;
+        return mounted && access is RustVaultWorkspaceAccess &&
+            access.active && access.backupReadAccess != null && !browsingBackups;
+      },
+      execute: showBackupList,
     ),
     AppCommand.manualBackup: CommandBinding(
       enabled: () => mounted && widget.access.active && !backingUp &&
@@ -396,7 +405,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     await preferences.loaded;
     if (!workspaceCurrent || !identical(access, widget.access)) return;
     final canBackup = workspaceCommands.isEnabled(AppCommand.manualBackup);
-    var requestedBackup = false;
+    final canBrowse = workspaceCommands.isEnabled(AppCommand.backupList);
+    AppCommand? requested;
     await showDialog<void>(
       context: context,
       useRootNavigator: false,
@@ -407,14 +417,20 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         save: preferences.save,
         onManualBackup: canBackup
             ? () {
-                requestedBackup = true;
+                requested = AppCommand.manualBackup;
+                Navigator.pop(dialog);
+              }
+            : null,
+        onBrowseBackups: canBrowse
+            ? () {
+                requested = AppCommand.backupList;
                 Navigator.pop(dialog);
               }
             : null,
       ),
     );
-    if (requestedBackup && mounted && identical(access, widget.access)) {
-      await workspaceCommands.invoke(AppCommand.manualBackup);
+    if (requested case final command? when mounted && identical(access, widget.access)) {
+      await workspaceCommands.invoke(command);
     }
   }
 
@@ -452,6 +468,34 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       if (current()) setState(() => error = '无法读取密码库设置，请重试。');
     } finally {
       settingsOpen = false;
+    }
+  }
+
+  Future<void> showBackupList() async {
+    final access = widget.access;
+    if (access is! RustVaultWorkspaceAccess || browsingBackups || !access.active) return;
+    final transport = access.backupReadAccess;
+    if (transport == null) return;
+    bool current() => mounted && access.active && identical(access, widget.access);
+    setState(() => browsingBackups = true);
+    try {
+      await browseBackups(
+        access: transport,
+        selection: access.session.selection,
+        session: access.session,
+        isCurrent: current,
+        present: <T>(builder) => showDialog<T>(
+          context: context,
+          useRootNavigator: false,
+          barrierDismissible: false,
+          builder: builder,
+        ),
+        unavailableRestoreHint: '可以校验备份内容。',
+      );
+    } on PlatformException catch (failure) {
+      if (current()) setState(() => error = failure.message ?? '无法读取备份，请重试。');
+    } finally {
+      if (mounted) setState(() => browsingBackups = false);
     }
   }
 

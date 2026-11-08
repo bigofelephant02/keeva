@@ -539,12 +539,13 @@ class PreferencesAutosaveDialog extends StatefulWidget {
     required this.save,
     required this.showRestoreNavigation,
     this.onManualBackup,
+    this.onBrowseBackups,
   });
 
   final AppPreferences initial;
   final Future<AppPreferences> Function(AppPreferences) save;
   final bool showRestoreNavigation;
-  final VoidCallback? onManualBackup;
+  final VoidCallback? onManualBackup, onBrowseBackups;
 
   @override
   State<PreferencesAutosaveDialog> createState() =>
@@ -595,6 +596,8 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
                 showBackupOptions: false,
                 canManualBackup: !saving && error == null,
                 onManualBackup: widget.onManualBackup,
+                onBrowseBackups: widget.onBrowseBackups,
+                canBrowseBackups: !saving && error == null,
                 onChanged: save,
               ),
               const SizedBox(height: 16),

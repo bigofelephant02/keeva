@@ -77,6 +77,7 @@ class PlatformServices {
     this.documentRecoverySaveAccess,
     this.documentEditingSaveAccess,
     this.backupReadAccess,
+    this.documentBackupReadAccess,
     this.manualBackupAccess,
     this.attachmentExportAccess,
     this.vaultCreationAccess,
@@ -95,6 +96,7 @@ class PlatformServices {
   final DocumentSafeWriteAccess Function(int writer)? documentRecoverySaveAccess;
   final DocumentSafeWriteAccess Function(int writer)? documentEditingSaveAccess;
   final BackupReadAccess? backupReadAccess;
+  final BackupReadAccess Function(int source)? documentBackupReadAccess;
   final ManualBackupAccess? manualBackupAccess;
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? vaultCreationAccess;

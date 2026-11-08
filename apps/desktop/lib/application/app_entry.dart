@@ -47,6 +47,7 @@ class AppEntry extends ConsumerWidget {
                   creationAccess: services.vaultCreationAccess,
                   recoverySaveAccess: services.documentRecoverySaveAccess,
                   editingSaveAccess: services.documentEditingSaveAccess,
+                  backupReadAccess: services.documentBackupReadAccess,
                   preferences: () => ref.read(appPreferencesProvider),
                   restoreRecentOnStartup: () => ref
                       .read(appPreferencesProvider.notifier)

@@ -4,6 +4,7 @@ import '../bridge/recovery_state.dart';
 import '../bridge/recovery_cleanup.dart';
 import '../bridge/document_restore.dart';
 import '../platform/safe_write_access.dart';
+import '../platform/backup_read_access.dart';
 import '../platform/vault_creation_access.dart';
 import '../preferences_dialog.dart';
 import '../platform/content_actions.dart';
@@ -61,8 +62,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.restoreRecentOnStartup,
     this.recoverySaveAccess,
     this.editingSaveAccess,
+    this.backupReadAccess,
   });
   final AppPreferences Function()? preferences;
+  final BackupReadAccess Function(int source)? backupReadAccess;
   final DocumentSafeWriteAccess Function(int writer)? recoverySaveAccess;
   final DocumentSafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<bool> Function()? restoreRecentOnStartup;
@@ -455,6 +458,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         documentWriteAccess: authorization == null
             ? null
             : () => saveAccess!(authorization.writer.toInt()),
+        backupReadAccess: backupReadAccess?.call(source.toInt()),
         clipboard: clipboard,
         entryMetadataDirectory: entryMetadataDirectory,
         websiteLauncher: websiteLauncher,
