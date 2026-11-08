@@ -142,6 +142,7 @@ class VaultWorkspaceBody extends StatefulWidget {
     this.preferredListWidth = VaultWorkspaceLayout.defaultListWidth,
     this.toolbarTitle,
     this.toolbarCommands,
+    this.notices = const [],
     this.onBack,
     this.onEditorBack,
     this.paneWidthStorage,
@@ -164,6 +165,7 @@ class VaultWorkspaceBody extends StatefulWidget {
     required WidgetBuilder inspector,
     WorkspacePaneWidthStorage? paneWidthStorage,
     bool showToolbar = true,
+    List<Widget> notices = const [],
     VoidCallback? onEditorBack,
   }) {
     void back() => navigationController.showPane(NavigationPane.entries);
@@ -180,6 +182,7 @@ class VaultWorkspaceBody extends StatefulWidget {
           editorOpen: editorOpen,
           toolbarTitle: title,
           toolbarCommands: showToolbar ? commands : null,
+          notices: notices,
           paneWidthStorage: paneWidthStorage,
           onBack: back,
           onEditorBack: onEditorBack,
@@ -233,6 +236,7 @@ class VaultWorkspaceBody extends StatefulWidget {
   final WorkspacePaneBuilder sidebar, entries, detail;
   final String? toolbarTitle;
   final ActionRegistry? toolbarCommands;
+  final List<Widget> notices;
   final VoidCallback? onBack, onEditorBack;
   final WorkspacePaneWidthStorage? paneWidthStorage;
 
@@ -342,19 +346,19 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
           ? widget.onEditorBack
           : returnFrom == null ? null : back;
       final commands = widget.toolbarCommands;
-      final body = commands == null
-          ? panes
-          : Column(
-              children: [
-                VaultWorkspaceToolbar(
-                  title: widget.toolbarTitle ?? '密码库',
-                  commands: commands,
-                  returnFrom: returnFrom,
-                  onBack: returnFrom == null ? null : back,
-                ),
-                Expanded(child: panes),
-              ],
-            );
+      final body = Column(
+        children: [
+          ...widget.notices,
+          if (commands != null)
+            VaultWorkspaceToolbar(
+              title: widget.toolbarTitle ?? '密码库',
+              commands: commands,
+              returnFrom: returnFrom,
+              onBack: returnFrom == null ? null : back,
+            ),
+          Expanded(child: panes),
+        ],
+      );
       if (back == null && widget.onEditorBack == null) return body;
       // Keep the content mounted when a resize or editor transition changes
       // whether back belongs to the pane or the enclosing route.

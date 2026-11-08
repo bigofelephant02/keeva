@@ -6259,37 +6259,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 ],
               ],
             ),
-      workspaceNotices: [
-        if (sourceNotice != null && unlocked)
-          VaultWorkspaceNotice(
-            sourceNotice!,
-            key: const Key('read-only-notice'),
-            actions: [(label: '重新打开', run: commandHandler(AppCommand.open))],
-          ),
-        if (error != null && !showPasswordError && unlocked)
-          VaultWorkspaceNotice(
-            error!,
-            key: const Key('error'),
-            error: true,
-            actions: [
-              if (vaultReselectionAvailable)
-                (label: '重新选择密码库', run: commandHandler(AppCommand.open)),
-              if (savedContentReloadAvailable)
-                (
-                  label: '重新加载',
-                  run: busy || editing ? null : () => unawaited(reloadSavedContent()),
-                ),
-              (
-                label: '关闭',
-                run: () => setState(() {
-                  error = null;
-                  vaultReselectionAvailable = false;
-                  savedContentReloadAvailable = false;
-                }),
-              ),
-            ],
-          ),
-      ],
       workspaceSessionKey: ValueKey((token?['handle'], token?['epoch'])),
       workspace: unlocked
           ? VaultWorkspaceBody.session(
@@ -6300,6 +6269,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               editorOpen: workspaceOpen,
               title: vaultTitle ?? '密码库',
               commands: commands,
+              notices: [
+                if (sourceNotice != null)
+                  VaultWorkspaceNotice(
+                    sourceNotice!,
+                    key: const Key('read-only-notice'),
+                    actions: [(label: '重新打开', run: commandHandler(AppCommand.open))],
+                  ),
+                if (error != null && !showPasswordError)
+                  VaultWorkspaceNotice(
+                    error!,
+                    key: const Key('error'),
+                    error: true,
+                    actions: [
+                      if (vaultReselectionAvailable)
+                        (label: '重新选择密码库', run: commandHandler(AppCommand.open)),
+                      if (savedContentReloadAvailable)
+                        (
+                          label: '重新加载',
+                          run: busy || editing ? null : () => unawaited(reloadSavedContent()),
+                        ),
+                      (
+                        label: '关闭',
+                        run: () => setState(() {
+                          error = null;
+                          vaultReselectionAvailable = false;
+                          savedContentReloadAvailable = false;
+                        }),
+                      ),
+                    ],
+                  ),
+              ],
               useMetaForShortcuts: useMeta,
               moveEntries: (
                 enabled: () => canMoveEntrySelection,

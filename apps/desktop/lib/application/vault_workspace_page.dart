@@ -38,6 +38,7 @@ import 'document_entry_editor.dart';
 import 'draft_history.dart';
 import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
+import 'vault_session_surface.dart' show VaultWorkspaceNotice;
 import 'window_navigation.dart';
 import 'workspace_entry_query.dart';
 import 'workspace_entry_detail.dart';
@@ -1083,24 +1084,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     onNavigate: moveSelectionBy,
     sort: entrySort,
     onSort: loading ? null : sort,
-    commands: error == null
-        ? null
-        : Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Text(error!),
-                KTextAction(
-                  onPressed: () {
-                    setState(() => error = null);
-                    unawaited(load());
-                    unawaited(loadGroups());
-                  },
-                  child: const Text('重试'),
-                ),
-              ],
-            ),
-          ),
     loading: loading,
     error: entryListError,
     onRetry: () => unawaited(load()),
@@ -1217,6 +1200,25 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       editorOpen: editingEntry,
       title: widget.name,
       commands: workspaceCommands,
+      notices: [
+        if (error case final message?)
+          VaultWorkspaceNotice(
+            message,
+            key: const Key('workspace-error'),
+            error: true,
+            actions: [
+              (
+                label: '重试',
+                run: () {
+                  setState(() => error = null);
+                  unawaited(loadGroups());
+                  unawaited(load());
+                },
+              ),
+              (label: '关闭', run: () => setState(() => error = null)),
+            ],
+          ),
+      ],
       paneWidthStorage: services.paneWidthStorage,
       sidebar: (_, layout, onEntries) =>
           navigationPane(layout, navigation.collapsedGroups, onEntries),

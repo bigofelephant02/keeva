@@ -496,6 +496,18 @@ class _ShortcutEntryAccess extends _VaultSettingsAccess {
   );
 }
 
+class _FailedGroupReadAccess extends _ShortcutEntryAccess {
+  _FailedGroupReadAccess() : super(writable: false);
+
+  int groupReads = 0;
+
+  @override
+  Future<BridgeGroupPage> groups(int offset) {
+    if (++groupReads == 1) throw StateError('Synthetic group read failure');
+    return super.groups(offset);
+  }
+}
+
 class _PagedGroupAccess extends _GroupMoveAccess {
   _PagedGroupAccess({required this.writable});
   final bool writable;
@@ -615,6 +627,35 @@ void main() {
       expect(access.saves, 0);
     });
   }
+
+  testWidgets('workspace errors remain visible when narrow navigation hides the list', (tester) async {
+    tester.view.physicalSize = const Size(700, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final access = _FailedGroupReadAccess();
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: VaultWorkspacePage(
+          access: access,
+          name: 'Synthetic',
+          windowCommands: ActionRegistry({}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final notice = find.byKey(const Key('workspace-error'));
+    expect(notice, findsOneWidget);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('entry-0')), findsNothing);
+    expect(notice, findsOneWidget);
+    await tester.tap(find.descendant(of: notice, matching: find.text('重试')));
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+    expect(access.groupReads, 2);
+  });
 
   testWidgets('right click routes a document row through the shared entry commands', (tester) async {
     tester.view.physicalSize = const Size(1200, 760);
