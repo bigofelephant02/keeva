@@ -18,7 +18,7 @@ class SettingsBackend {
   bool lostSaveReply = false,
       malformedSaveReply = false,
       omitPreferenceReceipt = false;
-  bool failSnapshot = false;
+  bool failSnapshot = false, useDefaultBackupLocation = true;
   Completer<Map<String, dynamic>>? reconciliation;
 
   Map<String, dynamic> quick = {
@@ -42,7 +42,7 @@ class SettingsBackend {
     'quickUnlock': quick,
     'accent': 0xff2878d7,
     'backupLocation': {
-      'isDefault': true,
+      'isDefault': useDefaultBackupLocation,
       'path': '/synthetic/default/backups',
       'available': true,
       'canChange': true,
@@ -684,7 +684,8 @@ void main() {
     'save completion does not steal focus moved to selectable backup location',
     (tester) async {
       final backend = SettingsBackend()
-        ..saving = Completer<Map<String, dynamic>>();
+        ..saving = Completer<Map<String, dynamic>>()
+        ..useDefaultBackupLocation = false;
       await mount(tester, backend);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();

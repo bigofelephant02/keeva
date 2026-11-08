@@ -72,11 +72,22 @@ class KSwitchRow extends SwitchListTile {
   @override Widget build(BuildContext context) {
     final d = _design(context);
     return KItem(
-      title: title, subtitle: subtitle, leading: secondary,
+      title: title,
+      subtitle: subtitle,
+      leading: secondary,
       contentPadding: contentPadding,
+      enabled: onChanged != null,
+      focusNode: focusNode,
+      onFocusChange: onFocusChange,
+      autofocus: autofocus,
       onTap: onChanged == null ? null : () => onChanged!(!value),
-      trailing: CupertinoSwitch(value: value, onChanged: onChanged,
-        activeTrackColor: d.actionFill),
+      trailing: ExcludeFocus(
+        child: CupertinoSwitch(
+          value: value,
+          onChanged: onChanged,
+          activeTrackColor: d.actionFill,
+        ),
+      ),
     );
   }
 }
