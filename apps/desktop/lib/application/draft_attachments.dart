@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
 import '../platform/attachment_staging_access.dart';
+import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' show BridgeAttachmentPage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -146,11 +147,52 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   DraftAttachmentsController({this.discard});
   final void Function(Iterable<String>)? discard;
   final Set<String> _ownedTokens = {};
+  ({AttachmentWriteAccess writer, BridgeUnlockState session})? _grant;
+  AttachmentStagingAccess? _staging;
+
+  AttachmentWriteAccess? get writer => _grant?.writer;
+
+  Future<AttachmentStagingAccess?> staging(
+    int instance,
+    BridgeUnlockState session,
+    SafeWriteAccess Function()? createWriter,
+  ) async {
+    if (!_current(instance, editing: true)) return null;
+    if (_grant == null) {
+      final writer = createWriter?.call();
+      if (writer is! AttachmentWriteAccess) return null;
+      _grant = (writer: writer, session: session);
+    }
+    final grant = _grant!;
+    if (!identical(grant.session, session)) return null;
+    try {
+      final staging = await grant.writer.attachmentStaging(session);
+      if (!_current(instance, editing: true) || _grant != grant) return null;
+      if (staging == null && _ownedTokens.isEmpty) _release();
+      return _staging = staging;
+    } catch (_) {
+      if (_grant == grant && _ownedTokens.isEmpty) _release();
+      rethrow;
+    }
+  }
 
   void _release() {
     final tokens = List<String>.of(_ownedTokens);
+    final grant = _grant;
+    final staging = _staging;
     _ownedTokens.clear();
-    if (tokens.isNotEmpty) discard?.call(tokens);
+    _grant = null;
+    _staging = null;
+    if (grant != null && grant.writer is DocumentSafeWriteAccess) {
+      final writer = grant.writer as DocumentSafeWriteAccess;
+      unawaited(writer.close(grant.session).catchError((Object _) {}));
+    } else if (staging != null) {
+      for (final token in tokens) {
+        unawaited(staging.discard(token).catchError((Object _) {}));
+      }
+    } else if (tokens.isNotEmpty) {
+      discard?.call(tokens);
+    }
   }
 
   @override
@@ -209,6 +251,7 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   void accepted(int instance) {
     if (!_current(instance)) return;
     _ownedTokens.clear();
+    _release();
     state = state.accepted();
   }
 

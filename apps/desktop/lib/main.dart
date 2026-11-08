@@ -1,4 +1,3 @@
-import 'platform/attachment_staging_access.dart';
 import 'workspace_group_picker.dart';
 import 'vault_sidebar.dart';
 import 'entry_list_row.dart';
@@ -22,7 +21,6 @@ import 'application/vault_workspace_layout.dart';
 import 'application/vault_workspace_access.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
-import 'platform/safe_write_access.dart';
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -85,7 +83,6 @@ import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
 import 'bridge/entry_queries.dart';
 import 'bridge/entry_detail.dart';
-import 'bridge/safe_save.dart';
 import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
@@ -109,17 +106,6 @@ import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
-const attachmentStaging = ChannelAttachmentStagingAccess(coreChannel);
-
-void discardNativeAttachmentTokens(Iterable<String> tokens) {
-  for (final token in tokens) {
-    unawaited(attachmentStaging.discard(token).catchError((Object _) {}));
-  }
-}
-
-DraftAttachmentsController createDraftAttachmentsController() =>
-    DraftAttachmentsController(discard: discardNativeAttachmentTokens);
-
 void main() {
   late final PlatformServices services;
   ProtectedClipboardBinding(() => services.clipboard);
@@ -215,7 +201,7 @@ class VaultWindow extends StatelessWidget {
         draftHistoryProvider.overrideWith(DraftHistoryController.new),
         draftFormProvider.overrideWith(DraftFormController.new),
         draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
-        draftAttachmentsProvider.overrideWith(createDraftAttachmentsController),
+        draftAttachmentsProvider.overrideWith(DraftAttachmentsController.new),
       ],
       child: _VaultWindowBody(
         listDensity: listDensity,
@@ -544,7 +530,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool get workspaceOpen => draftLifecycle.open;
   bool get workspaceLoading => draftLifecycle.loading;
   bool get workspaceSaving => draftLifecycle.saving;
-  bool workspaceGenerating = false;
+  bool workspaceGenerating = false, selectingWorkspaceAttachment = false;
   bool get workspaceStaged => draftLifecycle.staged;
   int workspaceAttachmentTotal = 0;
   bool loadingMoreWorkspaceAttachments = false;
@@ -1252,6 +1238,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       ? !workspaceSaving &&
                             !draftDialogs.isOpen &&
                             !workspaceGenerating &&
+                            !selectingWorkspaceAttachment &&
                             !workspaceLoading &&
                             !workspaceSubmissionBlocked
                       : dirty && !editing),
@@ -3016,74 +3003,74 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> stageWorkspaceAttachment() async {
     final current = token, id = selected, started = operation;
-    final instance = workspaceInstance;
-    if (current == null ||
+    final instance = workspaceInstance, access = workspaceAccess;
+    if (current == null || access == null ||
         (!workspaceCreating && id == null) ||
-        workspaceSaving ||
-        workspaceStaged) {
-      return;
-    }
-    final session = BridgeUnlockState.parse(current);
-    if (session == null) return;
+        workspaceSaving || workspaceStaged || selectingWorkspaceAttachment) return;
     bool currentDraft() =>
         mounted &&
         started == operation &&
-        instance == workspaceInstance &&
+        draftLifecycleController.accepts(instance) &&
         workspaceOpen &&
         selected == id &&
         identical(token, current);
     bool ownsToken(String token) => mounted &&
         draftAttachments.added.any((item) => item.token == token);
+    setState(() => selectingWorkspaceAttachment = true);
     try {
+      final staging = await draftAttachmentsController.staging(
+        instance, access.session, access.writeAccess,
+      );
+      if (!currentDraft()) return;
+      if (staging == null) {
+        throw PlatformException(code: 'attachment_unavailable', message: '无法添加附件');
+      }
       final attachment = await stageDraftAttachment(
-        access: attachmentStaging,
-        session: session,
+        access: staging,
+        session: access.session,
         isCurrent: currentDraft,
         alreadyOwned: ownsToken,
       );
       if (attachment == null) return;
       if (!currentDraft() || !draftAttachmentsController.add(instance, attachment)) {
         final token = attachment.token!;
-        if (!ownsToken(token)) discardNativeAttachmentTokens([token]);
+        if (!ownsToken(token)) {
+          unawaited(staging.discard(token).catchError((Object _) {}));
+        }
       }
     } on PlatformException catch (e) {
-      if (mounted &&
-          started == operation &&
-          instance == workspaceInstance &&
-          workspaceOpen) {
-        setState(() => workspaceError = e.message ?? '无法添加附件');
-      }
+      if (currentDraft()) setState(() => workspaceError = e.message ?? '无法添加附件');
+    } finally {
+      if (currentDraft()) setState(() => selectingWorkspaceAttachment = false);
     }
   }
 
   Future<void> removeWorkspaceAttachment(String attachmentToken) async {
-    if (workspaceSaving || workspaceStaged) return;
+    if (workspaceSaving || workspaceStaged || selectingWorkspaceAttachment) return;
     final started = operation, instance = workspaceInstance;
+    final current = token, access = workspaceAccess;
+    final writer = draftAttachmentsController.writer;
+    if (access == null || writer == null) return;
+    bool currentDraft() =>
+        mounted &&
+        started == operation &&
+        identical(current, token) &&
+        draftLifecycleController.accepts(instance);
+    setState(() => selectingWorkspaceAttachment = true);
     try {
-      final current = token;
-      final session = BridgeUnlockState.parse(current);
-      if (session == null) return;
       await workspace_bridge.discardWorkspaceAttachmentTokens(
-        session,
+        access.session,
         [attachmentToken],
-        access: _safeWriteAccess,
-        isCurrent: () =>
-            mounted &&
-            started == operation &&
-            identical(current, token) &&
-            draftLifecycleController.accepts(instance),
+        access: writer,
+        isCurrent: currentDraft,
       );
-      if (!mounted ||
-          started != operation ||
-          !draftLifecycleController.accepts(instance))
-        return;
-      draftAttachmentsController.remove(instance, attachmentToken);
+      if (currentDraft()) draftAttachmentsController.remove(instance, attachmentToken);
     } on PlatformException catch (e) {
-      if (mounted &&
-          started == operation &&
-          draftLifecycleController.accepts(instance)) {
+      if (currentDraft()) {
         setState(() => workspaceError = e.message ?? '无法移除暂存附件，请重试');
       }
+    } finally {
+      if (currentDraft()) setState(() => selectingWorkspaceAttachment = false);
     }
   }
 
@@ -3354,6 +3341,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void retireWorkspace() {
     draftDialogs.close();
     workspaceGenerating = false;
+    selectingWorkspaceAttachment = false;
     if (!workspaceOpen && workspaceFields.isEmpty) return;
     releaseUndoTextFocus();
     draftLifecycleController.close();
@@ -3383,11 +3371,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool valid() =>
         mounted && started == operation && identical(current, token);
     try {
-      final state = await readSaveState(
-        session,
-        access: _safeWriteAccess,
-        isCurrent: valid,
-      );
+      final access = workspaceAccess;
+      if (access == null) return false;
+      final state = await access.credentialState(isCommandCurrent: valid);
       if (!valid()) return false;
       if (state.phase != BridgeSavePhase.clean ||
           state.revision != state.savedRevision)
@@ -3750,6 +3736,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         workspaceSaving ||
         draftDialogs.isOpen ||
         workspaceGenerating ||
+        selectingWorkspaceAttachment ||
         workspaceSubmissionBlocked ||
         workspaceLoading ||
         current == null ||
@@ -3806,6 +3793,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         submission: submission,
         receipt: workspaceReceipt,
         isCurrent: valid,
+        attachmentAccess: submission.attachmentTokens.isEmpty
+            ? null
+            : draftAttachmentsController.writer,
         onCommit: (accepted) => workspaceAcceptedEntryId = accepted.entryId,
         onAccepted: (_) => setState(() {
           pendingStructuralUndo = null;
@@ -3940,13 +3930,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     throw StateError('Unsupported mutation coordinator action: $method');
   }
-
-  SafeWriteAccess get _safeWriteAccess =>
-      ref.read(platformServicesProvider).safeWriteAccess ??
-      (throw PlatformException(
-        code: 'core_7',
-        message: '当前密码库不支持安全保存',
-      ));
 
   Future<BridgeSaveState> saveCurrentSession(
     BridgeUnlockState session, {
@@ -5858,7 +5841,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           staged: workspaceStaged,
           submissionBlocked: workspaceSubmissionBlocked,
           error: workspaceError,
-          onSave: () => unawaited(commands.invoke(AppCommand.save)),
+          onSave: selectingWorkspaceAttachment
+              ? null
+              : () => unawaited(commands.invoke(AppCommand.save)),
           onCancel: () => unawaited(closeEntryWorkspace()),
           onAddField: (name, protected) {
             setState(
@@ -5889,7 +5874,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           loadingMoreAttachments: loadingMoreWorkspaceAttachments,
           onLoadMoreAttachments: loadMoreWorkspaceAttachments,
           addedAttachments: workspaceAddedAttachments,
-          onAddAttachment: stageWorkspaceAttachment,
+          onAddAttachment: !selectingWorkspaceAttachment &&
+                  workspaceAccess?.canStageDocumentAttachment == true
+              ? stageWorkspaceAttachment
+              : null,
           onRemoveAddedAttachment: removeWorkspaceAttachment,
           removedAttachments: workspaceRemovedAttachments,
           onToggleAttachmentRemoval: (name) =>

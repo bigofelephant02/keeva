@@ -244,7 +244,7 @@ class EntryWorkspace extends StatefulWidget {
   final bool staged;
   final bool submissionBlocked;
   final String? error;
-  final VoidCallback onSave;
+  final VoidCallback? onSave;
   final VoidCallback? onCancel;
   final void Function(String name, bool protected) onAddField;
   final Future<GeneratedPassword?> Function(Map<String, dynamic>)

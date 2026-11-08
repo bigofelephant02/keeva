@@ -8259,9 +8259,12 @@ void main() {
     core.stagedAttachmentTokens.add('unrelated-token');
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(const Key('workspace-add-attachment')),
-    );
+    final extras = find.text('补充信息');
+    await tester.ensureVisible(extras);
+    await tester.tap(extras);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
     await tester.pumpAndSettle();
     expect(core.stagedAttachmentTokens, ['unrelated-token', 'staged-token']);
@@ -8280,9 +8283,12 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(const Key('workspace-add-attachment')),
-    );
+    final extras = find.text('补充信息');
+    await tester.ensureVisible(extras);
+    await tester.tap(extras);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-cancel')));
@@ -8303,10 +8309,15 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(const Key('workspace-add-attachment')),
-    );
+    final extras = find.text('补充信息');
+    await tester.ensureVisible(extras);
+    await tester.tap(extras);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-add-attachment')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
     await tester.pumpAndSettle();

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/attachment_staging_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
+import 'package:keeplune/src/rust/api.dart' show BridgeSafeSavePolicy;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/draft_attachments.dart';
@@ -27,12 +28,13 @@ class _Picker implements AttachmentStagingAccess {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const session = BridgeUnlockState(
+    host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
+  );
+
   test('Linux picker and discard use the same session and registration', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
     const channel = MethodChannel('test/linux-attachment-input');
-    const session = BridgeUnlockState(
-      host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
-    );
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -74,6 +76,60 @@ void main() {
         await expectLater(selection, throwsA(isA<PlatformException>()));
       }
       expect(picker.discarded, ['opaque']);
+    });
+  }
+
+  for (final retire in [false, true]) {
+    test('a draft closes only its Linux attachment registration: retire=$retire', () async {
+      const channel = MethodChannel('test/draft-attachment-grant');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final registration = Completer<int>();
+      final closed = Completer<void>();
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        final args = call.arguments as Map;
+        expect(args['host'], session.host);
+        expect(args['handle'], session.handle);
+        expect(args['epoch'], session.epoch);
+        expect(args['writer'], 17);
+        if (call.method == 'prepareDocumentSaveScope') return registration.future;
+        expect(call.method, 'closeDocumentSaveScope');
+        expect(args['registration'], 29);
+        closed.complete();
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final container = ProviderContainer.test();
+      final lifecycle = container.read(draftLifecycleProvider.notifier);
+      final attachments = container.read(draftAttachmentsProvider.notifier);
+      final instance = lifecycle.begin(creating: true);
+      attachments.begin(instance);
+      final writer = LinuxDocumentSafeWriteAccess(
+        17,
+        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
+        channel: channel,
+      );
+      final staging = attachments.staging(instance, session, () => writer);
+      if (retire) {
+        lifecycle.close();
+        attachments.clear();
+        registration.complete(29);
+        expect(await staging, isNull);
+      } else {
+        registration.complete(29);
+        expect(await staging, isNotNull);
+        expect(attachments.writer, same(writer));
+        expect(await attachments.staging(instance, session, () => fail('writer was already bound')), isNotNull);
+        expect(attachments.add(instance, item), isTrue);
+        lifecycle.beginSave(instance);
+        lifecycle.markStaged(instance);
+        attachments.accepted(instance);
+        expect(container.read(draftAttachmentsProvider).added.single.token, isNull);
+      }
+      await closed.future;
+      expect(attachments.writer, isNull);
+      expect(calls, ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
     });
   }
 
