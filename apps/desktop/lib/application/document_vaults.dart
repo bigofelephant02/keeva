@@ -531,7 +531,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   void lock() {
-    _windowSession = _windowSession.advance().withSession(null);
+    _windowSession = _windowSession.retire();
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
@@ -546,7 +546,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<void> close() async {
-    _windowSession = _windowSession.advance().withSession(null);
+    _windowSession = _windowSession.retire();
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
@@ -567,7 +567,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   @override
   void dispose() {
     _disposed = true;
-    _windowSession = _windowSession.advance().withSession(null);
+    _windowSession = _windowSession.retire();
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();

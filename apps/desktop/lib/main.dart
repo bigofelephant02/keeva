@@ -1726,7 +1726,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  void clearView() {
+  void clearView({bool revokePending = false}) {
     _workspaceAccess = null;
     vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
@@ -1758,7 +1758,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     for (final controller in structureControllers) {
       controller.clear();
     }
-    sessionController.clearSession();
+    sessionController.clearSession(revokePending: revokePending);
     vaultName = null;
     lockedVaultName = null;
     groups = [];
@@ -1822,8 +1822,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         } else {
           dismissEditor();
           setState(() {
-            sessionController.advance();
-            clearView();
+            clearView(revokePending: true);
             name = null;
             error = '连接已中断，请重新打开密码库。';
           });
@@ -3950,9 +3949,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         ? vaultName
         : lockedVaultName;
     dismissEditor();
-    sessionController.advance();
     setState(() {
-      clearView();
+      clearView(revokePending: true);
       name = currentName;
       lockedVaultName = currentDisplayName;
       sourceSelection = selection;

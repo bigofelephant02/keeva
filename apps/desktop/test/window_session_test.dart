@@ -16,13 +16,26 @@ void main() {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider.notifier);
     final unlocking = controller.advance();
-    controller.advance();
-    controller.clearSession();
+    controller.clearSession(revokePending: true);
     expect(controller.publish(session, operation: unlocking), isFalse);
     expect(container.read(windowSessionProvider).session, isNull);
     final reopening = controller.advance();
     expect(controller.publish(session, operation: reopening), isTrue);
     expect(controller.publish(session, operation: unlocking), isFalse);
+  });
+
+  test('retirement publishes a single state without the old session', () {
+    final container = ProviderContainer.test();
+    final controller = container.read(windowSessionProvider.notifier);
+    final operation = controller.advance();
+    controller.publish(session, operation: operation);
+    final updates = <WindowSession>[];
+    container.listen(windowSessionProvider, (_, value) => updates.add(value));
+
+    controller.clearSession(revokePending: true);
+    expect(updates.single.operation, operation + 1);
+    expect(updates.single.session, isNull);
+    expect(updates.single.arguments, isNull);
   });
 
   test('transport identity is stable during operations and immutable', () {

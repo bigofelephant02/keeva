@@ -34,8 +34,9 @@ class WindowSession {
   WindowSession withSession(BridgeUnlockState? next) =>
       WindowSession(operation: operation, session: next);
 
-  bool accepts(int generation) => operation == generation;
+  WindowSession retire() => WindowSession(operation: operation + 1);
 
+  bool accepts(int generation) => operation == generation;
 }
 
 final windowSessionProvider =
@@ -58,7 +59,7 @@ class WindowSessionController extends Notifier<WindowSession> {
     return true;
   }
 
-  void clearSession() {
-    state = state.withSession(null);
+  void clearSession({bool revokePending = false}) {
+    state = revokePending ? state.retire() : state.withSession(null);
   }
 }
