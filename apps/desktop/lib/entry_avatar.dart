@@ -22,33 +22,55 @@ class EntryAvatar extends StatelessWidget {
     final design = KDesign.of(context);
     final login = entryType == 'login' ||
         (entryType == null && (username?.trim().isNotEmpty ?? false));
-    if (login && (bytes == null || bytes!.isEmpty)) {
-      return KCategoryIcon(
-        icon: Icons.key_rounded,
-        colors: KCategoryIcon.colorsForSeed(design, 0xff1369ff),
-        size: size,
-      );
-    }
-    final text = title.trim();
-    final initial = text.isEmpty ? null : text.characters.take(2).toString().toUpperCase();
-    final fallback = Center(
-      child: initial == null
-          ? Icon(Icons.inventory_2_outlined, size: size * .48, color: design.onSecondaryContainer)
-          : Text(initial, style: design.typography.section.copyWith(
-              fontSize: size * .36, height: 1, color: design.onSecondaryContainer)),
-    );
-    return ExcludeSemantics(
+    final image = bytes;
+    Widget frame(Widget child) => ExcludeSemantics(
       child: Container(
-        width: size, height: size,
+        width: size,
+        height: size,
         clipBehavior: Clip.antiAlias,
         decoration: ShapeDecoration(
           color: design.secondaryContainer,
-          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(size * .25)),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(size * .25),
+          ),
         ),
-        child: bytes != null && bytes!.isNotEmpty
-            ? Image.memory(bytes!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback)
-            : fallback,
+        child: child,
       ),
+    );
+
+    final initial = title.trim().characters.take(2).toString().toUpperCase();
+    final fallback = login
+        ? KCategoryIcon(
+            icon: Icons.key_rounded,
+            colors: KCategoryIcon.colorsForSeed(design, 0xff1369ff),
+            size: size,
+          )
+        : frame(Center(
+            child: initial.isEmpty
+                ? Icon(
+                    Icons.inventory_2_outlined,
+                    size: size * .48,
+                    color: design.onSecondaryContainer,
+                  )
+                : Text(
+                    initial,
+                    style: design.typography.section.copyWith(
+                      fontSize: size * .36,
+                      height: 1,
+                      color: design.onSecondaryContainer,
+                    ),
+                  ),
+          ));
+    if (image == null || image.isEmpty) return fallback;
+    return Image.memory(
+      image,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+      frameBuilder: (_, child, frameNumber, _) =>
+          frameNumber == null ? fallback : frame(child),
+      errorBuilder: (_, _, _) => fallback,
     );
   }
 }

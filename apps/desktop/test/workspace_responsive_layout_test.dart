@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +10,7 @@ import 'package:keeplune/application/vault_workspace_layout.dart';
 import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/entry_list_row.dart';
+import 'package:keeplune/entry_avatar.dart';
 import 'package:keeplune/application/workspace_entry_query.dart';
 import 'package:keeplune/secure_input.dart';
 import 'package:keeplune/keelune_theme.dart';
@@ -80,6 +84,36 @@ void main() {
       }
     });
   }
+
+  testWidgets('an invalid custom icon keeps the baseline login key', (tester) async {
+    final bytes = Uint8List.fromList([0, 1, 2, 3]);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MaterialApp(
+        theme: KeepluneTheme.create(Brightness.light, platform: TargetPlatform.linux),
+        home: Scaffold(
+          body: EntryAvatar(title: '电子邮件', entryType: 'login', bytes: bytes),
+        ),
+      ));
+      final image = tester.widget<Image>(find.byType(Image));
+      final provider = image.image;
+      final decoded = provider.resolve(ImageConfiguration.empty);
+      final failed = Completer<void>();
+      final listener = ImageStreamListener(
+        (_, _) => failed.completeError(StateError('invalid bytes decoded')),
+        onError: (_, _) => failed.complete(),
+      );
+      decoded.addListener(listener);
+      try {
+        await failed.future;
+      } finally {
+        decoded.removeListener(listener);
+      }
+    });
+    await tester.pump();
+    expect(find.byIcon(Icons.key_rounded), findsOneWidget);
+    expect(find.text('电子'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('search arrow keys use the shared result selection boundaries', (
     tester,
