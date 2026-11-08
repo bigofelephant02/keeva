@@ -2284,6 +2284,12 @@ void main() {
       expect(find.byKey(const Key('new-group')), findsNothing);
       await native('toggleSidebarRequested');
       expect(find.byKey(const Key('new-group')), findsOneWidget);
+      await native('findRequested');
+      final search = find.descendant(
+        of: find.byKey(const Key('filter')),
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(search).focusNode.hasFocus, isTrue);
       await native('newEntryRequested');
       expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
       await tester.enterText(

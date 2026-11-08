@@ -88,6 +88,40 @@ typedef WorkspacePaneBuilder = Widget Function(
   VaultWorkspaceLayout layout,
 );
 
+/// Routes window, toolbar and keyboard navigation to the mounted workspace.
+class WorkspaceNavigationCommands {
+  final bodyKey = GlobalKey<VaultWorkspaceBodyState>();
+
+  Map<AppCommand, CommandBinding> bindings({
+    required WindowNavigationController Function() navigation,
+    required bool Function() canFind,
+    required bool Function() canToggleSidebar,
+    required bool Function() hasSelection,
+    required FocusNode searchFocus,
+    required TextEditingController search,
+  }) => {
+    AppCommand.find: CommandBinding(
+      enabled: canFind,
+      execute: () {
+        navigation().showContent(NavigationPane.entries);
+        searchFocus.requestFocus();
+        search.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: search.text.length,
+        );
+      },
+    ),
+    AppCommand.toggleSidebar: CommandBinding(
+      enabled: canToggleSidebar,
+      execute: () {
+        final mode = bodyKey.currentState?.paneMode;
+        if (mode == null) return;
+        navigation().toggleSidebar(mode, hasSelection: hasSelection());
+      },
+    ),
+  };
+}
+
 /// Builds the visible workspace from the current content constraints.
 class VaultWorkspaceBody extends StatefulWidget {
   const VaultWorkspaceBody({

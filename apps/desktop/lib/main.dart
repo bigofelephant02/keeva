@@ -1312,15 +1312,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               enabled: () => mounted && (token != null || busy),
               execute: lock,
             ),
-            AppCommand.toggleSidebar: CommandBinding(
-              enabled: () =>
-                  mounted && token != null && !busy && !editing && !leaving,
-              execute: toggleSidebar,
-            ),
-            AppCommand.find: CommandBinding(
-              enabled: () =>
-                  mounted && token != null && !busy && !editing && !leaving,
-              execute: focusSearch,
+            ...workspaceNavigationCommands.bindings(
+              navigation: () => navigationController,
+              canFind: canNavigateWorkspace,
+              canToggleSidebar: canNavigateWorkspace,
+              hasSelection: () => selected != null,
+              searchFocus: searchFocus,
+              search: filter,
             ),
             AppCommand.newEntry: CommandBinding(
               enabled: () =>
@@ -1853,26 +1851,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await page(0);
   }
 
-  final workspaceBodyKey = GlobalKey<VaultWorkspaceBodyState>();
+  final workspaceNavigationCommands = WorkspaceNavigationCommands();
 
-  void toggleSidebar() {
-    final mode = workspaceBodyKey.currentState?.paneMode;
-    if (mode == null) return;
-    navigationController.toggleSidebar(
-      mode,
-      hasSelection: selected != null,
-    );
-  }
-
-  void focusSearch() {
-    if (token == null || editing || leaving || busy) return;
-    navigationController.showContent(NavigationPane.entries);
-    searchFocus.requestFocus();
-    filter.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: filter.text.length,
-    );
-  }
+  bool canNavigateWorkspace() =>
+      mounted && token != null && !busy && !editing && !leaving;
 
   Future<void> showPreferences() async {
     final openWindow = ref.read(platformServicesProvider).openPreferencesWindow;
@@ -7333,7 +7315,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               Expanded(
                 child: unlocked
                     ? VaultWorkspaceBody(
-                          key: workspaceBodyKey,
+                          key: workspaceNavigationCommands.bodyKey,
                           toolbarTitle: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
                           toolbarCommands: nativeWindow ? commands : null,
                           onBack: () => navigationController.showPane(NavigationPane.entries),

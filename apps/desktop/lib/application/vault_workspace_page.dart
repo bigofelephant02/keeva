@@ -101,13 +101,18 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool editingEntry = false, creatingEntry = false;
   final groupDialogs = DraftDialogs();
   late final workspaceCommands = ActionRegistry({
-    AppCommand.find: CommandBinding(
-      enabled: () => workspaceCurrent && !editingEntry,
-      execute: focusSearch,
+    ...workspaceNavigationCommands.bindings(
+      navigation: () => navigationController,
+      canFind: () => workspaceCurrent && !editingEntry,
+      canToggleSidebar: () => mounted && widget.access.active && !editingEntry,
+      hasSelection: () => selected != null,
+      searchFocus: searchFocus,
+      search: search,
     ),
     for (final command in [
       AppCommand.open,
       AppCommand.openRecent,
+      AppCommand.closeVault,
       AppCommand.newVault,
       AppCommand.lock,
     ])
@@ -137,10 +142,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     AppCommand.vaultSettings: CommandBinding(
       enabled: () => mounted && widget.access.active && !editingEntry && !settingsOpen,
       execute: showSettings,
-    ),
-    AppCommand.toggleSidebar: CommandBinding(
-      enabled: () => mounted && widget.access.active && !editingEntry,
-      execute: toggleSidebar,
     ),
     AppCommand.backupList: CommandBinding(
       enabled: () {
@@ -701,22 +702,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool get workspaceCurrent => mounted && widget.access.active &&
       (ModalRoute.of(context)?.isCurrent ?? false);
 
-  void focusSearch() {
-    navigationController.showContent(NavigationPane.entries);
-    searchFocus.requestFocus();
-    search.selection = TextSelection(baseOffset: 0, extentOffset: search.text.length);
-  }
-
-  final workspaceBodyKey = GlobalKey<VaultWorkspaceBodyState>();
-
-  void toggleSidebar() {
-    final mode = workspaceBodyKey.currentState?.paneMode;
-    if (mode == null) return;
-    navigationController.toggleSidebar(
-      mode,
-      hasSelection: selected != null,
-    );
-  }
+  final workspaceNavigationCommands = WorkspaceNavigationCommands();
 
   Widget navigationPane(VaultWorkspaceLayout layout) {
     final access = widget.access;
@@ -1152,7 +1138,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       child: Focus(
         autofocus: true,
         child: VaultWorkspaceBody(
-          key: workspaceBodyKey,
+          key: workspaceNavigationCommands.bodyKey,
           navigation: navigation,
           hasSelection: selected != null,
           editorOpen: editingEntry,
