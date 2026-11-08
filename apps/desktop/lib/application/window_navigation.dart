@@ -216,6 +216,17 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     }
   }
 
+  Future<void> navigateEntries({
+    required void Function() clearSelection,
+    required Future<void> Function(int offset) load,
+    EntryOrder? order,
+    int offset = 0,
+  }) {
+    clearSelection();
+    if (order != null) sortEntries(order);
+    return load(offset);
+  }
+
   void sortEntries(EntryOrder order) {
     state = state.copyWith(entrySort: state.entrySort.select(order));
   }

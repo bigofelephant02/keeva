@@ -5896,6 +5896,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
+  void navigateEntries({EntryOrder? order, int offset = 0}) {
+    if (busy || editing || leaving || loadingFilteredEntries || token == null) return;
+    unawaited(navigationController.navigateEntries(
+      clearSelection: () => setState(clearSelection),
+      load: page,
+      order: order,
+      offset: offset,
+    ));
+  }
+
   Widget entryListPane(VoidCallback? onGroups) {
     final shown = entries;
     return EntryListPane.workspace(
@@ -5909,10 +5919,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       sort: entrySort,
       onSort: busy || editing || loadingFilteredEntries
           ? null
-          : (value) {
-              navigationController.sortEntries(value);
-              unawaited(page(0));
-            },
+          : (value) => navigateEntries(order: value),
       commands: batchSelecting ? entryListBatchCommands() : null,
       loading: loadingFilteredEntries,
       error: entryListError,
@@ -5945,7 +5952,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       offset: offset,
       onPage: busy || editing || loadingFilteredEntries
           ? null
-          : (next) => unawaited(page(next)),
+          : (next) => navigateEntries(offset: next),
     );
   }
 

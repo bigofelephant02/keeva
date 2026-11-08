@@ -490,14 +490,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     await load();
   }
 
-  void sort(EntryOrder next) {
-    navigationController.sortEntries(next);
-    unawaited(load());
-  }
-
-  void changePage(int next) {
-    setState(entrySelection.clear);
-    unawaited(load(next));
+  void navigateEntries({EntryOrder? order, int offset = 0}) {
+    if (!workspaceCurrent || editingEntry || loading) return;
+    unawaited(navigationController.navigateEntries(
+      clearSelection: () => setState(entrySelection.clear),
+      load: load,
+      order: order,
+      offset: offset,
+    ));
   }
 
   Future<void> appSettings() {
@@ -1083,7 +1083,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     },
     onNavigate: moveSelectionBy,
     sort: entrySort,
-    onSort: loading ? null : sort,
+    onSort: loading ? null : (order) => navigateEntries(order: order),
     loading: loading,
     error: entryListError,
     onRetry: () => unawaited(load()),
@@ -1102,7 +1102,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     wrapContent: (content) => Focus(focusNode: entriesFocus, child: content),
     total: total,
     offset: offset,
-    onPage: loading ? null : changePage,
+    onPage: loading ? null : (offset) => navigateEntries(offset: offset),
   );
 
   GroupLocationNode? groupLocationNode(String id) => groupList.locationNode(id);

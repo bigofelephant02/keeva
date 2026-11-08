@@ -628,6 +628,35 @@ void main() {
     });
   }
 
+  testWidgets('changing entry sort retires the previous inspector selection', (tester) async {
+    tester.view.physicalSize = const Size(1200, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: VaultWorkspacePage(
+          access: _ShortcutEntryAccess(writable: false),
+          name: 'Synthetic',
+          windowCommands: ActionRegistry({}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultEntryDetailPane), findsOneWidget);
+
+    await tester.tap(find.byTooltip('排序：标题'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('修改日期'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('排序：修改日期'), findsOneWidget);
+    expect(find.byType(VaultEntryDetailPane), findsNothing);
+    expect(find.text('选择条目查看详情'), findsOneWidget);
+  });
+
   testWidgets('workspace errors remain visible when narrow navigation hides the list', (tester) async {
     tester.view.physicalSize = const Size(700, 760);
     tester.view.devicePixelRatio = 1;
