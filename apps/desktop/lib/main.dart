@@ -50,6 +50,7 @@ import 'bridge/reconcile_output.dart';
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
 import 'application/manual_backup_flow.dart';
+import 'application/backup_verification_flow.dart';
 import 'application/app_preferences.dart';
 import 'application/entry_shortcuts.dart';
 import 'application/window_navigation.dart';
@@ -2237,109 +2238,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> verifyBackup(
     BackupReadScope scope,
     BridgeBackupItem item,
-  ) async {
+  ) {
     final request = operation, selection = sourceSelection;
     final session = token;
-    final controller = TextEditingController();
-    final password = await showBackupDialog<String>(
-      context: context,
-      builder: (dialog) => KAlertDialog(
-        key: const Key('backup-password-dialog'),
-        title: const Text('校验备份'),
-        content: protectedTextField(
-          KTextInput(
-            key: const Key('backup-password'),
-            controller: controller,
-            obscureText: true,
-            autofocus: true,
-            autofillHints: null,
-            enableIMEPersonalizedLearning: false,
-            enableSuggestions: false,
-            autocorrect: false,
-            smartDashesType: SmartDashesType.disabled,
-            smartQuotesType: SmartQuotesType.disabled,
-            decoration: const InputDecoration(
-              labelText: '该备份的主密码',
-              border: OutlineInputBorder(),
-            ),
-            onSubmitted: (value) => Navigator.pop(dialog, value),
-          ),
-          semanticLabel: '该备份的主密码',
-        ),
-        actions: [
-          KTextAction(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('取消'),
-          ),
-          KPrimaryAction(
-            key: const Key('backup-verify'),
-            onPressed: () => Navigator.pop(dialog, controller.text),
-            child: const Text('校验'),
-          ),
-        ],
+    return verifyBackupFlow(
+      scope: scope,
+      item: item,
+      isCurrent: () => mounted && request == operation &&
+          selection == sourceSelection && identical(session, token),
+      present: <T>(builder) => showBackupDialog<T>(
+        context: context,
+        builder: builder,
       ),
+      restore: session == null
+          ? null
+          : (value, password) => restoreBackup(scope, value, password),
+      unavailableRestoreHint: session == null
+          ? '解锁当前密码库后，可重新浏览并恢复备份。'
+          : null,
     );
-    controller.clear();
-    Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
-    if (!mounted ||
-        password == null ||
-        request != operation ||
-        selection != sourceSelection ||
-        !identical(session, token))
-      return;
-    try {
-      final value = await scope.verify(item, password);
-      if (!mounted ||
-          request != operation ||
-          selection != sourceSelection ||
-          !identical(session, token))
-        return;
-      final restore = await showBackupDialog<bool>(
-        context: context,
-        builder: (dialog) => KAlertDialog(
-          key: const Key('backup-verify-result'),
-          title: const Text('备份可用'),
-          content: Text(
-            '库名：${value.name?.trim().isNotEmpty == true ? value.name : '未命名'}\n'
-            '条目数：${value.total}'
-            '${token == null ? '\n解锁当前密码库后，可重新浏览并恢复备份。' : ''}',
-          ),
-          actions: [
-            KTextAction(
-              onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('关闭'),
-            ),
-            if (token != null)
-              KPrimaryAction(
-                key: const Key('backup-restore'),
-                onPressed: () => Navigator.pop(dialog, true),
-                child: const Text('恢复此备份…'),
-              ),
-          ],
-        ),
-      );
-      if (restore == true && mounted)
-        await restoreBackup(scope, value, password);
-    } on PlatformException catch (e) {
-      if (!mounted ||
-          request != operation ||
-          selection != sourceSelection ||
-          !identical(session, token))
-        return;
-      await showBackupDialog<void>(
-        context: context,
-        builder: (dialog) => KAlertDialog(
-          title: const Text('无法校验备份'),
-          content: Text(e.message ?? '密码不正确或备份已损坏'),
-          actions: [
-            KTextAction(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('关闭'),
-            ),
-          ],
-        ),
-      );
-    }
   }
 
   Future<void> restoreBackup(

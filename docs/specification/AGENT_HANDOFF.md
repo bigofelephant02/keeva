@@ -1,3 +1,7 @@
+## 2026-11-08 共用备份校验流程
+
+verifyBackupFlow 通过通用会话路由回调展示校验，恢复回调可按写入资格注入。Mac 已接入，Linux 和 Android 仍缺备份浏览授权。Linux 只构建，不开窗。
+
 ## 2026-11-08 Linux 接入手动备份
 
 Linux 备份目标借用既有 output scope C ABI。文档宿主通过 ActionRegistry 调用共享备份流程，只向新目标写入；浏览和恢复尚未接线。Linux 只构建，不开窗。
