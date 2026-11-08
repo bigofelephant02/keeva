@@ -44,6 +44,7 @@ partial class Program
                 entry.Binaries.Set("created.bin", new ProtectedBinary(true, new byte[] {9,0,253}));
             } else {
                 entry.Strings.Set("Title", new ProtectedString(false, "SYNTHETIC_CREATED_TITLE"));
+                entry.Strings.Set("Keeplune.Type", new ProtectedString(false, "login"));
                 entry.Strings.Set("Password", new ProtectedString(true, "SYNTHETIC_CREATED_PASSWORD"));
                 entry.Strings.Set("Synthetic created custom", new ProtectedString(true, "SYNTHETIC_CREATED_CUSTOM"));
                 entry.Tags = new List<string> { "synthetic-new-tag" };

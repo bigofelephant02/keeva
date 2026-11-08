@@ -176,6 +176,7 @@ fn real_typed_entry_workspace_independent_export() {
                     tags: Some(vec!["synthetic-new-tag".into()]),
                     fields: vec![
                         field("Title", "SYNTHETIC_CREATED_TITLE", false),
+                        field("Keeplune.Type", "login", false),
                         field("Password", "SYNTHETIC_CREATED_PASSWORD", true),
                         field("Synthetic created custom", "SYNTHETIC_CREATED_CUSTOM", true),
                     ],

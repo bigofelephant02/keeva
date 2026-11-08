@@ -52,16 +52,25 @@ fn id(f: &Fixture) -> String {
     c.host.page(c.token, 0, 100).unwrap().entries[0].id.clone()
 }
 fn workspace(id: Option<String>, token: String) -> BridgeEntryWorkspace {
+    let mut fields = vec![BridgeEntryFieldInput {
+        name: "Title".into(),
+        value: "synthetic changed".into(),
+        protected: None,
+        remove: false,
+    }];
+    if id.is_none() {
+        fields.push(BridgeEntryFieldInput {
+            name: "Keeplune.Type".into(),
+            value: "login".into(),
+            protected: Some(false),
+            remove: false,
+        });
+    }
     BridgeEntryWorkspace {
         id,
         group: None,
         tags: Some(vec!["synthetic".into()]),
-        fields: vec![BridgeEntryFieldInput {
-            name: "Title".into(),
-            value: "synthetic changed".into(),
-            protected: None,
-            remove: false,
-        }],
+        fields,
         remove_attachments: Vec::new(),
         attachment_tokens: vec![token],
     }
