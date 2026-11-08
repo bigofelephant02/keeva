@@ -4945,10 +4945,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               final result = await creation!.createAndOpen(
                 canOpen: () => valid() && dialog.mounted,
               );
-              if (result == null) {
-                if (!valid() || !dialog.mounted) return null;
-                return retry(error: '文件尚未创建，可以重试。现有文件不会被覆盖。');
-              }
+              if (result == null) return null;
               if (!mounted ||
                   started != operation ||
                   !dialog.mounted ||

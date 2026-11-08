@@ -286,7 +286,11 @@ void main() {
     api.runError = frb.BridgeVaultCreationError.commitUncertain;
     api.reconcilePhase = frb.BridgeVaultCreationPhase.readyToCreate;
     final request = (await prepare())!;
-    expect(await request.createOrCheck(), false);
+    await expectLater(
+      request.createAndOpen(canOpen: () => true),
+      throwsA(failure('creation_not_written')),
+    );
+    expect(calls('activateCreatedVault'), 0);
     expect(api.events, ['prepare', 'create', 'reconcile']);
     api.runError = null;
     expect(await request.createOrCheck(), true);

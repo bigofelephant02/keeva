@@ -147,7 +147,14 @@ class VaultCreationRequest {
   Future<Map<String, dynamic>?> createAndOpen({
     required bool Function() canOpen,
   }) async {
-    if (!await createOrCheck() || !canOpen()) return null;
+    final confirmed = await createOrCheck();
+    if (!canOpen()) return null;
+    if (!confirmed) {
+      throw PlatformException(
+        code: 'creation_not_written',
+        message: '文件尚未创建，可以重试。现有文件不会被覆盖。',
+      );
+    }
     return openCreated();
   }
 
