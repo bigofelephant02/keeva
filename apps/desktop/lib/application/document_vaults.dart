@@ -37,6 +37,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   Future<void> loadRecent({bool restoreOnStartup = false});
   Future<bool> openRecent(String id);
   Future<void> forgetRecent(String id);
+  Future<void> clearRecent();
   bool get busy;
   String? get error;
   bool get canReselect;
@@ -159,6 +160,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         notifyListeners();
       }
     }
+  }
+
+  @override
+  Future<void> clearRecent() async {
+    await _run((generation) async {
+      await files.clearRecent();
+      if (_disposed || generation != _generation) return;
+      _activeRecentId = null;
+      await loadRecent();
+    });
   }
 
   bool busy = false;

@@ -29,6 +29,12 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   @override
+  Future<void> clearRecent() async {
+    recent.clear();
+    notifyListeners();
+  }
+
+  @override
   bool busy = false;
   @override
   String? error;

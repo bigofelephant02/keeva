@@ -88,6 +88,9 @@ class _TwoRecentFiles extends _Files {
   }
 
   @override
+  Future<void> clearRecent() async => records.clear();
+
+  @override
   Future<void> forget(String id) async {
     await removal?.future;
     records.removeWhere((item) => item.id == id);
@@ -413,6 +416,20 @@ class _EditingCore extends _ResumeCore {
 }
 
 void main() {
+  test('clearing recent records leaves the selected vault available', () async {
+    RustLib.dispose();
+    RustLib.initMock(api: _Core());
+    final files = _TwoRecentFiles();
+    final model = DocumentVaults(files, _Runtime());
+    addTearDown(model.dispose);
+
+    expect(await model.openRecent(location.id), isTrue);
+    await model.clearRecent();
+    expect(model.recent, isEmpty);
+    expect(model.name, location.name);
+    expect(files.releasedIds, isEmpty);
+  });
+
   test('startup exposes reselection when recent file access is lost', () async {
     RustLib.dispose();
     RustLib.initMock(api: _Core());

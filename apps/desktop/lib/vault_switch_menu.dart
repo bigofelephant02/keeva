@@ -20,12 +20,12 @@ class VaultSwitchMenu extends StatelessWidget {
     this.recent = const [],
     this.onOpenRecent,
     this.onForgetRecent,
+    this.onClear,
     this.canCreate = false,
     this.showCreate = true,
   }) : _recentOnly = false,
        recentError = null,
-       onRetry = null,
-       onClear = null;
+       onRetry = null;
 
   const VaultSwitchMenu.recentToolbar({
     super.key,
@@ -141,8 +141,7 @@ class VaultSwitchMenu extends StatelessWidget {
                 ],
               ),
             ),
-          if (_recentOnly &&
-              recent.isNotEmpty &&
+          if (recent.isNotEmpty &&
               recentError == null &&
               onClear != null) ...[
             const KMenuDivider(),
@@ -152,7 +151,7 @@ class VaultSwitchMenu extends StatelessWidget {
             ),
           ],
           if (!_recentOnly) ...[
-            if (recent.isNotEmpty) const KMenuDivider(),
+            if (recent.isNotEmpty && onClear == null) const KMenuDivider(),
             item(
               design,
               menu,

@@ -154,6 +154,7 @@ class VaultAccessPage extends StatelessWidget {
       name: name ?? recent.firstOrNull?.name ?? '密码库',
       enabled: canSwitchSelection,
       recent: recent,
+      onClear: commands.callback(AppCommand.clearRecent),
       canSwitch: commands.isEnabled(AppCommand.open),
       canClose: commands.isEnabled(AppCommand.closeVault),
       canCreate: commands.isEnabled(AppCommand.newVault),

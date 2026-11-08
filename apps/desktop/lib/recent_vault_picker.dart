@@ -11,6 +11,7 @@ class RecentVaultChoice {
     this.create = false,
     this.forget = false,
     this.close = false,
+    this.clear = false,
   });
   const RecentVaultChoice.open(String id) : this._(id: id);
   const RecentVaultChoice.chooseFile() : this._(chooseFile: true);
@@ -18,8 +19,10 @@ class RecentVaultChoice {
   const RecentVaultChoice.forget(String id) : this._(id: id, forget: true);
   const RecentVaultChoice.close() : this._(close: true);
 
+  const RecentVaultChoice.clear() : this._(clear: true);
+
   final String? id;
-  final bool chooseFile, create, forget, close;
+  final bool chooseFile, create, forget, close, clear;
 }
 
 /// Owns a window's recent picker from refresh through command dispatch.
@@ -42,6 +45,7 @@ class RecentVaultPickerFlow {
     final allowOpen = commands.isEnabled(AppCommand.open);
     final allowCreate = commands.isEnabled(AppCommand.newVault);
     final allowClose = commands.isEnabled(AppCommand.closeVault);
+    final allowClear = commands.isEnabled(AppCommand.clearRecent);
     RecentVaultChoice? choice;
     _open = true;
     try {
@@ -59,6 +63,7 @@ class RecentVaultPickerFlow {
         allowCreate: allowCreate,
         allowForget: true,
         allowClose: allowClose,
+        allowClear: allowClear,
         onDialogOpened: onDialogOpened,
       );
     } finally {
@@ -82,6 +87,7 @@ Future<RecentVaultChoice?> showRecentVaultPicker({
   bool allowCreate = false,
   bool allowForget = false,
   bool allowClose = false,
+  bool allowClear = false,
   ValueChanged<BuildContext>? onDialogOpened,
 }) => showDialog<RecentVaultChoice>(
   context: context,
@@ -100,6 +106,7 @@ Future<RecentVaultChoice?> showRecentVaultPicker({
         allowCreate: allowCreate,
         allowForget: allowForget,
         allowClose: allowClose,
+        allowClear: allowClear,
         onRetry: () async {
           if (loading || !isCurrent()) return;
           update(() => loading = true);
@@ -129,6 +136,8 @@ Future<void> dispatchRecentVaultChoice(
     await commands.invoke(AppCommand.newVault);
   } else if (choice.close) {
     await commands.invoke(AppCommand.closeVault);
+  } else if (choice.clear) {
+    await commands.invoke(AppCommand.clearRecent);
   } else if (choice.id case final id?) {
     await commands.invokeArgument(
       choice.forget ? forgetRecentVaultCommand : selectRecentVaultCommand,
@@ -148,10 +157,11 @@ class RecentVaultPicker extends StatelessWidget {
     this.allowCreate = false,
     this.allowForget = false,
     this.allowClose = false,
+    this.allowClear = false,
   });
   final List<({String id, String name})> vaults;
   final bool failed;
-  final bool loading, allowOpen, allowCreate, allowForget, allowClose;
+  final bool loading, allowOpen, allowCreate, allowForget, allowClose, allowClear;
   final VoidCallback? onRetry;
 
   @override
@@ -213,6 +223,13 @@ class RecentVaultPicker extends StatelessWidget {
             context, const RecentVaultChoice.create(),
           ),
           child: const Text('新建密码库'),
+        ),
+      if (allowClear && !failed && vaults.isNotEmpty)
+        KTextAction(
+          onPressed: loading ? null : () => Navigator.pop(
+            context, const RecentVaultChoice.clear(),
+          ),
+          child: const Text('清除最近记录'),
         ),
       if (allowClose)
         KTextAction(

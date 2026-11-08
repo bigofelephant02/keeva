@@ -37,6 +37,8 @@ class RecentFileHistory {
   Future<void> forget(String path) =>
       _mutate((old) => old.where((item) => item != path));
 
+  Future<void> clear() => _mutate((_) => const []);
+
   Future<void> _mutate(Iterable<String> Function(List<String>) update) {
     final result = _pending.then((_) async {
       await write(jsonEncode(update(await _load()).take(limit).toList()));

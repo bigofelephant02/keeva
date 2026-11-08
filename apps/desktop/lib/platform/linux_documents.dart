@@ -98,6 +98,9 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   Future<void> forget(String id) => _history.forget(id);
 
   @override
+  Future<void> clearRecent() => _history.clear();
+
+  @override
   Future<SelectedDocument> reopen(String id) async {
     if (!(await _history.locations()).contains(id)) {
       throw const PlatformFailure('file_access', '最近记录已失效，请重新选择密码库。');

@@ -1235,6 +1235,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   (!editing || workspaceOpen),
               execute: closeCurrentVault,
             ),
+            AppCommand.clearRecent: CommandBinding(
+              enabled: () => mounted && !busy && !editing && !leaving &&
+                  recentVaults.isNotEmpty && recentError == null,
+              execute: clearRecentVaults,
+            ),
             AppCommand.openRecent: CommandBinding(
               enabled: () => mounted && !busy && !editing && !leaving,
               execute: chooseRecentVault,
@@ -2205,7 +2210,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     recent: recentVaults,
     recentError: recentError,
     onRetry: () => unawaited(chooseRecentVault()),
-    onClear: () => unawaited(clearRecentVaults()),
+    onClear: commands.callback(AppCommand.clearRecent),
     onOpenRecent: (id) =>
         unawaited(commands.invokeArgument(selectRecentVaultCommand, id)),
   );

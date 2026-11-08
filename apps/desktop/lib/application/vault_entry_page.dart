@@ -225,6 +225,10 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         await model.open();
       },
     ),
+    AppCommand.clearRecent: CommandBinding(
+      enabled: () => canChangeVault && model.recent.isNotEmpty,
+      execute: model.clearRecent,
+    ),
     AppCommand.openRecent: CommandBinding(
       enabled: () => canChangeVault,
       execute: switchVault,
