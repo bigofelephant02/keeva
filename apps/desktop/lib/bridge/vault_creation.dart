@@ -143,6 +143,14 @@ class VaultCreationRequest {
     return phase == frb.BridgeVaultCreationPhase.created;
   }
 
+  /// Confirm the write before opening, and leave a retired request unopened.
+  Future<Map<String, dynamic>?> createAndOpen({
+    required bool Function() canOpen,
+  }) async {
+    if (!await createOrCheck() || !canOpen()) return null;
+    return openCreated();
+  }
+
   Future<void> renewScope() async {
     _current();
     final raw = await _access.renew(

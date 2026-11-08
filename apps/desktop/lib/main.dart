@@ -5123,16 +5123,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   await creation!.renewScope();
                   renewScope = false;
                 }
-                final written = await creation!.createOrCheck();
-                if (!valid() || !dialog.mounted) return;
-                if (!written) {
+                final result = await creation!.createAndOpen(
+                  canOpen: () => valid() && dialog.mounted,
+                );
+                if (result == null) {
+                  if (!valid() || !dialog.mounted) return;
                   update(() {
                     saving = false;
                     dialogError = '文件尚未创建，可以重试。现有文件不会被覆盖。';
                   });
                   return;
                 }
-                final result = await creation!.openCreated();
                 if (!mounted ||
                     started != operation ||
                     !dialog.mounted ||

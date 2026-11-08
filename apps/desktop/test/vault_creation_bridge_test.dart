@@ -242,6 +242,17 @@ void main() {
       expect(calls('endCreationScope'), 1);
     },
   );
+  test('confirmed creation does not open after the presentation retires', () async {
+    final request = (await prepare())!;
+    expect(await request.createAndOpen(canOpen: () => false), isNull);
+    expect(request.created, isTrue);
+    expect(calls('activateCreatedVault'), 0);
+    expect((await request.createAndOpen(canOpen: () => true))?['selection'], 'created-source');
+    expect(calls('activateCreatedVault'), 1);
+    await request.close();
+    expect(api.events, ['prepare', 'create', 'cancel']);
+  });
+
   test('canceling a prepared candidate never writes or opens', () async {
     final request = (await prepare())!;
     await request.close();

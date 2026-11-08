@@ -364,7 +364,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         );
         if (generation != _generation) return;
         final published = await files.publish(staging, title.trim());
-        if (published == null || generation != _generation) return;
+        if (published == null) return;
+        if (generation != _generation) {
+          if (published.id != staging.id && published.id != _document?.id) {
+            await files.release(published.id);
+          }
+          return;
+        }
         outcome = VaultCreationOutcome.checkDestination;
         try {
           await _adopt(published, generation);
@@ -411,13 +417,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         isCurrent: current,
       );
       if (request == null || !current()) return false;
-      if (!await request.createOrCheck() || !current()) return false;
       try {
-        final location = await request.openCreated();
-        if (!current()) return false;
+        final location = await request.createAndOpen(canOpen: current);
+        if (location == null || !current()) return false;
         final selected = await vaultOpenFlow.reload(location['selection'] as String);
         await _adopt(selected, generation);
       } catch (_) {
+        if (!request.created) rethrow;
         throw const PlatformFailure(
           'created_not_opened',
           '密码库已创建，请从保存位置重新打开。',
