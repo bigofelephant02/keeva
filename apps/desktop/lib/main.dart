@@ -9047,87 +9047,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         in visibleGroups())
                                                       groupDragSurface(
                                                         group,
-                                                        VaultSidebarItem(
-                                                          key: ValueKey(
-                                                            'group-${group['id']}',
-                                                          ),
+                                                        VaultSidebarGroup(
+                                                          id: group['id'] as String,
+                                                          name: group['name'] as String,
+                                                          path: '${group['path'] ?? group['name']}',
+                                                          indent: groupIndent(group),
+                                                          root: group['parent'] == null,
+                                                          recycleBin: group['recycle_bin'] == true,
+                                                          collapsed: collapsedGroups.contains(group['id']),
                                                           selected: selectedGroup == group['id'],
-                                                          groupIndent: groupIndent(group),
-                                                          leading:
-                                                              groupHasChildren(
-                                                                group,
-                                                              )
-                                                              ? KIconButton(
-                                                                  key: Key(
-                                                                    'group-disclosure-${group['id']}',
-                                                                  ),
-                                                                  tooltip:
-                                                                      collapsedGroups
-                                                                          .contains(
-                                                                            group['id'],
-                                                                          )
-                                                                      ? '展开分组'
-                                                                      : '折叠分组',
-                                                                  onPressed: () => setState(() {
-                                                                    final id =
-                                                                        group['id']
-                                                                            as String;
-                                                                    if (!collapsedGroups
-                                                                        .add(
-                                                                          id,
-                                                                        )) {
-                                                                      collapsedGroups
-                                                                          .remove(
-                                                                            id,
-                                                                          );
-                                                                    }
-                                                                  }),
-                                                                  icon: Icon(
-                                                                    collapsedGroups.contains(
-                                                                          group['id'],
-                                                                        )
-                                                                        ? Icons
-                                                                              .chevron_right
-                                                                        : Icons
-                                                                              .expand_more,
-                                                                    size: 18,
-                                                                  ),
-                                                                )
-                                                              : SizedBox(
-                                                                  width: 36,
-                                                                  child: Icon(
-                                                                  group['recycle_bin'] ==
-                                                                          true
-                                                                      ? Icons
-                                                                            .delete_outline
-                                                                      : Icons
-                                                                            .folder_outlined,
-                                                                  size: 18,
-                                                                  ),
-                                                                ),
-                                                          title: KTooltip(
-                                                            message:
-                                                                '${group['path'] ?? group['name']}',
-                                                            child: Text(
-                                                              (group['name']
-                                                                          as String)
-                                                                      .isEmpty
-                                                                  ? '密码库'
-                                                                  : group['name']
-                                                                        as String,
-                                                              style: group['parent'] == null
-                                                                  ? const TextStyle(fontWeight: FontWeight.w500)
-                                                                  : null,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                            ),
-                                                          ),
-                                                          onTap: () =>
-                                                              chooseGroup(
-                                                                group['id']
-                                                                    as String,
-                                                              ),
+                                                          onSelect: () => chooseGroup(group['id'] as String),
+                                                          onToggle: groupHasChildren(group)
+                                                              ? () => setState(() {
+                                                                  final id = group['id'] as String;
+                                                                  if (!collapsedGroups.add(id)) {
+                                                                    collapsedGroups.remove(id);
+                                                                  }
+                                                                })
+                                                              : null,
                                                           trailing:
                                                               token?['editable'] ==
                                                                       true &&

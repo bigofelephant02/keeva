@@ -138,6 +138,67 @@ class VaultRecentEntriesItem extends StatelessWidget {
   );
 }
 
+class VaultSidebarGroup extends StatelessWidget {
+  const VaultSidebarGroup({
+    super.key,
+    required this.id,
+    required this.name,
+    required this.path,
+    required this.indent,
+    required this.root,
+    required this.recycleBin,
+    required this.collapsed,
+    required this.selected,
+    required this.onSelect,
+    this.onToggle,
+    this.onLongPress,
+    this.trailing,
+  });
+
+  final String id, name, path;
+  final double indent;
+  final bool root, recycleBin, collapsed, selected;
+  final VoidCallback onSelect;
+  final VoidCallback? onToggle, onLongPress;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => VaultSidebarItem(
+    key: ValueKey('group-$id'),
+    selected: selected,
+    groupIndent: indent,
+    leading: onToggle != null
+        ? KIconButton(
+            key: Key('group-disclosure-$id'),
+            tooltip: collapsed ? '展开分组' : '折叠分组',
+            onPressed: onToggle,
+            icon: Icon(
+              collapsed ? Icons.chevron_right : Icons.expand_more,
+              size: 18,
+            ),
+          )
+        : SizedBox(
+            width: 36,
+            child: Icon(
+              recycleBin ? Icons.delete_outline : Icons.folder_outlined,
+              size: 18,
+            ),
+          ),
+    title: KTooltip(
+      message: path,
+      child: Text(
+        name.isEmpty ? '密码库' : name,
+        style: root ? const TextStyle(fontWeight: FontWeight.w500) : null,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+    onTap: onSelect,
+    onLongPress: onLongPress,
+    trailing: trailing,
+  );
+}
+
 double sidebarGroupIndent(int depth, double width) =>
     (depth * 14.0).clamp(0.0, width * .25).toDouble();
 

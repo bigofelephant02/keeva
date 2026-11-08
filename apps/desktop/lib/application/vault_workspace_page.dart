@@ -538,44 +538,23 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             depthOf: (item) => item.depth,
             collapsed: (item) => collapsedGroups.contains(item.id),
           ).where((item) => !item.recycled))
-            VaultSidebarItem(
-              key: ValueKey('group-${item.id}'),
-              groupIndent: sidebarGroupIndent(item.depth, width),
-              leading: item.hasChildren
-                  ? KIconButton(
-                      tooltip: collapsedGroups.contains(item.id) ? '展开分组' : '折叠分组',
-                      onPressed: () => setState(() {
-                        if (!collapsedGroups.add(item.id)) {
-                          collapsedGroups.remove(item.id);
-                        }
-                      }),
-                      icon: Icon(
-                        collapsedGroups.contains(item.id)
-                            ? Icons.chevron_right
-                            : Icons.expand_more,
-                        size: 18,
-                      ),
-                    )
-                  : SizedBox(
-                      width: 36,
-                      child: Icon(
-                        item.recycleBin ? Icons.delete_outline : Icons.folder_outlined,
-                        size: 18,
-                      ),
-                    ),
-              title: KTooltip(
-                message: item.path,
-                child: Text(
-                  item.name.isEmpty ? '密码库' : item.name,
-                  style: item.parent == null
-                      ? const TextStyle(fontWeight: FontWeight.w500)
-                      : null,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+            VaultSidebarGroup(
+              id: item.id,
+              name: item.name,
+              path: item.path,
+              indent: sidebarGroupIndent(item.depth, width),
+              root: item.parent == null,
+              recycleBin: item.recycleBin,
+              collapsed: collapsedGroups.contains(item.id),
               selected: group == item.id,
-              onTap: () => chooseGroup(item.id),
+              onSelect: () => chooseGroup(item.id),
+              onToggle: item.hasChildren
+                  ? () => setState(() {
+                      if (!collapsedGroups.add(item.id)) {
+                        collapsedGroups.remove(item.id);
+                      }
+                    })
+                  : null,
             ),
           const Divider(height: 32),
           if (ref.watch(platformServicesProvider).preferences != null)
