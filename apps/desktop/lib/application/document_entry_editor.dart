@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -406,7 +405,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       bindings: {
         ...workspaceShortcutBindings(
           draftCommands,
-          useMeta: defaultTargetPlatform == TargetPlatform.macOS,
+          useMeta: ref.watch(platformServicesProvider).useMetaForShortcuts,
         ),
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             unawaited(cancel()),

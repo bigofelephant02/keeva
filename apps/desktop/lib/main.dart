@@ -7104,12 +7104,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     final unlocked = token != null;
     final compactWindow = VaultWorkspaceLayout(MediaQuery.sizeOf(context).width).narrow;
-    final nativeWindow = ref
-        .watch(platformServicesProvider)
-        .supports(PlatformCapability.nativeWindowChrome);
+    final services = ref.watch(platformServicesProvider);
+    final nativeWindow = services.supports(PlatformCapability.nativeWindowChrome);
+    final useMeta = services.useMetaForShortcuts;
     return CallbackShortcuts(
       bindings: {
-        ...workspaceShortcutBindings(commands, useMeta: true),
+        ...workspaceShortcutBindings(commands, useMeta: useMeta),
         EntrySelectionActivator(
           LogicalKeyboardKey.enter,
           enabled: () => canActivateEntrySelection,
@@ -7122,18 +7122,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             unawaited(commands.invoke(AppCommand.entryEditSelection)),
         EntrySelectionActivator(
           LogicalKeyboardKey.backspace,
-          meta: true,
+          meta: useMeta,
+          control: !useMeta,
           enabled: () => canRecycleEntrySelection,
         ): () =>
             unawaited(commands.invoke(AppCommand.recycleSelection)),
-        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): () =>
-            unawaited(commands.invoke(AppCommand.undo)),
-        const SingleActivator(
-          LogicalKeyboardKey.keyZ,
-          meta: true,
-          shift: true,
-        ): () =>
-            unawaited(commands.invoke(AppCommand.redo)),
         const SingleActivator(LogicalKeyboardKey.arrowDown): () {
           moveSelectionBy(1);
         },

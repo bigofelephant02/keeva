@@ -112,6 +112,7 @@ class PlatformServices {
     this.vaultNavigationStore,
     this.systemLockEvents,
     this.workspaceWindow,
+    this.useMetaForShortcuts = false,
   }) : capabilities = Set.unmodifiable(capabilities);
   final Set<PlatformCapability> capabilities;
   final VaultLocations locations;
@@ -136,6 +137,7 @@ class PlatformServices {
   final ChannelVaultNavigationStore? vaultNavigationStore;
   final Stream<Object?>? systemLockEvents;
   final WorkspaceWindow? workspaceWindow;
+  final bool useMetaForShortcuts;
   bool supports(PlatformCapability capability) =>
       capabilities.contains(capability);
 }

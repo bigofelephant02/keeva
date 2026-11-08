@@ -1145,7 +1145,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       activity();
     }
     return CallbackShortcuts(
-      bindings: workspaceShortcutBindings(workspaceCommands, useMeta: false),
+      bindings: workspaceShortcutBindings(
+        workspaceCommands,
+        useMeta: ref.watch(platformServicesProvider).useMetaForShortcuts,
+      ),
       child: Focus(
         autofocus: true,
         child: VaultWorkspaceBody(

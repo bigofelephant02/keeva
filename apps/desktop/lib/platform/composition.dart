@@ -110,6 +110,7 @@ PlatformServices createPlatformServices(
       },
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
+      useMetaForShortcuts: true,
       workspaceWindow: const MacosWorkspaceWindow(
         MethodChannel('dev.keeplune/core'),
       ),
