@@ -91,6 +91,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   int request = 0, offset = 0, total = 0;
   bool settingsOpen = false, backingUp = false, browsingBackups = false;
   bool editingEntry = false, creatingEntry = false;
+  final groupDialogs = DraftDialogs();
   late final workspaceCommands = ActionRegistry({
     AppCommand.find: CommandBinding(
       enabled: () => workspaceCurrent && !editingEntry,
@@ -146,7 +147,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           ref.read(platformServicesProvider).manualBackupAccess != null,
       execute: manualBackup,
     ),
-  });
+  })..registerArgument(
+    groupOperationCommand,
+    ArgumentBinding<GroupOperationRequest>(
+      enabled: canMoveGroup,
+      execute: (request) => moveGroup(request.id),
+    ),
+  );
   bool navigationChosen = false;
   Future<void> navigationWrite = Future.value();
   bool loading = true, recentOnly = false, favoritesOnly = false;
@@ -226,6 +233,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   @override
   void dispose() {
+    groupDialogs.close(afterFrame: true);
     request++;
     debounce?.cancel();
     idle?.cancel();
@@ -626,6 +634,21 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             collapsed: collapsedGroups.contains(item.id),
             selected: group == item.id,
             onSelect: () => chooseGroup(item.id),
+            trailing: canMoveGroup(GroupOperationRequest(item.id, GroupOperation.move))
+                ? KMenu<GroupOperationRequest>(
+                    tooltip: '分组操作',
+                    icon: const Icon(Icons.more_vert),
+                    onSelected: (request) => unawaited(
+                      workspaceCommands.invokeArgument(groupOperationCommand, request),
+                    ),
+                    itemBuilder: (_) => [
+                      KMenuItem(
+                        value: GroupOperationRequest(item.id, GroupOperation.move),
+                        child: const Text('移动到…'),
+                      ),
+                    ],
+                  )
+                : null,
             onToggle: item.hasChildren
                 ? () => setState(() {
                     if (!collapsedGroups.add(item.id)) {
@@ -653,6 +676,83 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         ),
       ],
     );
+  }
+
+  bool canMoveGroup(GroupOperationRequest request) {
+    final access = widget.access, item = groupIndex[request.id];
+    return mounted && access.active && !editingEntry &&
+        access is RustVaultWorkspaceAccess && access.documentWriteAccess != null &&
+        request.operation == GroupOperation.move && item != null &&
+        request.allowsTarget(
+          root: item.parent == null,
+          recycleBin: item.recycleBin,
+          recycled: item.recycled,
+        );
+  }
+
+  Future<void> moveGroup(String id) async {
+    final access = widget.access as RustVaultWorkspaceAccess;
+    final item = groupIndex[id]!;
+    bool current() => mounted && access.active && identical(access, widget.access);
+    setState(() => editingEntry = true);
+    try {
+      final revision = (await access.documentCleanRevision()).toInt();
+      if (!current()) return;
+      final candidates = draftGroups();
+      final byId = {for (final candidate in candidates) candidate['id'] as String: candidate};
+      final coordinator = MutationSaveCoordinator(onUnconfirmed: access.blockDocumentWrites);
+      bool staged() => coordinator.receipt.pendingRevision != null;
+      final dialog = moveMutationDialog(
+        title: '移动分组',
+        groups: () => candidates,
+        allowed: (target) => canMoveGroupTo(id, item.parent, target, (id) => byId[id]),
+        isCurrent: current,
+        isStaged: staged,
+        retryBlocked: () => coordinator.retryBlocked,
+        allowCloseWhileStaged: false,
+        onSaved: (_) {},
+        onConflict: () {
+          access.blockDocumentWrites();
+          setState(() => error = '文件已改变，请锁定并重新打开密码库核对。');
+        },
+        confirm: (destination, isCurrent) => coordinator.run(
+          staged: staged(),
+          method: 'mutate',
+          arguments: const {},
+          isCurrent: isCurrent,
+          invoke: (method, arguments) async {
+            if (method == 'mutate') {
+              return access.mutateDocumentStructure(
+                {
+                  'kind': 'move_group',
+                  'id': id,
+                  'parent': byId[destination]?['parent'] == null ? null : destination,
+                },
+                revision,
+                isCurrent: isCurrent,
+              );
+            }
+            await access.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
+            return {'dirty': false};
+          },
+          onStaged: (_) {},
+        ),
+      );
+      final saved = await groupDialogs.show<bool>(
+        context,
+        (_) => PopScope(canPop: false, child: dialog),
+      );
+      if (saved == true && current()) {
+        setState(() => selected = null);
+        navigationController.showPane(NavigationPane.entries);
+        await loadGroups();
+        if (current()) await load();
+      }
+    } on PlatformException catch (failure) {
+      if (current()) setState(() => error = failure.message ?? '无法移动，请重试。');
+    } finally {
+      if (mounted) setState(() => editingEntry = false);
+    }
   }
 
   Widget listPane({required bool narrow}) {

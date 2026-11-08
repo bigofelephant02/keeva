@@ -1,3 +1,5 @@
+import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune/application/draft_submission.dart';
@@ -172,7 +174,90 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
   }
 }
 
+class _GroupMoveAccess extends _EditableAccess {
+  int groupMoves = 0;
+
+  @override
+  Future<page.BridgeEntryPage> entries(
+    int offset, {String query = '', String? group, String? tag}
+  ) async => const page.BridgeEntryPage(epoch: 3, total: 0, entries: []);
+
+  @override
+  Future<BridgeGroupPage> groups(int offset) async {
+    BridgeGroupSummary summary(String id, String? parent, int depth) =>
+        BridgeGroupSummary(
+          id: id, parent: parent, name: id, path: id, tags: const [],
+          depth: depth, hasChildren: id == 'root' || id == 'moving',
+          entries: BigInt.zero, recycleBin: false, recycled: false,
+        );
+    final groups = [
+      summary('root', null, 0),
+      summary('moving', 'root', 1),
+      summary('child', 'moving', 2),
+      summary('target', 'root', 1),
+    ];
+    return BridgeGroupPage(
+      epoch: BigInt.from(3), revision: BigInt.one, offset: BigInt.zero,
+      total: BigInt.from(groups.length), groups: groups,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> mutateDocumentStructure(
+    Map<String, dynamic> mutation,
+    int revision, {
+    required bool Function() isCurrent,
+  }) async {
+    expect(isCurrent(), isTrue);
+    expect(revision, 1);
+    expect(mutation, {'kind': 'move_group', 'id': 'moving', 'parent': 'target'});
+    groupMoves++;
+    return {'dirty': true, 'revision': 2};
+  }
+}
+
 void main() {
+  testWidgets('document sidebar moves a group and retries the same accepted revision', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final access = _GroupMoveAccess();
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: VaultWorkspacePage(
+          access: access,
+          name: 'Synthetic',
+          windowCommands: ActionRegistry({}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byKey(const Key('group-moving')),
+      matching: find.byTooltip('分组操作'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移动到…'));
+    await tester.pumpAndSettle();
+    for (final id in ['root', 'moving', 'child']) {
+      expect(find.byKey(ValueKey('move-target-$id')), findsNothing);
+    }
+    await tester.tap(find.byKey(const Key('move-target-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(find.text('重试保存'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(find.text('重试保存'), findsNothing);
+    expect(access.groupMoves, 1);
+    expect(access.saves, 2);
+  });
+
   testWidgets('document move excludes current and recycled group targets', (
     tester,
   ) async {

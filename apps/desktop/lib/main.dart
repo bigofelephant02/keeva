@@ -5850,18 +5850,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (request.operation != GroupOperation.move) return false;
       final target = groupIndex[targetID];
       if (target == null ||
-          target['recycled'] == true ||
-          target['recycle_bin'] == true ||
-          targetID == group['parent'])
-        return false;
-      String? ancestor = targetID;
-      final seen = <String>{};
-      while (ancestor != null) {
-        if (!seen.add(ancestor) || ancestor == request.id) return false;
-        final parent = groupIndex[ancestor];
-        if (parent == null) return false;
-        ancestor = parent['parent'] as String?;
-      }
+          !canMoveGroupTo(request.id, group['parent'] as String?, target,
+              (id) => groupIndex[id])) return false;
     }
     return request.allowsTarget(
       root: group['parent'] == null,
@@ -6153,18 +6143,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
     String? destination;
-    bool allowed(Map<String, dynamic> candidate) {
-      if (group == null) return canMoveEntryTo(candidate, selectedEntryGroup);
-      if (candidate['recycle_bin'] == true || candidate['recycled'] == true)
-        return false;
-      String? ancestor = candidate['id'] as String;
-      final seen = <String>{};
-      while (ancestor != null && seen.add(ancestor)) {
-        if (ancestor == id) return false;
-        ancestor = groupIndex[ancestor]?['parent'] as String?;
-      }
-      return candidate['id'] != group['parent'];
-    }
+    bool allowed(Map<String, dynamic> candidate) => group == null
+        ? canMoveEntryTo(candidate, selectedEntryGroup)
+        : canMoveGroupTo(
+            id, group['parent'] as String?, candidate, (id) => groupIndex[id],
+          );
 
     final confirmation = moveMutationDialog(
       title: group == null ? '移动条目' : '移动分组',

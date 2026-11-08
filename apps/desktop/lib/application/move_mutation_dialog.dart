@@ -10,6 +10,26 @@ bool canMoveEntryTo(Map<String, dynamic> group, String? currentGroup) =>
     group['recycled'] != true &&
     group['recycle_bin'] != true;
 
+bool canMoveGroupTo(
+  String id,
+  String? parent,
+  Map<String, dynamic> target,
+  Map<String, dynamic>? Function(String) lookup,
+) {
+  if (!canMoveEntryTo(target, parent)) return false;
+  var ancestor = target;
+  final seen = <String>{};
+  while (true) {
+    final ancestorId = ancestor['id'] as String;
+    if (ancestorId == id || !seen.add(ancestorId)) return false;
+    final next = ancestor['parent'] as String?;
+    if (next == null) return true;
+    final nextGroup = lookup(next);
+    if (nextGroup == null) return false;
+    ancestor = nextGroup;
+  }
+}
+
 Widget moveMutationDialog({
   required String title,
   required List<Map<String, dynamic>> Function() groups,

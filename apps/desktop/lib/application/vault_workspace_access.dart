@@ -200,15 +200,25 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String kind, {
     String? destination,
     required bool Function() isSelected,
+  }) => mutateDocumentStructure(
+    {'kind': kind, 'id': id, if (destination != null) 'group': destination},
+    revision,
+    isCurrent: isSelected,
+  );
+
+  Future<Map<String, dynamic>> mutateDocumentStructure(
+    Map<String, dynamic> mutation,
+    int revision, {
+    required bool Function() isCurrent,
   }) async {
     final access = documentWriteAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     return withWriteAccess(session, access, () => mutateVault(
       session,
-      {'kind': kind, 'id': id, if (destination != null) 'group': destination},
+      mutation,
       access: access,
       expectedRevision: revision,
-      isCurrent: () => active && isSelected(),
+      isCurrent: () => active && isCurrent(),
     ));
   }
   final BackupReadAccess? backupReadAccess;
