@@ -1,3 +1,7 @@
+## 2026-11-08 统一选库命令分发
+
+Mac 和文档宿主通过同一 ActionRegistry 合同分发选库、重开和移除记录命令。Linux 和 Android 工作区用 Mac 的最近密码库选择器替换独立面板，并通过同一注册表分发新建、关闭和锁定。Linux Release 已构建，未启动。已实现，待用户验证。
+
 ## 2026-11-08 Linux 系统锁定事件
 
 Linux 宿主订阅登录会话锁定、LockedHint 以及系统休眠前后通知，将事件交给共享 Flutter 文档入口。Flutter 沿用原会话锁定和 Rust 撤销流程，并清除认证输入。Linux Release 构建成功，未启动。已实现，待用户验证。

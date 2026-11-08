@@ -10,6 +10,8 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../adaptive_page_surface.dart';
 import '../vault_switch_menu.dart';
+import '../recent_vault_picker.dart';
+import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
 import 'window_navigation.dart';
@@ -129,51 +131,85 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     }
   }
 
-  Future<void> switchVault() async {
-    if (model.busy) return;
-    final d = entryDesign(context);
-    final choice = await showKSheet<String>(
-      context: context,
-      useSafeArea: true,
-      backgroundColor: d.elevated,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-      isScrollControlled: true,
-      builder: (sheet) => EntryTheme(child: SingleChildScrollView(
-        child: Padding(padding: const EdgeInsets.all(20), child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('密码库', style: d.typography.section),
-            const SizedBox(height: 16),
-            for (final record in model.recent)
-              KItem(
-                leading: Icon(record.name == model.name ? Icons.check : Icons.folder_outlined),
-                title: Text(vaultDisplayName(record.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: d.typography.body),
-                onTap: () => Navigator.pop(sheet, 'recent:${record.id}'),
-                trailing: KIconButton(tooltip: '移除记录', icon: const Icon(Icons.close, size: 18),
-                  onPressed: () => Navigator.pop(sheet, 'forget:${record.id}')),
-              ),
-            const Divider(),
-            KItem(leading: const Icon(Icons.folder_open), title: Text('打开其他密码库…', style: d.typography.body),
-              onTap: () => Navigator.pop(sheet, 'open')),
-            if (widget.canCreate)
-              KItem(leading: const Icon(Icons.add), title: Text('新建密码库…', style: d.typography.body),
-                onTap: () => Navigator.pop(sheet, 'create')),
-          ],
-        )),
-      )),
+  bool get canChangeVault => mounted && !model.busy;
+
+  late final commands = ActionRegistry({
+    AppCommand.open: CommandBinding(
+      enabled: () => canChangeVault,
+      execute: () async {
+        back();
+        await model.open();
+      },
+    ),
+    AppCommand.openRecent: CommandBinding(
+      enabled: () => canChangeVault,
+      execute: switchVault,
+    ),
+    AppCommand.closeVault: CommandBinding(
+      enabled: () => canChangeVault && model.name != null,
+      execute: () async {
+        back();
+        await model.close();
+      },
+    ),
+    AppCommand.newVault: CommandBinding(
+      enabled: () => canChangeVault && widget.canCreate,
+      execute: () {
+        back();
+        setState(() => creating = true);
+      },
+    ),
+    AppCommand.lock: CommandBinding(
+      enabled: () => mounted && model.unlocked,
+      execute: model.lock,
+    ),
+  })
+    ..registerArgument(
+      selectRecentVaultCommand,
+      ArgumentBinding<String>(
+        enabled: (id) => canChangeVault && id.isNotEmpty,
+        execute: (id) async {
+          back();
+          await model.openRecent(id);
+        },
+      ),
+    )
+    ..registerArgument(
+      forgetRecentVaultCommand,
+      ArgumentBinding<String>(
+        enabled: (id) => canChangeVault && id.isNotEmpty,
+        execute: model.forgetRecent,
+      ),
     );
-    if (!mounted || choice == null) return;
-    password.clear(); confirmation.clear();
-    setState(() => validation = null);
-    if (choice == 'create') {
-      setState(() => creating = true);
-    } else if (choice == 'open') {
-      await model.open();
-    } else if (choice.startsWith('recent:')) {
-      await model.openRecent(choice.substring(7));
-    } else if (choice.startsWith('forget:')) {
-      await model.forgetRecent(choice.substring(7));
+
+  Future<void> switchVault() async {
+    final access = model.workspace;
+    final choice = await showDialog<RecentVaultChoice>(
+      context: workspaceNavigator.currentContext ?? context,
+      useRootNavigator: false,
+      builder: (_) => RecentVaultPicker(
+        vaults: [for (final item in model.recent) (id: item.id, name: item.name)],
+        failed: model.recentError != null,
+        allowOpen: true,
+        allowCreate: widget.canCreate,
+        allowForget: true,
+      ),
+    );
+    if (!mounted || !identical(access, model.workspace) || choice == null) return;
+    if (choice.chooseFile) {
+      await commands.invoke(AppCommand.open);
+    } else if (choice.create) {
+      await commands.invoke(AppCommand.newVault);
+    } else if (choice.retry) {
+      await model.loadRecent();
+      if (mounted && identical(access, model.workspace)) {
+        await commands.invoke(AppCommand.openRecent);
+      }
+    } else if (choice.id case final id?) {
+      await commands.invokeArgument(
+        choice.forget ? forgetRecentVaultCommand : selectRecentVaultCommand,
+        id,
+      );
     }
   }
 
@@ -185,14 +221,9 @@ class _VaultEntryPageState extends State<VaultEntryPage>
       recordsUnavailable: model.recentError != null,
     ),
     busy: model.busy,
-    onOpen: model.busy ? null : () => model.open(),
+    onOpen: commands.callback(AppCommand.open),
     showCreate: widget.canCreate,
-    onCreate: model.busy
-        ? null
-        : () => setState(() {
-            creating = true;
-            validation = null;
-          }),
+    onCreate: commands.callback(AppCommand.newVault),
     onRetry: model.busy ? null : model.loadRecent,
     onUnlock: model.busy || model.name == null ? null : submit,
     passwordFeedback: validation,
@@ -207,22 +238,17 @@ class _VaultEntryPageState extends State<VaultEntryPage>
       canCreate: widget.canCreate,
       showCreate: widget.canCreate,
       recent: model.recent,
-      onOpenRecent: (id) {
-        back();
-        model.openRecent(id);
-      },
-      onForgetRecent: model.forgetRecent,
-      onSelected: (action) {
-        back();
-        switch (action) {
-          case VaultMenuAction.switchVault:
-            model.open();
-          case VaultMenuAction.createVault:
-            setState(() => creating = true);
-          case VaultMenuAction.closeVault:
-            model.close();
-        }
-      },
+      onOpenRecent: (id) => unawaited(
+        commands.invokeArgument(selectRecentVaultCommand, id),
+      ),
+      onForgetRecent: (id) => unawaited(
+        commands.invokeArgument(forgetRecentVaultCommand, id),
+      ),
+      onSelected: (action) => unawaited(commands.invoke(switch (action) {
+        VaultMenuAction.switchVault => AppCommand.open,
+        VaultMenuAction.createVault => AppCommand.newVault,
+        VaultMenuAction.closeVault => AppCommand.closeVault,
+      })),
     ),
     passwordField: Semantics(
       label: '主密码',
@@ -310,8 +336,8 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                             child: VaultWorkspacePage(
                               access: model.workspace!,
                               name: vaultDisplayName(model.name ?? '密码库'),
-                              onSwitch: switchVault,
-                              onLock: model.lock,
+                              onSwitch: () => unawaited(commands.invoke(AppCommand.openRecent)),
+                              onLock: () => unawaited(commands.invoke(AppCommand.lock)),
                             ),
                           ),
                         )),

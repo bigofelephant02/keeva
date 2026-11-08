@@ -98,6 +98,9 @@ class ArgumentCommand<T> {
   final String name;
 }
 
+const selectRecentVaultCommand = ArgumentCommand<String>('selectRecentVault');
+const forgetRecentVaultCommand = ArgumentCommand<String>('forgetRecentVault');
+
 class ArgumentBinding<T> {
   const ArgumentBinding({required this.enabled, required this.execute})
     : _result = null;
@@ -203,6 +206,9 @@ class ActionRegistry {
       return false;
     }
   }
+
+  void Function()? callback(AppCommand command) =>
+      isEnabled(command) ? () => unawaited(invoke(command)) : null;
 
   Future<CommandResult> invoke(AppCommand command) {
     final binding = bindings[command];

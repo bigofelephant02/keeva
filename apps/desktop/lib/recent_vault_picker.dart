@@ -2,12 +2,21 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 
 class RecentVaultChoice {
-  const RecentVaultChoice.open(this.id) : retry = false, chooseFile = false;
-  const RecentVaultChoice.retry() : id = null, retry = true, chooseFile = false;
-  const RecentVaultChoice.chooseFile() : id = null, retry = false, chooseFile = true;
+  const RecentVaultChoice._({
+    this.id,
+    this.retry = false,
+    this.chooseFile = false,
+    this.create = false,
+    this.forget = false,
+  });
+  const RecentVaultChoice.open(String id) : this._(id: id);
+  const RecentVaultChoice.retry() : this._(retry: true);
+  const RecentVaultChoice.chooseFile() : this._(chooseFile: true);
+  const RecentVaultChoice.create() : this._(create: true);
+  const RecentVaultChoice.forget(String id) : this._(id: id, forget: true);
+
   final String? id;
-  final bool retry;
-  final bool chooseFile;
+  final bool retry, chooseFile, create, forget;
 }
 
 class RecentVaultPicker extends StatelessWidget {
@@ -17,10 +26,13 @@ class RecentVaultPicker extends StatelessWidget {
     this.failed = false,
     this.loading = false,
     this.onRetry,
+    this.allowOpen = false,
+    this.allowCreate = false,
+    this.allowForget = false,
   });
   final List<({String id, String name})> vaults;
   final bool failed;
-  final bool loading;
+  final bool loading, allowOpen, allowCreate, allowForget;
   final VoidCallback? onRetry;
 
   @override
@@ -49,6 +61,15 @@ class RecentVaultPicker extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        trailing: allowForget
+                            ? KIconButton(
+                                tooltip: '移除记录',
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: () => Navigator.pop(
+                                  context, RecentVaultChoice.forget(vault.id),
+                                ),
+                              )
+                            : null,
                         onTap: () => Navigator.pop(
                           context,
                           RecentVaultChoice.open(vault.id),
@@ -60,12 +81,19 @@ class RecentVaultPicker extends StatelessWidget {
       ),
     ),
     actions: [
-      if (failed)
+      if (failed || allowOpen)
         KTextAction(
           onPressed: loading ? null : () => Navigator.pop(
             context, const RecentVaultChoice.chooseFile(),
           ),
           child: const Text('打开密码库…'),
+        ),
+      if (allowCreate && !failed)
+        KTextAction(
+          onPressed: loading ? null : () => Navigator.pop(
+            context, const RecentVaultChoice.create(),
+          ),
+          child: const Text('新建密码库'),
         ),
       KTextAction(
         onPressed: () => Navigator.pop(context),

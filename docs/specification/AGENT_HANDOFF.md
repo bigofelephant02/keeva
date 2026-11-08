@@ -1,3 +1,7 @@
+## 2026-11-08 统一选库命令分发
+
+选库命令使用 action_registry.dart 的类型化参数入口，内容窗口共用 RecentVaultPicker。安全写入仍受文档发布和恢复门禁限制。Linux 只构建，不开窗。
+
 ## 2026-11-08 Linux 系统锁定事件
 
 Linux session_events.cc 只负责订阅 logind 并转发信号，Flutter 文档入口和 Android 可见性事件共用撤销方法。实际桌面锁屏、休眠尚待验证。Linux 只构建，不开窗。

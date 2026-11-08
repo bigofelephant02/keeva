@@ -799,10 +799,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 detailRevision != null &&
                 !selectedRecycled);
 
-  VoidCallback? commandHandler(AppCommand command) =>
-      commands.isEnabled(command)
-      ? () => unawaited(commands.invoke(command))
-      : null;
+  VoidCallback? commandHandler(AppCommand command) => commands.callback(command);
 
   AppCommand? entryMenuCommand(String action) => switch (action) {
     'edit' => AppCommand.editEntry,
@@ -1444,6 +1441,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               setState(() => error = '无法完成此操作，请重试。');
             }
           },
+        )
+        ..registerArgument(
+          selectRecentVaultCommand,
+          ArgumentBinding<String>(
+            enabled: (id) => mounted && !busy && !editing && !leaving && id.isNotEmpty,
+            execute: (id) => open(recentID: id),
+          ),
+        )
+        ..registerArgument(
+          forgetRecentVaultCommand,
+          ArgumentBinding<String>(
+            enabled: (id) => mounted && !busy && !editing && !leaving && id.isNotEmpty,
+            execute: forgetRecentVault,
+          ),
         )
         ..registerArgument(
           groupEditorCommand,
@@ -2609,7 +2620,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       changed: () => setState(() {}),
       canReopen: () => mounted && started == operation && name == null &&
           !busy && !editing && !leaving,
-      open: (id) => open(recentID: id),
+      open: (id) async {
+        await commands.invokeArgument(selectRecentVaultCommand, id);
+      },
     );
   }
 
@@ -2713,7 +2726,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     } else if (choice.retry) {
       await chooseRecentVault();
     } else if (choice.id case final id?) {
-      await open(recentID: id);
+      await commands.invokeArgument(selectRecentVaultCommand, id);
     }
   }
 
@@ -2728,7 +2741,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       } else if (id == 'retry-recent') {
         unawaited(chooseRecentVault());
       } else {
-        unawaited(open(recentID: id));
+        unawaited(commands.invokeArgument(selectRecentVaultCommand, id));
       }
     },
     itemBuilder: (_) => [
@@ -10260,9 +10273,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 name: item['name'] as String,
                                               ),
                                           ],
-                                          onOpenRecent: (id) =>
-                                              open(recentID: id),
-                                          onForgetRecent: forgetRecentVault,
+                                          onOpenRecent: (id) => unawaited(
+                                            commands.invokeArgument(selectRecentVaultCommand, id),
+                                          ),
+                                          onForgetRecent: (id) => unawaited(
+                                            commands.invokeArgument(forgetRecentVaultCommand, id),
+                                          ),
                                           canCreate: commands.isEnabled(
                                             AppCommand.newVault,
                                           ),
