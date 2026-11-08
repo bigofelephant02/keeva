@@ -22,6 +22,55 @@ class RecentVaultChoice {
   final bool chooseFile, create, forget, close;
 }
 
+/// Owns a window's recent picker from refresh through command dispatch.
+class RecentVaultPickerFlow {
+  bool _open = false;
+  bool get isOpen => _open;
+
+  Future<void> run({
+    required BuildContext context,
+    required ActionRegistry commands,
+    required List<RecentLocation> Function() records,
+    required bool Function() unavailable,
+    required Future<void> Function() refresh,
+    required bool Function() isCurrent,
+    required ValueChanged<bool> onOpenChanged,
+    bool useRootNavigator = true,
+    ValueChanged<BuildContext>? onDialogOpened,
+  }) async {
+    if (_open || !isCurrent()) return;
+    final allowOpen = commands.isEnabled(AppCommand.open);
+    final allowCreate = commands.isEnabled(AppCommand.newVault);
+    final allowClose = commands.isEnabled(AppCommand.closeVault);
+    RecentVaultChoice? choice;
+    _open = true;
+    try {
+      onOpenChanged(true);
+      await refresh();
+      if (!context.mounted || !isCurrent()) return;
+      choice = await showRecentVaultPicker(
+        context: context,
+        records: records,
+        unavailable: unavailable,
+        refresh: refresh,
+        isCurrent: isCurrent,
+        useRootNavigator: useRootNavigator,
+        allowOpen: allowOpen,
+        allowCreate: allowCreate,
+        allowForget: true,
+        allowClose: allowClose,
+        onDialogOpened: onDialogOpened,
+      );
+    } finally {
+      _open = false;
+      onOpenChanged(false);
+    }
+    if (context.mounted && isCurrent() && choice != null) {
+      await dispatchRecentVaultChoice(choice, commands);
+    }
+  }
+}
+
 Future<RecentVaultChoice?> showRecentVaultPicker({
   required BuildContext context,
   required List<RecentLocation> Function() records,

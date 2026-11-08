@@ -2308,30 +2308,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  final recentPicker = RecentVaultPickerFlow();
+
   Future<void> chooseRecentVault() async {
     if (!mounted || busy || editing || leaving) return;
     final started = operation;
-    final canClose = commands.isEnabled(AppCommand.closeVault);
-    RecentVaultChoice? choice;
-    setState(() => busy = true);
-    try {
-      await loadRecentVaults();
-      if (!mounted || started != operation) return;
-      choice = await showRecentVaultPicker(
-        context: context,
-        records: () => vaultOpenFlow.records,
-        unavailable: () => recentError != null,
-        refresh: loadRecentVaults,
-        isCurrent: () => mounted && started == operation,
-        allowClose: canClose,
-        onDialogOpened: (dialog) => editorContext = dialog,
-      );
-    } finally {
-      editorContext = null;
-      if (mounted && started == operation) setState(() => busy = false);
-    }
-    if (!mounted || started != operation || choice == null) return;
-    await dispatchRecentVaultChoice(choice, commands);
+    bool current() => mounted && started == operation;
+    BuildContext? openedDialog;
+    await recentPicker.run(
+      context: context,
+      commands: commands,
+      records: () => recentVaults,
+      unavailable: () => recentError != null,
+      refresh: loadRecentVaults,
+      isCurrent: current,
+      onOpenChanged: (open) {
+        if (!open && identical(editorContext, openedDialog)) editorContext = null;
+        if (current()) setState(() => busy = open);
+      },
+      onDialogOpened: (dialog) => editorContext = openedDialog = dialog,
+    );
   }
 
   Widget recentMenu() => KMenu<String>(

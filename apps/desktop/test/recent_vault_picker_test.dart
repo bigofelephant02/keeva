@@ -7,37 +7,50 @@ import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/application/action_registry.dart';
 
 void main() {
-  testWidgets('close dispatches only the current window close command', (tester) async {
-    var closed = 0;
-    var opened = 0;
+  testWidgets('one recent picker refreshes and dispatches only the selected close', (tester) async {
+    final flow = RecentVaultPickerFlow();
+    final pending = Completer<void>();
+    var closed = 0, opened = 0, refreshes = 0;
     final commands = ActionRegistry({
-      AppCommand.closeVault: CommandBinding(enabled: () => true, execute: () { closed++; }),
-      AppCommand.open: CommandBinding(enabled: () => true, execute: () { opened++; }),
+      AppCommand.closeVault: CommandBinding(
+        enabled: () => !flow.isOpen,
+        execute: () { closed++; },
+      ),
+      AppCommand.open: CommandBinding(
+        enabled: () => !flow.isOpen,
+        execute: () { opened++; },
+      ),
     });
     await tester.pumpWidget(MaterialApp(
       home: Builder(builder: (context) => Scaffold(
         body: TextButton(
-          onPressed: () async {
-            final choice = await showRecentVaultPicker(
-              context: context,
-              records: () => const [],
-              unavailable: () => false,
-              refresh: () async {},
-              isCurrent: () => context.mounted,
-              allowClose: true,
-            );
-            if (choice != null) await dispatchRecentVaultChoice(choice, commands);
-          },
+          onPressed: () => unawaited(flow.run(
+            context: context,
+            commands: commands,
+            records: () => const [],
+            unavailable: () => false,
+            refresh: () {
+              refreshes++;
+              return pending.future;
+            },
+            isCurrent: () => context.mounted,
+            onOpenChanged: (_) {},
+          )),
           child: const Text('Recent'),
         ),
       )),
     ));
     await tester.tap(find.text('Recent'));
+    await tester.tap(find.text('Recent'));
+    expect(refreshes, 1);
+    pending.complete();
     await tester.pumpAndSettle();
+    expect(find.byType(RecentVaultPicker), findsOneWidget);
     await tester.tap(find.text('关闭密码库'));
     await tester.pumpAndSettle();
     expect(closed, 1);
     expect(opened, 0);
+    expect(flow.isOpen, isFalse);
   });
 
   testWidgets('retry refreshes the same recent picker without dispatching a choice', (tester) async {

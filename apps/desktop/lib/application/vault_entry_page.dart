@@ -44,6 +44,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   VaultWorkspaceAccess? shownWorkspace;
   final password = TextEditingController();
   final creationDialogs = DraftDialogs();
+  final recentPicker = RecentVaultPickerFlow();
   bool creating = false, obscure = true;
   Object? authentication;
   bool restoring = true;
@@ -131,7 +132,8 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     validation = null;
   }
 
-  bool get canChangeVault => mounted && !model.busy && !creating;
+  bool get canChangeVault =>
+      mounted && !model.busy && !creating && !recentPicker.isOpen;
 
   Future<void> createVault() async {
     back();
@@ -252,20 +254,18 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   Future<void> switchVault() async {
     final access = model.workspace;
     bool isCurrent() => mounted && identical(access, model.workspace);
-    final choice = await showRecentVaultPicker(
+    await recentPicker.run(
       context: workspaceNavigator.currentContext ?? context,
+      commands: commands,
       useRootNavigator: false,
       records: () => model.recent,
       unavailable: () => model.recentError != null,
       refresh: model.loadRecent,
       isCurrent: isCurrent,
-      allowOpen: true,
-      allowCreate: widget.canCreate,
-      allowForget: true,
-      allowClose: commands.isEnabled(AppCommand.closeVault),
+      onOpenChanged: (_) {
+        if (mounted) setState(() {});
+      },
     );
-    if (!isCurrent() || choice == null) return;
-    await dispatchRecentVaultChoice(choice, commands);
   }
 
   Widget accessPage() => VaultAccessPage.forSession(
