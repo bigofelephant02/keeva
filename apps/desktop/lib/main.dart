@@ -30,7 +30,6 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, listEquals, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/group_queries.dart';
@@ -155,22 +154,13 @@ class KeepluneApp extends StatefulWidget {
   State<KeepluneApp> createState() => _KeepluneAppState();
 }
 
-class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
+class _KeepluneAppState extends State<KeepluneApp> {
   ThemeMode appearance = ThemeMode.system;
   String listDensity = 'standard';
-  Color accent = KeepluneTheme.fallbackAccent;
   int appearanceRevision = 0;
-  bool highContrast = false;
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    highContrast = WidgetsBinding
-        .instance
-        .platformDispatcher
-        .accessibilityFeatures
-        .highContrast;
-    refreshAccent();
     final revision = appearanceRevision;
     coreChannel
         .invokeMapMethod<String, dynamic>('preferences')
@@ -185,37 +175,6 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
         .catchError((Object _) {});
   }
 
-  Future<void> refreshAccent() async {
-    if (defaultTargetPlatform != TargetPlatform.macOS) return;
-    try {
-      final value = await coreChannel.invokeMethod<int>('systemAccent');
-      if (mounted && value != null) setState(() => accent = Color(value));
-    } catch (_) {
-      // Preview and widget tests have no macOS bridge.
-    }
-  }
-
-  @override
-  void didChangeAccessibilityFeatures() {
-    final value = WidgetsBinding
-        .instance
-        .platformDispatcher
-        .accessibilityFeatures
-        .highContrast;
-    if (mounted && value != highContrast) setState(() => highContrast = value);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) refreshAccent();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
   void changePreferences(AppPreferences preferences) {
     if (!mounted) return;
     setState(() {
@@ -226,24 +185,8 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Keelune · 月匣',
-    debugShowCheckedModeBanner: false,
-    scrollBehavior: const KeepluneScrollBehavior(),
+  Widget build(BuildContext context) => KeeluneAppShell(
     themeMode: appearance,
-    locale: const Locale('zh', 'CN'),
-    supportedLocales: const [Locale('zh', 'CN')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: KeepluneTheme.create(
-      Brightness.light,
-      accent: accent,
-      highContrast: highContrast,
-    ),
-    darkTheme: KeepluneTheme.create(
-      Brightness.dark,
-      accent: accent,
-      highContrast: highContrast,
-    ),
     home: VaultWindow(
       onPreferencesChanged: changePreferences,
       listDensity: listDensity,

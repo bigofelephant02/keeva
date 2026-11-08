@@ -1,6 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
+
+/// Common application frame for startup, vault access and workspace routes.
+class KeeluneAppShell extends StatelessWidget {
+  const KeeluneAppShell({
+    super.key,
+    required this.home,
+    this.themeMode = ThemeMode.system,
+  });
+
+  final Widget home;
+  final ThemeMode themeMode;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Keelune · 月匣',
+    scrollBehavior: const KeepluneScrollBehavior(),
+    themeMode: themeMode,
+    debugShowCheckedModeBanner: false,
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+    locale: const Locale('zh', 'CN'),
+    theme: KeepluneTheme.create(Brightness.light),
+    darkTheme: KeepluneTheme.create(Brightness.dark),
+    highContrastTheme: KeepluneTheme.create(
+      Brightness.light,
+      highContrast: true,
+    ),
+    highContrastDarkTheme: KeepluneTheme.create(
+      Brightness.dark,
+      highContrast: true,
+    ),
+    home: home,
+  );
+}
 
 /// Product theme; native accent preferences do not replace the brand palette.
 abstract final class KeepluneTheme {

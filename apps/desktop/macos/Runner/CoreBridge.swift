@@ -1272,12 +1272,6 @@ class CoreBridge {
             }
             UserDefaults.standard.set(["sidebar": sidebar, "entries": entries], forKey: "KeepluneWindowPaneWidths")
             result(true)
-        case "systemAccent":
-            let color = NSColor.controlAccentColor.usingColorSpace(.deviceRGB) ?? NSColor.systemBlue.usingColorSpace(.deviceRGB)!
-            let red = Int((color.redComponent * 255).rounded())
-            let green = Int((color.greenComponent * 255).rounded())
-            let blue = Int((color.blueComponent * 255).rounded())
-            result((255 << 24) | (red << 16) | (green << 8) | blue)
         case "quickUnlockContext":
             guard args["selection"] as? String == selectionID, let selectionID, let source = binding else { result(nil); return }
             let available = NativeBiometricCapability.available()

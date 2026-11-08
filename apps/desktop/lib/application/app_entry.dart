@@ -1,7 +1,6 @@
 import 'app_preferences.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -31,24 +30,8 @@ class AppEntry extends ConsumerWidget {
       );
     }
     final preferences = ref.watch(appPreferencesProvider);
-    return MaterialApp(
-      title: 'Keelune · 月匣',
-      scrollBehavior: const KeepluneScrollBehavior(),
+    return KeeluneAppShell(
       themeMode: preferences.themeMode,
-      debugShowCheckedModeBanner: false,
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
-      locale: const Locale('zh', 'CN'),
-      theme: KeepluneTheme.create(Brightness.light),
-      darkTheme: KeepluneTheme.create(Brightness.dark),
-      highContrastTheme: KeepluneTheme.create(
-        Brightness.light,
-        highContrast: true,
-      ),
-      highContrastDarkTheme: KeepluneTheme.create(
-        Brightness.dark,
-        highContrast: true,
-      ),
       home: Builder(
         builder: (context) => services.documentFiles != null
             ? VaultEntryPage(

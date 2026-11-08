@@ -41,10 +41,7 @@ class _BridgeBootstrapState extends State<BridgeBootstrap> {
   @override
   Widget build(BuildContext context) {
     if (ready) return widget.child;
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: KeepluneTheme.create(Brightness.light),
-      darkTheme: KeepluneTheme.create(Brightness.dark),
+    return KeeluneAppShell(
       home: Scaffold(
         body: Center(
           child: Padding(
