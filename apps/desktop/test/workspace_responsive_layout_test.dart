@@ -268,6 +268,40 @@ void main() {
     }
   });
 
+  testWidgets('shared divider updates widths and navigation mode together', (tester) async {
+    tester.view.physicalSize = const Size(1100, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final body = GlobalKey<VaultWorkspaceBodyState>();
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: SizedBox(
+          width: 900,
+          height: 450,
+          child: VaultWorkspaceBody(
+            key: body,
+            navigation: const WindowNavigation(),
+            hasSelection: false,
+            sidebar: (_, _) => const SizedBox(key: sidebar),
+            entries: (_, _) => const SizedBox(key: entries),
+            detail: (_, _) => const SizedBox(key: detail),
+          ),
+        ),
+      ),
+    ));
+    expect(body.currentState?.paneMode, WorkspacePaneMode.wide);
+    expect(tester.getSize(find.byKey(sidebar)).width, 236);
+    expect(find.byKey(detail), findsOneWidget);
+
+    await tester.drag(find.byKey(const Key('sidebar-divider')), const Offset(115, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(sidebar)).width, greaterThan(308));
+    expect(body.currentState?.paneMode, WorkspacePaneMode.medium);
+    expect(find.byKey(detail), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('shared panes fit their constraints in ${brightness.name}', (
       tester,

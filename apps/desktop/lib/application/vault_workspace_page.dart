@@ -729,13 +729,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     search.selection = TextSelection(baseOffset: 0, extentOffset: search.text.length);
   }
 
-  final workspaceBodyKey = GlobalKey();
+  final workspaceBodyKey = GlobalKey<VaultWorkspaceBodyState>();
 
   void toggleSidebar() {
-    final width = workspaceBodyKey.currentContext?.size?.width;
-    if (width == null) return;
+    final mode = workspaceBodyKey.currentState?.paneMode;
+    if (mode == null) return;
     navigationController.toggleSidebar(
-      VaultWorkspaceLayout(width).mode,
+      mode,
       hasSelection: selected != null,
     );
   }
@@ -1160,11 +1160,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     );
   }
 
-  Widget navigationWhileEditing(Widget child) => ExcludeFocus(
-    excluding: editingEntry,
-    child: IgnorePointer(ignoring: editingEntry, child: child),
-  );
-
   @override
   Widget build(BuildContext context) {
     final preferences = ref.watch(appPreferencesProvider);
@@ -1186,8 +1181,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           onBack: () => navigationController.showPane(NavigationPane.entries),
           toolbarTitle: savedVaultName ?? widget.name,
           toolbarCommands: workspaceCommands,
-          sidebar: (_, layout) => navigationWhileEditing(navigationPane(layout)),
-          entries: (_, layout) => navigationWhileEditing(listPane(narrow: layout.narrow)),
+          sidebar: (_, layout) => navigationPane(layout),
+          entries: (_, layout) => listPane(narrow: layout.narrow),
           detail: (_, _) => detailPane(),
         ),
       ),

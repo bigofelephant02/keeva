@@ -308,8 +308,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   List<TextEditingController> structureControllers = [];
   List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
-  double sidebarWidth = 236, entryListWidth = 312;
-  int paneWidthRevision = 0;
   WindowNavigation get navigation => ref.read(windowNavigationProvider);
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
@@ -1411,34 +1409,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   late final WorkspaceWindow? workspaceWindow =
       ref.read(platformServicesProvider).workspaceWindow;
 
-  Future<void> restorePaneWidths() async {
-    final revision = paneWidthRevision;
-    try {
-      final widths = await workspaceWindow?.readPaneWidths();
-      if (!mounted || revision != paneWidthRevision || widths == null) return;
-      setState(() {
-        sidebarWidth = widths.sidebar.clamp(180.0, 360.0).toDouble();
-        entryListWidth = widths.entries.clamp(260.0, 480.0).toDouble();
-      });
-    } catch (_) {
-      /* Window preferences do not block opening a vault. */
-    }
-  }
-
-  Future<void> rememberPaneWidths() async {
-    try {
-      await workspaceWindow?.writePaneWidths(
-        (sidebar: sidebarWidth, entries: entryListWidth),
-      );
-    } catch (_) {
-      /* Retain current-window geometry if preferences are unavailable. */
-    }
-  }
-
   @override
   void initState() {
     super.initState();
-    unawaited(restorePaneWidths());
     FocusManager.instance.addListener(undoFocusChanged);
     WidgetsBinding.instance.addObserver(this);
     protectedClipboard.invalidate();
@@ -1863,13 +1836,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await page(0);
   }
 
-  final workspaceBodyKey = GlobalKey();
+  final workspaceBodyKey = GlobalKey<VaultWorkspaceBodyState>();
 
   void toggleSidebar() {
-    final width = workspaceBodyKey.currentContext?.size?.width;
-    if (width == null) return;
+    final mode = workspaceBodyKey.currentState?.paneMode;
+    if (mode == null) return;
     navigationController.toggleSidebar(
-      VaultWorkspaceLayout(width, sidebarWidth: sidebarWidth).mode,
+      mode,
       hasSelection: selected != null,
     );
   }
@@ -7108,11 +7081,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     username: selectedEntrySummary?['username'] as String?,
   );
 
-  Widget contextPane(Widget child) => ExcludeFocus(
-    excluding: workspaceOpen,
-    child: IgnorePointer(ignoring: workspaceOpen, child: child),
-  );
-
   Widget entryEditor() => workspaceLoading
       ? const Center(child: CircularProgressIndicator())
       : EntryWorkspace(
@@ -7362,11 +7330,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       });
     }
     final unlocked = token != null;
-    final windowLayout = VaultWorkspaceLayout(
-      MediaQuery.sizeOf(context).width,
-      sidebarWidth: sidebarWidth,
-    );
-    final compactWindow = windowLayout.narrow;
+    final compactWindow = VaultWorkspaceLayout(MediaQuery.sizeOf(context).width).narrow;
     final nativeWindow = ref
         .watch(platformServicesProvider)
         .supports(PlatformCapability.nativeWindowChrome);
@@ -7639,10 +7603,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             navigation: navigation,
                             hasSelection: selected != null,
                             editorOpen: workspaceOpen,
-                            sidebarWidth: sidebarWidth,
-                            preferredListWidth: entryListWidth,
-                            sidebar: (_, layout) => contextPane(
-                                      VaultSidebarPane(
+                            window: workspaceWindow,
+                            sidebar: (_, layout) => VaultSidebarPane(
                                         key: const Key('sidebar-pane'),
                                         onEntries: layout.narrow
                                             ? () => navigationController.showPane(
@@ -7749,29 +7711,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             Text(dirty ? '有未保存的修改' : '只读'),
                                         ],
                                       ),
-                                    ),
-                              sidebarDivider: MouseRegion(
-                                    cursor: SystemMouseCursors.resizeColumn,
-                                    child: GestureDetector(
-                                      key: const Key('sidebar-divider'),
-                                      behavior: HitTestBehavior.opaque,
-                                      onHorizontalDragUpdate: (details) =>
-                                          setState(() {
-                                            paneWidthRevision++;
-                                            sidebarWidth =
-                                                (sidebarWidth +
-                                                        details.delta.dx)
-                                                    .clamp(180.0, 360.0)
-                                                    .toDouble();
-                                          }),
-                                      onHorizontalDragEnd: (_) =>
-                                          unawaited(rememberPaneWidths()),
-                                      child: const VerticalDivider(width: 6),
-                                    ),
-                                  ),
                               entries: (context, layout) {
-                                return contextPane(
-                                      EntryListPane(
+                                return EntryListPane(
                                         onGroups: layout.narrow
                                             ? () => navigationController.showPane(
                                                 NavigationPane.groups,
@@ -7996,33 +7937,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               ? null
                                               : (next) => unawaited(page(next)),
                                         ),
-                                      ),
                                     );
-                              },
-                              detailDivider: (maxListWidth) {
-                                final effectiveListWidth = entryListWidth.clamp(
-                                  VaultWorkspaceLayout.minimumListWidth,
-                                  maxListWidth,
-                                );
-                                return MouseRegion(
-                                    cursor: SystemMouseCursors.resizeColumn,
-                                    child: GestureDetector(
-                                      key: const Key('entry-detail-divider'),
-                                      behavior: HitTestBehavior.opaque,
-                                      onHorizontalDragUpdate: (details) =>
-                                          setState(() {
-                                            paneWidthRevision++;
-                                            entryListWidth =
-                                                (effectiveListWidth +
-                                                        details.delta.dx)
-                                                    .clamp(260.0, maxListWidth)
-                                                    .toDouble();
-                                          }),
-                                      onHorizontalDragEnd: (_) =>
-                                          unawaited(rememberPaneWidths()),
-                                      child: const VerticalDivider(width: 6),
-                                    ),
-                                  );
                               },
                               detail: (context, layout) => Material(
                                       color: Theme.of(context)

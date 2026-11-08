@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import '../platform/contracts.dart';
 import 'action_registry.dart';
 import 'window_navigation.dart';
 
@@ -86,7 +89,7 @@ typedef WorkspacePaneBuilder = Widget Function(
 );
 
 /// Builds the visible workspace from the current content constraints.
-class VaultWorkspaceBody extends StatelessWidget {
+class VaultWorkspaceBody extends StatefulWidget {
   const VaultWorkspaceBody({
     super.key,
     required this.navigation,
@@ -100,8 +103,7 @@ class VaultWorkspaceBody extends StatelessWidget {
     this.toolbarTitle,
     this.toolbarCommands,
     this.onBack,
-    this.sidebarDivider,
-    this.detailDivider,
+    this.window,
   });
 
   final WindowNavigation navigation;
@@ -111,8 +113,72 @@ class VaultWorkspaceBody extends StatelessWidget {
   final String? toolbarTitle;
   final ActionRegistry? toolbarCommands;
   final VoidCallback? onBack;
-  final Widget? sidebarDivider;
-  final Widget Function(double maximumWidth)? detailDivider;
+  final WorkspaceWindow? window;
+
+  @override
+  State<VaultWorkspaceBody> createState() => VaultWorkspaceBodyState();
+}
+
+class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
+  late double sidebarWidth = widget.sidebarWidth;
+  late double listWidth = widget.preferredListWidth;
+  int _resizeRevision = 0;
+
+  WorkspacePaneMode? get paneMode {
+    final width = context.size?.width;
+    return width == null
+        ? null
+        : VaultWorkspaceLayout(width, sidebarWidth: sidebarWidth).mode;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_restoreWidths());
+  }
+
+  Future<void> _restoreWidths() async {
+    final revision = _resizeRevision;
+    try {
+      final widths = await widget.window?.readPaneWidths();
+      if (!mounted || revision != _resizeRevision || widths == null) return;
+      setState(() {
+        sidebarWidth = widths.sidebar.clamp(180.0, 360.0).toDouble();
+        listWidth = widths.entries
+            .clamp(VaultWorkspaceLayout.minimumListWidth, 480.0)
+            .toDouble();
+      });
+    } catch (_) {
+      // Optional window preferences cannot block the workspace.
+    }
+  }
+
+  Future<void> _persistWidths() async {
+    try {
+      await widget.window?.writePaneWidths((sidebar: sidebarWidth, entries: listWidth));
+    } catch (_) {
+      // Keep the widths chosen for this window.
+    }
+  }
+
+  Widget _divider(String key, ValueChanged<double> resize) => MouseRegion(
+    cursor: SystemMouseCursors.resizeColumn,
+    child: GestureDetector(
+      key: Key(key),
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: (details) => setState(() {
+        _resizeRevision++;
+        resize(details.delta.dx);
+      }),
+      onHorizontalDragEnd: (_) => unawaited(_persistWidths()),
+      child: const VerticalDivider(width: VaultWorkspaceLayout.dividerWidth),
+    ),
+  );
+
+  Widget _navigationPane(Widget child) => ExcludeFocus(
+    excluding: widget.editorOpen,
+    child: IgnorePointer(ignoring: widget.editorOpen, child: child),
+  );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -122,32 +188,42 @@ class VaultWorkspaceBody extends StatelessWidget {
         sidebarWidth: sidebarWidth,
       );
       final visible = layout.visiblePanes(
-        navigation,
-        hasSelection: hasSelection,
-        editorOpen: editorOpen,
+        widget.navigation,
+        hasSelection: widget.hasSelection,
+        editorOpen: widget.editorOpen,
       );
+      final maxListWidth = layout.maxListWidth(sidebarVisible: visible.sidebar);
       final panes = VaultWorkspacePanes(
         layout: layout,
-        preferredListWidth: preferredListWidth,
-        sidebar: visible.sidebar ? sidebar(context, layout) : null,
-        entries: visible.entries ? entries(context, layout) : null,
-        detail: visible.detail ? detail(context, layout) : null,
-        sidebarDivider: sidebarDivider,
-        detailDivider: visible.entries && visible.detail
-            ? detailDivider?.call(
-                layout.maxListWidth(sidebarVisible: visible.sidebar),
-              )
+        preferredListWidth: listWidth,
+        sidebar: visible.sidebar
+            ? _navigationPane(widget.sidebar(context, layout))
             : null,
+        entries: visible.entries
+            ? _navigationPane(widget.entries(context, layout))
+            : null,
+        detail: visible.detail ? widget.detail(context, layout) : null,
+        sidebarDivider: _divider('sidebar-divider', (delta) {
+          sidebarWidth = (sidebarWidth + delta).clamp(180.0, 360.0).toDouble();
+        }),
+        detailDivider: _divider('entry-detail-divider', (delta) {
+          const minimum = VaultWorkspaceLayout.minimumListWidth;
+          final current = listWidth.clamp(minimum, maxListWidth);
+          listWidth = (current + delta).clamp(minimum, maxListWidth).toDouble();
+        }),
       );
-      final returnFrom = layout.returnFrom(navigation, editorOpen: editorOpen);
-      final back = onBack;
-      final commands = toolbarCommands;
+      final returnFrom = layout.returnFrom(
+        widget.navigation,
+        editorOpen: widget.editorOpen,
+      );
+      final back = widget.onBack;
+      final commands = widget.toolbarCommands;
       final body = commands == null
           ? panes
           : Column(
               children: [
                 VaultWorkspaceToolbar(
-                  title: toolbarTitle ?? '密码库',
+                  title: widget.toolbarTitle ?? '密码库',
                   commands: commands,
                   returnFrom: returnFrom,
                   onBack: returnFrom == null ? null : back,
