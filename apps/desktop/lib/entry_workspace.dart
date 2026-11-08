@@ -138,8 +138,6 @@ class EntryWorkspace extends StatefulWidget {
     required this.onSave,
     required this.onCancel,
     required this.onAddField,
-    required this.template,
-    required this.onTemplateSelected,
     required this.generatePassword,
     this.onGeneratingChanged,
     required this.groupName,
@@ -176,8 +174,6 @@ class EntryWorkspace extends StatefulWidget {
   final VoidCallback onSave;
   final VoidCallback? onCancel;
   final void Function(String name, bool protected) onAddField;
-  final EntryTemplate template;
-  final Future<void> Function(EntryTemplate) onTemplateSelected;
   final Future<GeneratedPassword?> Function(Map<String, dynamic>)
   generatePassword;
   final ValueChanged<bool>? onGeneratingChanged;
@@ -660,13 +656,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     final hasPassword = login.any((field) => field.name == 'Password');
     final canAddPassword =
         !hasPassword && login.any((field) => field.name == 'UserName');
-    final primaryHeading = widget.creating
-        ? switch (widget.template) {
-            EntryTemplate.bankCard || EntryTemplate.identity => '基本信息',
-            EntryTemplate.secureNote => '笔记信息',
-            _ => '登录信息',
-          }
-        : '登录信息';
     final custom = widget.fields.where(
       (field) =>
           !standard.contains(field.name) &&
@@ -676,15 +665,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         custom.isNotEmpty ||
         widget.attachments.isNotEmpty ||
         widget.addedAttachments.isNotEmpty;
-    final customHeading = widget.creating
-        ? switch (widget.template) {
-            EntryTemplate.bankCard => '银行卡信息',
-            EntryTemplate.identity => '身份信息',
-            EntryTemplate.server => '服务器信息',
-            _ => '自定义字段',
-          }
-        : '自定义字段';
-
     return KDetailPane(
       scrollKey: const Key('workspace-scroll'),
       children: [
@@ -721,7 +701,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         const SizedBox(height: KSpace.xl),
         if (login.isNotEmpty)
           KDetailSection(
-            primaryHeading,
+            '登录信息',
             children: [
               for (final name in ['UserName', 'Password', 'URL']) ...[
                 for (final field in login.where((field) => field.name == name))
@@ -805,7 +785,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (custom.isNotEmpty || addingField)
-                  Text(customHeading, style: design.typography.section),
+                  Text('自定义字段', style: design.typography.section),
                 if (!widget.fields.any(
                   (field) => field.name == 'otp' && !field.removed,
                 ))

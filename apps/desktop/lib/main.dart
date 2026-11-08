@@ -565,6 +565,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   bool get workspaceOpen => draftLifecycle.open;
   bool get workspaceLoading => draftLifecycle.loading;
   bool get workspaceSaving => draftLifecycle.saving;
+  bool workspaceGenerating = false;
   bool get workspaceStaged => draftLifecycle.staged;
   int workspaceAttachmentTotal = 0;
   bool loadingMoreWorkspaceAttachments = false;
@@ -1342,6 +1343,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   !leaving &&
                   (workspaceOpen
                       ? !workspaceSaving &&
+                            !workspaceGenerating &&
                             !workspaceLoading &&
                             !workspaceSubmissionBlocked
                       : dirty && !editing),
@@ -3829,6 +3831,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   void retireWorkspace() {
     draftDialogs.close();
+    workspaceGenerating = false;
     if (!workspaceOpen && workspaceFields.isEmpty) return;
     releaseUndoTextFocus();
     draftLifecycleController.close();
@@ -4081,61 +4084,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
   }
 
-  Future<void> selectWorkspaceTemplate(EntryTemplate choice) async {
-    if (!workspaceOpen ||
-        !workspaceCreating ||
-        workspaceSaving ||
-        workspaceStaged ||
-        choice == workspaceTemplate)
-      return;
-    final started = operation, instance = workspaceInstance;
-    if (workspaceFields.any((field) => field.changed)) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialog) {
-          editorContext = dialog;
-          return KAlertDialog(
-            title: const Text('切换模板？'),
-            content: const Text('当前草稿中的输入会被丢弃。'),
-            actions: [
-              KTextAction(
-                onPressed: () => Navigator.pop(dialog, false),
-                child: const Text('继续编辑'),
-              ),
-              KPrimaryAction(
-                onPressed: () => Navigator.pop(dialog, true),
-                child: const Text('切换模板'),
-              ),
-            ],
-          );
-        },
-      );
-      editorContext = null;
-      if (!mounted ||
-          started != operation ||
-          !draftLifecycleController.accepts(instance) ||
-          confirmed != true)
-        return;
-    }
-    if (!workspaceOpen || !workspaceCreating || workspaceSaving) return;
-    final retired = workspaceFields;
-    _pushWorkspaceDraft();
-    setState(() {
-      workspaceTemplate = choice;
-      workspaceFields = newEntryDraftFields(choice);
-    });
-    _pushWorkspaceDraft();
-    for (final field in retired) {
-      field.controller.clear();
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final field in retired) {
-        field.dispose();
-      }
-    });
-  }
-
   Future<void> chooseWorkspaceGroup() async {
     final started = operation, instance = workspaceInstance;
     if (!workspaceOpen || workspaceSaving || workspaceStaged) return;
@@ -4330,6 +4278,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         instance = workspaceInstance;
     if (!workspaceOpen ||
         workspaceSaving ||
+        workspaceGenerating ||
         workspaceSubmissionBlocked ||
         workspaceLoading ||
         current == null ||
@@ -6900,9 +6849,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     username: selectedEntrySummary?['username'] as String?,
   );
 
-  Widget entryEditor() => workspaceLoading
-      ? const Center(child: CircularProgressIndicator())
-      : EntryWorkspace(
+  Widget entryEditor() {
+    if (workspaceLoading) return const Center(child: CircularProgressIndicator());
+    final instance = workspaceInstance;
+    return EntryWorkspace(
           fields: workspaceFields,
           leading: workspaceCreating ? null : entryIcon(size: 40),
           onPresentationChanged: (name, value) {
@@ -6927,9 +6877,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             );
             recordWorkspaceChange(immediate: true);
           },
-          template: workspaceTemplate,
-          onTemplateSelected: selectWorkspaceTemplate,
           generatePassword: generatePassword,
+          onGeneratingChanged: (value) {
+            if (mounted && workspaceOpen && workspaceInstance == instance) {
+              setState(() => workspaceGenerating = value);
+            }
+          },
           groupName: workspaceGroupLabel,
           locationSegments: entryGroupLocation(workspaceGroup, groupLocationNode).segments,
           onChooseGroup: () => unawaited(chooseWorkspaceGroup()),
@@ -6953,6 +6906,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           tags: workspaceTags,
           onTagsChanged: setWorkspaceTags,
         );
+  }
 
   Widget detailPanel() => batchSelecting
       ? Center(

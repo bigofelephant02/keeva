@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart' show KButton;
 import 'package:keeplune/recent_vault_picker.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -4488,23 +4489,27 @@ void main() {
   testWidgets('cancel during generation cannot fill a closed editor', (
     tester,
   ) async {
-    final core = SyntheticCore()..generationCompletion = Completer<Object?>();
+    final core = SyntheticCore();
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await openGenerator(tester);
+    core.generationCompletion = Completer<Object?>();
     await tester.ensureVisible(find.byKey(const Key('generate-password')));
     await tester.tap(find.byKey(const Key('generate-password')));
     await tester.pump();
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const Key('workspace-save')))
+          .widget<KButton>(find.byKey(const Key('workspace-save')))
           .onPressed,
       isNull,
     );
+    expect(core.reportedInterface?['draftSaveAvailable'], isFalse);
     await tester.tap(find.byKey(const Key('cancel-generated-password')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃草稿'));
     await tester.pumpAndSettle();
     core.generationCompletion!.complete(
       jsonEncode({
@@ -4521,11 +4526,12 @@ void main() {
   testWidgets('lock discards late generated values and wipes password input', (
     tester,
   ) async {
-    final core = SyntheticCore()..generationCompletion = Completer<Object?>();
+    final core = SyntheticCore();
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await openGenerator(tester);
+    core.generationCompletion = Completer<Object?>();
     await tester.ensureVisible(find.byKey(const Key('generate-password')));
     await tester.tap(find.byKey(const Key('generate-password')));
     await tester.pump();
@@ -4573,11 +4579,12 @@ void main() {
   testWidgets('escape closes generator before leaving the edit workspace', (
     tester,
   ) async {
-    final core = SyntheticCore()..generationCompletion = Completer<Object?>();
+    final core = SyntheticCore();
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await openGenerator(tester);
+    core.generationCompletion = Completer<Object?>();
     await tester.ensureVisible(find.byKey(const Key('generate-password')));
     await tester.tap(find.byKey(const Key('generate-password')));
     await tester.pump();
@@ -4602,6 +4609,8 @@ void main() {
     );
     expect(core.mutations, 0);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃草稿'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-save')), findsNothing);
     expect(tester.takeException(), isNull);

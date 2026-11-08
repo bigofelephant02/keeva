@@ -458,8 +458,6 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         );
         record(immediate: true);
       },
-      template: EntryTemplate.login,
-      onTemplateSelected: (_) async {},
       generatePassword: (options) => widget.access.generate(revision, options),
       onGeneratingChanged: (value) => generating = value,
       groupName: location.label ?? '密码库根目录',
