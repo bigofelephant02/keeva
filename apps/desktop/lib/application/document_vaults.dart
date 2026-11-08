@@ -72,6 +72,44 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     WindowSessionController? windowSession,
   }) : _windowSession = windowSession ?? WindowSessionController(),
        _ownsWindowSession = windowSession == null;
+  /// Binds one window's vault workflow to the platform's file capabilities.
+  factory DocumentVaults.forWindow({
+    required DocumentFiles files,
+    required PlatformServices services,
+    required CoreRuntime runtime,
+    required WindowSessionController windowSession,
+    required AppPreferences Function() preferences,
+    required Future<bool> Function() restoreRecentOnStartup,
+    SensitiveClipboard? clipboard,
+  }) {
+    core.BridgeSafeSavePolicy readPolicy() {
+      final current = preferences();
+      return core.BridgeSafeSavePolicy(
+        automaticEnabled: current.backupEnabled,
+        retentionLimit: current.backupLimit,
+      );
+    }
+
+    DocumentSafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
+        factory == null ? null : (writer) => factory(writer, readPolicy);
+
+    return DocumentVaults(
+      files,
+      runtime,
+      windowSession: windowSession,
+      clipboard: clipboard ?? services.clipboard,
+      entryMetadataDirectory: services.entryMetadataDirectory,
+      websiteLauncher: services.websiteLauncher,
+      attachmentExportAccess: services.attachmentExportAccess,
+      creationAccess: services.vaultCreationAccess,
+      recoverySaveAccess: bind(services.documentRecoverySaveAccess),
+      editingSaveAccess: bind(services.documentEditingSaveAccess),
+      backupReadAccess: services.documentBackupReadAccess,
+      preferences: preferences,
+      restoreRecentOnStartup: restoreRecentOnStartup,
+    );
+  }
+
   final AppPreferences Function()? preferences;
   final BackupReadAccess Function(int source)? backupReadAccess;
   final DocumentSafeWriteAccess Function(int writer)? recoverySaveAccess;

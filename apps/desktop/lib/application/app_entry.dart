@@ -13,8 +13,6 @@ import 'vault_window_scope.dart';
 import '../platform/composition.dart';
 import '../platform/contracts.dart';
 import '../platform/content_actions.dart';
-import '../platform/safe_write_access.dart';
-import '../src/rust/api.dart' show BridgeSafeSavePolicy;
 import '../welcome_page.dart';
 import '../adaptive_page_surface.dart';
 
@@ -32,19 +30,6 @@ class AppEntry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ref.watch(platformServicesProvider);
-    DocumentSafeWriteAccess Function(int)? bindSaveAccess(
-      DocumentSaveAccessFactory? factory,
-    ) {
-      if (factory == null) return null;
-      return (writer) => factory(writer, () {
-        final current = ref.read(appPreferencesProvider);
-        return BridgeSafeSavePolicy(
-          automaticEnabled: current.backupEnabled,
-          retentionLimit: current.backupLimit,
-        );
-      });
-    }
-
     final files = services.documentFiles;
     if (services.supports(PlatformCapability.coreRuntime)) {
       final runtime = ref.watch(sharedCoreRuntimeProvider);
@@ -59,20 +44,12 @@ class AppEntry extends ConsumerWidget {
                   systemLockEvents: services.systemLockEvents,
                   useMetaForShortcuts: services.useMetaForShortcuts,
                   canCreate: services.supports(PlatformCapability.documentCreation),
-                  createUseCase: () => DocumentVaults(
-                    files,
-                    runtime,
+                  createUseCase: () => DocumentVaults.forWindow(
+                    files: files,
+                    services: services,
+                    runtime: runtime,
                     windowSession: windowRef.read(windowSessionProvider),
-                    clipboard: clipboard ?? services.clipboard,
-                    entryMetadataDirectory: services.entryMetadataDirectory,
-                    websiteLauncher: services.websiteLauncher,
-                    attachmentExportAccess: services.attachmentExportAccess,
-                    creationAccess: services.vaultCreationAccess,
-                    recoverySaveAccess: bindSaveAccess(
-                      services.documentRecoverySaveAccess,
-                    ),
-                    editingSaveAccess: bindSaveAccess(services.documentEditingSaveAccess),
-                    backupReadAccess: services.documentBackupReadAccess,
+                    clipboard: clipboard,
                     preferences: () => ref.read(appPreferencesProvider),
                     restoreRecentOnStartup: () => ref
                         .read(appPreferencesProvider.notifier)
