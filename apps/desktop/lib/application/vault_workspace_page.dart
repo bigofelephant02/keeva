@@ -42,6 +42,7 @@ import 'backup_verification_flow.dart';
 import 'vault_workspace_access.dart';
 import 'entry_website_action.dart';
 import 'entry_field_copy_action.dart';
+import 'entry_field_reveal.dart';
 import 'document_entry_editor.dart';
 import 'draft_history.dart';
 import 'vault_navigation_location.dart';
@@ -1215,9 +1216,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   core.BridgeEntryDetail? detail;
   Uint8List? iconBytes;
   String? error;
-  final Map<String, String> values = {};
-  final Set<String> reading = {};
-  final Map<String, Timer> timers = {};
+  final publicValues = <String, String>{};
+  final fieldReveal = EntryFieldReveal();
   bool busy = true, editing = false;
   final websiteAction = EntryWebsiteAction();
   final fieldCopyAction = EntryFieldCopyAction();
@@ -1286,10 +1286,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   @override
   void dispose() {
     structureDialogs.close(afterFrame: true);
-    for (final timer in timers.values) {
-      timer.cancel();
-    }
-    values.clear();
+    fieldReveal.reset();
+    publicValues.clear();
     super.dispose();
   }
 
@@ -1392,17 +1390,13 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
 
   Future<void> load() async {
     if (!busy) {
-      for (final timer in timers.values) {
-        timer.cancel();
-      }
       setState(() {
         busy = true;
         error = null;
         detail = null;
         iconBytes = null;
-        values.clear();
-        reading.clear();
-        timers.clear();
+        publicValues.clear();
+        fieldReveal.reset();
       });
     }
     final access = widget.access;
@@ -1421,7 +1415,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       setState(() {
         detail = result.detail;
         iconBytes = result.icon;
-        values.addAll(result.publicValues);
+        publicValues.addAll(result.publicValues);
         busy = false;
         error = null;
       });
@@ -1436,36 +1430,19 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     }
   }
 
-  Future<void> read(core.BridgeEntryField field) async {
+  Future<void> toggleField(core.BridgeEntryField field) async {
     final metadata = detail;
-    if (reading.contains(field.name) || metadata == null || !detailCurrent) return;
+    if (metadata == null || !detailCurrent) return;
     final access = widget.access;
-    bool current() =>
-        detailCurrent && identical(access, widget.access) &&
-        identical(metadata, detail);
-    setState(() => reading.add(field.name));
-    try {
-      final value = await access.field(widget.id, field.name, metadata.revision.toInt());
-      if (!current()) return;
-      setState(() => values[field.name] = value);
-      if (!showsEntryFieldByDefault(field.name, protected: field.protected)) {
-        timers[field.name]?.cancel();
-        timers[field.name] = Timer(entryFieldRevealDuration, () {
-          if (current()) {
-            setState(() {
-              values.remove(field.name);
-              timers.remove(field.name);
-            });
-          }
-        });
-      }
-    } catch (_) {
-      if (current()) setState(() => error = '无法读取字段，请重试。');
-    } finally {
-      if (mounted && identical(metadata, detail)) {
-        setState(() => reading.remove(field.name));
-      }
-    }
+    final id = widget.id;
+    await fieldReveal.toggle(
+      field.name,
+      isCurrent: () => detailCurrent && id == widget.id &&
+          identical(access, widget.access) && identical(metadata, detail),
+      read: (_) => access.field(id, field.name, metadata.revision.toInt()),
+      update: setState,
+      onFailure: (_) => error = '无法读取字段，请重试。',
+    );
   }
 
   Future<void> copy(core.BridgeEntryField field) async {
@@ -1535,23 +1512,12 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
 
   Widget fieldRow(core.BridgeEntryField field) {
     final name = field.name;
-    final value = values[name];
-    final public = showsEntryFieldByDefault(name, protected: field.protected);
     return VaultDetailField(
       name: name,
       protected: field.protected,
-      publicValue: public ? value : null,
-      revealedValue: public ? null : value,
-      onToggle: reading.contains(name)
-          ? null
-          : () {
-              if (value == null) {
-                read(field);
-              } else {
-                timers.remove(name)?.cancel();
-                setState(() => values.remove(name));
-              }
-            },
+      publicValue: publicValues[name],
+      revealedValue: fieldReveal.value(name),
+      onToggle: fieldReveal.isReading(name) ? null : () => toggleField(field),
       showWebsite: name == 'URL' && widget.access.canOpenWebsite,
       onOpenWebsite: websiteAction.busy ? null : openWebsite,
       onCopy: widget.access.canCopy ? () => copy(field) : null,
@@ -1783,7 +1749,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       ),
       tags: metadata.tags,
       inheritedTags: metadata.inheritedTags,
-      hasRevealedFields: timers.isNotEmpty,
+      hasRevealedFields: fieldReveal.hasRevealedFields,
       notice: switch (error) {
         final message? => KNotice(
           message,

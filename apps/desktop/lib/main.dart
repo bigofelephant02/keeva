@@ -23,6 +23,7 @@ import 'application/vault_workspace_layout.dart';
 import 'application/vault_workspace_access.dart';
 import 'application/entry_website_action.dart';
 import 'application/entry_field_copy_action.dart';
+import 'application/entry_field_reveal.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
 import 'platform/safe_write_access.dart';
@@ -217,8 +218,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   final entryListFocus = FocusNode();
   final inspectorActionFocus = FocusNode();
   Timer? timer, searchTimer;
-  final Map<String, Timer> revealTimers = {};
-  final Map<String, int> fieldRequests = {};
+  final fieldReveal = EntryFieldReveal();
   final fieldCopyAction = EntryFieldCopyAction();
   String? name,
       lockedVaultName,
@@ -665,7 +665,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   DraftHistoryController get draftHistoryController =>
       ref.read(draftHistoryProvider.notifier);
   bool workspaceRestoring = false;
-  final Map<String, String> revealed = {};
   bool get canActOnEntry =>
       mounted &&
       token != null &&
@@ -1573,10 +1572,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
     searchTimer?.cancel();
-    for (final timer in revealTimers.values) {
-      timer.cancel();
-    }
-    revealTimers.clear();
+    fieldReveal.reset();
     workspaceWindow?.handleEvents(null);
     WidgetsBinding.instance.removeObserver(this);
     protectedClipboard.invalidate();
@@ -1608,7 +1604,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       controller.clear();
     }
     selectionRequest++;
-    fieldRequests.clear();
     fieldCopyAction.reset();
     selected = null;
     selectedTitle = null;
@@ -1619,11 +1614,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     selectedIconBytes = null;
     selectedDetail = null;
-    revealed.clear();
-    for (final timer in revealTimers.values) {
-      timer.cancel();
-    }
-    revealTimers.clear();
+    fieldReveal.reset();
     loadingDetail = false;
     detailError = null;
     websiteAction.reset();
@@ -3745,31 +3736,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       return;
     }
 
-    final fieldRequest = (fieldRequests[field] ?? 0) + 1;
-    fieldRequests[field] = fieldRequest;
-    bool valid() => inspectorCurrent() && fieldRequests[field] == fieldRequest;
-    if (revealed.containsKey(field)) {
-      setState(() {
-        revealed.remove(field);
-        revealTimers.remove(field)?.cancel();
-      });
-      return;
-    }
-    try {
-      final value = await access.field(id, field, revision, isSelected: valid);
-      if (!valid()) return;
-      setState(() => revealed[field] = value);
-      revealTimers.remove(field)?.cancel();
-      revealTimers[field] = Timer(entryFieldRevealDuration, () {
-        if (valid())
-          setState(() {
-            revealed.remove(field);
-            revealTimers.remove(field);
-          });
-      });
-    } on PlatformException catch (e) {
-      if (valid()) setState(() => failure(e));
-    }
+    await fieldReveal.toggle(
+      field,
+      isCurrent: inspectorCurrent,
+      read: (current) => access.field(id, field, revision, isSelected: current),
+      update: setState,
+      onFailure: (error) => failure(error is PlatformException
+          ? error
+          : PlatformException(code: 'field', message: '无法读取字段，请重试。')),
+    );
   }
 
   void retireToAuthentication() {
@@ -7199,7 +7174,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
           tags: selectedDetail?.tags ?? const [],
           inheritedTags: selectedDetail?.inheritedTags ?? const [],
-          hasRevealedFields: revealed.isNotEmpty,
+          hasRevealedFields: fieldReveal.hasRevealedFields,
           totp: entryTotp(),
           fields: fields,
           buildField: detailField,
@@ -7210,7 +7185,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Widget detailField(BridgeEntryField field) {
     final name = field.name;
     final hidden = field.protected;
-    final value = revealed[name];
+    final value = fieldReveal.value(name);
     final publicValue = switch (name) {
       'UserName' => selectedUsername,
       'URL' => selectedURL,
@@ -7224,7 +7199,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       showWebsite: name == 'URL' &&
           ref.watch(platformServicesProvider).websiteLauncher != null,
       onOpenWebsite: busy || editing || leaving || websiteAction.busy ? null : openWebsite,
-      onToggle: () => fieldAction(name),
+      onToggle: fieldReveal.isReading(name) ? null : () => fieldAction(name),
       onCopy: () => fieldAction(name, copy: true),
     );
   }
