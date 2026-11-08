@@ -3258,6 +3258,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final started = operation;
     try {
       await workspaceWindow?.revokeSession();
+      if (!mounted || started != operation) return;
       await refreshLockedRecovery();
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));

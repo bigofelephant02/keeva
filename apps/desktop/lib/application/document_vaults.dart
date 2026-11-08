@@ -317,11 +317,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (recentId != null || previous?.id != selected.id) {
         _activeRecentId = recentId;
       }
-      _windowSession.clearSession(
-        selection: (id: selected.id, filename: selected.name),
-        revokeCapabilities: revokeClipboard ? _revokeClipboard : null,
-      );
-      if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
+      try {
+        if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
+      } finally {
+        _windowSession.clearSession(
+          selection: (id: selected.id, filename: selected.name),
+          revokeCapabilities: revokeClipboard ? _revokeClipboard : null,
+        );
+      }
       if (previous != null && previous.id != selected.id) {
         await releaseRetiredVaultSelection(() => files.release(previous.id));
       }
@@ -693,18 +696,21 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   void _retireHost({bool preserveVaultTitle = false, bool clearSelection = false}) {
-    _windowSession.clearSession(
-      revokePending: true,
-      preserveVaultTitle: preserveVaultTitle,
-      selection: clearSelection ? (id: null, filename: null) : null,
-      revokeCapabilities: _revokeClipboard,
-    );
-    _revokeOpening();
-    cancelCreation();
     final host = _host;
     _host = null;
     _source = null;
-    if (host != null) core.closeDocumentHost(hostHandle: host);
+    try {
+      _revokeOpening();
+      cancelCreation();
+      if (host != null) core.closeDocumentHost(hostHandle: host);
+    } finally {
+      _windowSession.clearSession(
+        revokePending: true,
+        preserveVaultTitle: preserveVaultTitle,
+        selection: clearSelection ? (id: null, filename: null) : null,
+        revokeCapabilities: _revokeClipboard,
+      );
+    }
   }
 
   @override

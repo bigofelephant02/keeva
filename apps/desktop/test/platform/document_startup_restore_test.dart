@@ -880,7 +880,8 @@ void main() {
 
   test('document session retires on dispose while the window owns its controller', () async {
     RustLib.dispose();
-    RustLib.initMock(api: _EditingCore());
+    final core = _EditingCore();
+    RustLib.initMock(api: core);
     final controller = WindowSessionController();
     addTearDown(controller.dispose);
     final model = DocumentVaults(
@@ -898,7 +899,13 @@ void main() {
     expect(controller.value.session, isNotNull);
 
     final operation = controller.value.operation;
+    final closedBefore = core.closed;
+    final closedAtPublication = <int>[];
+    void observe() => closedAtPublication.add(core.closed);
+    controller.addListener(observe);
     model.dispose();
+    controller.removeListener(observe);
+    expect(closedAtPublication, [closedBefore + 1]);
     expect(controller.value.session, isNull);
     expect(controller.value.operation, operation + 1);
     expect(controller.advance(), operation + 2);
