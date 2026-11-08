@@ -74,6 +74,7 @@ class PlatformServices {
     this.preferences,
     this.documentPublication,
     this.safeWriteAccess,
+    this.documentRecoverySaveAccess,
     this.backupReadAccess,
     this.manualBackupAccess,
     this.attachmentExportAccess,
@@ -90,6 +91,7 @@ class PlatformServices {
   final PreferenceStorage? preferences;
   final DocumentPublication? documentPublication;
   final SafeWriteAccess? safeWriteAccess;
+  final DocumentSafeWriteAccess Function(int writer)? documentRecoverySaveAccess;
   final BackupReadAccess? backupReadAccess;
   final ManualBackupAccess? manualBackupAccess;
   final AttachmentExportAccess? attachmentExportAccess;
