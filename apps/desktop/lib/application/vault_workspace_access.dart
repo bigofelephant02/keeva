@@ -9,6 +9,7 @@ import 'draft_attachments.dart';
 import '../bridge/entry_workspace.dart';
 import '../bridge/safe_save.dart';
 import '../bridge/mutations.dart';
+import '../bridge/structural_undo.dart';
 import '../bridge/master_password.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/backup_read_access.dart';
@@ -241,6 +242,49 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       isCurrent: () => active && isCurrent(),
     ));
   }
+  Future<core.BridgeStructuralHistory> structuralHistory({
+    required bool Function() isCommandCurrent,
+  }) {
+    final access = writeAccess?.call();
+    if (access == null) throw _documentWriteUnavailable();
+    return withWriteAccess(session, access, () => readStructuralHistory(
+      session,
+      access: access,
+      isCurrent: () => active && isCommandCurrent(),
+    ));
+  }
+
+  Future<bool> applyStructuralHistory({
+    required core.BridgeStructuralHistory expected,
+    required bool redo,
+    required AcceptedMutationSaveCoordinator coordinator,
+    required bool Function() isCommandCurrent,
+    Future<void> Function()? beforeExecute,
+    void Function(int revision)? onAccepted,
+  }) {
+    bool current() => active && isCommandCurrent();
+    return coordinator.run(
+      isCurrent: current,
+      execute: () async {
+        if (beforeExecute != null) await beforeExecute();
+        final access = writeAccess?.call();
+        if (access == null) throw _documentWriteUnavailable();
+        return withWriteAccess(session, access, () => executeStructuralHistory(
+          session,
+          expected,
+          redo
+              ? core.BridgeStructuralHistoryDirection.redo
+              : core.BridgeStructuralHistoryDirection.undo,
+          access: access,
+          isCurrent: current,
+        ));
+      },
+      onAccepted: onAccepted,
+      save: (revision) =>
+          saveDocument(BigInt.from(revision), isCommandCurrent: current),
+    );
+  }
+
   Future<MutationSaveResult> saveVaultSettings({
     required VaultSettingsSnapshot snapshot,
     required Map<String, dynamic> mutation,

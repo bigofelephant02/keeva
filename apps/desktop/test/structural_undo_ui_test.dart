@@ -311,9 +311,13 @@ void main() {
         expect(core.saves, 1);
         expect(core.dirty, false);
         expect(core.pending, false);
-        expect(find.text('修改已保存，但无法刷新视图，请重新打开密码库'), findsOneWidget);
+        expect(find.text('修改已保存，但暂时无法加载内容。'), findsOneWidget);
         expect(find.text('重试保存'), findsNothing);
         expect(find.textContaining('PRIVATE_REFRESH_DIAGNOSTIC'), findsNothing);
+        core.failRefresh = null;
+        await tester.tap(find.text('重新加载'));
+        await tester.pumpAndSettle();
+        expect(find.text('修改已保存，但暂时无法加载内容。'), findsNothing);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
         expect(core.executions, 1);

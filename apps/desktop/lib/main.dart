@@ -867,8 +867,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> refreshStructuralHistory() async {
     final current = token, started = operation, request = ++structuralQuery;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null || !session.editable) {
+    final workspace = workspaceAccess;
+    if (workspace == null || !workspace.session.editable) {
       if (mounted) setState(() => structuralHistory = null);
       return;
     }
@@ -878,11 +878,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         identical(current, token) &&
         request == structuralQuery;
     try {
-      final state = await readStructuralHistory(
-        session,
-        access: _safeWriteAccess,
-        isCurrent: valid,
-      );
+      final state = await workspace.structuralHistory(isCommandCurrent: valid);
       if (valid())
         setState(() {
           structuralHistory = state;
@@ -921,8 +917,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         state = structuralHistory,
         started = operation,
         retainedSelection = selected;
-    final session = BridgeUnlockState.parse(current);
-    if (current == null || session == null || state == null) return;
+    final workspace = workspaceAccess;
+    if (current == null || workspace == null || state == null) return;
     bool valid() =>
         mounted && started == operation && identical(current, token);
     final coordinator = StructuralUndoSaveCoordinator();
@@ -935,9 +931,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       while (valid()) {
         try {
-          final saved = await coordinator.run(
-            isCurrent: valid,
-            execute: () async {
+          final saved = await workspace.applyStructuralHistory(
+            expected: state,
+            redo: redo,
+            coordinator: coordinator,
+            isCommandCurrent: valid,
+            beforeExecute: () async {
               if (!authorized) {
                 final granted = await authorizeSelectedEditing(current);
                 if (!valid() || granted != true)
@@ -946,32 +945,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 if (!valid() || !authorized)
                   throw PlatformException(code: 'undo_cancelled');
               }
-              final revision = await executeStructuralHistory(
-                session,
-                state,
-                redo
-                    ? BridgeStructuralHistoryDirection.redo
-                    : BridgeStructuralHistoryDirection.undo,
-                access: _safeWriteAccess,
-                isCurrent: valid,
-              );
-              if (valid())
-                setState(() {
-                  pendingWorkspaceSave = null;
-                  pendingWorkspaceSession = null;
-                  pendingCredentialSave = null;
-                  pendingCredentialSession = null;
-                  dirty = true;
-                });
-              return revision;
             },
-            save: (revision) async {
-              await saveCurrentSession(
-                session,
-                expectedRevision: revision,
-                isCurrent: valid,
-              );
-            },
+            onAccepted: (_) => setState(() {
+              pendingWorkspaceSave = null;
+              pendingWorkspaceSession = null;
+              pendingCredentialSave = null;
+              pendingCredentialSession = null;
+              dirty = true;
+            }),
           );
           if (!valid() || !saved) return;
           committed = true;
