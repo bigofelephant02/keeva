@@ -499,14 +499,24 @@ class CoreBridge {
                 result(value)
             }
             work(finish, publish: { payload in
-                guard let snapshot = payload as? EncryptedFileRead else { throw FileAccessFailure.unavailable }
+                guard let candidate = payload as? (EncryptedFileRead, OpenPayload) else { throw FileAccessFailure.unavailable }
                 try self.adoptLocation(url: url, bookmark: bookmark, expectedSource: expectedSource,
                     selectedWrites: selectedWrites, requireMetadata: requireMetadata,
                     fileAccess: fileAccess, capability: capability,
-                    snapshot: snapshot, result: finish)
+                    snapshot: candidate.0, metadata: candidate.1, result: finish)
                 return DeferredResult.pending
             }) {
-                try fileAccess.read(capability)
+                let snapshot = try fileAccess.read(capability)
+                // Verify the bookmark still names the recent record before replacing any selection.
+                do {
+                    let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                    let id = try workspace.sourceIdentity(forVaultAt: url)
+                    if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
+                    return (snapshot, OpenPayload(workspace: workspace, id: id))
+                } catch {
+                    if requireMetadata || expectedSource != nil { throw error }
+                    return (snapshot, OpenPayload(workspace: nil, id: nil))
+                }
             }
         } catch {
             fileAccess.shutdown()
@@ -517,7 +527,7 @@ class CoreBridge {
 
     private func adoptLocation(url: URL, bookmark: Data, expectedSource: Data?, selectedWrites: NewLocation?,
                                requireMetadata: Bool, fileAccess: NativeFileAccess, capability: FileCapability,
-                               snapshot: EncryptedFileRead, result: @escaping FlutterResult) throws {
+                               snapshot: EncryptedFileRead, metadata: OpenPayload, result: @escaping FlutterResult) throws {
         reset()
         channel?.invokeMethod("sourceChanging", arguments: nil)
         let source = try NativeReadSourceBinding(host: host, access: fileAccess, capability: capability)
@@ -539,9 +549,7 @@ class CoreBridge {
             // File errors stay file errors. Only app-private metadata may
             // degrade an explicit selection to the ordinary reader.
             do {
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                let id = try workspace.sourceIdentity(forVaultAt: url)
-                if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
+                guard let workspace = metadata.workspace, let id = metadata.id else { return metadata }
                 let previous = try workspace.location(sourceID: id)
                 try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
                     writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
