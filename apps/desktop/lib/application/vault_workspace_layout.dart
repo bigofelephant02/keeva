@@ -138,7 +138,7 @@ class VaultWorkspaceBody extends StatefulWidget {
     this.toolbarCommands,
     this.onBack,
     this.onEditorBack,
-    this.window,
+    this.paneWidthStorage,
   });
 
   final WindowNavigation navigation;
@@ -148,7 +148,7 @@ class VaultWorkspaceBody extends StatefulWidget {
   final String? toolbarTitle;
   final ActionRegistry? toolbarCommands;
   final VoidCallback? onBack, onEditorBack;
-  final WorkspaceWindow? window;
+  final WorkspacePaneWidthStorage? paneWidthStorage;
 
   @override
   State<VaultWorkspaceBody> createState() => VaultWorkspaceBodyState();
@@ -175,7 +175,7 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
   Future<void> _restoreWidths() async {
     final revision = _resizeRevision;
     try {
-      final widths = await widget.window?.readPaneWidths();
+      final widths = await widget.paneWidthStorage?.readPaneWidths();
       if (!mounted || revision != _resizeRevision || widths == null) return;
       setState(() {
         sidebarWidth = widths.sidebar.clamp(180.0, 360.0).toDouble();
@@ -190,7 +190,7 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
 
   Future<void> _persistWidths() async {
     try {
-      await widget.window?.writePaneWidths((sidebar: sidebarWidth, entries: listWidth));
+      await widget.paneWidthStorage?.writePaneWidths((sidebar: sidebarWidth, entries: listWidth));
     } catch (_) {
       // Keep the widths chosen for this window.
     }

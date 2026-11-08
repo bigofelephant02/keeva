@@ -28,6 +28,30 @@ void main() {
     expect(createPlatformServices(TargetPlatform.android).openPreferencesWindow, isNull);
   });
 
+  test('Linux persists workspace pane widths through private app storage', () async {
+    const documents = MethodChannel('dev.keeplune/linux-documents');
+    String? stored;
+    messenger.setMockMethodCallHandler(documents, (call) async {
+      switch (call.method) {
+        case 'readPaneWidths':
+          return stored;
+        case 'writePaneWidths':
+          stored = call.arguments as String;
+          return null;
+      }
+      fail('Unexpected app storage call');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
+
+    final first = createPlatformServices(TargetPlatform.linux).paneWidthStorage!;
+    expect(await first.readPaneWidths(), isNull);
+    await first.writePaneWidths((sidebar: 285, entries: 347.5));
+    final reopened = createPlatformServices(TargetPlatform.linux).paneWidthStorage!;
+    expect(await reopened.readPaneWidths(), (sidebar: 285.0, entries: 347.5));
+    stored = '{"sidebar":"invalid","entries":300}';
+    expect(await reopened.readPaneWidths(), isNull);
+  });
+
   test('reload borrows the exact selection and requires a valid replacement', () async {
     var reply = <String, Object>{
       'selection': 'fresh',

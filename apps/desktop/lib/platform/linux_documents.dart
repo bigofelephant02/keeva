@@ -12,6 +12,7 @@ import 'backup_read_access.dart';
 import 'contracts.dart';
 import 'core_runtime.dart';
 import 'document_files.dart';
+import 'preference_storage.dart';
 import 'safe_write_access.dart';
 
 class LinuxDocumentRuntime implements CoreRuntime {
@@ -21,6 +22,30 @@ class LinuxDocumentRuntime implements CoreRuntime {
         .resolve('lib/libvault_native.so')
         .toFilePath();
     return initializeRustRuntime(ExternalLibrary.open(library));
+  }
+}
+
+class LinuxWorkspacePaneWidths implements WorkspacePaneWidthStorage {
+  const LinuxWorkspacePaneWidths();
+
+  static const _storage = JsonPreferenceStorage(
+    MethodChannel('dev.keeplune/linux-documents'),
+    readMethod: 'readPaneWidths',
+    writeMethod: 'writePaneWidths',
+  );
+
+  @override
+  Future<WorkspacePaneWidths?> readPaneWidths() async {
+    final values = await _storage.read();
+    final sidebar = values['sidebar'], entries = values['entries'];
+    if (sidebar is! num || entries is! num ||
+        !sidebar.isFinite || !entries.isFinite) return null;
+    return (sidebar: sidebar.toDouble(), entries: entries.toDouble());
+  }
+
+  @override
+  Future<void> writePaneWidths(WorkspacePaneWidths widths) async {
+    await _storage.write({'sidebar': widths.sidebar, 'entries': widths.entries});
   }
 }
 

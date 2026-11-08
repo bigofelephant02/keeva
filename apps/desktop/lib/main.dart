@@ -7489,7 +7489,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     navigation: navigation,
                     hasSelection: selected != null,
                     editorOpen: workspaceOpen,
-                    window: workspaceWindow,
+                    paneWidthStorage: workspaceWindow,
                     sidebar: (_, layout) => sidebarPane(layout, nativeWindow),
                       entries: (_, layout) => entryListPane(layout),
                       detail: (context, layout) => Material(

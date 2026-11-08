@@ -1113,6 +1113,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         autofocus: true,
         child: VaultWorkspaceBody(
           key: workspaceNavigationCommands.bodyKey,
+          paneWidthStorage: ref.watch(platformServicesProvider).paneWidthStorage,
           navigation: navigation,
           hasSelection: selected != null,
           editorOpen: editingEntry,

@@ -27,13 +27,18 @@ class ChannelPreferenceStorage implements PreferenceStorage {
 
 /// For hosts that supply private, atomic storage for an opaque payload.
 class JsonPreferenceStorage implements PreferenceStorage {
-  const JsonPreferenceStorage(this.channel);
+  const JsonPreferenceStorage(
+    this.channel, {
+    this.readMethod = 'readPreferences',
+    this.writeMethod = 'writePreferences',
+  });
 
   final MethodChannel channel;
+  final String readMethod, writeMethod;
 
   @override
   Future<Map<String, dynamic>> read() async {
-    final payload = await channel.invokeMethod<String>('readPreferences');
+    final payload = await channel.invokeMethod<String>(readMethod);
     if (payload == null) return {};
     final decoded = jsonDecode(payload);
     if (decoded is! Map<String, dynamic>) {
@@ -44,7 +49,7 @@ class JsonPreferenceStorage implements PreferenceStorage {
 
   @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
-    await channel.invokeMethod<void>('writePreferences', jsonEncode(value));
+    await channel.invokeMethod<void>(writeMethod, jsonEncode(value));
     return value;
   }
 }

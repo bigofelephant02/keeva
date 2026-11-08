@@ -77,6 +77,7 @@ PlatformServices createPlatformServices(
       systemLockEvents: _sessionLockChannel.receiveBroadcastStream(),
       runtime: LinuxDocumentRuntime(),
       documentFiles: const LinuxDocumentFiles(),
+      paneWidthStorage: const LinuxWorkspacePaneWidths(),
       documentBackupReadAccess: LinuxDocumentBackupReadAccess.new,
       manualBackupAccess: const ChannelManualBackupAccess(
         MethodChannel('dev.keeplune/linux-documents'),
