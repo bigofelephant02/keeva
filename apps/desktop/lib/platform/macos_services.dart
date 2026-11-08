@@ -163,10 +163,6 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   }
 
   @override
-  Future<Map<String, bool>?> pointerModifiers() =>
-      channel.invokeMapMethod<String, bool>('pointerModifiers');
-
-  @override
   Future<void> revokeSession() => channel.invokeMethod<void>('lock');
 
   @override

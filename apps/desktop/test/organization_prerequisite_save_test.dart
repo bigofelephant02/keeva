@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
 
-import 'editing_test.dart' show SyntheticCore, prepare;
+import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
 
 Future<void> setup(WidgetTester tester, SyntheticCore core, String task) async {
   if (task == 'batch') {
@@ -23,11 +23,13 @@ Future<void> setup(WidgetTester tester, SyntheticCore core, String task) async {
   }
 }
 
-Finder command(String task) => switch (task) {
-  'move' => find.byTooltip('移动条目'),
-  'recycle' => find.byTooltip('移入回收站'),
-  _ => find.byKey(const Key('batch-copy')),
-};
+Future<void> invokeCommand(WidgetTester tester, String task) async {
+  if (task == 'batch') {
+    await tester.tap(find.byKey(const Key('batch-copy')));
+    return;
+  }
+  await openEntryAction(tester, task == 'move' ? '移动到…' : '移入回收站');
+}
 
 Finder confirmation(String task) =>
     find.byKey(Key(task == 'move' ? 'apply-move' : 'confirm-recycle'));
@@ -45,7 +47,7 @@ void main() {
       final core = SyntheticCore();
       await setup(tester, core, task);
       core.dirty = true;
-      await tester.tap(command(task));
+      await invokeCommand(tester, task);
       await tester.pumpAndSettle();
       if (task != 'batch') {
         expect(core.saves, 1);
@@ -71,14 +73,14 @@ void main() {
         core
           ..dirty = true
           ..failSave = true;
-        await tester.tap(command(task));
+        await invokeCommand(tester, task);
         await tester.pumpAndSettle();
         expect(core.saves, 1);
         expect(core.mutations, 0);
         expect(core.dirty, isTrue);
         expect(find.byType(AlertDialog), findsNothing);
         core.failSave = false;
-        await tester.tap(command(task));
+        await invokeCommand(tester, task);
         await tester.pumpAndSettle();
         expect(core.saves, task == 'batch' ? 3 : 2);
         expect(core.mutations, task == 'batch' ? 1 : 0);
@@ -95,7 +97,7 @@ void main() {
       core
         ..dirty = true
         ..saveCompletion = Completer<Object?>();
-      await tester.tap(command(task));
+      await invokeCommand(tester, task);
       await tester.pumpAndSettle();
       expect(core.saves, 1);
       expect(core.mutations, 0);

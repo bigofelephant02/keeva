@@ -213,7 +213,6 @@ class CoreBridge {
     private var pending = 0
     private let clipboard = NativeProtectedClipboard()
     private var clipboardContext = UUID().uuidString
-    private var lastEntryPointerModifiers: NSEvent.ModifierFlags = []
     private func clearClipboard() { clipboard.clear() }
 
     init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
@@ -232,9 +231,6 @@ class CoreBridge {
         RunLoop.main.add(timer, forMode: .common); idleTimer = timer
         activityMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .mouseMoved, .leftMouseDragged, .rightMouseDragged]) { [weak self] event in
             self?.idlePolicy.activity(at: ProcessInfo.processInfo.systemUptime)
-            if event.type == .leftMouseDown {
-                self?.lastEntryPointerModifiers = event.modifierFlags
-            }
             return event
         }
         channel?.setMethodCallHandler { [weak self] call, result in
@@ -1320,9 +1316,6 @@ class CoreBridge {
                 recycleSelectionAvailable = args["recycleSelectionAvailable"] as? Bool ?? false
             }
             result(true)
-        case "pointerModifiers":
-            result(["meta": lastEntryPointerModifiers.contains(.command),
-                    "shift": lastEntryPointerModifiers.contains(.shift)])
         case "clipboardContext": result(clipboardContext)
         case "copyText":
             guard args["context"] as? String == clipboardContext, let text = args["text"] as? String else { result(false); return }

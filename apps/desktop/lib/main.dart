@@ -686,10 +686,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   String? get entryListError => entryList.error;
   bool batchSelecting = false;
   final Set<String> batchIDs = {};
-  String? batchAnchorID;
-  String? pointerEntryID;
-  Future<Map<String, bool>?>? pointerModifiers;
-  int entryActivationRequest = 0;
   DraftHistoryController get draftHistoryController =>
       ref.read(draftHistoryProvider.notifier);
   bool workspaceRestoring = false;
@@ -1447,10 +1443,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (method == 'editingCommand') {
         final args = arguments;
         if (args is Map && protectedClipboard.accepts(args['context'])) {
-          if (args['action'] == 'selectAll' && entryListFocus.hasFocus) {
-            selectAllVisibleEntries();
-            return null;
-          }
+          if (args['action'] == 'selectAll' && entryListFocus.hasFocus) return null;
           final focus = FocusManager.instance.primaryFocus?.context;
           if (focus != null) {
             final Intent? intent = switch (args['action']) {
@@ -1655,7 +1648,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
     batchSelecting = false;
     batchIDs.clear();
-    batchAnchorID = null;
     navigationController.resetSession();
     dirty = false;
     authorized = false;
@@ -2588,43 +2580,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() {
       selectionRequest++;
       if (!batchIDs.remove(id)) batchIDs.add(id);
-      if (batchIDs.isEmpty) batchAnchorID = null;
     });
   }
 
-  void beginBatchSelection() {} // Multi-selection is deferred.
-
-
-  void selectAllVisibleEntries() {} // Multi-selection is deferred.
-
-
-  Future<void> activateEntry(
-    Map<String, dynamic> entry,
-    List<Map<String, dynamic>> visible,
-  ) async {
+  void activateEntry(Map<String, dynamic> entry) {
+    if (busy || editing || leaving || token == null) return;
     entryListFocus.requestFocus();
-    final id = entry['id'] as String;
-    final started = operation;
-    final pageRequest = searchRequest;
-    final activation = ++entryActivationRequest;
-    final pointer = pointerEntryID == id ? pointerModifiers : null;
-    pointerEntryID = null;
-    pointerModifiers = null;
-    final nativeModifiers = await pointer;
-    if (!mounted ||
-        started != operation ||
-        pageRequest != searchRequest ||
-        activation != entryActivationRequest ||
-        token == null ||
-        !entries.any((item) => item['id'] == id))
-      return;
     if (batchSelecting) {
       setState(() {
         batchSelecting = false;
         batchIDs.clear();
       });
     }
-    batchAnchorID = id;
     unawaited(selectEntry(entry));
   }
 
@@ -2635,8 +2602,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (busy || editing || leaving || token == null) return;
     final started = operation;
     final id = entry['id'] as String;
-    pointerEntryID = null;
-    pointerModifiers = null;
     entryListFocus.requestFocus();
     final retainedBatch = batchSelecting && batchIDs.contains(id);
     if (!retainedBatch && (batchSelecting || selected != id)) {
@@ -2644,7 +2609,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() {
           batchSelecting = false;
           batchIDs.clear();
-          batchAnchorID = null;
         });
       }
       await selectEntry(entry);
@@ -2859,7 +2823,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       setState(() {
         batchSelecting = false;
         batchIDs.clear();
-        batchAnchorID = null;
       });
       if (!isCurrent()) return;
       await page(offset);
@@ -3334,7 +3297,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     void clearBatch() {
       batchSelecting = false;
       batchIDs.clear();
-      batchAnchorID = null;
     }
 
     await entryList.loadForSession(
@@ -5370,7 +5332,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           if (batch != null) {
             batchSelecting = false;
             batchIDs.clear();
-            batchAnchorID = null;
           }
         });
         await loadGroups();
@@ -6548,7 +6509,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       selected: selected,
       selectedIcon: selectedIconBytes,
       compact: widget.listDensity == 'compact',
-      onSelect: busy ? null : (entry) => unawaited(activateEntry(entry, shown)),
+      onSelect: busy ? null : activateEntry,
       rowLeading: batchSelecting
           ? (entry) => KCheckbox(
               key: Key("batch-check-${entry['id']}"),
@@ -6556,8 +6517,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               onChanged: busy
                   ? null
                   : (_) {
-                      pointerEntryID = null;
-                      pointerModifiers = null;
                       toggleBatchSelection(entry['id'] as String);
                     },
             )
@@ -6566,32 +6525,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onSecondaryTapDown: (details) => unawaited(
           showEntryContextMenu(entry, details.globalPosition),
         ),
-        child: Listener(
-          onPointerDown: (_) {
-            pointerEntryID = entry['id'] as String;
-            pointerModifiers =
-                workspaceWindow?.pointerModifiers().catchError((Object _) => null);
-          },
-          child: row,
-        ),
+        child: row,
       ),
-      wrapContent: (content) => Focus(
-        focusNode: entryListFocus,
-        onKeyEvent: (_, event) {
-          if (event is! KeyDownEvent ||
-              event.logicalKey != LogicalKeyboardKey.keyA ||
-              !HardwareKeyboard.instance.isMetaPressed ||
-              token?['editable'] != true ||
-              busy ||
-              editing ||
-              entries.isEmpty) {
-            return KeyEventResult.ignored;
-          }
-          selectAllVisibleEntries();
-          return KeyEventResult.handled;
-        },
-        child: content,
-      ),
+      wrapContent: (content) => Focus(focusNode: entryListFocus, child: content),
       total: total,
       offset: offset,
       onPage: busy || editing || loadingFilteredEntries
@@ -6639,7 +6575,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               : () => setState(() {
                   batchSelecting = false;
                   batchIDs.clear();
-                  batchAnchorID = null;
                   selectionRequest++;
                 }),
           child: const Text('取消'),

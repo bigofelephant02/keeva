@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/history_dialog.dart';
 import 'package:keeplune/main.dart' show coreChannel;
 
-import 'editing_test.dart' show SyntheticCore, prepare;
+import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
 
 class HistoryCore extends SyntheticCore {
   String? restoreError, saveError;
@@ -41,10 +41,7 @@ class HistoryCore extends SyntheticCore {
 }
 
 Future<void> openHistory(WidgetTester tester, {int index = 0}) async {
-  await tester.tap(find.byTooltip('更多条目操作'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('历史记录…'));
-  await tester.pumpAndSettle();
+  await openEntryAction(tester, '历史记录…');
   await tester.tap(find.byKey(ValueKey('history-$index')));
   await tester.pumpAndSettle();
 }
@@ -132,12 +129,7 @@ void main() {
         tester.widget<ListTile>(find.byKey(const ValueKey('history-1'))).onTap,
         isNull,
       );
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '刷新历史记录'))
-            .onPressed,
-        isNull,
-      );
+      expect(find.text('重试加载'), findsNothing);
       expect(
         tester
             .widget<IconButton>(find.byKey(const ValueKey('history-field-1')))
@@ -214,7 +206,7 @@ void main() {
       expect(tester.widget<IconButton>(nextHistoryPage()).onPressed, isNull);
       expect(core.mutations, 1);
       expect(core.historyTotal, 151);
-      await tester.tap(find.widgetWithText(TextButton, '关闭'));
+      await tester.tap(find.text('关闭'));
       await tester.pumpAndSettle();
       expect(core.saves, 1);
       expect(core.dirty, isTrue);
@@ -225,11 +217,11 @@ void main() {
   testWidgets(
     'a late historical secret cannot repopulate the dialog after restore starts',
     (tester) async {
-      final core = HistoryCore()
-        ..historyCompletion = Completer<Object?>()
-        ..failSave = true;
+      final core = HistoryCore()..failSave = true;
       await prepare(tester, core);
       await openHistory(tester);
+      final readsBeforeReveal = core.historyReads;
+      core.historyCompletion = Completer<Object?>();
       await tester.tap(find.byKey(const ValueKey('history-field-1')));
       await tester.pump();
       await confirmRestore(tester);
@@ -242,7 +234,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget); // Background search only.
-      expect(core.historyReads, 1);
+      expect(core.historyReads, readsBeforeReveal + 1);
       expect(core.mutations, 1);
       expect(core.saves, 1);
       expect(tester.takeException(), isNull);
@@ -316,12 +308,12 @@ void main() {
       await openHistory(tester);
       await confirmRestore(tester);
       expect(find.byType(HistoryDialog), findsNothing);
-      expect(find.text('密码库文件已改变'), findsOneWidget);
+      expect(find.text('修改尚未保存'), findsOneWidget);
       expect(core.mutations, 1);
       expect(core.saves, 1);
       expect(core.historyTotal, 3);
       expect(core.dirty, isTrue);
-      await tester.tap(find.widgetWithText(TextButton, '取消'));
+      await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(core.mutations, 1);
       expect(core.saves, 1);

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'credential_save_test.dart' show nativeEvent;
-import 'editing_test.dart' show SyntheticCore, prepare;
+import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
 
 Future<void> selectBatch(WidgetTester tester, SyntheticCore core) async {
   core.created.addAll([
@@ -88,8 +88,7 @@ void main() {
         'entries': 0,
       });
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('移动条目'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '移动到…');
       await tester.tap(find.byKey(const ValueKey('move-target-target')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('apply-move')));
@@ -116,8 +115,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failSave = true;
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('附件'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '附件…');
       await tester.tap(find.byKey(const Key('add-attachment')));
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -137,8 +135,7 @@ void main() {
   testWidgets('attachment picker cancellation never saves', (tester) async {
     final core = SyntheticCore()..cancelAttachment = true;
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('附件'));
-    await tester.pumpAndSettle();
+    await openEntryAction(tester, '附件…');
     await tester.tap(find.byKey(const Key('add-attachment')));
     await tester.pumpAndSettle();
     expect(core.saves, 0);
@@ -150,8 +147,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failSave = true;
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('附件'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '附件…');
       await tester.tap(find.byTooltip('删除附件'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('确认删除'));
@@ -188,8 +184,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..failSave = true;
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('附件'));
-    await tester.pumpAndSettle();
+    await openEntryAction(tester, '附件…');
     await tester.tap(find.byKey(const Key('add-attachment')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));

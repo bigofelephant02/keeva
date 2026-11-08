@@ -55,13 +55,10 @@ class HeldDetailCore extends SyntheticCore {
 }
 
 class DeferredRecycleSelectionCore extends SyntheticCore {
-  Completer<Object?>? pointerPending;
   Completer<void>? settingsPending;
   int heldSettingsReads = 0;
   @override
   Future<Object?> handle(MethodCall call) async {
-    if (call.method == 'pointerModifiers' && pointerPending != null)
-      return pointerPending!.future;
     if (call.method == 'syntheticVaultSettings' && settingsPending != null) {
       heldSettingsReads++;
       final result = await super.handle(call);
@@ -74,7 +71,7 @@ class DeferredRecycleSelectionCore extends SyntheticCore {
 
 void main() {
   testWidgets(
-    'selection changing during recycle settings read cancels intent and releases only its session UI lock',
+    'stale native recycle intent cannot target a new Flutter selection',
     (tester) async {
       final core = DeferredRecycleSelectionCore();
       core.created.add({
@@ -83,16 +80,14 @@ void main() {
         'username': 'synthetic',
       });
       await prepare(tester, core);
-      core.pointerPending = Completer<Object?>();
-      core.settingsPending = Completer<void>();
+      final oldSelection = stamp(core);
       await tester.tap(find.byKey(const Key('entry-1')));
-      await tester.pump();
-      await menu(tester, core, 'recycleSelectionRequested');
-      expect(core.heldSettingsReads, 1);
-      core.pointerPending!.complete({'meta': false, 'shift': false});
       await tester.pumpAndSettle();
+      expect(stamp(core)['entryActionStamp'], isNot(oldSelection['entryActionStamp']));
+      core.settingsPending = Completer<void>();
+      await menu(tester, core, 'recycleSelectionRequested', captured: oldSelection);
+      expect(core.heldSettingsReads, 0);
       core.settingsPending!.complete();
-      await tester.pumpAndSettle();
       expect(core.mutations, 0);
       expect(core.saves, 0);
       expect(find.byKey(const Key('confirm-recycle')), findsNothing);

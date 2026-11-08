@@ -1612,6 +1612,13 @@ Future<void> prepare(
   }
 }
 
+Future<void> openEntryAction(WidgetTester tester, String label) async {
+  await tester.tap(find.byKey(const Key('entry-more-actions')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
 Future<void> startEdit(WidgetTester tester, {String field = 'Title'}) async {
   await tester.tap(find.byKey(const Key('edit-entry-workspace')));
   await tester.pumpAndSettle();

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'editing_test.dart' show prepare;
+import 'editing_test.dart' show openEntryAction, prepare;
 import 'history_restore_save_test.dart'
     show HistoryCore, openHistory, confirmRestore, nativeEvent, finish;
 import 'history_delete_save_test.dart' show confirmDelete;
@@ -16,8 +16,7 @@ Future<void> ready(WidgetTester tester, HistoryCore core, String task) async {
   if (task.startsWith('history')) {
     await openHistory(tester);
   } else if (task.startsWith('attachment')) {
-    await tester.tap(find.byTooltip('附件'));
-    await tester.pumpAndSettle();
+    await openEntryAction(tester, '附件…');
   }
 }
 
