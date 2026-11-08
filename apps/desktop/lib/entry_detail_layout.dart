@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_theme.dart';
+import 'entry_avatar.dart';
 import 'entry_presentation.dart';
 import 'src/rust/api.dart' show BridgeEntryField;
 import 'application/workspace_entry_detail.dart';
@@ -12,6 +13,15 @@ import 'application/vault_workspace_access.dart';
 import 'entry_totp_view.dart';
 import 'group_labels.dart';
 import 'application/action_registry.dart';
+
+class EntryDetailEmptyState extends StatelessWidget {
+  const EntryDetailEmptyState({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Text('选择条目查看详情', style: Theme.of(context).textTheme.bodySmall),
+  );
+}
 
 class EntryDetailLoadStatus extends StatelessWidget {
   const EntryDetailLoadStatus({
@@ -294,17 +304,18 @@ class EntryDetailReadingPane extends StatelessWidget {
     this.modifiedAt,
   });
 
-  factory EntryDetailReadingPane.forSession({
+  static Widget forSession({
     required String title,
-    required GroupLocation location,
-    required Widget leading,
+    required GroupLocationNode? Function(String) groupLocationNode,
+    required String? username,
+    required int? iconIndex,
     required ActionRegistry commands,
     required bool favorite,
     required bool editable,
     required String editTooltip,
     required WorkspaceEntryDetailState inspector,
     required VaultWorkspaceAccess? access,
-    required String entryId,
+    required String? entryId,
     required Object selectionStamp,
     required bool Function() isCurrent,
     required void Function(VoidCallback) update,
@@ -314,15 +325,39 @@ class EntryDetailReadingPane extends StatelessWidget {
     bool showFavorite = true,
     bool Function()? canRunActions,
     Widget? notice,
+    VoidCallback? onRetry,
+    Widget Function(Widget avatar)? buildEditor,
   }) {
     final snapshot = inspector.snapshot;
-    final detail = snapshot?.detail;
-    final fields = detail?.fields ?? const [];
-    final revision = detail?.revision.toInt();
-    final recycled = detail?.location?.recycled == true;
+    if (entryId == null) return const EntryDetailEmptyState();
+    if (inspector.loading || snapshot == null) {
+      return EntryDetailLoadStatus(
+        loading: inspector.loading,
+        error: inspector.error,
+        onRetry: onRetry,
+      );
+    }
+    final detail = snapshot.detail;
+    final location = entryGroupLocation(
+      detail.location?.group,
+      groupLocationNode,
+      fallbackName: detail.location?.name,
+    );
+    final avatar = EntryAvatar(
+      title: title,
+      username: username,
+      entryType: entryType,
+      iconIndex: iconIndex,
+      bytes: snapshot.icon,
+      size: 40,
+    );
+    if (buildEditor != null) return buildEditor(avatar);
+    final fields = detail.fields;
+    final revision = detail.revision.toInt();
+    final recycled = detail.location?.recycled == true;
     return EntryDetailReadingPane._(
       header: EntryDetailHeader(
-        leading: leading,
+        leading: avatar,
         title: title.isEmpty ? '条目' : title,
         subtitle: location.label,
         locationSegments: location.segments,
@@ -333,11 +368,11 @@ class EntryDetailReadingPane extends StatelessWidget {
         recycled: recycled,
         editTooltip: editTooltip,
       ),
-      tags: detail?.tags ?? const [],
-      inheritedTags: detail?.inheritedTags ?? const [],
+      tags: detail.tags,
+      inheritedTags: detail.inheritedTags,
       hasRevealedFields: inspector.fields.hasRevealedFields,
       notice: notice,
-      totp: access == null || revision == null
+      totp: access == null
           ? null
           : EntryTotpView.forEntry(
               key: ValueKey((selectionStamp, revision)),

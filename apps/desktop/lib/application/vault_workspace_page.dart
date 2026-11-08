@@ -22,7 +22,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-import '../entry_avatar.dart';
 import '../entry_detail_layout.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
@@ -1121,7 +1120,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       );
     }
     final id = selected;
-    if (id == null) return const Center(child: Text('选择条目查看详情'));
+    if (id == null) return const EntryDetailEmptyState();
     final summary = entrySelection.summary;
     final stamp = entrySelection.stamp;
     if (inspectorStamp != stamp) {
@@ -1612,55 +1611,15 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   @override
   Widget build(BuildContext context) {
     final metadata = detail;
-    if (inspector.loading || metadata == null) {
-      return EntryDetailLoadStatus(loading: inspector.loading, error: error, onRetry: load);
-    }
-    final location = metadata.location;
-    final groupLocation = entryGroupLocation(
-      location?.group,
-      widget.groupLocationNode ?? (_) => null,
-      fallbackName: location?.name,
-    );
-    final avatar = EntryAvatar(
-      title: widget.title,
-      username: widget.username,
-      entryType: widget.entryType,
-      iconIndex: widget.iconIndex,
-      bytes: inspector.snapshot?.icon,
-      size: 40,
-    );
     final access = widget.access;
-    if (editing && canEdit && access is RustVaultWorkspaceAccess) {
-      return ProviderScope(
-        overrides: [draftHistoryProvider.overrideWith(DraftHistoryController.new)],
-        child: DocumentEntryEditor(
-          access: access,
-          detail: metadata,
-          leading: avatar,
-          groups: widget.draftGroups?.call() ?? const [],
-          readGroups: widget.draftGroups,
-          hasMoreGroups: widget.hasMoreGroups,
-          loadMoreGroups: widget.loadMoreGroups,
-          groupLocationNode: widget.groupLocationNode ?? (_) => null,
-          isSelected: () => detailCurrent && identical(metadata, detail),
-          onClose: (saved) {
-            setState(() => editing = false);
-            widget.onEditingChanged?.call(false);
-            if (saved) {
-              widget.onSaved?.call();
-              unawaited(load());
-            }
-          },
-        ),
-      );
-    }
     final id = widget.id;
     bool isCurrent() => detailCurrent && identical(metadata, detail) &&
         identical(access, widget.access) && widget.id == id;
     return EntryDetailReadingPane.forSession(
       title: widget.title,
-      location: groupLocation,
-      leading: avatar,
+      groupLocationNode: widget.groupLocationNode ?? (_) => null,
+      username: widget.username,
+      iconIndex: widget.iconIndex,
       commands: detailCommands,
       editable: canWrite,
       editTooltip: canEdit ? '编辑条目' : '当前密码库为只读，无法编辑条目',
@@ -1669,6 +1628,34 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       inspector: inspector,
       access: access,
       entryId: widget.id,
+      onRetry: load,
+      buildEditor: editing &&
+              canEdit &&
+              access is RustVaultWorkspaceAccess &&
+              metadata != null
+          ? (avatar) => ProviderScope(
+                overrides: [draftHistoryProvider.overrideWith(DraftHistoryController.new)],
+                child: DocumentEntryEditor(
+                  access: access,
+                  detail: metadata,
+                  leading: avatar,
+                  groups: widget.draftGroups?.call() ?? const [],
+                  readGroups: widget.draftGroups,
+                  hasMoreGroups: widget.hasMoreGroups,
+                  loadMoreGroups: widget.loadMoreGroups,
+                  groupLocationNode: widget.groupLocationNode ?? (_) => null,
+                  isSelected: () => detailCurrent && identical(metadata, detail),
+                  onClose: (saved) {
+                    setState(() => editing = false);
+                    widget.onEditingChanged?.call(false);
+                    if (saved) {
+                      widget.onSaved?.call();
+                      unawaited(load());
+                    }
+                  },
+                ),
+              )
+          : null,
       selectionStamp: widget.id,
       isCurrent: isCurrent,
       notice: switch (error) {

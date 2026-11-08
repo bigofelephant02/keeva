@@ -15,6 +15,7 @@ import 'package:keeplune/main.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/entry_detail_layout.dart';
+import 'package:keeplune/entry_avatar.dart';
 import 'package:keeplune/vault_sidebar.dart';
 
 import 'flutter_test_config.dart' show syntheticRustApi;
@@ -8422,10 +8423,12 @@ void main() {
         'base64': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
       };
     await prepare(tester, core);
-    expect(find.byKey(const Key('selected-entry-icon')), findsOneWidget);
+    final header = find.byType(EntryDetailHeader);
+    final avatar = tester.widget<EntryDetailHeader>(header).leading as EntryAvatar;
+    expect(avatar.bytes, base64Decode(core.selectedIcon!['base64'] as String));
     await tester.tap(find.byKey(const Key('lock')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('selected-entry-icon')), findsNothing);
+    expect(header, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -8435,7 +8438,8 @@ void main() {
     final core = SyntheticCore()
       ..selectedIcon = {'kind': 'custom_png', 'base64': 'damaged icon'};
     await prepare(tester, core);
-    expect(find.byKey(const Key('selected-entry-icon')), findsNothing);
+    final header = tester.widget<EntryDetailHeader>(find.byType(EntryDetailHeader));
+    expect((header.leading as EntryAvatar).bytes, isNull);
     expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

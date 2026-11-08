@@ -579,7 +579,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       draftFormController.update(error: () => value);
   bool busy = false, syncing = false;
   bool get loadingDetail => inspector.loading;
-  String? get detailError => inspector.error;
   int selectionRequest = 0;
   final entryList = WorkspaceEntryListState();
   int get offset => entryList.offset;
@@ -6130,34 +6129,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ],
           ),
         )
-      : selected == null
-      ? Center(
-          child: Text('选择条目查看详情', style: Theme.of(context).textTheme.bodySmall),
-        )
-      : loadingDetail || detailError != null
-      ? EntryDetailLoadStatus(
-          loading: loadingDetail,
-          error: detailError,
-          onRetry: busy || editing || leaving || selectedEntrySummary == null
-              ? null
-              : () {
-                  final summary = selectedEntrySummary;
-                  if (summary != null) unawaited(selectEntry(summary));
-                },
-        )
       : selectedReadingPane();
 
   Widget selectedReadingPane() {
-    final current = token, id = selected!, detail = selectedDetail;
+    final current = token, id = selected, detail = selectedDetail;
     final request = selectionRequest, started = operation;
     final access = workspaceAccess;
     bool isCurrent() => mounted && started == operation &&
         identical(token, current) && request == selectionRequest &&
         selected == id && identical(selectedDetail, detail);
     return EntryDetailReadingPane.forSession(
-      leading: entryIcon(),
       title: selectedTitle ?? '',
-      location: selectedGroupLocation,
+      groupLocationNode: groupLocationNode,
+      username: selectedEntrySummary?['username'] as String?,
+      iconIndex: selectedEntrySummary?['iconIndex'] as int?,
       favorite: favoriteIDs.contains(id),
       commands: commands,
       editable: current?['editable'] == true,
@@ -6167,6 +6152,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       inspector: inspector,
       access: access,
       entryId: id,
+      onRetry: busy || editing || leaving || selectedEntrySummary == null
+          ? null
+          : () {
+              final summary = selectedEntrySummary;
+              if (summary != null) unawaited(selectEntry(summary));
+            },
       selectionStamp: request,
       isCurrent: isCurrent,
       canRunActions: () => !busy && !editing && !leaving,
