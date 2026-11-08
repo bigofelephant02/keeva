@@ -494,7 +494,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   BuildContext? editorContext;
   final draftDialogs = DraftDialogs();
-  final Set<Route<dynamic>> backupDialogs = {};
+  final backupDialogs = DraftDialogs(allowNested: true);
   List<EntryDraftField> workspaceFields = [];
   DraftAttachmentsController get draftAttachmentsController =>
       ref.read(draftAttachmentsProvider.notifier);
@@ -1489,6 +1489,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   @override
   void dispose() {
     draftDialogs.close(afterFrame: true);
+    settingsDialogs.close(afterFrame: true);
+    backupDialogs.close(afterFrame: true);
     FocusManager.instance.removeListener(undoFocusChanged);
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
@@ -1520,36 +1522,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   ({String selection, VaultSettingsDraft draft})? pendingVaultSettingsDraft;
-  final settingsDialogRoutes = <Route<dynamic>>{};
+  final settingsDialogs = DraftDialogs(allowNested: true);
 
-  Future<T?> showSettingsSubdialog<T>(WidgetBuilder builder) async {
-    final route = DialogRoute<T>(
-      context: context,
-      barrierDismissible: false,
-      builder: builder,
-    );
-    settingsDialogRoutes.add(route);
-    try {
-      final value = await Navigator.of(context).push(route);
-      await route.completed;
-      return value;
-    } finally {
-      settingsDialogRoutes.remove(route);
-    }
-  }
+  Future<T?> showSettingsSubdialog<T>(WidgetBuilder builder) =>
+      settingsDialogs.show<T>(context, builder);
 
   void dismissSettingsDialogs() {
-    final routes = settingsDialogRoutes.toList().reversed.toList();
-    settingsDialogRoutes.clear();
     final editor = editorContext;
-    if (editor != null &&
-        editor.mounted &&
-        routes.contains(ModalRoute.of(editor))) {
+    if (editor != null && editor.mounted &&
+        settingsDialogs.owns(ModalRoute.of(editor))) {
       editorContext = null;
     }
-    for (final route in routes) {
-      if (route.isActive) route.navigator?.removeRoute(route);
-    }
+    settingsDialogs.close();
   }
 
   void clearView({
@@ -1813,29 +1797,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<T?> showBackupDialog<T>({
     required BuildContext context,
     required WidgetBuilder builder,
-  }) async {
-    Route<dynamic>? tracked;
-    try {
-      return await showDialog<T>(
-        context: context,
-        builder: (dialog) {
-          tracked = ModalRoute.of(dialog);
-          if (tracked != null) backupDialogs.add(tracked!);
-          return builder(dialog);
-        },
-      );
-    } finally {
-      backupDialogs.remove(tracked);
-    }
-  }
-
-  void dismissBackupDialogs() {
-    final routes = backupDialogs.toList().reversed;
-    backupDialogs.clear();
-    for (final route in routes) {
-      if (route.isActive) route.navigator?.removeRoute(route);
-    }
-  }
+  }) => backupDialogs.show<T>(context, builder, barrierDismissible: true);
 
   Future<void> restoreBackup(
     BackupReadScope scope,
@@ -1855,7 +1817,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       requireConfirmedMutationState();
     } on PlatformException catch (error) {
       if (isCurrent()) setState(() => failure(error));
-      dismissBackupDialogs();
+      backupDialogs.close();
       return;
     }
     bool restored = false, restoring = false;
@@ -1869,7 +1831,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ),
         onPreparationFailure: (error) {
           setState(() => failure(error));
-          dismissBackupDialogs();
+          backupDialogs.close();
         },
         restore: (revision) {
           restoring = true;
@@ -1887,7 +1849,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       await finishRestoredBackup(
         context: context,
         reopen: () async {
-          dismissBackupDialogs();
+          backupDialogs.close();
           setState(() {
             clearView();
             sessionController.selectSource(sourceSelection);
@@ -1902,7 +1864,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             );
           }
           if (!mounted || request != operation) return false;
-          dismissBackupDialogs();
+          backupDialogs.close();
           setState(() {
             adoptLocation(result);
             busy = false;
@@ -1926,7 +1888,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
       if (!uncertain && (token == null || sourceSelection != selection)) return;
       if (uncertain) {
-        dismissBackupDialogs();
+        backupDialogs.close();
         setState(() {
           clearView();
           sessionController.selectSource(null);
@@ -3357,7 +3319,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void dismissEditor() {
     dismissSettingsDialogs();
     releaseUndoTextFocus();
-    dismissBackupDialogs();
+    backupDialogs.close();
     retireWorkspace();
     for (final controller in structureControllers) {
       controller.clear();
@@ -5265,6 +5227,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       // Finish previously submitted changes before taking the settings snapshot.
       // Failed/conflicting saves retain content and cancel this open attempt.
       if (!await mayLeave() || !valid()) return;
+      final access = workspaceAccess;
+      if (access == null) return;
       setState(() => editing = true);
       final coordinator = mutationCoordinator(current, started);
       bool staged = false, conflict = false;
@@ -5273,7 +5237,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final originalSelection = sourceSelection;
       VaultSettingsDraft? capturedDraft = initialDraft;
       VaultSettingsInputs? inputs;
-      final access = RustVaultWorkspaceAccess(session, valid);
       try {
         await refreshEditingState();
         if (!valid()) return;
@@ -5282,11 +5245,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return;
         final form = inputs = VaultSettingsInputs(snapshot);
         structureControllers = form.controllers;
-        late final DialogRoute<VaultSettingsExit> route;
-        route = DialogRoute<VaultSettingsExit>(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialog) {
+        exit = await settingsDialogs.show<VaultSettingsExit>(
+          context,
+          (dialog) {
+            final route = ModalRoute.of(dialog);
             editorContext = dialog;
             return VaultSettingsDialog(
               snapshot: snapshot,
@@ -5499,7 +5461,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                             selection: selection,
                             draft: draft,
                           );
-                          if (route.isActive)
+                          if (route != null && route.isActive)
                             route.navigator?.removeRoute(route);
                         },
                       );
@@ -5534,13 +5496,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             );
           },
         );
-        settingsDialogRoutes.add(route);
-        try {
-          exit = await Navigator.of(context).push(route);
-          await route.completed;
-        } finally {
-          settingsDialogRoutes.remove(route);
-        }
         if (valid() && staged) {
           await loadGroups();
           if (valid()) await page(offset);

@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 
-/// Owns the modal route of an entry draft. Retiring the draft removes that
-/// exact route even if another system or application dialog is above it.
+/// Owns modal routes for one workflow, including prompts opened inside it.
 class DraftDialogs {
-  DialogRoute<Object?>? _route;
+  DraftDialogs({this.allowNested = false});
+
+  final bool allowNested;
+  final _routes = <DialogRoute<Object?>>[];
+
+  bool owns(Route<dynamic>? route) => _routes.contains(route);
 
   Future<T?> show<T>(
     BuildContext context,
     WidgetBuilder builder, {
     bool barrierDismissible = false,
   }) async {
-    if (_route != null) return null;
+    if (!allowNested && _routes.isNotEmpty) return null;
     final navigator = Navigator.of(context);
     final route = DialogRoute<T>(
       context: context,
@@ -18,23 +22,25 @@ class DraftDialogs {
       barrierDismissible: barrierDismissible,
       builder: builder,
     );
-    _route = route;
+    _routes.add(route);
     try {
       final result = await navigator.push(route);
       await route.completed;
       return result;
     } finally {
-      if (identical(_route, route)) _route = null;
+      _routes.remove(route);
     }
   }
 
   void close({bool afterFrame = false}) {
-    final route = _route;
-    _route = null;
-    if (route == null) return;
+    if (_routes.isEmpty) return;
+    final retiring = _routes.reversed.toList();
+    _routes.clear();
 
     void remove() {
-      if (route.isActive) route.navigator?.removeRoute(route);
+      for (final route in retiring) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      }
     }
 
     if (afterFrame) {

@@ -96,6 +96,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool backingUp = false, browsingBackups = false;
   bool editingEntry = false, creatingEntry = false;
   final groupDialogs = DraftDialogs();
+  final backupDialogs = DraftDialogs(allowNested: true);
   late final workspaceCommands = ActionRegistry({
     ...workspaceNavigationCommands.bindings(
       navigation: () => navigationController,
@@ -238,6 +239,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   @override
   void dispose() {
     groupDialogs.close(afterFrame: true);
+    backupDialogs.close(afterFrame: true);
     entryList.reset();
     idle?.cancel();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(activityPointer);
@@ -606,12 +608,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final transport = access.backupReadAccess;
     if (transport == null) return;
     bool current() => mounted && access.active && identical(access, widget.access);
-    Future<T?> present<T>(WidgetBuilder builder) => showDialog<T>(
-      context: context,
-      useRootNavigator: false,
-      barrierDismissible: false,
-      builder: builder,
-    );
+    Future<T?> present<T>(WidgetBuilder builder) =>
+        backupDialogs.show<T>(context, builder);
     final restored = access.onBackupRestored;
     final canRestore = access.writeAccess != null && restored != null;
     setState(() => browsingBackups = true);
@@ -681,12 +679,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           isCommandCurrent: current,
         ),
         isCurrent: current,
-        presentRetry: (builder) => showDialog<bool>(
-          context: context,
-          useRootNavigator: false,
-          barrierDismissible: false,
-          builder: builder,
-        ),
+        presentRetry: (builder) => backupDialogs.show<bool>(context, builder),
       );
     } on PlatformException catch (failure) {
       if (current()) {
