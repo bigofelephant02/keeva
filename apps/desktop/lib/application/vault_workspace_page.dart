@@ -333,9 +333,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       if (!widget.access.canManageEntryMetadata) {
         recent = [id, ...recent.where((value) => value != id)].take(50).toList();
       }
-      navigationController.showContent(
-        NavigationPane.detail, MediaQuery.sizeOf(context).width,
-      );
+      navigationController.showContent(NavigationPane.detail);
     });
     unawaited(refreshEntryMetadata(record: id));
   }
@@ -366,10 +364,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       selected = null;
       if (clearSearch) {
         search.clear();
-        navigationController.showContent(
-          NavigationPane.entries,
-          MediaQuery.sizeOf(context).width,
-        );
+        navigationController.showContent(NavigationPane.entries);
       } else {
         navigationController.showPane(NavigationPane.entries);
       }
@@ -581,22 +576,19 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       (ModalRoute.of(context)?.isCurrent ?? false);
 
   void focusSearch() {
-    navigationController.showContent(
-      NavigationPane.entries,
-      context.size?.width ?? MediaQuery.sizeOf(context).width,
-    );
+    navigationController.showContent(NavigationPane.entries);
     searchFocus.requestFocus();
     search.selection = TextSelection(baseOffset: 0, extentOffset: search.text.length);
   }
 
+  final workspaceBodyKey = GlobalKey();
+
   void toggleSidebar() {
-    final layout = VaultWorkspaceLayout(
-      context.size?.width ?? MediaQuery.sizeOf(context).width,
-    );
+    final width = workspaceBodyKey.currentContext?.size?.width;
+    if (width == null) return;
     navigationController.toggleSidebar(
-      layout.width,
+      VaultWorkspaceLayout(width).mode,
       hasSelection: selected != null,
-      threeColumnMin: layout.threeColumnMinimum,
     );
   }
 
@@ -841,6 +833,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       child: Focus(
         autofocus: true,
         child: VaultWorkspaceBody(
+          key: workspaceBodyKey,
           navigation: navigation,
           hasSelection: selected != null,
           editorOpen: editingEntry,

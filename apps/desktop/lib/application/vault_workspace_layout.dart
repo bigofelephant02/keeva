@@ -18,9 +18,15 @@ class VaultWorkspaceLayout {
   double get threeColumnMinimum =>
       sidebarWidth + minimumListWidth + minimumDetailWidth + 2 * dividerWidth;
 
-  bool get wide => width >= threeColumnMinimum;
-  bool get medium => !wide && width >= 820;
-  bool get narrow => !wide && !medium;
+  WorkspacePaneMode get mode => width >= threeColumnMinimum
+      ? WorkspacePaneMode.wide
+      : width >= 820
+      ? WorkspacePaneMode.medium
+      : WorkspacePaneMode.narrow;
+
+  bool get wide => mode == WorkspacePaneMode.wide;
+  bool get medium => mode == WorkspacePaneMode.medium;
+  bool get narrow => mode == WorkspacePaneMode.narrow;
 
   NavigationPane? returnFrom(
     WindowNavigation navigation, {

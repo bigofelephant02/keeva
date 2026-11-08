@@ -1945,10 +1945,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       clearSelection();
       if (clearSearch) {
         filter.clear();
-        navigationController.showContent(
-          NavigationPane.entries,
-          MediaQuery.sizeOf(context).width,
-        );
+        navigationController.showContent(NavigationPane.entries);
       } else {
         navigationController.showPane(NavigationPane.entries);
       }
@@ -1956,20 +1953,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await page(0);
   }
 
+  final workspaceBodyKey = GlobalKey();
+
   void toggleSidebar() {
+    final width = workspaceBodyKey.currentContext?.size?.width;
+    if (width == null) return;
     navigationController.toggleSidebar(
-      MediaQuery.sizeOf(context).width,
+      VaultWorkspaceLayout(width, sidebarWidth: sidebarWidth).mode,
       hasSelection: selected != null,
-      threeColumnMin: VaultWorkspaceLayout(0, sidebarWidth: sidebarWidth).threeColumnMinimum,
     );
   }
 
   void focusSearch() {
     if (token == null || editing || leaving || busy) return;
-    navigationController.showContent(
-      NavigationPane.entries,
-      MediaQuery.sizeOf(context).width,
-    );
+    navigationController.showContent(NavigationPane.entries);
     searchFocus.requestFocus();
     filter.selection = TextSelection(
       baseOffset: 0,
@@ -3842,10 +3839,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       selectedUsername = entry['username'] as String?;
       loadingDetail = true;
       error = null;
-      navigationController.showContent(
-        NavigationPane.detail,
-        MediaQuery.sizeOf(context).width,
-      );
+      navigationController.showContent(NavigationPane.detail);
     });
     final request = selectionRequest, id = entry['id'] as String;
     bool valid() =>
@@ -8033,7 +8027,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       });
     }
     final unlocked = token != null;
-    final windowLayout = VaultWorkspaceLayout(MediaQuery.sizeOf(context).width);
+    final windowLayout = VaultWorkspaceLayout(
+      MediaQuery.sizeOf(context).width,
+      sidebarWidth: sidebarWidth,
+    );
     final compactWindow = windowLayout.narrow;
     final nativeWindow = defaultTargetPlatform == TargetPlatform.macOS;
     final returnFrom = windowLayout.returnFrom(
@@ -8331,6 +8328,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 Expanded(
                   child: unlocked
                       ? VaultWorkspaceBody(
+                            key: workspaceBodyKey,
                             navigation: navigation,
                             hasSelection: selected != null,
                             editorOpen: workspaceOpen,

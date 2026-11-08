@@ -1,14 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/window_navigation.dart';
+import 'package:keeplune/application/vault_workspace_layout.dart';
 
 void main() {
   test('window routing does not leak between provider scopes', () {
     final first = ProviderContainer.test();
     final second = ProviderContainer.test();
     first.read(windowNavigationProvider.notifier)
-      ..showContent(NavigationPane.detail, 700)
-      ..toggleSidebar(700, hasSelection: true);
+      ..showContent(NavigationPane.detail)
+      ..toggleSidebar(VaultWorkspaceLayout(700).mode, hasSelection: true);
     expect(first.read(windowNavigationProvider).pane, NavigationPane.groups);
     expect(first.read(windowNavigationProvider).sidebarVisible, isTrue);
     expect(second.read(windowNavigationProvider).pane, NavigationPane.entries);
@@ -20,24 +21,36 @@ void main() {
     () {
       final container = ProviderContainer.test();
       final controller = container.read(windowNavigationProvider.notifier);
-      controller.toggleSidebar(1120, hasSelection: true);
+      controller.toggleSidebar(
+        VaultWorkspaceLayout(1120).mode,
+        hasSelection: true,
+      );
       expect(container.read(windowNavigationProvider).sidebarVisible, isFalse);
-      controller.toggleSidebar(824, hasSelection: true);
+      controller.toggleSidebar(
+        VaultWorkspaceLayout(824).mode,
+        hasSelection: true,
+      );
       expect(
         container.read(windowNavigationProvider).mediumSidebarRequested,
         isTrue,
       );
-      controller.showContent(NavigationPane.detail, 824);
+      controller.showContent(NavigationPane.detail);
       expect(
         container.read(windowNavigationProvider).mediumSidebarRequested,
         isFalse,
       );
-      controller.toggleSidebar(819, hasSelection: true);
+      controller.toggleSidebar(
+        VaultWorkspaceLayout(819).mode,
+        hasSelection: true,
+      );
       expect(
         container.read(windowNavigationProvider).pane,
         NavigationPane.groups,
       );
-      controller.toggleSidebar(819, hasSelection: true);
+      controller.toggleSidebar(
+        VaultWorkspaceLayout(819).mode,
+        hasSelection: true,
+      );
       expect(
         container.read(windowNavigationProvider).pane,
         NavigationPane.entries,
@@ -45,14 +58,33 @@ void main() {
     },
   );
 
+  test('a resized sidebar changes both the panes and sidebar command', () {
+    final container = ProviderContainer.test();
+    final controller = container.read(windowNavigationProvider.notifier);
+    const layout = VaultWorkspaceLayout(850, sidebarWidth: 300);
+    expect(layout.medium, isTrue);
+    controller.showContent(NavigationPane.detail);
+    controller.toggleSidebar(layout.mode, hasSelection: true);
+    final state = container.read(windowNavigationProvider);
+    expect(layout.visiblePanes(state, hasSelection: true).sidebar, isTrue);
+    expect(layout.visiblePanes(state, hasSelection: true).detail, isFalse);
+    expect(state.sidebarVisible, isTrue);
+  });
+
   test(
     'session reset clears detail routing and retains wide sidebar preference',
     () {
       final container = ProviderContainer.test();
       final controller = container.read(windowNavigationProvider.notifier);
-      controller.toggleSidebar(1200, hasSelection: false);
-      controller.showContent(NavigationPane.detail, 1200);
-      controller.toggleSidebar(824, hasSelection: true);
+      controller.toggleSidebar(
+        VaultWorkspaceLayout(1200).mode,
+        hasSelection: false,
+      );
+      controller.showContent(NavigationPane.detail);
+      controller.toggleSidebar(
+        VaultWorkspaceLayout(824).mode,
+        hasSelection: true,
+      );
       controller.resetSession();
       final state = container.read(windowNavigationProvider);
       expect(state.pane, NavigationPane.entries);

@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum NavigationPane { groups, entries, detail }
 
+enum WorkspacePaneMode { narrow, medium, wide }
+
 /// Presentation state only. No vault data, credentials or Rust session tokens.
 class WindowNavigation {
   const WindowNavigation({
@@ -33,7 +35,7 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     );
   }
 
-  void showContent(NavigationPane pane, double width) {
+  void showContent(NavigationPane pane) {
     state = WindowNavigation(
       sidebarVisible: !_sidebarManuallyHidden,
       pane: pane,
@@ -41,17 +43,16 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   }
 
   void toggleSidebar(
-    double width, {
+    WorkspacePaneMode mode, {
     required bool hasSelection,
-    double threeColumnMin = 828,
   }) {
-    if (width < 820) {
+    if (mode == WorkspacePaneMode.narrow) {
       showPane(
         state.pane == NavigationPane.groups
             ? NavigationPane.entries
             : NavigationPane.groups,
       );
-    } else if (width < threeColumnMin && hasSelection) {
+    } else if (mode == WorkspacePaneMode.medium && hasSelection) {
       state = WindowNavigation(
         sidebarVisible: state.sidebarVisible,
         mediumSidebarRequested: !state.mediumSidebarRequested,
