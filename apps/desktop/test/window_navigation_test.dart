@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/window_navigation.dart';
@@ -25,6 +27,35 @@ void main() {
     expect(container.read(windowNavigationProvider).location.group, 'synthetic-group');
     controller.resetSession();
     expect(container.read(windowNavigationProvider).location.section, VaultNavigationSection.all);
+  });
+
+  test('queued navigation writes skip destinations already replaced', () async {
+    final container = ProviderContainer.test();
+    final controller = container.read(windowNavigationProvider.notifier);
+    final writes = <String?>[];
+    final entered = Completer<void>();
+    final finish = Completer<void>();
+    Future<void> remember(String group) {
+      controller.setLocation(VaultNavigationLocation.forGroup(group));
+      return controller.rememberLocation(
+        isCurrent: () => true,
+        write: (location) async {
+          writes.add(location.group);
+          if (location.group == 'first') {
+            entered.complete();
+            await finish.future;
+          }
+        },
+      );
+    }
+
+    final first = remember('first');
+    await entered.future;
+    final second = remember('obsolete');
+    final third = remember('current');
+    finish.complete();
+    await Future.wait([first, second, third]);
+    expect(writes, ['first', 'current']);
   });
 
   test('window routing does not leak between provider scopes', () {

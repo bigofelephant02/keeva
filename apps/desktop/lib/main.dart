@@ -3495,34 +3495,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> restoreNavigationLocation(int started) async {
     final access = workspaceAccess;
     if (access == null) return;
-    final navigationRevision = navigationController.locationRevision;
-    bool isCurrent() => access.active && started == operation &&
-        navigationController.locationRevision == navigationRevision;
-    try {
-      final destination = await restoreVaultNavigation(
-        read: access.navigationLocation,
-        isCurrent: isCurrent,
-        hasGroup: (id) => groups.any((item) => item['id'] == id),
-        loadMoreGroups: () async {
-          if (groups.length >= groupTotal) return false;
-          final previous = groups.length;
-          await loadGroups(more: true);
-          return groups.length > previous;
-        },
-      );
-      if (!isCurrent() || destination == null) return;
-      navigationController.setLocation(destination);
-    } on PlatformException {
-      // Optional presentation metadata must never block authentication.
-    }
-  }
-
-  Future<void> rememberNavigationLocation(RustVaultWorkspaceAccess access) async {
-    try {
-      await access.rememberNavigation(sidebarLocation);
-    } on PlatformException {
-      // Browsing remains available when optional local metadata cannot be saved.
-    }
+    await navigationController.restoreLocation(
+      read: access.navigationLocation,
+      isCurrent: () => access.active && started == operation,
+      hasGroup: (id) => groups.any((item) => item['id'] == id),
+      loadMoreGroups: () async {
+        if (groups.length >= groupTotal) return false;
+        final previous = groups.length;
+        await loadGroups(more: true);
+        return groups.length > previous;
+      },
+    );
   }
 
   Future<void> page(int next, {int? started}) async {
@@ -3533,7 +3516,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final access = workspaceAccess;
     if (current == null || access == null) return;
     if (generation != operation) return;
-    unawaited(rememberNavigationLocation(access));
+    unawaited(navigationController.rememberLocation(
+      write: access.rememberNavigation,
+      isCurrent: () => access.active,
+    ));
     unawaited(refreshStructuralHistory());
     void clearBatch() {
       batchSelecting = false;

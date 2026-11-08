@@ -169,7 +169,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     ),
   );
   bool navigationChosen = false;
-  Future<void> navigationWrite = Future.value();
   bool get loading => entryList.loading;
   bool get recentOnly => sidebarLocation.recent;
   bool get favoritesOnly => sidebarLocation.favorites;
@@ -209,28 +208,18 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final groupsLoaded = loadGroups();
     final metadataLoaded = refreshEntryMetadata();
     if (ref.read(appPreferencesProvider).restoreNavigation) {
-      try {
-        bool isCurrent() =>
-            mounted &&
-            access.active &&
-            identical(access, widget.access) &&
-            !navigationChosen &&
-            search.text.isEmpty;
-        final location = await restoreVaultNavigation(
-          read: () async {
-            final location = await access.navigationLocation();
-            await groupsLoaded;
-            return location;
-          },
-          isCurrent: isCurrent,
-          hasGroup: (id) => groupIndex.containsKey(id),
-        );
-        if (isCurrent() && location != null) {
-          navigationController.setLocation(location);
-        }
-      } catch (_) {
-        // Local presentation state is optional.
-      }
+      await navigationController.restoreLocation(
+        read: () async {
+          final location = await access.navigationLocation();
+          await groupsLoaded;
+          return location;
+        },
+        isCurrent: () =>
+            mounted && access.active && identical(access, widget.access) &&
+            !navigationChosen && search.text.isEmpty &&
+            ref.read(appPreferencesProvider).restoreNavigation,
+        hasGroup: (id) => groupIndex.containsKey(id),
+      );
     }
     await metadataLoaded;
     if (mounted && access.active && !navigationChosen) await load();
@@ -240,10 +229,11 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     navigationChosen = true;
     if (!ref.read(appPreferencesProvider).restoreNavigation) return;
     final access = widget.access;
-    final location = sidebarLocation;
-    navigationWrite = navigationWrite.then((_) async {
-      if (access.active) await access.rememberNavigation(location);
-    }).catchError((Object _) {});
+    unawaited(navigationController.rememberLocation(
+      write: access.rememberNavigation,
+      isCurrent: () => mounted && access.active &&
+          ref.read(appPreferencesProvider).restoreNavigation,
+    ));
   }
 
   @override
