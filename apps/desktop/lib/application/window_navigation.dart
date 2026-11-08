@@ -216,6 +216,23 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     }
   }
 
+  Future<void> navigateToLocation({
+    required VaultNavigationLocation location,
+    required void Function(void Function()) update,
+    required void Function() clearSelection,
+    required Future<void> Function(int offset) load,
+    void Function()? clearSearch,
+    bool showContent = false,
+    String? tagFilter,
+  }) => navigateEntries(
+    clearSelection: () => update(() {
+      clearSelection();
+      clearSearch?.call();
+      chooseLocation(location, showContent: showContent, tagFilter: tagFilter);
+    }),
+    load: load,
+  );
+
   Future<void> navigateEntries({
     required void Function() clearSelection,
     required Future<void> Function(int offset) load,

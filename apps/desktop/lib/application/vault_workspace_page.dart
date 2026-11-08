@@ -466,28 +466,33 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     VaultNavigationLocation location, {
     bool clearSearch = false,
   }) {
-    setState(() {
-      entrySelection.clear();
-      if (clearSearch) search.clear();
-      navigationController.chooseLocation(location, showContent: clearSearch);
-    });
     navigationChosen = true;
-    unawaited(load());
+    unawaited(navigationController.navigateToLocation(
+      location: location,
+      update: setState,
+      clearSelection: entrySelection.clear,
+      clearSearch: clearSearch ? search.clear : null,
+      showContent: clearSearch,
+      load: load,
+    ));
   }
 
   Future<void> filterByTag() async {
     final access = widget.access;
+    final locationRevision = navigationReady ? navigationController.locationRevision : null;
     final tag = await chooseVaultTag(context, tagFilter);
-    if (!mounted || !access.active || !identical(access, widget.access) || tag == null) {
-      return;
-    }
+    if (!mounted || !access.active || !identical(access, widget.access) || tag == null ||
+        (locationRevision != null &&
+            navigationController.locationRevision != locationRevision)) return;
     navigationChosen = true;
-    setState(() {
-      entrySelection.clear();
-      search.clear();
-      navigationController.chooseTag(tag);
-    });
-    await load();
+    await navigationController.navigateToLocation(
+      location: const VaultNavigationLocation(VaultNavigationSection.all),
+      update: setState,
+      clearSelection: entrySelection.clear,
+      clearSearch: search.clear,
+      tagFilter: tag.isEmpty ? null : tag,
+      load: load,
+    );
   }
 
   void navigateEntries({EntryOrder? order, int offset = 0}) {

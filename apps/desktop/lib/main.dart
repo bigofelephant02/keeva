@@ -1632,12 +1632,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool clearSearch = false,
   }) async {
     if (busy || editing || leaving) return;
-    setState(() {
-      clearSelection();
-      if (clearSearch) filter.clear();
-      navigationController.chooseLocation(location, showContent: clearSearch);
-    });
-    await page(0);
+    await navigationController.navigateToLocation(
+      location: location,
+      update: setState,
+      clearSelection: clearSelection,
+      clearSearch: clearSearch ? filter.clear : null,
+      showContent: clearSearch,
+      load: page,
+    );
   }
 
   final workspaceNavigationCommands = WorkspaceNavigationCommands();
@@ -2961,14 +2963,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> filterByTag() async {
     final started = operation;
+    final locationRevision = navigationController.locationRevision;
     final tag = await chooseVaultTag(context, tagFilter);
-    if (!mounted || started != operation || tag == null) return;
-    setState(() {
-      filter.clear();
-      clearSelection();
-      navigationController.chooseTag(tag);
-    });
-    await page(0);
+    if (!mounted || started != operation || tag == null ||
+        navigationController.locationRevision != locationRevision) return;
+    await navigationController.navigateToLocation(
+      location: const VaultNavigationLocation(VaultNavigationSection.all),
+      update: setState,
+      clearSelection: clearSelection,
+      clearSearch: filter.clear,
+      tagFilter: tag.isEmpty ? null : tag,
+      load: page,
+    );
   }
 
   late final LocalEntryMetadataRepository? entryMetadataRepository =
