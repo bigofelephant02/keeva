@@ -7923,26 +7923,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             dismissEditor();
           }
         },
-        const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
-          unawaited(commands.invoke(AppCommand.newEntry));
-        },
-        const SingleActivator(
-          LogicalKeyboardKey.keyN,
-          meta: true,
-          shift: true,
-        ): () {
-          unawaited(commands.invoke(AppCommand.newVault));
-        },
-        const SingleActivator(
-          LogicalKeyboardKey.keyS,
-          meta: true,
-          shift: true,
-        ): () {
-          unawaited(commands.invoke(AppCommand.saveAs));
-        },
-        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
-          unawaited(commands.invoke(AppCommand.save));
-        },
       },
       child: Focus(
         autofocus: true,

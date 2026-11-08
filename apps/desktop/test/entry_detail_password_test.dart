@@ -195,7 +195,7 @@ void main() {
     await overlay;
   });
 
-  testWidgets('new document entry uses the shared login draft and returns the created ID', (
+  testWidgets('new document entry saves through the keyboard command and returns the created ID', (
     tester,
   ) async {
     final access = _EditableAccess()..saves = 1;
@@ -217,7 +217,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<EntryWorkspace>(find.byType(EntryWorkspace)).creating, isTrue);
     await tester.enterText(find.byKey(const Key('workspace-Title')), 'New title');
-    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(created, 'created-entry');
     expect(access.commits, 1);

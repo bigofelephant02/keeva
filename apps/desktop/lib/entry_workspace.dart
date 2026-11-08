@@ -141,6 +141,7 @@ class EntryWorkspace extends StatefulWidget {
     required this.template,
     required this.onTemplateSelected,
     required this.generatePassword,
+    this.onGeneratingChanged,
     required this.groupName,
     this.locationSegments = const [],
     required this.onChooseGroup,
@@ -179,6 +180,7 @@ class EntryWorkspace extends StatefulWidget {
   final Future<void> Function(EntryTemplate) onTemplateSelected;
   final Future<GeneratedPassword?> Function(Map<String, dynamic>)
   generatePassword;
+  final ValueChanged<bool>? onGeneratingChanged;
   final String groupName;
   final List<String> locationSegments;
   final VoidCallback? onChooseGroup;
@@ -485,7 +487,10 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             generate: widget.generatePassword,
             enabled: !inputBlocked,
             onBusyChanged: (value) {
-              if (mounted) setState(() => generating = value);
+              if (mounted) {
+                setState(() => generating = value);
+                widget.onGeneratingChanged?.call(value);
+              }
             },
             onGenerated: (value) {
               setState(() {

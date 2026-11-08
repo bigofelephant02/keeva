@@ -95,6 +95,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     for (final command in [
       AppCommand.open,
       AppCommand.openRecent,
+      AppCommand.newVault,
       AppCommand.lock,
     ])
       if (widget.windowCommands.bindings[command] case final binding?)

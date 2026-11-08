@@ -12,8 +12,14 @@ class EntrySelectionActivator extends ShortcutActivator {
     LogicalKeyboardKey key, {
     bool meta = false,
     bool control = false,
+    bool shift = false,
     required this.enabled,
-  }) : delegate = SingleActivator(key, meta: meta, control: control);
+  }) : delegate = SingleActivator(
+         key,
+         meta: meta,
+         control: control,
+         shift: shift,
+       );
   final SingleActivator delegate;
   final bool Function() enabled;
   @override
@@ -30,19 +36,25 @@ Map<ShortcutActivator, VoidCallback> workspaceShortcutBindings(
   ActionRegistry commands, {
   required bool useMeta,
 }) {
-  final keys = {
-    LogicalKeyboardKey.keyF: AppCommand.find,
-    LogicalKeyboardKey.comma: AppCommand.settings,
-    LogicalKeyboardKey.keyO: AppCommand.open,
-    LogicalKeyboardKey.keyL: AppCommand.lock,
-  };
+  const bindings = [
+    (LogicalKeyboardKey.keyF, false, AppCommand.find),
+    (LogicalKeyboardKey.comma, false, AppCommand.settings),
+    (LogicalKeyboardKey.keyO, false, AppCommand.open),
+    (LogicalKeyboardKey.keyL, false, AppCommand.lock),
+    (LogicalKeyboardKey.keyN, false, AppCommand.newEntry),
+    (LogicalKeyboardKey.keyN, true, AppCommand.newVault),
+    (LogicalKeyboardKey.keyS, false, AppCommand.save),
+    (LogicalKeyboardKey.keyS, true, AppCommand.saveAs),
+  ];
   return {
-    for (final entry in keys.entries)
+    for (final (key, shift, command) in bindings)
       EntrySelectionActivator(
-        entry.key,
+        key,
+        shift: shift,
         meta: useMeta,
         control: !useMeta,
-        enabled: () => commands.isEnabled(entry.value),
-      ): () => unawaited(commands.invoke(entry.value)),
+        enabled: () => commands.isEnabled(command),
+      ): () =>
+          unawaited(commands.invoke(command)),
   };
 }

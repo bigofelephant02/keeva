@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,8 @@ import 'draft_attachments.dart';
 import '../workspace_group_picker.dart';
 import '../src/rust/api.dart' show BridgeEntryDetail;
 import 'accepted_mutation_save.dart';
+import 'action_registry.dart';
+import 'entry_shortcuts.dart';
 import 'draft_history.dart';
 import 'draft_dialogs.dart';
 import 'draft_save.dart';
@@ -62,7 +65,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       .access
       .documentWriteAccess
       ?.call();
-  bool selectingAttachment = false;
+  bool selectingAttachment = false, generating = false;
   final draftDialogs = DraftDialogs();
 
   List<Map<String, dynamic>> attachments = [];
@@ -280,8 +283,15 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     }
   }
 
+  bool get canSave => current && loaded && !saving &&
+      !selectingAttachment && !generating && !blocked && !confirmingDiscard;
+
+  late final draftCommands = ActionRegistry({
+    AppCommand.save: CommandBinding(enabled: () => canSave, execute: save),
+  });
+
   Future<void> save() async {
-    if (!current || saving || selectingAttachment || blocked) return;
+    if (!canSave) return;
     final draft = submission();
     if (!staged && !draft.hasChanges) {
       widget.onClose(false);
@@ -386,6 +396,10 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     },
     child: CallbackShortcuts(
       bindings: {
+        ...workspaceShortcutBindings(
+          draftCommands,
+          useMeta: defaultTargetPlatform == TargetPlatform.macOS,
+        ),
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             unawaited(cancel()),
       },
@@ -428,7 +442,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       staged: staged,
       submissionBlocked: blocked,
       error: error,
-      onSave: save,
+      onSave: () => unawaited(draftCommands.invoke(AppCommand.save)),
       onCancel: staged || blocked ? null : cancel,
       onAddField: (name, protected) {
         setState(
@@ -439,6 +453,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       template: EntryTemplate.login,
       onTemplateSelected: (_) async {},
       generatePassword: (options) => widget.access.generate(revision, options),
+      onGeneratingChanged: (value) => generating = value,
       groupName: location.label ?? '密码库根目录',
       locationSegments: location.segments,
       onChooseGroup: rootGroup == null ? null : chooseGroup,
