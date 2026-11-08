@@ -4,9 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../application/recent_file_history.dart';
+import '../bridge/editing_state.dart';
+import '../preferences_dialog.dart';
 import '../src/rust/frb_generated.dart';
 import 'contracts.dart';
 import 'document_files.dart';
+import 'safe_write_access.dart';
 
 class LinuxDocumentRuntime implements CoreRuntime {
   @override
@@ -125,4 +128,67 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess {
 
   Never _unavailable() =>
       throw const PlatformFailure('unsupported', '此版本仅支持打开现有密码库。');
+}
+
+
+/// Linux keeps the original path after replacement, with no bookmark refresh.
+class LinuxDocumentSafeWriteAccess implements DocumentSafeWriteAccess {
+  LinuxDocumentSafeWriteAccess(
+    this.writer,
+    this.preferences, {
+    this.channel = LinuxDocumentFiles._channel,
+  });
+
+  final MethodChannel channel;
+  final int writer;
+  final AppPreferences preferences;
+  int? registration;
+
+  Map<String, dynamic> _identity(BridgeUnlockState session) => {
+    'host': session.host,
+    'handle': session.handle,
+    'epoch': session.epoch,
+    'writer': writer,
+  };
+
+  @override
+  Future<Map<String, dynamic>?> scope(BridgeUnlockState session) async {
+    final identity = _identity(session);
+    final id = await channel.invokeMethod<int>('prepareDocumentSaveScope', {
+      ...identity,
+      'selection': session.selection,
+    });
+    if (id == null || id <= 0) return null;
+    registration = id;
+    return {
+      ...identity,
+      'registration': id,
+      'backupEnabled': preferences.backupEnabled,
+      'backupLimit': preferences.backupLimit,
+    };
+  }
+
+  @override
+  Future<void> close(BridgeUnlockState session) async {
+    final id = registration;
+    if (id == null) return;
+    registration = null;
+    try {
+      await channel.invokeMethod<bool>('closeDocumentSaveScope', {
+        ..._identity(session),
+        'registration': id,
+      });
+    } catch (_) {
+      // Host retirement can release the scope before this exact close arrives.
+    }
+  }
+
+  @override
+  Future<void> refresh(
+    BridgeUnlockState session, {
+    required int writer,
+    required int revision,
+    required String? name,
+    required bool nameVerified,
+  }) async {}
 }

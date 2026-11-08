@@ -251,3 +251,22 @@ Future<frb.BridgeSaveState> safeSaveVault(
   if (!isCurrent()) throw _revoked();
   return saved;
 }
+
+
+Future<frb.BridgeSaveState> saveDocumentWithScope(
+  BridgeUnlockState session, {
+  required int revision,
+  required bool Function() isCurrent,
+  required DocumentSafeWriteAccess access,
+}) async {
+  try {
+    return await safeSaveVault(
+      session,
+      isCurrent: isCurrent,
+      access: access,
+      expectedRevision: revision,
+    );
+  } finally {
+    await access.close(session);
+  }
+}

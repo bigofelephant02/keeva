@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
+import 'package:keeplune/platform/linux_documents.dart';
+import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/safe_save.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -148,6 +150,56 @@ void main() {
   );
   Future<frb.BridgeSaveState> save() =>
       safeSaveVault(session, access: macosSafeWriteAccess, isCurrent: () => current);
+  for (final outcome in ['saved', 'uncertain', 'revoked']) {
+    test('Linux document save closes the exact registration after $outcome', () async {
+      const linux = MethodChannel('test/linux-document-save');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <String>[];
+      final identity = {'host': 2, 'handle': 1, 'epoch': 1, 'writer': 17};
+      messenger.setMockMethodCallHandler(linux, (call) async {
+        calls.add(call.method);
+        if (call.method == 'prepareDocumentSaveScope') {
+          expect(call.arguments, {...identity, 'selection': 'synthetic'});
+          if (outcome == 'revoked') current = false;
+          return 23;
+        }
+        expect(call.method, 'closeDocumentSaveScope');
+        expect(call.arguments, {...identity, 'registration': 23});
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
+      if (outcome == 'uncertain') api.failure = frb.BridgeSaveError.commitUncertain;
+
+      final saving = saveDocumentWithScope(
+        session,
+        revision: 4,
+        isCurrent: () => current,
+        access: LinuxDocumentSafeWriteAccess(
+          17,
+          const AppPreferences(backupLimit: 6),
+          channel: linux,
+        ),
+      );
+      if (outcome == 'saved') {
+        expect((await saving).savedRevision, BigInt.from(4));
+      } else {
+        await expectLater(
+          saving,
+          throwsA(isA<PlatformException>().having(
+            (error) => error.code, 'code', outcome == 'revoked' ? 'core_4' : 'core_15',
+          )),
+        );
+      }
+      expect(calls, ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
+      expect(api.calls, outcome == 'revoked' ? 0 : 1);
+      if (outcome != 'revoked') {
+        expect(api.request?.registration, BigInt.from(23));
+        expect(api.policy?.automaticEnabled, isTrue);
+        expect(api.policy?.retentionLimit, 6);
+      }
+    });
+  }
+
   test(
     'exact capability and configured backup policy reach typed Rust',
     () async {

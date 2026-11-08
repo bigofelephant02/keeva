@@ -16,6 +16,11 @@ abstract interface class SafeWriteAccess {
   });
 }
 
+/// A file-provider grant that is retained only for a single save operation.
+abstract interface class DocumentSafeWriteAccess implements SafeWriteAccess {
+  Future<void> close(BridgeUnlockState session);
+}
+
 class ChannelSafeWriteAccess implements SafeWriteAccess {
   const ChannelSafeWriteAccess(this.channel);
 
