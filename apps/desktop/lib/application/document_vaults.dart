@@ -66,7 +66,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final CoreRuntime runtime;
   Future<void>? _initializing;
   BigInt? _host, _source;
-  BigInt? _creationHost;
+  BigInt? _creationHost, _openingHost;
   StagedDocument? _creationStage;
   core.BridgeVaultUnlock? _session;
   SelectedDocument? _document;
@@ -176,6 +176,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     try {
       if (generation != _generation) return;
       candidate = core.createDocumentHost();
+      _openingHost = candidate;
       final source = await core.openDocumentSource(
         hostHandle: candidate,
         encryptedPath: selected.encryptedPath,
@@ -185,6 +186,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (_session != null) _revokeClipboard();
       if (_host != null) core.closeDocumentHost(hostHandle: _host!);
       _host = candidate;
+      _openingHost = null;
       candidate = null;
       _source = source;
       _session = null;
@@ -210,7 +212,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
       }
     } finally {
-      if (candidate != null) core.closeDocumentHost(hostHandle: candidate);
+      if (candidate != null && _openingHost == candidate) {
+        _openingHost = null;
+        core.closeDocumentHost(hostHandle: candidate);
+      }
       if (_document?.id != selected.id) await files.release(selected.id);
     }
   }
@@ -381,6 +386,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
+  void _revokeOpening() {
+    final owner = _openingHost;
+    _openingHost = null;
+    if (owner != null) core.closeDocumentHost(hostHandle: owner);
+  }
+
   void _revokeCreation() {
     final owner = _creationHost;
     _creationHost = null;
@@ -402,6 +413,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   @override
   void lock() {
     _generation++;
+    _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
@@ -417,6 +429,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<void> close() async {
     _generation++;
+    _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
@@ -438,6 +451,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   void dispose() {
     _disposed = true;
     _generation++;
+    _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);

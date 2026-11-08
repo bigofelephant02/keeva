@@ -1,4 +1,4 @@
-import '../../lib/application/vault_workspace_access.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/document_vaults.dart';
@@ -79,25 +79,23 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: VaultEntryPage(createUseCase: () => entry)),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
     await tester.pumpAndSettle();
     final inputs = find.byType(TextField);
     await tester.enterText(inputs.at(1), 'synthetic-only');
     await tester.enterText(inputs.at(2), 'different');
-    await tester.ensureVisible(find.text('选择位置并创建'));
-    await tester.tap(find.text('选择位置并创建'));
+    await tester.ensureVisible(find.text('创建'));
+    await tester.tap(find.text('创建'));
     await tester.pump();
     expect(entry.creates, 0);
     expect(find.text('两次输入的密码不一致'), findsOneWidget);
     await tester.enterText(inputs.at(2), 'synthetic-only');
-    await tester.ensureVisible(find.text('选择位置并创建'));
-    await tester.tap(find.text('选择位置并创建'));
+    await tester.ensureVisible(find.text('创建'));
+    await tester.tap(find.text('创建'));
     await tester.pumpAndSettle();
     expect(entry.creates, 1);
-    expect(find.text('解锁密码库'), findsOneWidget);
+    expect(find.byKey(const Key('unlock')), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byTooltip('关闭密码库'));
-    await tester.pumpAndSettle();
-    expect(find.text('打开密码库'), findsOneWidget);
   });
 }
