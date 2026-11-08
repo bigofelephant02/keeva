@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import '../bridge/entry_page.dart';
 import 'entry_order.dart';
 import 'vault_navigation_location.dart';
+import 'vault_workspace_access.dart';
+import 'window_navigation.dart';
 
 /// Collects one stable, bounded Rust projection for sorting and local filters.
 Future<List<Map<String, dynamic>>?> _collectWorkspaceEntries({
@@ -91,6 +93,64 @@ class WorkspaceEntryListState {
     error = null;
     if (clearVisible) entries = const [];
     return ++request;
+  }
+
+  Future<void> loadForSession({
+    required VaultWorkspaceAccess access,
+    required WindowNavigationController navigation,
+    required String query,
+    required Iterable<String> favorites,
+    required List<String> recent,
+    required int offset,
+    required bool Function() sessionIsCurrent,
+    required void Function(void Function()) update,
+    bool Function()? rememberNavigation,
+    bool clearVisible = true,
+    void Function()? onBegin,
+    void Function()? onPublished,
+    void Function()? onFailure,
+  }) {
+    bool current() => access.active && sessionIsCurrent();
+    if (!current()) return Future.value();
+    final selection = navigation.current;
+    if (rememberNavigation != null) {
+      unawaited(navigation.rememberLocation(
+        write: access.rememberNavigation,
+        isCurrent: current,
+        enabled: rememberNavigation,
+      ));
+    }
+    return load(
+      read: access.entries,
+      location: selection.location,
+      query: query,
+      tag: selection.tagFilter,
+      favorites: favorites,
+      order: selection.entrySort.order,
+      descending: selection.entrySort.descending,
+      recent: List.of(recent),
+      offset: offset,
+      expectedEpoch: access is RustVaultWorkspaceAccess ? access.session.epoch : null,
+      sessionIsCurrent: current,
+      update: update,
+      clearVisible: clearVisible,
+      onBegin: onBegin,
+      onPublished: onPublished,
+      onFailure: onFailure,
+    );
+  }
+
+  void searchChanged({
+    required WindowNavigationController navigation,
+    required void Function(void Function()) update,
+    required void Function() clearSelection,
+    required Future<void> Function() reload,
+  }) {
+    navigation.clearTag();
+    update(() {
+      beginSearch(reload);
+      clearSelection();
+    });
   }
 
   Future<void> load({

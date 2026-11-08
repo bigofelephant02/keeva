@@ -280,26 +280,19 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
 
   Future<void> load([int next = 0]) async {
     final access = widget.access;
-    if (navigationReady || navigationChosen) {
-      unawaited(navigationController.rememberLocation(
-        write: access.rememberNavigation,
-        isCurrent: () => mounted && access.active && identical(access, widget.access),
-        enabled: () => ref.read(appPreferencesProvider).restoreNavigation,
-      ));
-    }
-    await entryList.load(
-      read: access.entries,
-      location: sidebarLocation,
+    await entryList.loadForSession(
+      access: access,
+      navigation: navigationController,
       query: search.text,
-      tag: tagFilter,
       favorites: favorites,
-      order: entrySort.order,
-      descending: entrySort.descending,
-      recent: List<String>.of(recent),
+      recent: recent,
       offset: next,
-      sessionIsCurrent: () =>
-          mounted && access.active && identical(access, widget.access),
+      sessionIsCurrent: () => mounted && identical(access, widget.access),
+      rememberNavigation: navigationReady || navigationChosen
+          ? () => ref.read(appPreferencesProvider).restoreNavigation
+          : null,
       update: setState,
+      clearVisible: false,
       onFailure: () => selected = null,
     );
   }
@@ -1001,11 +994,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     search: search,
     searchFocus: searchFocus,
     onSearch: (_) {
-      navigationController.clearTag();
-      setState(() {
-        selected = null;
-        entryList.beginSearch(load);
-      });
+      navigationChosen = true;
+      entryList.searchChanged(
+        navigation: navigationController,
+        update: setState,
+        clearSelection: () => selected = null,
+        reload: load,
+      );
     },
     onNavigate: moveSelectionBy,
     sort: entrySort,

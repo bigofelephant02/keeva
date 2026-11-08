@@ -3323,17 +3323,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> page(int next, {int? started}) async {
     if (!mounted) return;
-    final generation = started ?? operation,
-        current = token,
-        query = filter.text;
+    final generation = started ?? operation;
     final access = workspaceAccess;
-    if (current == null || access == null) return;
-    if (generation != operation) return;
-    unawaited(navigationController.rememberLocation(
-      write: access.rememberNavigation,
-      isCurrent: () => access.active,
-      enabled: () => ref.read(appPreferencesProvider).restoreNavigation,
-    ));
+    if (access == null || generation != operation) return;
     unawaited(refreshStructuralHistory());
     void clearBatch() {
       batchSelecting = false;
@@ -3341,20 +3333,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       batchAnchorID = null;
     }
 
-    await entryList.load(
-      read: access.entries,
-      location: sidebarLocation,
-      query: query,
-      tag: tagFilter,
+    await entryList.loadForSession(
+      access: access,
+      navigation: navigationController,
+      query: filter.text,
       favorites: favoriteIDs,
-      expectedEpoch: current['epoch'] as int,
-      order: entrySort.order,
-      descending: entrySort.descending,
-      recent: List<String>.of(recentEntryIDs),
+      recent: recentEntryIDs,
       offset: next,
-      sessionIsCurrent: () => mounted && generation == operation && access.active,
+      sessionIsCurrent: () => mounted && generation == operation,
+      rememberNavigation: () => ref.read(appPreferencesProvider).restoreNavigation,
       update: setState,
-      clearVisible: true,
       onBegin: clearBatch,
       onPublished: () {
         clearBatch();
@@ -3369,13 +3357,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  void searchChanged(String _) {
-    navigationController.clearTag();
-    setState(() {
-      entryList.beginSearch(() => page(0));
-      clearSelection();
-    });
-  }
+  void searchChanged(String _) => entryList.searchChanged(
+    navigation: navigationController,
+    update: setState,
+    clearSelection: clearSelection,
+    reload: () => page(0),
+  );
 
   Future<void> selectRefreshedEntry(String? id) async {
     if (id == null) return;

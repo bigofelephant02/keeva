@@ -55,6 +55,7 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   bool _sidebarManuallyHidden = false;
   int _locationRevision = 0;
   int get locationRevision => _locationRevision;
+  WindowNavigation get current => state;
 
   Future<void> _locationWrite = Future.value();
 
