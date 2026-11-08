@@ -1,3 +1,4 @@
+import '../bridge/group_queries.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -206,22 +207,30 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   bool current(int token) =>
       mounted && token == request && widget.access.active;
   Future<void> loadGroups() async {
-    final result = <core.BridgeGroupSummary>[];
-    BigInt? revision;
-    try {
-      while (true) {
-        final page = await widget.access.groups(result.length);
-        if (!mounted || !widget.access.active) return;
-        revision ??= page.revision;
-        if (page.revision != revision) throw StateError('Changed');
-        result.addAll(page.groups);
-        if (BigInt.from(result.length) >= page.total) break;
-        if (page.groups.isEmpty || result.length >= 50000)
-          throw StateError('Limit');
+    final access = widget.access;
+    bool current() => mounted && access.active && identical(access, widget.access);
+    Future<void> read({bool retry = true}) async {
+      try {
+        final result = await readGroupSlice(
+          read: access.groups,
+          isCurrent: current,
+          count: 50000,
+          maximumTotal: 50000,
+        );
+        if (result != null && current()) setState(() => groups = result.groups);
+      } on PlatformException catch (failure) {
+        if (retry && current() && {'core_10', 'conflict'}.contains(failure.code)) {
+          await read(retry: false);
+        } else {
+          rethrow;
+        }
       }
-      if (mounted) setState(() => groups = result);
+    }
+
+    try {
+      await read();
     } catch (_) {
-      if (mounted) setState(() => error = '无法读取分组，请重试。');
+      if (current()) setState(() => error = '无法读取分组，请重试。');
     }
   }
 

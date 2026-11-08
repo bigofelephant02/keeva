@@ -6390,44 +6390,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final session = ref.read(windowSessionProvider).session;
     final started = operation, request = ++groupRequest;
     if (session == null) return;
+    final previousCount = groups.length;
+    bool current() =>
+        mounted && started == operation && request == groupRequest;
     try {
-      final previousCount = groups.length;
-      final data = await readGroupPage(session, more ? previousCount : 0);
-      if (!mounted || started != operation || request != groupRequest) return;
-      if (more &&
-          (groupRevision != data.revision ||
-              data.total.toInt() != groupTotal ||
-              data.groups.any((item) => groupIndex.containsKey(item.id)))) {
-        if (retryChanged) {
-          await loadGroups(retryChanged: false, keepCount: previousCount + 100);
-          return;
-        }
-        throw PlatformException(code: 'core_10', message: '分组已改变，请重试加载');
-      }
-      final loaded = [...data.groups];
-      final loadedIDs = data.groups.map((item) => item.id).toSet();
-      if (!more) {
-        final desired =
-            keepCount ?? (previousCount < 100 ? 100 : previousCount);
-        final wanted = desired < data.total.toInt()
-            ? desired
-            : data.total.toInt();
-        while (loaded.length < wanted) {
-          final next = await readGroupPage(session, loaded.length);
-          if (!mounted || started != operation || request != groupRequest)
-            return;
-          if (next.revision != data.revision ||
-              next.total != data.total ||
-              next.groups.isEmpty ||
-              next.groups.any((item) => loadedIDs.contains(item.id))) {
-            throw PlatformException(code: 'core_10', message: '分组已改变，请重试加载');
-          }
-          loaded.addAll(next.groups);
-          loadedIDs.addAll(next.groups.map((item) => item.id));
-        }
-      }
+      final data = await readGroupSlice(
+        read: (offset) => readGroupPage(session, offset),
+        isCurrent: current,
+        count: more ? 100 : keepCount ?? (previousCount < 100 ? 100 : previousCount),
+        previousIDs: more ? groupIndex.keys.toSet() : const {},
+        previousRevision: more ? groupRevision : null,
+        previousTotal: more ? groupTotal : null,
+      );
+      if (data == null || !current()) return;
       final items = [
-        for (final group in loaded)
+        for (final group in data.groups)
           <String, dynamic>{
             'id': group.id,
             'parent': group.parent,
@@ -6443,13 +6420,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ];
       setState(() {
         groups = more ? [...groups, ...items] : items;
-        groupTotal = data.total.toInt();
+        groupTotal = data.total;
         groupRevision = data.revision;
       });
     } on PlatformException catch (e) {
-      if (mounted && started == operation && request == groupRequest) {
+      if (current()) {
         if (retryChanged && (e.code == 'core_10' || e.code == 'conflict')) {
-          await loadGroups(retryChanged: false, keepCount: keepCount);
+          await loadGroups(
+            retryChanged: false,
+            keepCount: more ? previousCount + 100 : keepCount,
+          );
         } else {
           setState(() => failure(e));
         }

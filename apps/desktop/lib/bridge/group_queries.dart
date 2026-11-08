@@ -51,3 +51,40 @@ Future<frb.BridgeGroupPage> readGroupPage(
     );
   }
 }
+
+/// A coherent slice of the Rust group tree. Never publish a partially read
+/// slice when a later page belongs to a different revision or request.
+Future<({List<frb.BridgeGroupSummary> groups, BigInt revision, int total})?>
+readGroupSlice({
+  required Future<frb.BridgeGroupPage> Function(int offset) read,
+  required bool Function() isCurrent,
+  required int count,
+  Set<String> previousIDs = const {},
+  BigInt? previousRevision,
+  int? previousTotal,
+  int? maximumTotal,
+}) async {
+  if (!isCurrent()) return null;
+  final ids = {...previousIDs};
+  final groups = <frb.BridgeGroupSummary>[];
+  var revision = previousRevision;
+  var total = previousTotal;
+  do {
+    final page = await read(ids.length);
+    if (!isCurrent()) return null;
+    final pageTotal = page.total.toInt();
+    revision ??= page.revision;
+    total ??= pageTotal;
+    if (maximumTotal != null && total > maximumTotal) {
+      throw PlatformException(code: 'resourceLimit', message: '密码库分组超出可处理范围');
+    }
+    if (page.revision != revision ||
+        pageTotal != total ||
+        (page.groups.isEmpty && ids.length < total) ||
+        page.groups.any((item) => !ids.add(item.id))) {
+      throw PlatformException(code: 'core_10', message: '分组已改变，请重试加载');
+    }
+    groups.addAll(page.groups);
+  } while (groups.length < count && ids.length < total);
+  return (groups: groups, revision: revision, total: total);
+}
