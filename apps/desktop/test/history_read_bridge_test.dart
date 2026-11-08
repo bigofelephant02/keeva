@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/platform/content_actions.dart';
+import 'package:keeplune/protected_clipboard.dart';
 import 'package:keeplune/bridge/history.dart';
 import 'package:keeplune/bridge/attachments.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -227,6 +230,33 @@ void main() {
     expect(await copy(), isTrue);
     expect(copies.single.method, 'copySensitiveText');
     expect(copies.single.arguments, {'text': api.value, 'seconds': 25});
+  });
+
+  test('a history read cannot copy after the clipboard generation changes', () async {
+    const channel = MethodChannel('test/history-clipboard-generation');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final copies = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      copies.add(call);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final relay = ClipboardRelay(channel)
+      ..platformTransport = const ChannelSensitiveClipboard(channel);
+    final access = RustVaultWorkspaceAccess(
+      session,
+      () => current,
+      clipboard: relay,
+    );
+    api.completing = () {
+      relay.invalidate();
+      unawaited(relay.refresh());
+    };
+
+    expect(await access.copyHistoryField(
+      'entry', 7, 2, 'Password', isSelected: () => true,
+    ), isFalse);
+    expect(copies, isEmpty);
   });
 
   test('explicit field access alone returns bounded content', () async {

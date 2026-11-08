@@ -462,14 +462,21 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = clipboard;
-    if (transport == null || !active || !isSelected()) return false;
-    final value = await historyField(id, revision, index, name);
-    if (!active || !isSelected()) return false;
-    final copied = await transport.copy(
-      value,
-      lifetimeSeconds: clipboardSeconds?.call(),
-    );
-    return active && isSelected() && copied;
+    if (transport == null) return false;
+    Future<bool> copy(bool Function() authorityIsCurrent) async {
+      bool current() => active && isSelected() && authorityIsCurrent();
+      if (!current()) return false;
+      final value = await historyField(id, revision, index, name);
+      if (!current()) return false;
+      final copied = await transport.copy(
+        value,
+        lifetimeSeconds: clipboardSeconds?.call(),
+      );
+      return current() && copied;
+    }
+    return transport is GuardedSensitiveClipboard
+        ? await transport.withCopyAuthority(copy) == true
+        : copy(() => true);
   }
 
   @override
