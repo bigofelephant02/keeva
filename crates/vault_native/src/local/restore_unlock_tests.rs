@@ -178,6 +178,9 @@ fn prepared_mode(saved: bool) -> (Fixture, u64, Arc<RestoreLease>, u64) {
     (f, source, p, reg)
 }
 fn register_restore(f: &Fixture, source: u64, p: &Arc<RestoreLease>) -> u64 {
+    register_restore_for_owner(f.request.host_handle, source, p)
+}
+fn register_restore_for_owner(owner: u64, source: u64, p: &Arc<RestoreLease>) -> u64 {
     let port = KlRestoreScopePort {
         abi_version: 1,
         reserved: 0,
@@ -190,7 +193,7 @@ fn register_restore(f: &Fixture, source: u64, p: &Arc<RestoreLease>) -> u64 {
     assert_eq!(
         unsafe {
             kl_restore_scope_register(
-                f.request.host_handle,
+                owner,
                 source,
                 [29; 32].as_ptr(),
                 b"synthetic.kdbx".as_ptr(),
@@ -730,6 +733,14 @@ fn typed_document_recovery_reopens_after_save_acknowledgement_is_lost() {
     let published = f.bytes();
     assert_ne!(published, original);
     assert!(f.backup_ciphers().contains(&original));
+    #[cfg(target_os = "linux")]
+    if let Some(destination) = std::env::var_os("KEELUNE_DOCUMENT_RECOVERY_CRASH_FIXTURE") {
+        std::fs::rename(f.root.path(), destination).unwrap();
+        // Kill only this fixture process before any Rust destructors run.
+        unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
+        unreachable!("fixture process should have exited");
+    }
+
     assert_eq!(kl_restore_scope_unregister(owner, reg), 0);
     crate::api::abandon_recovery_unlock(owner, token.handle, token.epoch, value.writer).unwrap();
 
@@ -749,6 +760,49 @@ fn typed_document_recovery_reopens_after_save_acknowledgement_is_lost() {
         reopened.meta.database_name.as_deref(),
         Some("Recovered Synthetic")
     );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn typed_document_recovery_cold_reopen_after_process_exit() {
+    use std::os::unix::process::ExitStatusExt;
+    let directory = tempfile::tempdir().unwrap();
+    let fixture = directory.path().join("fixture");
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
+        .arg("typed_document_recovery_reopens_after_save_acknowledgement_is_lost")
+        .env("KEELUNE_DOCUMENT_RECOVERY_CRASH_FIXTURE", &fixture)
+        .output()
+        .unwrap();
+    assert_eq!(child.status.signal(), Some(libc::SIGKILL), "{child:?}");
+
+    let path = fixture.join("vault/synthetic.kdbx");
+    let before = fs::read(&path).unwrap();
+    let owner = crate::hosts().create().unwrap();
+    let source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
+    let provider = Arc::new(RestoreLease {
+        provider: Arc::new(Provider {
+            vault: File::open(fixture.join("vault")).unwrap(),
+            recovery: File::open(fixture.join("recovery")).unwrap(),
+            backup: File::open(fixture.join("backup")).unwrap(),
+            fault: AtomicU32::new(0),
+            requested_mask: AtomicU32::new(0),
+            deny_backup: std::sync::atomic::AtomicBool::new(false),
+        }),
+        before: Mutex::new(None),
+        after: Mutex::new(None),
+        after_status: AtomicU32::new(0),
+        owner,
+        original_writer: 0,
+        minted: Mutex::new(Vec::new()),
+        fault: AtomicU32::new(0),
+    });
+    let reg = register_restore_for_owner(owner, source, &provider);
+    crate::api::cleanup_saved_recovery(owner, source, reg).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert_eq!(kl_restore_scope_unregister(owner, reg), 0);
+    let unlocked = crate::document_entry::unlock(owner, source, PASSWORD).unwrap();
+    assert_eq!(unlocked.vault_name.as_deref(), Some("Recovered Synthetic"));
+    assert_eq!(crate::kl_host_destroy(owner), 0);
 }
 
 #[test]
