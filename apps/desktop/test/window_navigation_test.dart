@@ -1,9 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/window_navigation.dart';
+import 'package:keeplune/application/vault_navigation_location.dart';
 import 'package:keeplune/application/vault_workspace_layout.dart';
 
 void main() {
+  test('sidebar destination and return to entries are published together', () {
+    final container = ProviderContainer.test();
+    final controller = container.read(windowNavigationProvider.notifier);
+    controller.showContent(NavigationPane.detail);
+    final updates = <WindowNavigation>[];
+    container.listen(windowNavigationProvider, (_, value) => updates.add(value));
+    final previous = controller.locationRevision;
+
+    controller.chooseLocation(
+      VaultNavigationLocation.forGroup('synthetic-group'),
+      showContent: true,
+    );
+    expect(updates.single.pane, NavigationPane.entries);
+    expect(updates.single.location.group, 'synthetic-group');
+    expect(controller.locationRevision, previous + 1);
+    controller.showContent(NavigationPane.detail);
+    controller.toggleSidebar(WorkspacePaneMode.narrow, hasSelection: true);
+    expect(container.read(windowNavigationProvider).location.group, 'synthetic-group');
+    controller.resetSession();
+    expect(container.read(windowNavigationProvider).location.section, VaultNavigationSection.all);
+  });
+
   test('window routing does not leak between provider scopes', () {
     final first = ProviderContainer.test();
     final second = ProviderContainer.test();

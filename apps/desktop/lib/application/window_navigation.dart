@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'vault_navigation_location.dart';
+
 enum NavigationPane { groups, entries, detail }
 
 enum WorkspacePaneMode { narrow, medium, wide }
@@ -10,10 +12,12 @@ class WindowNavigation {
     this.sidebarVisible = true,
     this.mediumSidebarRequested = false,
     this.pane = NavigationPane.entries,
+    this.location = const VaultNavigationLocation(VaultNavigationSection.all),
   });
   final bool sidebarVisible;
   final bool mediumSidebarRequested;
   final NavigationPane pane;
+  final VaultNavigationLocation location;
 }
 
 final windowNavigationProvider =
@@ -23,6 +27,8 @@ final windowNavigationProvider =
 
 class WindowNavigationController extends Notifier<WindowNavigation> {
   bool _sidebarManuallyHidden = false;
+  int _locationRevision = 0;
+  int get locationRevision => _locationRevision;
 
   @override
   WindowNavigation build() => const WindowNavigation();
@@ -32,6 +38,7 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
       sidebarVisible: state.sidebarVisible,
       mediumSidebarRequested: state.mediumSidebarRequested,
       pane: pane,
+      location: state.location,
     );
   }
 
@@ -39,13 +46,41 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     state = WindowNavigation(
       sidebarVisible: !_sidebarManuallyHidden,
       pane: pane,
+      location: state.location,
     );
   }
 
-  void toggleSidebar(
-    WorkspacePaneMode mode, {
-    required bool hasSelection,
+  void setLocation(VaultNavigationLocation location) {
+    _locationRevision++;
+    state = WindowNavigation(
+      sidebarVisible: state.sidebarVisible,
+      mediumSidebarRequested: state.mediumSidebarRequested,
+      pane: state.pane,
+      location: location,
+    );
+  }
+
+  void chooseLocation(
+    VaultNavigationLocation location, {
+    required bool showContent,
   }) {
+    _locationRevision++;
+    state = WindowNavigation(
+      sidebarVisible: showContent
+          ? !_sidebarManuallyHidden
+          : state.sidebarVisible,
+      mediumSidebarRequested: !showContent && state.mediumSidebarRequested,
+      location: location,
+    );
+  }
+
+  void clearGroup() {
+    if (state.location.group != null) {
+      setLocation(const VaultNavigationLocation(VaultNavigationSection.all));
+    }
+  }
+
+  void toggleSidebar(WorkspacePaneMode mode, {required bool hasSelection}) {
     if (mode == WorkspacePaneMode.narrow) {
       showPane(
         state.pane == NavigationPane.groups
@@ -57,6 +92,7 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
         sidebarVisible: state.sidebarVisible,
         mediumSidebarRequested: !state.mediumSidebarRequested,
         pane: state.pane,
+        location: state.location,
       );
     } else {
       _sidebarManuallyHidden = state.sidebarVisible;
@@ -64,11 +100,13 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
         sidebarVisible: !state.sidebarVisible,
         mediumSidebarRequested: state.mediumSidebarRequested,
         pane: state.pane,
+        location: state.location,
       );
     }
   }
 
   void resetSession() {
+    _locationRevision++;
     // Preserve the user's wide-window sidebar preference, clear session routing.
     state = WindowNavigation(sidebarVisible: state.sidebarVisible);
   }

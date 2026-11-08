@@ -167,10 +167,13 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   );
   bool navigationChosen = false;
   Future<void> navigationWrite = Future.value();
-  bool loading = true, recentOnly = false, favoritesOnly = false;
+  bool loading = true;
+  bool get recentOnly => sidebarLocation.recent;
+  bool get favoritesOnly => sidebarLocation.favorites;
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
-  String? error, entryListError, selected, group, tagFilter, savedVaultName;
+  String? error, entryListError, selected, tagFilter, savedVaultName;
+  String? get group => sidebarLocation.group;
   ({String id, Uint8List bytes})? selectedIcon;
 
   void updateSelectedIcon(String id, Uint8List? bytes) {
@@ -218,11 +221,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
           hasGroup: (id) => groupIndex.containsKey(id),
         );
         if (isCurrent() && location != null) {
-          setState(() {
-            group = location.group;
-            favoritesOnly = location.favorites;
-            recentOnly = location.recent;
-          });
+          navigationController.setLocation(location);
         }
       } catch (_) {
         // Local presentation state is optional.
@@ -369,11 +368,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     clearSearch: true,
   );
 
-  VaultNavigationLocation get sidebarLocation => VaultNavigationLocation.fromView(
-    group: group,
-    favorites: favoritesOnly,
-    recent: recentOnly,
-  );
+  VaultNavigationLocation get sidebarLocation =>
+      ref.read(windowNavigationProvider).location;
 
   void chooseSection(VaultNavigationSection section) =>
       applySidebarLocation(sidebarLocation.selectSection(section));
@@ -383,17 +379,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     bool clearSearch = false,
   }) {
     setState(() {
-      group = location.group;
-      recentOnly = location.recent;
-      favoritesOnly = location.favorites;
       tagFilter = null;
       selected = null;
-      if (clearSearch) {
-        search.clear();
-        navigationController.showContent(NavigationPane.entries);
-      } else {
-        navigationController.showPane(NavigationPane.entries);
-      }
+      if (clearSearch) search.clear();
+      navigationController.chooseLocation(location, showContent: clearSearch);
     });
     rememberNavigation();
     unawaited(load());
@@ -408,12 +397,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     navigationChosen = true;
     setState(() {
       tagFilter = tag.isEmpty ? null : tag;
-      group = null;
-      recentOnly = false;
-      favoritesOnly = false;
       selected = null;
       search.clear();
-      navigationController.showPane(NavigationPane.entries);
+      navigationController.chooseLocation(
+        const VaultNavigationLocation(VaultNavigationSection.all),
+        showContent: false,
+      );
     });
     await load();
   }
@@ -1031,7 +1020,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       if (saved == true && current()) {
         setState(() {
           selected = null;
-          if (request.operation != GroupOperation.move) group = null;
+          if (request.operation != GroupOperation.move) navigationController.clearGroup();
         });
         navigationController.showPane(NavigationPane.entries);
         await loadGroups();

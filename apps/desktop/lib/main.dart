@@ -228,7 +228,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       sourceNotice;
   int recovery = 0;
   int groupTotal = 0, groupRequest = 0;
-  String? selectedGroup;
+  String? get selectedGroup => sidebarLocation.group;
   final websiteAction = EntryWebsiteAction();
   BridgeEntryDetail? selectedDetail;
   int? get detailRevision => selectedDetail?.revision.toInt();
@@ -645,10 +645,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   List<Map<String, dynamic>> entries = [];
   final Set<String> favoriteIDs = {};
-  bool favoritesOnly = false;
+  bool get favoritesOnly => sidebarLocation.favorites;
   String? tagFilter;
   List<String> recentEntryIDs = [];
-  bool recentOnly = false;
+  bool get recentOnly => sidebarLocation.recent;
   EntryListSort entrySort = const EntryListSort();
   List<String> displayedRecentOrder = [];
   bool loadingFilteredEntries = false;
@@ -1039,7 +1039,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           if (selectedGroup != null &&
               groups.length == groupTotal &&
               !groups.any((group) => group['id'] == selectedGroup)) {
-            setState(() => selectedGroup = null);
+            navigationController.clearGroup();
           }
           await page(0);
           if (!await refreshSucceeded()) return;
@@ -1730,13 +1730,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     indexedGroupSource = null;
     cachedGroupIndex = const {};
     collapsedGroups.clear();
-    selectedGroup = null;
     favoriteIDs.clear();
-    favoritesOnly = false;
     tagFilter = null;
     recentEntryIDs = [];
     displayedRecentOrder = [];
-    recentOnly = false;
     loadingFilteredEntries = false;
     entryListError = null;
     batchSelecting = false;
@@ -1830,7 +1827,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (selectedGroup != null &&
           groups.length == groupTotal &&
           !groups.any((group) => group['id'] == selectedGroup)) {
-        setState(() => selectedGroup = null);
+        navigationController.clearGroup();
       }
       await page(0);
       if (!currentSession()) return;
@@ -1853,11 +1850,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  VaultNavigationLocation get sidebarLocation => VaultNavigationLocation.fromView(
-    group: selectedGroup,
-    favorites: favoritesOnly,
-    recent: recentOnly,
-  );
+  VaultNavigationLocation get sidebarLocation =>
+      ref.read(windowNavigationProvider).location;
 
   Future<void> selectSidebarSection(VaultNavigationSection section) =>
       applySidebarLocation(sidebarLocation.selectSection(section));
@@ -1868,17 +1862,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }) async {
     if (busy || editing || leaving) return;
     setState(() {
-      selectedGroup = location.group;
-      favoritesOnly = location.favorites;
-      recentOnly = location.recent;
       tagFilter = null;
       clearSelection();
-      if (clearSearch) {
-        filter.clear();
-        navigationController.showContent(NavigationPane.entries);
-      } else {
-        navigationController.showPane(NavigationPane.entries);
-      }
+      if (clearSearch) filter.clear();
+      navigationController.chooseLocation(location, showContent: clearSearch);
     });
     await page(0);
   }
@@ -3470,12 +3457,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (!mounted || started != operation || tag == null) return;
     setState(() {
       tagFilter = tag.isEmpty ? null : tag;
-      selectedGroup = null;
-      favoritesOnly = false;
-      recentOnly = false;
+
       filter.clear();
       clearSelection();
-      navigationController.showPane(NavigationPane.entries);
+      navigationController.chooseLocation(
+        const VaultNavigationLocation(VaultNavigationSection.all),
+        showContent: false,
+      );
     });
     await page(0);
   }
@@ -3581,7 +3569,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> restoreNavigationLocation(int started) async {
     final access = workspaceAccess;
     if (access == null) return;
-    bool isCurrent() => access.active && started == operation;
+    final navigationRevision = navigationController.locationRevision;
+    bool isCurrent() => access.active && started == operation &&
+        navigationController.locationRevision == navigationRevision;
     try {
       final destination = await restoreVaultNavigation(
         read: access.navigationLocation,
@@ -3595,11 +3585,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         },
       );
       if (!isCurrent() || destination == null) return;
-      setState(() {
-        selectedGroup = destination.group;
-        favoritesOnly = destination.favorites;
-        recentOnly = destination.recent;
-      });
+      navigationController.setLocation(destination);
     } on PlatformException {
       // Optional presentation metadata must never block authentication.
     }
@@ -6232,7 +6218,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (valid() && staged) {
         setState(() {
           clearSelection();
-          selectedGroup = null;
+          navigationController.clearGroup();
           if (batch != null) {
             batchSelecting = false;
             batchIDs.clear();
