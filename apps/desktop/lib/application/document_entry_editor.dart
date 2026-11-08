@@ -19,6 +19,7 @@ import 'accepted_mutation_save.dart';
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 import 'draft_history.dart';
+import 'draft_form.dart';
 import 'draft_lifecycle.dart';
 import 'draft_dialogs.dart';
 import 'draft_save.dart';
@@ -87,12 +88,19 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
           as String?;
   String? get originalGroup =>
       widget.detail?.location?.group ?? widget.initialGroupId;
-  late final String? initialGroup = originalGroup == rootGroup
-      ? null
-      : originalGroup;
-  late String? group = initialGroup;
-  List<String> get initialTags => widget.detail?.tags ?? const [];
-  late List<String> tags = List.of(initialTags);
+  late DraftForm form = DraftForm(
+    group: originalGroup == rootGroup ? null : originalGroup,
+    initialGroup: originalGroup == rootGroup ? null : originalGroup,
+    tags: widget.detail?.tags ?? const [],
+    initialTags: widget.detail?.tags ?? const [],
+  );
+
+  String? get initialGroup => form.initialGroup;
+  List<String> get initialTags => form.initialTags;
+  String? get group => form.group;
+  List<String> get tags => form.tags;
+  String? get error => form.error;
+  set error(String? value) => form = form.copyWith(error: () => value);
   late WorkspaceDraft initialDraft;
   late DraftLifecycle lifecycle = DraftLifecycle(
     phase: DraftPhase.loading,
@@ -100,7 +108,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   );
   bool loading = true, loaded = false, blocked = false;
   bool get saving => lifecycle.saving;
-  String? error, createdId;
+  String? createdId;
   int attachmentTotal = 0;
   late int revision;
   bool get creating => widget.detail == null;
@@ -196,12 +204,8 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     }
   }
 
-  WorkspaceDraft snapshot() => WorkspaceDraft(
-    fields: [for (final field in fields) field.snapshot()],
-    group: group,
-    template: EntryTemplate.login,
-    tags: tags,
-  );
+  WorkspaceDraft snapshot() =>
+      form.copyWith(fields: [for (final field in fields) field.snapshot()]).snapshot;
 
   void record({bool immediate = false}) {
     if (current && !saving && !staged && !blocked) {
@@ -216,9 +220,12 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       fields = [
         for (final field in draft.fields) EntryDraftField.fromSnapshot(field),
       ];
-      tags = List.of(draft.tags);
-      group = draft.group;
-      error = null;
+      form = form.copyWith(
+        tags: draft.tags,
+        group: () => draft.group,
+        template: draft.template,
+        error: () => null,
+      );
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final field in retired) {
@@ -275,7 +282,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       ),
     );
     if (choice == null || !current || saving || staged || blocked) return;
-    setState(() => group = choice.group);
+    setState(() => form = form.copyWith(group: () => choice.group));
     record(immediate: true);
   }
 
@@ -530,7 +537,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       }),
       tags: tags,
       onTagsChanged: (value) {
-        setState(() => tags = value);
+        setState(() => form = form.copyWith(tags: value));
         record(immediate: true);
       },
     );
