@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
 import '../platform/recovery_directory_access.dart';
-import '../bridge/recovery_cleanup.dart';
 import '../bridge/document_restore.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/backup_read_access.dart';
@@ -530,34 +529,27 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         bool current() => !_disposed && generation == _generation &&
             _host == owner && _source == source;
         final disposition = await prepareRecoveryForUnlock(
+          selection: selection,
           isCurrent: current,
-          inspect: () => readRecoveryState(
-            selection: selection,
-            isCurrent: current,
-            access: (selection) async {
-              final registration = await recovery.openRecoveryRead(selection, owner, source);
-              if (registration == null) return null;
-              return RecoveryDirectoryLease(
-                host: owner,
-                source: source,
-                registration: BigInt.from(registration),
-                release: () => recovery.closeRecoveryRead(owner, registration),
-              );
-            },
-          ),
-          cleanup: () => cleanupSavedRecovery(
-            selection: selection,
-            isCurrent: current,
-            access: (selection) async {
-              final registration = await recovery.openRestoreScope(selection, owner, source);
-              return RecoveryDirectoryLease(
-                host: owner,
-                source: source,
-                registration: BigInt.from(registration),
-                release: () => recovery.closeRestoreScope(owner, registration),
-              );
-            },
-          ),
+          readAccess: (selection) async {
+            final registration = await recovery.openRecoveryRead(selection, owner, source);
+            if (registration == null) return null;
+            return RecoveryDirectoryLease(
+              host: owner,
+              source: source,
+              registration: BigInt.from(registration),
+              release: () => recovery.closeRecoveryRead(owner, registration),
+            );
+          },
+          cleanupAccess: (selection) async {
+            final registration = await recovery.openRestoreScope(selection, owner, source);
+            return RecoveryDirectoryLease(
+              host: owner,
+              source: source,
+              registration: BigInt.from(registration),
+              release: () => recovery.closeRestoreScope(owner, registration),
+            );
+          },
         );
         if (disposition == null || !current()) return;
         if (disposition == VaultRecoveryStatus.unsaved &&

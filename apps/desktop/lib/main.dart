@@ -33,7 +33,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/backup_browser.dart';
 import 'bridge/editing_authorization.dart' as editing_authorization;
-import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'bridge/recovery_discard.dart' as recovery_discard;
 import 'bridge/vault_creation.dart' as vault_creation;
 import 'bridge/recovery_copy.dart' as recovery_copy;
@@ -2211,27 +2210,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         error = null;
       });
       if (recovery != VaultRecoveryStatus.detachedCopy) {
+        final services = ref.read(platformServicesProvider);
         final disposition = await prepareRecoveryForUnlock(
+          selection: selection,
+          readAccess: services.recoveryReadAccess,
+          cleanupAccess: services.recoveryCleanupAccess,
           isCurrent: openedCurrent,
-          inspect: () => readRecoveryState(
-            selection: selection,
-            access: ref.read(platformServicesProvider).recoveryReadAccess,
-            isCurrent: openedCurrent,
-          ),
-          cleanup: () async {
-            try {
-              await recovery_cleanup.cleanupSavedRecovery(
-                selection: selection,
-                access: ref.read(platformServicesProvider).recoveryCleanupAccess,
-                isCurrent: openedCurrent,
-              );
-            } on PlatformException {
-              throw PlatformException(
-                code: 'recovery_unavailable',
-                message: '暂时无法确认上次修改是否已保存，请重新打开密码库后重试。',
-              );
-            }
-          },
         );
         if (disposition == null || !openedCurrent()) return;
         setState(() => recovery = disposition);

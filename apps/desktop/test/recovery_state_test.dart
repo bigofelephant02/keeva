@@ -38,25 +38,6 @@ class RecoveryStateApi extends SyntheticRustApi {
 }
 
 void main() {
-  for (final revoke in [false, true]) {
-    test('failed cleanup cannot turn a saved record into ordinary unlock: revoke=$revoke', () async {
-      var current = true;
-      final result = prepareRecoveryForUnlock(
-        inspect: () async => VaultRecoveryStatus.alreadySaved,
-        cleanup: () async {
-          if (revoke) current = false;
-          throw PlatformException(code: 'cleanup_failed');
-        },
-        isCurrent: () => current,
-      );
-      if (revoke) {
-        expect(await result, isNull);
-      } else {
-        await expectLater(result, throwsA(isA<PlatformException>()));
-      }
-    });
-  }
-
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('dev.keeplune/core');
   late RecoveryStateApi api;
@@ -110,6 +91,34 @@ void main() {
         access: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
         isCurrent: () => current,
       );
+  for (final revoke in [false, true]) {
+    test('failed cleanup cannot turn a saved record into ordinary unlock: revoke=$revoke', () async {
+      api.disposition = frb.BridgeRecoveryDisposition.alreadySaved;
+      final result = prepareRecoveryForUnlock(
+        selection: 'synthetic',
+        readAccess: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
+        cleanupAccess: (selection) async {
+          expect(selection, 'synthetic');
+          expect(closed, [4]);
+          if (revoke) current = false;
+          throw PlatformException(code: 'cleanup_failed');
+        },
+        isCurrent: () => current,
+      );
+      if (revoke) {
+        expect(await result, isNull);
+      } else {
+        await expectLater(
+          result,
+          throwsA(isA<PlatformException>().having(
+            (error) => error.code,
+            'code',
+            'recovery_unavailable',
+          )),
+        );
+      }
+    });
+  }
   for (final (disposition, expected) in [
     (frb.BridgeRecoveryDisposition.none, VaultRecoveryStatus.none),
     (frb.BridgeRecoveryDisposition.unsaved, VaultRecoveryStatus.unsaved),

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
 import '../platform/recovery_directory_access.dart';
+import 'recovery_cleanup.dart';
 
 const _maxInteger = 0x7fffffffffffffff;
 
@@ -18,16 +19,33 @@ enum VaultRecoveryStatus { none, unsaved, alreadySaved, conflict, detachedCopy }
 /// Inspect before authenticating. Only Rust's confirmed saved disposition can
 /// retire the old record and continue to ordinary unlock.
 Future<VaultRecoveryStatus?> prepareRecoveryForUnlock({
-  required Future<VaultRecoveryStatus> Function() inspect,
-  required Future<void> Function() cleanup,
+  required String? selection,
+  required RecoveryDirectoryAccess? readAccess,
+  required RecoveryDirectoryAccess? cleanupAccess,
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent()) return null;
   try {
-    final status = await inspect();
+    final status = await readRecoveryState(
+      selection: selection,
+      access: readAccess,
+      isCurrent: isCurrent,
+    );
     if (!isCurrent()) return null;
     if (status != VaultRecoveryStatus.alreadySaved) return status;
-    await cleanup();
+    try {
+      await cleanupSavedRecovery(
+        selection: selection,
+        access: cleanupAccess,
+        isCurrent: isCurrent,
+      );
+    } catch (_) {
+      if (!isCurrent()) return null;
+      throw PlatformException(
+        code: 'recovery_unavailable',
+        message: '暂时无法确认上次修改是否已保存，请重新打开密码库后重试。',
+      );
+    }
     return isCurrent() ? VaultRecoveryStatus.none : null;
   } catch (_) {
     if (!isCurrent()) return null;
