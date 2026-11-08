@@ -2,6 +2,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+String vaultFileLabel(String name) {
+  final label = name.replaceFirst(RegExp(r'\.kdbx$', caseSensitive: false), '');
+  return label.isEmpty ? '密码库' : label;
+}
+
 /// Size the entire action from the actual shaped text, then center that box.
 class VaultNameLabel extends StatelessWidget {
   const VaultNameLabel(this.name, {super.key, this.enabled = true, this.measureContent = false});
@@ -11,7 +16,7 @@ class VaultNameLabel extends StatelessWidget {
   @override Widget build(BuildContext context) {
     final d = KDesign.of(context);
     final color = enabled ? d.secondary : d.disabled;
-    final label = name.replaceFirst(RegExp(r'\.kdbx$', caseSensitive: false), '');
+    final label = name;
     final style = d.typography.control.copyWith(color: color);
     if (!measureContent) {
       return Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center,

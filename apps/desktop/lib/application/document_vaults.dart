@@ -42,6 +42,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   String? get error;
   bool get canReselect;
   String? get name;
+  String? get vaultTitle;
   bool get unlocked;
   VaultWorkspaceAccess? get workspace;
   Future<bool> open();
@@ -175,8 +176,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   bool busy = false;
   String? error;
   bool canReselect = false;
-  String? _authenticatedName;
-  String? get name => _authenticatedName ?? _document?.name;
+  String? get vaultTitle => _windowSession.vaultTitle;
+  String? get name => vaultTitle ?? _document?.name;
   bool get unlocked => _windowSession.value.session != null;
   VaultWorkspaceAccess? _workspace;
   VaultWorkspaceAccess? get workspace => _workspace;
@@ -299,7 +300,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _workspace = null;
       _document = selected;
       _windowSession.selectedSource = selected.id;
-      _authenticatedName = null;
       if (recentId != null || previous?.id != selected.id) {
         _activeRecentId = recentId;
       }
@@ -582,9 +582,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         isCurrent: openingCurrent,
       );
       if (!published || !sessionCurrent()) return;
-      final authenticatedName = result.vaultName?.trim();
-      _authenticatedName =
-          authenticatedName?.isNotEmpty == true ? authenticatedName : null;
+      _windowSession.vaultTitle = result.vaultName;
       _workspace = RustVaultWorkspaceAccess(
         session,
         sessionCurrent,
@@ -594,8 +592,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         backupReadAccess: backupReadAccess?.call(source.toInt()),
         onVaultRenamed: (name) {
           if (!sessionCurrent()) return;
-          final title = name.trim();
-          _authenticatedName = title.isEmpty ? null : title;
+          _windowSession.vaultTitle = name;
           notifyListeners();
         },
         onBackupRestored: ({required uncertain}) async {
@@ -635,7 +632,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (_host == owner) {
         _host = null;
         _source = null;
-        _windowSession.clearSession();
+        _windowSession.clearSession(preserveVaultTitle: true);
         _workspace = null;
       }
       rethrow;
@@ -668,7 +665,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   void lock() {
-    _windowSession.clearSession(revokePending: true);
+    _windowSession.clearSession(revokePending: true, preserveVaultTitle: true);
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
@@ -701,7 +698,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _document = null;
     _windowSession.selectedSource = null;
     _activeRecentId = null;
-    _authenticatedName = null;
     busy = false;
     error = null;
     canReselect = false;

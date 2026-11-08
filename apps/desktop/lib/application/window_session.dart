@@ -56,6 +56,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   /// Opaque selection identity retained while a vault is locked.
   String? selectedSource;
 
+  String? _vaultTitle;
+  String? get vaultTitle => _vaultTitle;
+
+  set vaultTitle(String? value) {
+    final title = value?.trim();
+    _vaultTitle = title == null || title.isEmpty ? null : title;
+  }
+
   int advance() {
     value = value.advance();
     return value.operation;
@@ -90,7 +98,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     return true;
   }
 
-  void clearSession({bool revokePending = false}) {
+  void clearSession({
+    bool revokePending = false,
+    bool preserveVaultTitle = false,
+  }) {
+    if (!preserveVaultTitle) _vaultTitle = null;
     value = revokePending ? value.retire() : value.withSession(null);
   }
 }

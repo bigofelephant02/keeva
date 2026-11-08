@@ -220,12 +220,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final entryListFocus = FocusNode();
   final inspectorActionFocus = FocusNode();
   Timer? timer, searchTimer;
-  String? name,
-      lockedVaultName,
-      vaultName,
-      error,
-      selected,
-      sourceNotice;
+  String? name, error, selected, sourceNotice;
+  String? get vaultTitle => mounted ? sessionController.vaultTitle : null;
   String? get sourceSelection => mounted ? sessionController.selectedSource : null;
   set sourceSelection(String? value) => sessionController.selectedSource = value;
   int recovery = 0;
@@ -1610,7 +1606,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  void clearView({bool revokePending = false}) {
+  void clearView({
+    bool revokePending = false,
+    bool preserveVaultTitle = false,
+  }) {
     _workspaceAccess = null;
     vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
@@ -1642,9 +1641,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     for (final controller in structureControllers) {
       controller.clear();
     }
-    sessionController.clearSession(revokePending: revokePending);
-    vaultName = null;
-    lockedVaultName = null;
+    sessionController.clearSession(
+      revokePending: revokePending,
+      preserveVaultTitle: preserveVaultTitle,
+    );
     groupList.reset();
     mappedGroupSource = null;
     mappedGroups = const [];
@@ -2472,7 +2472,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return;
         }
         setState(() {
-          vaultName = (result['vaultName'] as String?)?.trim();
+          sessionController.vaultTitle = result['vaultName'] as String?;
           if (resumeSubmittedSave) {
             dirty = true;
             authorized = false;
@@ -2551,7 +2551,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             await revokeVaultUnlockResult(unlockAccess, acceptedUnlock);
           if (current()) {
             setState(() {
-              sessionController.clearSession();
+              sessionController.clearSession(preserveVaultTitle: true);
               if (issue.code != 'cancelled') failure(issue);
             });
           }
@@ -3438,14 +3438,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void retireToAuthentication() {
     final currentName = name, selection = sourceSelection;
-    final currentDisplayName = vaultName?.isNotEmpty == true
-        ? vaultName
-        : lockedVaultName;
     dismissEditor();
     setState(() {
-      clearView(revokePending: true);
+      clearView(revokePending: true, preserveVaultTitle: true);
       name = currentName;
-      lockedVaultName = currentDisplayName;
       sourceSelection = selection;
       busy = false;
       error = null;
@@ -5591,7 +5587,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       setState(() {
                         dirty = candidateDirty;
                         if (mutation['name'] is String)
-                          vaultName = mutation['name'] as String;
+                          sessionController.vaultTitle = mutation['name'] as String;
                       });
                     },
                   );
@@ -6863,7 +6859,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : AppBar(
               key: ValueKey((unlocked, token == null)),
               title: Text(
-                '${token == null ? (name ?? 'Keelune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
+                '${token == null ? (name ?? 'Keelune') : (vaultTitle ?? '密码库')}${dirty ? ' · 未保存' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -7057,7 +7053,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               navigationController: navigationController,
               hasSelection: selected != null,
               editorOpen: workspaceOpen,
-              title: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
+              title: vaultTitle ?? '密码库',
               commands: commands,
               useMetaForShortcuts: useMeta,
               moveEntries: (
@@ -7099,7 +7095,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           busy: busy,
           onRetry: loadRecentVaults,
           commands: commands,
-          name: lockedVaultName ?? name,
+          name: name,
+          vaultTitle: vaultTitle,
           canSwitchSelection: !busy && !leaving,
           recent: recentVaults,
           onUnlock: busy || editing || name == null ? null : unlock,

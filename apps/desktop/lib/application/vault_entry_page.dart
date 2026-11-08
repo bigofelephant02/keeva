@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'vault_workspace_page.dart';
 import '../vault_creation_fields.dart';
+import '../vault_name_label.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,11 +19,6 @@ import 'vault_access_page.dart';
 import 'vault_open_flow.dart';
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
-
-String vaultDisplayName(String value) {
-  final label = value.replaceFirst(RegExp(r'\.kdbx$', caseSensitive: false), '');
-  return label.isEmpty ? '密码库' : label;
-}
 
 /// Shared entry presentation. The injected use case owns all work and state.
 class VaultEntryPage extends ConsumerStatefulWidget {
@@ -285,6 +281,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     commands: commands,
     recent: model.recent,
     name: model.name,
+    vaultTitle: model.vaultTitle,
     canSwitchSelection: !model.busy,
     password: password,
     obscurePassword: obscure,
@@ -343,7 +340,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
                   onGenerateRoute: (_) => MaterialPageRoute<void>(
                     builder: (_) => VaultWorkspacePage(
                       access: workspace,
-                      name: vaultDisplayName(model.name ?? '密码库'),
+                      name: model.vaultTitle ?? vaultFileLabel(model.name ?? '密码库'),
                       windowCommands: commands,
                     ),
                   ),

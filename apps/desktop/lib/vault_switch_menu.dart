@@ -118,10 +118,7 @@ class VaultSwitchMenu extends StatelessWidget {
                     child: Text(
                       _recentOnly
                           ? location.name
-                          : location.name.replaceFirst(
-                              RegExp(r'\.kdbx$', caseSensitive: false),
-                              '',
-                            ),
+                          : vaultFileLabel(location.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: design.typography.control,

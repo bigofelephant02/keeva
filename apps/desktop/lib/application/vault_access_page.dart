@@ -7,6 +7,7 @@ import '../entry_theme.dart';
 import '../platform/contracts.dart' show RecentLocation;
 import '../secure_input.dart';
 import '../vault_switch_menu.dart';
+import '../vault_name_label.dart';
 import 'action_registry.dart';
 
 const missingVaultPassword = '请输入主密码';
@@ -79,6 +80,7 @@ class VaultAccessPage extends StatelessWidget {
     required ValueChanged<String>? onUnlock,
     VoidCallback? onEmptyPassword,
     String? name,
+    String? vaultTitle,
     bool showCreate = true,
     bool showSettings = true,
     bool busy = false,
@@ -165,7 +167,7 @@ class VaultAccessPage extends StatelessWidget {
       focusKey: focusKey,
       selector: VaultSwitchMenu(
         key: const Key('locked-vault-menu'),
-        name: name ?? recent.firstOrNull?.name ?? '密码库',
+        name: vaultTitle ?? vaultFileLabel(name ?? recent.firstOrNull?.name ?? '密码库'),
         enabled: canSwitchSelection,
         recent: recent,
         onClear: commands.callback(AppCommand.clearRecent),
