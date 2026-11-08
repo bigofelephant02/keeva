@@ -660,21 +660,11 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               const Divider(height: 1),
               Expanded(
                 child: VaultWorkspacePanes(
+                  layout: layout,
                   sidebar: panes.sidebar
-                      ? SizedBox(
-                          width: layout.narrow ? layout.width : layout.sidebarWidth,
-                          child: navigationPane(layout.sidebarWidth),
-                        )
+                      ? navigationPane(layout.sidebarPaneWidth)
                       : null,
-                  entries: panes.entries
-                      ? SizedBox(
-                          width: layout.listPaneWidth(
-                            VaultWorkspaceLayout.defaultListWidth,
-                            sidebarVisible: panes.sidebar,
-                          ),
-                          child: listPane(),
-                        )
-                      : null,
+                  entries: panes.entries ? listPane() : null,
                   detail: panes.detail ? detailPane() : null,
                 ),
               ),

@@ -45,6 +45,8 @@ class VaultWorkspaceLayout {
     );
   }
 
+  double get sidebarPaneWidth => narrow ? width : sidebarWidth;
+
   double maxListWidth({required bool sidebarVisible}) =>
       (width -
               (sidebarVisible ? sidebarWidth + dividerWidth : 0) -
@@ -67,6 +69,8 @@ class VaultWorkspaceLayout {
 class VaultWorkspacePanes extends StatelessWidget {
   const VaultWorkspacePanes({
     super.key,
+    required this.layout,
+    this.preferredListWidth = VaultWorkspaceLayout.defaultListWidth,
     this.sidebar,
     this.entries,
     this.detail,
@@ -78,15 +82,25 @@ class VaultWorkspacePanes extends StatelessWidget {
     ),
   });
 
+  final VaultWorkspaceLayout layout;
+  final double preferredListWidth;
   final Widget? sidebar, entries, detail;
   final Widget sidebarDivider, detailDivider;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      if (sidebar case final pane?) pane,
+      if (sidebar case final pane?)
+        SizedBox(width: layout.sidebarPaneWidth, child: pane),
       if (sidebar != null && entries != null) sidebarDivider,
-      if (entries case final pane?) pane,
+      if (entries case final pane?)
+        SizedBox(
+          width: layout.listPaneWidth(
+            preferredListWidth,
+            sidebarVisible: sidebar != null,
+          ),
+          child: pane,
+        ),
       if (entries != null && detail != null) detailDivider,
       if (detail case final pane?) Expanded(child: pane),
     ],

@@ -9309,11 +9309,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                 .clamp(VaultWorkspaceLayout.minimumListWidth, maxListWidth)
                                 .toDouble();
                             return VaultWorkspacePanes(
+                              layout: layout,
+                              preferredListWidth: entryListWidth,
                               sidebar: showSidebar
                                   ? contextPane(
                                     Container(
                                       key: const Key('sidebar-pane'),
-                                      width: narrow ? width : sidebarWidth,
                                       child: Material(
                                         color: Theme.of(context)
                                             .colorScheme
@@ -9723,9 +9724,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               entries: showList
                                   ? contextPane(
                                     Container(
-                                      width: layout.listPaneWidth(
-                                        entryListWidth, sidebarVisible: showSidebar,
-                                      ),
                                       child: Material(
                                         color: Theme.of(context)
                                             .colorScheme

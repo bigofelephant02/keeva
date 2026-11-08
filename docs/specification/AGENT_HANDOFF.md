@@ -1,3 +1,7 @@
+## 2026-11-08 共享工作区分栏测量
+
+VaultWorkspacePanes 按共享 VaultWorkspaceLayout 应用分栏尺寸；调用方只传可见内容和可选分隔器。工作区内容与命令容器仍分开。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用浏览位置恢复格式
 
 VaultNavigationLocation 是共享浏览位置格式。Mac 沿用授权来源键，文档宿主沿用私有元数据目录及根 UUID 键，因此相同根 UUID 的副本共享记录。Linux 只构建，不开窗。
