@@ -208,19 +208,11 @@ const gchar* string_argument(FlValue* args, const char* key) {
       ? fl_value_get_string(value) : nullptr;
 }
 
-bool is_private_directory(const char* path) {
-  struct stat info {};
-  return lstat(path, &info) == 0 && S_ISDIR(info.st_mode) &&
-      info.st_uid == geteuid() && (info.st_mode & 0777) == 0700;
-}
-
-DirectoryGrant* open_backup_directory() {
+DirectoryGrant* open_backup_directory(bool create, bool* missing = nullptr) {
   g_autofree gchar* path = g_build_filename(
       g_get_user_state_dir(), "keelune", "backups", nullptr);
-  if (g_mkdir_with_parents(path, 0700) != 0 || !is_private_directory(path)) {
-    return nullptr;
-  }
-  return DirectoryGrant::Open(path);
+  if (create && g_mkdir_with_parents(path, 0700) != 0) return nullptr;
+  return DirectoryGrant::OpenPrivate(path, missing);
 }
 
 void source_identity(const char* canonical_path, uint8_t (&identity)[32]) {
@@ -259,24 +251,23 @@ void document_backup_read(FlMethodCall* call, bool prepare) {
   const auto* selection = string_argument(args, "selection");
   g_autofree gchar* resolved = selection != nullptr && g_path_is_absolute(selection)
       ? realpath(selection, nullptr) : nullptr;
-  g_autofree gchar* backup = g_build_filename(
-      g_get_user_state_dir(), "keelune", "backups", nullptr);
-  struct stat file {}, directory {};
+  struct stat file {};
   const bool valid = register_scope != nullptr && source != 0 &&
       token.handle != 0 && token.epoch != 0 && resolved != nullptr &&
       lstat(resolved, &file) == 0 && S_ISREG(file.st_mode);
   KlBackupReadIdentity result{};
   uint32_t status = KL_STORAGE_UNAVAILABLE;
-  if (valid && lstat(backup, &directory) != 0 && errno == ENOENT) {
-    status = KL_OK;
-  } else if (valid && is_private_directory(backup)) {
-    if (auto* grant = DirectoryGrant::Open(backup)) {
+  if (valid) {
+    bool missing = false;
+    if (auto* grant = open_backup_directory(false, &missing)) {
       uint8_t identity[32];
       source_identity(resolved, identity);
       const auto port = grant->OutputPort();
       status = register_scope(host, source, token, identity,
           {1, 0, port.context, port.retain, port.release, port.with_scope}, &result);
       DirectoryGrant::Release(grant);
+    } else if (missing) {
+      status = KL_OK;
     }
   }
   dlclose(library);
@@ -339,18 +330,14 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
         g_autofree gchar* canonical = realpath(parent, nullptr);
         g_autofree gchar* recovery = g_build_filename(
             g_get_user_state_dir(), "keelune", "recovery", nullptr);
-        struct stat recovery_directory {};
-        const bool absent = read_only && lstat(recovery, &recovery_directory) != 0 &&
-            errno == ENOENT;
-        if (absent) {
-          status = KL_OK;
-        } else if (g_strcmp0(parent, canonical) == 0 &&
-            (read_only || g_mkdir_with_parents(recovery, 0700) == 0) &&
-            is_private_directory(recovery)) {
-          auto* store = DirectoryGrant::Open(recovery);
+        if (g_strcmp0(parent, canonical) == 0 &&
+            (read_only || g_mkdir_with_parents(recovery, 0700) == 0)) {
+          bool missing = false;
+          auto* store = DirectoryGrant::OpenPrivate(recovery, &missing);
+          if (read_only && missing) status = KL_OK;
           if (store != nullptr && save) {
             if (auto* vault = DirectoryGrant::Open(canonical)) {
-              auto* scopes = new DocumentDirectoryScopes{vault, store, open_backup_directory()};
+              auto* scopes = new DocumentDirectoryScopes{vault, store, open_backup_directory(true)};
               status = register_save(host, writer, token, scopes->SavePort(), &registration);
               DocumentDirectoryScopes::Release(scopes);
             } else {

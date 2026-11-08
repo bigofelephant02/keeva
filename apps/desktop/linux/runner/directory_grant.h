@@ -12,6 +12,7 @@
 class DirectoryGrant {
  public:
   static DirectoryGrant* Open(const char* path);
+  static DirectoryGrant* OpenPrivate(const char* path, bool* missing = nullptr);
   static void Retain(void* context);
   static void Release(void* context);
 
@@ -21,7 +22,7 @@ class DirectoryGrant {
   void Revoke();
 
  private:
-  DirectoryGrant(int descriptor, const char* path);
+  DirectoryGrant(int descriptor, const char* path, bool require_private);
   ~DirectoryGrant();
 
   KlLocalScope Scope();
@@ -33,6 +34,7 @@ class DirectoryGrant {
 
   const int descriptor_;
   const std::string path_;
+  const bool require_private_;
   std::atomic_uint references_{1};
   std::mutex mutex_;
   bool revoked_ = false;

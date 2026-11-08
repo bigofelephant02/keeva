@@ -1,11 +1,21 @@
 #include "directory_grant.h"
 
+#include <cerrno>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
-DirectoryGrant::DirectoryGrant(int descriptor, const char* path)
-    : descriptor_(descriptor), path_(path) {}
+namespace {
+
+bool IsPrivate(const struct stat& info) {
+  return info.st_uid == geteuid() && (info.st_mode & 0777) == 0700;
+}
+
+}  // namespace
+
+DirectoryGrant::DirectoryGrant(int descriptor, const char* path,
+                               bool require_private)
+    : descriptor_(descriptor), path_(path), require_private_(require_private) {}
 
 DirectoryGrant::~DirectoryGrant() { close(descriptor_); }
 
@@ -13,7 +23,23 @@ DirectoryGrant* DirectoryGrant::Open(const char* path) {
   if (path == nullptr) return nullptr;
   const int descriptor = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   if (descriptor < 0) return nullptr;
-  return new DirectoryGrant(descriptor, path);
+  return new DirectoryGrant(descriptor, path, false);
+}
+
+DirectoryGrant* DirectoryGrant::OpenPrivate(const char* path, bool* missing) {
+  if (missing != nullptr) *missing = false;
+  if (path == nullptr) return nullptr;
+  const int descriptor = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+  if (descriptor < 0) {
+    if (missing != nullptr) *missing = errno == ENOENT;
+    return nullptr;
+  }
+  struct stat info {};
+  if (fstat(descriptor, &info) != 0 || !IsPrivate(info)) {
+    close(descriptor);
+    return nullptr;
+  }
+  return new DirectoryGrant(descriptor, path, true);
 }
 
 void DirectoryGrant::Retain(void* context) {
@@ -33,7 +59,10 @@ void DirectoryGrant::Revoke() {
 uint32_t DirectoryGrant::CheckIdentity() const {
   struct stat opened {}, selected {};
   if (revoked_ || fstat(descriptor_, &opened) != 0 ||
-      stat(path_.c_str(), &selected) != 0 || !S_ISDIR(selected.st_mode) ||
+      (require_private_ ? lstat(path_.c_str(), &selected)
+                        : stat(path_.c_str(), &selected)) != 0 ||
+      !S_ISDIR(selected.st_mode) ||
+      (require_private_ && !IsPrivate(selected)) ||
       opened.st_dev != selected.st_dev || opened.st_ino != selected.st_ino) {
     return KL_STALE_EPOCH;
   }
