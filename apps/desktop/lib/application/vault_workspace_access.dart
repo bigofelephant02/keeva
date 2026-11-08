@@ -29,6 +29,7 @@ import '../bridge/attachments.dart';
 import '../bridge/history.dart';
 import '../history_dialog.dart' show HistoryRestoreSaveResult;
 import 'history_mutation.dart';
+import 'mutation_save.dart';
 import '../platform/content_actions.dart';
 import '../platform/attachment_export_access.dart';
 import '../bridge/attachment_export.dart';
@@ -240,6 +241,40 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       isCurrent: () => active && isCurrent(),
     ));
   }
+  Future<MutationSaveResult> saveVaultSettings({
+    required VaultSettingsSnapshot snapshot,
+    required Map<String, dynamic> mutation,
+    required MutationSaveCoordinator coordinator,
+    required bool staged,
+    required bool Function() isCommandCurrent,
+    required void Function(bool dirty) onStaged,
+    Future<void> Function(int revision)? saveRevision,
+  }) {
+    bool current() => active && isCommandCurrent() && snapshot.matches(session);
+    return coordinator.run(
+      staged: staged,
+      method: 'mutate',
+      arguments: const {},
+      isCurrent: current,
+      invoke: (method, arguments) async {
+        if (method == 'mutate') {
+          if (await documentCleanRevision() != BigInt.from(snapshot.revision)) {
+            throw PlatformException(code: 'core_10');
+          }
+          return mutateStructure(mutation, snapshot.revision, isCurrent: current);
+        }
+        final revision = arguments['expectedRevision'] as int;
+        if (saveRevision == null) {
+          await saveDocument(BigInt.from(revision), isCommandCurrent: current);
+        } else {
+          await saveRevision(revision);
+        }
+        return {'dirty': false};
+      },
+      onStaged: onStaged,
+    );
+  }
+
   final BackupReadAccess? backupReadAccess;
 
   final Future<bool> Function({required bool uncertain})? onBackupRestored;

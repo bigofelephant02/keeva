@@ -5293,13 +5293,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       saved: false,
                       staged: staged,
                     );
-                  final result = await coordinator.run(
+                  final result = await access.saveVaultSettings(
+                    snapshot: snapshot,
+                    mutation: mutation,
+                    coordinator: coordinator,
                     staged: staged,
-                    method: 'mutate',
-                    arguments: {'mutation': mutation},
-                    isCurrent: () => valid() && dialog.mounted,
-                    invoke: (method, arguments) =>
-                        invokeSessionCommand(current!, method, arguments),
+                    isCommandCurrent: () => valid() && dialog.mounted,
+                    saveRevision: (revision) async {
+                      await saveBoundSession(current!, expectedRevision: revision);
+                    },
                     onStaged: (candidateDirty) {
                       publishMutationReceipt(coordinator, current);
                       staged = true;

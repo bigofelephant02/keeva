@@ -436,23 +436,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
                 return VaultSettingsSaveResult(saved: false, staged: staged());
               }
               try {
-                final result = await coordinator.run(
+                final result = await writable.saveVaultSettings(
+                  snapshot: snapshot,
+                  mutation: mutation,
+                  coordinator: coordinator,
                   staged: staged(),
-                  method: 'mutate',
-                  arguments: const {},
-                  isCurrent: dialogCurrent,
-                  invoke: (method, arguments) async {
-                    if (method == 'mutate') {
-                      if (await writable.documentCleanRevision() != BigInt.from(snapshot.revision)) {
-                        throw PlatformException(code: 'core_10');
-                      }
-                      return writable.mutateStructure(
-                        mutation, snapshot.revision, isCurrent: dialogCurrent,
-                      );
-                    }
-                    await writable.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
-                    return {'dirty': false};
-                  },
+                  isCommandCurrent: dialogCurrent,
                   onStaged: (_) {},
                 );
                 final saved = result == MutationSaveResult.saved && dialogCurrent();
