@@ -1,3 +1,7 @@
+## 2026-11-08 共用验证码面板
+
+entry_totp_panel.dart 是共用的显示和操作组件；main.dart 与文档宿主暂各自管理刷新和复制生命周期。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用附件面板
 
 文档宿主在会话导航器内打开 AttachmentsDialog。Mac 继续注入既有的导出与编辑动作；Linux 和 Android 尚未接入导出授权。Linux 只构建，不开窗。

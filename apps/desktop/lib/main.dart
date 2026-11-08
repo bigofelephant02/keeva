@@ -8,6 +8,7 @@ import 'welcome_page.dart';
 import 'entry_theme.dart';
 import 'save_conflict_dialog.dart';
 import 'entry_avatar.dart';
+import 'entry_totp_panel.dart';
 import 'vault_detail_field.dart';
 import 'entry_detail_layout.dart';
 import 'entry_presentation.dart';
@@ -8853,83 +8854,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               const Text('已显示的字段将在 30 秒后隐藏'),
             ],
             const SizedBox(height: KSpace.xl),
-            if (totpError != null && !selectedRecycled)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(totpError!)),
-                    KTextAction(
-                      onPressed: busy || editing || copyingTotp
-                          ? null
-                          : totpCopyFailed && totp?.validAt(totpUnixNow) == true
-                          ? copyTotp
-                          : loadTotp,
-                      child: Text(
-                        totpCopyFailed && totp?.validAt(totpUnixNow) == true
-                            ? '重试复制'
-                            : '重试加载',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (totp?.validAt(totpUnixNow) == true && !selectedRecycled)
-              Padding(
-                key: const Key('totp-panel'),
-                padding: const EdgeInsets.only(bottom: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '验证码',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const Spacer(),
-                        KIconButton(
-                          key: const Key('copy-totp'),
-                          tooltip: '复制验证码',
-                          onPressed:
-                              busy ||
-                                  editing ||
-                                  copyingTotp ||
-                                  totp?.validAt(totpUnixNow) != true
-                              ? null
-                              : copyTotp,
-                          icon: const Icon(
-                            Icons.copy_outlined,
-                            semanticLabel: '复制验证码',
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      totp!.code,
-                      semanticsLabel: '验证码 ${totp!.code.split('').join(' ')}',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            letterSpacing: 2,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      totpRemaining > 5
-                          ? '$totpRemaining 秒后更新'
-                          : totpRemaining > 0
-                          ? '$totpRemaining 秒后更新 · 即将更新'
-                          : '正在更新…',
-                      style: TextStyle(
-                        color: totpRemaining > 0 && totpRemaining <= 5
-                            ? Theme.of(context).colorScheme.error
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const Divider(),
-                  ],
-                ),
+            if (!selectedRecycled &&
+                (totpError != null || totp?.validAt(totpUnixNow) == true))
+              EntryTotpPanel(
+                code: totp?.validAt(totpUnixNow) == true ? totp!.code : null,
+                remaining: totpRemaining,
+                error: totpError,
+                onCopy: busy || editing || copyingTotp ? null : copyTotp,
+                retryCopy: totpCopyFailed && totp?.validAt(totpUnixNow) == true,
+                onRetry: busy || editing || copyingTotp
+                    ? null
+                    : totpCopyFailed && totp?.validAt(totpUnixNow) == true
+                    ? copyTotp
+                    : loadTotp,
               ),
             detailFields(),
             EntryDetailModified(selectedEntrySummary?['modifiedAt'] as int?),

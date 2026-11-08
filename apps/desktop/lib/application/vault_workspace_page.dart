@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_avatar.dart';
+import '../entry_totp_panel.dart';
 import '../entry_detail_layout.dart';
 import '../vault_detail_field.dart';
 import '../entry_presentation.dart';
@@ -948,6 +949,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         if (metadata != null && fields != null) ...[
           if (metadata.fields.any((field) => field.name == 'otp' && !field.empty))
             _TotpView(
+              key: ValueKey(metadata.revision),
               access: widget.access,
               id: widget.id,
               revision: metadata.revision.toInt(),
@@ -978,6 +980,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
 
 class _TotpView extends StatefulWidget {
   const _TotpView({
+    super.key,
     required this.access,
     required this.id,
     required this.revision,
@@ -992,7 +995,7 @@ class _TotpView extends StatefulWidget {
 class _TotpViewState extends State<_TotpView> {
   EntryTotp? value;
   Timer? clock;
-  bool reading = false;
+  bool reading = false, copying = false, copyFailed = false;
   String? error;
   int get now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
   @override
@@ -1025,6 +1028,7 @@ class _TotpViewState extends State<_TotpView> {
       if (mounted && widget.access.active)
         setState(() {
           value = result;
+          copyFailed = false;
           error = result == null ? '无法生成一次性密码。' : null;
         });
     } catch (_) {
@@ -1035,53 +1039,44 @@ class _TotpViewState extends State<_TotpView> {
     }
   }
 
+  Future<void> copy() async {
+    if (copying || !widget.access.active) return;
+    setState(() {
+      copying = true;
+      copyFailed = false;
+      error = null;
+    });
+    var copied = false;
+    try {
+      copied = await widget.access.copyTotp(widget.id, widget.revision);
+    } catch (_) {
+      // The common panel offers the same retry for failed clipboard writes.
+    }
+    if (!mounted || !widget.access.active) return;
+    setState(() {
+      copying = false;
+      copyFailed = !copied;
+      error = copied ? null : '未能复制验证码，请重试。';
+    });
+    if (copied) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const KToast(content: Text('已复制验证码，将自动清除')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final d = KDesign.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('一次性密码', style: d.typography.caption.copyWith(color: d.accent)),
-          const SizedBox(height: 8),
-          if (value != null && value!.validAt(now)) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Text(value!.code, style: d.typography.pageTitle),
-                ),
-                if (widget.access.canCopy)
-                  KIconButton(
-                    tooltip: '复制一次性密码',
-                    icon: const Icon(Icons.copy_outlined),
-                    onPressed: () async {
-                      try {
-                        final copied = await widget.access.copyTotp(
-                          widget.id,
-                          widget.revision,
-                        );
-                        if (mounted && widget.access.active)
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            KToast(content: Text(copied ? '已复制' : '未能复制，请重试。')),
-                          );
-                      } catch (_) {
-                        if (mounted) setState(() => error = '未能复制，请重试。');
-                      }
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: value!.remainingAt(now) / value!.period,
-            ),
-          ] else if (error != null)
-            KTextAction(onPressed: refresh, child: Text(error!))
-          else
-            const CircularProgressIndicator(),
-        ],
-      ),
+    final timestamp = now;
+    final code = value?.validAt(timestamp) == true ? value : null;
+    return EntryTotpPanel(
+      code: code?.code,
+      remaining: code?.remainingAt(timestamp) ?? 0,
+      error: error,
+      loading: error == null && code == null,
+      onCopy: widget.access.canCopy && !copying ? copy : null,
+      retryCopy: copyFailed && code != null,
+      onRetry: copying ? null : copyFailed && code != null ? copy : refresh,
     );
   }
 }
