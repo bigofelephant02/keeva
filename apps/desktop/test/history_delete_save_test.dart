@@ -43,7 +43,7 @@ void main() {
       await openHistory(tester);
       await tester.tap(find.byKey(const Key('delete-history')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('不影响当前条目或其他历史版本'), findsOneWidget);
+      expect(find.textContaining('不影响当前条目或其他版本'), findsOneWidget);
       expect(core.mutations, 0);
       expect(core.saves, 0);
       await tester.tap(find.text('关闭'));
@@ -224,10 +224,11 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
+    expect(find.text('历史版本'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('delete-history')));
     await tester.tap(find.byKey(const Key('delete-history')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('不影响当前条目或其他历史版本'), findsOneWidget);
+    expect(find.textContaining('不影响当前条目或其他版本'), findsOneWidget);
     expect(find.text('确认删除'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('关闭'));

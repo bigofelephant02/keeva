@@ -371,13 +371,26 @@ class _HistoryDialogState extends State<HistoryDialog> {
                           ],
                         );
 
-  Widget versionDetail() => selected == null
+  Widget versionDetail({bool showBack = false}) => selected == null
                       ? const Center(child: Text('选择版本查看详情'))
-                      : loading
+                      : loading && !showBack
                       ? const Center(child: CircularProgressIndicator())
                       : ListView(
                           children: [
-                            for (var i = 0; i < fields.length; i++)
+                            if (showBack)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: KTextAction.icon(
+                                  onPressed: restoring || staged || retryBlocked
+                                      ? null
+                                      : showVersions,
+                                  icon: const Icon(Icons.arrow_back),
+                                  label: const Text('历史版本'),
+                                ),
+                              ),
+                            if (loading)
+                              const Center(child: CircularProgressIndicator()),
+                            for (var i = 0; !loading && i < fields.length; i++)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: Column(
@@ -474,6 +487,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
   @override
   Widget build(BuildContext context) => KAlertDialog(
     title: const Text('历史记录'),
+    constraints: const BoxConstraints(maxWidth: 808),
     content: SizedBox(
       width: 760,
       height: 400,
@@ -482,23 +496,10 @@ class _HistoryDialogState extends State<HistoryDialog> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                if (constraints.maxWidth < 560) {
+                final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                if (constraints.maxWidth < 560 * textScale.clamp(1, 2)) {
                   if (selected == null) return versionList();
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: KTextAction.icon(
-                          onPressed: restoring || staged || retryBlocked
-                              ? null : showVersions,
-                          icon: const Icon(Icons.arrow_back),
-                          label: const Text('历史版本'),
-                        ),
-                      ),
-                      Expanded(child: versionDetail()),
-                    ],
-                  );
+                  return versionDetail(showBack: true);
                 }
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
