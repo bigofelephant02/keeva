@@ -1982,6 +1982,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  Future<void> selectSidebarSection(VaultNavigationSection section) async {
+    setState(() {
+      selectedGroup = null;
+      favoritesOnly = section == VaultNavigationSection.favorites && !favoritesOnly;
+      recentOnly = section == VaultNavigationSection.recent && !recentOnly;
+      tagFilter = null;
+      clearSelection();
+      navigationController.showPane(NavigationPane.entries);
+    });
+    await page(0);
+  }
+
   void toggleSidebar() {
     navigationController.toggleSidebar(
       MediaQuery.sizeOf(context).width,
@@ -9006,69 +9018,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     label: const Text('条目'),
                                                   ),
                                                 ),
-                                              VaultSidebarItem(
-                                                selected:
-                                                    selectedGroup == null &&
-                                                    !favoritesOnly &&
-                                                    !recentOnly &&
-                                                    tagFilter == null,
-                                                leading: const Icon(
-                                                  Icons.key_outlined,
-                                                ),
-                                                title: const Text('全部条目'),
-                                                onTap: () => chooseGroup(null),
-                                              ),
-                                              VaultFavoriteEntriesItem(
-                                                selected: favoritesOnly,
-                                                count: favoriteIDs.length,
-                                                onTap: busy || editing
-                                                    ? null
-                                                    : () async {
-                                                        setState(() {
-                                                          selectedGroup = null;
-                                                          favoritesOnly =
-                                                              !favoritesOnly;
-                                                          recentOnly = false;
-                                                          tagFilter = null;
-                                                          clearSelection();
-                                                          navigationController
-                                                              .showPane(
-                                                                NavigationPane
-                                                                    .entries,
-                                                              );
-                                                        });
-                                                        await page(0);
-                                                      },
-                                              ),
-                                              VaultRecentEntriesItem(
-                                                selected: recentOnly,
-                                                count: recentEntryIDs.length,
-                                                onTap: busy || editing
-                                                    ? null
-                                                    : () async {
-                                                        setState(() {
-                                                          selectedGroup = null;
-                                                          recentOnly =
-                                                              !recentOnly;
-                                                          favoritesOnly = false;
-                                                          tagFilter = null;
-                                                          clearSelection();
-                                                          navigationController
-                                                              .showPane(
-                                                                NavigationPane
-                                                                    .entries,
-                                                              );
-                                                        });
-                                                        await page(0);
-                                                      },
-                                              ),
-                                              VaultTagFilterItem(
+                                              VaultSidebarSections(
+                                                section: VaultNavigationLocation.fromView(
+                                                  group: selectedGroup,
+                                                  favorites: favoritesOnly,
+                                                  recent: recentOnly,
+                                                ).section,
                                                 tag: tagFilter,
-                                                onTap: busy || editing ? null : filterByTag,
+                                                favoriteCount: favoriteIDs.length,
+                                                recentCount: recentEntryIDs.length,
+                                                onAll: () => chooseGroup(null),
+                                                onFavorites: busy || editing
+                                                    ? null
+                                                    : () => selectSidebarSection(
+                                                        VaultNavigationSection.favorites,
+                                                      ),
+                                                onRecent: busy || editing
+                                                    ? null
+                                                    : () => selectSidebarSection(
+                                                        VaultNavigationSection.recent,
+                                                      ),
+                                                onTags: busy || editing ? null : filterByTag,
                                               ),
-                                              const SizedBox(height: 8),
-                                              const Divider(height: 1),
-                                              const SizedBox(height: 8),
                                               Expanded(
                                                 child: ListView(
                                                   children: [

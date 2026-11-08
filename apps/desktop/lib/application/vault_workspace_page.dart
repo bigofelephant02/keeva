@@ -519,27 +519,20 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          VaultSidebarItem(
-            leading: const Icon(Icons.key_outlined),
-            title: const Text('全部条目'),
-            selected: group == null && !recentOnly && !favoritesOnly && tagFilter == null,
-            onTap: () => chooseGroup(null),
+          VaultSidebarSections(
+            section: VaultNavigationLocation.fromView(
+              group: group,
+              favorites: favoritesOnly,
+              recent: recentOnly,
+            ).section,
+            tag: tagFilter,
+            favoriteCount: widget.access.canManageEntryMetadata ? favorites.length : null,
+            recentCount: recent.length,
+            onAll: () => chooseGroup(null),
+            onFavorites: toggleFavorites,
+            onRecent: toggleRecent,
+            onTags: filterByTag,
           ),
-          if (widget.access.canManageEntryMetadata)
-            VaultFavoriteEntriesItem(
-              selected: favoritesOnly,
-              count: favorites.length,
-              onTap: toggleFavorites,
-            ),
-          VaultRecentEntriesItem(
-            selected: recentOnly,
-            count: recent.length,
-            onTap: toggleRecent,
-          ),
-          VaultTagFilterItem(tag: tagFilter, onTap: filterByTag),
-          const SizedBox(height: 8),
-          const Divider(height: 1),
-          const SizedBox(height: 8),
           for (final item in visibleSidebarGroups(
             groups,
             depthOf: (item) => item.depth,

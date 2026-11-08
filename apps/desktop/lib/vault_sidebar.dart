@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'application/vault_navigation_location.dart';
+
 class VaultSidebarItem extends StatelessWidget {
   const VaultSidebarItem({
     super.key,
@@ -40,6 +42,54 @@ class VaultSidebarItem extends StatelessWidget {
       onLongPress: onLongPress,
     );
   }
+}
+
+class VaultSidebarSections extends StatelessWidget {
+  const VaultSidebarSections({
+    super.key,
+    required this.section,
+    required this.tag,
+    required this.favoriteCount,
+    required this.recentCount,
+    required this.onAll,
+    required this.onFavorites,
+    required this.onRecent,
+    required this.onTags,
+  });
+
+  final VaultNavigationSection section;
+  final String? tag;
+  final int? favoriteCount;
+  final int recentCount;
+  final VoidCallback? onAll, onFavorites, onRecent, onTags;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      VaultSidebarItem(
+        selected: section == VaultNavigationSection.all && tag == null,
+        leading: const Icon(Icons.key_outlined),
+        title: const Text('全部条目'),
+        onTap: onAll,
+      ),
+      if (favoriteCount case final count?)
+        VaultFavoriteEntriesItem(
+          selected: section == VaultNavigationSection.favorites,
+          count: count,
+          onTap: onFavorites,
+        ),
+      VaultRecentEntriesItem(
+        selected: section == VaultNavigationSection.recent,
+        count: recentCount,
+        onTap: onRecent,
+      ),
+      VaultTagFilterItem(tag: tag, onTap: onTags),
+      const SizedBox(height: 8),
+      const Divider(height: 1),
+      const SizedBox(height: 8),
+    ],
+  );
 }
 
 class VaultFavoriteEntriesItem extends StatelessWidget {

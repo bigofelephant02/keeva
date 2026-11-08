@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/vault_sidebar.dart';
 
 import 'flutter_test_config.dart' show syntheticRustApi;
 
@@ -2116,10 +2117,10 @@ void main() {
       core.favorites.add('synthetic-id');
       await prepare(tester, core);
       bool allSelected() => tester
-          .widget<ListTile>(find.widgetWithText(ListTile, '全部条目'))
+          .widget<VaultSidebarItem>(find.widgetWithText(VaultSidebarItem, '全部条目'))
           .selected;
       bool selected(String key) =>
-          tester.widget<ListTile>(find.byKey(Key(key))).selected;
+          tester.widget<VaultSidebarItem>(find.byKey(Key(key))).selected;
       expect(allSelected(), isTrue);
       await tester.tap(find.byKey(const Key('recent-filter')));
       await tester.pumpAndSettle();
@@ -2142,7 +2143,7 @@ void main() {
       expect(selected('favorites-filter'), isFalse);
       expect(selected('recent-filter'), isFalse);
       expect(allSelected(), isFalse);
-      await tester.tap(find.widgetWithText(ListTile, '全部条目'));
+      await tester.tap(find.widgetWithText(VaultSidebarItem, '全部条目'));
       await tester.pumpAndSettle();
       expect(allSelected(), isTrue);
       expect(selected('tag-filter'), isFalse);
