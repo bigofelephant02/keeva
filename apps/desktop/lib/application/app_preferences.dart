@@ -97,8 +97,6 @@ Future<void> runAppPreferences({
   required ActionRegistry commands,
   required bool Function() isCurrent,
   required ValueChanged<bool> onOpenChanged,
-  required bool showRestoreNavigation,
-  required bool showBackupOptions,
   bool useRootNavigator = true,
   bool Function()? canShowForm,
   ValueChanged<BuildContext>? onDialogOpened,
@@ -123,8 +121,11 @@ Future<void> runAppPreferences({
       ref: ref,
       backupActions: backupActions,
       isCurrent: () => isCurrent() && (canShowForm?.call() ?? true),
-      showRestoreNavigation: showRestoreNavigation,
-      showBackupOptions: showBackupOptions,
+      showRestoreNavigation: services.entryMetadataDirectory != null ||
+          services.entryMetadataStore != null ||
+          services.vaultNavigationStore != null,
+      showBackupOptions: services.safeWriteAccess != null ||
+          services.documentEditingSaveAccess != null,
       useRootNavigator: useRootNavigator,
       onDialogOpened: onDialogOpened,
     );

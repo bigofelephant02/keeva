@@ -1747,8 +1747,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ref: ref,
         commands: commands,
         isCurrent: current,
-        showRestoreNavigation: ownsSession || workspaceAccess?.canManageEntryMetadata == true,
-        showBackupOptions: ownsSession || workspaceAccess?.writeAccess != null,
         onDialogOpened: (dialog) => editorContext = dialog,
         onOpenChanged: (open) {
           if (!current()) return;

@@ -12,6 +12,7 @@ import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/preference_storage.dart';
 
 class Entry extends ChangeNotifier implements VaultEntryUseCase {
@@ -173,6 +174,8 @@ void main() {
       locations: UnsupportedLocations(),
       runtime: UnsupportedRuntime(),
       preferences: const ChannelPreferenceStorage(channel),
+      entryMetadataDirectory: () async => '/synthetic/metadata',
+      documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
     );
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
@@ -188,6 +191,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('恢复上次浏览位置'), findsOneWidget);
+    expect(find.byKey(const Key('backup-enabled')), findsOneWidget);
+    expect(find.byKey(const Key('settings-manual-backup')), findsNothing);
     expect(entry.unlocked, isFalse);
     expect(entry.name, 'Synthetic.kdbx');
   });

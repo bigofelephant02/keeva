@@ -183,8 +183,6 @@ void main() {
               commands: commands,
               isCurrent: () => context.mounted,
               onOpenChanged: (value) => open = value,
-              showRestoreNavigation: true,
-              showBackupOptions: false,
             ),
             child: const Text('打开设置'),
           ),

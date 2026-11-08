@@ -164,7 +164,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   }
 
   Future<void> openPreferences() {
-    final services = ref.read(platformServicesProvider);
     return runAppPreferences(
       context: context,
       ref: ref,
@@ -173,8 +172,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       onOpenChanged: (open) {
         if (mounted) setState(() => preferencesOpen = open);
       },
-      showRestoreNavigation: services.entryMetadataDirectory != null,
-      showBackupOptions: services.documentEditingSaveAccess != null,
     );
   }
 
