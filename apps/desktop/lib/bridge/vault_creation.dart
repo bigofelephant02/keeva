@@ -220,6 +220,80 @@ class VaultCreationRequest {
   }
 }
 
+/// Keeps retries on the same Rust candidate and the same selected destination.
+class VaultCreationAttempt {
+  VaultCreationAttempt({
+    required this.access,
+    required this.selection,
+    required this.isCurrent,
+    this.destinationHost,
+  });
+
+  final VaultCreationAccess access;
+  final String? selection;
+  final int? destinationHost;
+  final bool Function() isCurrent;
+
+  VaultCreationRequest? _request;
+  bool _renewScope = false;
+  bool _selectAnother = false;
+  bool _closed = false;
+
+  bool get hasRequest => _request != null;
+  bool get created => _request?.created == true;
+  bool get selectAnother => _selectAnother;
+
+  Future<Map<String, dynamic>?> run({
+    required String title,
+    required String password,
+    required bool Function() canOpen,
+  }) async {
+    bool current() => !_closed && isCurrent();
+    if (!current()) return null;
+    try {
+      if (_request == null) {
+        final prepared = await prepareVaultCreation(
+          access: access,
+          selection: selection,
+          destinationHost: destinationHost,
+          title: title,
+          password: password,
+          isCurrent: current,
+        );
+        if (!current()) {
+          await prepared?.close();
+          return null;
+        }
+        _request = prepared;
+      }
+      final request = _request;
+      if (!current() || !canOpen() || request == null) return null;
+      if (_renewScope) {
+        await request.renewScope();
+        _renewScope = false;
+      }
+      return await request.createAndOpen(canOpen: () => current() && canOpen());
+    } on PlatformException catch (failure) {
+      if (failure.code == 'core_10' && !created) {
+        await _request?.close();
+        _request = null;
+        _selectAnother = true;
+      }
+      if (failure.code == 'core_13' || failure.code == 'file_access') {
+        _renewScope = true;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> close() async {
+    _closed = true;
+    final request = _request;
+    _request = null;
+    await request?.close();
+  }
+}
+
 Future<void> _end(VaultCreationAccess access, String attempt) async {
   try {
     await access.close(attempt);

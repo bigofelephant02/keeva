@@ -4618,21 +4618,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final started = sessionController.advance();
     creatingVault = true;
     editing = true;
-    bool renewScope = false, selectAnother = false;
-    vault_creation.VaultCreationRequest? creation;
     final originalSelection = sourceSelection;
     bool valid() =>
         mounted && started == operation && sourceSelection == originalSelection;
+    final creation = vault_creation.VaultCreationAttempt(
+      access: access,
+      selection: originalSelection,
+      isCurrent: valid,
+    );
     VaultCreationFormResult retry({String? error, bool destinationNeedsCheck = false}) =>
         VaultCreationFormResult(
           error: error,
-          fieldsEditable: creation == null,
+          fieldsEditable: !creation.hasRequest,
           destinationNeedsCheck: destinationNeedsCheck,
-          submitLabel: creation?.created == true
+          submitLabel: creation.created
               ? '打开密码库'
-              : creation != null
+              : creation.hasRequest
               ? '重试'
-              : selectAnother
+              : creation.selectAnother
               ? '选择其他位置'
               : '创建',
         );
@@ -4643,23 +4646,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         context,
         (dialog, title, entered) async {
           try {
-            creation ??= await vault_creation.prepareVaultCreation(
-              access: access,
-              selection: originalSelection,
+            final result = await creation.run(
               title: title,
               password: entered,
-              isCurrent: valid,
+              canOpen: () => dialog.mounted,
             );
-            if (!valid() || !dialog.mounted) return null;
-            if (creation == null) return retry();
-            if (renewScope) {
-              await creation!.renewScope();
-              renewScope = false;
-            }
-            final result = await creation!.createAndOpen(
-              canOpen: () => valid() && dialog.mounted,
-            );
-            if (result == null) return null;
+            if (result == null) return valid() && dialog.mounted ? retry() : null;
             if (!mounted ||
                 started != operation ||
                 !dialog.mounted ||
@@ -4675,14 +4667,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ));
             return null;
           } on PlatformException catch (e) {
-            if (e.code == 'core_10' && creation?.created != true) {
-              await creation?.close();
-              creation = null;
-              selectAnother = true;
-            }
-            if (e.code == 'core_13' || e.code == 'file_access') {
-              renewScope = true;
-            }
             if (!mounted || started != operation || !dialog.mounted) return null;
             return retry(
               error: e.code == 'cancelled'
@@ -4694,7 +4678,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
       );
     } finally {
-      await creation?.close();
+      await creation.close();
       creatingVault = false;
       if (mounted) await loadRecentVaults();
       if (mounted) {

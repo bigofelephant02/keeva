@@ -436,25 +436,25 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   ) async {
     final owner = core.createDocumentHost();
     _creationHost = owner;
-    VaultCreationRequest? request;
     bool current() => generation == _generation && !_disposed;
+    final creation = VaultCreationAttempt(
+      access: access,
+      destinationHost: owner.toInt(),
+      selection: null,
+      isCurrent: current,
+    );
     try {
-      request = await prepareVaultCreation(
-        access: access,
-        destinationHost: owner.toInt(),
-        selection: null,
-        title: title.trim(),
-        password: password,
-        isCurrent: current,
-      );
-      if (request == null || !current()) return false;
       try {
-        final location = await request.createAndOpen(canOpen: current);
+        final location = await creation.run(
+          title: title.trim(),
+          password: password,
+          canOpen: current,
+        );
         if (location == null || !current()) return false;
         final selected = await vaultOpenFlow.reload(location['selection'] as String);
         await _adopt(selected, generation);
       } catch (_) {
-        if (!request.created) rethrow;
+        if (!creation.created) rethrow;
         throw vaultCreatedNotOpened();
       }
       if (!current()) return false;
@@ -465,7 +465,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }
       return current();
     } finally {
-      await request?.close();
+      await creation.close();
       if (_creationHost == owner) {
         _creationHost = null;
         core.closeDocumentHost(hostHandle: owner);

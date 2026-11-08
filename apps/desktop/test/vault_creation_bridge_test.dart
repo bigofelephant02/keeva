@@ -199,6 +199,25 @@ void main() {
       isA<PlatformException>().having((error) => error.code, 'code', code);
   int calls(String name) => native.where((call) => call.method == name).length;
 
+  test('closing a creation attempt during preparation ends the exact scope', () async {
+    final creation = VaultCreationAttempt(
+      access: const ChannelVaultCreationAccess(channel),
+      selection: selected,
+      isCurrent: () => current,
+    );
+    api.duringPrepare = creation.close;
+    await expectLater(
+      creation.run(
+        title: enteredTitle,
+        password: 'synthetic-only',
+        canOpen: () => current,
+      ),
+      throwsA(isA<PlatformException>().having((failure) => failure.code, 'code', 'core_4')),
+    );
+    expect(api.events, ['prepare', 'cancel']);
+    expect(native.map((call) => call.method), ['prepareCreationScope', 'endCreationScope']);
+  });
+
   test('creation sends secrets only to Rust and chooses one target', () async {
     final request = (await prepare())!;
     expect(await request.createOrCheck(), true);
