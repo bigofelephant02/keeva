@@ -209,6 +209,7 @@ Future<void> _end(VaultCreationAccess access, String attempt) async {
 
 Future<VaultCreationRequest?> prepareVaultCreation({
   required VaultCreationAccess access,
+  int? destinationHost,
   required String? selection,
   required String title,
   required String password,
@@ -226,11 +227,13 @@ Future<VaultCreationRequest?> prepareVaultCreation({
     final raw = await access.open(
       selection: selection,
       filename: _suggestedFilename(title),
+      host: destinationHost,
       attempt: attempt,
     );
     if (!isCurrent()) throw _stale();
     if (raw == null) return null;
     if (!_positive(raw['host']) ||
+        (destinationHost != null && raw['host'] != destinationHost) ||
         !_positive(raw['registration']) ||
         !_basename(raw['basename']) ||
         raw['selection'] != selection ||

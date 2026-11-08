@@ -1,3 +1,6 @@
+import 'package:flutter/services.dart';
+import '../bridge/vault_creation.dart';
+import '../platform/vault_creation_access.dart';
 import '../preferences_dialog.dart';
 import '../platform/content_actions.dart';
 import '../platform/attachment_export_access.dart';
@@ -48,6 +51,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.entryMetadataDirectory,
     this.websiteLauncher,
     this.attachmentExportAccess,
+    this.creationAccess,
     this.preferences,
   });
   final AppPreferences Function()? preferences;
@@ -55,6 +59,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final Future<String> Function()? entryMetadataDirectory;
   final EntryWebsiteLauncher? websiteLauncher;
   final AttachmentExportAccess? attachmentExportAccess;
+  final VaultCreationAccess? creationAccess;
   final DocumentFiles files;
   final CoreRuntime runtime;
   Future<void>? _initializing;
@@ -113,6 +118,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<void> _initialize() => _initializing ??= runtime.initialize();
   String _message(Object e) => switch (e) {
     PlatformFailure() => e.message,
+    PlatformException() => e.message ?? '无法完成操作，请重试。',
     core.BridgeReadError.authenticationFailed => '无法解锁，请检查主密码。',
     core.BridgeReadError.notFound => '文件已无法访问，请重新选择密码库。',
     core.BridgeReadError.invalidDatabase => '这不是有效的密码库文件。',
@@ -205,6 +211,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<bool> create(String title, String password) async {
     var created = false;
     await _run((generation) async {
+      final access = creationAccess;
+      if (access != null) {
+        created = await _createWithDestination(access, title, password, generation);
+        return;
+      }
       final staging = await files.stage();
       if (generation != _generation) {
         await files.release(staging.id);
@@ -246,6 +257,50 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }
     });
     return created;
+  }
+
+  Future<bool> _createWithDestination(
+    VaultCreationAccess access,
+    String title,
+    String password,
+    int generation,
+  ) async {
+    final owner = core.createDocumentHost();
+    _creationHost = owner;
+    VaultCreationRequest? request;
+    bool current() => generation == _generation && !_disposed;
+    try {
+      request = await prepareVaultCreation(
+        access: access,
+        destinationHost: owner.toInt(),
+        selection: null,
+        title: title.trim(),
+        password: password,
+        isCurrent: current,
+      );
+      if (request == null || !current()) return false;
+      if (!await request.createOrCheck() || !current()) return false;
+      try {
+        final location = await request.openCreated();
+        if (!current()) return false;
+        final selected = await files.refresh(location['selection'] as String);
+        await _adopt(selected, generation);
+      } catch (_) {
+        throw const PlatformFailure(
+          'created_not_opened',
+          '密码库已创建，请从保存位置重新打开。',
+        );
+      }
+      if (!current()) return false;
+      await _unlock(password, generation);
+      return current();
+    } finally {
+      await request?.close();
+      if (_creationHost == owner) {
+        _creationHost = null;
+        core.closeDocumentHost(hostHandle: owner);
+      }
+    }
   }
 
   Future<bool> unlock(String password) =>

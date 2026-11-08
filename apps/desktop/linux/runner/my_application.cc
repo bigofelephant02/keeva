@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <atomic>
 #include <cstring>
+#include <string>
 
 #include "keeplune.h"
 #ifdef GDK_WINDOWING_X11
@@ -109,17 +110,20 @@ uint64_t output_argument(FlValue* args, const char* key) {
   return number > 0 ? static_cast<uint64_t>(number) : 0;
 }
 
+void* loaded_vault_library() {
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  if (executable == nullptr) return nullptr;
+  g_autofree gchar* directory = g_path_get_dirname(executable);
+  g_autofree gchar* path = g_build_filename(directory, "lib", "libvault_native.so", nullptr);
+  // Borrow the same loaded Rust image and live host table as FRB.
+  return dlopen(path, RTLD_NOW | RTLD_NOLOAD);
+}
+
 void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
   auto* args = fl_method_call_get_args(call);
   const auto host = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP
       ? output_argument(args, "host") : 0;
-  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
-  g_autofree gchar* directory = executable == nullptr ? nullptr : g_path_get_dirname(executable);
-  g_autofree gchar* library_path = directory == nullptr ? nullptr :
-      g_build_filename(directory, "lib", "libvault_native.so", nullptr);
-  // Borrow the same loaded Rust image and live session table as FRB.
-  void* library = host != 0 && library_path != nullptr
-      ? dlopen(library_path, RTLD_NOW | RTLD_NOLOAD) : nullptr;
+  void* library = host != 0 ? loaded_vault_library() : nullptr;
   if (library == nullptr) {
     fl_method_call_respond_error(call, "file_access", "无法取得附件导出授权。", nullptr, nullptr);
     return;
@@ -200,11 +204,160 @@ void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
   fl_value_set_string_take(value, "registration", fl_value_new_int(registration));
   fl_method_call_respond_success(call, value, nullptr);
 }
+constexpr char creation_key[] = "keelune-creation-destination";
+constexpr char creation_picker_key[] = "keelune-creation-picker";
+
+struct CreationDestination {
+  uint64_t host;
+  uint64_t registration;
+  std::string attempt;
+  std::string path;
+  std::string basename;
+  OutputDirectory* directory;
+};
+
+void release_creation(gpointer raw) {
+  auto* destination = static_cast<CreationDestination*>(raw);
+  if (void* library = loaded_vault_library()) {
+    auto unregister = reinterpret_cast<decltype(&kl_creation_scope_unregister)>(
+        dlsym(library, "kl_creation_scope_unregister"));
+    if (unregister != nullptr) unregister(destination->host, destination->registration);
+    dlclose(library);
+  }
+  release_output(destination->directory);
+  delete destination;
+}
+
+const gchar* string_argument(FlValue* args, const char* key) {
+  auto* value = fl_value_lookup_string(args, key);
+  return value != nullptr && fl_value_get_type(value) == FL_VALUE_TYPE_STRING
+      ? fl_value_get_string(value) : nullptr;
+}
+
+void respond_creation_scope(FlMethodCall* call, const CreationDestination& target) {
+  g_autoptr(FlValue) value = fl_value_new_map();
+  fl_value_set_string_take(value, "host", fl_value_new_int(target.host));
+  fl_value_set_string_take(value, "registration", fl_value_new_int(target.registration));
+  fl_value_set_string_take(value, "basename", fl_value_new_string(target.basename.c_str()));
+  fl_value_set_string_take(value, "selection", fl_value_new_null());
+  fl_value_set_string_take(value, "ticket", fl_value_new_string(target.attempt.c_str()));
+  fl_method_call_respond_success(call, value, nullptr);
+}
+
+void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
+  auto* args = fl_method_call_get_args(call);
+  if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
+    fl_method_call_respond_error(call, "stale", nullptr, nullptr, nullptr);
+    return;
+  }
+  const auto host = output_argument(args, "host");
+  const auto request = output_argument(args, "request");
+  const auto* attempt = string_argument(args, "attempt");
+  auto* target = static_cast<CreationDestination*>(
+      g_object_get_data(G_OBJECT(window), creation_key));
+  const bool matches = target != nullptr && attempt != nullptr && target->attempt == attempt;
+  if (g_strcmp0(method, "endCreationScope") == 0) {
+    if (matches) g_object_set_data(G_OBJECT(window), creation_key, nullptr);
+    g_autoptr(FlValue) value = fl_value_new_bool(matches);
+    fl_method_call_respond_success(call, value, nullptr);
+    return;
+  }
+
+  void* library = host == 0 ? nullptr : loaded_vault_library();
+  if (library == nullptr) {
+    fl_method_call_respond_error(call, "file_access", "无法取得保存位置授权。", nullptr, nullptr);
+    return;
+  }
+  auto register_scope = reinterpret_cast<decltype(&kl_creation_scope_register)>(
+      dlsym(library, "kl_creation_scope_register"));
+  auto unregister = reinterpret_cast<decltype(&kl_creation_scope_unregister)>(
+      dlsym(library, "kl_creation_scope_unregister"));
+  const bool prepare = g_strcmp0(method, "prepareCreationScope") == 0;
+  const auto* filename = string_argument(args, "filename");
+  if (prepare && target == nullptr && attempt != nullptr && filename != nullptr &&
+      register_scope != nullptr && unregister != nullptr &&
+      g_object_get_data(G_OBJECT(window), creation_picker_key) == nullptr) {
+    g_object_set_data(G_OBJECT(window), creation_picker_key, GINT_TO_POINTER(1));
+    g_autoptr(GtkFileChooserNative) chooser = gtk_file_chooser_native_new(
+        "新建密码库", window, GTK_FILE_CHOOSER_ACTION_SAVE, "创建", "取消");
+    gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(chooser), TRUE);
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(chooser), filename);
+    const auto response = gtk_native_dialog_run(GTK_NATIVE_DIALOG(chooser));
+    g_object_set_data(G_OBJECT(window), creation_picker_key, nullptr);
+    if (response != GTK_RESPONSE_ACCEPT) {
+      dlclose(library);
+      fl_method_call_respond_success(call, nullptr, nullptr);
+      return;
+    }
+
+    g_autofree gchar* path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(chooser));
+    g_autofree gchar* utf8 = path == nullptr ? nullptr :
+        g_filename_to_utf8(path, -1, nullptr, nullptr, nullptr);
+    if (utf8 != nullptr && g_strcmp0(path, utf8) == 0) {
+      g_autofree gchar* parent = g_path_get_dirname(path);
+      g_autofree gchar* basename = g_path_get_basename(path);
+      const int descriptor = open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+      if (descriptor >= 0) {
+        auto* output = new OutputDirectory{descriptor};
+        uint64_t registration = 0;
+        if (register_scope(host, 0, reinterpret_cast<const uint8_t*>(basename),
+            strlen(basename), {1, 0, output, retain_output, release_output, borrow_output},
+            &registration) == KL_OK) {
+          target = new CreationDestination{host, registration, attempt, path, basename, output};
+          g_object_set_data_full(G_OBJECT(window), creation_key, target, release_creation);
+          dlclose(library);
+          respond_creation_scope(call, *target);
+          return;
+        }
+        release_output(output);
+      }
+    }
+  } else if (!prepare && matches && host == target->host && request != 0) {
+    if (g_strcmp0(method, "renewCreationScope") == 0 &&
+        register_scope != nullptr && unregister != nullptr) {
+      uint64_t registration = 0;
+      if (register_scope(host, request,
+          reinterpret_cast<const uint8_t*>(target->basename.data()), target->basename.size(),
+          {1, 0, target->directory, retain_output, release_output, borrow_output},
+          &registration) == KL_OK) {
+        unregister(host, target->registration);
+        target->registration = registration;
+        dlclose(library);
+        respond_creation_scope(call, *target);
+        return;
+      }
+    } else if (g_strcmp0(method, "activateCreatedVault") == 0 &&
+        output_argument(args, "registration") == target->registration) {
+      auto created = reinterpret_cast<decltype(&kl_creation_scope_created)>(
+          dlsym(library, "kl_creation_scope_created"));
+      uint8_t verified = 0;
+      if (created != nullptr && created(host, request, target->registration, &verified) == KL_OK &&
+          verified == 1) {
+        g_autoptr(FlValue) value = fl_value_new_map();
+        fl_value_set_string_take(value, "selection", fl_value_new_string(target->path.c_str()));
+        fl_value_set_string_take(value, "name", fl_value_new_string(target->basename.c_str()));
+        dlclose(library);
+        fl_method_call_respond_success(call, value, nullptr);
+        return;
+      }
+    }
+  }
+  dlclose(library);
+  fl_method_call_respond_error(call, "file_access",
+      "无法确认密码库位置，请重新选择。", nullptr, nullptr);
+}
 }  // namespace
 
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
                              gpointer user_data) {
   const gchar* method = fl_method_call_get_name(call);
+  if (g_strcmp0(method, "prepareCreationScope") == 0 ||
+      g_strcmp0(method, "renewCreationScope") == 0 ||
+      g_strcmp0(method, "activateCreatedVault") == 0 ||
+      g_strcmp0(method, "endCreationScope") == 0) {
+    creation_output(call, GTK_WINDOW(user_data), method);
+    return;
+  }
   const bool prepare_export = g_strcmp0(method, "prepareAttachmentExportScope") == 0;
   if (prepare_export || g_strcmp0(method, "closeAttachmentExportScope") == 0) {
     attachment_output(call, GTK_WINDOW(user_data), prepare_export);

@@ -56,6 +56,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       capabilities: {
         PlatformCapability.coreRuntime,
         PlatformCapability.documentEntry,
+        PlatformCapability.documentCreation,
       },
       locations: UnsupportedLocations(),
       systemLockEvents: const EventChannel(
@@ -63,6 +64,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ).receiveBroadcastStream(),
       runtime: LinuxDocumentRuntime(),
       documentFiles: const LinuxDocumentFiles(),
+      vaultCreationAccess: const ChannelVaultCreationAccess(
+        MethodChannel('dev.keeplune/linux-documents'),
+      ),
       attachmentExportAccess: const ChannelAttachmentExportAccess(
         MethodChannel('dev.keeplune/linux-documents'),
       ),

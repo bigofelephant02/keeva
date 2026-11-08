@@ -1,3 +1,7 @@
+## 2026-11-08 Linux 接入 Rust 新建事务
+
+Linux 为 VaultCreationAccess 注入文档通道，使用现有 creation scope C ABI；DocumentVaults 在独立可撤销 host 上运行共享创建事务。Android 当前仍走加密暂存发布。Linux 只构建，不开窗。
+
 ## 2026-11-08 新建密码库的目标授权接口
 
 bridge/vault_creation.dart 显式接收平台组装中的 VaultCreationAccess。Linux 下一步复用现有输出目录描述符适配和 Rust creation scope ABI，再从文档宿主接线。Linux 只构建，不开窗。

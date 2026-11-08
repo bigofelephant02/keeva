@@ -5,6 +5,7 @@ abstract interface class VaultCreationAccess {
   Future<Map<String, dynamic>?> open({
     required String? selection,
     required String filename,
+    int? host,
     required String attempt,
   });
 
@@ -33,10 +34,12 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
   Future<Map<String, dynamic>?> open({
     required String? selection,
     required String filename,
+    int? host,
     required String attempt,
   }) => channel.invokeMapMethod<String, dynamic>('prepareCreationScope', {
     'selection': selection,
     'filename': filename,
+    if (host != null) 'host': host,
     'attempt': attempt,
   });
 

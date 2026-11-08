@@ -61,6 +61,7 @@ class AppEntry extends ConsumerWidget {
                   entryMetadataDirectory: services.entryMetadataDirectory,
                   websiteLauncher: services.websiteLauncher,
                   attachmentExportAccess: services.attachmentExportAccess,
+                  creationAccess: services.vaultCreationAccess,
                   preferences: () => ref.read(appPreferencesProvider),
                 ),
               )
