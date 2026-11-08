@@ -456,6 +456,14 @@ class _EditingCore extends _ResumeCore {
 class _ReadOnlyDetailCore extends _EditingCore {
   static const entryId = 'synthetic-login';
   static const username = 'synthetic@example.invalid';
+  int hostChecks = 0;
+
+  @override
+  Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle}) async {
+    expect(hostHandle, BigInt.one);
+    hostChecks++;
+    return BridgeHostState(generation: BigInt.one, sessions: const []);
+  }
 
   @override
   Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
@@ -1458,7 +1466,8 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       RustLib.dispose();
-      RustLib.initMock(api: _ReadOnlyDetailCore());
+      final core = _ReadOnlyDetailCore();
+      RustLib.initMock(api: core);
       final content = createPlatformServices(platform);
       final services = PlatformServices(
         capabilities: {PlatformCapability.coreRuntime},
@@ -1504,6 +1513,13 @@ void main() {
       expect(handoffs.map((call) => call.method), ['copySensitiveText', 'openPreparedWebsite']);
       expect((handoffs.first.arguments as Map)['text'], _ReadOnlyDetailCore.username);
       expect(handoffs.last.arguments, {'host': 1, 'handle': 1, 'epoch': 1, 'ticket': 42});
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(core.hostChecks, 1);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(row, findsNothing);
     });
   }
 

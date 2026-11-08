@@ -1611,39 +1611,49 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> synchronize() async {
-    if (syncing || token == null || busy) return;
+    final current = token;
+    if (syncing || current == null || busy || widget.entryPresentation?.busy == true) return;
     syncing = true;
     final started = operation;
+    bool stillCurrent() =>
+        mounted && started == operation && identical(current, token);
+    final retire = widget.entryPresentation?.onLock ?? retireToAuthentication;
     try {
       final snapshot = await hostStateTyped(
-        hostHandle: BigInt.from(token?['host'] as int),
+        hostHandle: BigInt.from(current['host'] as int),
       );
-      if (!mounted || started != operation) return;
+      if (!stillCurrent()) return;
       final valid = BridgeHostState.containsTyped(
         snapshot,
-        handle: token?['handle'] as int,
-        epoch: token?['epoch'] as int,
+        handle: current['handle'] as int,
+        epoch: current['epoch'] as int,
       );
-      if (!valid) retireToAuthentication();
+      if (!valid) retire();
     } catch (failure) {
-      if (mounted && started == operation) {
-        if (failure is BridgeReadError &&
-            const {
-              BridgeReadError.invalidHandle,
-              BridgeReadError.locked,
-              BridgeReadError.staleEpoch,
-            }.contains(failure)) {
-          retireToAuthentication();
-        } else {
-          dismissEditor();
-          setState(() {
-            clearView(
-              revokePending: true,
-              selection: (id: sourceSelection, filename: null),
-            );
-            error = '连接已中断，请重新打开密码库。';
-          });
-        }
+      if (!stillCurrent()) return;
+      if (failure is BridgeReadError &&
+          const {
+            BridgeReadError.invalidHandle,
+            BridgeReadError.locked,
+            BridgeReadError.staleEpoch,
+          }.contains(failure)) {
+        retire();
+        return;
+      }
+      const message = '连接已中断，请重新打开密码库。';
+      if (widget.entryPresentation != null) {
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        retire();
+        messenger?.showSnackBar(const KToast(content: Text(message)));
+      } else {
+        dismissEditor();
+        setState(() {
+          clearView(
+            revokePending: true,
+            selection: (id: sourceSelection, filename: null),
+          );
+          error = message;
+        });
       }
     } finally {
       syncing = false;
@@ -6274,10 +6284,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       },
       // The picker can temporarily hide the window without ending file work.
       onBackground: entry?.onBackground,
-      onResume: ownsSession ? () {
+      onResume: () {
         unawaited(synchronize());
-        unawaited(refreshQuickUnlock());
-      } : null,
+        if (ownsSession) unawaited(refreshQuickUnlock());
+      },
       onDetach: entry?.onLock ?? () {
         retireToAuthentication();
         unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
