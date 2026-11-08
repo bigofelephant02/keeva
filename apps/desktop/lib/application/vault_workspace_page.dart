@@ -1178,41 +1178,35 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       idleMinutes = preferences.idleMinutes;
       activity();
     }
-    return CallbackShortcuts(
-      bindings: {
-        ...workspaceShortcutBindings(
-          workspaceCommands,
-          useMeta: ref.watch(platformServicesProvider).useMetaForShortcuts,
-        ),
-        ...workspaceEntryNavigationBindings(
-          enabled: () => canMoveEntrySelection,
-          move: moveSelectionBy,
-        ),
-      },
-      child: Focus(
-        autofocus: true,
-        child: VaultWorkspaceBody(
-          key: workspaceNavigationCommands.bodyKey,
-          paneWidthStorage: ref.watch(platformServicesProvider).paneWidthStorage,
-          navigation: navigation,
-          hasSelection: selected != null,
-          editorOpen: editingEntry,
-          onBack: () => navigationController.showPane(NavigationPane.entries),
-          toolbarTitle: savedVaultName?.isNotEmpty == true
-              ? savedVaultName
-              : widget.name,
-          toolbarCommands: workspaceCommands,
-          sidebar: (_, layout) => navigationPane(layout),
-          entries: (_, layout) => listPane(narrow: layout.narrow),
-          detail: (context, _) => Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: Focus(
-              focusNode: inspectorFocus,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: editingEntry ? null : inspectorFocus.requestFocus,
-                child: detailPane(),
-              ),
+    final services = ref.watch(platformServicesProvider);
+    return VaultPageShortcuts(
+      commands: workspaceCommands,
+      useMeta: services.useMetaForShortcuts,
+      moveEntries: (
+        enabled: () => canMoveEntrySelection,
+        move: moveSelectionBy,
+      ),
+      child: VaultWorkspaceBody(
+        key: workspaceNavigationCommands.bodyKey,
+        paneWidthStorage: services.paneWidthStorage,
+        navigation: navigation,
+        hasSelection: selected != null,
+        editorOpen: editingEntry,
+        onBack: () => navigationController.showPane(NavigationPane.entries),
+        toolbarTitle: savedVaultName?.isNotEmpty == true
+            ? savedVaultName
+            : widget.name,
+        toolbarCommands: workspaceCommands,
+        sidebar: (_, layout) => navigationPane(layout),
+        entries: (_, layout) => listPane(narrow: layout.narrow),
+        detail: (context, _) => Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: Focus(
+            focusNode: inspectorFocus,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: editingEntry ? null : inspectorFocus.requestFocus,
+              child: detailPane(),
             ),
           ),
         ),

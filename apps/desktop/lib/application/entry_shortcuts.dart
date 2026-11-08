@@ -72,6 +72,46 @@ Map<ShortcutActivator, VoidCallback> workspaceShortcutBindings(
   };
 }
 
+/// Shared keyboard scope for locked and unlocked vault pages.
+class VaultPageShortcuts extends StatelessWidget {
+  const VaultPageShortcuts({
+    super.key,
+    required this.commands,
+    required this.useMeta,
+    required this.child,
+    this.moveEntries,
+    this.dismiss,
+  });
+
+  final ActionRegistry commands;
+  final bool useMeta;
+  final Widget child;
+  final ({bool Function() enabled, ValueChanged<int> move})? moveEntries;
+  final ({bool Function() enabled, VoidCallback run})? dismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final navigation = moveEntries;
+    final cancel = dismiss;
+    return CallbackShortcuts(
+      bindings: {
+        ...workspaceShortcutBindings(commands, useMeta: useMeta),
+        if (navigation != null)
+          ...workspaceEntryNavigationBindings(
+            enabled: navigation.enabled,
+            move: navigation.move,
+          ),
+        if (cancel != null)
+          EntrySelectionActivator(
+            LogicalKeyboardKey.escape,
+            enabled: cancel.enabled,
+          ): cancel.run,
+      },
+      child: Focus(autofocus: true, child: child),
+    );
+  }
+}
+
 bool workspaceEntrySelectionHasFocus({
   required FocusNode search,
   required FocusNode entries,

@@ -46,6 +46,7 @@ class AppEntry extends ConsumerWidget {
             ? readyWorkspace
             : VaultEntryPage(
                 systemLockEvents: services.systemLockEvents,
+                useMetaForShortcuts: services.useMetaForShortcuts,
                 canCreate: services.supports(PlatformCapability.documentCreation),
                 createUseCase: () => DocumentVaults(
                   files,

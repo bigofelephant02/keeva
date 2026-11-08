@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
@@ -75,6 +76,21 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 }
 
 void main() {
+  testWidgets('locked vault uses the shared open keyboard command', (tester) async {
+    final entry = Entry();
+    await tester.pumpWidget(MaterialApp(
+      home: VaultEntryPage(createUseCase: () => entry),
+    ));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(entry.name, 'Synthetic.kdbx');
+    expect(find.byKey(const Key('password')), findsOneWidget);
+  });
+
   testWidgets('system lock revokes file work while picker backgrounding does not', (
     tester,
   ) async {
