@@ -1,6 +1,10 @@
+## 2026-11-08 统一写入命令的文件授权
+
+写入相关桥接函数必须显式接收 SafeWriteAccess。正式入口从 PlatformServices 注入，既有桥接测试显式传入 Mac 通道替身。Linux 和 Android 尚无合格写入适配，下一步是文档宿主的授权与 Rust 发布接入。Linux 只构建，不开窗。
+
 ## 2026-11-08 安全保存的宿主能力端口
 
-safe_save.dart 已与具体 MethodChannel 解耦，宿主能力位于 platform/safe_write_access.dart。旧桥接调用可沿用 Mac 适配器。后续继续 Rust 文档写入范围与验证，不能直接覆盖用户原文件。
+safe_save.dart 已与具体 MethodChannel 解耦，宿主能力位于 platform/safe_write_access.dart。Mac 在平台组装中注册既有适配器。后续继续 Rust 文档写入范围与验证，不能直接覆盖用户原文件。
 
 ## 2026-11-08 统一选库命令分发
 

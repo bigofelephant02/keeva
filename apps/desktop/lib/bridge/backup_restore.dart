@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'backup_browser.dart';
 import 'editing_state.dart';
@@ -17,6 +18,7 @@ Future<void> restoreVerifiedBackup({
   required frb.BridgeBackupVerification verification,
   required BigInt expectedRevision,
   required String password,
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent()) throw PlatformException(code: 'core_4', message: '恢复操作已失效');
@@ -29,7 +31,11 @@ Future<void> restoreVerifiedBackup({
       expectedRevision < BigInt.zero) {
     throw PlatformException(code: 'core_4', message: '备份选择已改变，请重新浏览并校验备份');
   }
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   if (!isCurrent()) throw PlatformException(code: 'core_4', message: '恢复操作已失效');
   try {
     final result = await frb.restoreVerifiedBackup(

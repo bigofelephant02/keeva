@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/mutations.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -127,7 +128,7 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
   Future<Map<String, dynamic>> mutate(Map<String, dynamic> command) =>
-      mutateVault(session, command, isCurrent: () => current);
+      mutateVault(session, command, access: macosSafeWriteAccess, isCurrent: () => current);
   for (final kind in [
     'copy_entry',
     'move_entry',

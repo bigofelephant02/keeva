@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/structural_undo.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -114,6 +115,7 @@ void main() {
   test('query returns bounded safe availability and execute binds exact cursor/revision', () async {
     final value = await readStructuralHistory(
       session,
+      access: macosSafeWriteAccess,
       isCurrent: () => current,
     );
     expect(value.undoCount, 1);
@@ -123,6 +125,7 @@ void main() {
         session,
         value,
         frb.BridgeStructuralHistoryDirection.undo,
+        access: macosSafeWriteAccess,
         isCurrent: () => current,
       ),
       8,
@@ -138,7 +141,7 @@ void main() {
     test('invalid query proof rejected ${state.hashCode}', () async {
       api.state = state;
       await expectLater(
-        readStructuralHistory(session, isCurrent: () => current),
+        readStructuralHistory(session, access: macosSafeWriteAccess, isCurrent: () => current),
         throwsA(isA<PlatformException>()),
       );
     });
@@ -153,6 +156,7 @@ void main() {
           session,
           history(blocked: blocked),
           frb.BridgeStructuralHistoryDirection.undo,
+          access: macosSafeWriteAccess,
           isCurrent: () => current,
         ),
         throwsA(isA<PlatformException>()),
@@ -166,6 +170,7 @@ void main() {
         session,
         history(pending: true),
         frb.BridgeStructuralHistoryDirection.undo,
+        access: macosSafeWriteAccess,
         isCurrent: () => current,
       ),
       throwsA(isA<PlatformException>()),
@@ -184,6 +189,7 @@ void main() {
         session,
         history(),
         frb.BridgeStructuralHistoryDirection.undo,
+        access: macosSafeWriteAccess,
         isCurrent: () => current,
       ),
       throwsA(
@@ -202,6 +208,7 @@ void main() {
         session,
         history(),
         frb.BridgeStructuralHistoryDirection.undo,
+        access: macosSafeWriteAccess,
         isCurrent: () => current,
       ),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
@@ -214,6 +221,7 @@ void main() {
         session,
         history(),
         frb.BridgeStructuralHistoryDirection.undo,
+        access: macosSafeWriteAccess,
         isCurrent: () => current,
       ),
       throwsA(

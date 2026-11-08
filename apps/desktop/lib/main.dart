@@ -17,6 +17,7 @@ import 'application/vault_open_flow.dart';
 import 'application/vault_workspace_layout.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
+import 'platform/safe_write_access.dart';
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -1036,7 +1037,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         identical(current, token) &&
         request == structuralQuery;
     try {
-      final state = await readStructuralHistory(session, isCurrent: valid);
+      final state = await readStructuralHistory(
+        session,
+        access: _safeWriteAccess,
+        isCurrent: valid,
+      );
       if (valid())
         setState(() {
           structuralHistory = state;
@@ -1106,6 +1111,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 redo
                     ? BridgeStructuralHistoryDirection.redo
                     : BridgeStructuralHistoryDirection.undo,
+                access: _safeWriteAccess,
                 isCurrent: valid,
               );
               if (valid())
@@ -2439,6 +2445,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         verification: verification,
         expectedRevision: observedRevision,
         password: password,
+        access: _safeWriteAccess,
         isCurrent: isCurrent,
       );
       restored = true;
@@ -3761,6 +3768,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await workspace_bridge.discardWorkspaceAttachmentTokens(
         session,
         [attachmentToken],
+        access: _safeWriteAccess,
         isCurrent: () =>
             mounted &&
             started == operation &&
@@ -4554,7 +4562,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     bool valid() =>
         mounted && started == operation && identical(current, token);
     try {
-      final state = await readSaveState(session, isCurrent: valid);
+      final state = await readSaveState(
+        session,
+        access: _safeWriteAccess,
+        isCurrent: valid,
+      );
       if (!valid()) return false;
       if (state.phase != BridgeSavePhase.clean ||
           state.revision != state.savedRevision)
@@ -5262,6 +5274,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             session,
             expected,
             draft,
+            access: _safeWriteAccess,
             isCurrent: valid,
           );
           if (kDebugMode) debugPrint('[save] stage=accept completed');
@@ -5404,6 +5417,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final accepted = await mutateVault(
         session,
         decoded,
+        access: _safeWriteAccess,
         isCurrent: () =>
             mounted && started == operation && identical(current, token),
       );
@@ -5422,20 +5436,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
   }
 
+  SafeWriteAccess get _safeWriteAccess =>
+      ref.read(platformServicesProvider).safeWriteAccess ??
+      (throw PlatformException(
+        code: 'core_7',
+        message: '当前密码库不支持安全保存',
+      ));
+
   Future<BridgeSaveState> saveCurrentSession(
     BridgeUnlockState session, {
     required bool Function() isCurrent,
     int? expectedRevision,
-  }) {
-    final access = ref.read(platformServicesProvider).safeWriteAccess;
-    if (access == null) {
-      return Future.error(PlatformException(
-        code: 'core_7', message: '当前密码库不支持安全保存',
-      ));
-    }
+  }) async {
     return safeSaveVault(
       session,
-      access: access,
+      access: _safeWriteAccess,
       expectedRevision: expectedRevision,
       isCurrent: isCurrent,
       renewAuthorization: (revision) async {
@@ -7857,7 +7872,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     BuildContext? credentialContext;
     structureControllers = controllers;
     try {
-      var state = await readSaveState(session, isCurrent: valid);
+      var state = await readSaveState(
+        session,
+        access: _safeWriteAccess,
+        isCurrent: valid,
+      );
       if (!valid()) return;
       if (state.phase == BridgeSavePhase.uncertain)
         throw PlatformException(code: 'core_15');
@@ -7866,7 +7885,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         final revision = state.revision;
         await saveSubmittedChangesForTask(current, revision.toInt(), valid);
         if (!valid()) return;
-        state = await readSaveState(session, isCurrent: valid);
+        state = await readSaveState(
+          session,
+          access: _safeWriteAccess,
+          isCurrent: valid,
+        );
         if (!valid()) return;
         if (state.revision != revision ||
             state.phase != BridgeSavePhase.clean ||
@@ -7901,6 +7924,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     session,
                     state,
                     proposed,
+                    access: _safeWriteAccess,
                     isCurrent: () => valid() && dialog.mounted,
                   ),
                   onAccepted: (_) {
@@ -8022,7 +8046,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     String? ownedToken;
     final receipt = AcceptedMutationSaveCoordinator();
     try {
-      final state = await readSaveState(session, isCurrent: isCurrent);
+      final state = await readSaveState(
+        session,
+        access: _safeWriteAccess,
+        isCurrent: isCurrent,
+      );
       if (!isCurrent()) return null;
       if (state.phase != BridgeSavePhase.clean ||
           state.revision != state.savedRevision)
@@ -8059,6 +8087,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               revision,
               id,
               ownedToken!,
+              access: _safeWriteAccess,
               isCurrent: isCurrent,
             ),
             onAccepted: (_) {
@@ -8148,9 +8177,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (token != null) {
         if (isCurrent()) {
           try {
-            await workspace_bridge.discardWorkspaceAttachmentTokens(session, [
-              token,
-            ], isCurrent: isCurrent);
+            await workspace_bridge.discardWorkspaceAttachmentTokens(
+              session,
+              [token],
+              access: _safeWriteAccess,
+              isCurrent: isCurrent,
+            );
           } catch (_) {}
         } else {
           discardNativeAttachmentTokens([token]);
@@ -8360,6 +8392,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 revision,
                 index,
                 deleting: deleting,
+                access: _safeWriteAccess,
                 isCurrent: () => valid() && dialog.mounted,
               ),
               onAccepted: (_) {

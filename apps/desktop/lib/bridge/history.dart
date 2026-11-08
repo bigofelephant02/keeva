@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 import 'safe_save.dart';
@@ -182,12 +183,17 @@ Future<int> mutateHistoryVersion(
   int revision,
   int index, {
   required bool deleting,
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
   _input(id, revision);
   if (index < 0) throw historyReadError(frb.BridgeReadError.invalidArgument);
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   try {
     final state = await frb.mutateEntryContent(
       request: scope.request,

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../application/draft_submission.dart';
+import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 import 'safe_save.dart';
@@ -38,10 +39,15 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   BridgeUnlockState session,
   int expectedRevision,
   DraftSubmission submission, {
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   final source = submission.creating
       ? submission.draft.fields.where((field) => !field.removed)
       : submission.changed;
@@ -106,10 +112,15 @@ Future<int> addEntryAttachment(
   int expectedRevision,
   String id,
   String attachmentToken, {
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   try {
     final state = await frb.addEntryAttachment(
       request: scope.request,
@@ -131,11 +142,16 @@ Future<int> addEntryAttachment(
 Future<void> discardWorkspaceAttachmentTokens(
   BridgeUnlockState session,
   List<String> tokens, {
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
   if (tokens.isEmpty) return;
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   try {
     await frb.discardStagedAttachments(request: scope.request, tokens: tokens);
     _current(isCurrent);

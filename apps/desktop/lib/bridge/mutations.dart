@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 import 'safe_save.dart';
@@ -73,10 +74,15 @@ frb.BridgeEntryMutation _entry(Map input) {
 Future<Map<String, dynamic>> mutateVault(
   BridgeUnlockState session,
   Map<String, dynamic> input, {
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent()) throw _revoked();
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   final supplied = _integer(input, 'revision');
   BigInt revision;
   if (supplied != null) {

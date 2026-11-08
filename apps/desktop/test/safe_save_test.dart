@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/safe_save.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -146,7 +147,7 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
   Future<frb.BridgeSaveState> save() =>
-      safeSaveVault(session, isCurrent: () => current);
+      safeSaveVault(session, access: macosSafeWriteAccess, isCurrent: () => current);
   test(
     'exact capability and configured backup policy reach typed Rust',
     () async {
@@ -271,7 +272,7 @@ void main() {
     expect(refreshed, 0);
   });
   test('captured revision skips preflight and only reads exact saved title afterwards', () async {
-    await safeSaveVault(session, expectedRevision: 4, isCurrent: () => current);
+    await safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess, isCurrent: () => current);
     expect(api.expected, BigInt.from(4));
     expect(api.revisionReads, 1);
     expect(refreshArguments.single['vaultName'], 'Synthetic Vault');
@@ -281,7 +282,7 @@ void main() {
     'captured revision cannot acknowledge another committed candidate',
     () async {
       await expectLater(
-        safeSaveVault(session, expectedRevision: 3, isCurrent: () => current),
+        safeSaveVault(session, expectedRevision: 3, access: macosSafeWriteAccess, isCurrent: () => current),
         throwsA(
           isA<PlatformException>().having(
             (e) => e.code,

@@ -76,7 +76,7 @@ PlatformException saveError(frb.BridgeSaveError error) => switch (error) {
 Future<SafeWriteScope> prepareSafeWriteScope(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
-  SafeWriteAccess access = macosSafeWriteAccess,
+  required SafeWriteAccess access,
 }) async {
   if (!isCurrent()) throw _revoked();
   if (!_positive(session.host) ||
@@ -144,7 +144,7 @@ class SafeWriteScope {
 Future<frb.BridgeSaveState> safeSaveVault(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
-  SafeWriteAccess access = macosSafeWriteAccess,
+  required SafeWriteAccess access,
   int? expectedRevision,
   Future<bool> Function(int revision)? renewAuthorization,
 }) async {
@@ -170,7 +170,11 @@ Future<frb.BridgeSaveState> safeSaveVault(
   if (!isCurrent()) throw _revoked();
   late SafeWriteScope scope;
   try {
-    scope = await prepareSafeWriteScope(session, isCurrent: isCurrent, access: access);
+    scope = await prepareSafeWriteScope(
+      session,
+      isCurrent: isCurrent,
+      access: access,
+    );
   } on PlatformException catch (error) {
     // No Rust save has run at this point. Renew only this unavailable platform
     // capability, once, while keeping the original session and revision.
@@ -179,7 +183,11 @@ Future<frb.BridgeSaveState> safeSaveVault(
     if (!isCurrent()) throw _revoked();
     if (!await renewAuthorization(expectedRevision)) rethrow;
     if (!isCurrent()) throw _revoked();
-    scope = await prepareSafeWriteScope(session, isCurrent: isCurrent, access: access);
+    scope = await prepareSafeWriteScope(
+      session,
+      isCurrent: isCurrent,
+      access: access,
+    );
   }
   final frb.BridgeSaveState saved;
   if (kDebugMode) debugPrint('[save] stage=write begin');

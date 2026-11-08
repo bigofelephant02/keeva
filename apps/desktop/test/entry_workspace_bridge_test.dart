@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/application/draft_history.dart';
 import 'package:keeplune/application/draft_submission.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -162,6 +163,7 @@ void main() {
         session,
         7,
         draft(creating: creating),
+        access: macosSafeWriteAccess,
         isCurrent: () => current,
       );
   test(
@@ -272,6 +274,7 @@ void main() {
           7,
           'entry',
           'opaque-token',
+          access: macosSafeWriteAccess,
           isCurrent: () => current,
         ),
         8,
@@ -282,7 +285,7 @@ void main() {
   test('typed discard releases only explicit tokens', () async {
     await discardWorkspaceAttachmentTokens(session, [
       'opaque-token',
-    ], isCurrent: () => current);
+    ], access: macosSafeWriteAccess, isCurrent: () => current);
     expect(api.discarded, ['opaque-token']);
   });
   test('retired session never prepares a fresh scope for old tokens', () async {
@@ -290,7 +293,7 @@ void main() {
     await expectLater(
       discardWorkspaceAttachmentTokens(session, [
         'old',
-      ], isCurrent: () => current),
+      ], access: macosSafeWriteAccess, isCurrent: () => current),
       throwsA(isA<PlatformException>()),
     );
     expect(api.discarded, isNull);

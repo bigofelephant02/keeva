@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/bridge/backup_browser.dart';
 import 'package:keeplune/bridge/backup_restore.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -108,6 +109,7 @@ void main() {
     verification: verification,
     expectedRevision: BigInt.from(8),
     password: 'synthetic-existing-only',
+    access: macosSafeWriteAccess,
     isCurrent: () => current,
   );
   Matcher code(String value) =>

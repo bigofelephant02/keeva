@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/master_password.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -100,11 +101,12 @@ void main() {
     session,
     state(),
     'synthetic credential only',
+    access: macosSafeWriteAccess,
     isCurrent: () => current,
   );
   test('typed query and password command bind full identity, policy and observed revision', () async {
     expect(
-      (await readSaveState(session, isCurrent: () => current)).revision,
+      (await readSaveState(session, access: macosSafeWriteAccess, isCurrent: () => current)).revision,
       BigInt.from(7),
     );
     expect(await stage(), 8);
@@ -115,7 +117,7 @@ void main() {
     test('invalid initial state is never accepted ${value.hashCode}', () async {
       api.queryResponse = value;
       await expectLater(
-        readSaveState(session, isCurrent: () => current),
+        readSaveState(session, access: macosSafeWriteAccess, isCurrent: () => current),
         throwsA(isA<PlatformException>()),
       );
       expect(api.calls, 0);
@@ -130,6 +132,7 @@ void main() {
             session,
             state(),
             password,
+            access: macosSafeWriteAccess,
             isCurrent: () => current,
           ),
           throwsA(
@@ -150,6 +153,7 @@ void main() {
         session,
         state(revision: 8, saved: 7, phase: frb.BridgeSavePhase.dirty),
         'synthetic credential only',
+        access: macosSafeWriteAccess,
         isCurrent: () => current,
       ),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'dirty')),

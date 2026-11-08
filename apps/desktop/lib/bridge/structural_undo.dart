@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 import 'safe_save.dart';
@@ -31,9 +32,14 @@ String structuralActionTitle(frb.BridgeStructuralActionKind? kind) =>
     };
 Future<frb.BridgeStructuralHistory> readStructuralHistory(
   BridgeUnlockState session, {
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   try {
     final state = await frb.queryStructuralHistory(request: scope.request);
     _current(isCurrent);
@@ -68,6 +74,7 @@ Future<int> executeStructuralHistory(
   BridgeUnlockState session,
   frb.BridgeStructuralHistory expected,
   frb.BridgeStructuralHistoryDirection direction, {
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
@@ -88,7 +95,11 @@ Future<int> executeStructuralHistory(
       message: '请先保存或处理尚未写入的修改，再撤销或重做',
     );
   }
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   try {
     final state = await frb.executeStructuralHistory(
       request: scope.request,

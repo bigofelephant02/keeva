@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
 import 'safe_save.dart';
@@ -24,9 +25,14 @@ bool _bounded(BigInt value) =>
     value >= BigInt.zero && value <= BigInt.from(_maximum);
 Future<frb.BridgeSaveState> readSaveState(
   BridgeUnlockState session, {
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   try {
     final state = await frb.querySaveState(request: scope.request);
     _current(isCurrent);
@@ -50,6 +56,7 @@ Future<int> changeMasterPasswordCandidate(
   BridgeUnlockState session,
   frb.BridgeSaveState expected,
   String password, {
+  required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
@@ -64,7 +71,11 @@ Future<int> changeMasterPasswordCandidate(
       expected.revision != expected.savedRevision) {
     throw PlatformException(code: 'dirty', message: '请先保存或处理尚未写入的修改，再更改主密码');
   }
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   try {
     final state = await frb.changeMasterPassword(
       request: scope.request,
