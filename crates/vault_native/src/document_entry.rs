@@ -89,16 +89,7 @@ pub(crate) fn unlock_with_mode(
     password: &str,
     request_editable: bool,
 ) -> Result<BridgeVaultUnlock, Error> {
-    use crate::typed_unlock::attempts::{
-        kl_unlock_attempt_claim, kl_unlock_attempt_close, kl_unlock_attempt_register,
-        unlock as unlock_attempt,
-    };
-
-    let mut attempt = 0;
-    if unsafe { kl_unlock_attempt_register(owner, source, &mut attempt) } != 0 {
-        return Err(Error::StaleEpoch);
-    }
-    let result = unlock_attempt(owner, source, attempt, password, request_editable)
+    crate::typed_unlock::attempts::unlock_and_claim(owner, source, password, request_editable)
         .map_err(|error| match error {
             BridgeUnlockError::InvalidArgument => Error::InvalidArgument,
             BridgeUnlockError::InvalidHandle => Error::InvalidHandle,
@@ -112,21 +103,7 @@ pub(crate) fn unlock_with_mode(
             BridgeUnlockError::NotFound => Error::NotFound,
             BridgeUnlockError::ResourceLimit => Error::ResourceLimit,
             BridgeUnlockError::Internal => Error::Internal,
-        });
-    let result = result.and_then(|r| {
-        let token = crate::KlSessionToken {
-            handle: r.session_handle,
-            epoch: r.epoch,
-        };
-        if kl_unlock_attempt_claim(owner, source, attempt, token)
-            != 0
-        {
-            return Err(Error::StaleEpoch);
-        }
-        Ok(r)
-    });
-    kl_unlock_attempt_close(owner, source, attempt);
-    result
+        })
 }
 
 #[cfg(all(unix, feature = "local-product"))]

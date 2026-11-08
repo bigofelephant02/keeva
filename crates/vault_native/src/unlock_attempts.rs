@@ -78,44 +78,48 @@ pub unsafe extern "C" fn kl_unlock_attempt_register(owner: u64, source: u64, out
             return Err(crate::Status::InvalidArgument);
         }
         unsafe { out.write(0) };
-        let fence = SourceFence::capture(owner, source).map_err(crate::Status::from)?;
-        let a = Arc::new(Attempt {
-            fence,
-            state: Mutex::new(State::Ready),
-            cancel: Mutex::new(None),
-        });
-        let id = vault_application::allocate_handle().map_err(crate::Status::from)?;
-        let old = {
-            let mut attempts = ATTEMPTS.lock().map_err(|_| crate::Status::Internal)?;
-            if attempts.len() >= 64
-                && !attempts
-                    .values()
-                    .any(|a| a.fence.owner == owner && a.fence.source == source)
-            {
-                return Err(crate::Status::ResourceLimit);
-            }
-            let old_ids: Vec<_> = attempts
-                .iter()
-                .filter(|(_, a)| a.fence.owner == owner && a.fence.source == source)
-                .map(|(id, _)| *id)
-                .collect();
-            let old = old_ids
-                .into_iter()
-                .filter_map(|id| attempts.remove(&id))
-                .collect::<Vec<_>>();
-            attempts.insert(id, a.clone());
-            old
-        };
-        for old in old {
-            retire(&old)
-        }
-        if let Err(error) = a.fence.check(None) {
-            let _ = kl_unlock_attempt_close(owner, source, id);
-            return Err(crate::Status::from(error));
-        }
+        let id = register(owner, source).map_err(crate::Status::from)?;
         unsafe { out.write(id) };
         Ok(())
     })
+}
+fn register(owner: u64, source: u64) -> Result<u64, CoreError> {
+    let fence = SourceFence::capture(owner, source)?;
+    let a = Arc::new(Attempt {
+        fence,
+        state: Mutex::new(State::Ready),
+        cancel: Mutex::new(None),
+    });
+    let id = vault_application::allocate_handle()?;
+    let old = {
+        let mut attempts = ATTEMPTS.lock().map_err(|_| CoreError::Internal)?;
+        if attempts.len() >= 64
+            && !attempts
+                .values()
+                .any(|a| a.fence.owner == owner && a.fence.source == source)
+        {
+            return Err(CoreError::ResourceLimit);
+        }
+        let old_ids: Vec<_> = attempts
+            .iter()
+            .filter(|(_, a)| a.fence.owner == owner && a.fence.source == source)
+            .map(|(id, _)| *id)
+            .collect();
+        let old = old_ids
+            .into_iter()
+            .filter_map(|id| attempts.remove(&id))
+            .collect::<Vec<_>>();
+        attempts.insert(id, a.clone());
+        old
+    };
+    for old in old {
+        retire(&old)
+    }
+    if let Err(error) = a.fence.check(None) {
+        let _ = close(owner, source, id);
+        return Err(error);
+    }
+    Ok(id)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_unlock_attempt_claim(
@@ -125,36 +129,45 @@ pub extern "C" fn kl_unlock_attempt_claim(
     token: crate::KlSessionToken,
 ) -> u32 {
     crate::guard(|| {
-        let a = get(owner, source, attempt).map_err(crate::Status::from)?;
-        let mut state = a.state.lock().map_err(|_| crate::Status::Internal)?;
-        let expected = SessionToken {
-            handle: token.handle,
-            epoch: token.epoch,
-        };
-        if !matches!(&*state,State::Receipt(owned) if *owned==expected) {
-            return Err(crate::Status::StaleEpoch);
-        }
-        a.fence.check(Some(expected)).map_err(crate::Status::from)?;
-        *state = State::Claimed;
-        Ok(())
+        claim(
+            owner,
+            source,
+            attempt,
+            SessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            },
+        )
+        .map_err(crate::Status::from)
     })
+}
+fn claim(owner: u64, source: u64, attempt: u64, expected: SessionToken) -> Result<(), CoreError> {
+    let a = get(owner, source, attempt)?;
+    let mut state = a.state.lock().map_err(|_| CoreError::Internal)?;
+    if !matches!(&*state,State::Receipt(owned) if *owned==expected) {
+        return Err(CoreError::StaleEpoch);
+    }
+    a.fence.check(Some(expected))?;
+    *state = State::Claimed;
+    Ok(())
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_unlock_attempt_close(owner: u64, source: u64, attempt: u64) -> u32 {
-    crate::guard(|| {
-        let a = {
-            let mut attempts = ATTEMPTS.lock().map_err(|_| crate::Status::Internal)?;
-            let a = attempts
-                .get(&attempt)
-                .filter(|a| a.fence.owner == owner && a.fence.source == source)
-                .cloned()
-                .ok_or(crate::Status::InvalidHandle)?;
-            attempts.remove(&attempt);
-            a
-        };
-        retire(&a);
-        Ok(())
-    })
+    crate::guard(|| close(owner, source, attempt).map_err(crate::Status::from))
+}
+fn close(owner: u64, source: u64, attempt: u64) -> Result<(), CoreError> {
+    let a = {
+        let mut attempts = ATTEMPTS.lock().map_err(|_| CoreError::Internal)?;
+        let a = attempts
+            .get(&attempt)
+            .filter(|a| a.fence.owner == owner && a.fence.source == source)
+            .cloned()
+            .ok_or(CoreError::InvalidHandle)?;
+        attempts.remove(&attempt);
+        a
+    };
+    retire(&a);
+    Ok(())
 }
 fn running(a: &Attempt) -> Result<(), CoreError> {
     if matches!(
@@ -223,6 +236,50 @@ pub(crate) fn unlock(
     execute_attempt(a, |fence, current| {
         unlock_codecs(fence, current, password, request_editable)
     })
+}
+
+/// A document host needs no native presentation claim. Rust owns the
+/// attempt until the exact authenticated session has been claimed.
+pub(crate) fn unlock_and_claim(
+    owner: u64,
+    source: u64,
+    password: &str,
+    request_editable: bool,
+) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
+    struct Registration {
+        owner: u64,
+        source: u64,
+        attempt: u64,
+    }
+    impl Drop for Registration {
+        fn drop(&mut self) {
+            let _ = close(self.owner, self.source, self.attempt);
+        }
+    }
+
+    let registration = Registration {
+        owner,
+        source,
+        attempt: register(owner, source).map_err(error)?,
+    };
+    let unlocked = unlock(
+        owner,
+        source,
+        registration.attempt,
+        password,
+        request_editable,
+    )?;
+    claim(
+        owner,
+        source,
+        registration.attempt,
+        SessionToken {
+            handle: unlocked.session_handle,
+            epoch: unlocked.epoch,
+        },
+    )
+    .map_err(error)?;
+    Ok(unlocked)
 }
 
 pub(crate) fn execute_cancellable(
