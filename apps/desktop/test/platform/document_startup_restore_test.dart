@@ -19,6 +19,8 @@ import 'package:keeplune/application/draft_history.dart';
 import 'package:keeplune/application/draft_save.dart';
 import 'package:keeplune/application/draft_submission.dart';
 import 'package:keeplune/entry_templates.dart';
+import 'package:keeplune/entry_detail_layout.dart' show EntryDetailHeader;
+import 'package:keeplune/vault_detail_field.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
@@ -449,6 +451,109 @@ class _EditingCore extends _ResumeCore {
     total: BigInt.zero,
     entries: const [],
   );
+}
+
+class _ReadOnlyDetailCore extends _EditingCore {
+  static const entryId = 'synthetic-login';
+  static const username = 'synthetic@example.invalid';
+
+  @override
+  Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required String password,
+    required bool requestEditable,
+  }) async {
+    expect(requestEditable, isFalse);
+    return BridgeVaultUnlock(
+      host: hostHandle,
+      source: sourceHandle,
+      sessionHandle: BigInt.one,
+      epoch: BigInt.one,
+      editable: false,
+      vaultName: 'Synthetic',
+    );
+  }
+
+  @override
+  Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async => BridgeSessionWriteState(
+    epoch: epoch,
+    revision: BigInt.one,
+    dirty: false,
+    canSave: false,
+    needsRecovery: false,
+    readOnlyReasons: const [],
+  );
+
+  @override
+  Future<BridgeEntryPage> crateApiQueryEntryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+    required BridgeEntryQuery query,
+  }) async => BridgeEntryPage(
+    epoch: epoch,
+    revision: BigInt.one,
+    offset: offset,
+    total: BigInt.one,
+    entries: const [
+      BridgeEntrySummary(id: entryId, title: 'Synthetic login', iconIndex: 0),
+    ],
+  );
+
+  @override
+  Future<BridgeEntryDetail> crateApiQueryEntryDetail({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+  }) async => BridgeEntryDetail(
+    epoch: epoch,
+    revision: BigInt.one,
+    id: entryId,
+    fields: const [
+      BridgeEntryField(name: 'UserName', protected: false, empty: false),
+      BridgeEntryField(name: 'URL', protected: false, empty: false),
+    ],
+    tags: const [],
+    inheritedTags: const [],
+  );
+
+  @override
+  Future<BridgeEntryFieldValue> crateApiQueryEntryField({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required String fieldName,
+    required BigInt expectedRevision,
+  }) async => BridgeEntryFieldValue(
+    epoch: epoch,
+    revision: expectedRevision,
+    value: switch (fieldName) {
+      'UserName' => username,
+      'URL' => 'https://example.invalid',
+      _ => throw BridgeReadError.notFound,
+    },
+  );
+
+  @override
+  Future<BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+  }) async {
+    expect(entryId, _ReadOnlyDetailCore.entryId);
+    expect(expectedRevision, BigInt.one);
+    return BridgeWebsiteLaunch(epoch: epoch, revision: expectedRevision, launchToken: BigInt.from(42));
+  }
 }
 
 class _WorkspaceSaveCore extends _EditingCore {
@@ -1333,6 +1438,61 @@ void main() {
     expect(core.writes, [('attachment', 1), ('save', 2)]);
     expect(active, isNull);
   });
+
+  for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
+    testWidgets('read-only document detail uses shared login actions on $platform', (tester) async {
+      tester.view.physicalSize = const Size(1120, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      RustLib.dispose();
+      RustLib.initMock(api: _ReadOnlyDetailCore());
+      final content = createPlatformServices(platform);
+      final services = PlatformServices(
+        capabilities: {PlatformCapability.coreRuntime},
+        locations: UnsupportedLocations(),
+        runtime: _Runtime(),
+        documentFiles: _RecoveryFiles(),
+        clipboard: content.clipboard,
+        websiteLauncher: content.websiteLauncher,
+      );
+      const channel = MethodChannel('dev.keeplune/content');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final handoffs = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'clearSensitiveClipboard') handoffs.add(call);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(ProviderScope(
+        overrides: [platformServicesProvider.overrideWithValue(services)],
+        child: const KeepluneApp(home: AppEntry(
+          readyWorkspace: SizedBox.shrink(),
+          buildWindow: buildDocumentVaultWindow,
+        )),
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+      await tester.tap(find.byKey(const Key('unlock')));
+      await tester.pumpAndSettle();
+      final row = find.byKey(const Key('entry-0'));
+      expect(find.descendant(of: row, matching: find.byIcon(Icons.key_rounded)), findsOneWidget);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.descendant(
+        of: find.byType(EntryDetailHeader),
+        matching: find.byIcon(Icons.key_rounded),
+      ), findsOneWidget);
+      final username = find.byWidgetPredicate((widget) => widget is VaultDetailField && widget.name == 'UserName');
+      await tester.tap(find.descendant(of: username, matching: find.byTooltip('复制')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('open-entry-url')));
+      await tester.pumpAndSettle();
+      expect(handoffs.map((call) => call.method), ['copySensitiveText', 'openPreparedWebsite']);
+      expect((handoffs.first.arguments as Map)['text'], _ReadOnlyDetailCore.username);
+      expect(handoffs.last.arguments, {'host': 1, 'handle': 1, 'epoch': 1, 'ticket': 42});
+    });
+  }
 
   for (final authorized in [true, false]) {
     testWidgets('the production workspace uses the confirmed document writer: $authorized', (tester) async {
