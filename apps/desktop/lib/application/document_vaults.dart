@@ -14,7 +14,6 @@ import 'vault_open_flow.dart';
 import 'window_session.dart';
 import '../bridge/editing_state.dart';
 import '../bridge/editing_authorization.dart';
-import '../bridge/session_write_state.dart';
 
 import 'dart:async';
 
@@ -452,8 +451,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final writer = restored?.writer ?? authorization?.writer.toInt();
       if (!openingCurrent()) return;
       bool sessionCurrent() => openingCurrent() && identical(_windowSession.session, session);
-      await readSessionWriteState(session, isCurrent: openingCurrent);
-      if (!openingCurrent()) return;
+      final confirmed = await confirmWindowSession(session, isCurrent: openingCurrent);
+      if (!confirmed || !openingCurrent()) return;
       final next = _windowSession.publish(session, operation: generation);
       if (next == null) return;
       _windowSession = next;

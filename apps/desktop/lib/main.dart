@@ -2635,15 +2635,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           quick: quick,
           isCurrent: current,
         );
-        if (!current()) return;
+        acceptedUnlock = result;
+        if (!current()) {
+          await revokeVaultUnlockResult(coreChannel, result);
+          return;
+        }
         final session = BridgeUnlockState.parse(result);
         if (session == null)
           throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
-        acceptedUnlock = result;
         if (quick) password.clear();
-        if (!resumeSubmittedSave) {
-          await state_bridge.readSessionWriteState(session, isCurrent: current);
-          if (!current()) return;
+        final confirmed = resumeSubmittedSave ||
+            await confirmWindowSession(session, isCurrent: current);
+        if (!confirmed || !current()) {
+          await revokeVaultUnlockResult(coreChannel, result);
+          return;
         }
         setState(() {
           sessionController.publish(session, operation: started);

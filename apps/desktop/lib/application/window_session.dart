@@ -1,6 +1,24 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../bridge/editing_state.dart';
+import '../bridge/session_write_state.dart';
+
+/// Observe the Rust session before showing its workspace. A lock or source
+/// replacement cancels publication even when Rust has already accepted unlock.
+Future<bool> confirmWindowSession(
+  BridgeUnlockState session, {
+  required bool Function() isCurrent,
+}) async {
+  if (!isCurrent()) return false;
+  try {
+    await readSessionWriteState(session, isCurrent: isCurrent);
+  } on PlatformException {
+    if (!isCurrent()) return false;
+    rethrow;
+  }
+  return isCurrent();
+}
 
 /// A UI reference to the Rust-owned session, never a decrypted vault model.
 class WindowSession {

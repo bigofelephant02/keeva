@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/session_write_state.dart';
+import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
@@ -69,6 +70,17 @@ void main() {
     current = true;
     api.completing = () => current = false;
     await expectLater(read(), throwsA(isA<PlatformException>()));
+  });
+  test('workspace publication cancels a revoked unlock but reports live failure', () async {
+    Future<bool> confirm() =>
+        confirmWindowSession(session, isCurrent: () => current);
+
+    api.completing = () => current = false;
+    expect(await confirm(), isFalse);
+    current = true;
+    api.completing = null;
+    api.failure = frb.BridgeReadError.internal;
+    await expectLater(confirm(), throwsA(isA<PlatformException>()));
   });
   test(
     'epoch mismatch and inconsistent save/restrictions refuse results',
