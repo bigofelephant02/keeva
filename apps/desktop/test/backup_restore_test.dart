@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
+import 'package:keeplune/platform/linux_documents.dart';
+import 'package:keeplune/preferences_dialog.dart';
+import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/backup_browser.dart';
 import 'package:keeplune/bridge/backup_restore.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -17,6 +20,22 @@ class RestoreApi extends SyntheticRustApi {
   BigInt? revision;
   int? retention;
   frb.BridgeBackupRestoreResult? receipt;
+  BigInt observedRevision = BigInt.from(8);
+
+  @override
+  Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async => frb.BridgeSessionWriteState(
+    epoch: epoch,
+    revision: observedRevision,
+    dirty: false,
+    canSave: true,
+    needsRecovery: false,
+    readOnlyReasons: const [],
+  );
+
   @override
   Future<frb.BridgeBackupRestoreResult> crateApiRestoreVerifiedBackup({
     required frb.BridgeSafeSaveRequest request,
@@ -114,6 +133,43 @@ void main() {
   );
   Matcher code(String value) =>
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', value));
+
+  test('document restore rejects a changed revision and closes its exact write grant', () async {
+    const linux = MethodChannel('test/document-backup-restore');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(linux, (call) async {
+      calls.add(call.method);
+      final args = call.arguments as Map;
+      expect(args['host'], 2);
+      expect(args['writer'], 17);
+      expect(args.containsKey('password'), isFalse);
+      if (call.method == 'prepareDocumentSaveScope') return 23;
+      expect(args['registration'], 23);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
+    final access = RustVaultWorkspaceAccess(
+      session,
+      () => current,
+      documentWriteAccess: () => LinuxDocumentSafeWriteAccess(
+        17, const AppPreferences(backupLimit: 6), channel: linux,
+      ),
+    );
+    final confirmed = await access.documentBackupRevision();
+    Future<void> run() => access.restoreDocumentBackup(
+      read, verification, 'synthetic-existing-only', confirmed,
+    );
+    api.observedRevision += BigInt.one;
+    await expectLater(run(), code('core_10'));
+    expect(calls, isEmpty);
+    expect(api.calls, 0);
+    api.observedRevision = confirmed;
+    await run();
+    expect(api.calls, 1);
+    expect(api.revision, confirmed);
+    expect(calls, ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
+  });
 
   test('typed restore carries frozen revision and retention even when automatic backup disabled', () async {
     await restore();

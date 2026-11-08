@@ -59,6 +59,23 @@ Future<void> verifyBackupFlow({
   }
 }
 
+Widget backupRestoreConfirmation(BuildContext context) => KAlertDialog(
+  key: const Key('backup-restore-confirm-dialog'),
+  title: const Text('恢复此备份？'),
+  content: const Text('当前版本会先备份，再替换为所选备份。完成后请使用该备份的主密码解锁。'),
+  actions: [
+    KTextAction(
+      onPressed: () => Navigator.pop(context, false),
+      child: const Text('取消'),
+    ),
+    KPrimaryAction(
+      key: const Key('backup-restore-confirm'),
+      onPressed: () => Navigator.pop(context, true),
+      child: const Text('恢复'),
+    ),
+  ],
+);
+
 class _BackupPasswordDialog extends StatefulWidget {
   const _BackupPasswordDialog();
 

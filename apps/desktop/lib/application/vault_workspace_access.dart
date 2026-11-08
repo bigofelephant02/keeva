@@ -1,3 +1,6 @@
+import '../bridge/backup_browser.dart';
+import '../bridge/backup_restore.dart';
+import '../bridge/session_write_state.dart';
 import 'draft_submission.dart';
 import '../bridge/entry_workspace.dart';
 import '../bridge/safe_save.dart';
@@ -112,6 +115,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.clipboardSeconds,
     this.documentWriteAccess,
     this.backupReadAccess,
+    this.onBackupRestored,
   });
   final Future<String> Function()? entryMetadataDirectory;
   Future<LocalEntryMetadataRepository>? _metadataRepository;
@@ -156,6 +160,43 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   final DocumentSafeWriteAccess Function()? documentWriteAccess;
   final BackupReadAccess? backupReadAccess;
+
+  final void Function({required bool uncertain})? onBackupRestored;
+
+  Future<BigInt> documentBackupRevision() async {
+    final state = await readSessionWriteState(session, isCurrent: isCurrent);
+    if (state.dirty || state.needsRecovery || !state.canSave) {
+      throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新确认恢复。');
+    }
+    return state.revision;
+  }
+
+  Future<void> restoreDocumentBackup(
+    BackupReadScope read,
+    core.BridgeBackupVerification verification,
+    String password,
+    BigInt revision,
+  ) async {
+    final factory = documentWriteAccess;
+    if (factory == null) throw _documentWriteUnavailable();
+    if (await documentBackupRevision() != revision) {
+      throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新确认恢复。');
+    }
+    final access = factory();
+    await withWriteAccess(
+      session,
+      access,
+      () => restoreVerifiedBackup(
+        session: session,
+        read: read,
+        verification: verification,
+        expectedRevision: revision,
+        password: password,
+        access: access,
+        isCurrent: isCurrent,
+      ),
+    );
+  }
 
   Future<void> saveDocument(BigInt revision) async {
     final access = documentWriteAccess;

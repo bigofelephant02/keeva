@@ -459,6 +459,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             ? null
             : () => saveAccess!(authorization.writer.toInt()),
         backupReadAccess: backupReadAccess?.call(source.toInt()),
+        onBackupRestored: ({required uncertain}) {
+          if (!sessionCurrent()) return;
+          lock();
+          if (uncertain) {
+            error = '文件可能已恢复，请重新解锁密码库并核对内容。';
+            notifyListeners();
+          }
+        },
         clipboard: clipboard,
         entryMetadataDirectory: entryMetadataDirectory,
         websiteLauncher: websiteLauncher,

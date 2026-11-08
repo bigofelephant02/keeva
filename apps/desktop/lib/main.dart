@@ -1,3 +1,4 @@
+import 'application/backup_verification_flow.dart';
 import 'platform/attachment_staging_access.dart';
 import 'workspace_group_picker.dart';
 import 'entry_list_header.dart';
@@ -2181,22 +2182,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     final confirmed = await showBackupDialog<bool>(
       context: context,
-      builder: (dialog) => KAlertDialog(
-        key: const Key('backup-restore-confirm-dialog'),
-        title: const Text('恢复此备份？'),
-        content: const Text('当前版本会先备份，再替换为所选备份。完成后请使用该备份的主密码解锁。'),
-        actions: [
-          KTextAction(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('取消'),
-          ),
-          KPrimaryAction(
-            key: const Key('backup-restore-confirm'),
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('恢复'),
-          ),
-        ],
-      ),
+      builder: backupRestoreConfirmation,
     );
     if (confirmed != true ||
         !mounted ||

@@ -32,6 +32,7 @@ import 'entry_shortcuts.dart';
 import 'action_registry.dart';
 import 'manual_backup_flow.dart';
 import 'backup_browser_flow.dart';
+import 'backup_verification_flow.dart';
 import 'vault_workspace_access.dart';
 import 'entry_website_action.dart';
 import 'entry_field_copy_action.dart';
@@ -477,6 +478,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     final transport = access.backupReadAccess;
     if (transport == null) return;
     bool current() => mounted && access.active && identical(access, widget.access);
+    Future<T?> present<T>(WidgetBuilder builder) => showDialog<T>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: builder,
+    );
+    final restored = access.onBackupRestored;
+    final canRestore = access.documentWriteAccess != null && restored != null;
     setState(() => browsingBackups = true);
     try {
       await browseBackups(
@@ -484,13 +493,41 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         selection: access.session.selection,
         session: access.session,
         isCurrent: current,
-        present: <T>(builder) => showDialog<T>(
-          context: context,
-          useRootNavigator: false,
-          barrierDismissible: false,
-          builder: builder,
-        ),
-        unavailableRestoreHint: '可以校验备份内容。',
+        present: present,
+        restore: canRestore
+            ? (read, verification, password) async {
+                try {
+                  final revision = await access.documentBackupRevision();
+                  if (!current()) return;
+                  final confirmed = await present<bool>(backupRestoreConfirmation);
+                  if (confirmed != true || !current()) return;
+                  await access.restoreDocumentBackup(read, verification, password, revision);
+                  if (!current()) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const KToast(content: Text('备份已恢复，请使用该备份密码解锁')),
+                  );
+                  restored(uncertain: false);
+                } on PlatformException catch (failure) {
+                  if (!current()) return;
+                  if (failure.code == 'core_15') {
+                    restored(uncertain: true);
+                  } else {
+                    await present<void>((dialog) => KAlertDialog(
+                      key: const Key('backup-restore-error'),
+                      title: const Text('无法恢复备份'),
+                      content: Text(failure.message ?? '无法恢复备份，请重新校验。'),
+                      actions: [
+                        KTextAction(
+                          onPressed: () => Navigator.pop(dialog),
+                          child: const Text('关闭'),
+                        ),
+                      ],
+                    ));
+                  }
+                }
+              }
+            : null,
+        unavailableRestoreHint: canRestore ? null : '可以校验备份内容。',
       );
     } on PlatformException catch (failure) {
       if (current()) setState(() => error = failure.message ?? '无法读取备份，请重试。');
