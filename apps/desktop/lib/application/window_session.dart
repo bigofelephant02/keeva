@@ -24,6 +24,18 @@ class WindowSession {
   // Stable identity while the session is unchanged: callers may capture this
   // reference to reject results after a session replacement.
   final Map<String, dynamic>? arguments;
+
+  WindowSession advance() => WindowSession._(
+    operation: operation + 1,
+    session: session,
+    arguments: arguments,
+  );
+
+  WindowSession withSession(BridgeUnlockState? next) =>
+      WindowSession(operation: operation, session: next);
+
+  bool accepts(int generation) => operation == generation;
+
 }
 
 final windowSessionProvider =
@@ -36,21 +48,17 @@ class WindowSessionController extends Notifier<WindowSession> {
   WindowSession build() => WindowSession(operation: 0);
 
   int advance() {
-    state = WindowSession._(
-      operation: state.operation + 1,
-      session: state.session,
-      arguments: state.arguments,
-    );
+    state = state.advance();
     return state.operation;
   }
 
   bool publish(BridgeUnlockState session, {required int operation}) {
-    if (operation != state.operation) return false;
-    state = WindowSession(operation: operation, session: session);
+    if (!state.accepts(operation)) return false;
+    state = state.withSession(session);
     return true;
   }
 
   void clearSession() {
-    state = WindowSession(operation: state.operation);
+    state = state.withSession(null);
   }
 }

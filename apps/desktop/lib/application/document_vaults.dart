@@ -11,6 +11,7 @@ import '../platform/content_actions.dart';
 import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
+import 'window_session.dart';
 import '../bridge/editing_state.dart';
 import '../bridge/editing_authorization.dart';
 
@@ -80,10 +81,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   BigInt? _host, _source;
   BigInt? _creationHost, _openingHost;
   StagedDocument? _creationStage;
-  core.BridgeVaultUnlock? _session;
+  WindowSession _windowSession = WindowSession(operation: 0);
   SelectedDocument? _document;
   String? _activeRecentId;
-  int _generation = 0;
+  int get _generation => _windowSession.operation;
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     choose: files.choose,
     reopen: files.reopen,
@@ -127,7 +128,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   bool busy = false;
   String? error;
   String? get name => _document?.name;
-  bool get unlocked => _session != null;
+  bool get unlocked => _windowSession.session != null;
   VaultWorkspaceAccess? _workspace;
   VaultWorkspaceAccess? get workspace => _workspace;
 
@@ -195,13 +196,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (generation != _generation) return;
       final previous = _document;
-      if (_session != null) _revokeClipboard();
+      if (_windowSession.session != null) _revokeClipboard();
       if (_host != null) core.closeDocumentHost(hostHandle: _host!);
       _host = candidate;
       _openingHost = null;
       candidate = null;
       _source = source;
-      _session = null;
+      _windowSession = _windowSession.withSession(null);
       _workspace = null;
       _document = selected;
       entries = const [];
@@ -439,7 +440,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             )
           : null;
       if (!openingCurrent()) return;
-      bool sessionCurrent() => openingCurrent() && identical(_session, result);
+      bool sessionCurrent() => openingCurrent() && identical(_windowSession.session, session);
       final page = await core.queryEntryPage(
         hostHandle: result.host,
         sessionHandle: result.sessionHandle,
@@ -450,8 +451,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           value: '',
         ),
       );
-      if (generation != _generation) return;
-      _session = result;
+      if (!openingCurrent()) return;
+      _windowSession = _windowSession.withSession(session);
       _workspace = RustVaultWorkspaceAccess(
         session,
         sessionCurrent,
@@ -481,7 +482,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (_host == owner) {
         _host = null;
         _source = null;
-        _session = null;
+        _windowSession = _windowSession.withSession(null);
         _workspace = null;
       }
       rethrow;
@@ -514,14 +515,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   void lock() {
-    _generation++;
+    _windowSession = _windowSession.advance().withSession(null);
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     _host = null;
     _source = null;
-    _session = null;
     _workspace = null;
     entries = const [];
     busy = false;
@@ -530,14 +530,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<void> close() async {
-    _generation++;
+    _windowSession = _windowSession.advance().withSession(null);
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     _host = null;
     _source = null;
-    _session = null;
     _workspace = null;
     final old = _document;
     _document = null;
@@ -552,7 +551,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   @override
   void dispose() {
     _disposed = true;
-    _generation++;
+    _windowSession = _windowSession.advance().withSession(null);
     _revokeOpening();
     _revokeCreation();
     _revokeClipboard();
