@@ -41,14 +41,14 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   DraftSubmission submission, {
   required SafeWriteAccess access,
   required bool Function() isCurrent,
+  bool retainAccess = false,
 }) async {
-  final receipt = await withWriteAccess(
-    session,
-    access,
-    () => _commitEntryWorkspace(
-      session, expectedRevision, submission, access: access, isCurrent: isCurrent,
-    ),
+  Future<WorkspaceCommitReceipt> submit() => _commitEntryWorkspace(
+    session, expectedRevision, submission, access: access, isCurrent: isCurrent,
   );
+  final receipt = retainAccess
+      ? await submit()
+      : await withWriteAccess(session, access, submit);
   _current(isCurrent);
   return receipt;
 }

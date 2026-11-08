@@ -9,6 +9,8 @@ import '../bridge/totp.dart';
 import '../entry_templates.dart';
 import '../entry_workspace.dart';
 import '../group_labels.dart';
+import '../platform/safe_write_access.dart';
+import 'draft_attachments.dart';
 import '../workspace_group_picker.dart';
 import '../src/rust/api.dart' show BridgeEntryDetail;
 import 'accepted_mutation_save.dart';
@@ -46,6 +48,13 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   DraftHistoryController get history => ref.read(draftHistoryProvider.notifier);
   final receipt = AcceptedMutationSaveCoordinator();
   final removed = <String>{};
+  final added = <DraftAttachment>[];
+  late final DocumentSafeWriteAccess? draftWriteAccess = widget
+      .access
+      .documentWriteAccess
+      ?.call();
+  bool selectingAttachment = false;
+
   List<Map<String, dynamic>> attachments = [];
   String? get rootGroup =>
       widget.groups
@@ -75,6 +84,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
 
   @override
   void dispose() {
+    closeAttachmentScope();
     for (final field in fields) {
       field.dispose();
     }
@@ -153,7 +163,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       initialGroup: initialGroup,
       initialTags: widget.detail.tags,
       rootGroup: rootGroup,
-      attachmentTokens: const [],
+      attachmentTokens: [for (final attachment in added) attachment.token!],
       removedAttachments: removed.toList(),
     );
   }
@@ -174,8 +184,57 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     record(immediate: true);
   }
 
+  void closeAttachmentScope() {
+    final access = draftWriteAccess;
+    if (access is DocumentAttachmentWriteAccess) {
+      unawaited(access.close(widget.access.session).catchError((Object _) {}));
+    }
+  }
+
+  Future<void> changeAttachment({String? removeToken}) async {
+    final access = draftWriteAccess;
+    if (!current ||
+        saving ||
+        staged ||
+        blocked ||
+        selectingAttachment ||
+        access is! DocumentAttachmentWriteAccess)
+      return;
+    setState(() => selectingAttachment = true);
+    try {
+      final session = widget.access.session;
+      final staging = await access.attachmentStaging(session);
+      if (!current) return;
+      if (staging == null)
+        throw PlatformException(code: 'attachment_unavailable');
+      if (removeToken != null) {
+        await staging.discard(removeToken);
+        if (current)
+          setState(
+            () => added.removeWhere((item) => item.token == removeToken),
+          );
+      } else {
+        bool ownsToken(String token) =>
+            added.any((item) => item.token == token);
+        final attachment = await stageDraftAttachment(
+          access: staging,
+          session: session,
+          isCurrent: () => current,
+          alreadyOwned: ownsToken,
+        );
+        if (attachment != null && current && !ownsToken(attachment.token!)) {
+          setState(() => added.add(attachment));
+        }
+      }
+    } catch (_) {
+      if (current) setState(() => error = '无法处理附件，请重试。');
+    } finally {
+      if (current) setState(() => selectingAttachment = false);
+    }
+  }
+
   Future<void> save() async {
-    if (!current || saving || blocked) return;
+    if (!current || saving || selectingAttachment || blocked) return;
     final draft = submission();
     if (!staged && !draft.hasChanges) {
       widget.onClose(false);
@@ -200,10 +259,14 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
           revision,
           draft,
           isSelected: () => current,
+          attachmentAccess: added.isEmpty
+              ? null
+              : draftWriteAccess as DocumentAttachmentWriteAccess,
         )).revision,
         save: (revision) => widget.access.saveDocument(BigInt.from(revision)),
         onAccepted: (_) {
-          if (current) setState(() {});
+          closeAttachmentScope();
+          if (current) setState(added.clear);
         },
       );
       if (!current) return;
@@ -278,7 +341,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
     return EntryWorkspace(
       fields: fields,
       creating: false,
-      saving: saving,
+      saving: saving || selectingAttachment,
       staged: staged,
       submissionBlocked: blocked,
       error: error,
@@ -322,9 +385,11 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       },
       attachments: attachments,
       attachmentTotal: attachmentTotal,
-      addedAttachments: const [],
-      onAddAttachment: null,
-      onRemoveAddedAttachment: (_) {},
+      addedAttachments: [for (final attachment in added) attachment.toMap()],
+      onAddAttachment: draftWriteAccess is DocumentAttachmentWriteAccess
+          ? () => changeAttachment()
+          : null,
+      onRemoveAddedAttachment: (token) => changeAttachment(removeToken: token),
       removedAttachments: removed,
       onToggleAttachmentRemoval: (name) => setState(() {
         if (!removed.add(name)) removed.remove(name);

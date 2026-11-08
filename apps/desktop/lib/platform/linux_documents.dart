@@ -194,15 +194,16 @@ class LinuxDocumentAttachmentStagingAccess implements AttachmentStagingAccess {
 
   @override
   Future<void> discard(String token) async {
-    await channel.invokeMethod<bool>('discardDocumentAttachment', {
+    final discarded = await channel.invokeMethod<bool>('discardDocumentAttachment', {
       ..._identity,
       'token': token,
     });
+    if (discarded != true) throw PlatformException(code: 'attachment_unavailable');
   }
 }
 
 /// Linux keeps the original path after replacement, with no bookmark refresh.
-class LinuxDocumentSafeWriteAccess implements DocumentSafeWriteAccess {
+class LinuxDocumentSafeWriteAccess implements DocumentAttachmentWriteAccess {
   LinuxDocumentSafeWriteAccess(
     this.writer,
     this.preferences, {
@@ -250,6 +251,18 @@ class LinuxDocumentSafeWriteAccess implements DocumentSafeWriteAccess {
       'backupEnabled': preferences.backupEnabled,
       'backupLimit': preferences.backupLimit,
     };
+  }
+
+  @override
+  Future<AttachmentStagingAccess?> attachmentStaging(BridgeUnlockState session) async {
+    final grant = await scope(session);
+    if (grant == null || _closing != null) return null;
+    return LinuxDocumentAttachmentStagingAccess(
+      session: session,
+      writer: writer,
+      registration: grant['registration'] as int,
+      channel: channel,
+    );
   }
 
   @override

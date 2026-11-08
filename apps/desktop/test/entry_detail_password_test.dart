@@ -4,6 +4,9 @@ import 'package:keeplune/application/draft_submission.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/entry_workspace.dart';
 import 'package:keeplune/entry_workspace.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
+import 'package:keeplune/platform/linux_documents.dart';
+import 'package:keeplune/preferences_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/vault_workspace_page.dart';
@@ -72,7 +75,7 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
       host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
     ),
     () => true,
-    documentWriteAccess: () => throw StateError('Synthetic writer'),
+    documentWriteAccess: () => LinuxDocumentSafeWriteAccess(4, const AppPreferences()),
   );
 
   int commits = 0, saves = 0;
@@ -106,12 +109,16 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
     int revision,
     DraftSubmission submission, {
     required bool Function() isSelected,
+    DocumentAttachmentWriteAccess? attachmentAccess,
   }) async {
     commits++;
     expect(revision, 1);
     expect(submission.changed.single.value, 'Edited title');
     expect(submission.groupChanged, isTrue);
     expect(submission.draft.group, 'target');
+    expect(submission.attachmentTokens, ['opaque']);
+    final grant = await attachmentAccess!.scope(session);
+    expect(grant?['registration'], 9);
     return const WorkspaceCommitReceipt(2, 'synthetic-entry');
   }
 
@@ -126,6 +133,25 @@ void main() {
   testWidgets('writable document uses the shared editor and retries only the save', (
     tester,
   ) async {
+    const channel = MethodChannel('dev.keeplune/linux-documents');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final attachmentCalls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      attachmentCalls.add(call.method);
+      switch (call.method) {
+        case 'prepareDocumentSaveScope':
+          return 9;
+        case 'stageDocumentAttachment':
+          expect((call.arguments as Map)['registration'], 9);
+          return {'name': 'fixture.bin', 'bytes': 0, 'token': 'opaque'};
+        case 'closeDocumentSaveScope':
+          expect((call.arguments as Map)['registration'], 9);
+          return true;
+        default:
+          fail('Unexpected attachment call: ${call.method}');
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final access = _EditableAccess();
     await tester.pumpWidget(MaterialApp(
       theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
@@ -164,6 +190,15 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-group-target')));
     await tester.tap(find.byKey(const Key('workspace-group-apply')));
     await tester.pumpAndSettle();
+    final extras = find.text('补充信息');
+    await tester.ensureVisible(extras);
+    await tester.tap(extras);
+    await tester.pumpAndSettle();
+    final addAttachment = find.byKey(const Key('workspace-add-attachment'));
+    await tester.ensureVisible(addAttachment);
+    await tester.tap(addAttachment);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-added-fixture.bin')), findsOneWidget);
     final save = find.byKey(const Key('workspace-save'));
     await tester.ensureVisible(save);
     await tester.tap(save);
@@ -173,6 +208,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(access.commits, 1);
     expect(access.saves, 2);
+    expect(attachmentCalls, [
+      'prepareDocumentSaveScope',
+      'stageDocumentAttachment',
+      'closeDocumentSaveScope',
+    ]);
     expect(find.byType(EntryWorkspace), findsNothing);
   });
 

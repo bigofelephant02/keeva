@@ -194,6 +194,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int revision,
     DraftSubmission submission, {
     required bool Function() isSelected,
+    DocumentAttachmentWriteAccess? attachmentAccess,
   }) {
     final access = documentWriteAccess;
     if (access == null) throw _documentWriteUnavailable();
@@ -201,7 +202,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       session,
       revision,
       submission,
-      access: access(),
+      access: attachmentAccess ?? access(),
+      retainAccess: attachmentAccess != null,
       isCurrent: () => active && isSelected(),
     );
   }
