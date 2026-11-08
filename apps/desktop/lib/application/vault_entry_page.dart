@@ -43,7 +43,8 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   final title = TextEditingController(text: '我的密码库');
   final password = TextEditingController();
   final confirmation = TextEditingController();
-  bool creating = false, obscure = true, authenticating = false;
+  bool creating = false, obscure = true;
+  Object? authentication;
   bool restoring = true;
   String? validation;
   StreamSubscription<Object?>? systemLockSubscription;
@@ -52,7 +53,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     super.initState();
     model.addListener(changed);
     systemLockSubscription = widget.systemLockEvents?.listen(
-      (_) => revokeForSystemEvent(),
+      (_) => revokeForSystemEvent(cancelFileWork: true),
       onError: (Object _) {},
     );
     model.loadRecent(restoreOnStartup: true).whenComplete(() {
@@ -65,16 +66,24 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     if (mounted) setState(() {});
   }
 
-  void revokeForSystemEvent() {
+  void revokeForSystemEvent({bool cancelFileWork = false}) {
     if (!mounted) return;
-    if (model.unlocked || authenticating) model.lock();
+    final shouldLock = model.unlocked ||
+        authentication != null ||
+        (cancelFileWork && (model.busy || restoring));
+    authentication = null;
+    if (shouldLock) model.lock();
     password.clear();
     confirmation.clear();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.detached) {
+      revokeForSystemEvent(cancelFileWork: true);
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      // Opening the system document picker can temporarily hide this page.
       revokeForSystemEvent();
     }
   }
@@ -114,10 +123,16 @@ class _VaultEntryPageState extends State<VaultEntryPage>
         setState(() => creating = false);
       }
     } else {
-      authenticating = true;
-      await model.unlock(password.text);
-      authenticating = false;
-      if (mounted && model.unlocked) password.clear();
+      final attempt = Object();
+      authentication = attempt;
+      try {
+        await model.unlock(password.text);
+        if (mounted && identical(authentication, attempt) && model.unlocked) {
+          password.clear();
+        }
+      } finally {
+        if (identical(authentication, attempt)) authentication = null;
+      }
     }
   }
 

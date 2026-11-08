@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +33,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   bool unlocked = false;
   @override
   List<DocumentEntry> entries = [];
-  int creates = 0;
+  int creates = 0, locks = 0;
   @override
   Future<bool> create(String title, String password) async {
     creates++;
@@ -62,12 +64,39 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   void lock() {
+    locks++;
+    busy = false;
     unlocked = false;
     notifyListeners();
   }
 }
 
 void main() {
+  testWidgets('system lock revokes file work while picker backgrounding does not', (
+    tester,
+  ) async {
+    final locks = StreamController<Object?>();
+    addTearDown(locks.close);
+    final entry = Entry()..busy = true;
+    await tester.pumpWidget(MaterialApp(
+      home: VaultEntryPage(
+        createUseCase: () => entry,
+        systemLockEvents: locks.stream,
+      ),
+    ));
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    expect(entry.locks, 0);
+    expect(entry.busy, isTrue);
+
+    locks.add(null);
+    await tester.pump();
+    expect(entry.locks, 1);
+    expect(entry.busy, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  });
+
   testWidgets('compact creation validates confirmation and returns to unlock', (
     tester,
   ) async {
