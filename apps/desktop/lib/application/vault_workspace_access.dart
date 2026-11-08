@@ -175,8 +175,16 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   @override
-  Future<EntryTotp?> totp(String id, int revision) =>
-      _read(() => readEntryTotp(session, id, revision, isCurrent: isCurrent));
+  Future<EntryTotp?> totp(
+    String id,
+    int revision, {
+    bool Function()? isSelected,
+  }) => _read(() => readEntryTotp(
+    session,
+    id,
+    revision,
+    isCurrent: () => active && (isSelected?.call() ?? true),
+  ));
   @override
   Future<GeneratedPassword> generate(
     int revision,
@@ -310,9 +318,18 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<core.BridgeEntryDetail> detail(String id) =>
       _read(() => readEntryDetail(session, id));
   @override
-  Future<String> field(String id, String name, int revision) => _read(
-    () => readEntryField(session, id, name, revision, isCurrent: isCurrent),
-  );
+  Future<String> field(
+    String id,
+    String name,
+    int revision, {
+    bool Function()? isSelected,
+  }) => _read(() => readEntryField(
+    session,
+    id,
+    name,
+    revision,
+    isCurrent: () => active && (isSelected?.call() ?? true),
+  ));
   @override
   Future<ManualBackupRequest?> prepareBackup(ManualBackupAccess access) async {
     final revision = await prepareBackupSession(

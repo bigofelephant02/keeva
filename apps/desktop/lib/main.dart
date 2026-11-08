@@ -644,6 +644,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   int get operation => mounted ? ref.read(windowSessionProvider).operation : -1;
   Map<String, dynamic>? get token =>
       mounted ? ref.read(windowSessionProvider).arguments : null;
+  ({WindowSession window, RustVaultWorkspaceAccess access})? _workspaceAccess;
+
+  RustVaultWorkspaceAccess? get workspaceAccess {
+    if (!mounted) return null;
+    final window = ref.read(windowSessionProvider);
+    final session = window.session;
+    if (session == null) return null;
+    if (_workspaceAccess case final cached? when identical(cached.window, window)) {
+      return cached.access;
+    }
+    final access = RustVaultWorkspaceAccess(
+      session,
+      () => mounted && identical(ref.read(windowSessionProvider), window),
+      clipboard: protectedClipboard,
+      websiteLauncher: ref.read(platformServicesProvider).websiteLauncher,
+    );
+    _workspaceAccess = (window: window, access: access);
+    return access;
+  }
+
   List<Map<String, dynamic>> entries = [], fields = [];
   final Set<String> favoriteIDs = {};
   bool favoritesOnly = false;
@@ -1741,6 +1761,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void clearView() {
+    _workspaceAccess = null;
     vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
     quickIntent++;
@@ -3744,8 +3765,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         current = token,
         request = ++searchRequest,
         query = filter.text;
-    final session = ref.read(windowSessionProvider).session;
-    if (current == null || session == null) return;
+    final access = workspaceAccess;
+    if (current == null || access == null) return;
     if (generation != operation) return;
     unawaited(rememberNavigationLocation(current));
     unawaited(refreshStructuralHistory());
@@ -3763,11 +3784,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final tag = metadataFilter ? null : tagFilter;
       final group = metadataFilter ? null : selectedGroup;
       final result = await readWorkspaceEntryPage(
-        read: (offset) => readEntryPage(
-          session, offset, query: query, tag: tag, group: group,
+        read: (offset) => access.entries(
+          offset, query: query, tag: tag, group: group,
         ),
         isCurrent: () => mounted && generation == operation &&
-            request == searchRequest && token?['epoch'] == current['epoch'],
+            request == searchRequest && access.active,
         expectedEpoch: current['epoch'] as int,
         wanted: recentOnly ? recentOrder.toSet() : favoritesOnly ? favoriteIDs.toSet() : null,
         order: entryOrder,
@@ -3850,8 +3871,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> selectEntry(Map<String, dynamic> entry) async {
     final current = token, generation = operation;
-    final session = BridgeUnlockState.parse(current);
-    if (current == null || session == null) return;
+    final access = workspaceAccess;
+    if (current == null || access == null) return;
     setState(() {
       clearSelection();
       selected = entry['id'] as String;
@@ -3870,7 +3891,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         generation == operation &&
         request == selectionRequest &&
         identical(token, current);
-    final access = RustVaultWorkspaceAccess(session, valid);
     try {
       final detail = await access.detail(id);
       if (!valid()) return;
@@ -3889,7 +3909,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             field['protected'] != true &&
             field['empty'] != true,
       )) {
-        publicURL = await access.field(id, 'URL', detail.revision.toInt());
+        publicURL = await access.field(
+          id, 'URL', detail.revision.toInt(), isSelected: valid,
+        );
         if (!valid()) return;
       }
       final iconBytes = decodeEntryIcon(detail.icon);
@@ -3923,8 +3945,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Widget entryTotp() {
     final current = token, id = selected, revision = detailRevision;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null || id == null || revision == null || selectedRecycled ||
+    final access = workspaceAccess;
+    if (access == null || id == null || revision == null || selectedRecycled ||
         !fields.any((field) => field['name'] == 'otp' && field['empty'] != true)) {
       return const SizedBox.shrink();
     }
@@ -3932,25 +3954,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     bool valid() =>
         mounted && started == operation && identical(token, current) &&
         request == selectionRequest && selected == id && detailRevision == revision;
-    final access = RustVaultWorkspaceAccess(
-      session,
-      valid,
-      clipboard: protectedClipboard,
-    );
     return EntryTotpView(
       key: ValueKey((request, revision)),
       isCurrent: valid,
       actionsEnabled: !busy && !editing && !leaving,
-      read: (_) => access.totp(id, revision),
-      copy: (current) => access.copyTotp(id, revision, isSelected: current),
+      read: (_) => access.totp(id, revision, isSelected: valid),
+      copy: (current) =>
+          access.copyTotp(id, revision, isSelected: () => valid() && current()),
     );
   }
 
   Future<void> openWebsite() async {
     final current = token, id = selected, revision = detailRevision;
-    final session = BridgeUnlockState.parse(current);
+    final access = workspaceAccess;
     if (current == null ||
-        session == null ||
+        access == null ||
         id == null ||
         revision == null ||
         busy ||
@@ -3962,11 +3980,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         mounted && started == operation && identical(token, current);
     bool isSelected() =>
         request == selectionRequest && selected == id && detailRevision == revision;
-    final access = RustVaultWorkspaceAccess(
-      session,
-      sessionCurrent,
-      websiteLauncher: ref.read(platformServicesProvider).websiteLauncher,
-    );
     await websiteAction.open(
       access: access,
       id: id,
@@ -3983,8 +3996,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         generation = operation,
         request = selectionRequest,
         revision = detailRevision;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null || id == null || revision == null) return;
+    final access = workspaceAccess;
+    if (access == null || id == null || revision == null) return;
     bool inspectorCurrent() =>
         mounted &&
         generation == operation &&
@@ -4003,16 +4016,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               clipboardRevision == protectedClipboard.revision &&
               protectedClipboard.accepts(clipboardContext);
           if (!current() || !clipboardCurrent()) return null;
-          final access = RustVaultWorkspaceAccess(
-            session,
-            clipboardCurrent,
-            clipboard: protectedClipboard,
-          );
           final copied = await access.copyField(
             id,
             field,
             revision,
-            isSelected: current,
+            isSelected: () => current() && clipboardCurrent(),
           );
           // The native relay already reports rejected writes.
           return clipboardCurrent() && copied ? true : null;
@@ -4033,8 +4041,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       return;
     }
     try {
-      final access = RustVaultWorkspaceAccess(session, valid);
-      final value = await access.field(id, field, revision);
+      final value = await access.field(id, field, revision, isSelected: valid);
       if (!valid()) return;
       setState(() => revealed[field] = value);
       revealTimers.remove(field)?.cancel();
@@ -6096,15 +6103,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     int? keepCount,
   }) async {
     if (!mounted) return;
-    final session = ref.read(windowSessionProvider).session;
+    final access = workspaceAccess;
     final started = operation, request = ++groupRequest;
-    if (session == null) return;
+    if (access == null) return;
     final previousCount = groups.length;
     bool current() =>
-        mounted && started == operation && request == groupRequest;
+        mounted && started == operation && request == groupRequest && access.active;
     try {
       final data = await readGroupSlice(
-        read: (offset) => readGroupPage(session, offset),
+        read: access.groups,
         isCurrent: current,
         count: more ? 100 : keepCount ?? (previousCount < 100 ? 100 : previousCount),
         previousIDs: more ? groupIndex.keys.toSet() : const {},
