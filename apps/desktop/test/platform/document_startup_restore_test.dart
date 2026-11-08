@@ -502,7 +502,12 @@ class _ReadOnlyDetailCore extends _EditingCore {
     offset: offset,
     total: BigInt.one,
     entries: const [
-      BridgeEntrySummary(id: entryId, title: 'Synthetic login', iconIndex: 0),
+      BridgeEntrySummary(
+        id: entryId,
+        title: '电子邮件 · 合成',
+        username: username,
+        iconIndex: 19,
+      ),
     ],
   );
 
@@ -1477,6 +1482,7 @@ void main() {
       await tester.pumpAndSettle();
       final row = find.byKey(const Key('entry-0'));
       expect(find.descendant(of: row, matching: find.byIcon(Icons.key_rounded)), findsOneWidget);
+      expect(find.text('电子'), findsNothing);
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(find.descendant(

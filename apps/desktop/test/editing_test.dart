@@ -5982,7 +5982,9 @@ void main() {
       }
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
-      expect(core.lastMutation!['fields'], isEmpty);
+      expect(core.lastMutation!['fields'], [
+        {'name': 'Keeplune.Type', 'value': 'login', 'protected': null},
+      ]);
       expect(core.saves, 1);
       await tester.pumpWidget(const SizedBox.shrink());
     },
