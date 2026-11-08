@@ -65,6 +65,8 @@ void main() {
         await tester.pumpWidget(MaterialApp(
           theme: KeepluneTheme.create(brightness, platform: platform),
           home: VaultSessionSurface(
+            commands: ActionRegistry({}),
+            useMetaForShortcuts: platform == TargetPlatform.macOS,
             accessPage: (_) => const SizedBox.shrink(),
             workspace: const EntryListRow(entry: {'id': 'entry', 'username': 'synthetic'}),
           ),

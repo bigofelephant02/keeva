@@ -7072,9 +7072,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final services = ref.watch(platformServicesProvider);
     final nativeWindow = services.supports(PlatformCapability.nativeWindowChrome);
     final useMeta = services.useMetaForShortcuts;
-    return VaultPageShortcuts(
+    return VaultSessionSurface(
       commands: commands,
-      useMeta: useMeta,
+      useMetaForShortcuts: useMeta,
       moveEntries: (
         enabled: () => canMoveEntrySelection,
         move: moveSelectionBy,
@@ -7089,263 +7089,261 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           }
         },
       ),
-      child: VaultSessionSurface(
-        appBar: nativeWindow
-            ? null
-            : AppBar(
-                key: ValueKey((unlocked, token == null)),
-                title: Text(
-                  '${token == null ? (name ?? 'Keelune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                actions: [
-                  if (compactWindow)
+      appBar: nativeWindow
+          ? null
+          : AppBar(
+              key: ValueKey((unlocked, token == null)),
+              title: Text(
+                '${token == null ? (name ?? 'Keelune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                if (compactWindow)
+                  KMenu<String>(
+                    key: const Key('compact-actions'),
+                    tooltip: '更多操作',
+                    onSelected: (action) {
+                      final command = compactMenuCommand(action);
+                      if (command != null)
+                        unawaited(commands.invoke(command));
+                    },
+                    itemBuilder: (_) => [
+                      KMenuItem(
+                        value: 'preferences',
+                        enabled: compactMenuEnabled('preferences'),
+                        child: const Text('设置…'),
+                      ),
+                      KMenuItem(
+                        value: 'new-vault',
+                        enabled: compactMenuEnabled('new-vault'),
+                        child: const Text('新建密码库…'),
+                      ),
+                      KMenuItem(
+                        value: 'open',
+                        enabled: compactMenuEnabled('open'),
+                        child: const Text('打开密码库…'),
+                      ),
+                      if (unlocked && token?['editable'] == true) ...[
+                        KMenuItem(
+                          value: 'save',
+                          enabled: compactMenuEnabled('save'),
+                          child: const Text('保存'),
+                        ),
+                        KMenuItem(
+                          value: 'save-as',
+                          enabled: compactMenuEnabled('save-as'),
+                          child: const Text('另存为…'),
+                        ),
+                        KMenuItem(
+                          value: 'vault-settings',
+                          enabled: compactMenuEnabled('vault-settings'),
+                          child: const Text('当前密码库设置…'),
+                        ),
+                      ],
+                      if (name != null || unlocked || busy)
+                        KMenuItem(
+                          value: 'lock',
+                          enabled: compactMenuEnabled('lock'),
+                          child: Text('锁定'),
+                        ),
+                      if (sourceSelection != null)
+                        KMenuItem(
+                          value: 'close-vault',
+                          enabled: compactMenuEnabled('close-vault'),
+                          child: const Text('关闭密码库'),
+                        ),
+                    ],
+                  ),
+                if (compactWindow) recentMenu(),
+                if (!compactWindow) ...[
+                  KIconButton(
+                    key: const Key('preferences'),
+                    tooltip: '设置',
+                    onPressed: commands.isEnabled(AppCommand.settings)
+                        ? () => commands.invoke(AppCommand.settings)
+                        : null,
+                    icon: const Icon(
+                      Icons.settings_outlined,
+                      semanticLabel: '设置',
+                    ),
+                  ),
+                  KIconButton(
+                    key: const Key('new-vault'),
+                    tooltip: '新建密码库',
+                    onPressed: commands.isEnabled(AppCommand.newVault)
+                        ? () => commands.invoke(AppCommand.newVault)
+                        : null,
+                    icon: const Icon(
+                      Icons.note_add_outlined,
+                      semanticLabel: '新建密码库',
+                    ),
+                  ),
+                  if (unlocked && token?['editable'] == true)
                     KMenu<String>(
-                      key: const Key('compact-actions'),
-                      tooltip: '更多操作',
-                      onSelected: (action) {
-                        final command = compactMenuCommand(action);
-                        if (command != null)
-                          unawaited(commands.invoke(command));
+                      tooltip: '密码库操作',
+                      icon: const Icon(
+                        Icons.more_vert,
+                        semanticLabel: '密码库操作',
+                      ),
+                      enabled:
+                          commands.isEnabled(AppCommand.saveAs) ||
+                          commands.isEnabled(AppCommand.vaultSettings),
+                      onSelected: (value) {
+                        if (value == 'save-as')
+                          unawaited(commands.invoke(AppCommand.saveAs));
+                        if (value == 'vault-settings')
+                          unawaited(
+                            commands.invoke(AppCommand.vaultSettings),
+                          );
                       },
                       itemBuilder: (_) => [
                         KMenuItem(
-                          value: 'preferences',
-                          enabled: compactMenuEnabled('preferences'),
-                          child: const Text('设置…'),
+                          value: 'save-as',
+                          enabled: commands.isEnabled(AppCommand.saveAs),
+                          child: Text('另存为…'),
                         ),
                         KMenuItem(
-                          value: 'new-vault',
-                          enabled: compactMenuEnabled('new-vault'),
-                          child: const Text('新建密码库…'),
+                          value: 'vault-settings',
+                          enabled: commands.isEnabled(
+                            AppCommand.vaultSettings,
+                          ),
+                          child: Text('当前密码库设置…'),
                         ),
-                        KMenuItem(
-                          value: 'open',
-                          enabled: compactMenuEnabled('open'),
-                          child: const Text('打开密码库…'),
-                        ),
-                        if (unlocked && token?['editable'] == true) ...[
-                          KMenuItem(
-                            value: 'save',
-                            enabled: compactMenuEnabled('save'),
-                            child: const Text('保存'),
-                          ),
-                          KMenuItem(
-                            value: 'save-as',
-                            enabled: compactMenuEnabled('save-as'),
-                            child: const Text('另存为…'),
-                          ),
-                          KMenuItem(
-                            value: 'vault-settings',
-                            enabled: compactMenuEnabled('vault-settings'),
-                            child: const Text('当前密码库设置…'),
-                          ),
-                        ],
-                        if (name != null || unlocked || busy)
-                          KMenuItem(
-                            value: 'lock',
-                            enabled: compactMenuEnabled('lock'),
-                            child: Text('锁定'),
-                          ),
-                        if (sourceSelection != null)
-                          KMenuItem(
-                            value: 'close-vault',
-                            enabled: compactMenuEnabled('close-vault'),
-                            child: const Text('关闭密码库'),
-                          ),
                       ],
                     ),
-                  if (compactWindow) recentMenu(),
-                  if (!compactWindow) ...[
-                    KIconButton(
-                      key: const Key('preferences'),
-                      tooltip: '设置',
-                      onPressed: commands.isEnabled(AppCommand.settings)
-                          ? () => commands.invoke(AppCommand.settings)
-                          : null,
-                      icon: const Icon(
-                        Icons.settings_outlined,
-                        semanticLabel: '设置',
-                      ),
-                    ),
-                    KIconButton(
-                      key: const Key('new-vault'),
-                      tooltip: '新建密码库',
-                      onPressed: commands.isEnabled(AppCommand.newVault)
-                          ? () => commands.invoke(AppCommand.newVault)
-                          : null,
-                      icon: const Icon(
-                        Icons.note_add_outlined,
-                        semanticLabel: '新建密码库',
-                      ),
-                    ),
-                    if (unlocked && token?['editable'] == true)
-                      KMenu<String>(
-                        tooltip: '密码库操作',
-                        icon: const Icon(
-                          Icons.more_vert,
-                          semanticLabel: '密码库操作',
-                        ),
-                        enabled:
-                            commands.isEnabled(AppCommand.saveAs) ||
-                            commands.isEnabled(AppCommand.vaultSettings),
-                        onSelected: (value) {
-                          if (value == 'save-as')
-                            unawaited(commands.invoke(AppCommand.saveAs));
-                          if (value == 'vault-settings')
-                            unawaited(
-                              commands.invoke(AppCommand.vaultSettings),
-                            );
-                        },
-                        itemBuilder: (_) => [
-                          KMenuItem(
-                            value: 'save-as',
-                            enabled: commands.isEnabled(AppCommand.saveAs),
-                            child: Text('另存为…'),
-                          ),
-                          KMenuItem(
-                            value: 'vault-settings',
-                            enabled: commands.isEnabled(
-                              AppCommand.vaultSettings,
-                            ),
-                            child: Text('当前密码库设置…'),
-                          ),
-                        ],
-                      ),
-                    if (unlocked && token?['editable'] == true)
-                      KTextAction.icon(
-                        key: const Key('new-entry'),
-                        onPressed: commands.isEnabled(AppCommand.newEntry)
-                            ? () => commands.invoke(AppCommand.newEntry)
-                            : null,
-                        icon: const Icon(Icons.add),
-                        label: const Text('新建条目'),
-                      ),
-                    if (unlocked && token?['editable'] == true)
-                      KTextAction.icon(
-                        key: const Key('save'),
-                        onPressed: commands.isEnabled(AppCommand.save)
-                            ? () => commands.invoke(AppCommand.save)
-                            : null,
-                        icon: const Icon(Icons.save_outlined),
-                        label: const Text('保存'),
-                      ),
-                    if (name != null || unlocked || busy)
-                      KTextAction.icon(
-                        key: const Key('lock'),
-                        onPressed: commandHandler(AppCommand.lock),
-                        icon: const Icon(Icons.lock_outline),
-                        label: const Text('锁定'),
-                      ),
+                  if (unlocked && token?['editable'] == true)
                     KTextAction.icon(
-                      key: const Key('open'),
-                      onPressed: commands.isEnabled(AppCommand.open)
-                          ? () => commands.invoke(AppCommand.open)
+                      key: const Key('new-entry'),
+                      onPressed: commands.isEnabled(AppCommand.newEntry)
+                          ? () => commands.invoke(AppCommand.newEntry)
                           : null,
-                      icon: const Icon(Icons.folder_open),
-                      label: const Text('打开密码库'),
+                      icon: const Icon(Icons.add),
+                      label: const Text('新建条目'),
                     ),
-                    recentMenu(),
-                    const SizedBox(width: 16),
-                  ],
+                  if (unlocked && token?['editable'] == true)
+                    KTextAction.icon(
+                      key: const Key('save'),
+                      onPressed: commands.isEnabled(AppCommand.save)
+                          ? () => commands.invoke(AppCommand.save)
+                          : null,
+                      icon: const Icon(Icons.save_outlined),
+                      label: const Text('保存'),
+                    ),
+                  if (name != null || unlocked || busy)
+                    KTextAction.icon(
+                      key: const Key('lock'),
+                      onPressed: commandHandler(AppCommand.lock),
+                      icon: const Icon(Icons.lock_outline),
+                      label: const Text('锁定'),
+                    ),
+                  KTextAction.icon(
+                    key: const Key('open'),
+                    onPressed: commands.isEnabled(AppCommand.open)
+                        ? () => commands.invoke(AppCommand.open)
+                        : null,
+                    icon: const Icon(Icons.folder_open),
+                    label: const Text('打开密码库'),
+                  ),
+                  recentMenu(),
+                  const SizedBox(width: 16),
                 ],
+              ],
+            ),
+      workspaceNotices: [
+        if (sourceNotice != null && token != null)
+          MaterialBanner(
+            key: const Key('read-only-notice'),
+            content: Text(sourceNotice!),
+            actions: [
+              KTextAction(
+                onPressed: commands.isEnabled(AppCommand.open)
+                    ? () => commands.invoke(AppCommand.open)
+                    : null,
+                child: const Text('重新打开'),
               ),
-        workspaceNotices: [
-          if (sourceNotice != null && token != null)
-            MaterialBanner(
-              key: const Key('read-only-notice'),
-              content: Text(sourceNotice!),
-              actions: [
+            ],
+          ),
+        if (error != null && !showPasswordError && token != null)
+          MaterialBanner(
+            key: const Key('error'),
+            content: Semantics(liveRegion: true, child: Text(error!)),
+            actions: [
+              if (vaultReselectionAvailable)
                 KTextAction(
                   onPressed: commands.isEnabled(AppCommand.open)
-                      ? () => commands.invoke(AppCommand.open)
+                      ? () =>
+                            unawaited(commands.invoke(AppCommand.open))
                       : null,
-                  child: const Text('重新打开'),
+                  child: const Text('重新选择密码库'),
                 ),
-              ],
-            ),
-          if (error != null && !showPasswordError && token != null)
-            MaterialBanner(
-              key: const Key('error'),
-              content: Semantics(liveRegion: true, child: Text(error!)),
-              actions: [
-                if (vaultReselectionAvailable)
-                  KTextAction(
-                    onPressed: commands.isEnabled(AppCommand.open)
-                        ? () =>
-                              unawaited(commands.invoke(AppCommand.open))
-                        : null,
-                    child: const Text('重新选择密码库'),
-                  ),
-                if (savedContentReloadAvailable)
-                  KTextAction(
-                    onPressed: busy || editing || token == null
-                        ? null
-                        : () => unawaited(reloadSavedContent()),
-                    child: const Text('重新加载'),
-                  ),
+              if (savedContentReloadAvailable)
                 KTextAction(
-                  onPressed: () => setState(() {
-                    error = null;
-                    vaultReselectionAvailable = false;
-                    savedContentReloadAvailable = false;
-                  }),
-                  child: const Text('关闭'),
+                  onPressed: busy || editing || token == null
+                      ? null
+                      : () => unawaited(reloadSavedContent()),
+                  child: const Text('重新加载'),
                 ),
-              ],
-            ),
-        ],
-        workspace: unlocked
-            ? VaultWorkspaceBody.session(
-                key: workspaceNavigationCommands.bodyKey,
-                navigation: navigation,
-                navigationController: navigationController,
-                hasSelection: selected != null,
-                editorOpen: workspaceOpen,
-                title: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
-                commands: commands,
-                showToolbar: nativeWindow,
-                paneWidthStorage: workspaceWindow,
-                onEditorBack: () => unawaited(closeEntryWorkspace()),
-                sidebar: (_, layout) => sidebarPane(layout, nativeWindow),
-                entries: (_, layout) => entryListPane(layout),
-                inspectorFocus: inspectorActionFocus,
-                inspector: (_) => workspaceOpen ? entryEditor() : detailPanel(),
-              )
-            : null,
-        accessPage: (_) => VaultAccessPage.forSession(
-            state: VaultAccessState(
-              loading: entryRestoring,
-              hasRecords: recentVaults.isNotEmpty,
-              hasSelection: name != null,
-              recordsUnavailable: recentError != null,
-            ),
-            showSettings: nativeWindow,
-            focusKey: ValueKey('authentication-focus-$sourceSelection'),
-            title: recovery == 4 ? '恢复保留的修改' : '解锁密码库',
-            submitLabel: recovery == 4 ? '验证并恢复' : '解锁',
-            feedback: showPasswordError ? null : entryFeedback(),
-            busy: busy,
-            onRetry: loadRecentVaults,
-            commands: commands,
-            name: lockedVaultName ?? name,
-            canSwitchSelection: !busy && !leaving,
-            recent: recentVaults,
-            onUnlock: busy || name == null ? null : unlock,
-            password: password,
-            autofocusPassword: true,
-            passwordError: showPasswordError ? error : null,
-            onPasswordChanged: (_) {
-              if (showPasswordError) setState(() => error = null);
-            },
-            alternative: showQuickUnlock ? KButton(
-              '使用 Touch ID', key: const Key('quick-unlock'),
-              onPressed: busy ? null : unlockWithTouchId,
-              icon: Icons.fingerprint,
-            ) : null,
+              KTextAction(
+                onPressed: () => setState(() {
+                  error = null;
+                  vaultReselectionAvailable = false;
+                  savedContentReloadAvailable = false;
+                }),
+                child: const Text('关闭'),
+              ),
+            ],
           ),
-      ),
+      ],
+      workspace: unlocked
+          ? VaultWorkspaceBody.session(
+              key: workspaceNavigationCommands.bodyKey,
+              navigation: navigation,
+              navigationController: navigationController,
+              hasSelection: selected != null,
+              editorOpen: workspaceOpen,
+              title: vaultName?.isNotEmpty == true ? vaultName! : '密码库',
+              commands: commands,
+              showToolbar: nativeWindow,
+              paneWidthStorage: workspaceWindow,
+              onEditorBack: () => unawaited(closeEntryWorkspace()),
+              sidebar: (_, layout) => sidebarPane(layout, nativeWindow),
+              entries: (_, layout) => entryListPane(layout),
+              inspectorFocus: inspectorActionFocus,
+              inspector: (_) => workspaceOpen ? entryEditor() : detailPanel(),
+            )
+          : null,
+      accessPage: (_) => VaultAccessPage.forSession(
+          state: VaultAccessState(
+            loading: entryRestoring,
+            hasRecords: recentVaults.isNotEmpty,
+            hasSelection: name != null,
+            recordsUnavailable: recentError != null,
+          ),
+          showSettings: nativeWindow,
+          focusKey: ValueKey('authentication-focus-$sourceSelection'),
+          title: recovery == 4 ? '恢复保留的修改' : '解锁密码库',
+          submitLabel: recovery == 4 ? '验证并恢复' : '解锁',
+          feedback: showPasswordError ? null : entryFeedback(),
+          busy: busy,
+          onRetry: loadRecentVaults,
+          commands: commands,
+          name: lockedVaultName ?? name,
+          canSwitchSelection: !busy && !leaving,
+          recent: recentVaults,
+          onUnlock: busy || name == null ? null : unlock,
+          password: password,
+          autofocusPassword: true,
+          passwordError: showPasswordError ? error : null,
+          onPasswordChanged: (_) {
+            if (showPasswordError) setState(() => error = null);
+          },
+          alternative: showQuickUnlock ? KButton(
+            '使用 Touch ID', key: const Key('quick-unlock'),
+            onPressed: busy ? null : unlockWithTouchId,
+            icon: Icons.fingerprint,
+          ) : null,
+        ),
     );
   }
 }

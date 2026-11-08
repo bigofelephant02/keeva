@@ -14,7 +14,6 @@ import 'app_preferences.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'draft_dialogs.dart';
-import 'entry_shortcuts.dart';
 import 'vault_access_page.dart';
 import 'vault_open_flow.dart';
 import 'vault_workspace_access.dart';
@@ -332,11 +331,10 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage>
         if (!didPop) back();
       },
       child: VaultSessionSurface(
-        accessPage: (_) => VaultPageShortcuts(
-          commands: commands,
-          useMeta: widget.useMetaForShortcuts,
-          child: accessPage(),
-        ),
+        commands: commands,
+        useMetaForShortcuts: widget.useMetaForShortcuts,
+        workspaceHandlesShortcuts: true,
+        accessPage: (_) => accessPage(),
         workspace: workspace == null
             ? null
             : NavigatorPopHandler(
