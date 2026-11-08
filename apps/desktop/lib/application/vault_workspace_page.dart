@@ -7,7 +7,6 @@ import '../platform/composition.dart';
 import '../preferences_dialog.dart';
 import 'app_preferences.dart';
 import '../password_generator.dart';
-import '../bridge/entry_detail.dart' show decodeEntryIcon;
 import '../entry_list_row.dart';
 import '../group_labels.dart';
 import '../group_editor_dialog.dart';
@@ -49,6 +48,7 @@ import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
 import 'window_navigation.dart';
 import 'workspace_entry_query.dart';
+import 'workspace_entry_detail.dart';
 
 /// One content tree: narrow navigation, two panes and three panes are selected
 /// by available space. No platform-specific page or duplicate business model.
@@ -1425,21 +1425,20 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         mounted && access.active && identical(access, widget.access) &&
         request == detailRequest && id == widget.id && (widget.isSelected?.call() ?? true);
     try {
-      final result = await access.detail(id);
-      if (!current()) return;
-      final bytes = decodeEntryIcon(result.icon);
+      final result = await readWorkspaceEntryDetail(
+        access: access,
+        id: id,
+        isCurrent: current,
+      );
+      if (result == null || !current()) return;
       setState(() {
-        detail = result;
-        iconBytes = bytes;
+        detail = result.detail;
+        iconBytes = result.icon;
+        values.addAll(result.publicValues);
         busy = false;
         error = null;
       });
-      widget.onIconLoaded?.call(bytes);
-      for (final field in result.fields.where(
-        (f) => !f.empty && showsEntryFieldByDefault(f.name, protected: f.protected),
-      )) {
-        unawaited(read(field));
-      }
+      widget.onIconLoaded?.call(result.icon);
     } catch (_) {
       if (current()) {
         setState(() {

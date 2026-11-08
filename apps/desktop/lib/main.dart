@@ -16,6 +16,7 @@ import 'vault_detail_field.dart';
 import 'entry_detail_layout.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
+import 'application/workspace_entry_detail.dart';
 import 'application/vault_open_flow.dart';
 import 'application/vault_navigation_location.dart';
 import 'application/vault_workspace_layout.dart';
@@ -3625,24 +3626,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         request == selectionRequest &&
         identical(token, current);
     try {
-      final detail = await access.detail(id);
-      if (!valid()) return;
-      String? publicURL;
-      if (detail.fields.any(
-        (field) => field.name == 'URL' &&
-            !field.empty &&
-            showsEntryFieldByDefault(field.name, protected: field.protected),
-      )) {
-        publicURL = await access.field(
-          id, 'URL', detail.revision.toInt(), isSelected: valid,
-        );
-        if (!valid()) return;
-      }
-      final iconBytes = decodeEntryIcon(detail.icon);
+      final result = await readWorkspaceEntryDetail(
+        access: access,
+        id: id,
+        isCurrent: valid,
+      );
+      if (result == null || !valid()) return;
       setState(() {
-        selectedDetail = detail;
-        selectedURL = publicURL;
-        selectedIconBytes = iconBytes;
+        selectedDetail = result.detail;
+        selectedUsername = result.publicValues['UserName'];
+        selectedURL = result.publicValues['URL'];
+        selectedIconBytes = result.icon;
       });
       unawaited(recordRecentEntry(id));
     } on PlatformException catch (e) {
