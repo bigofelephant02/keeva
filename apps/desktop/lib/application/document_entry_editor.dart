@@ -8,6 +8,8 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import '../bridge/totp.dart';
 import '../entry_templates.dart';
 import '../entry_workspace.dart';
+import '../group_labels.dart';
+import '../workspace_group_picker.dart';
 import '../src/rust/api.dart' show BridgeEntryDetail;
 import 'accepted_mutation_save.dart';
 import 'draft_history.dart';
@@ -23,12 +25,16 @@ class DocumentEntryEditor extends ConsumerStatefulWidget {
     required this.detail,
     required this.isSelected,
     required this.onClose,
+    required this.groups,
+    required this.groupLocationNode,
   });
 
   final RustVaultWorkspaceAccess access;
   final BridgeEntryDetail detail;
   final bool Function() isSelected;
   final ValueChanged<bool> onClose;
+  final List<Map<String, dynamic>> groups;
+  final GroupLocationNode? Function(String) groupLocationNode;
 
   @override
   ConsumerState<DocumentEntryEditor> createState() =>
@@ -41,6 +47,18 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   final receipt = AcceptedMutationSaveCoordinator();
   final removed = <String>{};
   List<Map<String, dynamic>> attachments = [];
+  String? get rootGroup =>
+      widget.groups
+              .where(
+                (group) =>
+                    group['parent'] == null && group['recycle_bin'] != true,
+              )
+              .firstOrNull?['id']
+          as String?;
+  late final String? initialGroup = widget.detail.location?.group == rootGroup
+      ? null
+      : widget.detail.location?.group;
+  late String? group = initialGroup;
   late List<String> tags = List.of(widget.detail.tags);
   bool loading = true, loaded = false, saving = false, blocked = false;
   String? error;
@@ -96,7 +114,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
 
   WorkspaceDraft snapshot() => WorkspaceDraft(
     fields: [for (final field in fields) field.snapshot()],
-    group: widget.detail.location?.group,
+    group: group,
     template: EntryTemplate.login,
     tags: tags,
   );
@@ -115,6 +133,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
         for (final field in draft.fields) EntryDraftField.fromSnapshot(field),
       ];
       tags = List.of(draft.tags);
+      group = draft.group;
       error = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -131,12 +150,28 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       creating: false,
       id: widget.detail.id,
       revision: revision,
-      initialGroup: draft.group,
+      initialGroup: initialGroup,
       initialTags: widget.detail.tags,
-      rootGroup: null,
+      rootGroup: rootGroup,
       attachmentTokens: const [],
       removedAttachments: removed.toList(),
     );
+  }
+
+  Future<void> chooseGroup() async {
+    final choice = await showDialog<WorkspaceGroupChoice>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (_) => workspaceGroupPicker(
+        initial: group,
+        groups: () => widget.groups,
+        isCurrent: () => current,
+      ),
+    );
+    if (choice == null || !current || saving || staged || blocked) return;
+    setState(() => group = choice.group);
+    record(immediate: true);
   }
 
   Future<void> save() async {
@@ -235,6 +270,11 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       );
     }
     final historyState = ref.watch(draftHistoryProvider);
+    final location = entryGroupLocation(
+      group,
+      widget.groupLocationNode,
+      fallbackName: group == initialGroup ? widget.detail.location?.name : null,
+    );
     return EntryWorkspace(
       fields: fields,
       creating: false,
@@ -253,8 +293,9 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       template: EntryTemplate.login,
       onTemplateSelected: (_) async {},
       generatePassword: (options) => widget.access.generate(revision, options),
-      groupName: widget.detail.location?.name ?? '密码库',
-      onChooseGroup: null,
+      groupName: location.label ?? '密码库根目录',
+      locationSegments: location.segments,
+      onChooseGroup: rootGroup == null ? null : chooseGroup,
       canUndo: historyState.canUndo,
       canRedo: historyState.canRedo,
       onUndo: () => restore(history.undo(snapshot())),

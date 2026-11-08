@@ -5563,19 +5563,22 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-redo')));
     await tester.pumpAndSettle();
     expect(title(), 'Synthetic first revision');
-    await tester.tap(find.byKey(const Key('workspace-group')));
+    final groupButton = find.byKey(const Key('workspace-group'));
+    Finder groupLabel(String label) =>
+        find.descendant(of: groupButton, matching: find.text(label));
+    await tester.tap(groupButton);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-group-work')));
     await tester.tap(find.byKey(const Key('workspace-group-apply')));
     await tester.pumpAndSettle();
-    expect(find.text('Work'), findsOneWidget);
+    expect(groupLabel('Work'), findsOneWidget);
     await tester.tap(find.byKey(const Key('workspace-undo')));
     await tester.pumpAndSettle();
-    expect(find.text('密码库根目录'), findsOneWidget);
+    expect(groupLabel('密码库根目录'), findsOneWidget);
     expect(title(), 'Synthetic first revision');
     await tester.tap(find.byKey(const Key('workspace-redo')));
     await tester.pumpAndSettle();
-    expect(find.text('Work'), findsOneWidget);
+    expect(groupLabel('Work'), findsOneWidget);
     expect(title(), 'Synthetic first revision');
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();

@@ -110,6 +110,8 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
     commits++;
     expect(revision, 1);
     expect(submission.changed.single.value, 'Edited title');
+    expect(submission.groupChanged, isTrue);
+    expect(submission.draft.group, 'target');
     return const WorkspaceCommitReceipt(2, 'synthetic-entry');
   }
 
@@ -131,6 +133,11 @@ void main() {
         access: access,
         id: 'synthetic-entry',
         title: 'Original title',
+        draftGroups: () => const [
+          {'id': 'root', 'name': '密码库'},
+          {'id': 'target', 'name': '工作', 'parent': 'root'},
+          {'id': 'trash', 'name': '回收站', 'parent': 'root', 'recycle_bin': true},
+        ],
       )),
     ));
     await tester.pumpAndSettle();
@@ -148,6 +155,14 @@ void main() {
       of: title, matching: find.byType(EditableText),
     )).controller.text, 'Original title');
     await tester.tap(find.byKey(const Key('workspace-redo')));
+    await tester.pumpAndSettle();
+    final group = find.byKey(const Key('workspace-group'));
+    await tester.ensureVisible(group);
+    await tester.tap(group);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-group-trash')), findsNothing);
+    await tester.tap(find.byKey(const Key('workspace-group-target')));
+    await tester.tap(find.byKey(const Key('workspace-group-apply')));
     await tester.pumpAndSettle();
     final save = find.byKey(const Key('workspace-save'));
     await tester.ensureVisible(save);

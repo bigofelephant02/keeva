@@ -674,6 +674,17 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       isSelected: () => mounted && selected == id,
       title: summary?['title'] as String? ?? '条目',
       groupLocationNode: groupLocationNode,
+      draftGroups: () => [
+        for (final item in groups)
+          {
+            'id': item.id,
+            'name': item.name,
+            'path': item.path,
+            'parent': item.parent,
+            'recycle_bin': item.recycleBin,
+            'recycled': item.recycled,
+          },
+      ],
       favorite: favorites.contains(id),
       onToggleFavorite: widget.access.canManageEntryMetadata
           ? () => unawaited(refreshEntryMetadata(toggle: id))
@@ -733,6 +744,7 @@ class VaultEntryDetailPane extends StatefulWidget {
     this.isSelected,
     this.username,
     this.groupLocationNode,
+    this.draftGroups,
     this.favorite = false,
     this.onToggleFavorite,
     this.modifiedAt,
@@ -743,6 +755,7 @@ class VaultEntryDetailPane extends StatefulWidget {
   final ValueChanged<Uint8List?>? onIconLoaded;
   final bool Function()? isSelected;
   final GroupLocationNode? Function(String)? groupLocationNode;
+  final List<Map<String, dynamic>> Function()? draftGroups;
   final bool favorite;
   final VoidCallback? onToggleFavorite, onSaved;
   final int? modifiedAt;
@@ -1037,6 +1050,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         child: DocumentEntryEditor(
           access: access,
           detail: metadata,
+          groups: widget.draftGroups?.call() ?? const [],
+          groupLocationNode: widget.groupLocationNode ?? (_) => null,
           isSelected: () => detailCurrent && identical(metadata, detail),
           onClose: (saved) {
             setState(() => editing = false);
