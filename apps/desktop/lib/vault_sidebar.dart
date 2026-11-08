@@ -195,7 +195,8 @@ class VaultSidebarGroup extends StatelessWidget {
     required this.id,
     required this.name,
     required this.path,
-    required this.indent,
+    required this.depth,
+    required this.sidebarWidth,
     required this.root,
     required this.recycleBin,
     required this.collapsed,
@@ -207,7 +208,8 @@ class VaultSidebarGroup extends StatelessWidget {
   });
 
   final String id, name, path;
-  final double indent;
+  final int depth;
+  final double sidebarWidth;
   final bool root, recycleBin, collapsed, selected;
   final VoidCallback onSelect;
   final VoidCallback? onToggle, onLongPress;
@@ -217,7 +219,7 @@ class VaultSidebarGroup extends StatelessWidget {
   Widget build(BuildContext context) => VaultSidebarItem(
     key: ValueKey('group-$id'),
     selected: selected,
-    groupIndent: indent,
+    groupIndent: sidebarGroupIndent(depth, sidebarWidth),
     leading: onToggle != null
         ? KIconButton(
             key: Key('group-disclosure-$id'),

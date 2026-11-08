@@ -5883,15 +5883,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     collapsed: (group) => collapsedGroups.contains(group['id']),
   );
 
-  bool groupHasChildren(Map<String, dynamic> group) {
-    if (group['has_children'] is bool) return group['has_children'] as bool;
-    // Older synthetic projections can omit the new field.
-    return groups.any((candidate) => candidate['parent'] == group['id']);
-  }
-
-  double groupIndent(Map<String, dynamic> group) =>
-      sidebarGroupIndent((group['depth'] as int?) ?? 0, sidebarWidth);
-
   Future<void> chooseGroup(String? id) => applySidebarLocation(
     VaultNavigationLocation.forGroup(id),
     clearSearch: true,
@@ -8260,13 +8251,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 id: group['id'] as String,
                                                 name: group['name'] as String,
                                                 path: '${group['path'] ?? group['name']}',
-                                                indent: groupIndent(group),
+                                                depth: group['depth'] as int,
+                                                sidebarWidth: layout.sidebarPaneWidth,
                                                 root: group['parent'] == null,
                                                 recycleBin: group['recycle_bin'] == true,
                                                 collapsed: collapsedGroups.contains(group['id']),
                                                 selected: selectedGroup == group['id'],
                                                 onSelect: () => chooseGroup(group['id'] as String),
-                                                onToggle: groupHasChildren(group)
+                                                onToggle: group['has_children'] == true
                                                     ? () => setState(() {
                                                         final id = group['id'] as String;
                                                         if (!collapsedGroups.add(id)) {

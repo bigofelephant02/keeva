@@ -17,6 +17,31 @@ const entries = Key('test-entries');
 const detail = Key('test-detail');
 
 void main() {
+  testWidgets('deep group indentation uses the actual sidebar pane width', (
+    tester,
+  ) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: KeepluneTheme.create(Brightness.light),
+      home: Scaffold(
+        body: VaultSidebarGroup(
+          id: 'deep',
+          name: 'Synthetic group',
+          path: '/Synthetic group',
+          depth: 20,
+          sidebarWidth: 360,
+          root: false,
+          recycleBin: false,
+          collapsed: false,
+          selected: false,
+          onSelect: () {},
+        ),
+      ),
+    ));
+
+    final row = tester.widget<VaultSidebarItem>(find.byKey(const Key('group-deep')));
+    expect(row.groupIndent, 90);
+  });
+
   testWidgets('shared row uses the login avatar and preserves a missing title', (
     tester,
   ) async {
