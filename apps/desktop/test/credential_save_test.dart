@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
+import 'package:keeplune/save_conflict_dialog.dart';
 import 'package:keeplune/credentials_dialog.dart';
 import 'package:keeplune/main.dart' show coreChannel;
 
@@ -133,7 +135,7 @@ void main() {
       expect(core.credentialChanges, 1);
       expect(core.saves, 1);
       expect(core.dirty, false);
-      expect(find.text('主密码已保存，但无法刷新条目，请重新选择条目或重新打开密码库'), findsOneWidget);
+      expect(find.text('修改已保存，但暂时无法加载内容。'), findsOneWidget);
       expect(find.textContaining('PRIVATE_REFRESH_DIAGNOSTIC'), findsNothing);
       expect(find.byType(CredentialsDialog), findsNothing);
       await finish(tester);
@@ -261,7 +263,7 @@ void main() {
       await submit(tester);
       expect(find.textContaining('PRIVATE_DIAGNOSTIC'), findsNothing);
       expect(find.text('新主密码已保留，尚未写入密码库，请重试保存'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, '关闭'));
+      await tester.tap(find.widgetWithText(KTextAction, '关闭'));
       await tester.pumpAndSettle();
       expect(core.dirty, isTrue);
       expect(core.credentialChanges, 1);
@@ -278,7 +280,7 @@ void main() {
       await prepare(tester, core);
       await openCredentials(tester);
       final inputs = await fillCredentials(tester);
-      await tester.tap(find.widgetWithText(TextButton, '取消'));
+      await tester.tap(find.widgetWithText(KTextAction, '取消'));
       await tester.pumpAndSettle();
       expect(inputs.every((controller) => controller.text.isEmpty), isTrue);
       expect(core.credentialChanges, 0);
@@ -367,11 +369,11 @@ void main() {
       await submit(tester);
       expect(inputs.every((controller) => controller.text.isEmpty), isTrue);
       expect(find.byType(CredentialsDialog), findsNothing);
-      expect(find.text('密码库文件已改变'), findsOneWidget);
+      expect(find.byType(SaveConflictDialog), findsOneWidget);
       expect(core.credentialChanges, 1);
       expect(core.saves, 1);
       expect(core.dirty, isTrue);
-      await tester.tap(find.widgetWithText(TextButton, '取消'));
+      await tester.tap(find.descendant(of: find.byType(SaveConflictDialog), matching: find.text('取消')));
       await tester.pumpAndSettle();
       expect(core.credentialChanges, 1);
       expect(core.saves, 1);
@@ -455,7 +457,7 @@ void main() {
       expect(find.text('选择密钥文件…'), findsNothing);
       expect(find.text('使用新的主密码'), findsNothing);
       expect(find.byType(CheckboxListTile), findsNothing);
-      await tester.tap(find.widgetWithText(TextButton, '取消'));
+      await tester.tap(find.widgetWithText(KTextAction, '取消'));
       await tester.pumpAndSettle();
       expect(core.keyfileCalls, 0);
       await openCredentials(tester);
@@ -554,7 +556,9 @@ void main() {
       expect(core.historyRevision, 2);
       expect(core.committedCredentialDetailReads, 1);
       core.failSave = true;
-      await tester.tap(find.byTooltip('附件'));
+      await tester.tap(find.byKey(const Key('entry-more-actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('附件…'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('add-attachment')));
       // The attachment page remains busy beneath its save-retry confirmation.
