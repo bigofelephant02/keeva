@@ -6,6 +6,8 @@ import 'vault_name_label.dart';
 
 enum VaultMenuAction { switchVault, closeVault, createVault }
 
+enum _RecentMenuAction { clear, retry }
+
 class VaultSwitchMenu extends StatelessWidget {
   const VaultSwitchMenu({
     super.key,
@@ -19,13 +21,36 @@ class VaultSwitchMenu extends StatelessWidget {
     this.onForgetRecent,
     this.canCreate = false,
     this.showCreate = true,
-  });
+  }) : _recentOnly = false,
+       recentError = null,
+       onRetry = null,
+       onClear = null;
+
+  const VaultSwitchMenu.recentToolbar({
+    super.key,
+    required this.enabled,
+    required this.recent,
+    required this.onOpenRecent,
+    required this.onClear,
+    this.recentError,
+    this.onRetry,
+  }) : _recentOnly = true,
+       name = '',
+       onSelected = null,
+       onForgetRecent = null,
+       canSwitch = false,
+       canClose = false,
+       canCreate = false,
+       showCreate = false;
   final String name;
   final List<RecentLocation> recent;
   final ValueChanged<String>? onOpenRecent, onForgetRecent;
   final bool canCreate, showCreate;
   final bool enabled, canSwitch, canClose;
-  final ValueChanged<VaultMenuAction> onSelected;
+  final ValueChanged<VaultMenuAction>? onSelected;
+  final bool _recentOnly;
+  final String? recentError;
+  final VoidCallback? onRetry, onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +65,10 @@ class VaultSwitchMenu extends StatelessWidget {
     return Theme(
       data: d.theme(),
       child: KMenu<Object>(
-        tooltip: '切换密码库',
+        tooltip: _recentOnly ? '最近打开' : '切换密码库',
+        icon: _recentOnly
+            ? const Icon(Icons.history, semanticLabel: '最近打开')
+            : null,
         enabled: enabled,
         position: PopupMenuPosition.under,
         offset: const Offset(0, 6),
@@ -61,10 +89,24 @@ class VaultSwitchMenu extends StatelessWidget {
           if (value is String) {
             onOpenRecent?.call(value);
           } else if (value is VaultMenuAction) {
-            onSelected(value);
+            onSelected?.call(value);
+          } else if (value == _RecentMenuAction.clear) {
+            onClear?.call();
+          } else if (value == _RecentMenuAction.retry) {
+            onRetry?.call();
           }
         },
         itemBuilder: (menuContext) => [
+          if (recentError case final error?) ...[
+            KMenuItem<Object>(enabled: false, child: Text(error)),
+            if (onRetry != null)
+              const KMenuItem<Object>(
+                value: _RecentMenuAction.retry,
+                child: Text('重试…'),
+              ),
+          ],
+          if (_recentOnly && recent.isEmpty && recentError == null)
+            const KMenuItem<Object>(enabled: false, child: Text('尚无最近打开的密码库')),
           for (final location in recent)
             KMenuItem<Object>(
               value: location.id,
@@ -79,54 +121,83 @@ class VaultSwitchMenu extends StatelessWidget {
                   const SizedBox(width: KMenuMetrics.iconGap),
                   Expanded(
                     child: Text(
-                      location.name.replaceFirst(
-                        RegExp(r'\.kdbx$', caseSensitive: false),
-                        '',
-                      ),
+                      _recentOnly
+                          ? location.name
+                          : location.name.replaceFirst(
+                              RegExp(r'\.kdbx$', caseSensitive: false),
+                              '',
+                            ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: d.typography.control,
                     ),
                   ),
-                  KIconButton(
-                    tooltip: '移除记录',
-                    icon: Icon(Icons.close, size: menu.icon),
-                    onPressed: onForgetRecent == null
-                        ? null
-                        : () {
-                            Navigator.of(menuContext).pop();
-                            onForgetRecent!(location.id);
-                          },
-                  ),
+                  if (!_recentOnly)
+                    KIconButton(
+                      tooltip: '移除记录',
+                      icon: Icon(Icons.close, size: menu.icon),
+                      onPressed: onForgetRecent == null
+                          ? null
+                          : () {
+                              Navigator.of(menuContext).pop();
+                              onForgetRecent!(location.id);
+                            },
+                    ),
                 ],
               ),
             ),
-          if (recent.isNotEmpty) const KMenuDivider(),
-
-          item(
-            d,
-            menu,
-            VaultMenuAction.switchVault,
-            Icons.folder_open_outlined,
-            '打开其他密码库…',
-            canSwitch,
-          ),
-          if (showCreate) item(
-            d,
-            menu,
-            VaultMenuAction.createVault,
-            Icons.add,
-            '新建密码库',
-            canCreate,
-          ),
+          if (_recentOnly &&
+              recent.isNotEmpty &&
+              recentError == null &&
+              onClear != null) ...[
+            const KMenuDivider(),
+            const KMenuItem<Object>(
+              value: _RecentMenuAction.clear,
+              child: Text('清除最近记录'),
+            ),
+          ],
+          if (!_recentOnly) ...[
+            if (recent.isNotEmpty) const KMenuDivider(),
+            item(
+              d,
+              menu,
+              VaultMenuAction.switchVault,
+              Icons.folder_open_outlined,
+              '打开其他密码库…',
+              canSwitch,
+            ),
+            if (showCreate)
+              item(
+                d,
+                menu,
+                VaultMenuAction.createVault,
+                Icons.add,
+                '新建密码库',
+                canCreate,
+              ),
+            if (canClose)
+              item(
+                d,
+                menu,
+                VaultMenuAction.closeVault,
+                Icons.close,
+                '关闭密码库',
+                true,
+              ),
+          ],
         ],
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: d.metrics.target),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: VaultNameLabel(name, enabled: enabled),
-          ),
-        ),
+        child: _recentOnly
+            ? null
+            : ConstrainedBox(
+                constraints: BoxConstraints(minHeight: d.metrics.target),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: VaultNameLabel(name, enabled: enabled),
+                ),
+              ),
       ),
     );
   }

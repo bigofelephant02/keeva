@@ -84,7 +84,13 @@ void main() {
       String? opened, forgotten;
       final password = TextEditingController();
       addTearDown(password.dispose);
-      final commands = ActionRegistry({})
+      var closed = false;
+      final commands = ActionRegistry({
+        AppCommand.closeVault: CommandBinding(
+          enabled: () => true,
+          execute: () => closed = true,
+        ),
+      })
         ..registerRecentVaultCommands(
           enabled: () => true,
           select: (id) async { opened = id; },
@@ -119,6 +125,12 @@ void main() {
       await tester.tap(find.byTooltip('移除记录'));
       await tester.pumpAndSettle();
       expect(forgotten, 'synthetic-a');
+      expect(opened, isNull);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('关闭密码库'));
+      await tester.pumpAndSettle();
+      expect(closed, isTrue);
       expect(opened, isNull);
       expect(tester.takeException(), isNull);
     },

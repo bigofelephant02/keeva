@@ -4689,7 +4689,7 @@ void main() {
     expect(core.clearedRecents, 1);
     expect(core.unlocks, 1);
     expect(core.opens, 1);
-    expect(find.text('Synthetic title'), findsOneWidget);
+    expect(find.widgetWithText(EntryDetailHeader, 'Synthetic title'), findsOneWidget);
     await tester.tap(find.byKey(const Key('recent-vaults')));
     await tester.pumpAndSettle();
     expect(find.text('尚无最近打开的密码库'), findsOneWidget);

@@ -79,6 +79,7 @@ import 'bridge/vault_unlock.dart';
 import 'help_dialog.dart';
 import 'recovery_picker.dart';
 import 'recent_vault_picker.dart';
+import 'vault_switch_menu.dart';
 import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
@@ -2262,41 +2263,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  Widget recentMenu() => KMenu<String>(
+  Widget recentMenu() => VaultSwitchMenu.recentToolbar(
     key: const Key('recent-vaults'),
-    tooltip: '最近打开',
     enabled: !busy && !editing && !leaving,
-    icon: const Icon(Icons.history, semanticLabel: '最近打开'),
-    onSelected: (id) {
-      if (id == 'clear') {
-        unawaited(clearRecentVaults());
-      } else if (id == 'retry-recent') {
-        unawaited(chooseRecentVault());
-      } else {
-        unawaited(commands.invokeArgument(selectRecentVaultCommand, id));
-      }
-    },
-    itemBuilder: (_) => [
-      if (recentError != null) ...[
-        KMenuItem(enabled: false, child: Text(recentError!)),
-        const KMenuItem(value: 'retry-recent', child: Text('重试…')),
-      ],
-      if (recentVaults.isEmpty && recentError == null)
-        const KMenuItem(enabled: false, child: Text('尚无最近打开的密码库')),
-      for (final vault in recentVaults)
-        KMenuItem(
-          value: vault.id,
-          child: Text(
-            vault.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      if (recentVaults.isNotEmpty && recentError == null) ...[
-        const KMenuDivider(),
-        const KMenuItem(value: 'clear', child: Text('清除最近记录')),
-      ],
-    ],
+    recent: recentVaults,
+    recentError: recentError,
+    onRetry: () => unawaited(chooseRecentVault()),
+    onClear: () => unawaited(clearRecentVaults()),
+    onOpenRecent: (id) =>
+        unawaited(commands.invokeArgument(selectRecentVaultCommand, id)),
   );
 
   void adoptLocation(VaultLocation location) {
