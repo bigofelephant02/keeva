@@ -8145,39 +8145,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             ),
           ),
         )
-      : EntryDetailSurface(
-          children: [
-            EntryDetailHeader(
-              leading: entryIcon(),
-              title: selectedTitle?.isNotEmpty == true ? selectedTitle! : '条目',
-              subtitle: selectedGroupLocation.label,
-              locationSegments: selectedGroupLocation.segments,
-              favorite: favoriteIDs.contains(selected),
-              onFavorite: commandHandler(AppCommand.favoriteEntry),
-              showEdit: !selectedRecycled,
-              onEdit: commandHandler(AppCommand.editEntry),
-              editTooltip: token?['editable'] == true
-                  ? '编辑条目'
-                  : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-              more: EntryDetailMoreMenu(
-                commands: commands,
-                editable: token?['editable'] == true,
-                recycled: selectedRecycled,
-              ),
+      : EntryDetailReadingPane(
+          header: EntryDetailHeader(
+            leading: entryIcon(),
+            title: selectedTitle?.isNotEmpty == true ? selectedTitle! : '条目',
+            subtitle: selectedGroupLocation.label,
+            locationSegments: selectedGroupLocation.segments,
+            favorite: favoriteIDs.contains(selected),
+            onFavorite: commandHandler(AppCommand.favoriteEntry),
+            showEdit: !selectedRecycled,
+            onEdit: commandHandler(AppCommand.editEntry),
+            editTooltip: token?['editable'] == true
+                ? '编辑条目'
+                : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
+            more: EntryDetailMoreMenu(
+              commands: commands,
+              editable: token?['editable'] == true,
+              recycled: selectedRecycled,
             ),
-            EntryDetailTags(
-              tags: selectedTags,
-              inheritedTags: selectedInheritedTags,
-            ),
-            if (revealed.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              const Text('已显示的字段将在 30 秒后隐藏'),
-            ],
-            const SizedBox(height: KSpace.xl),
-            entryTotp(),
-            detailFields(),
-            EntryDetailModified(selectedEntrySummary?['modifiedAt'] as int?),
-          ],
+          ),
+          tags: selectedTags,
+          inheritedTags: selectedInheritedTags,
+          hasRevealedFields: revealed.isNotEmpty,
+          totp: entryTotp(),
+          fields: detailFields(),
+          modifiedAt: selectedEntrySummary?['modifiedAt'] as int?,
         );
 
   Widget detailField(Map<String, dynamic> field) {

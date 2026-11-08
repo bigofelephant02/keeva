@@ -1059,44 +1059,41 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       widget.groupLocationNode ?? (_) => null,
       fallbackName: location?.name,
     );
-    return EntryDetailSurface(
-      children: [
-        EntryDetailHeader(
+    return EntryDetailReadingPane(
+      header: EntryDetailHeader(
+        title: widget.title,
+        subtitle: groupLocation.label,
+        locationSegments: groupLocation.segments,
+        leading: EntryAvatar(
           title: widget.title,
-          subtitle: groupLocation.label,
-          locationSegments: groupLocation.segments,
-          leading: EntryAvatar(
-            title: widget.title,
-            username: widget.username,
-            entryType: widget.entryType,
-            bytes: iconBytes,
-            size: 40,
-          ),
-          favorite: widget.favorite,
-          showFavorite: widget.onToggleFavorite != null,
-          onFavorite: widget.onToggleFavorite,
-          more: EntryDetailMoreMenu(
-            commands: detailCommands,
-            showGenerator: true,
-          ),
+          username: widget.username,
+          entryType: widget.entryType,
+          bytes: iconBytes,
+          size: 40,
         ),
-        if (metadata != null)
-          EntryDetailTags(
-            tags: metadata.tags,
-            inheritedTags: metadata.inheritedTags,
-          ),
-        if (error case final message?) ...[
-          KNotice(
-            message,
-            kind: KNoticeKind.error,
-            action: KButton('重试', kind: KButtonKind.quiet, onPressed: load),
-          ),
-          const SizedBox(height: KSpace.fieldGap),
-        ],
-        if (metadata != null && fields != null) ...[
-          if (location?.recycled != true &&
-              metadata.fields.any((field) => field.name == 'otp' && !field.empty))
-            EntryTotpView(
+        favorite: widget.favorite,
+        showFavorite: widget.onToggleFavorite != null,
+        onFavorite: widget.onToggleFavorite,
+        more: EntryDetailMoreMenu(
+          commands: detailCommands,
+          showGenerator: true,
+        ),
+      ),
+      tags: metadata?.tags ?? const [],
+      inheritedTags: metadata?.inheritedTags ?? const [],
+      hasRevealedFields: timers.isNotEmpty,
+      notice: switch (error) {
+        final message? => KNotice(
+          message,
+          kind: KNoticeKind.error,
+          action: KButton('重试', kind: KButtonKind.quiet, onPressed: load),
+        ),
+        null => null,
+      },
+      totp: location?.recycled != true &&
+              metadata != null &&
+              metadata.fields.any((field) => field.name == 'otp' && !field.empty)
+          ? EntryTotpView(
               key: ValueKey(metadata.revision),
               isCurrent: () => detailCurrent && identical(metadata, detail),
               read: (_) => widget.access.totp(widget.id, metadata.revision.toInt()),
@@ -1107,16 +1104,17 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
                       isSelected: current,
                     )
                   : null,
+            )
+          : null,
+      fields: fields == null
+          ? null
+          : EntryDetailSections<core.BridgeEntryField>(
+              fields: fields,
+              nameOf: (field) => field.name,
+              buildField: fieldRow,
+              isLogin: widget.entryType == 'login',
             ),
-          EntryDetailSections<core.BridgeEntryField>(
-            fields: fields,
-            nameOf: (field) => field.name,
-            buildField: fieldRow,
-            isLogin: widget.entryType == 'login',
-          ),
-          EntryDetailModified(widget.modifiedAt),
-        ],
-      ],
+      modifiedAt: widget.modifiedAt,
     );
   }
 }

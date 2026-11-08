@@ -231,6 +231,50 @@ class EntryDetailSurface extends StatelessWidget {
   );
 }
 
+/// Reading layout shared by the vault workspace hosts. Commands and data
+/// come from the active session, while layout and styling stay here.
+class EntryDetailReadingPane extends StatelessWidget {
+  const EntryDetailReadingPane({
+    super.key,
+    required this.header,
+    this.tags = const [],
+    this.inheritedTags = const [],
+    this.hasRevealedFields = false,
+    this.notice,
+    this.totp,
+    this.fields,
+    this.modifiedAt,
+  });
+
+  final EntryDetailHeader header;
+  final List<String> tags, inheritedTags;
+  final bool hasRevealedFields;
+  final Widget? notice, totp, fields;
+  final int? modifiedAt;
+
+  @override
+  Widget build(BuildContext context) => EntryDetailSurface(
+    children: [
+      header,
+      EntryDetailTags(tags: tags, inheritedTags: inheritedTags),
+      if (hasRevealedFields) ...[
+        const SizedBox(height: 8),
+        const Text('已显示的字段将在 30 秒后隐藏'),
+      ],
+      if (notice != null) ...[
+        const SizedBox(height: KSpace.fieldGap),
+        notice!,
+      ],
+      if (fields != null) ...[
+        const SizedBox(height: KSpace.xl),
+        if (totp != null) totp!,
+        fields!,
+        EntryDetailModified(modifiedAt),
+      ],
+    ],
+  );
+}
+
 class EntryDetailModified extends StatelessWidget {
   const EntryDetailModified(this.unixSeconds, {super.key});
 
