@@ -4374,14 +4374,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       context: context,
       builder: (dialog) {
         editorContext = dialog;
-        return TotpSetupDialog(
-          inspect: totp_bridge.inspectTotpUri,
-          readQrImage: defaultTargetPlatform == TargetPlatform.macOS
-              ? () => coreChannel.invokeMethod<String>('selectTotpQrImage')
-              : null,
-          pasteQrImage: defaultTargetPlatform == TargetPlatform.macOS
-              ? () => coreChannel.invokeMethod<String>('pasteTotpQrImage')
-              : null,
+        return TotpSetupDialog.forEditor(
+          ref.read(platformServicesProvider).totpQrImages,
         );
       },
     );
@@ -4395,28 +4389,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         workspaceSubmissionBlocked ||
         workspaceFields.any((field) => field.name == 'otp' && !field.removed))
       return;
-    final removedIndex = workspaceFields.indexWhere(
-      (field) => field.name == 'otp' && field.removed,
-    );
-    EntryDraftField? retired;
-    setState(() {
-      if (removedIndex >= 0) {
-        retired = workspaceFields[removedIndex];
-        workspaceFields[removedIndex] = EntryDraftField(
-          'otp',
-          true,
-          uri,
-          original: retired!.original,
-          originalProtected: retired!.originalProtected,
-          isNew: retired!.isNew,
-        );
-      } else {
-        workspaceFields.add(EntryDraftField('otp', true, uri, isNew: true));
-      }
-    });
-    if (retired != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => retired!.dispose());
-    }
+    setState(() => installDraftTotp(workspaceFields, uri));
     recordWorkspaceChange(immediate: true);
   }
 

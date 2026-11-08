@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'manual_backup_access.dart';
@@ -67,6 +69,12 @@ abstract interface class CoreRuntime {
   Future<void> initialize();
 }
 
+typedef TotpQrImages = ({
+  Future<String?> Function() select,
+  Future<String?> Function() paste,
+  Widget Function(ValueChanged<int>)? dropTarget,
+});
+
 class PlatformServices {
   PlatformServices({
     required Set<PlatformCapability> capabilities,
@@ -75,6 +83,7 @@ class PlatformServices {
     this.documentFiles,
     this.clipboard,
     this.websiteLauncher,
+    this.totpQrImages,
     this.preferences,
     this.openPreferencesWindow,
     this.documentPublication,
@@ -97,6 +106,7 @@ class PlatformServices {
   final DocumentFiles? documentFiles;
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
+  final TotpQrImages? totpQrImages;
   final PreferenceStorage? preferences;
   final Future<void> Function()? openPreferencesWindow;
   final DocumentPublication? documentPublication;

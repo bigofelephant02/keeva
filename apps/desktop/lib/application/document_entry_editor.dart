@@ -10,6 +10,8 @@ import '../entry_templates.dart';
 import '../entry_workspace.dart';
 import '../group_labels.dart';
 import '../platform/safe_write_access.dart';
+import '../platform/composition.dart';
+import '../totp_setup_dialog.dart';
 import 'draft_attachments.dart';
 import '../workspace_group_picker.dart';
 import '../src/rust/api.dart' show BridgeEntryDetail;
@@ -60,6 +62,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       .documentWriteAccess
       ?.call();
   bool selectingAttachment = false;
+  DialogRoute<String>? totpRoute;
 
   List<Map<String, dynamic>> attachments = [];
   String? get rootGroup =>
@@ -96,6 +99,12 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   @override
   void dispose() {
     closeAttachmentScope();
+    final route = totpRoute;
+    if (route != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      });
+    }
     for (final field in fields) {
       field.dispose();
     }
@@ -192,6 +201,29 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       attachmentTokens: [for (final attachment in added) attachment.token!],
       removedAttachments: removed.toList(),
     );
+  }
+
+  Future<void> addTotp() async {
+    bool canAdd() => current &&
+        !saving &&
+        !staged &&
+        !blocked &&
+        !fields.any((field) => field.name == 'otp' && !field.removed);
+    if (!canAdd() || totpRoute != null) return;
+    final images = ref.read(platformServicesProvider).totpQrImages;
+    final route = DialogRoute<String>(
+      context: context,
+      builder: (_) => TotpSetupDialog.forEditor(images),
+    );
+    totpRoute = route;
+    try {
+      final uri = await Navigator.of(context).push(route);
+      if (uri == null || !canAdd()) return;
+      setState(() => installDraftTotp(fields, uri));
+      record(immediate: true);
+    } finally {
+      totpRoute = null;
+    }
   }
 
   Future<void> chooseGroup() async {
@@ -428,19 +460,7 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       onUndo: () => restore(history.undo(snapshot())),
       onRedo: () => restore(history.redo()),
       onDraftChanged: record,
-      onAddTotp: () {
-        setState(() {
-          final existing = fields
-              .where((field) => field.name == 'otp')
-              .firstOrNull;
-          if (existing == null) {
-            fields.add(EntryDraftField('otp', true, '', isNew: true));
-          } else {
-            existing.removed = false;
-          }
-        });
-        record(immediate: true);
-      },
+      onAddTotp: addTotp,
       onMoveField: (index, delta) {
         final next = index + delta;
         if (next < 0 || next >= fields.length) return;

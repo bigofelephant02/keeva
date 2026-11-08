@@ -10,6 +10,7 @@ import 'content_actions.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
@@ -100,6 +101,16 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       },
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
+      totpQrImages: (
+        select: () => const MethodChannel('dev.keeplune/core')
+            .invokeMethod<String>('selectTotpQrImage'),
+        paste: () => const MethodChannel('dev.keeplune/core')
+            .invokeMethod<String>('pasteTotpQrImage'),
+        dropTarget: (onCreated) => AppKitView(
+          viewType: 'dev.keeplune/qr-drop',
+          onPlatformViewCreated: onCreated,
+        ),
+      ),
       safeWriteAccess: macosSafeWriteAccess,
       manualBackupAccess: const ChannelManualBackupAccess(
         MethodChannel('dev.keeplune/core'),

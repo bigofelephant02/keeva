@@ -10,6 +10,26 @@ import 'entry_presentation.dart';
 import 'password_generator.dart';
 import 'secure_input.dart';
 
+void installDraftTotp(List<EntryDraftField> fields, String uri) {
+  final index = fields.indexWhere((field) => field.name == 'otp');
+  if (index < 0) {
+    fields.add(EntryDraftField('otp', true, uri, isNew: true));
+    return;
+  }
+  final retired = fields[index];
+  if (!retired.removed) return;
+  fields[index] = EntryDraftField(
+    'otp',
+    true,
+    uri,
+    original: retired.original,
+    originalProtected: retired.originalProtected,
+    originalName: retired.originalName,
+    isNew: retired.isNew,
+  );
+  WidgetsBinding.instance.addPostFrameCallback((_) => retired.dispose());
+}
+
 class EntryDraftField {
   EntryDraftField(
     this.name,

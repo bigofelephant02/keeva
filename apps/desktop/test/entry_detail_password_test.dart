@@ -4,6 +4,7 @@ import 'package:keeplune/application/draft_submission.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/entry_workspace.dart';
 import 'package:keeplune/entry_workspace.dart';
+import 'package:keeplune/totp_setup_dialog.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,6 +147,42 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
 }
 
 void main() {
+  testWidgets('document draft closes its shared TOTP dialog when removed', (
+    tester,
+  ) async {
+    final access = _EditableAccess();
+    final editing = ValueNotifier(true);
+    addTearDown(editing.dispose);
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: editing,
+            builder: (_, visible, _) => visible
+                ? DocumentEntryEditor(
+                    access: access,
+                    groups: const [],
+                    groupLocationNode: (_) => null,
+                    isSelected: () => editing.value,
+                    onClose: (_) {},
+                  )
+                : const SizedBox(),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final editor = tester.widget<EntryWorkspace>(find.byType(EntryWorkspace));
+    editor.onAddTotp();
+    await tester.pumpAndSettle();
+    expect(find.byType(TotpSetupDialog), findsOneWidget);
+    expect(editor.fields.where((field) => field.name == 'otp'), isEmpty);
+
+    editing.value = false;
+    await tester.pumpAndSettle();
+    expect(find.byType(TotpSetupDialog), findsNothing);
+  });
+
   testWidgets('new document entry uses the shared login draft and returns the created ID', (
     tester,
   ) async {

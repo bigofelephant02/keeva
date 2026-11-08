@@ -2,14 +2,29 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'bridge/totp.dart' show TotpSetupInfo;
+import 'bridge/totp.dart' show TotpSetupInfo, inspectTotpUri;
+import 'platform/contracts.dart' show TotpQrImages;
 import 'secure_input.dart';
 
 class TotpSetupDialog extends StatefulWidget {
-  const TotpSetupDialog({super.key, required this.inspect, this.readQrImage, this.pasteQrImage});
+  const TotpSetupDialog({
+    super.key,
+    required this.inspect,
+    this.readQrImage,
+    this.pasteQrImage,
+    this.qrDropTarget,
+  });
+  factory TotpSetupDialog.forEditor(TotpQrImages? images) => TotpSetupDialog(
+    inspect: inspectTotpUri,
+    readQrImage: images?.select,
+    pasteQrImage: images?.paste,
+    qrDropTarget: images?.dropTarget,
+  );
+
   final Future<TotpSetupInfo?> Function(String) inspect;
   final Future<String?> Function()? readQrImage;
   final Future<String?> Function()? pasteQrImage;
+  final Widget Function(ValueChanged<int>)? qrDropTarget;
 
   @override
   State<TotpSetupDialog> createState() => _TotpSetupDialogState();
@@ -166,13 +181,13 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text('${details.digits} 位验证码 · 每 ${details.period} 秒更新 · ${details.algorithm}'),
             ),
-          if (widget.readQrImage != null)
+          if (widget.qrDropTarget case final dropTarget?)
             SizedBox(
               height: 64,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  AppKitView(viewType: 'dev.keeplune/qr-drop', onPlatformViewCreated: attachDrop),
+                  dropTarget(attachDrop),
                   IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
