@@ -1,14 +1,38 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/vault_creation_access.dart';
+import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/platform/document_files.dart';
+import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/bridge/vault_creation.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
+class _CreationRuntime implements CoreRuntime {
+  @override
+  Future<void> initialize() async {}
+}
+
+class _CreationFiles implements DocumentFiles {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class CreationApi extends SyntheticRustApi {
   final events = <String>[];
+  int closedHosts = 0;
+
+  @override
+  BigInt crateApiCreateDocumentHost() => BigInt.two;
+
+  @override
+  void crateApiCloseDocumentHost({required BigInt hostHandle}) {
+    expect(hostHandle, BigInt.two);
+    closedHosts++;
+  }
+
   String expectedTitle = 'Synthetic Vault';
   Object? prepareError, queryError, runError, reconcileError, cancelError;
   frb.BridgeVaultCreationReceipt? prepared, queried, execution;
@@ -101,7 +125,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('dev.keeplune/core');
   late CreationApi api;
-  late bool current, cancelTarget;
+  late bool current, cancelTarget, documentHost;
   late List<MethodCall> native;
   late Map<String, dynamic> scope;
   late Map<String, dynamic> renewed;
@@ -117,6 +141,7 @@ void main() {
     RustLib.initMock(api: api);
     current = true;
     cancelTarget = false;
+    documentHost = false;
     native = [];
     attempt = null;
     selected = 'synthetic-source';
@@ -145,7 +170,8 @@ void main() {
           expect(args.containsKey('title'), false);
           switch (call.method) {
             case 'prepareCreationScope':
-              expect(args.keys.toSet(), {'selection', 'filename', 'attempt'});
+              expect(args.keys.toSet(), {'selection', 'filename', 'attempt', if (documentHost) 'host'});
+              if (documentHost) expect(args['host'], 2);
               expect(args['selection'], selected);
               expect(args['filename'], expectedFilename);
               attempt = args['attempt'] as String;
@@ -198,6 +224,38 @@ void main() {
   Matcher failure(String code) =>
       isA<PlatformException>().having((error) => error.code, 'code', code);
   int calls(String name) => native.where((call) => call.method == name).length;
+
+  test('document creation retries the same destination and candidate', () async {
+    documentHost = true;
+    selected = null;
+    scope['selection'] = null;
+    api.runError = frb.BridgeVaultCreationError.commitUncertain;
+    api.reconcilePhase = frb.BridgeVaultCreationPhase.readyToCreate;
+    final model = DocumentVaults(
+      _CreationFiles(),
+      _CreationRuntime(),
+      creationAccess: const ChannelVaultCreationAccess(channel),
+    );
+    addTearDown(model.dispose);
+    expect(
+      await model.create(enteredTitle, 'synthetic-only'),
+      VaultCreationOutcome.retrySameDestination,
+    );
+    expect(api.events, ['prepare', 'create', 'reconcile']);
+    expect(api.closedHosts, 0);
+    expect(calls('prepareCreationScope'), 1);
+
+    api.runError = null;
+    opened = null;
+    expect(
+      await model.create(enteredTitle, 'synthetic-only'),
+      VaultCreationOutcome.checkDestination,
+    );
+    expect(api.events, ['prepare', 'create', 'reconcile', 'create', 'cancel']);
+    expect(api.closedHosts, 1);
+    expect(calls('prepareCreationScope'), 1);
+    expect(calls('activateCreatedVault'), 1);
+  });
 
   test('closing a creation attempt during preparation ends the exact scope', () async {
     final creation = VaultCreationAttempt(

@@ -25,7 +25,7 @@ import '../src/rust/api.dart' as core;
 
 import '../platform/document_files.dart';
 
-enum VaultCreationOutcome { opened, retry, checkDestination }
+enum VaultCreationOutcome { opened, retry, retrySameDestination, selectAnother, checkDestination }
 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
@@ -46,6 +46,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   VaultWorkspaceAccess? get workspace;
   Future<bool> open();
   Future<VaultCreationOutcome> create(String title, String password);
+  void cancelCreation();
   Future<bool> unlock(String password);
   Future<void> close({bool finishSubmittedChanges = false});
   void lock();
@@ -122,6 +123,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   BigInt? _host, _source;
   BigInt? _creationHost, _openingHost;
   StagedDocument? _creationStage;
+  VaultCreationAttempt? _creationAttempt;
   final WindowSessionController _windowSession;
   final bool _ownsWindowSession;
   SelectedDocument? _document;
@@ -286,17 +288,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<bool> open() => _open(null);
 
-  Future<bool> _open(String? recentId) => _run((generation) =>
-    vaultOpenFlow.open(
+  Future<bool> _open(String? recentId) => _run((generation) async {
+    cancelCreation();
+    await vaultOpenFlow.open(
       recentId: recentId,
       isCurrent: () => !_disposed && generation == _generation,
       adopt: (selected) => _adopt(selected, generation, recentId: recentId),
       release: (selected) async {
         if (_document?.id != selected.id) await files.release(selected.id);
       },
-    ),
-    beforeReplacing: true,
-  );
+    );
+  }, beforeReplacing: true);
   Future<void> _adopt(
     SelectedDocument selected,
     int generation, {
@@ -367,14 +369,24 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             outcome = VaultCreationOutcome.opened;
           }
         } on PlatformException catch (failure) {
+          if (_disposed || generation != _generation) return;
+          final creation = _creationAttempt;
           if (failure.code == vaultCreatedNotOpenedCode) {
             outcome = VaultCreationOutcome.checkDestination;
-          } else if (failure.code == 'core_15') {
-            outcome = VaultCreationOutcome.checkDestination;
-            throw const PlatformFailure(
-              'creation_unconfirmed',
-              '无法确认密码库是否已创建，请先检查保存位置。',
-            );
+            cancelCreation();
+          } else if (creation != null && creation.hasRequest && !creation.created) {
+            outcome = VaultCreationOutcome.retrySameDestination;
+          } else {
+            final selectAnother = creation?.selectAnother == true;
+            cancelCreation();
+            if (failure.code == 'core_15') {
+              outcome = VaultCreationOutcome.checkDestination;
+              throw const PlatformFailure(
+                'creation_unconfirmed',
+                '无法确认密码库是否已创建，请先检查保存位置。',
+              );
+            }
+            if (selectAnother) outcome = VaultCreationOutcome.selectAnother;
           }
           rethrow;
         }
@@ -434,43 +446,38 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     String password,
     int generation,
   ) async {
-    final owner = core.createDocumentHost();
-    _creationHost = owner;
     bool current() => generation == _generation && !_disposed;
-    final creation = VaultCreationAttempt(
+    final owner = _creationHost ??= core.createDocumentHost();
+    final creation = _creationAttempt ??= VaultCreationAttempt(
       access: access,
       destinationHost: owner.toInt(),
       selection: null,
       isCurrent: current,
     );
     try {
-      try {
-        final location = await creation.run(
-          title: title.trim(),
-          password: password,
-          canOpen: current,
-        );
-        if (location == null || !current()) return false;
-        final selected = await vaultOpenFlow.reload(location['selection'] as String);
-        await _adopt(selected, generation);
-      } catch (_) {
-        if (!creation.created) rethrow;
-        throw vaultCreatedNotOpened();
+      final location = await creation.run(
+        title: title.trim(),
+        password: password,
+        canOpen: current,
+      );
+      if (location == null || !current()) {
+        if (identical(_creationAttempt, creation)) cancelCreation();
+        return false;
       }
-      if (!current()) return false;
-      try {
-        await _unlock(password, generation);
-      } catch (failure) {
-        if (current()) error = _message(failure);
-      }
-      return current();
-    } finally {
-      await creation.close();
-      if (_creationHost == owner) {
-        _creationHost = null;
-        core.closeDocumentHost(hostHandle: owner);
-      }
+      final selected = await vaultOpenFlow.reload(location['selection'] as String);
+      await _adopt(selected, generation);
+    } catch (_) {
+      if (!creation.created) rethrow;
+      throw vaultCreatedNotOpened();
     }
+    if (identical(_creationAttempt, creation)) cancelCreation();
+    if (!current()) return false;
+    try {
+      await _unlock(password, generation);
+    } catch (failure) {
+      if (current()) error = _message(failure);
+    }
+    return current();
   }
 
   Future<bool> unlock(String password) =>
@@ -654,7 +661,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (owner != null) core.closeDocumentHost(hostHandle: owner);
   }
 
-  void _revokeCreation() {
+  @override
+  void cancelCreation() {
+    final attempt = _creationAttempt;
+    _creationAttempt = null;
+    if (attempt != null) unawaited(attempt.close());
     final owner = _creationHost;
     _creationHost = null;
     if (owner != null) core.closeDocumentHost(hostHandle: owner);
@@ -679,7 +690,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       revokeCapabilities: _revokeClipboard,
     );
     _revokeOpening();
-    _revokeCreation();
+    cancelCreation();
     final host = _host;
     _host = null;
     _source = null;

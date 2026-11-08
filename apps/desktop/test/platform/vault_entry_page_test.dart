@@ -51,6 +51,11 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   bool unlocked = false;
   int creates = 0, locks = 0, unlocks = 0;
   bool rejectPassword = false;
+  int creationCancellations = 0;
+
+  @override
+  void cancelCreation() => creationCancellations++;
+
   var creationOutcome = VaultCreationOutcome.opened;
   @override
   Future<VaultCreationOutcome> create(String title, String password) async {
@@ -257,6 +262,27 @@ void main() {
     expect(find.byKey(const Key('vault-password')), findsNothing);
     expect(entry.creates, 0);
     expect(entry.locks, 1);
+  });
+
+  testWidgets('retrying the selected creation target freezes the form', (tester) async {
+    final entry = Entry()..creationOutcome = VaultCreationOutcome.retrySameDestination;
+    await tester.pumpWidget(MaterialApp(home: VaultEntryPage(createUseCase: () => entry)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建密码库'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('vault-password')), 'synthetic-only');
+    await tester.enterText(find.byKey(const Key('vault-confirmation')), 'synthetic-only');
+    final create = find.byKey(const Key('create-vault'));
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.text('重试'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const Key('vault-password'))).enabled, isFalse);
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(entry.creates, 2);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(entry.creationCancellations, 1);
   });
 
   testWidgets('uncertain creation closes without offering another creation', (tester) async {

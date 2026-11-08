@@ -116,10 +116,17 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         }
         return VaultCreationFormResult(
           error: model.error,
+          fieldsEditable: outcome != VaultCreationOutcome.retrySameDestination,
+          submitLabel: switch (outcome) {
+            VaultCreationOutcome.retrySameDestination => '重试',
+            VaultCreationOutcome.selectAnother => '选择其他位置',
+            _ => '创建',
+          },
           destinationNeedsCheck: outcome == VaultCreationOutcome.checkDestination,
         );
       });
     } finally {
+      model.cancelCreation();
       if (mounted) setState(() => creating = false);
     }
   }
