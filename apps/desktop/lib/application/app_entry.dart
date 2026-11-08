@@ -21,10 +21,10 @@ class AppEntry extends ConsumerWidget {
   const AppEntry({
     super.key,
     required this.readyWorkspace,
-    required this.buildWorkspace,
+    required this.buildWindow,
   });
   final Widget readyWorkspace;
-  final UnlockedVaultBuilder buildWorkspace;
+  final VaultEntryWindowBuilder buildWindow;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,7 +40,7 @@ class AppEntry extends ConsumerWidget {
             ? readyWorkspace
             : Consumer(
                 builder: (context, windowRef, _) => VaultEntryPage(
-                  buildWorkspace: buildWorkspace,
+                  buildWindow: buildWindow,
                   systemLockEvents: services.systemLockEvents,
                   idleLockAfter: Duration(
                     minutes: windowRef.watch(appPreferencesProvider).idleMinutes,

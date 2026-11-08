@@ -102,6 +102,7 @@ import 'src/rust/api.dart'
 import 'bridge/host_state.dart';
 import 'application/app_entry.dart';
 import 'application/vault_access_page.dart';
+import 'application/vault_entry_page.dart' show VaultEntryPresentation;
 import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
 
@@ -117,7 +118,7 @@ void main() {
       child: const KeepluneApp(
         home: AppEntry(
           readyWorkspace: _PreferenceVaultWindow(inheritSession: true),
-          buildWorkspace: buildUnlockedVaultWorkspace,
+          buildWindow: buildDocumentVaultWindow,
         ),
       ),
     ),
@@ -148,16 +149,19 @@ class KeepluneApp extends StatelessWidget {
 
 class _PreferenceVaultWindow extends ConsumerWidget {
   const _PreferenceVaultWindow({
+    super.key,
     this.inheritSession = false,
     this.unlockedAccess,
     this.unlockedTitle,
     this.windowCommands,
+    this.entryPresentation,
   });
 
   final bool inheritSession;
   final VaultWorkspaceAccess? unlockedAccess;
   final String? unlockedTitle;
   final ActionRegistry? windowCommands;
+  final VaultEntryPresentation? entryPresentation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => VaultWindow(
@@ -166,8 +170,19 @@ class _PreferenceVaultWindow extends ConsumerWidget {
     unlockedAccess: unlockedAccess,
     unlockedTitle: unlockedTitle,
     windowCommands: windowCommands,
+    entryPresentation: entryPresentation,
   );
 }
+
+Widget buildDocumentVaultWindow(VaultEntryPresentation entry) =>
+    _PreferenceVaultWindow(
+      key: ObjectKey(entry.workspace),
+      inheritSession: true,
+      unlockedAccess: entry.workspace,
+      unlockedTitle: entry.title,
+      windowCommands: entry.commands,
+      entryPresentation: entry,
+    );
 
 Widget buildUnlockedVaultWorkspace(
   VaultWorkspaceAccess access,
@@ -186,6 +201,7 @@ class VaultWindow extends StatelessWidget {
   final VaultWorkspaceAccess? unlockedAccess;
   final String? unlockedTitle;
   final ActionRegistry? windowCommands;
+  final VaultEntryPresentation? entryPresentation;
   const VaultWindow({
     super.key,
     this.listDensity = 'standard',
@@ -193,6 +209,7 @@ class VaultWindow extends StatelessWidget {
     this.unlockedAccess,
     this.unlockedTitle,
     this.windowCommands,
+    this.entryPresentation,
   });
   @override
   Widget build(BuildContext context) {
@@ -208,6 +225,7 @@ class VaultWindow extends StatelessWidget {
         unlockedAccess: unlockedAccess,
         unlockedTitle: unlockedTitle,
         windowCommands: windowCommands,
+        entryPresentation: entryPresentation,
       ),
     );
     return inheritSession ? content : VaultWindowScope(child: content);
@@ -220,11 +238,13 @@ class _VaultWindowBody extends ConsumerStatefulWidget {
     this.unlockedAccess,
     this.unlockedTitle,
     this.windowCommands,
+    this.entryPresentation,
   });
   final String listDensity;
   final VaultWorkspaceAccess? unlockedAccess;
   final String? unlockedTitle;
   final ActionRegistry? windowCommands;
+  final VaultEntryPresentation? entryPresentation;
   @override
   ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
 }
@@ -639,7 +659,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  bool get ownsSession => widget.unlockedAccess == null;
+  bool get ownsSession => widget.windowCommands == null;
   bool navigationChosen = false;
   bool groupReadFailed = false;
 
@@ -1348,8 +1368,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
         hasExplicitNavigation: () => navigationChosen || filter.text.isNotEmpty,
       ));
-      return;
     }
+    if (!ownsSession) return;
     protectedClipboard.invalidate();
     unawaited(protectedClipboard.refresh());
     protectedClipboard.onFailure = () {
@@ -6156,113 +6176,114 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   @override
   Widget build(BuildContext context) {
-    if (!ownsSession) {
-      ref.watch(windowSessionProvider);
-      ref.watch(draftFormProvider);
-      ref.watch(draftHistoryProvider);
-      ref.watch(draftLifecycleProvider);
-      ref.watch(draftAttachmentsProvider);
-      return unlockedWorkspace(
-        ref.watch(windowNavigationProvider),
-        ref.watch(platformServicesProvider),
-        nativeWindow: false,
-      );
-    }
-    final showQuickUnlock =
-        quickStatusCurrent &&
-        quickStatus?.available == true &&
-        quickStatus?.state.canAuthenticate == true &&
-        (recovery == VaultRecoveryStatus.none || recovery == VaultRecoveryStatus.alreadySaved);
-    final quickStamp =
-        '$operation/$sourceSelection/${token?['handle']}/${token?['epoch']}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
-    if (quickQueryStamp != quickStamp) {
-      quickQueryStamp = quickStamp;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && quickQueryStamp == quickStamp)
-          unawaited(refreshQuickUnlock());
-      });
-    }
     final navigation = ref.watch(windowNavigationProvider);
+    final services = ref.watch(platformServicesProvider);
     ref.watch(windowSessionProvider);
     ref.watch(draftFormProvider);
     ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
-    final draftSaveAvailable =
-        workspaceOpen && commands.isEnabled(AppCommand.save);
-    final commandAvailability = nativeCommands.availability();
-    final presentationToken = token, presentationSelection = sourceSelection;
-    final presentationOperation = operation;
-    final documentEdited = token != null && (dirty || hasWorkspaceEdits);
-    final interfaceState =
-        '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability/${quickPresentation.toMap()}';
-    final window = workspaceWindow;
-    if (window != null && interfaceState != reportedInterfaceState) {
-      reportedInterfaceState = interfaceState;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted ||
-            reportedInterfaceState != interfaceState ||
-            !identical(presentationToken, token) ||
-            presentationSelection != sourceSelection ||
-            presentationOperation != operation)
-          return;
-        unawaited(
-          window
-              .present({
-                'selection': presentationSelection,
-                'quickUnlock': quickPresentation.toMap(),
-                'documentEdited': documentEdited,
-                'commandAvailability': commandAvailability,
-                'blocked': busy || editing || leaving,
-                'draftSaveAvailable': draftSaveAvailable,
-                'handle': presentationToken?['handle'],
-                'epoch': presentationToken?['epoch'],
-                'entryActionStamp': selectionRequest,
-                'entryEditAvailable': commands.isEnabled(
-                  AppCommand.entryEditSelection,
-                ),
-                'recycleSelectionAvailable': commands.isEnabled(
-                  AppCommand.recycleSelection,
-                ),
-                'undoAvailable': undoEnabled(false),
-                'redoAvailable': undoEnabled(true),
-                'undoTitle': undoTitle(false),
-                'redoTitle': undoTitle(true),
-                'undoContext': textUndoFocus || secureUndoFocus
-                    ? 'input'
-                    : workspaceOpen
-                    ? 'draft'
-                    : token == null
-                    ? 'blocked'
-                    : 'vault',
-              })
-              .catchError((Object _) {}),
-        );
-      });
+    final entry = widget.entryPresentation;
+    if (!ownsSession && entry == null) {
+      return unlockedWorkspace(navigation, services, nativeWindow: false);
     }
-    final unlocked = token != null;
+    final showQuickUnlock =
+        ownsSession && quickStatusCurrent &&
+        quickStatus?.available == true &&
+        quickStatus?.state.canAuthenticate == true &&
+        (recovery == VaultRecoveryStatus.none || recovery == VaultRecoveryStatus.alreadySaved);
+    if (ownsSession) {
+      final quickStamp =
+          '$operation/$sourceSelection/${token?['handle']}/${token?['epoch']}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
+      if (quickQueryStamp != quickStamp) {
+        quickQueryStamp = quickStamp;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && quickQueryStamp == quickStamp)
+            unawaited(refreshQuickUnlock());
+        });
+      }
+      final draftSaveAvailable =
+          workspaceOpen && commands.isEnabled(AppCommand.save);
+      final commandAvailability = nativeCommands.availability();
+      final presentationToken = token, presentationSelection = sourceSelection;
+      final presentationOperation = operation;
+      final documentEdited = token != null && (dirty || hasWorkspaceEdits);
+      final interfaceState =
+          '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability/${quickPresentation.toMap()}';
+      final window = workspaceWindow;
+      if (window != null && interfaceState != reportedInterfaceState) {
+        reportedInterfaceState = interfaceState;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              reportedInterfaceState != interfaceState ||
+              !identical(presentationToken, token) ||
+              presentationSelection != sourceSelection ||
+              presentationOperation != operation)
+            return;
+          unawaited(
+            window
+                .present({
+                  'selection': presentationSelection,
+                  'quickUnlock': quickPresentation.toMap(),
+                  'documentEdited': documentEdited,
+                  'commandAvailability': commandAvailability,
+                  'blocked': busy || editing || leaving,
+                  'draftSaveAvailable': draftSaveAvailable,
+                  'handle': presentationToken?['handle'],
+                  'epoch': presentationToken?['epoch'],
+                  'entryActionStamp': selectionRequest,
+                  'entryEditAvailable': commands.isEnabled(
+                    AppCommand.entryEditSelection,
+                  ),
+                  'recycleSelectionAvailable': commands.isEnabled(
+                    AppCommand.recycleSelection,
+                  ),
+                  'undoAvailable': undoEnabled(false),
+                  'redoAvailable': undoEnabled(true),
+                  'undoTitle': undoTitle(false),
+                  'redoTitle': undoTitle(true),
+                  'undoContext': textUndoFocus || secureUndoFocus
+                      ? 'input'
+                      : workspaceOpen
+                      ? 'draft'
+                      : token == null
+                      ? 'blocked'
+                      : 'vault',
+                })
+                .catchError((Object _) {}),
+          );
+        });
+      }
+    }
+    final unlocked = entry == null ? token != null : entry.workspace != null;
     final compactWindow = VaultWorkspaceLayout(MediaQuery.sizeOf(context).width).narrow;
-    final services = ref.watch(platformServicesProvider);
     final nativeWindow = services.supports(PlatformCapability.nativeWindowChrome);
     final useMeta = services.useMetaForShortcuts;
     return VaultSessionSurface(
-      commands: commands,
-      workspaceBusy: unlocked && (busy || leaving),
-      systemLockEvents: services.systemLockEvents ?? workspaceWindow?.systemLockEvents,
-      onSystemLock: () {
+      key: entry?.surfaceKey,
+      commands: entry?.commands ?? commands,
+      workspaceBusy: entry?.busy ?? (unlocked && (busy || leaving)),
+      workspaceNotices: entry?.notices ?? const [],
+      systemLockEvents: entry == null
+          ? services.systemLockEvents ?? workspaceWindow?.systemLockEvents
+          : entry.systemLockEvents,
+      idleLockAfter: entry?.idleLockAfter,
+      onSystemLock: entry?.onLock ?? () {
         retireToAuthentication();
         unawaited(refreshLockedRecovery());
       },
-      onResume: () {
+      // The picker can temporarily hide the window without ending file work.
+      onBackground: entry?.onBackground,
+      onResume: ownsSession ? () {
         unawaited(synchronize());
         unawaited(refreshQuickUnlock());
-      },
-      onDetach: () {
+      } : null,
+      onDetach: entry?.onLock ?? () {
         retireToAuthentication();
         unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
       },
-      useMetaForShortcuts: useMeta,
-      appBar: nativeWindow
+      useMetaForShortcuts: entry?.useMetaForShortcuts ?? useMeta,
+      appBar: nativeWindow || !ownsSession
           ? null
           : AppBar(
               key: ValueKey((unlocked, token == null)),
@@ -6423,11 +6444,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 ],
               ],
             ),
-      workspaceSessionKey: ValueKey((token?['handle'], token?['epoch'])),
+      workspaceSessionKey: entry == null
+          ? ValueKey((token?['handle'], token?['epoch']))
+          : unlocked ? ObjectKey(entry.workspace) : null,
       workspace: unlocked
           ? unlockedWorkspace(navigation, services, nativeWindow: nativeWindow)
           : null,
-      accessPage: (_) => lockedVaultPage(
+      accessPage: entry?.accessPage ?? (_) => lockedVaultPage(
         commands: commands,
         recent: recentVaults,
         recentError: recentError,

@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/app_entry.dart';
-import 'package:keeplune/main.dart' show VaultWindow, buildUnlockedVaultWorkspace;
+import 'package:keeplune/main.dart' show KeepluneApp, VaultWindow, buildDocumentVaultWindow;
 import 'package:keeplune/application/vault_navigation_location.dart';
+import 'package:keeplune/application/vault_workspace_layout.dart' show VaultWorkspaceBody;
+import 'package:keeplune/application/vault_session_surface.dart' show VaultSessionSurface, VaultSessionSurfaceState;
 import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/application/accepted_mutation_save.dart';
@@ -1175,18 +1177,21 @@ void main() {
       child: const MaterialApp(
         home: AppEntry(
           readyWorkspace: SizedBox.shrink(),
-          buildWorkspace: buildUnlockedVaultWorkspace,
+          buildWindow: buildDocumentVaultWindow,
         ),
       ),
     ));
     await tester.pumpAndSettle();
 
+    final shell = find.byType(VaultSessionSurface);
+    final lockedShell = tester.state<VaultSessionSurfaceState>(shell);
     final entry = find.byType(VaultEntryPage);
     final window = ProviderScope.containerOf(tester.element(entry), listen: false);
     final navigation = window.read(windowNavigationProvider.notifier);
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
+    expect(tester.state<VaultSessionSurfaceState>(shell), same(lockedShell));
     final workspace = find.byType(VaultWindow);
     expect(workspace, findsOneWidget);
     expect(find.byKey(const Key('list-to-groups')), findsNothing);
@@ -1221,7 +1226,9 @@ void main() {
     );
     locks.add(null);
     await tester.pumpAndSettle();
-    expect(workspace, findsNothing);
+    expect(workspace, findsOneWidget);
+    expect(find.byType(VaultWorkspaceBody), findsNothing);
+    expect(tester.state<VaultSessionSurfaceState>(shell), same(lockedShell));
     expect(find.text('Renamed synthetic'), findsWidgets);
     expect(window.read(windowNavigationProvider).location.group, isNull);
     expect(window.read(windowNavigationProvider).sidebarVisible, isFalse);
@@ -1336,7 +1343,7 @@ void main() {
         overrides: [platformServicesProvider.overrideWithValue(services)],
         child: const MaterialApp(home: AppEntry(
           readyWorkspace: SizedBox.shrink(),
-          buildWorkspace: buildUnlockedVaultWorkspace,
+          buildWindow: buildDocumentVaultWindow,
         )),
       ));
       await tester.pumpAndSettle();
@@ -1393,7 +1400,8 @@ void main() {
       expect(find.text('Saved synthetic entry'), findsWidgets);
       locks.add(null);
       await tester.pumpAndSettle();
-      expect(find.byType(VaultWindow), findsNothing);
+      expect(find.byType(VaultWindow), findsOneWidget);
+      expect(find.byType(VaultWorkspaceBody), findsNothing);
       await unlock();
       expect(find.byType(VaultWindow), findsOneWidget);
       expect(core.saves, 1);
@@ -1415,9 +1423,9 @@ void main() {
         _Runtime(),
         restoreRecentOnStartup: () => preferences.future,
       );
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(KeepluneApp(
         home: VaultEntryPage(
-          buildWorkspace: buildUnlockedVaultWorkspace,
+          buildWindow: buildDocumentVaultWindow,
           createUseCase: () => model,
         ),
       ));

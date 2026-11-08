@@ -17,11 +17,36 @@ import 'vault_open_flow.dart';
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
-typedef UnlockedVaultBuilder = Widget Function(
-  VaultWorkspaceAccess access,
-  String name,
-  ActionRegistry commands,
-);
+typedef VaultEntryWindowBuilder = Widget Function(VaultEntryPresentation entry);
+
+/// Selection and lifecycle inputs supplied by a document session to the window.
+class VaultEntryPresentation {
+  const VaultEntryPresentation({
+    required this.surfaceKey,
+    required this.commands,
+    required this.accessPage,
+    required this.workspace,
+    required this.title,
+    required this.busy,
+    required this.notices,
+    required this.useMetaForShortcuts,
+    required this.systemLockEvents,
+    required this.idleLockAfter,
+    required this.onLock,
+    required this.onBackground,
+  });
+
+  final GlobalKey<VaultSessionSurfaceState> surfaceKey;
+  final ActionRegistry commands;
+  final WidgetBuilder accessPage;
+  final VaultWorkspaceAccess? workspace;
+  final String title;
+  final bool busy, useMetaForShortcuts;
+  final List<Widget> notices;
+  final Stream<Object?>? systemLockEvents;
+  final Duration? idleLockAfter;
+  final VoidCallback onLock, onBackground;
+}
 
 /// Shared entry presentation. The injected use case owns all work and state.
 class VaultEntryPage extends ConsumerStatefulWidget {
@@ -32,13 +57,13 @@ class VaultEntryPage extends ConsumerStatefulWidget {
     this.useMetaForShortcuts = false,
     this.systemLockEvents,
     this.idleLockAfter,
-    required this.buildWorkspace,
+    required this.buildWindow,
   });
   final bool canCreate, useMetaForShortcuts;
   final Stream<Object?>? systemLockEvents;
   final Duration? idleLockAfter;
   final VaultEntryUseCase Function() createUseCase;
-  final UnlockedVaultBuilder buildWorkspace;
+  final VaultEntryWindowBuilder buildWindow;
   @override
   ConsumerState<VaultEntryPage> createState() => _VaultEntryPageState();
 }
@@ -221,7 +246,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     vaultTitle: model.vaultTitle,
     restoring: model.restoring,
     busy: model.busy,
-    error: model.error,
+    error: creating ? null : model.error,
     canReselect: model.canReselect,
     password: password,
     unlock: submit,
@@ -238,12 +263,14 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) back();
       },
-      child: VaultSessionSurface(
-        key: surfaceKey,
+      child: widget.buildWindow(VaultEntryPresentation(
+        surfaceKey: surfaceKey,
         commands: commands,
         useMetaForShortcuts: widget.useMetaForShortcuts,
-        workspaceBusy: model.busy,
-        workspaceNotices: [
+        busy: model.busy,
+        title: name,
+        workspace: workspace,
+        notices: [
           if (model.error case final message?)
             VaultWorkspaceNotice(
               message,
@@ -260,16 +287,10 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         ],
         systemLockEvents: widget.systemLockEvents,
         idleLockAfter: widget.idleLockAfter,
-        onSystemLock: () => revokeSession(cancelFileWork: true),
-        onDetach: () => revokeSession(cancelFileWork: true),
-        // The system picker can briefly hide the app without ending file work.
+        onLock: () => revokeSession(cancelFileWork: true),
         onBackground: revokeSession,
         accessPage: (_) => accessPage(),
-        workspaceSessionKey: workspace == null ? null : ObjectKey(workspace),
-        workspace: workspace == null
-            ? null
-            : widget.buildWorkspace(workspace, name, commands),
-      ),
+      )),
     );
   }
 }

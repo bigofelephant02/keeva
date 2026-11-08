@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/app_entry.dart';
 import 'package:keeplune/platform/composition.dart';
-import 'package:keeplune/main.dart' show KeepluneApp, buildUnlockedVaultWorkspace;
+import 'package:keeplune/main.dart' show KeepluneApp, buildDocumentVaultWindow;
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
 
@@ -46,7 +46,7 @@ void main() {
         child: const KeepluneApp(
           home: AppEntry(
             readyWorkspace: Text('session UI'),
-            buildWorkspace: buildUnlockedVaultWorkspace,
+            buildWindow: buildDocumentVaultWindow,
           ),
         ),
       ),
@@ -83,7 +83,7 @@ void main() {
       child: const KeepluneApp(
         home: AppEntry(
             readyWorkspace: Text('native session UI'),
-            buildWorkspace: buildUnlockedVaultWorkspace,
+            buildWindow: buildDocumentVaultWindow,
           ),
       ),
     ));
@@ -110,7 +110,7 @@ void main() {
         child: const KeepluneApp(
           home: AppEntry(
             readyWorkspace: Text('session UI'),
-            buildWorkspace: buildUnlockedVaultWorkspace,
+            buildWindow: buildDocumentVaultWindow,
           ),
         ),
       ),
