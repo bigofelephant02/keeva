@@ -1170,15 +1170,14 @@ class VaultEntryDetailPane extends StatefulWidget {
 }
 
 class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
-  core.BridgeEntryDetail? detail;
-  Uint8List? iconBytes;
-  String? error;
-  final publicValues = <String, String>{};
+  final inspector = WorkspaceEntryDetailState();
+  core.BridgeEntryDetail? get detail => inspector.snapshot?.detail;
+  String? actionError;
+  String? get error => inspector.error ?? actionError;
   final fieldReveal = EntryFieldReveal();
-  bool busy = true, editing = false;
+  bool editing = false;
   final websiteAction = EntryWebsiteAction();
   final fieldCopyAction = EntryFieldCopyAction();
-  int detailRequest = 0;
 
   bool get detailCurrent =>
       mounted && detail != null && widget.access.active &&
@@ -1244,7 +1243,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   void dispose() {
     structureDialogs.close(afterFrame: true);
     fieldReveal.reset();
-    publicValues.clear();
+    inspector.reset();
     super.dispose();
   }
 
@@ -1271,7 +1270,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       bool staged() => coordinator.receipt.pendingRevision != null;
       void conflict() {
         access.blockDocumentWrites();
-        setState(() => error = '文件已改变，请锁定并重新打开密码库核对。');
+        setState(() => actionError = '文件已改变，请锁定并重新打开密码库核对。');
       }
 
       Future<MutationSaveResult> confirm(
@@ -1338,7 +1337,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         }
       }
     } on PlatformException catch (failure) {
-      if (current()) setState(() => error = failure.message ?? '无法完成操作，请重试。');
+      if (current()) setState(() => actionError = failure.message ?? '无法完成操作，请重试。');
     } finally {
       if (mounted) {
         setState(() => changingStructure = false);
@@ -1347,46 +1346,23 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     }
   }
 
-  Future<void> load() async {
-    if (!busy) {
-      setState(() {
-        busy = true;
-        error = null;
-        detail = null;
-        iconBytes = null;
-        publicValues.clear();
-        fieldReveal.reset();
-      });
-    }
+  Future<void> load() {
     final access = widget.access;
     final id = widget.id;
-    final request = ++detailRequest;
-    bool current() =>
-        mounted && access.active && identical(access, widget.access) &&
-        request == detailRequest && id == widget.id && (widget.isSelected?.call() ?? true);
-    try {
-      final result = await readWorkspaceEntryDetail(
-        access: access,
-        id: id,
-        isCurrent: current,
-      );
-      if (result == null || !current()) return;
-      setState(() {
-        detail = result.detail;
-        iconBytes = result.icon;
-        publicValues.addAll(result.publicValues);
-        busy = false;
-        error = null;
-      });
-      widget.onIconLoaded?.call(result.icon);
-    } catch (_) {
-      if (current()) {
-        setState(() {
-          busy = false;
-          error = '暂时无法加载条目详情，请重试。';
-        });
-      }
-    }
+    return inspector.load(
+      access: access,
+      id: id,
+      isCurrent: () => mounted && identical(access, widget.access) &&
+          id == widget.id && (widget.isSelected?.call() ?? true),
+      update: setState,
+      onBegin: () {
+        actionError = null;
+        fieldReveal.reset();
+        websiteAction.reset();
+        fieldCopyAction.reset();
+      },
+      onLoaded: (result) => widget.onIconLoaded?.call(result.icon),
+    );
   }
 
   Future<void> toggleField(core.BridgeEntryField field) async {
@@ -1400,7 +1376,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           identical(access, widget.access) && identical(metadata, detail),
       read: (_) => access.field(id, field.name, metadata.revision.toInt()),
       update: setState,
-      onFailure: (_) => error = '无法读取字段，请重试。',
+      onFailure: (_) => actionError = '无法读取字段，请重试。',
     );
   }
 
@@ -1423,7 +1399,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         isSelected: current,
       ),
       onFailure: (failure) =>
-          setState(() => error = failure.message ?? '未能复制，请重试。'),
+          setState(() => actionError = failure.message ?? '未能复制，请重试。'),
     );
   }
 
@@ -1469,14 +1445,14 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           identical(access, widget.access) &&
           identical(metadata, detail),
       onChanged: () => setState(() {}),
-      onFailure: (failure) => setState(() => error = failure.message),
+      onFailure: (failure) => setState(() => actionError = failure.message),
     );
   }
 
   Widget fieldRow(core.BridgeEntryField field) => workspaceEntryField(
     field: field,
     access: widget.access,
-    publicValue: publicValues[field.name],
+    publicValue: inspector.snapshot?.publicValues[field.name],
     reveal: fieldReveal,
     onToggle: () => toggleField(field),
     onOpenWebsite: websiteAction.busy ? null : openWebsite,
@@ -1625,7 +1601,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
               onUnconfirmed: () => writable!.blockDocumentWrites(),
               onConflict: () {
                 writable!.blockDocumentWrites();
-                setState(() => error = '文件已改变，请锁定并重新打开密码库核对。');
+                setState(() => actionError = '文件已改变，请锁定并重新打开密码库核对。');
                 Navigator.pop(dialog, false);
               },
             );
@@ -1654,8 +1630,8 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   @override
   Widget build(BuildContext context) {
     final metadata = detail;
-    if (busy || metadata == null) {
-      return EntryDetailLoadStatus(loading: busy, error: error, onRetry: load);
+    if (inspector.loading || metadata == null) {
+      return EntryDetailLoadStatus(loading: inspector.loading, error: error, onRetry: load);
     }
     final location = metadata.location;
     final groupLocation = entryGroupLocation(
@@ -1667,7 +1643,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       title: widget.title,
       username: widget.username,
       entryType: widget.entryType,
-      bytes: iconBytes,
+      bytes: inspector.snapshot?.icon,
       size: 40,
     );
     final access = widget.access;

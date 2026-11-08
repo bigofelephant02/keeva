@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:keeplune/credentials_dialog.dart';
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/bridge/vault_settings.dart';
@@ -17,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_entry_editor.dart';
 import 'package:keeplune/entry_presentation.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
+import 'package:keeplune/application/workspace_entry_detail.dart';
 import 'package:keeplune/application/vault_workspace_page.dart';
 import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -94,6 +97,16 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _DelayedDetailAccess extends _UsernameOnlyAccess {
+  final oldSelection = Completer<void>();
+
+  @override
+  Future<BridgeEntryDetail> detail(String id) async {
+    if (id == 'old') await oldSelection.future;
+    return super.detail(id);
+  }
 }
 
 class _EditableAccess extends RustVaultWorkspaceAccess {
@@ -433,6 +446,29 @@ class _PagedGroupAccess extends _GroupMoveAccess {
 }
 
 void main() {
+  test('a superseded inspector read cannot publish fields over the new selection', () async {
+    final inspector = WorkspaceEntryDetailState();
+    final access = _DelayedDetailAccess();
+    final published = <String>[];
+    Future<void> load(String id) => inspector.load(
+      access: access,
+      id: id,
+      isCurrent: () => true,
+      update: (change) => change(),
+      onLoaded: (result) => published.add(result.detail.id),
+    );
+
+    final old = load('old');
+    await load('new');
+    access.oldSelection.complete();
+    await old;
+
+    expect(inspector.snapshot?.detail.id, 'new');
+    expect(inspector.loading, isFalse);
+    expect(access.reads, ['UserName']);
+    expect(published, ['new']);
+  });
+
   for (final writable in [false, true]) {
     testWidgets('workspace requests further groups only on demand: writable=$writable', (
       tester,

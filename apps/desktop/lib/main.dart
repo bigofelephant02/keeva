@@ -229,13 +229,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   int get groupTotal => groupList.total;
   String? get selectedGroup => sidebarLocation.group;
   final websiteAction = EntryWebsiteAction();
-  BridgeEntryDetail? selectedDetail;
+  final inspector = WorkspaceEntryDetailState();
+  BridgeEntryDetail? get selectedDetail => inspector.snapshot?.detail;
   int? get detailRevision => selectedDetail?.revision.toInt();
   bool get selectedRecycled => selectedDetail?.location?.recycled == true;
   String? get selectedEntryGroup => selectedDetail?.location?.group;
   List<BridgeEntryField> get fields => selectedDetail?.fields ?? const [];
-  String? selectedTitle, selectedUsername, selectedURL;
-  Uint8List? selectedIconBytes;
+  String? selectedTitle, selectedSummaryUsername;
+  Uint8List? get selectedIconBytes => inspector.snapshot?.icon;
 
   GroupLocation get selectedGroupLocation => entryGroupLocation(
     selectedEntryGroup,
@@ -632,8 +633,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   String? get workspaceError => draftForm.error;
   set workspaceError(String? value) =>
       draftFormController.update(error: () => value);
-  bool busy = false, syncing = false, loadingDetail = false;
-  String? detailError;
+  bool busy = false, syncing = false;
+  bool get loadingDetail => inspector.loading;
+  String? get detailError => inspector.error;
   int selectionRequest = 0;
   final entryList = WorkspaceEntryListState();
   int get offset => entryList.offset;
@@ -1618,16 +1620,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     fieldCopyAction.reset();
     selected = null;
     selectedTitle = null;
-    selectedUsername = null;
-    selectedURL = null;
+    selectedSummaryUsername = null;
     if (selectedIconBytes case final bytes?) {
       unawaited(MemoryImage(bytes).evict());
     }
-    selectedIconBytes = null;
-    selectedDetail = null;
+    inspector.reset();
     fieldReveal.reset();
-    loadingDetail = false;
-    detailError = null;
     websiteAction.reset();
   }
 
@@ -3586,48 +3584,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final current = token, generation = operation;
     final access = workspaceAccess;
     if (current == null || access == null) return;
-    setState(() {
-      clearSelection();
-      selected = entry['id'] as String;
-      selectedTitle = entry['title'] as String?;
-      selectedUsername = entry['username'] as String?;
-      loadingDetail = true;
-      error = null;
-      navigationController.showContent(NavigationPane.detail);
-    });
-    final request = selectionRequest, id = entry['id'] as String;
-    bool valid() =>
-        mounted &&
-        generation == operation &&
-        request == selectionRequest &&
-        identical(token, current);
-    try {
-      final result = await readWorkspaceEntryDetail(
-        access: access,
-        id: id,
-        isCurrent: valid,
-      );
-      if (result == null || !valid()) return;
-      setState(() {
-        selectedDetail = result.detail;
-        selectedUsername = result.publicValues['UserName'];
-        selectedURL = result.publicValues['URL'];
-        selectedIconBytes = result.icon;
-      });
-      unawaited(recordRecentEntry(id));
-    } on PlatformException catch (e) {
-      if (valid())
-        setState(() {
-          presentationFailureGeneration++;
-          savedContentReloadAvailable = false;
-          detailError = e.message ?? '暂时无法加载条目详情，请重试。';
-        });
-    } finally {
-      if (mounted && generation == operation && request == selectionRequest)
-        setState(() {
-          loadingDetail = false;
-        });
-    }
+    final id = entry['id'] as String;
+    late final int request;
+    await inspector.load(
+      access: access,
+      id: id,
+      isCurrent: () => mounted && generation == operation &&
+          request == selectionRequest && identical(token, current),
+      update: setState,
+      onBegin: () {
+        clearSelection();
+        request = selectionRequest;
+        selected = id;
+        selectedTitle = entry['title'] as String?;
+        selectedSummaryUsername = entry['username'] as String?;
+        error = null;
+        navigationController.showContent(NavigationPane.detail);
+      },
+      onFailure: () {
+        presentationFailureGeneration++;
+        savedContentReloadAvailable = false;
+      },
+      onLoaded: (_) => unawaited(recordRecentEntry(id)),
+    );
   }
 
   Widget? entryTotp() {
@@ -6908,7 +6887,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               : () => selectEntry({
                   'id': selected,
                   'title': selectedTitle,
-                  'username': selectedUsername,
+                  'username': selectedSummaryUsername,
                 }),
         )
       : EntryDetailReadingPane(
@@ -6938,11 +6917,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Widget detailField(BridgeEntryField field) => workspaceEntryField(
     field: field,
     access: workspaceAccess,
-    publicValue: switch (field.name) {
-      'UserName' => selectedUsername,
-      'URL' => selectedURL,
-      _ => null,
-    },
+    publicValue: inspector.snapshot?.publicValues[field.name],
     reveal: fieldReveal,
     onOpenWebsite: busy || editing || leaving || websiteAction.busy
         ? null
