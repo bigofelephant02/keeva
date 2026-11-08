@@ -752,6 +752,22 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byType(DocumentEntryEditor), writable ? findsOneWidget : findsNothing);
+      if (writable && width < 820) {
+        final title = find.byKey(const Key('workspace-Title'));
+        await tester.enterText(title, 'Changed title');
+        final back = find.byTooltip('返回');
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+        await tester.tap(find.text('继续编辑'));
+        await tester.pumpAndSettle();
+        expect(find.text('Changed title'), findsOneWidget);
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('放弃草稿'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DocumentEntryEditor), findsNothing);
+      }
     });
   }
 

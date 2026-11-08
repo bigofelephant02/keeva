@@ -65,6 +65,8 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   final inspectorFocus = FocusNode(debugLabel: 'workspace-inspector');
   GlobalKey<_VaultEntryDetailPaneState>? inspectorKey;
   int? inspectorStamp;
+  final newEntryEditorKey = GlobalKey<DocumentEntryEditorState>();
+  final entryEditorKey = GlobalKey<DocumentEntryEditorState>();
   final entryList = WorkspaceEntryListState(loading: true);
   int get offset => entryList.offset;
   int get total => entryList.total;
@@ -1094,6 +1096,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
         key: const Key('new-document-entry'),
         overrides: [draftHistoryProvider.overrideWith(DraftHistoryController.new)],
         child: DocumentEntryEditor(
+          key: newEntryEditorKey,
           access: access,
           initialGroupId: group,
           groups: draftGroups(),
@@ -1121,6 +1124,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
     return VaultEntryDetailPane(
       key: inspectorKey,
+      editorKey: entryEditorKey,
       access: widget.access,
       id: id,
       onIconLoaded: (bytes) {
@@ -1168,6 +1172,10 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       navigationController: navigationController,
       hasSelection: selected != null,
       editorOpen: editingEntry,
+      onEditorBack: () {
+        final editor = creatingEntry ? newEntryEditorKey : entryEditorKey;
+        unawaited(editor.currentState?.cancel());
+      },
       title: widget.name,
       commands: workspaceCommands,
       notices: [
@@ -1205,6 +1213,7 @@ class VaultEntryDetailPane extends StatefulWidget {
     required this.access,
     required this.id,
     required this.title,
+    this.editorKey,
     this.entryType,
     this.iconIndex,
     this.onIconLoaded,
@@ -1223,6 +1232,7 @@ class VaultEntryDetailPane extends StatefulWidget {
   });
   final VaultWorkspaceAccess access;
   final String id, title;
+  final GlobalKey<DocumentEntryEditorState>? editorKey;
   final String? entryType, username;
   final ValueChanged<Uint8List?>? onIconLoaded;
   final bool Function()? isSelected;
@@ -1645,6 +1655,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
           ? (avatar) => ProviderScope(
                 overrides: [draftHistoryProvider.overrideWith(DraftHistoryController.new)],
                 child: DocumentEntryEditor(
+                  key: widget.editorKey,
                   access: access,
                   detail: metadata,
                   leading: avatar,

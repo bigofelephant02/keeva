@@ -58,10 +58,10 @@ class DocumentEntryEditor extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<DocumentEntryEditor> createState() =>
-      _DocumentEntryEditorState();
+      DocumentEntryEditorState();
 }
 
-class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
+class DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
   List<EntryDraftField> fields = [];
   DraftHistoryController get history => ref.read(draftHistoryProvider.notifier);
   final receipt = AcceptedMutationSaveCoordinator();

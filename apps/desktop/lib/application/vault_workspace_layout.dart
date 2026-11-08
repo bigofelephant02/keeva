@@ -354,7 +354,9 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
               title: widget.toolbarTitle ?? '密码库',
               commands: commands,
               returnFrom: returnFrom,
-              onBack: returnFrom == null ? null : back,
+              onBack: layout.narrow && widget.editorOpen
+                  ? widget.onEditorBack
+                  : returnFrom == null ? null : back,
             ),
           Expanded(child: panes),
         ],
