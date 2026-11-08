@@ -65,6 +65,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ).receiveBroadcastStream(),
       runtime: LinuxDocumentRuntime(),
       documentFiles: const LinuxDocumentFiles(),
+      manualBackupAccess: const ChannelManualBackupAccess(
+        MethodChannel('dev.keeplune/linux-documents'),
+      ),
       vaultCreationAccess: const ChannelVaultCreationAccess(
         MethodChannel('dev.keeplune/linux-documents'),
       ),

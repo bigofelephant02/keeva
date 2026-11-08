@@ -1,4 +1,9 @@
+import '../bridge/manual_backup.dart';
+import '../bridge/session_write_state.dart';
+import '../platform/manual_backup_access.dart';
 import 'dart:io';
+
+import 'package:flutter/services.dart';
 
 import 'vault_navigation_location.dart';
 
@@ -65,6 +70,7 @@ abstract interface class VaultWorkspaceAccess {
   Future<core.BridgeEntryDetail> detail(String id);
   Future<String> field(String id, String name, int revision);
   Future<VaultSettingsSnapshot> settings();
+  Future<ManualBackupRequest?> prepareBackup(ManualBackupAccess access);
   Future<core.BridgeHistoryPage> history(String id, int revision, int offset);
   Future<core.BridgeHistoryDetail> historyDetail(
     String id,
@@ -287,6 +293,23 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<String> field(String id, String name, int revision) => _read(
     () => readEntryField(session, id, name, revision, isCurrent: isCurrent),
   );
+  @override
+  Future<ManualBackupRequest?> prepareBackup(ManualBackupAccess access) async {
+    final state = await readSessionWriteState(session, isCurrent: isCurrent);
+    if (state.dirty || state.needsRecovery) {
+      throw PlatformException(
+        code: 'backup',
+        message: '请先完成当前密码库的保存，再创建备份。',
+      );
+    }
+    return prepareManualBackup(
+      access: access,
+      session: session,
+      expectedRevision: state.revision,
+      isCurrent: isCurrent,
+    );
+  }
+
   @override
   Future<VaultSettingsSnapshot> settings() =>
       _read(() => readVaultSettings(session));

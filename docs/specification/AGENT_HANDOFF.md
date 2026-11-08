@@ -1,3 +1,7 @@
+## 2026-11-08 Linux 接入手动备份
+
+Linux 备份目标借用既有 output scope C ABI。文档宿主通过 ActionRegistry 调用共享备份流程，只向新目标写入；浏览和恢复尚未接线。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用手动备份重试流程
 
 runManualBackupFlow 接收已确认的 Rust 请求及会话路由回调。Mac 保留保存已有修改的前置步骤。Linux 只构建，不开窗。

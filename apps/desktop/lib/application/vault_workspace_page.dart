@@ -28,6 +28,8 @@ import '../entry_presentation.dart';
 import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
 import 'action_registry.dart';
+import 'manual_backup_flow.dart';
+import '../bridge/manual_backup.dart';
 import 'vault_workspace_access.dart';
 import 'vault_navigation_location.dart';
 import 'vault_workspace_layout.dart';
@@ -76,7 +78,14 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
   }
 
   int request = 0, offset = 0, total = 0;
-  bool settingsOpen = false;
+  bool settingsOpen = false, backingUp = false;
+  late final workspaceCommands = ActionRegistry({
+    AppCommand.manualBackup: CommandBinding(
+      enabled: () => mounted && widget.access.active && !backingUp &&
+          ref.read(platformServicesProvider).manualBackupAccess != null,
+      execute: manualBackup,
+    ),
+  });
   bool navigationChosen = false;
   Future<void> navigationWrite = Future.value();
   bool loading = true, recentOnly = false, favoritesOnly = false;
@@ -402,6 +411,41 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
+  Future<void> manualBackup() async {
+    final transport = ref.read(platformServicesProvider).manualBackupAccess;
+    final access = widget.access;
+    if (transport == null || backingUp || !access.active) return;
+    bool current() => mounted && access.active && identical(access, widget.access);
+    setState(() => backingUp = true);
+    ManualBackupRequest? request;
+    try {
+      request = await access.prepareBackup(transport);
+      if (request == null || !current()) return;
+      final saved = await runManualBackupFlow(
+        request,
+        isCurrent: current,
+        presentRetry: (builder) => showDialog<bool>(
+          context: context,
+          useRootNavigator: false,
+          barrierDismissible: false,
+          builder: builder,
+        ),
+      );
+      if (saved && current()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const KToast(content: Text('备份已保存，当前密码库保持打开。')),
+        );
+      }
+    } on PlatformException catch (failure) {
+      if (current()) {
+        setState(() => error = failure.message ?? '无法创建备份，请重试。');
+      }
+    } finally {
+      await request?.close();
+      if (current()) setState(() => backingUp = false);
+    }
+  }
+
   Widget navigationPane(double width) {
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainer,
@@ -479,6 +523,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
               leading: const Icon(Icons.settings_outlined),
               title: const Text('设置'),
               onTap: appSettings,
+            ),
+          if (ref.watch(platformServicesProvider).manualBackupAccess != null)
+            KItem(
+              leading: const Icon(Icons.backup_outlined),
+              title: const Text('手动备份密码库'),
+              onTap: workspaceCommands.callback(AppCommand.manualBackup),
             ),
           KItem(
             leading: const Icon(Icons.info_outline),

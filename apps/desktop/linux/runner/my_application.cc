@@ -346,6 +346,143 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
   fl_method_call_respond_error(call, "file_access",
       "无法确认密码库位置，请重新选择。", nullptr, nullptr);
 }
+constexpr char backup_key[] = "keelune-manual-backup-destination";
+constexpr char backup_picker_key[] = "keelune-manual-backup-picker";
+
+struct BackupDestination {
+  uint64_t host;
+  KlSessionToken token;
+  uint64_t registration;
+  uint64_t request = 0;
+  std::string selection;
+  std::string ticket;
+  std::string basename;
+  OutputDirectory* directory;
+};
+
+void release_backup(gpointer raw) {
+  auto* target = static_cast<BackupDestination*>(raw);
+  if (void* library = loaded_vault_library()) {
+    auto unregister = reinterpret_cast<decltype(&kl_output_scope_unregister)>(
+        dlsym(library, "kl_output_scope_unregister"));
+    if (unregister != nullptr) unregister(target->host, target->registration);
+    dlclose(library);
+  }
+  release_output(target->directory);
+  delete target;
+}
+
+void respond_backup_scope(FlMethodCall* call, const BackupDestination& target) {
+  g_autoptr(FlValue) value = fl_value_new_map();
+  fl_value_set_string_take(value, "host", fl_value_new_int(target.host));
+  fl_value_set_string_take(value, "handle", fl_value_new_int(target.token.handle));
+  fl_value_set_string_take(value, "epoch", fl_value_new_int(target.token.epoch));
+  fl_value_set_string_take(value, "registration", fl_value_new_int(target.registration));
+  fl_value_set_string_take(value, "selection", fl_value_new_string(target.selection.c_str()));
+  fl_value_set_string_take(value, "ticket", fl_value_new_string(target.ticket.c_str()));
+  fl_method_call_respond_success(call, value, nullptr);
+}
+
+void backup_output(FlMethodCall* call, GtkWindow* window, const gchar* method) {
+  auto* args = fl_method_call_get_args(call);
+  if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
+    fl_method_call_respond_error(call, "stale", nullptr, nullptr, nullptr);
+    return;
+  }
+  auto* target = static_cast<BackupDestination*>(
+      g_object_get_data(G_OBJECT(window), backup_key));
+  const auto* ticket = string_argument(args, "ticket");
+  const bool matches = target != nullptr && ticket != nullptr && target->ticket == ticket;
+  if (g_strcmp0(method, "endManualBackupSelection") == 0) {
+    if (matches) g_object_set_data(G_OBJECT(window), backup_key, nullptr);
+    g_autoptr(FlValue) value = fl_value_new_bool(matches);
+    fl_method_call_respond_success(call, value, nullptr);
+    return;
+  }
+
+  const auto host = output_argument(args, "host");
+  const auto request = output_argument(args, "request");
+  const KlSessionToken token{output_argument(args, "handle"), output_argument(args, "epoch")};
+  if (g_strcmp0(method, "adoptManualBackupRequest") == 0) {
+    const bool accepted = matches && target->request == 0 && request != 0 &&
+        target->host == host && target->token.handle == token.handle &&
+        target->token.epoch == token.epoch &&
+        target->registration == output_argument(args, "registration");
+    if (accepted) target->request = request;
+    g_autoptr(FlValue) value = fl_value_new_bool(accepted);
+    fl_method_call_respond_success(call, value, nullptr);
+    return;
+  }
+
+  const bool prepare = g_strcmp0(method, "prepareManualBackupScope") == 0;
+  void* library = loaded_vault_library();
+  if (library == nullptr) {
+    fl_method_call_respond_error(call, "file_access", "无法取得备份位置授权。", nullptr, nullptr);
+    return;
+  }
+  auto register_scope = reinterpret_cast<decltype(&kl_output_scope_register)>(
+      dlsym(library, "kl_output_scope_register"));
+  auto revision = reinterpret_cast<decltype(&kl_session_revision)>(
+      dlsym(library, "kl_session_revision"));
+  const auto* selection = string_argument(args, "selection");
+  uint64_t observed = 0;
+  if (prepare && target == nullptr && selection != nullptr && *selection != '\0' &&
+      register_scope != nullptr && revision != nullptr &&
+      revision(host, token, &observed) == KL_OK &&
+      g_object_get_data(G_OBJECT(window), backup_picker_key) == nullptr) {
+    g_object_set_data(G_OBJECT(window), backup_picker_key, GINT_TO_POINTER(1));
+    g_autoptr(GtkFileChooserNative) chooser = gtk_file_chooser_native_new(
+        "手动备份密码库", window, GTK_FILE_CHOOSER_ACTION_SAVE, "保存备份", "取消");
+    gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(chooser), TRUE);
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(chooser), "密码库 备份.kdbx");
+    const auto response = gtk_native_dialog_run(GTK_NATIVE_DIALOG(chooser));
+    g_object_set_data(G_OBJECT(window), backup_picker_key, nullptr);
+    if (response != GTK_RESPONSE_ACCEPT) {
+      dlclose(library);
+      fl_method_call_respond_success(call, nullptr, nullptr);
+      return;
+    }
+
+    g_autofree gchar* path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(chooser));
+    if (path != nullptr) {
+      g_autofree gchar* parent = g_path_get_dirname(path);
+      g_autofree gchar* basename = g_path_get_basename(path);
+      g_autofree gchar* utf8 = g_filename_to_utf8(basename, -1, nullptr, nullptr, nullptr);
+      const int descriptor = utf8 != nullptr && g_strcmp0(basename, utf8) == 0
+          ? open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
+      if (descriptor >= 0) {
+        auto* output = new OutputDirectory{descriptor};
+        uint64_t registration = 0;
+        if (register_scope(host, token, reinterpret_cast<const uint8_t*>(utf8),
+            strlen(utf8), {1, 0, output, retain_output, release_output, borrow_output},
+            &registration) == KL_OK) {
+          g_autofree gchar* new_ticket = g_uuid_string_random();
+          target = new BackupDestination{
+              host, token, registration, 0, selection, new_ticket, utf8, output};
+          g_object_set_data_full(G_OBJECT(window), backup_key, target, release_backup);
+          dlclose(library);
+          respond_backup_scope(call, *target);
+          return;
+        }
+        release_output(output);
+      }
+    }
+  } else if (!prepare && matches && request != 0 && request == target->request &&
+             register_scope != nullptr) {
+    uint64_t registration = 0;
+    if (register_scope(target->host, target->token,
+        reinterpret_cast<const uint8_t*>(target->basename.data()), target->basename.size(),
+        {1, 0, target->directory, retain_output, release_output, borrow_output},
+        &registration) == KL_OK) {
+      target->registration = registration;
+      dlclose(library);
+      respond_backup_scope(call, *target);
+      return;
+    }
+  }
+  dlclose(library);
+  fl_method_call_respond_error(call, "file_access", "无法使用此位置保存备份。", nullptr, nullptr);
+}
 }  // namespace
 
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
@@ -356,6 +493,13 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
       g_strcmp0(method, "activateCreatedVault") == 0 ||
       g_strcmp0(method, "endCreationScope") == 0) {
     creation_output(call, GTK_WINDOW(user_data), method);
+    return;
+  }
+  if (g_strcmp0(method, "prepareManualBackupScope") == 0 ||
+      g_strcmp0(method, "prepareManualBackupCheckScope") == 0 ||
+      g_strcmp0(method, "adoptManualBackupRequest") == 0 ||
+      g_strcmp0(method, "endManualBackupSelection") == 0) {
+    backup_output(call, GTK_WINDOW(user_data), method);
     return;
   }
   const bool prepare_export = g_strcmp0(method, "prepareAttachmentExportScope") == 0;
