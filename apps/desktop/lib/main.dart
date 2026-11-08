@@ -2215,14 +2215,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         release: (opened) async {
           // The system may already have moved the window to another selection.
           if (opened.selection == sourceSelection && name != null) return;
-          try {
-            final closed = await locations.close(opened.selection);
-            if (closed && mounted && sourceSelection == opened.selection &&
-                name == null) {
-              setState(() => sessionController.selectSource(null));
-            }
-          } catch (_) {
-            // The platform may already have retired this selection.
+          final closed = await locations.close(opened.selection);
+          if (closed && mounted && sourceSelection == opened.selection &&
+              name == null) {
+            setState(() => sessionController.selectSource(null));
           }
         },
       );

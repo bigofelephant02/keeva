@@ -350,7 +350,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _activeRecentId = recentId;
       }
       if (previous != null && previous.id != selected.id) {
-        await files.release(previous.id);
+        await releaseRetiredVaultSelection(() => files.release(previous.id));
       }
       if (!remember || generation != _generation) return;
       try {
@@ -373,7 +373,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _openingHost = null;
         core.closeDocumentHost(hostHandle: candidate);
       }
-      if (_document?.id != selected.id) await files.release(selected.id);
+      if (_document?.id != selected.id) {
+        await releaseRetiredVaultSelection(() => files.release(selected.id));
+      }
     }
   }
 
@@ -748,7 +750,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     error = null;
     canReselect = false;
     notifyListeners();
-    if (old != null) await files.release(old.id);
+    if (old != null) await releaseRetiredVaultSelection(() => files.release(old.id));
   }
 
   @override
@@ -759,7 +761,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _revokeCreation();
     _revokeClipboard();
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
-    if (_document != null) unawaited(files.release(_document!.id));
+    final selection = _document;
+    if (selection != null) {
+      unawaited(releaseRetiredVaultSelection(() => files.release(selection.id)));
+    }
     _windowSession.selectSource(null);
     if (_ownsWindowSession) _windowSession.dispose();
     super.dispose();

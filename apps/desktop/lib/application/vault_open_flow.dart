@@ -38,7 +38,7 @@ class VaultOpenFlow<T> {
     final selected = recentId == null ? await _choose() : await _reopen(recentId);
     if (selected == null) return;
     if (!isCurrent()) {
-      await release(selected);
+      await releaseRetiredVaultSelection(() => release(selected));
       return;
     }
     await adopt(selected);
@@ -139,6 +139,15 @@ class VaultOpenFlow<T> {
       _restoring = false;
       if (active()) changed();
     }
+  }
+}
+
+/// A retired selection may already have been released by its platform.
+Future<void> releaseRetiredVaultSelection(Future<void> Function() release) async {
+  try {
+    await release();
+  } catch (_) {
+    // Cleanup cannot change the result of the active selection.
   }
 }
 

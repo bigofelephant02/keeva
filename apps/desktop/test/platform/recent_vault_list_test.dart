@@ -8,7 +8,7 @@ import 'package:keeplune/application/vault_access_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 
 void main() {
-  test('a late open releases the selected file without adopting it', () async {
+  test('a late open tries to release the file without adopting it or surfacing cleanup errors', () async {
     final selection = Completer<String?>();
     final released = <String>[];
     var current = true;
@@ -22,7 +22,10 @@ void main() {
       recentId: null,
       isCurrent: () => current,
       adopt: (_) => fail('the old selection must never be adopted'),
-      release: (value) async { released.add(value); },
+      release: (value) async {
+        released.add(value);
+        throw const PlatformFailure('already_released', 'Synthetic retirement');
+      },
     );
     current = false;
     selection.complete('old-selection');
