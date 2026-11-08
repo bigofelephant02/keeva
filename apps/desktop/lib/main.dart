@@ -4378,17 +4378,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         clipboardRevision == protectedClipboard.revision &&
         protectedClipboard.accepts(clipboardContext);
     try {
-      final value = await field_bridge.readEntryField(
-        session,
-        id,
-        field,
-        revision,
-        isCurrent: valid,
-      );
-      if (!valid()) return;
       if (copy) {
-        if (!clipboardCurrent()) return;
-        final copied = await protectedClipboard.copy(value);
+        final copied = await field_bridge.copyEntryField(
+          session,
+          id,
+          field,
+          revision,
+          isCurrent: () => valid() && clipboardCurrent(),
+          copy: (value) => protectedClipboard.copy(value),
+        );
         if (valid() && clipboardCurrent() && copied)
           ScaffoldMessenger.of(context).showSnackBar(
             const KToast(
@@ -4398,6 +4396,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           );
         return;
       }
+      final value = await field_bridge.readEntryField(
+        session,
+        id,
+        field,
+        revision,
+        isCurrent: valid,
+      );
+      if (!valid()) return;
       setState(() => revealed[field] = value);
       revealTimers.remove(field)?.cancel();
       revealTimers[field] = Timer(entryFieldRevealDuration, () {

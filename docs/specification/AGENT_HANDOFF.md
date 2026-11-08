@@ -1,3 +1,7 @@
+## 2026-11-08 共用详情字段复制
+
+bridge/entry_field.dart 的 copyEntryField 统一 Rust 字段读取与平台交接时机。平台剪贴板保持既有生命周期。Linux 只构建，不开窗。
+
 ## 2026-11-08 共用选中条目自定义图标
 
 decodeEntryIcon 处理详情投影中的自定义 PNG，EntryAvatar 保持统一视觉规则。列表仅复用当前选中条目的自定义图标，与 Mac 当前行为一致。Linux 只构建，不开窗。

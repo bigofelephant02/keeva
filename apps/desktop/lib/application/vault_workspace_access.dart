@@ -34,7 +34,12 @@ abstract interface class VaultWorkspaceAccess {
   bool get canExportAttachment;
   Future<bool> exportAttachment(String id, int revision, String name);
   Future<bool> openWebsite(String id, int revision);
-  Future<bool> copyField(String id, String name, int revision);
+  Future<bool> copyField(
+    String id,
+    String name,
+    int revision, {
+    required bool Function() isSelected,
+  });
   Future<EntryTotp?> totp(String id, int revision);
   Future<GeneratedPassword> generate(
     int revision,
@@ -136,15 +141,23 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   @override
   bool get canCopy => clipboard != null;
   @override
-  Future<bool> copyField(String id, String name, int revision) async {
-    final value = await field(id, name, revision);
-    _current();
-    return clipboard == null
-        ? false
-        : clipboard!.copy(
-            value,
-            lifetimeSeconds: clipboardSeconds?.call() ?? 30,
-          );
+  Future<bool> copyField(
+    String id,
+    String name,
+    int revision, {
+    required bool Function() isSelected,
+  }) async {
+    final transport = clipboard;
+    if (transport == null) return false;
+    return copyEntryField(
+      session,
+      id,
+      name,
+      revision,
+      isCurrent: () => active && isSelected(),
+      copy: (value) =>
+          transport.copy(value, lifetimeSeconds: clipboardSeconds?.call() ?? 30),
+    );
   }
 
   @override

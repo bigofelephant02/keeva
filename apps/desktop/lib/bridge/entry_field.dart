@@ -74,3 +74,26 @@ Future<String> readEntryField(
     );
   }
 }
+
+/// Read the exact revision at the copy gesture and hand it to the host only
+/// while the requesting selection and clipboard authority are still current.
+Future<bool> copyEntryField(
+  BridgeUnlockState session,
+  String id,
+  String name,
+  int revision, {
+  required bool Function() isCurrent,
+  required Future<bool> Function(String) copy,
+}) async {
+  if (!isCurrent()) return false;
+  final value = await readEntryField(
+    session,
+    id,
+    name,
+    revision,
+    isCurrent: isCurrent,
+  );
+  if (!isCurrent()) return false;
+  final copied = await copy(value);
+  return isCurrent() && copied;
+}

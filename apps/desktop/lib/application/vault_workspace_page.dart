@@ -601,6 +601,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       access: widget.access,
       id: id,
       onIconLoaded: (bytes) => updateSelectedIcon(id, bytes),
+      isSelected: () => mounted && selected == id,
       title: summary?['title'] as String? ?? '条目',
       locationSegments: entryLocationSegments,
       favorite: favorites.contains(id),
@@ -701,6 +702,7 @@ class VaultEntryDetailPane extends StatefulWidget {
     required this.title,
     this.entryType,
     this.onIconLoaded,
+    this.isSelected,
     this.username,
     this.locationSegments,
     this.favorite = false,
@@ -711,6 +713,7 @@ class VaultEntryDetailPane extends StatefulWidget {
   final String id, title;
   final String? entryType, username;
   final ValueChanged<Uint8List?>? onIconLoaded;
+  final bool Function()? isSelected;
   final List<String> Function(String)? locationSegments;
   final bool favorite;
   final VoidCallback? onToggleFavorite;
@@ -728,6 +731,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   final Map<String, Timer> timers = {};
   bool busy = true;
   bool openingWebsite = false;
+  int copyRequest = 0;
   @override
   void initState() {
     super.initState();
@@ -797,17 +801,34 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
   }
 
   Future<void> copy(core.BridgeEntryField field) async {
+    final metadata = detail;
+    if (metadata == null) return;
+    final access = widget.access;
+    final request = ++copyRequest;
+    bool current() =>
+        mounted && request == copyRequest && access.active &&
+        (widget.isSelected?.call() ?? true) &&
+        identical(access, widget.access) && identical(metadata, detail);
     try {
-      final copied = await widget.access.copyField(
+      final copied = await access.copyField(
         widget.id,
         field.name,
-        detail!.revision.toInt(),
+        metadata.revision.toInt(),
+        isSelected: current,
       );
-      if (!mounted || !widget.access.active) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(KToast(content: Text(copied ? '已复制' : '未能复制，请重试。')));
+      if (!current()) return;
+      if (copied) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const KToast(
+            content: Text('已复制，将自动清除'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      } else {
+        setState(() => error = '未能复制，请重试。');
+      }
     } catch (_) {
-      if (mounted && widget.access.active) setState(() => error = '未能复制，请重试。');
+      if (current()) setState(() => error = '未能复制，请重试。');
     }
   }
 
