@@ -91,6 +91,42 @@ void main() {
     );
   });
 
+  test('a changed append restarts from the root and replaces stale groups', () async {
+    final offsets = <int>[];
+    final result = await readWorkspaceGroups(
+      count: 1,
+      previousIDs: {'old-root'},
+      previousRevision: BigInt.one,
+      previousTotal: 2,
+      isCurrent: () => true,
+      read: (offset) async {
+        offsets.add(offset);
+        return BridgeGroupPage(
+          epoch: BigInt.one,
+          revision: BigInt.two,
+          offset: BigInt.from(offset),
+          total: BigInt.two,
+          groups: [
+            BridgeGroupSummary(
+              id: 'new-$offset',
+              name: 'Group $offset',
+              path: 'Group $offset',
+              tags: const [],
+              depth: 0,
+              hasChildren: false,
+              entries: BigInt.zero,
+              recycleBin: false,
+              recycled: false,
+            ),
+          ],
+        );
+      },
+    );
+    expect(offsets, [1, 0, 1]);
+    expect(result?.append, isFalse);
+    expect(result?.groups.map((group) => group.id), ['new-0', 'new-1']);
+  });
+
   test('group query slice rejects a revision change between pages', () async {
     final offsets = <int>[];
     await expectLater(

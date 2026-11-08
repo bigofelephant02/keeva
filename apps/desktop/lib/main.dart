@@ -5940,11 +5940,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await unlockWithRecovery(suppliedSecret: created['entered'] as String);
   }
 
-  Future<void> loadGroups({
-    bool more = false,
-    bool retryChanged = true,
-    int? keepCount,
-  }) async {
+  Future<void> loadGroups({bool more = false}) async {
     if (!mounted) return;
     final access = workspaceAccess;
     final started = operation, request = ++groupRequest;
@@ -5953,10 +5949,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     bool current() =>
         mounted && started == operation && request == groupRequest && access.active;
     try {
-      final data = await readGroupSlice(
+      final data = await readWorkspaceGroups(
         read: access.groups,
         isCurrent: current,
-        count: more ? 100 : keepCount ?? (previousCount < 100 ? 100 : previousCount),
+        count: more || previousCount < 100 ? 100 : previousCount,
         previousIDs: more ? groupIndex.keys.toSet() : const {},
         previousRevision: more ? groupRevision : null,
         previousTotal: more ? groupTotal : null,
@@ -5978,21 +5974,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           },
       ];
       setState(() {
-        groups = more ? [...groups, ...items] : items;
+        groups = data.append ? [...groups, ...items] : items;
         groupTotal = data.total;
         groupRevision = data.revision;
       });
     } on PlatformException catch (e) {
-      if (current()) {
-        if (retryChanged && (e.code == 'core_10' || e.code == 'conflict')) {
-          await loadGroups(
-            retryChanged: false,
-            keepCount: more ? previousCount + 100 : keepCount,
-          );
-        } else {
-          setState(() => failure(e));
-        }
-      }
+      if (current()) setState(() => failure(e));
     }
   }
 

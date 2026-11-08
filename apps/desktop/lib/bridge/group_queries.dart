@@ -88,3 +88,46 @@ readGroupSlice({
   } while (groups.length < count && ids.length < total);
   return (groups: groups, revision: revision, total: total);
 }
+
+
+/// Retry a changed Rust snapshot from the root. An invalidated append must
+/// replace the previous projection, even if the retry returns the same IDs.
+Future<({
+  List<frb.BridgeGroupSummary> groups,
+  BigInt revision,
+  int total,
+  bool append,
+})?> readWorkspaceGroups({
+  required Future<frb.BridgeGroupPage> Function(int offset) read,
+  required bool Function() isCurrent,
+  required int count,
+  Set<String> previousIDs = const {},
+  BigInt? previousRevision,
+  int? previousTotal,
+  int? maximumTotal,
+}) async {
+  for (var retry = false; isCurrent(); retry = true) {
+    try {
+      final result = await readGroupSlice(
+        read: read,
+        isCurrent: isCurrent,
+        count: retry ? previousIDs.length + count : count,
+        previousIDs: retry ? const {} : previousIDs,
+        previousRevision: retry ? null : previousRevision,
+        previousTotal: retry ? null : previousTotal,
+        maximumTotal: maximumTotal,
+      );
+      if (result == null || !isCurrent()) return null;
+      return (
+        groups: result.groups,
+        revision: result.revision,
+        total: result.total,
+        append: !retry && previousIDs.isNotEmpty,
+      );
+    } on PlatformException catch (failure) {
+      if (!isCurrent()) return null;
+      if (retry || !{'core_10', 'conflict'}.contains(failure.code)) rethrow;
+    }
+  }
+  return null;
+}
