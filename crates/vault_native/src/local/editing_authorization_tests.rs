@@ -121,7 +121,9 @@ impl AuthFixture {
         }
     }
     fn dirty(&self, value: &BridgeEditingAuthorization) -> u64 {
-        let request = self.save_request(value);
+        Self::mutate(self.save_request(value))
+    }
+    fn mutate(request: BridgeSafeSaveRequest) -> u64 {
         crate::api::mutate_metadata(
             request,
             0,
@@ -169,6 +171,72 @@ fn document_entry_session_cannot_bind_a_writer_with_a_directory_scope() {
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)
     ));
     assert_eq!(f.bytes(), before);
+}
+
+#[test]
+fn document_file_can_use_formal_editable_unlock_and_safe_save() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, _, provider, old_registration) = prepared_mode(true);
+    let owner = f.request.host_handle;
+    assert_eq!(kl_restore_scope_unregister(owner, old_registration), 0);
+    let path = f.root.path().join("vault/synthetic.kdbx");
+    let before = f.bytes();
+    let source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
+    let reg = register_restore(&f, source, &provider);
+
+    use crate::typed_unlock::attempts::{
+        kl_unlock_attempt_claim, kl_unlock_attempt_close, kl_unlock_attempt_register,
+    };
+    let mut attempt = 0;
+    assert_eq!(
+        unsafe { kl_unlock_attempt_register(owner, source, &mut attempt) },
+        0
+    );
+    let unlocked = crate::api::unlock_vault(owner, source, PASSWORD.into(), true, attempt).unwrap();
+    assert!(unlocked.editable);
+    let token = SessionToken {
+        handle: unlocked.session_handle,
+        epoch: unlocked.epoch,
+    };
+    assert_eq!(
+        kl_unlock_attempt_claim(
+            owner,
+            source,
+            attempt,
+            crate::KlSessionToken {
+                handle: token.handle,
+                epoch: token.epoch
+            },
+        ),
+        0
+    );
+    kl_unlock_attempt_close(owner, source, attempt);
+
+    let fixture = AuthFixture {
+        f,
+        source,
+        provider,
+        reg,
+        token,
+    };
+    let authority = fixture.bind();
+    let request = fixture.save_request(&authority);
+    let revision = AuthFixture::mutate(BridgeSafeSaveRequest { ..request });
+    assert_eq!(fixture.f.bytes(), before);
+    crate::api::safe_save(request, policy(), revision).unwrap();
+    assert_ne!(fixture.f.bytes(), before);
+
+    let independent = keepass::db::Database::open(
+        &mut std::fs::File::open(&path).unwrap(),
+        keepass::DatabaseKey::new().with_password(PASSWORD),
+    )
+    .unwrap();
+    assert_eq!(
+        independent.meta.database_name.as_deref(),
+        Some("Synthetic Pending Authorization")
+    );
 }
 
 #[test]
