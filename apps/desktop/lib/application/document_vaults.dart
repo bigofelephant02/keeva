@@ -109,10 +109,23 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<bool> openRecent(String id) => _open(id);
   Future<void> forgetRecent(String id) async {
     if (busy) return;
+    final generation = _generation, selection = _document;
+    final removingCurrent = _activeRecentId == id;
     try {
-      await files.forget(id);
-      if (_activeRecentId == id) await close();
-      await loadRecent();
+      await vaultOpenFlow.forget(
+        remove: () async {
+          await files.forget(id);
+          return removingCurrent;
+        },
+        refreshRecords: loadRecent,
+        canClose: () => !_disposed && !busy && generation == _generation &&
+            identical(selection, _document) && _activeRecentId == id,
+        close: () async {
+          await close();
+          return !_disposed && _generation == generation + 1 && _document == null;
+        },
+        open: (next) async { await openRecent(next); },
+      );
     } catch (_) {
       if (!_disposed) {
         _recentWriteError = '未能移除记录，请重试';
@@ -200,6 +213,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _windowSession = _windowSession.withSession(null);
       _workspace = null;
       _document = selected;
+      if (previous?.id != selected.id) _activeRecentId = null;
       if (previous != null && previous.id != selected.id) {
         await files.release(previous.id);
       }

@@ -52,6 +52,20 @@ class VaultOpenFlow<T> {
     return true;
   }
 
+  Future<void> forget({
+    required Future<bool> Function() remove,
+    required Future<void> Function() refreshRecords,
+    required bool Function() canClose,
+    required Future<bool> Function() close,
+    required Future<void> Function(String) open,
+  }) async {
+    final removedCurrent = await remove();
+    await refreshRecords();
+    if (!removedCurrent || !canClose() || !await close()) return;
+    final next = records.firstOrNull?.id;
+    if (next != null && next.isNotEmpty) await open(next);
+  }
+
   Future<void> restore({
     required bool Function() active,
     required void Function() changed,

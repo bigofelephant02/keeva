@@ -2380,17 +2380,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> forgetRecentVault(String id) async {
     if (busy || editing || leaving) return;
+    final started = operation, selection = sourceSelection;
     try {
-      final removedCurrent = await platformCall(
-        (locations) => locations.forgetRecent(id),
+      await vaultOpenFlow.forget(
+        remove: () => platformCall((locations) => locations.forgetRecent(id)),
+        refreshRecords: loadRecentVaults,
+        canClose: () => mounted && started == operation &&
+            selection != null && selection == sourceSelection,
+        close: () async {
+          await closeCurrentVault();
+          return mounted && sourceSelection == null;
+        },
+        open: (next) => open(recentID: next),
       );
-      await loadRecentVaults();
-      if (removedCurrent && mounted) {
-        await closeCurrentVault();
-        if (mounted && sourceSelection == null && recentVaults.isNotEmpty) {
-          await open(recentID: recentVaults.first['id'] as String);
-        }
-      }
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
     }

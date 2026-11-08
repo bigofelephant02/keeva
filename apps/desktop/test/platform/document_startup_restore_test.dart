@@ -50,6 +50,33 @@ class _Files implements DocumentFiles {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _TwoRecentFiles extends _Files {
+  static const next = RecentLocation(id: 'next', name: 'Next.kdbx');
+  final records = [location, next];
+  final openedIds = <String>[];
+  final releasedIds = <String>[];
+  Completer<void>? removal;
+
+  @override
+  Future<List<RecentLocation>> recent() async => List.of(records);
+
+  @override
+  Future<SelectedDocument> reopen(String id) async {
+    openedIds.add(id);
+    final record = records.singleWhere((item) => item.id == id);
+    return SelectedDocument(record.id, record.name, document.encryptedPath);
+  }
+
+  @override
+  Future<void> forget(String id) async {
+    await removal?.future;
+    records.removeWhere((item) => item.id == id);
+  }
+
+  @override
+  Future<void> release(String id) async => releasedIds.add(id);
+}
+
 class _RecoveryFiles extends _Files implements DocumentRecoveryAccess {
   int closed = 0, cleanupClosed = 0;
 
@@ -366,6 +393,31 @@ class _EditingCore extends _ResumeCore {
 }
 
 void main() {
+  for (final interrupted in [false, true]) {
+    test('forget current recent vault with lock interruption: $interrupted', () async {
+      RustLib.dispose();
+      RustLib.initMock(api: _Core());
+      final files = _TwoRecentFiles();
+      final model = DocumentVaults(files, _Runtime());
+      addTearDown(model.dispose);
+      expect(await model.openRecent(location.id), isTrue);
+
+      if (interrupted) files.removal = Completer<void>();
+      final removal = model.forgetRecent(location.id);
+      if (interrupted) {
+        model.lock();
+        files.removal!.complete();
+      }
+      await removal;
+
+      expect(model.recent, [_TwoRecentFiles.next]);
+      expect(model.unlocked, isFalse);
+      expect(model.name, interrupted ? location.name : _TwoRecentFiles.next.name);
+      expect(files.openedIds, [location.id, if (!interrupted) _TwoRecentFiles.next.id]);
+      expect(files.releasedIds, [if (!interrupted) location.id]);
+    });
+  }
+
   for (final outcome in ['reopened', 'denied', 'uncertain']) {
     test('document backup restore returns to a locked vault: $outcome', () async {
       final core = _EditingCore();
