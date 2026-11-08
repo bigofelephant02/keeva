@@ -114,8 +114,6 @@ import 'application/app_entry.dart';
 import 'application/vault_access_page.dart';
 import 'keelune_theme.dart';
 
-typedef GroupDragData = ({String id, int operation, Object? session});
-
 const coreChannel = MethodChannel('dev.keeplune/core');
 const attachmentStaging = ChannelAttachmentStagingAccess(coreChannel);
 
@@ -5329,59 +5327,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     );
   }
 
-  Widget groupDragSurface(BridgeGroupSummary group, Widget child) {
-    final targetID = group.id;
-    bool accepts(GroupDragData data) =>
-        data.operation == operation &&
-        identical(data.session, token) &&
-        commands.isArgumentEnabled(
-          groupOperationCommand,
-          GroupOperationRequest(
-            data.id,
-            GroupOperation.move,
-            destination: targetID,
-          ),
-        );
-    return DragTarget<GroupDragData>(
-      onWillAcceptWithDetails: (details) => accepts(details.data),
-      onAcceptWithDetails: (details) {
-        if (accepts(details.data))
-          commands.invokeArgument(
-            groupOperationCommand,
-            GroupOperationRequest(
-              details.data.id,
-              GroupOperation.move,
-              destination: targetID,
-            ),
-          );
-      },
-      builder: (context, candidates, rejected) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: candidates.isEmpty
-              ? null
-              : Theme.of(context).colorScheme.secondaryContainer,
-        ),
-        child: Draggable<GroupDragData>(
-          data: (id: targetID, operation: operation, session: token),
-          maxSimultaneousDrags: commands.isArgumentEnabled(
-            groupOperationCommand,
-            GroupOperationRequest(group.id, GroupOperation.move),
-          ) ? 1 : 0,
-          feedback: Material(
-            elevation: 4,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(group.name),
-            ),
-          ),
-          childWhenDragging: Opacity(opacity: 0.45, child: child),
-          child: child,
-        ),
-      ),
-    );
-  }
-
   Future<void> dispatchGroupEditor({String? id}) => commands.invokeArgument(
     groupEditorCommand,
     GroupEditorRequest(id: id),
@@ -6882,7 +6827,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       )
           ? () => dispatchGroupEditor(id: group.id)
           : null,
-      decorate: groupDragSurface,
+      dragScope: () => (operation: operation, session: token),
       onLoadMore: groupList.groups.length < groupTotal
           ? () => loadGroups(more: true)
           : null,

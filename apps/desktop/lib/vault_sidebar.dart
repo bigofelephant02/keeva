@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -35,7 +36,7 @@ class VaultSidebarPane extends StatelessWidget {
     VoidCallback? onEntries,
     VoidCallback? onLoadMore,
     VoidCallback? Function(BridgeGroupSummary)? onLongPress,
-    Widget Function(BridgeGroupSummary, Widget)? decorate,
+    Object? Function()? dragScope,
     List<Widget> utilities = const [],
     List<Widget> footer = const [],
   }) => VaultSidebarPane(
@@ -52,7 +53,7 @@ class VaultSidebarPane extends StatelessWidget {
       onTags: onTags,
     ),
     groups: [
-      ...vaultSidebarGroupRows(
+      ...vaultSidebarGroupRows<BridgeGroupSummary>(
         groups: groups,
         describe: (group) => (
           id: group.id,
@@ -73,7 +74,9 @@ class VaultSidebarPane extends StatelessWidget {
         onToggle: onToggle,
         onLoadMore: onLoadMore,
         onLongPress: onLongPress,
-        decorate: decorate,
+        decorate: dragScope == null
+            ? null
+            : (group, row) => _groupDragSurface(group, row, commands, dragScope),
       ),
       ...utilities,
     ],
@@ -313,6 +316,75 @@ Widget? vaultSidebarGroupActions({
           GroupOperationRequest(id, action),
         ));
       }
+    },
+  );
+}
+
+typedef _GroupDrag = ({String id, Object scope});
+
+// Touch can scroll the tree and use the row's move command.
+class _PointerGroupDraggable extends Draggable<_GroupDrag> {
+  const _PointerGroupDraggable({
+    required super.data,
+    required super.maxSimultaneousDrags,
+    required super.feedback,
+    required super.childWhenDragging,
+    required super.child,
+  });
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(GestureMultiDragStartCallback onStart) =>
+      ImmediateMultiDragGestureRecognizer(
+        supportedDevices: {PointerDeviceKind.mouse, PointerDeviceKind.trackpad},
+      )..onStart = onStart;
+}
+
+Widget _groupDragSurface(
+  BridgeGroupSummary group,
+  Widget child,
+  ActionRegistry commands,
+  Object? Function() scope,
+) {
+  GroupOperationRequest move(String id, {String? destination}) =>
+      GroupOperationRequest(id, GroupOperation.move, destination: destination);
+  bool accepts(_GroupDrag drag) =>
+      drag.scope == scope() &&
+      commands.isArgumentEnabled(groupOperationCommand, move(drag.id, destination: group.id));
+
+  return DragTarget<_GroupDrag>(
+    onWillAcceptWithDetails: (details) => accepts(details.data),
+    onAcceptWithDetails: (details) {
+      if (accepts(details.data)) {
+        unawaited(commands.invokeArgument(
+          groupOperationCommand,
+          move(details.data.id, destination: group.id),
+        ));
+      }
+    },
+    builder: (context, candidates, _) {
+      final stamp = scope();
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: candidates.isEmpty ? null : Theme.of(context).colorScheme.secondaryContainer,
+        ),
+        child: _PointerGroupDraggable(
+          data: stamp == null ? null : (id: group.id, scope: stamp),
+          maxSimultaneousDrags: stamp != null &&
+                  commands.isArgumentEnabled(groupOperationCommand, move(group.id))
+              ? 1
+              : 0,
+          feedback: Material(
+            elevation: 4,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(group.name),
+            ),
+          ),
+          childWhenDragging: Opacity(opacity: 0.45, child: child),
+          child: child,
+        ),
+      );
     },
   );
 }

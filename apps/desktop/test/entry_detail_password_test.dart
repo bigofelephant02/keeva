@@ -6,6 +6,7 @@ import 'package:keeplune/bridge/vault_settings.dart';
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune/application/draft_submission.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -749,46 +750,55 @@ void main() {
     expect(find.byKey(const Key('group-bin')), findsOneWidget);
   });
 
-  testWidgets('document sidebar moves a group and retries the same accepted revision', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1200, 760);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final access = _GroupMoveAccess();
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
-        home: VaultWorkspacePage(
-          access: access,
-          name: 'Synthetic',
-          windowCommands: ActionRegistry({}),
+  for (final drag in [false, true]) {
+    testWidgets('document sidebar retries the same accepted group move: drag=$drag', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final access = _GroupMoveAccess();
+      await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+          theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+          home: VaultWorkspacePage(
+            access: access,
+            name: 'Synthetic',
+            windowCommands: ActionRegistry({}),
+          ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(
-      of: find.byKey(const Key('group-moving')),
-      matching: find.byTooltip('分组操作'),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('移动到…'));
-    await tester.pumpAndSettle();
-    for (final id in ['root', 'moving', 'child']) {
-      expect(find.byKey(ValueKey('move-target-$id')), findsNothing);
-    }
-    await tester.tap(find.byKey(const Key('move-target-target')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('apply-move')));
-    await tester.pumpAndSettle();
-    expect(find.text('重试保存'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('apply-move')));
-    await tester.pumpAndSettle();
-    expect(find.text('重试保存'), findsNothing);
-    expect(access.groupMoves, 1);
-    expect(access.saves, 2);
-  });
+      ));
+      await tester.pumpAndSettle();
+      if (drag) {
+        final from = tester.getCenter(find.byKey(const Key('group-moving')));
+        final to = tester.getCenter(find.byKey(const Key('group-target')));
+        await tester.dragFrom(from, to - from, kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+      } else {
+        await tester.tap(find.descendant(
+          of: find.byKey(const Key('group-moving')),
+          matching: find.byTooltip('分组操作'),
+        ));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('移动到…'));
+        await tester.pumpAndSettle();
+        for (final id in ['root', 'moving', 'child']) {
+          expect(find.byKey(ValueKey('move-target-$id')), findsNothing);
+        }
+        await tester.tap(find.byKey(const Key('move-target-target')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('apply-move')));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('重试保存'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('apply-move')));
+      await tester.pumpAndSettle();
+      expect(find.text('重试保存'), findsNothing);
+      expect(access.groupMoves, 1);
+      expect(access.saves, 2);
+    });
+  }
 
   testWidgets('document move excludes current and recycled group targets', (
     tester,

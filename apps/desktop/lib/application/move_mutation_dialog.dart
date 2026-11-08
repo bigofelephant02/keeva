@@ -41,11 +41,13 @@ Widget moveMutationDialog({
   required ValueChanged<String> onSaved,
   required VoidCallback onConflict,
   bool allowCloseWhileStaged = true,
+  String? initialDestination,
+  String? initialError,
   bool Function()? hasMore,
   Future<void> Function()? loadMore,
 }) {
   var saving = false;
-  String? destination, error;
+  String? destination = initialDestination, error = initialError;
   return StatefulBuilder(
     builder: (dialog, update) {
       bool current() => dialog.mounted && isCurrent();

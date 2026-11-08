@@ -726,6 +726,7 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       onToggle: (id) => setState(() {
         if (!collapsedGroups.add(id)) collapsedGroups.remove(id);
       }),
+      dragScope: () => widget.access.active ? widget.access : null,
       onLoadMore: hasMoreGroups() ? loadMoreGroups : null,
       utilities: [
         const Divider(height: 32),
@@ -822,16 +823,25 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     }
   }
 
+  Map<String, dynamic>? draftGroupById(String id) {
+    final item = groupIndex[id];
+    return item == null ? null : draftGroup(item);
+  }
+
   bool canOperateGroup(GroupOperationRequest request) {
     final access = widget.access, item = groupIndex[request.id];
-    return mounted && access.active && !editingEntry &&
-        access is RustVaultWorkspaceAccess && access.documentWriteAccess != null &&
-        request.destination == null && item != null &&
-        request.allowsTarget(
+    if (!mounted || !access.active || editingEntry ||
+        access is! RustVaultWorkspaceAccess || access.documentWriteAccess == null ||
+        item == null || !request.allowsTarget(
           root: item.parent == null,
           recycleBin: item.recycleBin,
           recycled: item.recycled,
-        );
+        )) return false;
+    final destination = request.destination;
+    if (destination == null) return true;
+    final target = draftGroupById(destination);
+    return request.operation == GroupOperation.move && target != null &&
+        canMoveGroupTo(item.id, item.parent, target, draftGroupById);
   }
 
   Future<void> changeGroupStructure(GroupOperationRequest request) async {
@@ -843,10 +853,6 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
     try {
       final revision = (await access.documentCleanRevision()).toInt();
       if (!current()) return;
-      Map<String, dynamic>? groupById(String id) {
-        final item = groupIndex[id];
-        return item == null ? null : draftGroup(item);
-      }
       final coordinator = MutationSaveCoordinator(onUnconfirmed: access.blockDocumentWrites);
       bool staged() => coordinator.receipt.pendingRevision != null;
       final disabled = request.operation == GroupOperation.trash &&
@@ -900,43 +906,72 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
             onStaged: (_) {},
           );
 
-      final dialog = request.operation == GroupOperation.move
-          ? moveMutationDialog(
-              title: '移动分组',
-              groups: draftGroups,
-              hasMore: hasMoreGroups,
-              loadMore: loadMoreGroups,
-              allowed: (target) => canMoveGroupTo(id, item.parent, target, groupById),
-              isCurrent: current,
-              isStaged: staged,
-              retryBlocked: () => coordinator.retryBlocked,
-              allowCloseWhileStaged: false,
-              onSaved: (_) {},
-              onConflict: conflict,
-              confirm: (destination, isCurrent) => confirm(isCurrent, destination: destination),
-            )
-          : recycleMutationDialog(
-              title: empty ? '$label？' : '${label}分组？',
-              label: label,
-              emptyBin: empty,
-              permanent: permanent,
-              restoring: restoring,
-              group: true,
-              recycleDisabled: disabled,
-              batchCount: null,
-              allowCloseWhileStaged: false,
-              isCurrent: current,
-              isStaged: staged,
-              retryBlocked: () => coordinator.retryBlocked,
-              confirm: confirm,
-              onSaved: () {},
-              onConflict: conflict,
-            );
-      final saved = await groupDialogs.show<bool>(
-        context,
-        (_) => PopScope(canPop: false, child: dialog),
-      );
-      if (saved == true && current()) {
+      var dropped = false;
+      String? dropError;
+      if (request.destination case final destination?) {
+        final target = draftGroupById(destination);
+        if (target == null ||
+            !canMoveGroupTo(id, item.parent, target, draftGroupById)) return;
+        try {
+          dropped = await confirm(current, destination: destination) == MutationSaveResult.saved;
+        } on PlatformException catch (failure) {
+          if (!current()) return;
+          if (failure.code == 'core_10') {
+            conflict();
+            return;
+          }
+          if (!staged()) rethrow;
+          if (failure.code == 'core_14') {
+            access.blockDocumentWrites();
+            rethrow;
+          }
+          dropError = failure.message ?? '移动已保留，尚未写入密码库，请重试保存';
+        }
+        if (!current()) return;
+      }
+
+      Future<bool?> presentGroupOperation() {
+        final dialog = request.operation == GroupOperation.move
+            ? moveMutationDialog(
+                title: '移动分组',
+                groups: draftGroups,
+                hasMore: hasMoreGroups,
+                loadMore: loadMoreGroups,
+                allowed: (target) => canMoveGroupTo(id, item.parent, target, draftGroupById),
+                initialDestination: request.destination,
+                initialError: dropError,
+                isCurrent: current,
+                isStaged: staged,
+                retryBlocked: () => coordinator.retryBlocked,
+                allowCloseWhileStaged: false,
+                onSaved: (_) {},
+                onConflict: conflict,
+                confirm: (destination, isCurrent) => confirm(isCurrent, destination: destination),
+              )
+            : recycleMutationDialog(
+                title: empty ? '$label？' : '${label}分组？',
+                label: label,
+                emptyBin: empty,
+                permanent: permanent,
+                restoring: restoring,
+                group: true,
+                recycleDisabled: disabled,
+                batchCount: null,
+                allowCloseWhileStaged: false,
+                isCurrent: current,
+                isStaged: staged,
+                retryBlocked: () => coordinator.retryBlocked,
+                confirm: confirm,
+                onSaved: () {},
+                onConflict: conflict,
+              );
+        return groupDialogs.show<bool>(
+          context,
+          (_) => PopScope(canPop: false, child: dialog),
+        );
+      }
+      final saved = dropped || await presentGroupOperation() == true;
+      if (saved && current()) {
         setState(() {
           selected = null;
           if (request.operation != GroupOperation.move) navigationController.clearGroup();
