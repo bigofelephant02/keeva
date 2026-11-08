@@ -10,6 +10,7 @@ import '../password_generator.dart';
 import '../bridge/entry_detail.dart' show decodeEntryIcon;
 import '../entry_list_row.dart';
 import '../group_labels.dart';
+import '../group_editor_dialog.dart';
 import '../entry_list_header.dart';
 import '../vault_sidebar.dart';
 import '../vault_settings_dialog.dart';
@@ -148,6 +149,12 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       execute: manualBackup,
     ),
   })..registerArgument(
+    groupEditorCommand,
+    ArgumentBinding<GroupEditorRequest>(
+      enabled: canEditGroup,
+      execute: editGroup,
+    ),
+  )..registerArgument(
     groupOperationCommand,
     ArgumentBinding<GroupOperationRequest>(
       enabled: canOperateGroup,
@@ -676,21 +683,103 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       for (final operation in labels.keys)
         if (canOperateGroup(GroupOperationRequest(id, operation))) operation,
     ];
-    if (actions.isEmpty) return null;
-    return KMenu<GroupOperation>(
+    final create = GroupEditorRequest(parent: id);
+    final rename = GroupEditorRequest(id: id);
+    final canCreate = canEditGroup(create), canRename = canEditGroup(rename);
+    if (actions.isEmpty && !canCreate && !canRename) return null;
+    return KMenu<Object>(
       tooltip: '分组操作',
       icon: const Icon(Icons.more_vert),
-      onSelected: (operation) => unawaited(
-        workspaceCommands.invokeArgument(
+      onSelected: (action) {
+        if (action is GroupEditorRequest) {
+          unawaited(workspaceCommands.invokeArgument(groupEditorCommand, action));
+        } else if (action is GroupOperation) {
+          unawaited(workspaceCommands.invokeArgument(
           groupOperationCommand,
-          GroupOperationRequest(id, operation),
-        ),
-      ),
+            GroupOperationRequest(id, action),
+          ));
+        }
+      },
       itemBuilder: (_) => [
+        if (canCreate) KMenuItem(value: create, child: const Text('新建子分组…')),
+        if (canRename) KMenuItem(value: rename, child: const Text('重命名分组…')),
         for (final operation in actions)
           KMenuItem(value: operation, child: Text(labels[operation]!)),
       ],
     );
+  }
+
+  bool canEditGroup(GroupEditorRequest request) {
+    final access = widget.access;
+    if (!mounted || !access.active || editingEntry ||
+        access is! RustVaultWorkspaceAccess || access.documentWriteAccess == null) {
+      return false;
+    }
+    final item = groupIndex[request.id ?? request.parent ?? group];
+    return item == null
+        ? request.id == null && request.parent == null
+        : !item.recycleBin && !item.recycled;
+  }
+
+  Future<void> editGroup(GroupEditorRequest request) async {
+    final access = widget.access as RustVaultWorkspaceAccess;
+    final item = groupIndex[request.id];
+    final parent = groupIndex[request.parent ?? group];
+    final name = TextEditingController(text: item?.name ?? '');
+    final tags = TextEditingController(text: item?.tags.join(', ') ?? '');
+    bool current() => mounted && access.active && identical(access, widget.access);
+    setState(() => editingEntry = true);
+    try {
+      final revision = (await access.documentCleanRevision()).toInt();
+      if (!current()) return;
+      final coordinator = MutationSaveCoordinator(onUnconfirmed: access.blockDocumentWrites);
+      bool staged() => coordinator.receipt.pendingRevision != null;
+      final dialog = groupEditorMutation(
+        id: item?.id,
+        parent: parent?.id,
+        name: name,
+        tags: tags,
+        allowCloseWhileStaged: false,
+        isCurrent: current,
+        isStaged: staged,
+        retryBlocked: () => coordinator.retryBlocked,
+        confirm: (mutation, isCurrent) => coordinator.run(
+          staged: staged(),
+          method: 'mutate',
+          arguments: const {},
+          isCurrent: isCurrent,
+          invoke: (method, arguments) async {
+            if (method == 'mutate') {
+              return access.mutateDocumentStructure(mutation, revision, isCurrent: isCurrent);
+            }
+            await access.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
+            return {'dirty': false};
+          },
+          onStaged: (_) {},
+        ),
+        onSaved: () {},
+        onConflict: () {
+          access.blockDocumentWrites();
+          setState(() => error = '文件已改变，请锁定并重新打开密码库核对。');
+        },
+      );
+      final saved = await groupDialogs.show<bool>(
+        context,
+        (_) => PopScope(canPop: false, child: dialog),
+      );
+      if (saved == true && current()) {
+        setState(() => selected = null);
+        navigationController.showPane(NavigationPane.entries);
+        await loadGroups();
+        if (current()) await load();
+      }
+    } on PlatformException catch (failure) {
+      if (current()) setState(() => error = failure.message ?? '无法保存分组，请重试。');
+    } finally {
+      name.dispose();
+      tags.dispose();
+      if (mounted) setState(() => editingEntry = false);
+    }
   }
 
   bool canOperateGroup(GroupOperationRequest request) {

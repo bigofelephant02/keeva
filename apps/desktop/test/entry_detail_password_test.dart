@@ -175,9 +175,9 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
 }
 
 class _GroupMoveAccess extends _EditableAccess {
-  _GroupMoveAccess({this.emptyBin = false});
+  _GroupMoveAccess({this.emptyBin = false, this.rename = false});
 
-  final bool emptyBin;
+  final bool emptyBin, rename;
   int groupMoves = 0;
 
   @override
@@ -216,6 +216,8 @@ class _GroupMoveAccess extends _EditableAccess {
     expect(revision, 1);
     expect(mutation, emptyBin
         ? {'kind': 'empty_recycle_bin'}
+        : rename
+        ? {'kind': 'rename_group', 'id': 'moving', 'name': 'Renamed', 'tags': ['alpha', 'beta']}
         : {'kind': 'move_group', 'id': 'moving', 'parent': 'target'});
     groupMoves++;
     return {'dirty': true, 'revision': 2};
@@ -223,6 +225,48 @@ class _GroupMoveAccess extends _EditableAccess {
 }
 
 void main() {
+  testWidgets('document group rename shares name validation and tag normalization', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final access = _GroupMoveAccess(rename: true)..saves = 1;
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+        home: VaultWorkspacePage(
+          access: access,
+          name: 'Synthetic',
+          windowCommands: ActionRegistry({}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byKey(const Key('group-moving')),
+      matching: find.byTooltip('分组操作'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重命名分组…'));
+    await tester.pumpAndSettle();
+    final name = find.byKey(const Key('new-name'));
+    final save = find.byKey(const Key('apply-create'));
+    await tester.enterText(name, ' ');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('请输入分组名称'), findsOneWidget);
+    expect(access.groupMoves, 0);
+
+    await tester.enterText(name, 'Renamed');
+    await tester.enterText(find.byKey(const Key('group-tags')), 'alpha， beta, alpha');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(access.groupMoves, 1);
+    expect(access.saves, 2);
+  });
+
   testWidgets('document sidebar empties the recycle bin through its dedicated command', (
     tester,
   ) async {
