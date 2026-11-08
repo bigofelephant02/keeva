@@ -8201,7 +8201,13 @@ void main() {
     final core = SyntheticCore();
     core.attachmentItems.clear();
     await prepare(tester, core);
+    tester.view.physicalSize = const Size(1120, 1100);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    final extras = find.text('补充信息');
+    await tester.ensureVisible(extras);
+    await tester.tap(extras);
     await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.byKey(const Key('workspace-add-attachment')),
@@ -8213,6 +8219,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.appliedAttachments, 0);
     expect(core.fieldEdits, 1);
+    expect(core.appliedAttachmentTokens, ['staged-token']);
     expect(core.stagedAttachmentTokens, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });

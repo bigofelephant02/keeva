@@ -2,6 +2,8 @@ import '../platform/vault_navigation_store.dart';
 import '../bridge/backup_browser.dart';
 import 'backup_browser_flow.dart';
 import '../bridge/session_write_state.dart';
+import 'accepted_mutation_save.dart';
+import 'draft_save.dart';
 import 'draft_submission.dart';
 import 'draft_attachments.dart';
 import '../bridge/entry_workspace.dart';
@@ -346,8 +348,14 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
   }
 
-  Future<void> saveDocument(BigInt revision) async {
-    await saveWorkspace(expectedRevision: revision.toInt());
+  Future<void> saveDocument(
+    BigInt revision, {
+    bool Function()? isCommandCurrent,
+  }) async {
+    await saveWorkspace(
+      expectedRevision: revision.toInt(),
+      isCommandCurrent: isCommandCurrent,
+    );
   }
 
   Future<core.BridgeSaveState> saveWorkspace({
@@ -415,7 +423,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return current() ? (fields: fields, attachments: attachments) : null;
   }
 
-  Future<WorkspaceCommitReceipt> commitDocumentDraft(
+  Future<WorkspaceCommitReceipt> commitDraft(
     int revision,
     DraftSubmission submission, {
     required bool Function() isSelected,
@@ -430,6 +438,39 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       access: attachmentAccess ?? access(),
       retainAccess: attachmentAccess != null,
       isCurrent: () => active && isSelected(),
+    );
+  }
+
+  Future<DraftSaveResult> saveDraft({
+    required int revision,
+    required DraftSubmission submission,
+    required AcceptedMutationSaveCoordinator receipt,
+    required bool Function() isCurrent,
+    required void Function(WorkspaceCommitReceipt) onCommit,
+    required void Function(int) onAccepted,
+    AttachmentWriteAccess? attachmentAccess,
+  }) {
+    bool current() => active && isCurrent();
+    return const DraftSaveCoordinator().run(
+      submission: submission,
+      receipt: receipt,
+      isCurrent: current,
+      validateTotp: validateTotpUri,
+      accept: (draft) async {
+        final committed = await commitDraft(
+          revision,
+          draft,
+          isSelected: current,
+          attachmentAccess: attachmentAccess,
+        );
+        if (current()) onCommit(committed);
+        return committed.revision;
+      },
+      save: (accepted) => saveDocument(
+        BigInt.from(accepted),
+        isCommandCurrent: current,
+      ),
+      onAccepted: onAccepted,
     );
   }
 

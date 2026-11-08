@@ -159,7 +159,7 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
   );
 
   @override
-  Future<WorkspaceCommitReceipt> commitDocumentDraft(
+  Future<WorkspaceCommitReceipt> commitDraft(
     int revision,
     DraftSubmission submission, {
     required bool Function() isSelected,
@@ -205,7 +205,7 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
   }
 
   @override
-  Future<void> saveDocument(BigInt revision) async {
+  Future<void> saveDocument(BigInt revision, {bool Function()? isCommandCurrent}) async {
     expect(revision, BigInt.two);
     saves++;
     if (saveErrorCode case final code?) throw PlatformException(code: code);

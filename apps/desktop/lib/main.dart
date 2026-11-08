@@ -92,7 +92,6 @@ import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/master_password.dart';
 import 'bridge/entry_workspace.dart' as workspace_bridge;
-import 'bridge/totp.dart' as totp_bridge;
 import 'bridge/history.dart' as history_bridge;
 import 'bridge/password_generation.dart' as generator_bridge;
 import 'bridge/session_write_state.dart' as state_bridge;
@@ -3755,8 +3754,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     recordWorkspaceChange(immediate: true);
   }
 
-  Future<bool> _validateTotp(String uri) => totp_bridge.validateTotpUri(uri);
-
   WorkspaceDraft _snapshotWorkspace() {
     // Controllers buffer platform input; publish immutable values before any
     // history or save operation consumes the current form.
@@ -3901,33 +3898,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       workspaceError = null;
     });
     try {
-      final session = BridgeUnlockState.parse(current);
+      final access = workspaceAccess;
       final expected = workspaceBaseRevision;
-      if (session == null || expected == null)
+      if (access == null || expected == null)
         throw PlatformException(code: 'core_1', message: '编辑状态已失效，请重新打开编辑器');
       bool valid() =>
           mounted &&
           started == operation &&
           draftLifecycleController.accepts(instance) &&
           identical(current, token);
-      final result = await const DraftSaveCoordinator().run(
+      final result = await access.saveDraft(
+        revision: expected,
         submission: submission,
         receipt: workspaceReceipt,
         isCurrent: valid,
-        validateTotp: _validateTotp,
-        accept: (draft) async {
-          if (kDebugMode) debugPrint('[save] stage=accept begin');
-          final accepted = await workspace_bridge.commitEntryWorkspace(
-            session,
-            expected,
-            draft,
-            access: _safeWriteAccess,
-            isCurrent: valid,
-          );
-          if (kDebugMode) debugPrint('[save] stage=accept completed');
-          workspaceAcceptedEntryId = accepted.entryId;
-          return accepted.revision;
-        },
+        onCommit: (accepted) => workspaceAcceptedEntryId = accepted.entryId,
         onAccepted: (_) => setState(() {
           pendingStructuralUndo = null;
           pendingCredentialSave = null;
@@ -3938,13 +3923,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           draftAttachmentsController.accepted(instance);
           dirty = true;
         }),
-        save: (revision) async {
-          await saveCurrentSession(
-            session,
-            expectedRevision: revision,
-            isCurrent: valid,
-          );
-        },
       );
       // Awaiting the coordinator itself yields once more to platform events.
       if (!mounted ||

@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-import '../bridge/totp.dart';
 import '../entry_templates.dart';
 import '../entry_workspace.dart';
 import '../group_labels.dart';
@@ -373,24 +372,17 @@ class _DocumentEntryEditorState extends ConsumerState<DocumentEntryEditor> {
       error = null;
     });
     try {
-      final result = await const DraftSaveCoordinator().run(
+      final result = await widget.access.saveDraft(
+        revision: revision,
         submission: draft,
         receipt: receipt,
         isCurrent: () => current,
-        validateTotp: validateTotpUri,
-        accept: (draft) async {
-          final accepted = await widget.access.commitDocumentDraft(
-            revision,
-            draft,
-            isSelected: () => current,
-            attachmentAccess: draft.attachmentTokens.isEmpty
-                ? null
-                : draftWriteAccess as AttachmentWriteAccess,
-          );
+        attachmentAccess: draft.attachmentTokens.isEmpty
+            ? null
+            : draftWriteAccess as AttachmentWriteAccess,
+        onCommit: (accepted) {
           if (creating) createdId = accepted.entryId;
-          return accepted.revision;
         },
-        save: (revision) => widget.access.saveDocument(BigInt.from(revision)),
         onAccepted: (_) {
           closeAttachmentScope();
           if (current) {
