@@ -39,11 +39,6 @@ class AppEntry extends ConsumerWidget {
             : Consumer(
                 builder: (context, windowRef, _) => VaultEntryPage(
                   buildWindow: buildWindow,
-                  systemLockEvents: services.systemLockEvents,
-                  idleLockAfter: Duration(
-                    minutes: windowRef.watch(appPreferencesProvider).idleMinutes,
-                  ),
-                  useMetaForShortcuts: services.useMetaForShortcuts,
                   canCreate: services.supports(PlatformCapability.documentCreation),
                   createUseCase: () => DocumentVaults.forWindow(
                     files: files,

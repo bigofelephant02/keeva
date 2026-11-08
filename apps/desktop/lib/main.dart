@@ -6271,10 +6271,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       commands: entry?.commands ?? commands,
       workspaceBusy: entry?.busy ?? (unlocked && (busy || leaving)),
       workspaceNotices: entry?.notices ?? const [],
-      systemLockEvents: entry == null
-          ? services.systemLockEvents ?? workspaceWindow?.systemLockEvents
-          : entry.systemLockEvents,
-      idleLockAfter: entry?.idleLockAfter,
+      systemLockEvents: services.systemLockEvents ?? workspaceWindow?.systemLockEvents,
+      idleLockAfter: entry == null
+          ? null
+          : Duration(minutes: ref.watch(appPreferencesProvider).idleMinutes),
       onSystemLock: entry?.onLock ?? () {
         retireToAuthentication();
         unawaited(refreshLockedRecovery());
@@ -6289,7 +6289,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         retireToAuthentication();
         unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
       },
-      useMetaForShortcuts: entry?.useMetaForShortcuts ?? useMeta,
+      useMetaForShortcuts: useMeta,
       appBar: nativeWindow || !ownsSession
           ? null
           : AppBar(

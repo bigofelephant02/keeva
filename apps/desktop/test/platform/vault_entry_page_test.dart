@@ -247,12 +247,19 @@ void main() {
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
     final entry = Entry()..busy = true;
-    await tester.pumpWidget(KeepluneApp(
-      home: VaultEntryPage(
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        platformServicesProvider.overrideWithValue(PlatformServices(
+          capabilities: {},
+          locations: UnsupportedLocations(),
+          runtime: UnsupportedRuntime(),
+          systemLockEvents: locks.stream,
+        )),
+      ],
+      child: KeepluneApp(home: VaultEntryPage(
         buildWindow: buildVaultWindow,
         createUseCase: () => entry,
-        systemLockEvents: locks.stream,
-      ),
+      )),
     ));
     await tester.pump();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -271,12 +278,19 @@ void main() {
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
     final entry = Entry();
-    await tester.pumpWidget(KeepluneApp(
-      home: VaultEntryPage(
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        platformServicesProvider.overrideWithValue(PlatformServices(
+          capabilities: {},
+          locations: UnsupportedLocations(),
+          runtime: UnsupportedRuntime(),
+          systemLockEvents: locks.stream,
+        )),
+      ],
+      child: KeepluneApp(home: VaultEntryPage(
         buildWindow: buildVaultWindow,
         createUseCase: () => entry,
-        systemLockEvents: locks.stream,
-      ),
+      )),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));

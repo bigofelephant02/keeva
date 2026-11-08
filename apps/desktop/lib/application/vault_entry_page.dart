@@ -29,9 +29,6 @@ class VaultEntryPresentation {
     required this.title,
     required this.busy,
     required this.notices,
-    required this.useMetaForShortcuts,
-    required this.systemLockEvents,
-    required this.idleLockAfter,
     required this.onLock,
     required this.onBackground,
   });
@@ -41,10 +38,8 @@ class VaultEntryPresentation {
   final WidgetBuilder accessPage;
   final VaultWorkspaceAccess? workspace;
   final String title;
-  final bool busy, useMetaForShortcuts;
+  final bool busy;
   final List<Widget> notices;
-  final Stream<Object?>? systemLockEvents;
-  final Duration? idleLockAfter;
   final VoidCallback onLock, onBackground;
 }
 
@@ -54,14 +49,9 @@ class VaultEntryPage extends ConsumerStatefulWidget {
     super.key,
     required this.createUseCase,
     this.canCreate = true,
-    this.useMetaForShortcuts = false,
-    this.systemLockEvents,
-    this.idleLockAfter,
     required this.buildWindow,
   });
-  final bool canCreate, useMetaForShortcuts;
-  final Stream<Object?>? systemLockEvents;
-  final Duration? idleLockAfter;
+  final bool canCreate;
   final VaultEntryUseCase Function() createUseCase;
   final VaultEntryWindowBuilder buildWindow;
   @override
@@ -263,7 +253,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       child: widget.buildWindow(VaultEntryPresentation(
         surfaceKey: surfaceKey,
         commands: commands,
-        useMetaForShortcuts: widget.useMetaForShortcuts,
         busy: model.busy,
         title: name,
         workspace: workspace,
@@ -282,8 +271,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
               ],
             ),
         ],
-        systemLockEvents: widget.systemLockEvents,
-        idleLockAfter: widget.idleLockAfter,
         onLock: () => revokeSession(cancelFileWork: true),
         onBackground: revokeSession,
         accessPage: (_) => accessPage(),
