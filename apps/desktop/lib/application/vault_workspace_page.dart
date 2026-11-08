@@ -28,6 +28,9 @@ import '../src/rust/api.dart' as core;
 import 'entry_order.dart';
 import 'entry_shortcuts.dart';
 import 'action_registry.dart';
+import 'draft_dialogs.dart';
+import 'mutation_save.dart';
+import 'recycle_mutation_dialog.dart';
 import 'manual_backup_flow.dart';
 import 'backup_browser_flow.dart';
 import 'backup_verification_flow.dart';
@@ -784,6 +787,11 @@ class _VaultWorkspacePageState extends ConsumerState<VaultWorkspacePage> {
       id: id,
       onIconLoaded: (bytes) => updateSelectedIcon(id, bytes),
       onSaved: () => unawaited(load(offset)),
+      onRecycled: () {
+        setState(() => selected = null);
+        navigationController.showPane(NavigationPane.entries);
+        unawaited(load());
+      },
       onEditingChanged: (editing) => setState(() => editingEntry = editing),
       isSelected: () => mounted && selected == id,
       title: summary?['title'] as String? ?? '条目',
@@ -843,6 +851,7 @@ class VaultEntryDetailPane extends StatefulWidget {
     this.entryType,
     this.onIconLoaded,
     this.onSaved,
+    this.onRecycled,
     this.onEditingChanged,
     this.isSelected,
     this.username,
@@ -860,7 +869,7 @@ class VaultEntryDetailPane extends StatefulWidget {
   final GroupLocationNode? Function(String)? groupLocationNode;
   final List<Map<String, dynamic>> Function()? draftGroups;
   final bool favorite;
-  final VoidCallback? onToggleFavorite, onSaved;
+  final VoidCallback? onToggleFavorite, onSaved, onRecycled;
   final ValueChanged<bool>? onEditingChanged;
   final int? modifiedAt;
   @override
@@ -883,10 +892,13 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
       mounted && detail != null && widget.access.active &&
       (widget.isSelected?.call() ?? true);
 
-  bool get canEdit => detailCurrent &&
-      detail?.location?.recycled != true &&
+  final recycleDialogs = DraftDialogs();
+  bool recycling = false;
+  bool get canWrite => detailCurrent &&
       widget.access is RustVaultWorkspaceAccess &&
       (widget.access as RustVaultWorkspaceAccess).documentWriteAccess != null;
+  bool get recycled => detail?.location?.recycled == true;
+  bool get canEdit => canWrite && !recycled && !recycling;
 
   late final detailCommands = ActionRegistry({
     AppCommand.editEntry: CommandBinding(
@@ -899,6 +911,18 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
     AppCommand.favoriteEntry: CommandBinding(
       enabled: () => detailCurrent && !editing && widget.onToggleFavorite != null,
       execute: () => widget.onToggleFavorite?.call(),
+    ),
+    AppCommand.trashEntry: CommandBinding(
+      enabled: () => canEdit && !editing,
+      execute: () => changeRecycle('trash_entry'),
+    ),
+    AppCommand.restoreEntry: CommandBinding(
+      enabled: () => canWrite && recycled && !editing && !recycling,
+      execute: () => changeRecycle('restore_entry'),
+    ),
+    AppCommand.deleteEntry: CommandBinding(
+      enabled: () => canWrite && recycled && !editing && !recycling,
+      execute: () => changeRecycle('delete_entry'),
     ),
     AppCommand.attachments: CommandBinding(
       enabled: () => detailCurrent,
@@ -921,11 +945,90 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
 
   @override
   void dispose() {
+    recycleDialogs.close(afterFrame: true);
     for (final timer in timers.values) {
       timer.cancel();
     }
     values.clear();
     super.dispose();
+  }
+
+  Future<void> changeRecycle(String kind) async {
+    final access = widget.access;
+    final metadata = detail;
+    if (!canWrite || metadata == null || access is! RustVaultWorkspaceAccess) {
+      return;
+    }
+    final id = widget.id, revision = metadata.revision.toInt();
+    bool current() => detailCurrent && identical(access, widget.access) &&
+        identical(metadata, detail) && widget.id == id;
+
+    setState(() => recycling = true);
+    widget.onEditingChanged?.call(true);
+    final coordinator = MutationSaveCoordinator(onUnconfirmed: access.blockDocumentWrites);
+    try {
+      final disabled = kind == 'trash_entry' &&
+          (await access.settings()).recycleBinEnabled == false;
+      if (!current()) return;
+      if (disabled) kind = 'delete_entry';
+      final permanent = kind == 'delete_entry', restoring = kind == 'restore_entry';
+      final label = permanent ? '永久删除' : restoring ? '恢复' : '移入回收站';
+      bool staged() => coordinator.receipt.pendingRevision != null;
+      final dialog = recycleMutationDialog(
+        title: '${label}条目？',
+        label: label,
+        emptyBin: false,
+        permanent: permanent,
+        restoring: restoring,
+        group: false,
+        recycleDisabled: disabled,
+        batchCount: null,
+        allowCloseWhileStaged: false,
+        isCurrent: current,
+        isStaged: staged,
+        retryBlocked: () => coordinator.retryBlocked,
+        onSaved: () {},
+        onConflict: () {
+          access.blockDocumentWrites();
+          setState(() => error = '文件已改变，请锁定并重新打开密码库核对。');
+        },
+        confirm: (isCurrent) => coordinator.run(
+          staged: staged(),
+          method: 'mutate',
+          arguments: const {},
+          isCurrent: isCurrent,
+          invoke: (method, arguments) async {
+            if (method == 'mutate') {
+              return access.mutateDocumentEntry(
+                id, revision, kind, isSelected: isCurrent,
+              );
+            }
+            await access.saveDocument(BigInt.from(arguments['expectedRevision'] as int));
+            return {'dirty': false};
+          },
+          onStaged: (_) {},
+        ),
+      );
+      final saved = await recycleDialogs.show<bool>(
+        context,
+        (_) => PopScope(canPop: false, child: dialog),
+      );
+      if (saved == true && current()) {
+        final onRecycled = widget.onRecycled;
+        if (onRecycled != null) {
+          onRecycled();
+        } else {
+          await load();
+        }
+      }
+    } on PlatformException catch (failure) {
+      if (current()) setState(() => error = failure.message ?? '无法完成操作，请重试。');
+    } finally {
+      if (mounted) {
+        setState(() => recycling = false);
+        widget.onEditingChanged?.call(false);
+      }
+    }
   }
 
   Future<void> load() async {
@@ -1183,6 +1286,7 @@ class _VaultEntryDetailPaneState extends State<VaultEntryDetailPane> {
         locationSegments: groupLocation.segments,
         leading: avatar,
         commands: detailCommands,
+        editable: canWrite,
         recycled: location?.recycled == true,
         editTooltip: canEdit ? '编辑条目' : '当前密码库为只读，无法编辑条目',
         favorite: widget.favorite,

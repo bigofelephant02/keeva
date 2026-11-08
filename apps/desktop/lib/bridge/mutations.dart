@@ -75,6 +75,7 @@ Future<Map<String, dynamic>> mutateVault(
   BridgeUnlockState session,
   Map<String, dynamic> input, {
   required SafeWriteAccess access,
+  int? expectedRevision,
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent()) throw _revoked();
@@ -83,7 +84,7 @@ Future<Map<String, dynamic>> mutateVault(
     isCurrent: isCurrent,
     access: access,
   );
-  final supplied = _integer(input, 'revision');
+  final supplied = expectedRevision ?? _integer(input, 'revision');
   BigInt revision;
   if (supplied != null) {
     if (supplied < 0) throw _invalid();

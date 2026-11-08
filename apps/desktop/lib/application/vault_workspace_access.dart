@@ -5,6 +5,7 @@ import '../bridge/session_write_state.dart';
 import 'draft_submission.dart';
 import '../bridge/entry_workspace.dart';
 import '../bridge/safe_save.dart';
+import '../bridge/mutations.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/backup_read_access.dart';
 import '../bridge/manual_backup.dart';
@@ -117,10 +118,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.websiteLauncher,
     this.attachmentExportAccess,
     this.clipboardSeconds,
-    this.documentWriteAccess,
+    DocumentSafeWriteAccess Function()? documentWriteAccess,
     this.backupReadAccess,
     this.onBackupRestored,
-  });
+  }) : _documentWriteAccess = documentWriteAccess;
   final Future<String> Function()? entryMetadataDirectory;
   final LocalEntryMetadataRepository? platformEntryMetadata;
   final ChannelVaultNavigationStore? vaultNavigationStore;
@@ -186,7 +187,29 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
   }
 
-  final DocumentSafeWriteAccess Function()? documentWriteAccess;
+  final DocumentSafeWriteAccess Function()? _documentWriteAccess;
+  bool _documentWritesBlocked = false;
+  DocumentSafeWriteAccess Function()? get documentWriteAccess =>
+      _documentWritesBlocked ? null : _documentWriteAccess;
+
+  void blockDocumentWrites() => _documentWritesBlocked = true;
+
+  Future<Map<String, dynamic>> mutateDocumentEntry(
+    String id,
+    int revision,
+    String kind, {
+    required bool Function() isSelected,
+  }) async {
+    final access = documentWriteAccess?.call();
+    if (access == null) throw _documentWriteUnavailable();
+    return withWriteAccess(session, access, () => mutateVault(
+      session,
+      {'kind': kind, 'id': id},
+      access: access,
+      expectedRevision: revision,
+      isCurrent: () => active && isSelected(),
+    ));
+  }
   final BackupReadAccess? backupReadAccess;
 
   final Future<bool> Function({required bool uncertain})? onBackupRestored;

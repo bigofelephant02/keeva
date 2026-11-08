@@ -78,7 +78,7 @@ class _UsernameOnlyAccess implements VaultWorkspaceAccess {
 }
 
 class _EditableAccess extends RustVaultWorkspaceAccess {
-  _EditableAccess() : super(
+  _EditableAccess({this.recycled = false}) : super(
     const BridgeUnlockState(
       host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
     ),
@@ -86,7 +86,8 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
     documentWriteAccess: () => LinuxDocumentSafeWriteAccess(4, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
   );
 
-  int commits = 0, saves = 0;
+  final bool recycled;
+  int commits = 0, saves = 0, recycleMutations = 0;
 
   @override
   Future<BigInt> documentCleanRevision() async => BigInt.one;
@@ -97,6 +98,9 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
     revision: BigInt.one,
     id: id,
     fields: const [BridgeEntryField(name: 'Title', protected: false, empty: false)],
+    location: recycled
+        ? const BridgeEntryLocation(group: 'trash', name: '回收站', recycled: true)
+        : null,
     tags: const [],
     inheritedTags: const [],
   );
@@ -144,6 +148,19 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
   }
 
   @override
+  Future<Map<String, dynamic>> mutateDocumentEntry(
+    String id,
+    int revision,
+    String kind, {
+    required bool Function() isSelected,
+  }) async {
+    expect((id, revision, kind), ('synthetic-entry', 1, 'restore_entry'));
+    expect(isSelected(), isTrue);
+    recycleMutations++;
+    return {'dirty': true, 'revision': 2};
+  }
+
+  @override
   Future<void> saveDocument(BigInt revision) async {
     expect(revision, BigInt.two);
     if (++saves == 1) throw PlatformException(code: 'save', message: '请重试保存');
@@ -151,6 +168,39 @@ class _EditableAccess extends RustVaultWorkspaceAccess {
 }
 
 void main() {
+  testWidgets('document recycle restore retries only the accepted save', (
+    tester,
+  ) async {
+    final access = _EditableAccess(recycled: true);
+    var restored = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VaultEntryDetailPane(
+          access: access,
+          id: 'synthetic-entry',
+          title: 'Synthetic entry',
+          onRecycled: () => restored = true,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('恢复条目'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-recycle')));
+    await tester.pumpAndSettle();
+    expect(restored, isFalse);
+    expect(find.text('重试保存'), findsOneWidget);
+    expect(access.recycleMutations, 1);
+
+    await tester.tap(find.byKey(const Key('confirm-recycle')));
+    await tester.pumpAndSettle();
+    expect(restored, isTrue);
+    expect(access.recycleMutations, 1);
+    expect(access.saves, 2);
+  });
+
   testWidgets('unavailable detail exposes the shared retry before field actions', (
     tester,
   ) async {

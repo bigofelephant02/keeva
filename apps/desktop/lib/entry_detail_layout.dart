@@ -194,7 +194,8 @@ class EntryDetailMoreMenu extends StatelessWidget {
     };
     final editActions = {
       if (editable && !recycled) ...{
-        AppCommand.moveEntry: '移动到…',
+        if (commands.bindings.containsKey(AppCommand.moveEntry))
+          AppCommand.moveEntry: '移动到…',
         AppCommand.trashEntry: '移入回收站',
       },
       if (editable && recycled) ...{

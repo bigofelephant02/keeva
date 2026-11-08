@@ -13,6 +13,7 @@ Widget recycleMutationDialog({
   required bool group,
   required bool recycleDisabled,
   required int? batchCount,
+  bool allowCloseWhileStaged = true,
   required bool Function() isCurrent,
   required bool Function() isStaged,
   required bool Function() retryBlocked,
@@ -90,7 +91,9 @@ Widget recycleMutationDialog({
         ),
         actions: [
           KTextAction(
-            onPressed: saving ? null : () => Navigator.pop(dialog, false),
+            onPressed: saving || (isStaged() && !allowCloseWhileStaged)
+                ? null
+                : () => Navigator.pop(dialog, false),
             child: Text(isStaged() ? '保留修改并关闭' : '取消'),
           ),
           KPrimaryAction(
