@@ -81,3 +81,66 @@ uint32_t DirectoryGrant::WithRestoreScope(DirectoryGrant& recovery,
   return Check(this) == KL_OK && Check(&recovery) == KL_OK
       ? KL_OK : KL_STALE_EPOCH;
 }
+
+DocumentDirectoryScopes::~DocumentDirectoryScopes() {
+  DirectoryGrant::Release(vault);
+  DirectoryGrant::Release(recovery);
+  if (backup != nullptr) DirectoryGrant::Release(backup);
+}
+
+void DocumentDirectoryScopes::Retain(void* raw) {
+  ++static_cast<DocumentDirectoryScopes*>(raw)->references;
+}
+
+void DocumentDirectoryScopes::Release(void* raw) {
+  auto* scopes = static_cast<DocumentDirectoryScopes*>(raw);
+  if (--scopes->references == 0) delete scopes;
+}
+
+KlRestoreScopePort DocumentDirectoryScopes::Port() {
+  return {1, 0, this, Retain, Release,
+    [](void* raw, KlRestoreScopeAction action, void* data) {
+      auto* scopes = static_cast<DocumentDirectoryScopes*>(raw);
+      return scopes->vault->WithRestoreScope(*scopes->recovery, action, data);
+    }};
+}
+
+KlSaveScopePort DocumentDirectoryScopes::SavePort() {
+  return {2, 0, this, Retain, Release,
+    [](void* raw, uint32_t requested, KlSaveScopeAction action, void* data) -> uint32_t {
+      constexpr uint32_t required = KL_SAVE_SCOPE_VAULT | KL_SAVE_SCOPE_RECOVERY;
+      constexpr uint32_t all = required | KL_SAVE_SCOPE_BACKUP;
+      if (requested != required && requested != all) return KL_INVALID_ARGUMENT;
+      auto* scopes = static_cast<DocumentDirectoryScopes*>(raw);
+      const bool use_backup = requested == all;
+      if (use_backup && scopes->backup == nullptr) return KL_BACKUP_FAILED;
+
+      struct Call {
+        KlSaveScopeAction action;
+        void* data;
+        DirectoryGrant* backup;
+      } call{action, data, use_backup ? scopes->backup : nullptr};
+      return scopes->vault->WithRestoreScope(*scopes->recovery,
+        [](void* raw_call, KlLocalScope vault, KlLocalScope recovery) -> uint32_t {
+          auto* call = static_cast<Call*>(raw_call);
+          if (call->backup == nullptr) {
+            return call->action(call->data, vault, recovery, {-1, 0, {}});
+          }
+          struct BackupCall {
+            Call* save;
+            KlLocalScope vault;
+            KlLocalScope recovery;
+            bool entered = false;
+          } backup_call{call, vault, recovery};
+          const auto port = call->backup->OutputPort();
+          const auto status = port.with_scope(port.context,
+            [](void* raw_backup, KlLocalScope backup) {
+              auto* call = static_cast<BackupCall*>(raw_backup);
+              call->entered = true;
+              return call->save->action(call->save->data, call->vault,
+                                        call->recovery, backup);
+            }, &backup_call);
+          return backup_call.entered ? status : static_cast<uint32_t>(KL_BACKUP_FAILED);
+        }, &call);
+    }};
+}

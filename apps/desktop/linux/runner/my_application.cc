@@ -9,7 +9,6 @@
 #include <unistd.h>
 #include <cstdlib>
 #include <cerrno>
-#include <atomic>
 #include <cstring>
 #include <string>
 
@@ -207,76 +206,6 @@ const gchar* string_argument(FlValue* args, const char* key) {
       ? fl_value_get_string(value) : nullptr;
 }
 
-struct RestoreDirectories {
-  DirectoryGrant* vault;
-  DirectoryGrant* recovery;
-  DirectoryGrant* backup = nullptr;
-  std::atomic_uint references{1};
-
-  ~RestoreDirectories() {
-    DirectoryGrant::Release(vault);
-    DirectoryGrant::Release(recovery);
-    if (backup != nullptr) DirectoryGrant::Release(backup);
-  }
-
-  static void Retain(void* raw) {
-    ++static_cast<RestoreDirectories*>(raw)->references;
-  }
-
-  static void Release(void* raw) {
-    auto* scopes = static_cast<RestoreDirectories*>(raw);
-    if (--scopes->references == 0) delete scopes;
-  }
-
-  KlRestoreScopePort Port() {
-    return {1, 0, this, Retain, Release,
-      [](void* raw, KlRestoreScopeAction action, void* data) {
-        auto* scopes = static_cast<RestoreDirectories*>(raw);
-        return scopes->vault->WithRestoreScope(*scopes->recovery, action, data);
-      }};
-  }
-
-  KlSaveScopePort SavePort() {
-    return {2, 0, this, Retain, Release,
-      [](void* raw, uint32_t requested, KlSaveScopeAction action, void* data) -> uint32_t {
-        constexpr uint32_t required = KL_SAVE_SCOPE_VAULT | KL_SAVE_SCOPE_RECOVERY;
-        constexpr uint32_t all = required | KL_SAVE_SCOPE_BACKUP;
-        if (requested != required && requested != all) return KL_INVALID_ARGUMENT;
-        auto* scopes = static_cast<RestoreDirectories*>(raw);
-        const bool use_backup = requested == all;
-        if (use_backup && scopes->backup == nullptr) return KL_BACKUP_FAILED;
-
-        struct Call {
-          KlSaveScopeAction action;
-          void* data;
-          DirectoryGrant* backup;
-        } call{action, data, use_backup ? scopes->backup : nullptr};
-        return scopes->vault->WithRestoreScope(*scopes->recovery,
-          [](void* raw_call, KlLocalScope vault, KlLocalScope recovery) -> uint32_t {
-            auto* call = static_cast<Call*>(raw_call);
-            if (call->backup == nullptr) {
-              return call->action(call->data, vault, recovery, {-1, 0, {}});
-            }
-            struct BackupCall {
-              Call* save;
-              KlLocalScope vault;
-              KlLocalScope recovery;
-              bool entered = false;
-            } backup_call{call, vault, recovery};
-            const auto port = call->backup->OutputPort();
-            const auto status = port.with_scope(port.context,
-              [](void* raw_backup, KlLocalScope backup) {
-                auto* call = static_cast<BackupCall*>(raw_backup);
-                call->entered = true;
-                return call->save->action(call->save->data, call->vault,
-                                          call->recovery, backup);
-              }, &backup_call);
-            return backup_call.entered ? status : static_cast<uint32_t>(KL_BACKUP_FAILED);
-          }, &call);
-      }};
-  }
-};
-
 bool is_private_directory(const char* path) {
   struct stat info {};
   return lstat(path, &info) == 0 && S_ISDIR(info.st_mode) &&
@@ -345,9 +274,9 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
           auto* store = DirectoryGrant::Open(recovery);
           if (store != nullptr && save) {
             if (auto* vault = DirectoryGrant::Open(canonical)) {
-              auto* scopes = new RestoreDirectories{vault, store, open_backup_directory()};
+              auto* scopes = new DocumentDirectoryScopes{vault, store, open_backup_directory()};
               status = register_save(host, writer, token, scopes->SavePort(), &registration);
-              RestoreDirectories::Release(scopes);
+              DocumentDirectoryScopes::Release(scopes);
             } else {
               DirectoryGrant::Release(store);
             }
@@ -366,7 +295,7 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
                   &registration);
               DirectoryGrant::Release(store);
             } else if (auto* vault = DirectoryGrant::Open(canonical)) {
-              auto* scopes = new RestoreDirectories{vault, store};
+              auto* scopes = new DocumentDirectoryScopes{vault, store};
               auto port = scopes->Port();
               status = register_scope(host, source, identity,
                   reinterpret_cast<const uint8_t*>(basename), strlen(basename),

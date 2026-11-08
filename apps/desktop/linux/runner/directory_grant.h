@@ -38,4 +38,18 @@ class DirectoryGrant {
   bool revoked_ = false;
 };
 
+// Owns one reference to each directory, transferred by the caller.
+struct DocumentDirectoryScopes {
+  DirectoryGrant* vault;
+  DirectoryGrant* recovery;
+  DirectoryGrant* backup = nullptr;
+  std::atomic_uint references{1};
+
+  ~DocumentDirectoryScopes();
+  static void Retain(void* context);
+  static void Release(void* context);
+  KlRestoreScopePort Port();
+  KlSaveScopePort SavePort();
+};
+
 #endif  // KEELUNE_DIRECTORY_GRANT_H_
