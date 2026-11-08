@@ -125,7 +125,7 @@ class _RecoveryFiles extends _Files implements DocumentRecoveryAccess {
 
   @override
   Future<int> openRestoreScope(String selection, BigInt host, BigInt source) async {
-    expect(closed, 1);
+    expect(closed, greaterThan(cleanupClosed));
     return 4;
   }
 
@@ -449,6 +449,121 @@ class _EditingCore extends _ResumeCore {
   );
 }
 
+class _WorkspaceSaveCore extends _EditingCore {
+  _WorkspaceSaveCore({required this.authorized});
+
+  final bool authorized;
+
+  final writes = <(String, int)>[];
+
+  @override
+  Future<BridgeEntryPage> crateApiQueryEntryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+    required BridgeEntryQuery query,
+  }) async => BridgeEntryPage(
+    epoch: epoch,
+    revision: BigInt.from(saves),
+    offset: offset,
+    total: BigInt.from(saves),
+    entries: [
+      if (saves > 0)
+        const BridgeEntrySummary(id: 'synthetic-entry', title: 'Saved synthetic entry'),
+    ],
+  );
+
+  @override
+  Future<BridgeEntryDetail> crateApiQueryEntryDetail({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+  }) async => BridgeEntryDetail(
+    epoch: epoch,
+    revision: BigInt.from(saves),
+    id: entryId,
+    fields: const [],
+    tags: const [],
+    inheritedTags: const [],
+  );
+
+  @override
+  Future<BridgeVaultSettings> crateApiQueryVaultSettings({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async => BridgeVaultSettings(epoch: epoch, revision: BigInt.from(saves), name: 'Synthetic');
+
+  @override
+  Future<BridgeStructuralHistory> crateApiQueryStructuralHistory({
+    required BridgeSafeSaveRequest request,
+  }) async => throw BridgeSaveError.internal;
+
+  @override
+  Future<BridgeSaveState> crateApiSafeSave({
+    required BridgeSafeSaveRequest request,
+    required BridgeSafeSavePolicy policy,
+    required BigInt expectedRevision,
+  }) async {
+    writes.add(('save', request.registration.toInt()));
+    return super.crateApiSafeSave(
+      request: request, policy: policy, expectedRevision: expectedRevision,
+    );
+  }
+
+  @override
+  Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async => BridgeSessionWriteState(
+    epoch: epoch,
+    revision: BigInt.from(commits),
+    dirty: commits != saves,
+    canSave: authorized,
+    needsRecovery: false,
+    readOnlyReasons: const [],
+  );
+
+  @override
+  Future<BridgeSaveState> crateApiQuerySaveState({
+    required BridgeSafeSaveRequest request,
+  }) async {
+    writes.add(('read', request.registration.toInt()));
+    return BridgeSaveState(
+      epoch: request.epoch,
+      revision: BigInt.from(commits),
+      savedRevision: BigInt.from(saves),
+      phase: commits == saves ? BridgeSavePhase.clean : BridgeSavePhase.dirty,
+    );
+  }
+
+  @override
+  Future<BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({
+    required BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required BridgeEntryWorkspace workspace,
+  }) async {
+    expect(request.writer, BigInt.from(8));
+    expect(expectedRevision, BigInt.zero);
+    expect(workspace.id, isNull);
+    expect(workspace.fields.singleWhere((field) => field.name == 'Title').value, 'Saved synthetic entry');
+    writes.add(('commit', request.registration.toInt()));
+    commits++;
+    return BridgeEntryWorkspaceResult(
+      state: BridgeSaveState(
+        epoch: request.epoch,
+        revision: BigInt.one,
+        savedRevision: BigInt.zero,
+        phase: BridgeSavePhase.dirty,
+      ),
+      entryId: 'synthetic-entry',
+    );
+  }
+}
+
 class _RejectPublicationCore extends _EditingCore {
   _RejectPublicationCore(this.window);
 
@@ -529,7 +644,6 @@ void main() {
     expect(model.workspace, isNull);
     expect(model.error, '解锁操作已失效，请重试');
     expect(core.closed, 2);
-    files.closed = 0;
     core.reject = false;
     final reopened = await model.unlock('synthetic-only');
     expect(reopened, isTrue, reason: model.error);
@@ -1093,6 +1207,97 @@ void main() {
     expect(window.read(windowNavigationProvider).sidebarVisible, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for (final authorized in [true, false]) {
+    testWidgets('the production workspace uses the confirmed document writer: $authorized', (tester) async {
+      tester.view.physicalSize = const Size(1200, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final core = _WorkspaceSaveCore(authorized: authorized);
+      RustLib.dispose();
+      RustLib.initMock(api: core);
+      final files = _EditingFiles()..denyWriteScope = !authorized;
+      final locks = StreamController<Object?>();
+      addTearDown(locks.close);
+      const channel = MethodChannel('test/production-document-writer');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var issued = 0;
+      final active = <int>{};
+      final released = <int>{};
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        final args = call.arguments as Map;
+        expect(args['writer'], 8);
+        if (call.method == 'prepareDocumentSaveScope') {
+          final registration = ++issued;
+          active.add(registration);
+          return registration;
+        }
+        expect(call.method, 'closeDocumentSaveScope');
+        final registration = args['registration'] as int;
+        expect(active.remove(registration), isTrue);
+        released.add(registration);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final services = PlatformServices(
+        capabilities: {PlatformCapability.coreRuntime},
+        locations: UnsupportedLocations(),
+        runtime: _Runtime(),
+        documentFiles: files,
+        systemLockEvents: locks.stream,
+        documentEditingSaveAccess: (writer, policy) =>
+            LinuxDocumentSafeWriteAccess(writer, policy, channel: channel),
+      );
+      await tester.pumpWidget(ProviderScope(
+        overrides: [platformServicesProvider.overrideWithValue(services)],
+        child: const MaterialApp(home: AppEntry(
+          readyWorkspace: SizedBox.shrink(),
+          buildWorkspace: buildUnlockedVaultWorkspace,
+        )),
+      ));
+      await tester.pumpAndSettle();
+      Future<void> unlock() async {
+        await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+        await tester.tap(find.byKey(const Key('unlock')));
+        await tester.pumpAndSettle();
+      }
+      await unlock();
+      expect(find.byType(VaultWindow), findsOneWidget);
+      final create = find.byKey(const Key('new-entry'));
+      if (!authorized) {
+        await tester.tap(create);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('workspace-Title')), findsNothing);
+        expect(find.text('只读'), findsOneWidget);
+        expect(issued, 0);
+        return;
+      }
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('workspace-Title')), 'Saved synthetic entry');
+      final save = find.byKey(const Key('workspace-save'));
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(core.commits, 1);
+      expect(core.saves, 1);
+      expect(save, findsNothing);
+      expect(core.writes.map((step) => step.$1), ['read', 'commit', 'save']);
+      expect(core.writes.every((step) => released.contains(step.$2)), isTrue);
+      expect(active, isEmpty);
+      expect(find.byType(VaultWindow), findsOneWidget);
+      expect(find.text('Saved synthetic entry'), findsWidgets);
+      locks.add(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(VaultWindow), findsNothing);
+      await unlock();
+      expect(find.byType(VaultWindow), findsOneWidget);
+      expect(core.saves, 1);
+      expect(find.text('Saved synthetic entry'), findsWidgets);
+    });
+  }
 
   for (final restore in [true, false]) {
     testWidgets('startup restores only when the saved preference is $restore', (

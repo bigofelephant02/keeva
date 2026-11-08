@@ -658,6 +658,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
+  bool get canWriteVault => workspaceAccess?.writeAccess != null;
+
   List<Map<String, dynamic>> get entries => entryList.entries;
   final Set<String> favoriteIDs = {};
   bool get favoritesOnly => sidebarLocation.favorites;
@@ -682,7 +684,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       !editing &&
       !leaving;
   bool get canEditEntry =>
-      !mutationBlocked && canActOnEntry && token?['editable'] == true;
+      !mutationBlocked && canActOnEntry && canWriteVault;
   bool get canActOnBatch =>
       mounted &&
       token != null &&
@@ -693,7 +695,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       !leaving &&
       batchIDs.every((id) => entries.any((entry) => entry['id'] == id));
   bool get canMutateBatch =>
-      !mutationBlocked && canActOnBatch && token?['editable'] == true;
+      !mutationBlocked && canActOnBatch && canWriteVault;
 
   bool entrySelectionShortcutContext({bool activation = false}) {
     if (!mounted ||
@@ -779,7 +781,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           (redo ? history.canRedo : history.canUndo);
     }
     final state = structuralHistory;
-    return token?['editable'] == true &&
+    return canWriteVault &&
         !busy &&
         !editing &&
         !leaving &&
@@ -871,7 +873,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> refreshStructuralHistory() async {
     final current = token, started = operation, request = ++structuralQuery;
     final workspace = workspaceAccess;
-    if (workspace == null || !workspace.session.editable) {
+    if (workspace == null || !canWriteVault) {
       if (mounted) setState(() => structuralHistory = null);
       return;
     }
@@ -1161,7 +1163,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               enabled: () =>
                   !mutationBlocked &&
                   mounted &&
-                  token?['editable'] == true &&
+                  canWriteVault &&
                   ref.read(platformServicesProvider).sessionCopyAccess != null &&
                   !busy &&
                   !editing &&
@@ -1220,7 +1222,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               enabled: () =>
                   !mutationBlocked &&
                   mounted &&
-                  token?['editable'] == true &&
+                  canWriteVault &&
                   !busy &&
                   !editing &&
                   !leaving &&
@@ -1231,7 +1233,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               enabled: () =>
                   !mutationBlocked &&
                   mounted &&
-                  token?['editable'] == true &&
+                  canWriteVault &&
                   !busy &&
                   !leaving &&
                   (workspaceOpen
@@ -1321,7 +1323,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 !editing &&
                 !leaving &&
                 !recycledGroup &&
-                token?['editable'] == true &&
+                canWriteVault &&
                 (request.id == null ||
                     groups.any(
                       (group) =>
@@ -2596,7 +2598,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   : (AppCommand.batchTrash, '移入回收站'),
             ]
           : entryContextActions(
-              writable: token?['editable'] == true,
+              writable: canWriteVault,
               recycled: selectedRecycled,
               favorite: favoriteIDs.contains(id),
             ),
@@ -2706,7 +2708,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   ) async {
     final started = operation, pageRequest = searchRequest;
     final current = token;
-    if (busy || editing || leaving || current?['editable'] != true) return;
+    if (busy || editing || leaving || !canWriteVault) return;
     final submission = BatchMutation(operations);
     bool isCurrent() =>
         mounted &&
@@ -3407,7 +3409,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing ||
         leaving ||
         selectedRecycled ||
-        token?['editable'] != true)
+        !canWriteVault)
       return;
     final selectionStamp = selectionRequest;
     bool valid() =>
@@ -3526,7 +3528,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return;
     }
     final started = operation, current = token;
-    if (token?['editable'] != true ||
+    if (!canWriteVault ||
         busy ||
         editing ||
         leaving ||
@@ -4048,6 +4050,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> resolveSaveConflict(int started) async {
+    if (!ownsSession) {
+      if (mounted && started == operation) {
+        workspaceAccess?.blockDocumentWrites();
+        setState(() => error = '文件已改变，未覆盖原文件。请锁定并重新解锁密码库核对。');
+      }
+      return;
+    }
     recovery_discard.RecoveryDiscardRequest? discardConfirmation;
     try {
       final selection = sourceSelection;
@@ -4159,7 +4168,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (busy ||
         editing ||
         (leaving && !fromConflict) ||
-        token?['editable'] != true)
+        !canWriteVault)
       return;
     final arguments = {...token!, 'selection': sourceSelection};
     await runSessionCopy(arguments);
@@ -4359,6 +4368,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<bool> authorizeSelectedEditing(Map<String, dynamic>? args) async {
     if (args == null || args['selection'] != sourceSelection) return false;
+    if (!ownsSession) {
+      throw PlatformException(
+        code: 'file_access',
+        message: '写入授权已失效，请锁定并重新解锁密码库。',
+      );
+    }
     final started = operation, selection = sourceSelection;
     final hasSession =
         args.containsKey('handle') ||
@@ -4572,7 +4587,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   bool canPerformGroupOperation(GroupOperationRequest request) {
     if (mutationBlocked) return false;
-    if (!mounted || busy || editing || leaving || token?['editable'] != true)
+    if (!mounted || busy || editing || leaving || !canWriteVault)
       return false;
     final group = groupIndex[request.id];
     if (group == null) return false;
@@ -4600,7 +4615,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing ||
         leaving ||
         recycledGroup ||
-        token?['editable'] != true)
+        !canWriteVault)
       return;
     final started = operation, current = token;
     final parentID = parent ?? selectedGroup;
@@ -4684,7 +4699,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     Map<String, dynamic>? group,
     String? dropTarget,
   }) async {
-    if (busy || editing || leaving || token?['editable'] != true) return;
+    if (busy || editing || leaving || !canWriteVault) return;
     final started = operation, current = token;
     final id = group?['id'] as String? ?? selected;
     if (id == null || (group != null && group['parent'] == null)) return;
@@ -4820,7 +4835,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             selectedRecycled ||
             recycledGroup))
       return;
-    if (busy || editing || leaving || token?['editable'] != true) return;
+    if (busy || editing || leaving || !canWriteVault) return;
     final started = operation, current = token;
     final session = BridgeUnlockState.parse(current);
     if (session == null) return;
@@ -5007,7 +5022,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               initialDraft: initialDraft,
               onDraftCaptured: (value) => capturedDraft = value,
               inputs: form,
-              readOnly: !session.editable,
+              readOnly: !canWriteVault,
               apply: (mutation) async {
                 if (mutationBlocked)
                   return const VaultSettingsSaveResult(
@@ -5303,7 +5318,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final current = token, started = operation;
     if (current == null ||
-        current['editable'] != true ||
+        !canWriteVault ||
         busy ||
         editing ||
         leaving)
@@ -5660,7 +5675,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       id: id,
       revision: initialRevision,
       onOpen: (dialog) => editorContext = dialog,
-      action: current['editable'] == true && !selectedRecycled
+      action: canWriteVault && !selectedRecycled
           ? mutateAttachment
           : null,
     );
@@ -5773,7 +5788,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
         );
 
-        final editable = current['editable'] == true;
+        final editable = canWriteVault;
         return entryHistoryDialog(
           access: access,
           id: id,
@@ -5941,8 +5956,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       iconIndex: selectedEntrySummary?['iconIndex'] as int?,
       favorite: favoriteIDs.contains(id),
       commands: commands,
-      editable: current?['editable'] == true,
-      editTooltip: current?['editable'] == true
+      editable: canWriteVault,
+      editTooltip: canWriteVault
           ? '编辑条目'
           : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
       inspector: inspector,
@@ -5970,7 +5985,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     Set<String> collapsedGroups,
     VoidCallback? onEntries,
   ) {
-    final writable = token?['editable'] == true;
+    final writable = canWriteVault;
     return VaultSidebarPane.workspace(
       location: sidebarLocation,
       tag: tagFilter,
@@ -6335,7 +6350,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                         enabled: compactMenuEnabled('open'),
                         child: const Text('打开密码库…'),
                       ),
-                      if (unlocked && token?['editable'] == true) ...[
+                      if (unlocked && canWriteVault) ...[
                         KMenuItem(
                           value: 'save',
                           enabled: compactMenuEnabled('save'),
@@ -6390,7 +6405,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       semanticLabel: '新建密码库',
                     ),
                   ),
-                  if (unlocked && token?['editable'] == true)
+                  if (unlocked && canWriteVault)
                     KMenu<String>(
                       tooltip: '密码库操作',
                       icon: const Icon(
@@ -6423,7 +6438,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                         ),
                       ],
                     ),
-                  if (unlocked && token?['editable'] == true)
+                  if (unlocked && canWriteVault)
                     KTextAction.icon(
                       key: const Key('new-entry'),
                       onPressed: commands.isEnabled(AppCommand.newEntry)
@@ -6432,7 +6447,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       icon: const Icon(Icons.add),
                       label: const Text('新建条目'),
                     ),
-                  if (unlocked && token?['editable'] == true)
+                  if (unlocked && canWriteVault)
                     KTextAction.icon(
                       key: const Key('save'),
                       onPressed: commands.isEnabled(AppCommand.save)
