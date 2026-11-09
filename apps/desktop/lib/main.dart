@@ -5915,39 +5915,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       workspace: unlocked
           ? unlockedWorkspace(navigation, services)
           : null,
-      accessPage: entry != null ? (_) => entry.accessPage(commands) : (_) => lockedVaultPage(
-        commands: commands,
-        recent: recentVaults,
-        recentError: recentError,
-        selection: sourceSelection,
-        name: name,
-        vaultTitle: vaultTitle,
-        restoring: vaultOpenFlow.restoring,
-        busy: busy,
-        error: error,
-        canReselect: vaultReselectionAvailable,
-        password: password,
-        unlock: editing ? null : unlock,
-        retry: loadRecentVaults,
-        information: sourceNotice,
-        canSwitchSelection: !leaving,
-        recovering: recovery == VaultRecoveryStatus.detachedCopy,
-        alternative: services.readQuickUnlockContext == null ||
-                recovery == VaultRecoveryStatus.detachedCopy
-            ? null
-            : Visibility(
-                visible: showQuickUnlock,
-                maintainState: true,
-                maintainAnimation: true,
-                maintainSize: true,
-                child: KButton(
-                  '使用 Touch ID',
-                  key: const Key('quick-unlock'),
-                  onPressed: showQuickUnlock && !busy ? unlockWithTouchId : null,
-                  icon: Icons.fingerprint,
-                ),
-              ),
-      ),
+      accessPage: (_) {
+        final access = entry?.access ?? VaultAccessPresentation(
+          recent: recentVaults,
+          recentError: recentError,
+          selection: sourceSelection,
+          name: name,
+          vaultTitle: vaultTitle,
+          restoring: vaultOpenFlow.restoring,
+          busy: busy,
+          error: error,
+          canReselect: vaultReselectionAvailable,
+          password: password,
+          unlock: editing ? null : unlock,
+          retry: loadRecentVaults,
+          information: sourceNotice,
+          canSwitchSelection: !leaving,
+          recovering: recovery == VaultRecoveryStatus.detachedCopy,
+          quickUnlock: services.readQuickUnlockContext == null ||
+                  recovery == VaultRecoveryStatus.detachedCopy
+              ? null
+              : unlockWithTouchId,
+          showQuickUnlock: showQuickUnlock,
+        );
+        return access.buildPage(commands);
+      },
     );
   }
 }

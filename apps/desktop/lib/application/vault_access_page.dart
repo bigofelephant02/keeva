@@ -52,58 +52,83 @@ Widget? vaultAccessNotice({
   );
 }
 
-/// Converts the current session into the same locked page on every host.
-Widget lockedVaultPage({
-  required ActionRegistry commands,
-  required List<RecentLocation> recent,
-  required String? recentError,
-  required String? selection,
-  required String? name,
-  required String? vaultTitle,
-  required bool restoring,
-  required bool busy,
-  required String? error,
-  required bool canReselect,
-  required TextEditingController password,
-  required ValueChanged<String>? unlock,
-  VoidCallback? retry,
-  String? information,
-  bool showCreate = true,
-  bool canSwitchSelection = true,
-  bool recovering = false,
-  Widget? alternative,
-}) {
-  final passwordError = name != null && error == invalidVaultPassword ? error : null;
-  return VaultAccessPage.forSession(
-    state: VaultAccessState(
-      hasRecords: recent.isNotEmpty,
-      hasSelection: name != null,
-      loading: restoring,
-      recordsUnavailable: recentError != null,
-    ),
-    commands: commands,
-    recent: recent,
-    password: password,
-    onUnlock: busy || name == null ? null : unlock,
-    name: name,
-    vaultTitle: vaultTitle,
-    selection: selection,
-    showCreate: showCreate,
-    busy: busy,
-    canSwitchSelection: !busy && canSwitchSelection,
-    onRetry: busy ? null : retry,
-    feedback: passwordError != null
-        ? null
-        : vaultAccessNotice(
-            error: error,
-            information: information,
-            reselect: canReselect ? commands.callback(AppCommand.open) : null,
-          ),
-    passwordError: passwordError,
-    alternative: alternative,
-    title: recovering ? '恢复保留的修改' : '解锁密码库',
-    submitLabel: recovering ? '验证并恢复' : '解锁',
-  );
+/// The data and actions needed to show the shared locked session page.
+class VaultAccessPresentation {
+  const VaultAccessPresentation({
+    required this.recent,
+    required this.recentError,
+    required this.selection,
+    required this.name,
+    required this.vaultTitle,
+    required this.restoring,
+    required this.busy,
+    required this.error,
+    required this.canReselect,
+    required this.password,
+    required this.unlock,
+    this.retry,
+    this.information,
+    this.showCreate = true,
+    this.canSwitchSelection = true,
+    this.recovering = false,
+    this.quickUnlock,
+    this.showQuickUnlock = false,
+  });
+
+  final List<RecentLocation> recent;
+  final String? recentError, selection, name, vaultTitle, error, information;
+  final bool restoring, busy, canReselect, showCreate, canSwitchSelection;
+  final bool recovering, showQuickUnlock;
+  final TextEditingController password;
+  final ValueChanged<String>? unlock;
+  final VoidCallback? retry, quickUnlock;
+
+  Widget buildPage(ActionRegistry commands) {
+    final passwordError = name != null && error == invalidVaultPassword ? error : null;
+    return VaultAccessPage.forSession(
+      state: VaultAccessState(
+        hasRecords: recent.isNotEmpty,
+        hasSelection: name != null,
+        loading: restoring,
+        recordsUnavailable: recentError != null,
+      ),
+      commands: commands,
+      recent: recent,
+      password: password,
+      onUnlock: busy || name == null ? null : unlock,
+      name: name,
+      vaultTitle: vaultTitle,
+      selection: selection,
+      showCreate: showCreate,
+      busy: busy,
+      canSwitchSelection: !busy && canSwitchSelection,
+      onRetry: busy ? null : retry,
+      feedback: passwordError != null
+          ? null
+          : vaultAccessNotice(
+              error: error,
+              information: information,
+              reselect: canReselect ? commands.callback(AppCommand.open) : null,
+            ),
+      passwordError: passwordError,
+      alternative: quickUnlock == null
+          ? null
+          : Visibility(
+              visible: showQuickUnlock,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: KButton(
+                '使用 Touch ID',
+                key: const Key('quick-unlock'),
+                onPressed: showQuickUnlock && !busy ? quickUnlock : null,
+                icon: Icons.fingerprint,
+              ),
+            ),
+      title: recovering ? '恢复保留的修改' : '解锁密码库',
+      submitLabel: recovering ? '验证并恢复' : '解锁',
+    );
+  }
 }
 
 /// The host supplies its file commands and secure editor.

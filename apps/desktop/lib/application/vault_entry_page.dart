@@ -22,7 +22,7 @@ class VaultEntryPresentation {
   const VaultEntryPresentation({
     required this.surfaceKey,
     required this.commands,
-    required this.accessPage,
+    required this.access,
     required this.workspace,
     required this.title,
     required this.busy,
@@ -34,7 +34,7 @@ class VaultEntryPresentation {
 
   final GlobalKey<VaultSessionSurfaceState> surfaceKey;
   final ActionRegistry commands;
-  final Widget Function(ActionRegistry) accessPage;
+  final VaultAccessPresentation access;
   final VaultWorkspaceAccess? workspace;
   final String title;
   final bool busy, canOpenSettings;
@@ -178,8 +178,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       hasReadableRecords: () => model.recent.isNotEmpty && model.recentError == null,
     );
 
-  Widget accessPage(ActionRegistry windowCommands) => lockedVaultPage(
-    commands: windowCommands,
+  VaultAccessPresentation get access => VaultAccessPresentation(
     recent: model.recent,
     recentError: model.recentError,
     selection: model.selectedSource,
@@ -228,7 +227,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         ],
         onLock: () => revokeSession(cancelFileWork: true),
         onBackground: revokeSession,
-        accessPage: accessPage,
+        access: access,
       )),
     );
   }
