@@ -21,12 +21,6 @@ use crate::fd_directory::{
 };
 use rustix::fs::{self as fd_fs, AtFlags, FileType, Mode, OFlags};
 
-/// Ciphertext identity only; never hashes or returns plaintext credentials.
-pub fn ciphertext_fingerprint(bytes: &[u8]) -> [u8; 32] {
-    use sha2::{Digest, Sha256};
-    Sha256::digest(bytes).into()
-}
-
 const MAX_BACKUP_BYTES: usize = 32 * 1024 * 1024;
 const LEGACY_INDEX_NAME: &str = "index.json";
 const MAX_WORKSPACE_LOCKS: usize = 256;
@@ -245,7 +239,9 @@ impl<'a> BackupWorkspace<'a> {
         kind: BackupKind,
         bytes: &[u8],
     ) -> Result<BackupDescriptor, BackupError> {
-        self.create_snapshot_preserving(now, kind, bytes, None)
+        self.validate_snapshot_input(kind, bytes)?;
+        let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
+        self.create_snapshot_locked(now, kind, bytes, false)
     }
     /// Ensure a daily point, or always create an explicit high-risk point.
     /// A same-UTC-day Automatic/HighRisk descriptor is reusable only while its
@@ -273,7 +269,7 @@ impl<'a> BackupWorkspace<'a> {
                 return Ok(descriptor.clone());
             }
         }
-        self.create_snapshot_preserving_locked(now, kind, bytes, None, true)
+        self.create_snapshot_locked(now, kind, bytes, true)
     }
 
     fn validate_snapshot_input(&self, kind: BackupKind, bytes: &[u8]) -> Result<(), BackupError> {
@@ -297,48 +293,15 @@ impl<'a> BackupWorkspace<'a> {
             })
             .max_by_key(|entry| (entry.unix_seconds, entry.sequence))
     }
-    /// Pin the explicitly selected restore input until original replacement has
-    /// completed. A failed restore must remain retryable even with limit=1.
-    pub fn create_restore_snapshot(
-        &self,
-        now: u64,
-        bytes: &[u8],
-        selected: &str,
-    ) -> Result<BackupDescriptor, BackupError> {
-        self.validate_name(selected)?;
-        self.create_snapshot_preserving(now, BackupKind::HighRisk, bytes, Some(selected))
-    }
-    fn create_snapshot_preserving(
-        &self,
-        now: u64,
-        kind: BackupKind,
-        bytes: &[u8],
-        selected: Option<&str>,
-    ) -> Result<BackupDescriptor, BackupError> {
-        self.validate_snapshot_input(kind, bytes)?;
-        let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
-        self.create_snapshot_preserving_locked(now, kind, bytes, selected, false)
-    }
     // Caller holds operation_lock across the complete index RMW and rotation.
-    fn create_snapshot_preserving_locked(
+    fn create_snapshot_locked(
         &self,
         now: u64,
         kind: BackupKind,
         bytes: &[u8],
-        selected: Option<&str>,
         require_retained: bool,
     ) -> Result<BackupDescriptor, BackupError> {
         let mut index = self.load_index()?;
-        let protected = selected
-            .map(|name| {
-                index
-                    .entries()
-                    .iter()
-                    .find(|entry| entry.file_name().is_ok_and(|candidate| candidate == name))
-                    .cloned()
-                    .ok_or(BackupError::Invalid)
-            })
-            .transpose()?;
         let sequence = index
             .entries()
             .iter()
@@ -380,21 +343,11 @@ impl<'a> BackupWorkspace<'a> {
         index
             .add(descriptor.clone())
             .map_err(|_| BackupError::Invalid)?;
-        let mut removed = if kind == BackupKind::HighRisk {
+        let removed = if kind == BackupKind::HighRisk {
             Self::prune_with_new_high_risk(&mut index, &descriptor, now)?
         } else {
             index.prune(now)
         };
-        if let Some(protected) = protected
-            && removed
-                .iter()
-                .any(|entry| entry.sequence == protected.sequence)
-        {
-            index
-                .add(protected.clone())
-                .map_err(|_| BackupError::Invalid)?;
-            removed.retain(|entry| entry.sequence != protected.sequence);
-        }
         self.save_index(&index)?;
         for entry in removed {
             if let Ok(name) = entry.file_name() {
@@ -407,7 +360,7 @@ impl<'a> BackupWorkspace<'a> {
     // Keep the existing retention ranking unchanged unless it would discard
     // the protection point just created (e.g. after a wall-clock rollback).
     // In that case replace only its lowest-priority retained slot, respecting
-    // the limit. Restore's separately protected input is re-added by the caller.
+    // the limit.
     fn prune_with_new_high_risk(
         index: &mut BackupIndex,
         required: &BackupDescriptor,
@@ -443,21 +396,6 @@ impl<'a> BackupWorkspace<'a> {
         }
         *index = retained;
         Ok(removed)
-    }
-
-    /// Only after the selected bytes are durably present in the original file.
-    /// Failure keeps both the selected input and pre-restore protection point.
-    pub fn complete_restore_rotation(&self, now: u64) -> Result<(), BackupError> {
-        let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
-        let mut index = self.load_index()?;
-        let removed = index.prune(now);
-        self.save_index(&index)?;
-        for entry in removed {
-            if let Ok(name) = entry.file_name() {
-                let _ = self.root.remove(&name);
-            }
-        }
-        Ok(())
     }
 
     /// True when no automatic/high-risk backup has been recorded for the UTC
@@ -1040,37 +978,6 @@ mod tests {
             .store(false, Ordering::SeqCst);
         grant.revoked.store(false, Ordering::SeqCst);
         assert_eq!(backup.load_index().unwrap().entries().len(), 1);
-    }
-
-    #[test]
-    fn restore_keeps_the_selected_input_retryable_with_one_retained_backup() {
-        let directory = tempfile::tempdir().unwrap();
-        fs::set_permissions(directory.path(), fs::Permissions::from_mode(0o700)).unwrap();
-        let backup = BackupWorkspace::open(directory.path(), "0123456789abcdef", 1).unwrap();
-        let selected = backup
-            .create_snapshot(1, BackupKind::Automatic, b"selected")
-            .unwrap()
-            .file_name()
-            .unwrap();
-        let protection = backup
-            .create_restore_snapshot(2, b"current-original", &selected)
-            .unwrap()
-            .file_name()
-            .unwrap();
-        assert_eq!(backup.read_snapshot(&selected).unwrap(), b"selected");
-        assert_eq!(
-            backup.read_snapshot(&protection).unwrap(),
-            b"current-original"
-        );
-        let reopened = BackupWorkspace::open(directory.path(), "0123456789abcdef", 1).unwrap();
-        assert_eq!(reopened.load_index().unwrap().entries().len(), 2);
-        // Simulate successful original publication; only then apply rotation.
-        reopened.complete_restore_rotation(2).unwrap();
-        assert_eq!(reopened.load_index().unwrap().entries().len(), 1);
-        assert_eq!(
-            reopened.read_snapshot(&protection).unwrap(),
-            b"current-original"
-        );
     }
 
     #[test]
