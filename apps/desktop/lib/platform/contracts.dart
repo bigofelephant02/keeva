@@ -1,4 +1,5 @@
 import 'secure_input_access.dart';
+import 'editing_authorization_access.dart';
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'vault_creation_access.dart';
@@ -106,6 +107,7 @@ class PlatformServices {
     required this.runtime,
     this.documentFiles,
     this.vaultUnlockAccess,
+    this.editingAuthorizationAccess,
     this.recoveryReadAccess,
     this.recoveryCleanupAccess,
     this.recoveryDiscardAccess,
@@ -137,6 +139,7 @@ class PlatformServices {
   final CoreRuntime runtime;
   final DocumentFiles? documentFiles;
   final VaultUnlockAccess? vaultUnlockAccess;
+  final EditingAuthorizationAccess? editingAuthorizationAccess;
   final RecoveryDirectoryAccess? recoveryReadAccess;
   final RecoveryDirectoryAccess? recoveryCleanupAccess;
   final RecoveryDiscardAccess? recoveryDiscardAccess;

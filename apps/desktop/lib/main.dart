@@ -3866,7 +3866,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             : token?['host'] == session.host &&
                   token?['handle'] == session.handle &&
                   token?['epoch'] == session.epoch);
+    final access = ref.read(platformServicesProvider).editingAuthorizationAccess;
+    if (access == null) return false;
     return editing_authorization.authorizeVaultEditing(
+      access: access,
       selection: selection,
       session: session,
       isCurrent: current,

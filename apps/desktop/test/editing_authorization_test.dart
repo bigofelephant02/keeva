@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/editing_authorization_access.dart';
 import 'package:keeplune/bridge/editing_authorization.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -210,6 +211,7 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
   Future<bool> authorize() => authorizeVaultEditing(
+    access: const ChannelEditingAuthorizationAccess(channel),
     selection: 'synthetic',
     session: session,
     isCurrent: () => current,
@@ -236,6 +238,7 @@ void main() {
     grantOnly = true;
     expect(
       await authorizeVaultEditing(
+        access: const ChannelEditingAuthorizationAccess(channel),
         selection: 'synthetic',
         session: null,
         isCurrent: () => current,

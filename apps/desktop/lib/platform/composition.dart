@@ -19,6 +19,7 @@ import 'linux_documents.dart';
 import 'macos_services.dart';
 import 'macos_secure_input.dart';
 import 'vault_unlock_access.dart';
+import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
 import 'recovery_discard_access.dart';
 import 'recovery_copy_access.dart';
@@ -117,6 +118,9 @@ PlatformServices createPlatformServices(
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
       vaultUnlockAccess: const ChannelVaultUnlockAccess(
+        MethodChannel('dev.keeplune/core'),
+      ),
+      editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(
         MethodChannel('dev.keeplune/core'),
       ),
       recoveryReadAccess: const ChannelRecoveryDirectoryAccess(

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
 import '../platform/document_files.dart';
+import '../platform/editing_authorization_access.dart';
 import '../platform/contracts.dart' show PlatformFailure;
 import 'editing_state.dart';
 import 'session_write_state.dart';
@@ -10,7 +11,6 @@ class _AuthorizationCanceled implements Exception {
   const _AuthorizationCanceled();
 }
 
-const _platform = MethodChannel('dev.keeplune/core');
 const _maxInteger = 0x7fffffffffffffff;
 bool _positive(Object? value) =>
     value is int && value > 0 && value <= _maxInteger;
@@ -26,6 +26,7 @@ PlatformException _uncertain() => PlatformException(
 /// Directory selection and observer ownership stay on macOS. The Rust operation
 /// exclusively binds/reconciles the writer, preserving the original revision.
 Future<bool> authorizeVaultEditing({
+  required EditingAuthorizationAccess access,
   required String? selection,
   required BridgeUnlockState? session,
   required bool Function() isCurrent,
@@ -35,17 +36,7 @@ Future<bool> authorizeVaultEditing({
       ? null
       : await readSessionWriteState(session, isCurrent: isCurrent);
   if (!isCurrent()) throw _stale();
-  final scope = await _platform.invokeMapMethod<String, dynamic>(
-    'selectVaultWriteScope',
-    {
-      'selection': selection,
-      if (session != null) ...{
-        'host': session.host,
-        'handle': session.handle,
-        'epoch': session.epoch,
-      },
-    },
-  );
+  final scope = await access.select(selection, session);
   if (scope == null) return false;
   if (session == null) {
     if (!isCurrent() ||
@@ -107,22 +98,8 @@ Future<bool> authorizeVaultEditing({
               value.writer == BigInt.from(previousWriter as int));
       if (!validReceipt) throw _uncertain();
       if (!isCurrent()) throw const _AuthorizationCanceled();
-      final adopted = await _platform.invokeMethod<bool>(
-        'adoptEditingAuthorization',
-        {
-          'selection': selection,
-          'ticket': scope['ticket'],
-          'registration': registration,
-          'host': session.host,
-          'source': scope['source'],
-          'handle': session.handle,
-          'epoch': session.epoch,
-          'writer': value.writer.toInt(),
-          'authority': value.authority.toInt(),
-          'reusedWriter': value.reusedWriter,
-        },
-      );
-      if (adopted != true || !isCurrent()) throw const _AuthorizationCanceled();
+      final adopted = await access.adopt(selection, scope['ticket'] as String, value);
+      if (!adopted || !isCurrent()) throw const _AuthorizationCanceled();
       await frb.confirmEditingAuthorization(
         hostHandle: BigInt.from(session.host),
         sourceHandle: value.source,
@@ -133,11 +110,8 @@ Future<bool> authorizeVaultEditing({
         authority: value.authority,
       );
       if (!isCurrent()) throw const _AuthorizationCanceled();
-      final accepted = await _platform.invokeMethod<bool>(
-        'closeEditingAuthorizationScope',
-        {'registration': registration, 'complete': true},
-      );
-      if (accepted != true || !isCurrent())
+      final accepted = await access.close(registration, complete: true);
+      if (!accepted || !isCurrent())
         throw const _AuthorizationCanceled();
       completed = true;
       return true;
@@ -165,10 +139,7 @@ Future<bool> authorizeVaultEditing({
         }
       }
       try {
-        await _platform.invokeMethod<bool>('closeEditingAuthorizationScope', {
-          'registration': registration,
-          'complete': false,
-        });
+        await access.close(registration, complete: false);
       } catch (_) {
         /* Source reset may already have closed the exact selection. */
       }
