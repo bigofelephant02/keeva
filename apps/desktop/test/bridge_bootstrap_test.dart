@@ -61,6 +61,24 @@ void main() {
     expect(builds, 1);
   });
 
+  testWidgets('a missing runtime capability is surfaced without retry UI', (tester) async {
+    final pending = Completer<void>();
+    await tester.pumpWidget(
+      KeeluneAppShell(
+        home: BridgeBootstrap(
+          initialize: () => pending.future,
+          child: const Text('synthetic vault workspace'),
+        ),
+      ),
+    );
+    pending.completeError(UnimplementedError('synthetic runtime capability'));
+    await tester.pump();
+
+    expect(tester.takeException(), isA<UnimplementedError>());
+    expect(find.text('synthetic vault workspace'), findsNothing);
+    expect(find.text('重试'), findsNothing);
+  });
+
   testWidgets('startup failure title uses the active dark theme', (
     tester,
   ) async {

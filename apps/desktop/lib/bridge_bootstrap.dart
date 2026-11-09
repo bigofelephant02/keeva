@@ -31,6 +31,8 @@ class _BridgeBootstrapState extends State<BridgeBootstrap> {
     try {
       await widget.initialize();
       if (mounted && current == attempt) setState(() => ready = true);
+    } on UnimplementedError {
+      if (mounted && current == attempt) rethrow;
     } catch (_) {
       if (mounted && current == attempt) setState(() => failed = true);
     }
