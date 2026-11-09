@@ -1,17 +1,17 @@
 import Foundation
 private enum Check: Error { case failed(Int) }
-private func check(_ value: @autoclosure () -> Bool, _ line: Int = #line) throws { if !value() { throw Check.failed(line) } }
+private func check(_ value: @autoclosure () throws -> Bool, _ line: Int = #line) throws { if try !value() { throw Check.failed(line) } }
 @main struct Probe {
     static func main() throws {
         if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--cold-disabled" {
             guard let defaults = UserDefaults(suiteName: CommandLine.arguments[2]) else { throw Check.failed(#line) }
-            let value = NativePreferencesStore(defaults: defaults).load()
+            let value = try NativePreferencesStore(defaults: defaults).load()
             try check(!value.restoreRecentVault && value.idleMinutes == 5 && value.clipboardSeconds == 30)
             return
         }
         if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--cold" {
             guard let defaults = UserDefaults(suiteName: CommandLine.arguments[2]) else { throw Check.failed(#line) }
-            let value = NativePreferencesStore(defaults: defaults).load()
+            let value = try NativePreferencesStore(defaults: defaults).load()
             try check(value.appearance == .dark && value.listDensity == .compact && value.idleMinutes == 2 && value.clipboardSeconds == 15 && !value.backupEnabled && value.backupLimit == 3 && value.restoreRecentVault && value.restoreNavigation)
             return
         }
@@ -19,14 +19,14 @@ private func check(_ value: @autoclosure () -> Bool, _ line: Int = #line) throws
         guard let defaults = UserDefaults(suiteName: suite) else { throw Check.failed(#line) }
         defer { defaults.removePersistentDomain(forName: suite); defaults.synchronize() }
         let store = NativePreferencesStore(defaults: defaults)
-        try check(store.load() == NativeAppPreferences())
-        try check(store.load().restoreRecentVault)
+        try check(try store.load() == NativeAppPreferences())
+        try check(try store.load().restoreRecentVault)
         for a in ["system", "light", "dark"] {
             for minutes in NativeAppPreferences.idleChoices {
                 for seconds in NativeAppPreferences.clipboardChoices {
                     for density in ["standard", "compact"] {
                         guard let value = NativeAppPreferences(transport: ["appearance":a,"listDensity":density,"idleMinutes":minutes,"clipboardSeconds":seconds,"backupEnabled":true,"backupLimit":12,"restoreRecentVault":false,"restoreNavigation":false]) else { throw Check.failed(#line) }
-                        try store.save(value); try check(store.load() == value)
+                        try store.save(value); try check(try store.load() == value)
                     }
                 }
             }
@@ -48,12 +48,13 @@ private func check(_ value: @autoclosure () -> Bool, _ line: Int = #line) throws
         invalidRestore["restoreRecentVault"] = true
         try check(NativeAppPreferences(transport: invalidRestore)?.restoreRecentVault == true)
         defaults.set(Data(#"{"appearance":"dark","idleMinutes":2,"clipboardSeconds":15}"#.utf8), forKey:"KeeplunePreferences.v1")
-        let migrated = store.load()
+        let migrated = try store.load()
         try check(migrated.appearance == .dark && migrated.listDensity == .standard && migrated.idleMinutes == 2 && migrated.clipboardSeconds == 15 && migrated.backupEnabled && migrated.backupLimit == 12 && migrated.restoreRecentVault)
-        defaults.set(Data("invalid".utf8), forKey:"KeeplunePreferences.v1")
-        try check(store.load() == NativeAppPreferences())
-        defaults.set(Data(repeating:0,count:1025), forKey:"KeeplunePreferences.v1")
-        try check(store.load() == NativeAppPreferences())
+        for corrupt in [Data("invalid".utf8), Data(repeating: 0, count: 1025),
+                        Data(#"{"backupEnabled":null}"#.utf8)] {
+            defaults.set(corrupt, forKey: "KeeplunePreferences.v1")
+            try check((try? store.load()) == nil)
+        }
         try check(!migrated.restoreNavigation)
         var badNavigation = NativeAppPreferences().transport
         badNavigation["restoreNavigation"] = 1

@@ -39,8 +39,8 @@ class MainFlutterWindow: NSWindow {
     platformPresentationChanged?()
   }
   var settingsPresentation: (preferences: NativeAppPreferences, quickUnlock: [String: Any])? {
-    guard let core else { return nil }
-    return (core.currentPreferences, core.quickUnlockSnapshot)
+    guard let core, let preferences = core.currentPreferences else { return nil }
+    return (preferences, core.quickUnlockSnapshot)
   }
   @discardableResult func requestQuickUnlockEvent(_ name: String, arguments: Any? = nil) -> Bool { core?.requestQuickUnlockEvent(name, arguments: arguments) ?? false }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
@@ -48,7 +48,7 @@ class MainFlutterWindow: NSWindow {
   func updatePreferences(_ value: NativeAppPreferences) throws -> NativeAppPreferences {
     guard let core else { throw PreferencesFailure.invalid }
     try core.updatePreferences(value)
-    return core.currentPreferences
+    return value
   }
   func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }
   func historyMenuEnabled(redo: Bool) -> Bool { core?.historyMenuEnabled(redo: redo) ?? false }

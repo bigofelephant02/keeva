@@ -48,14 +48,18 @@ struct NativeAppPreferences: Codable, Equatable, Sendable {
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        appearance = try values.decode(Appearance.self, forKey: .appearance)
-        listDensity = try values.decodeIfPresent(ListDensity.self, forKey: .listDensity) ?? .standard
-        idleMinutes = try values.decode(Int.self, forKey: .idleMinutes)
-        clipboardSeconds = try values.decode(Int.self, forKey: .clipboardSeconds)
-        restoreNavigation = try values.decodeIfPresent(Bool.self, forKey: .restoreNavigation) ?? false
-        restoreRecentVault = try values.decodeIfPresent(Bool.self, forKey: .restoreRecentVault) ?? true
-        backupEnabled = try values.decodeIfPresent(Bool.self, forKey: .backupEnabled) ?? true
-        backupLimit = try values.decodeIfPresent(Int.self, forKey: .backupLimit) ?? 12
+        func read<T: Decodable>(_ key: CodingKeys, fallback: T) throws -> T {
+            guard values.contains(key) else { return fallback }
+            return try values.decode(T.self, forKey: key)
+        }
+        appearance = try read(.appearance, fallback: appearance)
+        listDensity = try read(.listDensity, fallback: listDensity)
+        idleMinutes = try read(.idleMinutes, fallback: idleMinutes)
+        clipboardSeconds = try read(.clipboardSeconds, fallback: clipboardSeconds)
+        restoreNavigation = try read(.restoreNavigation, fallback: restoreNavigation)
+        restoreRecentVault = try read(.restoreRecentVault, fallback: restoreRecentVault)
+        backupEnabled = try read(.backupEnabled, fallback: backupEnabled)
+        backupLimit = try read(.backupLimit, fallback: backupLimit)
     }
     private static func integer(_ value: Any?) -> Int? {
         guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite,
@@ -69,9 +73,11 @@ final class NativePreferencesStore {
     private let defaults: UserDefaults
     private let key = "KeeplunePreferences.v1"
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
-    func load() -> NativeAppPreferences {
-        guard let bytes = defaults.data(forKey: key), bytes.count <= 1024,
-              let value = try? JSONDecoder().decode(NativeAppPreferences.self, from: bytes), value.valid else { return NativeAppPreferences() }
+    func load() throws -> NativeAppPreferences {
+        guard let stored = defaults.object(forKey: key) else { return NativeAppPreferences() }
+        guard let bytes = stored as? Data, bytes.count <= 1024 else { throw PreferencesFailure.invalid }
+        let value = try JSONDecoder().decode(NativeAppPreferences.self, from: bytes)
+        guard value.valid else { throw PreferencesFailure.invalid }
         return value
     }
     func save(_ value: NativeAppPreferences) throws {

@@ -27,12 +27,12 @@ class CoreBridge {
     private var writeCapability: WriteDirectoryCapability?
     private let preferencesStore = NativePreferencesStore()
     private let navigationStore = NativeNavigationStore()
-    private var preferences = NativeAppPreferences()
-    var currentPreferences: NativeAppPreferences { preferences }
+    private var preferences: NativeAppPreferences?
+    var currentPreferences: NativeAppPreferences? { preferences }
     func updatePreferences(_ value: NativeAppPreferences) throws {
         try preferencesStore.save(value)
         if !value.restoreNavigation { navigationStore.clear() }
-        if value.clipboardSeconds != preferences.clipboardSeconds { clearClipboard() }
+        if value.clipboardSeconds != preferences?.clipboardSeconds { clearClipboard() }
         preferences = value
         applyAppearance()
         channel?.invokeMethod("preferencesChanged", arguments: value.transport)
@@ -256,7 +256,7 @@ class CoreBridge {
         var created: UInt64 = 0
         _ = kl_host_create(&created)
         host = created
-        preferences = preferencesStore.load()
+        preferences = try? preferencesStore.load()
         applyAppearance()
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
         screenLockObserver = NativeSystemLockEvents.observe(center: DistributedNotificationCenter.default(), name: NSNotification.Name("com.apple.screenIsLocked")) { [weak self] in self?.systemLock() }
@@ -295,7 +295,7 @@ class CoreBridge {
         access?.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
     }
     private func applyAppearance() {
-        switch preferences.appearance {
+        switch preferences?.appearance ?? .system {
         case .system: NSApp?.appearance = nil
         case .light: NSApp?.appearance = NSAppearance(named: .aqua)
         case .dark: NSApp?.appearance = NSAppearance(named: .darkAqua)
@@ -1163,6 +1163,9 @@ class CoreBridge {
                   attachmentSessionIsCurrent(handle, epoch) else {
                 result(FlutterError(code: "stale", message: "请重新解锁密码库", details: nil)); return
             }
+            guard let preferences else {
+                result(FlutterError(code: "preferences", message: "无法读取应用设置", details: nil)); return
+            }
             guard preferences.restoreNavigation else { result(call.method == "navigationLocation" ? nil : false); return }
             if call.method == "navigationLocation" {
                 do { result(try navigationStore.load(source: sourceID)?.transport) }
@@ -1175,7 +1178,11 @@ class CoreBridge {
                 do { try navigationStore.save(location, source: sourceID); result(true) }
                 catch { result(false) }
             }
-        case "preferences": result(preferences.transport)
+        case "preferences":
+            guard let preferences else {
+                result(FlutterError(code: "preferences", message: "无法读取应用设置，请重新打开应用。", details: nil)); return
+            }
+            result(preferences.transport)
         case "showSettingsWindow":
             result((NSApp.delegate as? AppDelegate)?.presentPreferences(nil) == true)
         case "setPreferences":
