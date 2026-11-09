@@ -89,7 +89,8 @@ class _SecureInputState extends State<_SecureInput> {
     AppKitViewController? view;
     try {
       final contextToken = await widget.clipboardContext.contextForInput();
-      if (!_current || contextToken == null) return;
+      if (!_current) return;
+      if (contextToken == null) throw PlatformException(code: 'secure_input_unavailable');
       final id = platformViewsRegistry.getNextPlatformViewId();
       view = await PlatformViewsService.initAppKitView(
         id: id,
@@ -113,7 +114,7 @@ class _SecureInputState extends State<_SecureInput> {
       await _synchronize();
       if (_current && _problem == null)
         await _settings(autofocus: widget.field.autofocus || _focus.hasFocus);
-    } catch (_) {
+    } catch (error, stack) {
       if (view != null && _view == null) {
         try {
           await view.dispose();
@@ -121,10 +122,18 @@ class _SecureInputState extends State<_SecureInput> {
           /* Engine may already be closed. */
         }
       }
-      if (_current)
-        setState(
-          () => _problem = '密码输入暂时不可用，请重新打开窗口',
-        );
+      _reportFailure(error, stack);
+    }
+  }
+
+  void _reportFailure(Object error, StackTrace stack) {
+    if (!_current) return;
+    setState(() => _problem = '密码输入暂时不可用，请重新打开窗口');
+    if (error is UnimplementedError) Error.throwWithStackTrace(error, stack);
+    if (error is MissingPluginException ||
+        (error is PlatformException && error.code == 'unregistered_view_type')) {
+      // TODO: Register the protected view and its commands in each Flutter engine.
+      throw UnimplementedError('Native secure input is not registered for this engine');
     }
   }
 
@@ -218,14 +227,13 @@ class _SecureInputState extends State<_SecureInput> {
         );
         if (!_current) return;
         final revision = result?['revision'];
-        if (revision is int && revision > _nativeRevision)
-          _nativeRevision = revision;
+        if (revision is! int || revision <= 0) {
+          throw PlatformException(code: 'secure_input_invalid_reply');
+        }
+        if (revision > _nativeRevision) _nativeRevision = revision;
       }
-    } catch (_) {
-      if (_current)
-        setState(
-          () => _problem = '密码输入暂时不可用，请重新打开窗口',
-        );
+    } catch (error, stack) {
+      _reportFailure(error, stack);
     } finally {
       _syncing = false;
       final pending = _pendingEdit;
@@ -258,11 +266,8 @@ class _SecureInputState extends State<_SecureInput> {
                   .scale(entryDesign(context).typography.body.fontSize!) *
               entryDesign(context).typography.body.height!,
       });
-    } catch (_) {
-      if (_current)
-        setState(
-          () => _problem = '密码输入暂时不可用，请重新打开窗口',
-        );
+    } catch (error, stack) {
+      _reportFailure(error, stack);
     }
   }
 
@@ -275,7 +280,9 @@ class _SecureInputState extends State<_SecureInput> {
   Future<void> _focusNative(String method) async {
     try {
       await _channel?.invokeMethod<void>(method);
-    } catch (_) {
+    } on MissingPluginException catch (error, stack) {
+      _reportFailure(error, stack);
+    } on PlatformException {
       /* Revoked controls stay empty. */
     }
   }
