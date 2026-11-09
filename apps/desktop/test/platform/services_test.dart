@@ -191,17 +191,6 @@ void main() {
     );
     await expectLater(adapter.recent(), throwsA(isA<PlatformFailure>()));
   });
-  test(
-    'forget removes exact recent membership without closing selection',
-    () async {
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        expect(call.method, 'forgetRecentVault');
-        expect(call.arguments, {'id': 'synthetic-record'});
-        return true;
-      });
-      await adapter.forgetRecent('synthetic-record');
-    },
-  );
   test('unimplemented host never reports success or empty records', () async {
     final services = createPlatformServices(TargetPlatform.iOS);
     expect(services.capabilities, isEmpty);

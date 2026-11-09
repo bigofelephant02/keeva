@@ -11,7 +11,6 @@ import 'vault_session_surface.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
-import 'vault_open_flow.dart';
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
@@ -166,17 +165,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       enabled: () => mounted && (model.unlocked || model.busy),
       execute: () => revokeSession(cancelFileWork: true),
     ),
-  })
-    ..registerRecentVaultCommands(
-      enabled: () => canChangeVault,
-      select: (id) async {
-        back();
-        await model.openRecent(id);
-      },
-      forget: model.forgetRecent,
-      clear: model.clearRecent,
-      hasReadableRecords: () => model.recent.isNotEmpty && model.recentError == null,
-    );
+  });
 
   VaultAccessPresentation get access => VaultAccessPresentation(
     recent: model.recent,

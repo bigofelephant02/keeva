@@ -108,16 +108,6 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<void> forget(String id) async {
-    await _call('forget', {'id': id});
-  }
-
-  @override
-  Future<void> clearRecent() async {
-    await _call('clearRecent');
-  }
-
-  @override
   Future<void> release(String id) async {
     await _channel.invokeMethod<void>('release', {'id': id});
   }

@@ -68,45 +68,6 @@ class _Files implements DocumentFiles {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _TwoRecentFiles extends _Files {
-  static const next = RecentLocation(id: 'next', name: 'Next.kdbx');
-  final records = [location, next];
-  final openedIds = <String>[];
-  final releasedIds = <String>[];
-  Completer<void>? removal;
-
-  @override
-  Future<List<RecentLocation>> recent() async => List.of(records);
-
-  @override
-  Future<SelectedDocument?> choose() async =>
-      SelectedDocument('temporary-grant', next.name, document.encryptedPath);
-
-  @override
-  Future<String> remember(String selectionId) async =>
-      selectionId == 'temporary-grant' ? next.id : selectionId;
-
-
-  @override
-  Future<SelectedDocument> reopen(String id) async {
-    openedIds.add(id);
-    final record = records.singleWhere((item) => item.id == id);
-    return SelectedDocument(record.id, record.name, document.encryptedPath);
-  }
-
-  @override
-  Future<void> clearRecent() async => records.clear();
-
-  @override
-  Future<void> forget(String id) async {
-    await removal?.future;
-    records.removeWhere((item) => item.id == id);
-  }
-
-  @override
-  Future<void> release(String id) async => releasedIds.add(id);
-}
-
 class _RecoveryFiles extends _Files implements DocumentRecoveryAccess {
   int closed = 0, cleanupClosed = 0;
 
@@ -825,20 +786,6 @@ void main() {
     expect(core.closed, 2);
   });
 
-  test('clearing recent records leaves the selected vault available', () async {
-    RustLib.dispose();
-    RustLib.initMock(api: _Core());
-    final files = _TwoRecentFiles();
-    final model = DocumentVaults(files, _Runtime());
-    addTearDown(model.dispose);
-
-    expect(await model.openRecent(location.id), isTrue);
-    await model.clearRecent();
-    expect(model.recent, isEmpty);
-    expect(model.name, location.name);
-    expect(files.releasedIds, isEmpty);
-  });
-
   test('startup exposes reselection when recent file access is lost', () async {
     RustLib.dispose();
     RustLib.initMock(api: _Core());
@@ -882,21 +829,6 @@ void main() {
     expect(model.name, location.name);
   });
 
-  test('forget uses the persisted identity even when the recent list has a different first item', () async {
-    RustLib.dispose();
-    RustLib.initMock(api: _Core());
-    final files = _TwoRecentFiles();
-    final model = DocumentVaults(files, _Runtime());
-    addTearDown(model.dispose);
-
-    expect(await model.open(), isTrue);
-    expect(model.recent.first, location);
-    await model.forgetRecent(_TwoRecentFiles.next.id);
-    expect(files.releasedIds, ['temporary-grant']);
-    expect(files.openedIds, [location.id]);
-    expect(model.name, location.name);
-  });
-
   test('document session retires on dispose while the window owns its controller', () async {
     RustLib.dispose();
     final core = _EditingCore();
@@ -929,31 +861,6 @@ void main() {
     expect(controller.value.operation, operation + 1);
     expect(controller.advance(), operation + 2);
   });
-
-  for (final interrupted in [false, true]) {
-    test('forget current recent vault with lock interruption: $interrupted', () async {
-      RustLib.dispose();
-      RustLib.initMock(api: _Core());
-      final files = _TwoRecentFiles();
-      final model = DocumentVaults(files, _Runtime());
-      addTearDown(model.dispose);
-      expect(await model.openRecent(location.id), isTrue);
-
-      if (interrupted) files.removal = Completer<void>();
-      final removal = model.forgetRecent(location.id);
-      if (interrupted) {
-        model.lock();
-        files.removal!.complete();
-      }
-      await removal;
-
-      expect(model.recent, [_TwoRecentFiles.next]);
-      expect(model.unlocked, isFalse);
-      expect(model.name, interrupted ? location.name : _TwoRecentFiles.next.name);
-      expect(files.openedIds, [location.id, if (!interrupted) _TwoRecentFiles.next.id]);
-      expect(files.releasedIds, [if (!interrupted) location.id]);
-    });
-  }
 
   test('missing write scope preserves the unlocked browsing session', () async {
     final core = _EditingCore();
@@ -1159,8 +1066,6 @@ void main() {
     expect(await files.remember(path), id);
     expect((await files.recent()).single.id, id);
     expect(stored, jsonEncode([path]));
-    await files.forget(id);
-    expect(await files.recent(), isEmpty);
   });
 
   test('Linux document unlock sends exact recovery and save identities', () async {

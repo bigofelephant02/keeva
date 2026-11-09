@@ -11,7 +11,6 @@ enum AppCommand {
   newEntry,
   save,
   open,
-  clearRecent,
   newVault,
   backupList,
   settings,
@@ -97,9 +96,6 @@ class ArgumentCommand<T> {
   const ArgumentCommand(this.name);
   final String name;
 }
-
-const selectRecentVaultCommand = ArgumentCommand<String>('selectRecentVault');
-const forgetRecentVaultCommand = ArgumentCommand<String>('forgetRecentVault');
 
 class ArgumentBinding<T> {
   const ArgumentBinding({required this.enabled, required this.execute})

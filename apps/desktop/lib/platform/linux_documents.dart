@@ -109,15 +109,6 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   Future<void> release(String id) async {}
 
   @override
-  Future<void> forget(String id) async {
-    final path = await _recentPath(id);
-    if (path != null) await _history.forget(path);
-  }
-
-  @override
-  Future<void> clearRecent() => _history.clear();
-
-  @override
   Future<SelectedDocument> reopen(String id) async {
     final path = await _recentPath(id);
     if (path == null) {

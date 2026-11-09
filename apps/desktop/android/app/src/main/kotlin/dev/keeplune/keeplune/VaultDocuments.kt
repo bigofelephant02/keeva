@@ -107,19 +107,6 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 old.filter { entry -> updated.none { it.uri == entry.uri } }.forEach { releaseUnrecordedGrant(it.uri) }
                 result.success(mapOf("id" to record.id))
             } catch (_: Exception) { result.error("recent", "未能保存最近记录", null) }
-            "forget" -> try {
-                val id = call.argument<String>("id") ?: throw IllegalArgumentException()
-                val old = history()
-                store(old.filter { it.id != id })
-                old.filter { it.id == id }.forEach { releaseUnrecordedGrant(it.uri) }
-                result.success(null)
-            } catch (_: Exception) { result.error("recent", "未能移除记录，请重试", null) }
-            "clearRecent" -> try {
-                val old = history()
-                store(emptyList())
-                old.forEach { releaseUnrecordedGrant(it.uri) }
-                result.success(null)
-            } catch (_: Exception) { result.error("recent", "未能清除最近记录，请重试", null) }
             "reopen" -> try {
                 val item = history().firstOrNull { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()
                 readDocument(item.uri, result)

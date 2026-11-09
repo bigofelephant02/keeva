@@ -9,7 +9,6 @@ import 'package:keeplune/platform/contracts.dart';
 
 void main() {
   test('content uses the active window selection commands and their result', () async {
-    final selections = <String>[];
     var allowSelection = true;
     var locks = 0;
     final owner = ActionRegistry({
@@ -18,13 +17,7 @@ void main() {
         execute: () => const CommandResult.cancelled(),
       ),
       AppCommand.lock: CommandBinding(enabled: () => true, execute: () => locks++),
-    })..registerRecentVaultCommands(
-        enabled: () => true,
-        select: (id) async => selections.add(id),
-        forget: (_) async {},
-        clear: () async {},
-        hasReadableRecords: () => true,
-      );
+    });
     final content = ActionRegistry({
       AppCommand.newVault: CommandBinding(
         enabled: () => true,
@@ -38,10 +31,8 @@ void main() {
 
     expect((await content.invoke(AppCommand.open)).disposition, CommandDisposition.cancelled);
     expect(content.isEnabled(AppCommand.newVault), isFalse);
-    await content.invokeArgument(selectRecentVaultCommand, 'synthetic');
     allowSelection = false;
-    await content.invokeArgument(selectRecentVaultCommand, 'late');
-    expect(selections, ['synthetic']);
+    expect((await content.invoke(AppCommand.open)).disposition, CommandDisposition.disabled);
     await content.invoke(AppCommand.lock);
     expect(locks, 1);
   });
@@ -229,124 +220,6 @@ void main() {
     await restoring;
     expect(flow.records, [record]);
     expect(flow.restoring, isFalse);
-  });
-
-  test('forgetting a record cancels pending startup reopen immediately', () async {
-    const record = RecentLocation(id: 'old', name: 'Old.kdbx');
-    final preference = Completer<bool>();
-    final removal = Completer<bool>();
-    var records = [record];
-    final flow = VaultOpenFlow<String>(
-      choose: () async => null,
-      reopen: (id) async => id,
-      reload: (id) async => id,
-      readRecent: () async => records,
-    );
-    final restoring = flow.restore(
-      readPreference: () => preference.future,
-      active: () => true,
-      isCurrent: () => true,
-      changed: () {},
-      canReopen: () => true,
-      open: (_) async => fail('startup must not reopen a record during removal'),
-    );
-    final forgetting = flow.forget(
-      remove: () => removal.future,
-      active: () => true,
-      changed: () {},
-      canClose: () => false,
-      close: () async => fail('there is no current vault to close'),
-      open: (_) async => fail('there is no replacement to open'),
-    );
-    preference.complete(true);
-    await restoring;
-    expect(flow.restoring, isFalse);
-    records = [];
-    removal.complete(false);
-    await forgetting;
-    expect(flow.records, isEmpty);
-  });
-
-  test('clearing records cancels pending startup restore before storage responds', () async {
-    const old = RecentLocation(id: 'old', name: 'Old.kdbx');
-    final preference = Completer<bool>(), storage = Completer<void>();
-    var records = [old];
-    var clears = 0;
-    final flow = VaultOpenFlow<String>(
-      choose: () async => null,
-      reopen: (id) async => id,
-      reload: (id) async => id,
-      readRecent: () async => records,
-    );
-    await flow.refresh(active: () => true, changed: () {});
-    final restoration = flow.restore(
-      readPreference: () => preference.future,
-      active: () => true,
-      isCurrent: () => true,
-      changed: () {},
-      canReopen: () => true,
-      open: (_) async => fail('clearing must supersede automatic reopening'),
-    );
-    Future<void> clear() => flow.clear(
-      removeAll: () async {
-        clears++;
-        await storage.future;
-        records = [];
-      },
-      active: () => true,
-      changed: () {},
-    );
-
-    final clearing = clear();
-    await clear();
-    expect(clears, 1);
-    preference.complete(true);
-    await restoration;
-    expect(flow.clearing, isTrue);
-    expect(flow.records, [old]);
-
-    storage.complete();
-    await clearing;
-    expect(flow.clearing, isFalse);
-    expect(flow.records, isEmpty);
-  });
-
-  test('forget closes the selected vault without reopening stale records', () async {
-    const forgotten = RecentLocation(id: 'old', name: 'Old.kdbx');
-    const next = RecentLocation(id: 'next', name: 'Next.kdbx');
-    final removalRead = Completer<List<RecentLocation>>();
-    final newerRead = Completer<List<RecentLocation>>();
-    var reads = 0;
-    final flow = VaultOpenFlow<String>(
-      choose: () async => null,
-      reopen: (id) async => id,
-      reload: (id) async => id,
-      readRecent: () => switch (++reads) {
-        1 => Future.value([forgotten]),
-        2 => removalRead.future,
-        _ => newerRead.future,
-      },
-    );
-    await flow.refresh(active: () => true, changed: () {});
-    var closed = false;
-    final removal = flow.forget(
-      remove: () async => true,
-      active: () => true,
-      changed: () {},
-      canClose: () => true,
-      close: () async => closed = true,
-      open: (_) async => fail('a superseded snapshot cannot choose the next vault'),
-    );
-    await Future<void>.delayed(Duration.zero);
-    final refresh = flow.refresh(active: () => true, changed: () {});
-    removalRead.complete([next]);
-    await removal;
-    expect(closed, isTrue);
-    expect(flow.records, [forgotten]);
-
-    newerRead.complete([next]);
-    expect(await refresh, isTrue);
-    expect(flow.records, [next]);
   });
 
   testWidgets(

@@ -24,8 +24,6 @@ class VaultOpenFlow<T> {
   int _selectionIntent = 0;
   bool _restoring = true;
   bool get restoring => _restoring;
-  bool _clearing = false;
-  bool get clearing => _clearing;
   List<RecentLocation> records = const [];
   String? error;
 
@@ -131,47 +129,6 @@ class VaultOpenFlow<T> {
     return true;
   }
 
-  Future<void> clear({
-    required Future<void> Function() removeAll,
-    required bool Function() active,
-    required void Function() changed,
-    void Function()? onCleared,
-  }) async {
-    if (_clearing || !active()) return;
-    _clearing = true;
-    // A restore started before this explicit action must never reopen an old record.
-    _revision++;
-    changed();
-    try {
-      await removeAll();
-      if (!active()) return;
-      onCleared?.call();
-      await refresh(active: active, changed: changed);
-    } finally {
-      _clearing = false;
-      if (active()) changed();
-    }
-  }
-
-  Future<void> forget({
-    required Future<bool> Function() remove,
-    required bool Function() active,
-    required void Function() changed,
-    required bool Function() canClose,
-    required Future<bool> Function() close,
-    required Future<void> Function(String) open,
-  }) async {
-    // A pending startup restore must not reopen a record while it is being removed.
-    _selectionIntent++;
-    final removedCurrent = await remove();
-    final refreshRevision = _revision + 1;
-    final refreshed = await refresh(active: active, changed: changed);
-    if (!removedCurrent || !canClose() || !await close()) return;
-    if (!active() || !refreshed || refreshRevision != _revision) return;
-    final next = records.firstOrNull?.id;
-    if (next != null && next.isNotEmpty) await open(next);
-  }
-
   Future<void> restore({
     required Future<bool> Function() readPreference,
     required bool Function() active,
@@ -185,7 +142,7 @@ class VaultOpenFlow<T> {
     try {
       final revision = _revision;
       final restore = await readPreference();
-      if (_clearing || !current() || revision != _revision) return;
+      if (!current() || revision != _revision) return;
       final refreshRevision = _revision + 1;
       final refreshed = await refresh(active: current, changed: changed);
       if (!refreshed ||
@@ -214,7 +171,7 @@ Future<void> releaseRetiredVaultSelection(Future<void> Function() release) async
   }
 }
 
-extension RecentVaultCommands on ActionRegistry {
+extension VaultSelectionCommands on ActionRegistry {
   /// The content workspace borrows its window's selection commands without
   /// rebuilding their policy or falling back to another file provider.
   void bindVaultSelectionOwner(
@@ -227,7 +184,6 @@ extension RecentVaultCommands on ActionRegistry {
       AppCommand.open,
       AppCommand.newVault,
       AppCommand.lock,
-      AppCommand.clearRecent,
     ]) {
       bindings.remove(command);
       if (!window.bindings.containsKey(command)) continue;
@@ -238,37 +194,5 @@ extension RecentVaultCommands on ActionRegistry {
         execute: () => window.invoke(command),
       );
     }
-
-    for (final command in [selectRecentVaultCommand, forgetRecentVaultCommand]) {
-      registerArgument(
-        command,
-        ArgumentBinding<String>.withResult(
-          enabled: (id) => canChangeSelection() && window.isArgumentEnabled(command, id),
-          execute: (id) => window.invokeArgument(command, id),
-        ),
-      );
-    }
-  }
-
-  void registerRecentVaultCommands({
-    required bool Function() enabled,
-    required Future<void> Function(String id) select,
-    required Future<void> Function(String id) forget,
-    required Future<void> Function() clear,
-    required bool Function() hasReadableRecords,
-  }) {
-    bindings[AppCommand.clearRecent] = CommandBinding(
-      enabled: () => enabled() && hasReadableRecords(),
-      execute: clear,
-    );
-    bool accepts(String id) => id.isNotEmpty && enabled();
-    registerArgument(
-      selectRecentVaultCommand,
-      ArgumentBinding<String>(enabled: accepts, execute: select),
-    );
-    registerArgument(
-      forgetRecentVaultCommand,
-      ArgumentBinding<String>(enabled: accepts, execute: forget),
-    );
   }
 }

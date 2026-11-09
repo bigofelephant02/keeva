@@ -25,20 +25,6 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   Future<void> loadRecent({bool restoreOnStartup = false}) async {}
   @override
-  Future<bool> openRecent(String id) => open();
-  @override
-  Future<void> forgetRecent(String id) async {
-    recent.removeWhere((e) => e.id == id);
-    notifyListeners();
-  }
-
-  @override
-  Future<void> clearRecent() async {
-    recent.clear();
-    notifyListeners();
-  }
-
-  @override
   bool busy = false;
   @override
   String? error;

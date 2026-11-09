@@ -32,9 +32,6 @@ abstract interface class VaultEntryUseCase implements Listenable {
   List<RecentLocation> get recent;
   String? get recentError;
   Future<void> loadRecent({bool restoreOnStartup = false});
-  Future<bool> openRecent(String id);
-  Future<void> forgetRecent(String id);
-  Future<void> clearRecent();
   bool get busy;
   String? get error;
   bool get canReselect;
@@ -155,48 +152,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<bool> openRecent(String id) => _open(id);
-  Future<void> forgetRecent(String id) async {
-    if (busy) return;
-    final generation = _generation, selection = _document;
-    final removingCurrent = _activeRecentId == id;
-    try {
-      await vaultOpenFlow.forget(
-        remove: () async {
-          await files.forget(id);
-          _recentWriteError = null;
-          return removingCurrent;
-        },
-        active: () => !_disposed,
-        changed: notifyListeners,
-        canClose: () => !_disposed && !busy && generation == _generation &&
-            identical(selection, _document) && _activeRecentId == id,
-        close: () async {
-          await close(finishSubmittedChanges: true);
-          return !_disposed && _generation == generation + 1 && _document == null;
-        },
-        open: (next) async { await openRecent(next); },
-      );
-    } catch (_) {
-      if (!_disposed) {
-        _recentWriteError = '未能移除记录，请重试';
-        notifyListeners();
-      }
-    }
-  }
-
-  @override
-  Future<void> clearRecent() async {
-    await _run((generation) => vaultOpenFlow.clear(
-      removeAll: files.clearRecent,
-      active: () => !_disposed && generation == _generation,
-      changed: notifyListeners,
-      onCleared: () {
-        _activeRecentId = null;
-        _recentWriteError = null;
-      },
-    ));
-  }
-
   bool busy = false;
   String? error;
   bool canReselect = false;

@@ -95,16 +95,6 @@ class MacosVaultLocations implements VaultLocations {
     }
     return List.unmodifiable(result);
   }
-
-  @override
-  Future<bool> forgetRecent(String id) async {
-    return await call<bool>('forgetRecentVault', {'id': id}) ?? false;
-  }
-
-  @override
-  Future<void> clearRecent() async {
-    await call<Object>('clearRecentVaults');
-  }
 }
 
 class MacosCoreRuntime implements CoreRuntime {

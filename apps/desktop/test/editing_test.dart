@@ -55,8 +55,7 @@ class SyntheticCore {
   String? ordinaryUnlockTicket;
   bool conflictSave = false, denyDiscardInspection = false, failDiscard = false;
   final List<Map<String, String>> recents = [];
-  String? recentID;
-  bool failRecent = false, failRecentRead = false;
+  bool failRecentRead = false;
   int credentialChanges = 0;
   bool failCredentials = false,
       snapshotUnlocked = true,
@@ -69,7 +68,6 @@ class SyntheticCore {
   final List<Map<String, dynamic>> attachmentItems = [
     {'name': 'synthetic.bin', 'bytes': 3},
   ];
-  int clearedRecents = 0;
   Map<String, dynamic>? manualBackupResult = {'backedUp': true};
   bool failEditingStateRead = false;
   int manualBackups = 0;
@@ -770,17 +768,7 @@ class SyntheticCore {
         if (failRecentRead)
           throw PlatformException(code: 'file_access', message: '无法读取最近记录');
         return recents;
-      case 'clearRecentVaults':
-        clearedRecents++;
-        recents.clear();
-        return null;
       case 'openRecent':
-        if (failRecent)
-          throw PlatformException(
-            code: 'file_access',
-            message: '文件授权已过期，请重新选择',
-          );
-        recentID = args['id'] as String;
         opens++;
         return {'name': 'recent.kdbx', 'selection': expectedSource};
       case 'open':
@@ -4535,19 +4523,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets(
-    'recent selection opens the normal locked vault without credentials',
+    'opening another vault opens the normal locked vault without credentials',
     (tester) async {
-      final core = SyntheticCore()
-        ..recents.add({
-          'id': 'synthetic-recent-id',
-          'name': 'Synthetic recent.kdbx',
-        });
+      final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('recent-vaults')));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Synthetic recent.kdbx'));
-      await tester.pumpAndSettle();
-      expect(core.recentID, 'synthetic-recent-id');
       expect(core.opens, 2);
       expect(core.unlocks, 1);
       expect(find.byKey(const Key('password')), findsOneWidget);
@@ -4561,70 +4544,23 @@ void main() {
       );
     },
   );
-  testWidgets('recent selection stops automatically when pending save fails', (
+  testWidgets('opening another vault stops automatically when pending save fails', (
     tester,
   ) async {
-    final core = SyntheticCore()
-      ..recents.add({
-        'id': 'synthetic-recent-id',
-        'name': 'Synthetic recent.kdbx',
-      });
+    final core = SyntheticCore();
     await prepare(tester, core);
     await stageGroup(tester, core);
     core.failSave = true;
-    await tester.tap(find.byKey(const Key('recent-vaults')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Synthetic recent.kdbx'));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(find.text('保存对密码库的修改？'), findsNothing);
     expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsOneWidget);
     expect(core.saves, 1);
-    expect(core.recentID, isNull);
     expect(core.dirty, isTrue);
     expect(core.opens, 1);
   });
-  testWidgets('clearing recent records leaves the unlocked library untouched', (
-    tester,
-  ) async {
-    final core = SyntheticCore()
-      ..recents.add({
-        'id': 'synthetic-recent-id',
-        'name': 'Synthetic recent.kdbx',
-      });
-    await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('recent-vaults')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('清除最近记录'));
-    await tester.pumpAndSettle();
-    expect(core.clearedRecents, 1);
-    expect(core.unlocks, 1);
-    expect(core.opens, 1);
-    expect(find.widgetWithText(EntryDetailHeader, 'Synthetic title'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('recent-vaults')));
-    await tester.pumpAndSettle();
-    expect(find.text('尚无最近打开的密码库'), findsOneWidget);
-  });
-  testWidgets(
-    'expired recent authorization offers regular opening and does not unlock',
-    (tester) async {
-      final core = SyntheticCore()
-        ..failRecent = true
-        ..recents.add({
-          'id': 'synthetic-recent-id',
-          'name': 'Synthetic recent.kdbx',
-        });
-      await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('recent-vaults')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Synthetic recent.kdbx'));
-      await tester.pumpAndSettle();
-      expect(find.text('文件访问已失效，请重新选择密码库。'), findsOneWidget);
-      expect(find.text('重新选择密码库'), findsOneWidget);
-      expect(core.opens, 1);
-      expect(core.unlocks, 1);
-      expect(tester.takeException(), isNull);
-    },
-  );
   testWidgets(
     'command F focuses global search and selects its existing query',
     (tester) async {

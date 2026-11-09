@@ -14,8 +14,6 @@ abstract interface class DocumentFiles {
   Future<List<RecentLocation>> recent();
   Future<SelectedDocument> reopen(String id);
   Future<SelectedDocument> refresh(String selectionId);
-  Future<void> forget(String id);
-  Future<void> clearRecent();
 }
 
 /// Optional file-system capability for inspecting private recovery records.

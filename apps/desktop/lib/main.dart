@@ -1212,14 +1212,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             }
           },
         )
-        ..registerRecentVaultCommands(
-          enabled: () => mounted && !busy && !editing && !leaving,
-          select: (id) => open(recentID: id),
-          forget: forgetRecentVault,
-          clear: clearRecentVaults,
-          hasReadableRecords: () =>
-              !vaultOpenFlow.clearing && recentVaults.isNotEmpty && recentError == null,
-        )
         ..bindVaultSelectionOwner(
           widget.windowCommands,
           canChangeSelection: () => mounted && !busy && !editing && !leaving && !workspaceOpen,
@@ -1705,9 +1697,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       isCurrent: () => started == operation,
       changed: () => setState(() {}),
       canReopen: () => name == null && !busy && !editing && !leaving,
-      open: (id) async {
-        await commands.invokeArgument(selectRecentVaultCommand, id);
-      },
+      open: (id) => open(recentID: id),
     );
   }
 
@@ -1730,39 +1720,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       active: () => mounted,
       changed: () => setState(() {}),
     );
-  }
-
-  Future<void> forgetRecentVault(String id) async {
-    if (busy || editing || leaving) return;
-    final started = operation, selection = sourceSelection;
-    try {
-      await vaultOpenFlow.forget(
-        remove: () => platformCall((locations) => locations.forgetRecent(id)),
-        active: () => mounted,
-        changed: () => setState(() {}),
-        canClose: () => mounted && started == operation &&
-            selection != null && selection == sourceSelection,
-        close: () async {
-          await closeCurrentVault();
-          return mounted && sourceSelection == null;
-        },
-        open: (next) => open(recentID: next),
-      );
-    } on PlatformException catch (e) {
-      if (mounted) setState(() => failure(e));
-    }
-  }
-
-  Future<void> clearRecentVaults() async {
-    try {
-      await vaultOpenFlow.clear(
-        removeAll: () => platformCall((locations) => locations.clearRecent()),
-        active: () => mounted,
-        changed: () => setState(() {}),
-      );
-    } on PlatformException catch (e) {
-      if (mounted) setState(() => failure(e));
-    }
   }
 
   void adoptLocation(VaultLocation location) {
@@ -3868,39 +3825,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!mounted || started != operation || sourceSelection != selection) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));
-  }
-
-  Future<void> closeCurrentVault() async {
-    if (busy || leaving || creatingVault || sourceSelection == null) return;
-    if (workspaceOpen) {
-      await closeEntryWorkspace();
-      if (!mounted || workspaceOpen) return;
-    }
-    if (editing || !await mayLeave() || !mounted) return;
-    final selection = sourceSelection;
-    if (selection == null) return;
-    final started = sessionController.advance();
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final closed = await platformCall(
-        (locations) => locations.close(selection),
-      );
-      if (!mounted || started != operation) return;
-      if (closed != true) {
-        throw PlatformException(code: 'stale', message: '密码库已改变，请重试');
-      }
-      setState(() {
-        clearView(selection: (id: null, filename: null));
-        error = null;
-      });
-    } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-    } finally {
-      if (mounted && started == operation) setState(() => busy = false);
-    }
   }
 
   Future<bool> mayLeave() async {
