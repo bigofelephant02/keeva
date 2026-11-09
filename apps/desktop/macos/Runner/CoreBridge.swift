@@ -20,6 +20,7 @@ class CoreBridge {
     private var recoveryReadScope: NativeRecoveryReadScopeRegistration?
     private var sourceID: Data?
     private var selectionID: String?
+    private var pendingSelectionRevocation: String?
     private var vaultURL: URL?
     private var readCapability: FileCapability?
     private var readBookmark: Data?
@@ -419,6 +420,7 @@ class CoreBridge {
 
     @discardableResult
     private func reset(preservingLocationIntent: Bool = false) -> UInt32 {
+        let retiringSelection = selectionID ?? pendingSelectionRevocation
         if !preservingLocationIntent { replaceLocationIntent() }
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
@@ -443,7 +445,13 @@ class CoreBridge {
         writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
         workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
         vaultURL = nil; readCapability = nil; readBookmark = nil; local = nil; selectionID = nil
-        return host == 0 ? UInt32(KL_OK) : kl_host_lock_all(host)
+        return revokeHostSources(retiringSelection)
+    }
+
+    private func revokeHostSources(_ selection: String?) -> UInt32 {
+        let status = host == 0 ? UInt32(KL_OK) : kl_host_lock_all(host)
+        pendingSelectionRevocation = status == KL_OK ? nil : selection
+        return status
     }
 
     // Locking hides the session but keeps the selected source, read bookmark,
@@ -1317,6 +1325,16 @@ class CoreBridge {
             if openCandidate?.selection == selection {
                 replaceLocationIntent()
                 result(true); return
+            }
+            if selection == pendingSelectionRevocation {
+                guard openCandidate == nil, creationSelection == nil else {
+                    result(failure(FileAccessFailure.revoked))
+                    return
+                }
+                let status = revokeHostSources(selection)
+                if status == KL_OK { result(true) }
+                else { result(failure(NativeCoreFailure(status: status))) }
+                return
             }
             guard selection == selectionID else {
                 result(false); return
