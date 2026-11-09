@@ -92,8 +92,12 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
       switch (call.method) {
         case 'flush':
           await flush();
+          return true;
         case 'stateChanged':
           changed(call.arguments);
+          return null;
+        default:
+          throw MissingPluginException('Unknown settings window event ${call.method}');
       }
     });
   }

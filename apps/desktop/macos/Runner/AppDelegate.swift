@@ -131,13 +131,20 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   }
 
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    guard let window = sender.windows.compactMap({ $0 as? MainFlutterWindow }).first else { return .terminateNow }
-    window.requestTermination { [weak self] allowed in DispatchQueue.main.async {
-      guard allowed else { sender.reply(toApplicationShouldTerminate: false); return }
-      if let settings = self?.settingsHost {
-        settings.flush { sender.reply(toApplicationShouldTerminate: true) }
-      } else { sender.reply(toApplicationShouldTerminate: true) }
-    } }
+    let window = vaultWindow
+    guard window != nil || settingsHost != nil else { return .terminateNow }
+    func finish(_ allowed: Bool) {
+      DispatchQueue.main.async { sender.reply(toApplicationShouldTerminate: allowed) }
+    }
+    func closeVault(_ settingsReady: Bool) {
+      guard settingsReady, let window else { finish(settingsReady); return }
+      window.requestTermination(finish)
+    }
+    if let settingsHost {
+      settingsHost.flush(closeVault)
+    } else {
+      closeVault(true)
+    }
     return .terminateLater
   }
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

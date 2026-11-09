@@ -215,11 +215,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     publishSnapshot()
   }
 
-  func flush(_ completion: @escaping () -> Void) {
+  func flush(_ completion: @escaping (Bool) -> Void) {
     // A pending Flutter location request is completed by the sheet callback.
     // End that sheet before asking Flutter to await it during application quit.
     backupLocationPanel?.cancel(nil)
-    channel.invokeMethod("flush", arguments: nil) { _ in completion() }
+    channel.invokeMethod("flush", arguments: nil) { result in
+      completion(result as? Bool == true)
+    }
   }
 
   func windowWillClose(_ notification: Notification) {
