@@ -33,18 +33,8 @@ class SyntheticCore {
   Completer<Object?>? savedCleanupCompletion;
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
   bool cancelAuthorization = false;
-  int recoveryDisposition = 0, recoveryPreparations = 0, recoveryCopies = 0;
-  int recoveryCopySource = 1, recoveryCopyFrozenSource = 1;
-  int recoveryCopyOutputRegistration = 83;
-  String? recoveryCopyAttempt;
-  Object? recoveryCheckScopeError;
-  int recoveryCopyRuns = 0;
-  int recoveryFinishCalls = 0, recoveryCompletionPreparations = 0;
-  int recoveryFinishFailures = 0, recoveryCompletionFailures = 0;
-  Completer<void>? recoveryFinishCompletion;
+  int recoveryDisposition = 0;
   int authorizations = 0;
-  bool failRecoveryAuthentication = false;
-  Completer<Object?>? recoveryPreparationCompletion;
   int opens = 0, saves = 0, discards = 0, reloads = 0;
   int discardPreparations = 0, discardScopeCloses = 0;
   int reloadExpectedDiscards = 1;
@@ -68,26 +58,6 @@ class SyntheticCore {
     {'name': 'synthetic.bin', 'bytes': 3},
   ];
   bool failEditingStateRead = false;
-  bool automaticCheckSucceeds = false;
-  int automaticOutputChecks = 0;
-  int saveAsCalls = 0, saveAsChecks = 0, saveAsCancels = 0, savedCopyOpens = 0;
-  final List<int?> observedCopyRevisions = [];
-  bool savedCopyHandoffFailed = false, failSavedCopyOpen = false;
-  bool persistentCopyFinishFailure = false;
-  bool uncertainSaveAs = false, cancelSaveAsPanel = false;
-  Completer<Object?>? saveAsCompletion;
-  Completer<void>? sessionCopyPrepareCompletion;
-  Completer<void>? automaticCheckCompletion;
-  int? sessionCopyRevision;
-  String? sessionCopySource;
-  int sessionCopyRegistration = 69;
-  bool sessionCopyCreated = false, sessionCopyFinished = false;
-  bool sessionCopyHandoffFailedOnce = false;
-  bool sessionCopyReconcileAbsent = false, sessionCopyCancelCheck = false;
-  int sessionCopyCreateRuns = 0, sessionCopyReconcileRuns = 0;
-  int sessionCopyHideCalls = 0,
-      sessionCopyFinishCalls = 0,
-      sessionCopyOpenCalls = 0;
   Completer<Object?>? saveCompletion;
 
   bool failMutation = false;
@@ -196,417 +166,6 @@ class SyntheticCore {
         return jsonEncode({
           'valid': (args['uri'] as String).startsWith('otpauth://totp/'),
         });
-      case 'prepareRecoveryCopy':
-        throw StateError(
-          'Legacy recovery authentication business route forbidden',
-        );
-      case 'prepareRecoveryCopyScope':
-        expectSync(args.keys.toSet(), {'selection', 'confirmation', 'attempt'});
-        expectSync(args['selection'], expectedSource);
-        expectSync(args['confirmation'], 97);
-        recoveryCopyAttempt = args['attempt'] as String;
-        recoveryCopyFrozenSource = recoveryCopySource;
-        return {
-          'host': 2,
-          'source': recoveryCopyFrozenSource,
-          'registration': 79,
-          'selection': expectedSource,
-          'ticket': recoveryCopyAttempt,
-        };
-      case 'syntheticPrepareRecoveryCopy':
-        recoveryPreparations++;
-        expectSync(args.keys.toSet(), {
-          'host',
-          'source',
-          'registration',
-          'password',
-        });
-        expectSync(args['host'], 2);
-        expectSync(args['source'], recoveryCopyFrozenSource);
-        expectSync(args['registration'], 79);
-        if (recoveryPreparationCompletion != null)
-          return recoveryPreparationCompletion!.future;
-        if (failRecoveryAuthentication) throw PlatformException(code: 'core_5');
-        return true;
-      case 'adoptRecoveryCopyRequest':
-        expectSync(args, {
-          'host': 2,
-          'source': recoveryCopyFrozenSource,
-          'registration': 79,
-          'request': 81,
-          'ticket': recoveryCopyAttempt,
-        });
-        return true;
-      case 'syntheticConfirmRecoveryCopy':
-        expectSync(args, {
-          'host': 2,
-          'source': recoveryCopyFrozenSource,
-          'registration': 79,
-          'request': 81,
-        });
-        return null;
-      case 'syntheticCancelRecoveryCopy':
-        expectSync(args, {'host': 2, 'request': 81});
-        return null;
-      case 'endRecoveryCopyAuthentication':
-        expectSync(args['ticket'], recoveryCopyAttempt);
-        expectSync(
-          args.keys.toSet(),
-          args.containsKey('abandonRequest')
-              ? {'ticket', 'abandonRequest'}
-              : {'ticket'},
-        );
-        if (args.containsKey('abandonRequest'))
-          expectSync(args['abandonRequest'], 81);
-        return true;
-      case 'prepareSessionCopyScope':
-        saveAsCalls++;
-        expectSync(args.keys.toSet(), {'host', 'handle', 'epoch', 'selection'});
-        expectSync(args['host'], 2);
-        expectSync(args['handle'], 1);
-        expectSync(args['epoch'], 1);
-        expectSync(args['selection'], expectedSource);
-        if (cancelSaveAsPanel) return null;
-        sessionCopySource = expectedSource;
-        sessionCopyRegistration = 69;
-        sessionCopyCreated = false;
-        sessionCopyFinished = false;
-        sessionCopyHandoffFailedOnce = false;
-        return {
-          'host': 2,
-          'handle': 1,
-          'epoch': 1,
-          'selection': sessionCopySource,
-          'registration': sessionCopyRegistration,
-          'ticket': 'synthetic-session-copy',
-        };
-      case 'syntheticPrepareSessionCopy':
-        await sessionCopyPrepareCompletion?.future;
-        expectSync(args.keys.toSet(), {
-          'host',
-          'handle',
-          'epoch',
-          'registration',
-          'revision',
-        });
-        expectSync(args['host'], 2);
-        expectSync(args['handle'], 1);
-        expectSync(args['epoch'], 1);
-        expectSync(args['registration'], sessionCopyRegistration);
-        expectSync(args['revision'], historyRevision);
-        sessionCopyRevision = args['revision'] as int;
-        return null;
-      case 'adoptSessionCopyRequest':
-        expectSync(args.keys.toSet(), {
-          'host',
-          'handle',
-          'epoch',
-          'registration',
-          'request',
-          'ticket',
-        });
-        expectSync(args['host'], 2);
-        expectSync(args['handle'], 1);
-        expectSync(args['epoch'], 1);
-        expectSync(args['registration'], sessionCopyRegistration);
-        expectSync(args['request'], 71);
-        expectSync(args['ticket'], 'synthetic-session-copy');
-        return true;
-      case 'syntheticConfirmSessionCopy':
-        expectSync(args['request'], 71);
-        expectSync(args['registration'], sessionCopyRegistration);
-        expectSync(args['revision'], sessionCopyRevision);
-        return null;
-      case 'prepareSessionCopyCheckScope':
-        saveAsChecks++;
-        expectSync(args, {'ticket': 'synthetic-session-copy', 'request': 71});
-        if (sessionCopyCancelCheck) return null;
-        sessionCopyRegistration = 70;
-        return {
-          'host': 2,
-          'handle': 1,
-          'epoch': 1,
-          'selection': sessionCopySource,
-          'registration': sessionCopyRegistration,
-          'ticket': 'synthetic-session-copy',
-        };
-      case 'syntheticRunSessionCopy':
-        expectSync(args.keys.toSet(), {
-          'host',
-          'handle',
-          'epoch',
-          'request',
-          'registration',
-          'revision',
-          'reconcile',
-        });
-        expectSync(args['host'], 2);
-        expectSync(args['handle'], 1);
-        expectSync(args['epoch'], 1);
-        expectSync(args['request'], 71);
-        expectSync(args['registration'], sessionCopyRegistration);
-        expectSync(args['revision'], sessionCopyRevision);
-        observedCopyRevisions.add(args['revision'] as int);
-        if (args['reconcile'] == true) {
-          sessionCopyReconcileRuns++;
-        } else {
-          sessionCopyCreateRuns++;
-        }
-        if (args['revision'] != historyRevision)
-          throw PlatformException(code: 'core_10', message: '另存期间密码库状态已改变');
-        if (args['reconcile'] == true && args['registration'] == 69) {
-          automaticOutputChecks++;
-          await automaticCheckCompletion?.future;
-          if (!automaticCheckSucceeds && !sessionCopyReconcileAbsent)
-            throw PlatformException(code: 'save_as_pending');
-        }
-        if (args['reconcile'] == true && sessionCopyReconcileAbsent) {
-          expectSync(sessionCopyCreated, isFalse);
-          return {'readyToCreate': true};
-        }
-        if (uncertainSaveAs &&
-            args['reconcile'] != true &&
-            (!sessionCopyReconcileAbsent || sessionCopyCreateRuns == 1))
-          throw PlatformException(
-            code: 'save_as_pending',
-            message: '请检查同一位置的保存结果',
-          );
-        sessionCopyCreated = true;
-        return {'copied': true};
-      case 'prepareSessionCopyCompletion':
-        expectSync(args, {'ticket': 'synthetic-session-copy', 'request': 71});
-        expectSync(sessionCopyCreated, isTrue);
-        return {
-          'host': 2,
-          'handle': 1,
-          'epoch': 1,
-          'selection': sessionCopySource,
-          'registration': 72,
-          'ticket': 'synthetic-session-copy',
-        };
-      case 'hideSessionCopyPresentation':
-        sessionCopyHideCalls++;
-        expectSync(args, {'ticket': 'synthetic-session-copy', 'request': 71});
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              coreChannel.name,
-              const StandardMethodCodec().encodeMethodCall(
-                const MethodCall('sessionRevoked'),
-              ),
-              (_) {},
-            );
-        return true;
-      case 'syntheticFinishSessionCopy':
-        sessionCopyFinishCalls++;
-        expectSync(args['request'], 71);
-        expectSync(args['registration'], 72);
-        expectSync(args['revision'], sessionCopyRevision);
-        expectSync(sessionCopyCreated, isTrue);
-        if (persistentCopyFinishFailure ||
-            (savedCopyHandoffFailed && !sessionCopyHandoffFailedOnce)) {
-          sessionCopyHandoffFailedOnce = true;
-          throw PlatformException(
-            code: 'save_as_saved',
-            message: '副本已保存，暂时无法完成切换',
-          );
-        }
-        sessionCopyFinished = true;
-        return null;
-      case 'openSessionCopy':
-        sessionCopyOpenCalls++;
-        expectSync(args, {'ticket': 'synthetic-session-copy', 'request': 71});
-        expectSync(sessionCopyCreated, isTrue);
-        if (sessionCopyHandoffFailedOnce) savedCopyOpens++;
-        if (failSavedCopyOpen) {
-          expectedSource = 'failed-copy-source';
-          await TestDefaultBinaryMessengerBinding
-              .instance
-              .defaultBinaryMessenger
-              .handlePlatformMessage(
-                coreChannel.name,
-                const StandardMethodCodec().encodeMethodCall(
-                  MethodCall('sourceChanging', expectedSource),
-                ),
-                (_) {},
-              );
-          throw PlatformException(
-            code: 'saved_not_opened',
-            message: '副本已保存，但暂时无法打开。请通过“打开密码库”选择副本。',
-          );
-        }
-        if (saveAsCompletion != null) return saveAsCompletion!.future;
-        expectedSource = 'copied-source';
-        dirty = false;
-        return {
-          'name': 'copy.kdbx',
-          'selection': expectedSource,
-          'savedAs': true,
-        };
-      case 'syntheticCancelSessionCopy':
-        expectSync(args, {'host': 2, 'request': 71});
-        saveAsCancels++;
-        return null;
-      case 'endSessionCopySelection':
-        expectSync(args, {'ticket': 'synthetic-session-copy'});
-        return true;
-      case 'openSavedRecoveryCopy':
-      case 'saveRecoveryCopy':
-      case 'checkRecoveryCopy':
-      case 'cancelRecoveryCopy':
-        throw StateError('Legacy recovery copy business route forbidden');
-      case 'prepareRecoveryCopyOutputScope':
-        expectSync(args, {
-          'host': 2,
-          'selection': expectedSource,
-          'request': 81,
-        });
-        recoveryCopies++;
-        recoveryCopyOutputRegistration = 83;
-        if (cancelSaveAsPanel) return null;
-        return {
-          'host': 2,
-          'source': recoveryCopyFrozenSource,
-          'request': 81,
-          'handle': 0,
-          'epoch': 0,
-          'registration': 83,
-          'selection': expectedSource,
-          'ticket': 'synthetic-recovery-copy-output',
-        };
-      case 'prepareRecoveryCopyCheckScope':
-        expectSync(args, {
-          'ticket': 'synthetic-recovery-copy-output',
-          'request': 81,
-        });
-        saveAsChecks++;
-        if (recoveryCheckScopeError != null) throw recoveryCheckScopeError!;
-        recoveryCopyOutputRegistration = 84;
-        return {
-          'host': 2,
-          'source': recoveryCopyFrozenSource,
-          'request': 81,
-          'handle': 0,
-          'epoch': 0,
-          'registration': 84,
-          'selection': expectedSource,
-          'ticket': 'synthetic-recovery-copy-output',
-        };
-      case 'syntheticRunRecoveryCopy':
-        recoveryCopyRuns++;
-        expectSync(args.keys.toSet(), {
-          'host',
-          'source',
-          'request',
-          'registration',
-          'revision',
-          'reconcile',
-        });
-        expectSync(args['host'], 2);
-        expectSync(args['source'], recoveryCopyFrozenSource);
-        expectSync(args['request'], 81);
-        expectSync(args['registration'], recoveryCopyOutputRegistration);
-        if (args['reconcile'] == true && args['registration'] == 83) {
-          automaticOutputChecks++;
-          if (!automaticCheckSucceeds)
-            throw PlatformException(code: 'save_as_pending');
-        }
-        if (args['reconcile'] != true && uncertainSaveAs)
-          throw PlatformException(
-            code: 'save_as_pending',
-            message: '请检查同一位置的保存结果',
-          );
-        return {'copied': true};
-      case 'prepareRecoveryCopyCompletion':
-        recoveryCompletionPreparations++;
-        if (recoveryCompletionFailures > 0) {
-          recoveryCompletionFailures--;
-          throw PlatformException(code: 'file_access');
-        }
-        expectSync(args, {
-          'ticket': 'synthetic-recovery-copy-output',
-          'request': 81,
-        });
-        return {
-          'host': 2,
-          'source': recoveryCopyFrozenSource,
-          'request': 81,
-          'handle': 0,
-          'epoch': 0,
-          'registration': 85,
-          'selection': expectedSource,
-          'ticket': 'synthetic-recovery-copy-output',
-        };
-      case 'hideRecoveryCopyPresentation':
-        expectSync(args, {
-          'ticket': 'synthetic-recovery-copy-output',
-          'request': 81,
-        });
-        return true;
-      case 'syntheticFinishRecoveryCopy':
-        recoveryFinishCalls++;
-        if (recoveryFinishCompletion != null)
-          await recoveryFinishCompletion!.future;
-        if (recoveryFinishFailures > 0) {
-          recoveryFinishFailures--;
-          throw PlatformException(code: 'core_15');
-        }
-        expectSync(args, {
-          'host': 2,
-          'source': recoveryCopyFrozenSource,
-          'request': 81,
-          'registration': 85,
-          'revision': 0,
-        });
-        if (savedCopyHandoffFailed) throw PlatformException(code: 'core_15');
-        return null;
-      case 'openRecoveryCopy':
-        expectSync(args, {
-          'ticket': 'synthetic-recovery-copy-output',
-          'request': 81,
-        });
-        savedCopyOpens++;
-        if (failSavedCopyOpen) {
-          expectedSource = 'failed-copy-source';
-          await TestDefaultBinaryMessengerBinding
-              .instance
-              .defaultBinaryMessenger
-              .handlePlatformMessage(
-                coreChannel.name,
-                const StandardMethodCodec().encodeMethodCall(
-                  MethodCall('sourceChanging', expectedSource),
-                ),
-                (_) {},
-              );
-          throw PlatformException(
-            code: 'saved_not_opened',
-            message: '副本已保存，但暂时无法打开。请通过“打开密码库”选择副本。',
-          );
-        }
-        expectedSource = 'copied-source';
-        dirty = false;
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              coreChannel.name,
-              const StandardMethodCodec().encodeMethodCall(
-                MethodCall('sourceChanging', expectedSource),
-              ),
-              (_) {},
-            );
-        return {
-          'name': 'copy.kdbx',
-          'selection': expectedSource,
-          'savedAs': true,
-        };
-      case 'endRecoveryCopySelection':
-        expectSync(args['request'], 81);
-        expectSync(
-          args.keys.toSet(),
-          args.containsKey('ticket') ? {'request', 'ticket'} : {'request'},
-        );
-        if (args.containsKey('ticket'))
-          expectSync(args['ticket'], 'synthetic-recovery-copy-output');
-        saveAsCancels++;
-        return true;
       case 'syntheticChangeMasterPassword':
         credentialChanges++;
         credentialArguments = args;
@@ -1408,7 +967,7 @@ class SyntheticCore {
         expectSync(args['selection'], expectedSource);
         return {
           'host': 2,
-          'source': recoveryCopySource,
+          'source': 1,
           'registration': 96,
           'selection': expectedSource,
           'ticket': args['attempt'],
@@ -2080,7 +1639,6 @@ void main() {
             .text,
         'Draft stays here',
       );
-      expect(core.saveAsCalls, 0);
       expect(core.mutations, 0);
     },
   );
@@ -2187,7 +1745,6 @@ void main() {
       expect(
         core.discardPreparations +
             core.discards +
-            core.recoveryPreparations +
             core.authorizations,
         0,
       );
@@ -2599,10 +2156,7 @@ void main() {
     await lockedRecovery(tester, core);
     expect(find.text('退出应用'), findsOneWidget);
     expect(
-      core.recoveryPreparations +
-          core.recoveryCopies +
-          core.unlocks +
-          core.discards,
+      core.unlocks + core.discards,
       0,
     );
     expect(
@@ -2628,7 +2182,7 @@ void main() {
           );
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(core.recoveryPreparations + core.discards, 0);
+      expect(core.discards, 0);
     },
   );
   testWidgets('lock refreshes a staged encrypted draft before re-unlock', (
@@ -2738,7 +2292,7 @@ void main() {
     expect(core.quitRequests, 1);
     expect(core.saves, 1);
     expect(core.dirty, isTrue);
-    expect(core.discards + core.reloads + core.saveAsCalls, 0);
+    expect(core.discards + core.reloads, 0);
   });
 
   testWidgets('locking a conflict dialog cannot later reload or copy', (
@@ -2756,7 +2310,7 @@ void main() {
         );
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(core.discards + core.reloads + core.saveAsCalls, 0);
+    expect(core.discards + core.reloads, 0);
     expect(find.text('Synthetic title'), findsNothing);
   });
   testWidgets('entry move confirms one durable save', (tester) async {
