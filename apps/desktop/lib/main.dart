@@ -1364,39 +1364,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ).showSnackBar(const KToast(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
     };
     _detachWindowEvents = workspaceWindow?.handleEvents((method, arguments) async {
-      if (method == 'quickUnlockRequested' && mounted) {
-        if (quickWorking) return false;
-        final args = arguments;
-        if (args is Map &&
-            args.length == 2 &&
-            (args['action'] == 'enable' || args['action'] == 'disable') &&
-            args['presentation'] is String &&
-            (args['presentation'] as String).isNotEmpty &&
-            (args['presentation'] as String).length <= 128) {
-          unawaited(
-            changeQuickUnlock(
-              args['action'] == 'enable',
-              presentation: args['presentation'] as String,
-            ),
-          );
-          return quickWorking;
-        }
-        return false;
-      }
-      if (method == 'quickUnlockRefreshRequested' && mounted) {
-        unawaited(refreshQuickUnlock());
-        return null;
-      }
-      if (method == 'quickUnlockCancelRequested' && mounted) {
-        final args = arguments;
-        if (args is Map &&
-            args.length == 1 &&
-            args['presentation'] is String &&
-            (args['presentation'] as String).isNotEmpty &&
-            (args['presentation'] as String).length <= 128)
-          await cancelQuickUnlockSetting(args['presentation'] as String);
-        return null;
-      }
       if (method == 'editingCommand') {
         final args = arguments;
         if (args is Map && clipboardContext?.accepts(args['context']) == true) {
@@ -1425,6 +1392,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return null;
       }
       return null;
+    }, onQuickUnlockChange: (enabled, presentation) {
+      if (!mounted || quickWorking) return false;
+      unawaited(changeQuickUnlock(enabled, presentation: presentation));
+      return quickWorking;
+    }, onQuickUnlockRefresh: () {
+      if (mounted) unawaited(refreshQuickUnlock());
+    }, onQuickUnlockCancel: (presentation) async {
+      if (mounted) await cancelQuickUnlockSetting(presentation);
     }, onCommand: (requested, context) async {
       if (!mounted) return;
       final command = nativeCommands.resolve(

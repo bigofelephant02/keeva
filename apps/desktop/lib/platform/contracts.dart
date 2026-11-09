@@ -128,6 +128,9 @@ abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,
     void Function(Object?)? onPreferencesChanged,
+    bool Function(bool enabled, String presentation)? onQuickUnlockChange,
+    void Function()? onQuickUnlockRefresh,
+    Future<void> Function(String presentation)? onQuickUnlockCancel,
   });
 }
 

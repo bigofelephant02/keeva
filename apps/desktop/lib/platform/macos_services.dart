@@ -331,6 +331,9 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,
     void Function(Object?)? onPreferencesChanged,
+    bool Function(bool enabled, String presentation)? onQuickUnlockChange,
+    void Function()? onQuickUnlockRefresh,
+    Future<void> Function(String presentation)? onQuickUnlockCancel,
   }) {
     final registration = Object();
     _eventRegistration = registration;
@@ -380,6 +383,27 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
             }
           }
           return null;
+        }
+        if (call.method == 'quickUnlockRefreshRequested') {
+          onQuickUnlockRefresh?.call();
+          return null;
+        }
+        if (call.method == 'quickUnlockRequested' ||
+            call.method == 'quickUnlockCancelRequested') {
+          final raw = call.arguments;
+          final presentation = raw is Map ? raw['presentation'] : null;
+          final validPresentation = presentation is String &&
+              presentation.isNotEmpty && presentation.length <= 128;
+          if (call.method == 'quickUnlockCancelRequested') {
+            if (raw is Map && raw.length == 1 && validPresentation) {
+              await onQuickUnlockCancel?.call(presentation as String);
+            }
+            return null;
+          }
+          final action = raw is Map ? raw['action'] : null;
+          if (raw is! Map || raw.length != 2 || !validPresentation ||
+              (action != 'enable' && action != 'disable')) return false;
+          return onQuickUnlockChange?.call(action == 'enable', presentation as String) ?? false;
         }
         final command = _commands[call.method];
         if (command != null && onCommand != null) {
