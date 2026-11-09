@@ -3561,7 +3561,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() => editing = true);
     try {
       bool disabled = false;
-      int? confirmedRevision;
+      final int confirmedRevision;
       if (requestedTrash) {
         final state = await readRecycleBinPolicy(
           session: current,
@@ -3573,6 +3573,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         disabled = state.disabled;
         confirmedRevision = state.revision;
         if (disabled) kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
+      } else {
+        confirmedRevision = (await access.documentCleanRevision()).toInt();
+        if (!valid() || !matchesSelection()) return;
       }
       if (!authorized) {
         final granted = await authorizeWorkspaceEditing(current);
@@ -3638,14 +3641,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             staged: staged,
             isCurrent: isCurrent,
             submit: () => kind == 'empty_recycle_bin'
-                ? submitVaultMutation(current!, (workspace, sessionCurrent) =>
+                ? submitVaultMutation(current, (workspace, sessionCurrent) =>
                     workspace.emptyRecycleBin(
+                      expectedRevision: confirmedRevision,
                       isCurrent: sessionCurrent,
                       isCommandCurrent: isCurrent,
                       onCommitted: onCommitted,
                     ), isCommandCurrent: isCurrent)
                 : group == null
-                ? submitEntryMutation(current!, BridgeEntryMutation(
+                ? submitEntryMutation(current, BridgeEntryMutation(
                     kind: switch (kind) {
                       'trash_entry' => BridgeEntryMutationKind.trash,
                       'restore_entry' => BridgeEntryMutationKind.restore,
@@ -3656,7 +3660,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     tags: const [],
                   ), expectedRevision: confirmedRevision,
                     isCommandCurrent: isCurrent, onCommitted: onCommitted)
-                : submitGroupMutation(current!, BridgeGroupMutation(
+                : submitGroupMutation(current, BridgeGroupMutation(
                     kind: switch (kind) {
                       'trash_group' => BridgeGroupMutationKind.trash,
                       'restore_group' => BridgeGroupMutationKind.restore,
@@ -3667,7 +3671,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   ), expectedRevision: confirmedRevision,
                     isCommandCurrent: isCurrent, onCommitted: onCommitted),
             save: (revision) => saveBoundSession(
-              current!,
+              current,
               expectedRevision: revision,
               isCommandCurrent: isCurrent,
             ),
