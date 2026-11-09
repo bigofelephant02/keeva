@@ -83,8 +83,6 @@ def main() -> None:
     run("python3", "scripts/verify_biometric_key_store_bridge.py")
     run("python3", "scripts/verify_biometric_key_store_joint.py")
     run("python3", "scripts/verify_scoped_backup.py")
-    run("python3", "scripts/verify_restore.py")
-    run("python3", "scripts/verify_restore.py", "--transport", "scoped")
     with tempfile.TemporaryDirectory(prefix="keeplune-foundation-") as tmp:
         work = Path(tmp)
         fixture = work / "synthetic.kdbx"

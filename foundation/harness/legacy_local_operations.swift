@@ -221,42 +221,6 @@ extension NativeLocalWriteBinding {
         } }
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }
-    func restoreBackup(root: String, vaultID: String, limit: UInt32,
-                       name: String, password: Data) throws {
-        // This root is the app-owned backup workspace, never an external grant.
-        let (access, capability) = try NativeWriteDirectoryAccess.forPrivateContainerDirectory(URL(fileURLWithPath: root, isDirectory: true))
-        defer { access.shutdown() }
-        try restoreBackup(backupAccess: access, backup: capability,
-                          vaultID: vaultID, limit: limit, name: name, password: password)
-    }
-    func restoreBackup(backupAccess: NativeWriteDirectoryAccess, backup: WriteDirectoryCapability,
-                       vaultID: String, limit: UInt32, name: String, password: Data) throws {
-        let vaultBytes = Array(vaultID.utf8), nameBytes = Array(name.utf8)
-        var secret = password
-        defer { secret.resetBytes(in: 0..<secret.count) }
-        var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
-        do {
-            try Self.legacyScopes(legacyVaultAccess, legacyVault, backupAccess, backup) { v, b in
-                try legacyRecoveryAccess.withDirectory(legacyRecovery) { lease in
-                    try withLocalDirectoryScope(lease) { r in
-                        attempted = true
-                        code = vaultBytes.withUnsafeBufferPointer { identity in
-                            nameBytes.withUnsafeBufferPointer { entry in secret.withUnsafeBytes { payload in
-                                kl_local_restore_backup_recovery(transportIdentity.host, transportIdentity.writer, v, b, r,
-                                    identity.baseAddress, identity.count, limit, entry.baseAddress, entry.count,
-                                    payload.bindMemory(to: UInt8.self).baseAddress, payload.count)
-                            } }
-                        }
-                    }
-                }
-            }
-            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-        } catch {
-            if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
-            throw error
-        }
-    }
-
     func save() throws {
         var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
         do {

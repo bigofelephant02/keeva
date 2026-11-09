@@ -67,7 +67,7 @@ use std::{
 };
 use vault_application::{
     save::{
-        BackupRestoreTicket, CommitOutcome, RecoveryDisposition, RecoveryDraft, RecoveryId,
+        CommitOutcome, RecoveryDisposition, RecoveryDraft, RecoveryId,
         RecoveryPublication, RecoveryStore, SavePhase, SaveStatus, SaveTicket,
     },
     storage::{StorageError, StorageProvider},
@@ -186,7 +186,6 @@ struct Fence {
     thread: std::thread::ThreadId,
     refused: AtomicU32,
     core: Option<(Arc<CoreHost>, SaveTicket)>,
-    restore: Option<(Arc<CoreHost>, BackupRestoreTicket)>,
     preliminary: Option<(Arc<CoreHost>, SessionToken, u64, u64, u64)>,
 }
 // Callbacks borrow a stack owner on the originating synchronous thread only;
@@ -267,13 +266,6 @@ impl NamespaceFence for Fence {
             host.save_publication(*ticket, || ())
                 .map_err(|_| io::Error::other("revoked"))?;
         }
-        if let Some((host, ticket)) = &self.restore
-            && let Err(error) = host.backup_restore_publication(*ticket, || ())
-        {
-            self.refused
-                .store(Status::from(error) as u32, Ordering::Relaxed);
-            return Err(io::Error::other("restore revoked"));
-        }
         if let Some((host, token, binding, authority, revision)) = &self.preliminary {
             host.save_scope_publication(*token, *binding, *authority, *revision, || ())
                 .map_err(|_| io::Error::other("save scope revoked"))?;
@@ -286,13 +278,6 @@ impl NamespaceFence for Fence {
         if let Some((host, ticket)) = &self.core {
             host.save_publication(*ticket, || self.publish_native(operation))
                 .map_err(|_| io::Error::other("revoked"))?
-        } else if let Some((host, ticket)) = &self.restore {
-            host.backup_restore_publication(*ticket, || self.publish_native(operation))
-                .map_err(|error| {
-                    self.refused
-                        .store(Status::from(error) as u32, Ordering::Relaxed);
-                    io::Error::other("restore revoked")
-                })?
         } else if let Some((host, token, binding, authority, revision)) = &self.preliminary {
             host.save_scope_publication(*token, *binding, *authority, *revision, || {
                 self.publish_native(operation)
@@ -328,7 +313,6 @@ unsafe fn scope<'a>(scope: KlLocalScope) -> Result<(BorrowedFd<'a>, Fence), Stat
         thread: std::thread::current().id(),
         refused: AtomicU32::new(0),
         core: None,
-        restore: None,
         preliminary: None,
     };
     fence.check().map_err(|_| Status::StaleEpoch)?;
@@ -1172,188 +1156,6 @@ fn save_scoped(
     }
 }
 
-struct RestoreOperation {
-    host: Arc<CoreHost>,
-    ticket: BackupRestoreTicket,
-    finished: bool,
-}
-impl RestoreOperation {
-    fn new(c: &Context) -> Result<Self, Status> {
-        Ok(Self {
-            host: c.host.clone(),
-            ticket: c
-                .host
-                .backup_restore_ticket(c.token, c.binding)
-                .map_err(Status::from)?,
-            finished: false,
-        })
-    }
-    fn new_expected(c: &Context, revision: u64) -> Result<Self, Status> {
-        Ok(Self {
-            host: c.host.clone(),
-            ticket: c
-                .host
-                .backup_restore_ticket_at_revision(c.token, c.binding, revision)
-                .map_err(Status::from)?,
-            finished: false,
-        })
-    }
-    fn complete(mut self, result: Result<(), Status>) -> Result<(), Status> {
-        let close = result.is_ok() || matches!(result, Err(Status::CommitUncertain));
-        let finished = self.host.backup_restore_finish(self.ticket, close);
-        self.finished = true;
-        match result {
-            Ok(()) => finished.map_err(|_| Status::CommitUncertain),
-            Err(error) => Err(error),
-        }
-    }
-}
-impl Drop for RestoreOperation {
-    fn drop(&mut self) {
-        if !self.finished {
-            let _ = self.host.backup_restore_finish(self.ticket, false);
-        }
-    }
-}
-
-/// Legacy ABI without a recovery-directory grant. It cannot prove that an
-/// existing persisted draft is safe to retire, so refuses without filesystem IO.
-/// Native must use kl_local_restore_backup_recovery with all three grants.
-///
-/// # Safety
-/// Existing bounded-input contract is retained; no pointer is dereferenced.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_local_restore_backup(
-    host_handle: u64,
-    handle: u64,
-    vault: KlLocalScope,
-    root: *const u8,
-    root_len: usize,
-    vault_id: *const u8,
-    vault_id_len: usize,
-    limit: u32,
-    name: *const u8,
-    name_len: usize,
-    password: *const u8,
-    password_len: usize,
-) -> u32 {
-    // This legacy ABI cannot prove that no persisted recovery draft exists:
-    // it has no borrowed recovery directory. Keep the symbol, fail closed.
-    let _ = (
-        vault,
-        root,
-        root_len,
-        vault_id,
-        vault_id_len,
-        name,
-        name_len,
-        password,
-        password_len,
-    );
-    guard(|| {
-        if limit == 0 || limit > 100 {
-            return Err(Status::InvalidArgument);
-        }
-        let c = context(host_handle, handle)?;
-        RestoreOperation::new(&c)?.complete(Err(Status::RecoveryRequired))
-    })
-}
-
-struct RestoreBackupSelection<'a> {
-    name: &'a str,
-    password: &'a str,
-    expected: Option<[u8; 32]>,
-}
-unsafe fn restore_backup(
-    c: &Context,
-    ticket: BackupRestoreTicket,
-    vault: KlLocalScope,
-    recovery: KlLocalScope,
-    workspace: &vault_storage::backup::BackupWorkspace<'_>,
-    selected: RestoreBackupSelection<'_>,
-) -> Result<(), Status> {
-    let RestoreBackupSelection {
-        name,
-        password,
-        expected,
-    } = selected;
-    let backup = workspace.read_snapshot(name).map_err(backup_status)?;
-    if expected.is_some_and(|hash| vault_storage::backup::ciphertext_fingerprint(&backup) != hash) {
-        return Err(Status::Conflict);
-    }
-    let verification = c.host.verify_backup_snapshot(
-        &KdbxCodec,
-        &backup,
-        UnlockCredentials {
-            password: Some(password),
-            keyfile: None,
-        },
-    );
-    // A KDF result (including an authentication error) must not outlive the
-    // source/session/authority snapshot that requested it.
-    c.host
-        .backup_restore_publication(ticket, || ())
-        .map_err(Status::from)?;
-    verification.map_err(Status::from)?;
-    let (fd, mut fence) = unsafe { scope(vault)? };
-    fence.restore = Some((c.host.clone(), ticket));
-    let provider = c
-        .file
-        .bind(fd, &fence)
-        .map_err(|error| fence.error(storage(error)))?;
-    let observed = provider
-        .read_snapshot(&c.name)
-        .map_err(|error| fence.error(storage(error)))?;
-    c.host
-        .save_check_base(c.binding, &observed)
-        .map_err(Status::from)?;
-    let (recovery_fd, mut recovery_fence) = unsafe { scope(recovery)? };
-    recovery_fence.restore = Some((c.host.clone(), ticket));
-    let store = c
-        .recovery
-        .bind(recovery_fd, &recovery_fence)
-        .map_err(|error| recovery_fence.error(storage(error)))?;
-    store
-        .recover_transaction()
-        .map_err(|error| recovery_fence.error(storage(error)))?;
-    let saved_recovery = match store.read() {
-        Ok(blob) => {
-            if blob.disposition(c.id, &observed.bytes).map_err(storage)?
-                != RecoveryDisposition::AlreadySaved
-            {
-                return Err(Status::RecoveryRequired);
-            }
-            Some((blob.fingerprint(), blob.candidate()))
-        }
-        Err(StorageError::NotFound) => None,
-        Err(error) => return Err(recovery_fence.error(storage(error))),
-    };
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|_| Status::Internal)?
-        .as_secs();
-    workspace
-        .create_restore_snapshot(now, &observed.bytes, name)
-        .map_err(|error| match error {
-            vault_storage::backup::BackupError::Uncertain => Status::CommitUncertain,
-            _ => Status::RecoveryRequired,
-        })?;
-    if let Some((fingerprint, candidate)) = saved_recovery {
-        store
-            .retire(fingerprint)
-            .map_err(|error| recovery_fence.error(storage(error)))?;
-        c.host
-            .backup_restore_recovery_retired(ticket, c.id, candidate)
-            .map_err(Status::from)?;
-    }
-    provider
-        .commit(&c.name, &backup, Some(observed.version))
-        .map_err(|error| fence.error(storage(error)))?;
-    workspace
-        .complete_restore_rotation(now)
-        .map_err(|_| Status::CommitUncertain)?;
-    Ok(())
-}
 /// # Safety
 /// out is nonaliasing writable state storage, cleared even on failure.
 #[unsafe(no_mangle)]

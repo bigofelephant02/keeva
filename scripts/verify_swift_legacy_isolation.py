@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ['FileAccess.swift', 'WriteDirectoryAccess.swift', 'ReadSourceBinding.swift',
            'LocalWriteBinding.swift', 'RecoveryWorkspace.swift']
 INSTANCE = ['edit', 'mutate', 'createEntry', 'editEntry', 'changeCredentials',
-            'addAttachment', 'restoreBackup', 'save', 'state']
+            'addAttachment', 'save', 'state']
 STATIC = ['unlockSource', 'restore', 'bindLegacy']
 GRANTS = ['legacyVaultAccess', 'legacyVault', 'legacyRecoveryAccess', 'legacyRecovery']
 
