@@ -56,19 +56,19 @@ class CommandResult {
   final CommandFailure? failure;
 }
 
-void _ignoreCommand() {}
-void _ignoreArgument(Object? _) {}
-
 class CommandBinding {
-  const CommandBinding({required this.enabled, required this.execute})
-    : _result = null;
+  const CommandBinding({
+    required this.enabled,
+    required FutureOr<void> Function() execute,
+  }) : _execute = execute,
+       _result = null;
   const CommandBinding.withResult({
     required this.enabled,
     required FutureOr<CommandResult> Function() execute,
   }) : _result = execute,
-       execute = _ignoreCommand;
+       _execute = null;
   final bool Function() enabled;
-  final FutureOr<void> Function() execute;
+  final FutureOr<void> Function()? _execute;
   final FutureOr<CommandResult> Function()? _result;
   CommandBinding guardedBy(bool Function() current) => CommandBinding.withResult(
     enabled: () => current() && enabled(),
@@ -78,7 +78,7 @@ class CommandBinding {
   Future<CommandResult> _run() async {
     final result = _result;
     if (result != null) return await result();
-    await execute();
+    await _execute!();
     return const CommandResult.handled();
   }
 }
@@ -90,20 +90,23 @@ class ArgumentCommand<T> {
 }
 
 class ArgumentBinding<T> {
-  const ArgumentBinding({required this.enabled, required this.execute})
-    : _result = null;
+  const ArgumentBinding({
+    required this.enabled,
+    required FutureOr<void> Function(T) execute,
+  }) : _execute = execute,
+       _result = null;
   const ArgumentBinding.withResult({
     required this.enabled,
     required FutureOr<CommandResult> Function(T) execute,
   }) : _result = execute,
-       execute = _ignoreArgument;
+       _execute = null;
   final bool Function(T) enabled;
-  final FutureOr<void> Function(T) execute;
+  final FutureOr<void> Function(T)? _execute;
   final FutureOr<CommandResult> Function(T)? _result;
   Future<CommandResult> _run(T value) async {
     final result = _result;
     if (result != null) return await result(value);
-    await execute(value);
+    await _execute!(value);
     return const CommandResult.handled();
   }
 }
@@ -170,6 +173,8 @@ class ActionRegistry {
   bool isArgumentEnabled<T>(ArgumentCommand<T> command, T argument) {
     try {
       return _argumentAvailability[command]?.call(argument) ?? false;
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       return false;
     }
@@ -190,6 +195,8 @@ class ActionRegistry {
   bool isEnabled(AppCommand command) {
     try {
       return bindings[command]?.enabled() ?? false;
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       return false;
     }
