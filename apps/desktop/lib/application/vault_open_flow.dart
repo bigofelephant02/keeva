@@ -226,16 +226,17 @@ class VaultOpenFlow<T extends VaultLocation> {
   Future<void> releaseUnretainedSelection(String id) async {
     if (_retainedSelection() == id) return;
     final operation = _windowOperation();
-    final bool released;
+    bool current() => _windowOperation() == operation && _retainedSelection() != id;
     try {
-      released = await _files.release(id);
+      await _files.release(id);
     } on Exception {
-      if (_windowOperation() == operation && _retainedSelection() != id) {
+      if (current()) {
         _onReleaseFailure?.call('无法完成旧文件授权的清理。');
       }
       return;
     }
-    if (released) {
+    // Both acknowledgements prove this selection is no longer owned.
+    if (current()) {
       _onReleased?.call(id);
     }
   }

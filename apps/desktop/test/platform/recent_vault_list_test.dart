@@ -20,12 +20,15 @@ class _PreparedLocation extends PreparedVaultLocation {
 }
 
 class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
-  _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record, this.retire);
+  _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record, this.retire, {
+    this.wasOwned = true,
+  });
 
   final Future<VaultLocation?> Function() pick;
   final Future<VaultLocation> Function(String) read;
   final Future<RecentLocation?> Function() readLastOpened;
   final Future<void> Function(String) record, retire;
+  final bool wasOwned;
 
   @override
   Future<VaultLocation?> choose({String? currentSelection}) => pick();
@@ -42,7 +45,7 @@ class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
   @override
   Future<bool> release(String selection) async {
     await retire(selection);
-    return true;
+    return wasOwned;
   }
 }
 
@@ -71,6 +74,31 @@ VaultOpenFlow<VaultLocation> _flow({
 );
 
 void main() {
+  test('an already retired selection clears the current provisional candidate', () async {
+    final retired = <String>[];
+    final flow = VaultOpenFlow<VaultLocation>(
+      files: _SelectionAccess(
+        () async => null,
+        (_) async => fail('unexpected reopen'),
+        () async => null,
+        (_) async => fail('unexpected remember'),
+        (_) async {},
+        wasOwned: false,
+      ),
+      prepareReplacement: (_) async => true,
+      adopt: (_, _, _, _) => fail('unexpected adoption'),
+      windowOperation: () => 0,
+      canOpen: () => true,
+      onOpenFailure: (failure) => throw failure,
+      currentSelection: () => 'candidate',
+      retainedSelection: () => null,
+      onReleased: retired.add,
+      onRememberFailure: fail,
+    );
+    await flow.releaseUnretainedSelection('candidate');
+    expect(retired, ['candidate']);
+  });
+
   test('a retired native candidate cannot publish the window selection', () async {
     var current = true;
     final released = <String>[];
