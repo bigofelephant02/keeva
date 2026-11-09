@@ -259,7 +259,11 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
     }
     if (!restore && unlocked.editable && ordinaryRegistration != null) {
       ordinaryWriter = await authorizeUnlockVaultEditing(
-        adopt: access.adoptWriter,
+        adopt: (receipt) => access.adoptWriter(
+          receipt,
+          selection: selection,
+          ticket: scope['ticket'] as String,
+        ),
         session: session,
         source: unlocked.source.toInt(),
         registration: ordinaryRegistration,
@@ -268,27 +272,16 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       );
       if (!isCurrent()) throw _staleUnlock();
     }
-    final accepted = await access.activate({
-      'selection': selection,
-      'ticket': scope['ticket'],
-      'host': unlocked.host.toInt(),
-      'source': unlocked.source.toInt(),
-      'handle': unlocked.sessionHandle.toInt(),
-      'epoch': unlocked.epoch.toInt(),
-      'editable': unlocked.editable,
-      'vaultName': unlocked.vaultName,
-      if (!restore) 'unlockAttempt': scope['unlockAttempt'],
-      if (restored != null) ...{
-        'registration': restored.registration.toInt(),
-        'writer': restored.writer.toInt(),
-        'authority': restored.authority.toInt(),
-      },
-      if (ordinaryWriter != null) ...{
-        'registration': ordinaryRegistration,
-        'writer': ordinaryWriter.writer.toInt(),
-        'authority': ordinaryWriter.authority.toInt(),
-      },
-    });
+    final accepted = await access.activate(
+      unlocked,
+      selection: selection,
+      ticket: scope['ticket'] as String,
+      unlockAttempt: restore ? null : scope['unlockAttempt'] as int,
+      registration: restored?.registration.toInt() ??
+          (ordinaryWriter == null ? null : ordinaryRegistration),
+      writer: (restored?.writer ?? ordinaryWriter?.writer)?.toInt(),
+      authority: (restored?.authority ?? ordinaryWriter?.authority)?.toInt(),
+    );
     if (!isCurrent()) throw _staleUnlock();
     if (accepted != true) throw _staleUnlock();
     published = true;
@@ -403,12 +396,7 @@ Future<void> revokePlatformVaultUnlock(
 ) async {
   final session = result.session;
   try {
-    await access.revoke({
-      'selection': session.selection,
-      'host': session.host,
-      'handle': session.handle,
-      'epoch': session.epoch,
-    });
+    await access.revoke(session);
   } catch (_) {
     /* A later source change may already have revoked the view. */
   }

@@ -197,7 +197,7 @@ PlatformException _editingError(frb.BridgeEditingAuthorizationError error) =>
 /// The caller owns the ordinary unlock scope and must close it even when an
 /// authorization reply is lost. No directory selector is invoked here.
 Future<frb.BridgeEditingAuthorization> authorizeUnlockVaultEditing({
-  required Future<bool> Function(Map<String, dynamic>) adopt,
+  required Future<bool> Function(frb.BridgeEditingAuthorization) adopt,
   required BridgeUnlockState session,
   required int source,
   required int registration,
@@ -210,18 +210,7 @@ Future<frb.BridgeEditingAuthorization> authorizeUnlockVaultEditing({
     source: source,
     registration: registration,
     isCurrent: isCurrent,
-    adopt: (value) => adopt({
-      'selection': session.selection,
-      'ticket': ticket,
-      'host': session.host,
-      'source': source,
-      'registration': registration,
-      'handle': session.handle,
-      'epoch': session.epoch,
-      'writer': value.writer.toInt(),
-      'authority': value.authority.toInt(),
-      'reusedWriter': false,
-    }),
+    adopt: adopt,
   );
 }
 
