@@ -11,7 +11,6 @@ acceptance-probe = ["authorized-storage"]
 # Formal borrowed-directory adapter. Opt-in only; no default/product ABI enables it.
 authorized-storage = ["dep:vault_application", "dep:sha2", "dep:rustix"]
 # Qualified create-only upgrade destination; not enabled by Native yet.
-copy-upgrade = ["authorized-storage", "vault_application/copy-upgrade", "dep:vault_domain", "vault_kdbx/copy-upgrade"]
 # Enables the independent formal-session codec in the synthetic CLI only.
 local-write = ["vault_kdbx/local-write", "vault_application/local-write"]
 # Durable encrypted edits in an explicitly authorized private app directory.
@@ -48,7 +47,3 @@ workspace = true
 [[example]]
 name = "edit_synthetic_fixture"
 required-features = ["dev-fixtures"]
-
-[[example]]
-name = "create_upgrade_synthetic"
-required-features = ["dev-fixtures", "copy-upgrade"]

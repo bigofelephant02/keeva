@@ -26,8 +26,6 @@ pub(super) fn clear_backup_read_host(owner: Option<u64>) {
     vault_creation::clear(owner);
     restore_unlock::clear(owner);
 }
-#[cfg(feature = "copy-product")]
-mod copy;
 mod creation;
 mod credentials;
 #[path = "platform_save_port.rs"]
@@ -106,8 +104,6 @@ pub(super) fn drain() {
     vault_creation::clear(None);
     restore_unlock::clear(None);
     creation::drain();
-    #[cfg(feature = "copy-product")]
-    copy::drain();
     CONTEXTS.lock().unwrap_or_else(|p| p.into_inner()).clear();
     platform_save_port::drain(None);
 }
@@ -119,8 +115,6 @@ pub(super) fn remove_host(host: u64) {
     vault_creation::clear(Some(host));
     restore_unlock::clear(Some(host));
     creation::remove_host(host);
-    #[cfg(feature = "copy-product")]
-    copy::remove_host(host);
     CONTEXTS
         .lock()
         .unwrap_or_else(|p| p.into_inner())

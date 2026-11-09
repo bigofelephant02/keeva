@@ -11,10 +11,6 @@ mod encoding;
 mod session_codec;
 #[cfg(feature = "local-write")]
 pub use session_codec::EditableKdbxCodec;
-#[cfg(feature = "copy-upgrade")]
-mod copy_upgrade;
-#[cfg(feature = "copy-upgrade")]
-pub use copy_upgrade::UpgradeCopyCodec;
 mod authentication;
 #[cfg(feature = "local-write")]
 mod creation;

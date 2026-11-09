@@ -9,7 +9,6 @@ publish.workspace = true
 # Formal save lifecycle, independent from synthetic fixture adapters.
 local-write = []
 # Not exposed by Native until copy-only storage and interop gates pass.
-copy-upgrade = ["local-write"]
 dev-fixtures = []
 
 [dependencies]
@@ -25,4 +24,3 @@ serde_json = "1"
 
 [lints]
 workspace = true
-

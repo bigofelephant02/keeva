@@ -26,16 +26,15 @@ def main():
     extra = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
     if not args.skip_tests:
         run(['cargo', 'test', *extra, '--locked', '-p', 'vault_native', '--features', 'acceptance-storage-probe', '--lib', 'acceptance_probe'])
-    for feature in ['local-product', 'copy-product']:
-        graph = run(['cargo', 'tree', *extra, '--locked', '-p', 'vault_native', '--features', feature,
-                     '--edges', 'normal,build,features'], capture_output=True, text=True).stdout
-        if 'feature "acceptance-probe"' in graph or 'feature "acceptance-storage-probe"' in graph:
-            raise SystemExit('Acceptance observer entered a product feature graph')
+    graph = run(['cargo', 'tree', *extra, '--locked', '-p', 'vault_native', '--features', 'local-product',
+                 '--edges', 'normal,build,features'], capture_output=True, text=True).stdout
+    if 'feature "acceptance-probe"' in graph or 'feature "acceptance-storage-probe"' in graph:
+        raise SystemExit('Acceptance observer entered a product feature graph')
     if platform.system() != 'Darwin':
         raise SystemExit('Artifact/Swift checks require macOS; Rust tests completed')
     archives = []
-    for target, features in [('target/acceptance-product', 'copy-product'),
-                             ('target/acceptance-stage-probe', 'copy-product,acceptance-storage-probe')]:
+    for target, features in [('target/acceptance-product', 'local-product'),
+                             ('target/acceptance-stage-probe', 'local-product,acceptance-storage-probe')]:
         run(['cargo', 'build', *extra, '--locked', '-p', 'vault_native', '--features', features, '--release', '--target-dir', target])
         archives.append(ROOT/target/'release/libvault_native.a')
     found = []

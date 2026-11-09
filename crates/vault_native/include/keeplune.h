@@ -853,38 +853,6 @@ uint32_t kl_local_new_create(uint64_t host, uint64_t request, KlLocalScope desti
 uint32_t kl_local_new_cancel(uint64_t host, uint64_t request);
 uint32_t kl_local_new_close(uint64_t host, uint64_t request);
 
-/* Optional copy extension1, enabled only with copy-product. version is0 in
- * reader and local-only archives. Existing main ABI6/local ABI1 unchanged.
- * All inputs use local scope/credential bounds; out context/state zero on errors.
- * prepare reauthenticates qualified4.0 into a dedicated copy-only session, binds
- * one exact directory/name, prepays bounded candidate and retains NO descriptor,
- * callback, path or original credential string/keyfile. At most16 contexts/image.
- * No source overwrite API. Existing targets are refused by create-no-replace.
- * Every call is synchronous on its originating callback thread; no reentry.
- */
-uint32_t kl_copy_abi_version(void);
-uint32_t kl_copy_prepare(uint64_t host, uint64_t source, KlLocalScope destination,
-    const uint8_t *name, size_t name_len, const uint8_t *password, size_t password_len,
-    const uint8_t *keyfile, size_t keyfile_len, uint32_t flags, uint64_t *out_context);
-uint32_t kl_copy_create(uint64_t host, uint64_t context, KlLocalScope destination);
-/* Explicit same-target fresh-scope transaction recovery and exact byte check.
- * Unknown content is retained/refused. Only verified absence permits retry.
- */
-uint32_t kl_copy_reconcile(uint64_t host, uint64_t context, KlLocalScope destination);
-/* phase:0 prepared,1 creating,2 reconciling,3 needs reconciliation,4 created.
- * Only metadata. Native must finish its complete accessor before reporting4.
- */
-uint32_t kl_copy_state(uint64_t host, uint64_t context, uint32_t *out_phase);
-/* After COMPLETE accessor exits with error/revocation, even after inner success,
- * downgrade to uncertainty. Also usable by an observer; no IO gate is acquired.
- */
-uint32_t kl_copy_scope_failed(uint64_t host, uint64_t context);
-/* Close dedicated session immediately, without waiting for in-flight bulk IO.
- * Preserve destination/journal evidence. lock_all/source revoke/host destroy
- * also invalidate late results and namespace actions; close twice is invalid.
- */
-uint32_t kl_copy_close(uint64_t host, uint64_t context);
-
 /* Trusted platform-only protected store, callback version 1. Never pass through
  * Dart/FRB DTOs. context is non-NULL and thread-safe; all callbacks are required.
  * Register copies this table and takes one context retain; unregister/host destroy

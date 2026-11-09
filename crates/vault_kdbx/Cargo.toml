@@ -19,7 +19,6 @@ zeroize = "1"
 # Not enabled in the product Native until write qualification and recovery UI.
 local-write = ["keepass/save_kdbx4", "vault_application/local-write"]
 # Explicit 4.0 -> 4.1 copy preparation; never an overwrite codec.
-copy-upgrade = ["local-write", "vault_application/copy-upgrade"]
 # Synthetic fixtures only. Product builds do not include a writer yet.
 dev-fixtures = ["keepass/save_kdbx4", "vault_application/dev-fixtures"]
 
@@ -50,7 +49,6 @@ serde_json.workspace = true
 [lints]
 workspace = true
 
-
 [[example]]
 name = "inspect_synthetic_write_status"
 required-features = ["dev-fixtures"]
@@ -58,10 +56,6 @@ required-features = ["dev-fixtures"]
 [[example]]
 name = "make_resource_fixture"
 required-features = ["dev-fixtures"]
-
-[[example]]
-name = "upgrade_synthetic_fixture"
-required-features = ["dev-fixtures", "copy-upgrade"]
 
 [[example]]
 name = "edit_history_synthetic_fixture"

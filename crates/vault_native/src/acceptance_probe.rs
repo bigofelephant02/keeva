@@ -1,4 +1,4 @@
-//! Test-only ABI. Never compiled by local-product or copy-product alone.
+//! Test-only ABI. Never compiled by local-product alone.
 use std::{cell::Cell, ffi::c_void};
 use vault_storage::acceptance_probe::{self as storage_probe, Stage};
 type Callback = unsafe extern "C" fn(*mut c_void, u32);

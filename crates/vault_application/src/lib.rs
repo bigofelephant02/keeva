@@ -4,8 +4,6 @@
 #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
 pub mod save;
 
-#[cfg(feature = "copy-upgrade")]
-pub mod copy_upgrade;
 
 #[cfg(feature = "local-write")]
 pub mod creation;
@@ -168,12 +166,6 @@ pub trait VaultDocument: Send {
         &self,
         _mutation: vault_domain::VaultMutation<'_>,
     ) -> Result<StagedEdit, CoreError> {
-        Err(CoreError::UnsupportedFormat)
-    }
-
-    /// Explicit version-upgrade copy only. Does not grant save/edit authority.
-    #[cfg(feature = "copy-upgrade")]
-    fn encode_upgrade_copy(&self) -> Result<Vec<u8>, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
 

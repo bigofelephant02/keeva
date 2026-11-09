@@ -9,10 +9,9 @@ publish.workspace = true
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [features]
-# Internal acceptance artifact only; absent from local-product/copy-product.
+# Internal acceptance artifact only; absent from local-product.
 acceptance-storage-probe = ["local-product", "vault_storage/acceptance-probe"]
 # Product-only local write/recovery ABI; independently qualified before app use.
-copy-product = ["local-product", "vault_storage/copy-upgrade", "vault_kdbx/copy-upgrade"]
 local-product = ["dep:vault_storage", "vault_storage/backup-store", "vault_storage/quick-unlock-store", "vault_application/local-write", "vault_kdbx/local-write", "dep:serde"]
 
 [dependencies]

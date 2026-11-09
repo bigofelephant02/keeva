@@ -91,7 +91,6 @@ ADR045新增正式 `inspectRecovery`／`retireRecovery`：Native封装完整加�
 
 ADR046：主应用现已编入上述正式模块并链接独立local-product归档，接通合格4.1字段编辑／保存、恢复／放弃与关闭选择；前述“未编入”描述仅对应早期阶段。4.0仍只读，原主应用运行包未替换。实际GUI与最终源nonce硬化的验证范围分别见docs/macos-desktop-editing-evidence.json。
 
-ADR049：`UpgradeCopyBinding.swift`使用独立copy-product归档的可选copy ABI1，提供明确4.0副本重新认证、create-only保存与确切目标重授权核对，不编入当前主Runner。四认证及24组独立保真见docs/macos-native-copy-evidence.json；真实沙盒和另存UI仍待完成。
 
 
 ## Attachment operations (main ABI10 / local extension1)

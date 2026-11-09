@@ -1418,12 +1418,6 @@ pub unsafe extern "C" fn kl_group_entries_page(
     })
 }
 
-/// Optional explicitly qualified copy extension. Zero in reader/local-only images.
-#[unsafe(no_mangle)]
-pub extern "C" fn kl_copy_abi_version() -> u32 {
-    u32::from(cfg!(all(unix, feature = "copy-product")))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

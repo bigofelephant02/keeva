@@ -47,17 +47,13 @@ def main() -> None:
     if platform.system() in ("Darwin", "Linux"):
         run("cargo", "test", "-p", "vault_storage", "--features", "dev-fixtures", "--locked")
         run("cargo", "test", "-p", "vault_storage", "--features", "authorized-storage", "--locked")
-        run("cargo", "test", "-p", "vault_storage", "--features", "copy-upgrade", "--locked")
         run("cargo", "test", "-p", "vault_storage", "--features", "recovery-store", "--locked")
         run("cargo", "test", "-p", "vault_storage", "--features", "backup-store", "--locked")
         run("cargo", "clippy", "-p", "vault_storage", "--features", "recovery-store", "--all-targets", "--locked", "--", "-D", "warnings")
         run("cargo", "clippy", "-p", "vault_storage", "--features", "authorized-storage", "--all-targets", "--locked", "--", "-D", "warnings")
         run("cargo", "test", "-p", "vault_kdbx", "--features", "dev-fixtures", "--locked")
         run("cargo", "test", "-p", "vault_kdbx", "--features", "local-write", "--locked")
-        run("cargo", "test", "-p", "vault_application", "--features", "copy-upgrade", "--locked")
-        run("cargo", "test", "-p", "vault_kdbx", "--features", "copy-upgrade", "--locked")
         run("cargo", "test", "-p", "vault_native", "--features", "local-product", "--locked")
-        run("cargo", "test", "-p", "vault_native", "--features", "copy-product", "--locked")
         run("cargo", "test", "-p", "vault_native", "--features", "acceptance-storage-probe", "--locked")
     run("cargo", "test", "--manifest-path", "vendor/keepass/Cargo.toml",
         "--target-dir", "target/vendor-tests", "--lib", "keeplune", "--features", "save_kdbx4", "--locked")
