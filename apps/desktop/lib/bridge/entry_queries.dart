@@ -33,6 +33,12 @@ Future<BridgeEntryPage> readEntryPage(
       offset: BigInt.from(offset),
       query: request,
     );
+    if (typed.epoch != BigInt.from(session.epoch)) {
+      throw PlatformException(
+        code: 'staleEpoch',
+        message: entryPageErrorMessage(frb.BridgeReadError.staleEpoch),
+      );
+    }
     final page = BridgeEntryPage.fromFrb(typed);
     if (page == null || page.offset != offset) throw StateError('Invalid typed entry projection');
     return page;
@@ -41,6 +47,8 @@ Future<BridgeEntryPage> readEntryPage(
       code: error.name,
       message: entryPageErrorMessage(error),
     );
+  } on PlatformException {
+    rethrow;
   } on UnimplementedError {
     rethrow;
   } catch (_) {

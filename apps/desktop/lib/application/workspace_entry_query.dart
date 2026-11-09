@@ -12,7 +12,6 @@ import 'window_navigation.dart';
 Future<List<Map<String, dynamic>>?> _collectWorkspaceEntries({
   required Future<BridgeEntryPage> Function(int offset) read,
   required bool Function() isCurrent,
-  int? expectedEpoch,
   Set<String>? wanted,
 }) async {
   final matches = <Map<String, dynamic>>[];
@@ -22,12 +21,8 @@ Future<List<Map<String, dynamic>>?> _collectWorkspaceEntries({
   var offset = 0;
   do {
     final page = await read(offset);
-    if (!isCurrent() ||
-        (expectedEpoch != null && page.epoch != expectedEpoch)) {
-      return null;
-    }
-    if (page.revision == null ||
-        (revision != null && revision != page.revision) ||
+    if (!isCurrent()) return null;
+    if ((revision != null && revision != page.revision) ||
         (epoch != null && epoch != page.epoch) ||
         (total != null && total != page.total)) {
       throw PlatformException(code: 'core_10', message: '条目列表已改变，请重试加载');
@@ -127,7 +122,6 @@ class WorkspaceEntryListState {
       order: selection.entrySort.order,
       descending: selection.entrySort.descending,
       offset: offset,
-      expectedEpoch: access is RustVaultWorkspaceAccess ? access.session.epoch : null,
       sessionIsCurrent: current,
       update: update,
       clearVisible: clearVisible,
@@ -159,7 +153,6 @@ class WorkspaceEntryListState {
     required EntryOrder order,
     required bool descending,
     required int offset,
-    int? expectedEpoch,
     required bool Function() sessionIsCurrent,
     required void Function(void Function()) update,
     bool clearVisible = false,
@@ -188,7 +181,6 @@ class WorkspaceEntryListState {
         order: order,
         descending: descending,
         offset: offset,
-        expectedEpoch: expectedEpoch,
       );
     } on UnimplementedError {
       rethrow;
@@ -269,7 +261,6 @@ Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
   required EntryOrder order,
   required bool descending,
   required int offset,
-  int? expectedEpoch,
 }) async {
   final wanted = location.favorites ? favorites.toSet() : null;
   for (var attempt = 0; attempt < 2 && isCurrent(); attempt++) {
@@ -282,7 +273,6 @@ Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
           tag: location.favorites ? null : tag,
         ),
         isCurrent: isCurrent,
-        expectedEpoch: expectedEpoch,
         wanted: wanted,
       );
       if (matches == null || !isCurrent()) return null;

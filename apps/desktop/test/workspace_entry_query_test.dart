@@ -135,7 +135,6 @@ void main() {
         );
       },
       isCurrent: () => true,
-      expectedEpoch: 1,
       order: EntryOrder.title,
       descending: false,
       offset: 100,

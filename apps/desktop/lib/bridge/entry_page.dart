@@ -21,11 +21,11 @@ class BridgeEntryPage {
     required this.epoch,
     required this.total,
     required this.entries,
-    this.revision,
+    required this.revision,
     this.offset = 0,
   });
   final int epoch;
-  final int? revision;
+  final int revision;
   final int offset;
   final int total;
   final List<Map<String, dynamic>> entries;
