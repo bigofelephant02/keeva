@@ -44,6 +44,8 @@ Future<frb.BridgeGroupPage> readGroupPage(
         _ => '无法读取分组，请重新打开密码库',
       },
     );
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw PlatformException(
       code: 'bridge_unavailable',

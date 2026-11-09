@@ -126,6 +126,8 @@ class WorkspaceEntryDetailState {
         id: id,
         isCurrent: current,
       );
+    } on UnimplementedError {
+      rethrow;
     } catch (failure) {
       if (current()) {
         update(() {

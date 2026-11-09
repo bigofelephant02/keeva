@@ -190,6 +190,8 @@ class WorkspaceEntryListState {
         offset: offset,
         expectedEpoch: expectedEpoch,
       );
+    } on UnimplementedError {
+      rethrow;
     } catch (failure) {
       if (!isCurrent()) return;
       update(() {

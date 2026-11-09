@@ -67,6 +67,8 @@ Future<String> readEntryField(
     throw _error(e);
   } on PlatformException {
     rethrow;
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw PlatformException(
       code: 'bridge_unavailable',

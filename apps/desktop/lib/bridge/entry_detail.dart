@@ -72,6 +72,8 @@ Future<frb.BridgeEntryDetail> readEntryDetail(
         _ => '无法读取条目，请重新打开密码库',
       },
     );
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw PlatformException(
       code: 'bridge_unavailable',

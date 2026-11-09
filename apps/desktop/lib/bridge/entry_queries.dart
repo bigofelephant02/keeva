@@ -41,6 +41,8 @@ Future<BridgeEntryPage> readEntryPage(
       code: error.name,
       message: entryPageErrorMessage(error),
     );
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw PlatformException(
       code: 'bridge_unavailable',

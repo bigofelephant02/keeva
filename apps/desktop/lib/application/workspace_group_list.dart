@@ -78,6 +78,8 @@ class WorkspaceGroupList {
         total = page.total;
         _revision = page.revision;
       });
+    } on UnimplementedError {
+      rethrow;
     } catch (failure) {
       if (current()) update(() => onFailure(failure));
     }
