@@ -362,8 +362,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }
       try {
         return await vaultOpenFlow.adoptCreated(
-          location.selection,
-          read: files.refresh,
+          location,
+          resolve: (created) => files.refresh(created.selection),
           isCurrent: current,
           finishTransfer: () async {
             if (identical(_creationAttempt, creation)) await _finishCreation();

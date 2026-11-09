@@ -120,8 +120,6 @@ class VaultOpenFlow<T extends VaultLocation> {
     required bool Function() isCurrent,
     bool remember = true,
     bool refreshing = false,
-    Future<void> Function()? finishTransfer,
-    Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
     final id = selected.selection;
     String? replaced;
@@ -149,40 +147,37 @@ class VaultOpenFlow<T extends VaultLocation> {
     } finally {
       await releaseUnretained(selected);
     }
-    bool retained() => isCurrent() && _retainedSelection() == id;
-    if (finishTransfer != null) {
-      if (!retained()) return false;
-      await finishTransfer();
-    }
-    if (afterAdoption != null) {
-      if (!retained()) return false;
-      await afterAdoption(retained);
-    }
-    return retained();
+    return isCurrent() && _retainedSelection() == id;
   }
 
   /// Transfers an already created file without retrying its creation.
   Future<bool> adoptCreated(
-    String selection, {
+    VaultLocation location, {
     required bool Function() isCurrent,
-    required Future<T> Function(String) read,
+    required Future<T> Function(VaultLocation) resolve,
     required Future<void> Function() finishTransfer,
     required Future<void> Function(bool Function() isCurrent) afterAdoption,
   }) async {
+    final selection = location.selection;
+    final bool adopted;
     try {
-      return await reloadAndAdopt(
+      adopted = await reloadAndAdopt(
         selection,
-        read: read,
+        read: (_) => resolve(location),
         isCurrent: isCurrent,
         ownsSelection: true,
-        finishTransfer: finishTransfer,
-        afterAdoption: afterAdoption,
       );
     } on UnimplementedError {
       rethrow;
     } catch (_) {
       throw vaultCreatedNotOpened();
     }
+    bool retained() => isCurrent() && _retainedSelection() == selection;
+    if (!adopted || !retained()) return false;
+    await finishTransfer();
+    if (!retained()) return false;
+    await afterAdoption(retained);
+    return retained();
   }
 
   Future<void> _rememberAdoptedSelection(
@@ -209,8 +204,6 @@ class VaultOpenFlow<T extends VaultLocation> {
     bool remember = true,
     bool ownsSelection = false,
     bool refreshing = false,
-    Future<void> Function()? finishTransfer,
-    Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
     T? selected;
     try {
@@ -238,8 +231,6 @@ class VaultOpenFlow<T extends VaultLocation> {
         isCurrent: isCurrent,
         remember: remember,
         refreshing: refreshing,
-        finishTransfer: finishTransfer,
-        afterAdoption: afterAdoption,
       );
     } finally {
       if (ownsSelection && selection != null && selection.isNotEmpty &&

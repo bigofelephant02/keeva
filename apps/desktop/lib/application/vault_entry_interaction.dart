@@ -242,8 +242,8 @@ Future<void> runVaultCreationDialog({
     untransferred = null;
     try {
       await openFlow.adoptCreated(
-        selection,
-        read: (_) async => result.location,
+        result.location,
+        resolve: (created) async => created,
         isCurrent: () => isCurrent() &&
             (currentSelection() == originalSelection || currentSelection() == selection),
         finishTransfer: creation.close,

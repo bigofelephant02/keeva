@@ -381,9 +381,10 @@ void main() {
       release: (_) async => fail('the retained selection must stay open'),
       onRememberFailure: fail,
     );
-    final result = flow.adoptSelection(
+    final result = flow.adoptCreated(
       _location('created'),
       isCurrent: () => current,
+      resolve: (created) async => created,
       finishTransfer: () {
         finishStarted.complete();
         return finishing.future;
