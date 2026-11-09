@@ -434,6 +434,13 @@ void main() {
     expect(api.events, isEmpty);
     expect(calls('endCreationScope'), 1);
   });
+  test('a lost target reply still reports missing scope withdrawal', () async {
+    scopeError = PlatformException(code: 'lost');
+    endError = MissingPluginException();
+    await expectLater(prepare(), throwsA(isA<UnimplementedError>()));
+    expect(api.events, isEmpty);
+    expect(calls('endCreationScope'), 1);
+  });
   for (final key in [
     'host',
     'registration',

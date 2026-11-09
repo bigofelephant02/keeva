@@ -224,7 +224,7 @@ class VaultCreationRequest {
         request: BigInt.from(request),
       );
     } catch (_) {}
-    await _end(_access, _attempt, granted: true);
+    await _end(_access, _attempt);
   }
 }
 
@@ -311,16 +311,12 @@ class VaultCreationAttempt {
   }
 }
 
-Future<void> _end(
-  VaultCreationAccess access,
-  String attempt, {
-  required bool granted,
-}) async {
+Future<void> _end(VaultCreationAccess access, String attempt) async {
   try {
     await access.close(attempt);
-  } on UnimplementedError {
-    if (granted) rethrow;
-  } catch (_) {}
+  } on Exception {
+    // The platform may have already retired this exact attempt.
+  }
 }
 
 Future<VaultCreationRequest?> prepareVaultCreation({
@@ -420,7 +416,8 @@ Future<VaultCreationRequest?> prepareVaultCreation({
           );
         } catch (_) {}
       }
-      await _end(access, attempt, granted: host != null);
+      // The caller knows the attempt even when the host's grant reply was lost.
+      await _end(access, attempt);
     }
   }
 }
