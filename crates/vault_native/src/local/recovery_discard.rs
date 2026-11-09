@@ -1,5 +1,4 @@
 //! Rust-owned exact-envelope confirmation and explicit discard lifecycle.
-use super::recovery_mutation::KlRecoveryMutationScopePort;
 use super::*;
 use crate::api::{
     BridgeRecoveryDiscardError as Error, BridgeRecoveryDiscardExecution as Execution,
@@ -7,6 +6,18 @@ use crate::api::{
 };
 use std::sync::atomic::AtomicUsize;
 use vault_domain::HostCursor;
+pub(super) type MutationAction = unsafe extern "C" fn(*mut c_void, KlLocalScope) -> u32;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct KlRecoveryMutationScopePort {
+    pub(super) abi_version: u32,
+    pub(super) reserved: u32,
+    pub(super) context: *mut c_void,
+    pub(super) retain: Option<unsafe extern "C" fn(*mut c_void)>,
+    pub(super) release: Option<unsafe extern "C" fn(*mut c_void)>,
+    pub(super) with_scope:
+        Option<unsafe extern "C" fn(*mut c_void, MutationAction, *mut c_void) -> u32>,
+}
 struct Owned(KlRecoveryMutationScopePort);
 unsafe impl Send for Owned {}
 unsafe impl Sync for Owned {}
@@ -359,16 +370,12 @@ pub(crate) fn prepare(owner: u64, source: u64, registration: u64) -> Result<Tick
     })()
     .map_err(status_error)
 }
-fn find_confirmation(
-    owner: u64,
-    source: Option<u64>,
-    ticket: u64,
-) -> Result<Arc<Registration>, Status> {
+fn find_confirmation(owner: u64, ticket: u64) -> Result<Arc<Registration>, Status> {
     let candidates = PORTS
         .lock()
         .map_err(|_| Status::Internal)?
         .values()
-        .filter(|r| r.owner == owner && source.is_none_or(|source| source == r.source))
+        .filter(|r| r.owner == owner)
         .cloned()
         .collect::<Vec<_>>();
     for r in candidates {
@@ -384,38 +391,9 @@ fn find_confirmation(
     }
     Err(Status::InvalidHandle)
 }
-pub(super) fn with_copy_confirmation<T>(
-    owner: u64,
-    source: u64,
-    ticket: u64,
-    action: impl FnOnce([u8; 32], [u8; 32]) -> Result<T, Status>,
-) -> Result<T, Status> {
-    let r = find_confirmation(owner, Some(source), ticket)?;
-    let _operation = r.operation.try_lock().map_err(|_| Status::Conflict)?;
-    let (stamp, c) = {
-        let state = r.state.lock().map_err(|_| Status::Internal)?;
-        (
-            state.stamp,
-            state
-                .confirmation
-                .filter(|c| c.ticket == ticket)
-                .ok_or(Status::StaleEpoch)?,
-        )
-    };
-    validate(&r, stamp)?;
-    let result = action(r.id.bytes(), c.fingerprint);
-    validate(&r, stamp)?;
-    result
-}
-#[cfg(test)]
-fn copy_confirmation(owner: u64, source: u64, ticket: u64) -> Result<([u8; 32], [u8; 32]), Status> {
-    with_copy_confirmation(owner, source, ticket, |id, fingerprint| {
-        Ok((id, fingerprint))
-    })
-}
 pub(crate) fn cancel(owner: u64, ticket: u64) -> Result<(), Error> {
     (|| {
-        let r = find_confirmation(owner, None, ticket)?;
+        let r = find_confirmation(owner, ticket)?;
         let _operation = r.operation.try_lock().map_err(|_| Status::Conflict)?;
         let mut s = r.state.lock().map_err(|_| Status::Internal)?;
         if s.confirmation.is_none_or(|c| c.ticket != ticket) {

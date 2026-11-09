@@ -2,21 +2,11 @@
 use super::*;
 mod attachments;
 mod output_scope;
-mod recovery_copy_auth;
-mod recovery_mutation;
-pub(super) use recovery_copy_auth::{
-    cancel as cancel_recovery_copy_typed, confirm as confirm_recovery_copy_typed,
-    prepare as prepare_recovery_copy_typed,
-};
 mod recovery_catalog;
 pub(super) mod recovery_discard;
 mod recovery_read;
 pub(super) use output_scope::export_entry_attachment_typed;
-pub(super) use output_scope::manual_backup;
 pub(super) use recovery_catalog::query as query_recovery_catalog_typed;
-pub(super) use recovery_mutation::{
-    finish as finish_session_copy_typed, finish_recovery as finish_recovery_copy_typed,
-};
 pub(super) use recovery_read::query_recovery_state_typed;
 mod backup;
 mod backup_read;
@@ -36,8 +26,6 @@ pub(super) fn clear_backup_read_host(owner: Option<u64>) {
     recovery_catalog::clear(owner);
     recovery_discard::clear(owner);
     vault_creation::clear(owner);
-    recovery_copy_auth::clear(owner);
-    recovery_mutation::clear(owner);
     restore_unlock::clear(owner);
 }
 #[cfg(feature = "copy-product")]
@@ -54,7 +42,6 @@ pub(super) use platform_save_port::{
     mutate_entries_typed, mutate_entry_content_typed, mutate_group_typed, mutate_metadata_typed,
     query_save_state_typed, query_structural_history_typed, safe_save_typed,
 };
-mod save_as;
 mod saved_location;
 
 use serde::Deserialize;
@@ -120,11 +107,8 @@ pub(super) fn drain() {
     recovery_catalog::clear(None);
     recovery_discard::clear(None);
     vault_creation::clear(None);
-    recovery_copy_auth::clear(None);
-    recovery_mutation::clear(None);
     restore_unlock::clear(None);
     creation::drain();
-    save_as::drain();
     #[cfg(feature = "copy-product")]
     copy::drain();
     CONTEXTS.lock().unwrap_or_else(|p| p.into_inner()).clear();
@@ -137,11 +121,8 @@ pub(super) fn remove_host(host: u64) {
     recovery_catalog::clear(Some(host));
     recovery_discard::clear(Some(host));
     vault_creation::clear(Some(host));
-    recovery_copy_auth::clear(Some(host));
-    recovery_mutation::clear(Some(host));
     restore_unlock::clear(Some(host));
     creation::remove_host(host);
-    save_as::remove_host(host);
     #[cfg(feature = "copy-product")]
     copy::remove_host(host);
     CONTEXTS

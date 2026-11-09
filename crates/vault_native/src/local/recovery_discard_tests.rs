@@ -1,5 +1,4 @@
 //! Real KDBX recovery authentication, private mutation capability only.
-use super::super::recovery_mutation::MutationAction;
 use super::*;
 use std::{
     fs::{self, File},
@@ -466,56 +465,4 @@ fn recovery_discard_second_lock_before_namespace_preserves_exact_draft() {
     assert!(r.revoked);
     assert!(r.error.is_some());
     assert_eq!(fs::read(f.path()).unwrap(), before);
-}
-#[test]
-fn recovery_discard_opaque_ticket_registers_copy_without_exporting_fingerprint() {
-    let _g = gate();
-    let f = Fixture::new(true, false);
-    let ticket = f.prepare().unwrap();
-    let port = Provider::port(&f.provider);
-    let copy_port = super::super::recovery_copy_auth::KlRecoveryCopyScopePort {
-        abi_version: port.abi_version,
-        reserved: port.reserved,
-        context: port.context,
-        retain: port.retain,
-        release: port.release,
-        with_scope: port.with_scope,
-    };
-    let mut registration = 0;
-    assert_eq!(
-        unsafe {
-            super::super::recovery_copy_auth::kl_recovery_copy_scope_register_discard(
-                f.owner,
-                f.source,
-                ticket.ticket,
-                copy_port,
-                &mut registration,
-            )
-        },
-        0
-    );
-    assert_ne!(registration, 0);
-    let receipt =
-        crate::api::prepare_recovery_copy(f.owner, f.source, registration, "fixture-only".into())
-            .unwrap();
-    assert!(crate::api::cancel_recovery_copy(f.owner, receipt.request).is_ok());
-    assert_eq!(
-        super::super::recovery_copy_auth::kl_recovery_copy_scope_unregister(f.owner, registration),
-        0
-    );
-    assert!(f.path().exists());
-    let mut wrong = 99;
-    assert_ne!(
-        unsafe {
-            super::super::recovery_copy_auth::kl_recovery_copy_scope_register_discard(
-                f.owner,
-                f.source,
-                ticket.ticket + 1,
-                copy_port,
-                &mut wrong,
-            )
-        },
-        0
-    );
-    assert_eq!(wrong, 0);
 }
