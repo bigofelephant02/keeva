@@ -43,7 +43,9 @@ FlMethodErrorResponse* listen(FlEventChannel*, FlValue*, gpointer data) {
   auto* events = static_cast<SessionEvents*>(data);
   stop(events);
   events->bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, nullptr);
-  if (events->bus == nullptr) return nullptr;
+  if (events->bus == nullptr) {
+    return fl_method_error_response_new("session_lock_unavailable", nullptr, nullptr);
+  }
   events->sleep = g_dbus_connection_signal_subscribe(
       events->bus, service, manager, "PrepareForSleep", manager_path, nullptr,
       G_DBUS_SIGNAL_FLAGS_NONE, on_signal, events, nullptr);
@@ -56,7 +58,10 @@ FlMethodErrorResponse* listen(FlEventChannel*, FlValue*, gpointer data) {
           ? g_variant_new("(u)", static_cast<guint32>(getpid()))
           : g_variant_new("(s)", id),
       G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 750, nullptr, nullptr);
-  if (resolved == nullptr) return nullptr;
+  if (resolved == nullptr) {
+    stop(events);
+    return fl_method_error_response_new("session_lock_unavailable", nullptr, nullptr);
+  }
   const gchar* path = nullptr;
   g_variant_get(resolved, "(&o)", &path);
   events->lock = g_dbus_connection_signal_subscribe(

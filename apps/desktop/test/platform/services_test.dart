@@ -6,6 +6,7 @@ import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/macos_services.dart';
 import 'package:keeplune/platform/preference_storage.dart';
+import 'package:keeplune/platform/session_lock_events.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +15,20 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('system lock activation failure reaches the stream listener', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'listen') {
+        throw PlatformException(code: 'session_lock_unavailable');
+      }
+      expect(call.method, 'cancel');
+      return null;
+    });
+    await expectLater(
+      receiveSessionLockEvents(channel).first,
+      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'session_lock_unavailable')),
+    );
+  });
 
   test('preference storage distinguishes no record from a missing provider', () async {
     const json = JsonPreferenceStorage(channel);

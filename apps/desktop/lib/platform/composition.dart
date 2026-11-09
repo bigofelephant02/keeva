@@ -22,8 +22,9 @@ import 'secure_input_access.dart';
 import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
+import 'session_lock_events.dart';
 
-const _sessionLockChannel = EventChannel('dev.keeplune/session-lock');
+const _sessionLockChannel = MethodChannel('dev.keeplune/session-lock');
 
 /// The only platform selection point for these ports. Tests override this
 /// provider with synthetic implementations, not production channel mocks.
@@ -54,7 +55,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         PlatformCapability.coreRuntime,
       },
       locations: UnsupportedLocations(),
-      systemLockEvents: _sessionLockChannel.receiveBroadcastStream(),
+      systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       runtime: AndroidDocumentRuntime(),
       secureInput: UnsupportedSecureInput(platform.name),
       documentFiles: const AndroidDocumentFiles(),
@@ -78,7 +79,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         PlatformCapability.coreRuntime,
       },
       locations: UnsupportedLocations(),
-      systemLockEvents: _sessionLockChannel.receiveBroadcastStream(),
+      systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       runtime: LinuxDocumentRuntime(),
       secureInput: UnsupportedSecureInput(platform.name),
       documentFiles: const LinuxDocumentFiles(),
