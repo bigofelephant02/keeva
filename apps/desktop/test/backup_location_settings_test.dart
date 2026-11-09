@@ -154,7 +154,7 @@ void main() {
           expect(
             find.text(
               useDefault
-                  ? '/synthetic/default/backups'
+                  ? '备份位置：默认位置'
                   : '/Volumes/Synthetic/Backups',
             ),
             findsOneWidget,
@@ -251,7 +251,7 @@ void main() {
         'preferences': const AppPreferences(appearance: 'dark').toMap(),
       });
       await tester.pumpAndSettle();
-      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.text('备份位置：默认位置'), findsOneWidget);
       expect(find.text('/Volumes/Synthetic/Foreign'), findsNothing);
       expect(
         tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
@@ -312,7 +312,7 @@ void main() {
         ..failRefreshSnapshot = true;
       await mount(tester, backend);
       await tap(tester, find.byKey(const Key('choose-backup-location')));
-      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.text('备份位置：默认位置'), findsOneWidget);
       expect(find.textContaining('上次确认的位置'), findsOneWidget);
       expect(
         tester
@@ -329,9 +329,8 @@ void main() {
     (tester) async {
       final backend = LocationBackend();
       await mount(tester, backend);
-      await tester.ensureVisible(find.byKey(const Key('backup-location-path')));
+      await tester.ensureVisible(find.text('备份位置：默认位置'));
       expect(find.text('备份位置：默认位置'), findsOneWidget);
-      expect(find.text('/synthetic/default/backups'), findsOneWidget);
       expect(find.byKey(const Key('default-backup-location')), findsNothing);
       expect(backend.saves, 0);
     },
@@ -347,7 +346,7 @@ void main() {
       expect(backend.saves, 0);
       expect(find.textContaining('不会移动或删除原位置'), findsOneWidget);
       await tap(tester, find.byKey(const Key('default-backup-location')));
-      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.text('备份位置：默认位置'), findsOneWidget);
       expect(backend.defaults, 1);
       expect(backend.saves, 0);
     },
@@ -358,7 +357,7 @@ void main() {
       final backend = LocationBackend()..cancel = true;
       await mount(tester, backend);
       await tap(tester, find.byKey(const Key('choose-backup-location')));
-      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.text('备份位置：默认位置'), findsOneWidget);
       expect(find.textContaining('无法'), findsNothing);
       expect(backend.saves, 0);
     },
@@ -379,7 +378,7 @@ void main() {
       final backend = LocationBackend()..malformedLocationReply = true;
       await mount(tester, backend);
       await tap(tester, find.byKey(const Key('choose-backup-location')));
-      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.text('备份位置：默认位置'), findsOneWidget);
       expect(find.text('已显示当前备份位置，但无法确认本次更改是否完成。'), findsOneWidget);
       expect(backend.saves, 0);
     },
@@ -392,7 +391,7 @@ void main() {
     await tap(tester, find.byKey(const Key('choose-backup-location')));
     expect(find.textContaining('PRIVATE_LOCATION_DIAGNOSTIC'), findsNothing);
     expect(find.text('已显示当前备份位置，但无法确认本次更改是否完成。'), findsOneWidget);
-    expect(find.text('/synthetic/default/backups'), findsOneWidget);
+    expect(find.text('备份位置：默认位置'), findsOneWidget);
     expect(backend.saves, 0);
   });
   testWidgets(
@@ -420,7 +419,6 @@ void main() {
     'pending directory selection disables all preference and backup actions',
     (tester) async {
       final backend = LocationBackend()
-        ..canUseVaultActions = true
         ..choosing = Completer<Object?>();
       await mount(tester, backend);
       await tap(tester, find.byKey(const Key('choose-backup-location')));
@@ -440,7 +438,6 @@ void main() {
       );
       for (final key in [
         'choose-backup-location',
-        'settings-browse-backups',
       ]) {
         expect(
           tester.widget<TextButton>(find.byKey(Key(key))).onPressed,
@@ -466,7 +463,7 @@ void main() {
         path: '/Volumes/Synthetic/Pushed',
       );
       await pushed(tester, backend.snapshot());
-      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.text('备份位置：默认位置'), findsOneWidget);
       backend.currentLocation = location(
         isDefault: false,
         path: '/Volumes/Synthetic/Chosen',
@@ -639,7 +636,7 @@ void main() {
             .onPressed,
         isNull,
       );
-      expect(find.textContaining('无法创建备份'), findsOneWidget);
+      expect(find.textContaining('备份文件夹暂时不可用'), findsOneWidget);
       expect(backend.defaults, 0);
       expect(backend.saves, 0);
     },
@@ -683,7 +680,7 @@ void main() {
         tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.system,
       );
-      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.text('备份位置：默认位置'), findsOneWidget);
       expect(
         tester
             .widget<TextButton>(find.byKey(const Key('choose-backup-location')))
@@ -704,7 +701,7 @@ void main() {
       backend.currentLocation = location(isDefault: false);
       backend.refreshSnapshot!.complete(backend.snapshot());
       await tester.pumpAndSettle();
-      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.text('备份位置：默认位置'), findsOneWidget);
       expect(find.text('/Volumes/Synthetic/Backups'), findsNothing);
       expect(find.textContaining('已取消选择，但无法刷新'), findsOneWidget);
       expect(

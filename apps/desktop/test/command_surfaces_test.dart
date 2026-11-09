@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:keeplune/entry_workspace.dart';
@@ -9,50 +10,26 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'typed_entry_workspace_flow_test.dart' show UnconfirmedWorkspaceCore;
 import 'editing_test.dart' show SyntheticCore, prepare, stageGroup;
-import 'entry_selection_shortcut_test.dart' show menu, stamp;
+import 'entry_selection_shortcut_test.dart' show menu;
 
 void main() {
   testWidgets(
-    'staged global mutation enables Save until exact pending revision is persisted',
+    'a pending change saves before switching vaults without a Save menu',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
       await stageGroup(tester, core);
-      final pendingMutations = core.mutations;
-      expect(pendingMutations, 1);
-      expect(core.dirty, true);
-      expect(core.reportedInterface!['documentEdited'], true);
-      expect(
-        (core.reportedInterface!['commandAvailability']
-            as Map)['saveRequested'],
-        true,
-      );
-      expect(
-        tester.widget<TextButton>(find.byKey(const Key('save'))).onPressed,
-        isNotNull,
-      );
-      await menu(
-        tester,
-        core,
-        'saveRequested',
-        captured: {...stamp(core), 'epoch': -1},
-      );
-      expect(core.saves, 0);
+      expect(core.mutations, 1);
       expect(core.dirty, isTrue);
+      expect(core.reportedInterface!['documentEdited'], isTrue);
+      expect(core.reportedInterface!['commandAvailability'], isNot(contains('saveRequested')));
       await menu(tester, core, 'saveRequested');
-      expect(core.mutations, pendingMutations);
+      expect(core.saves, 0);
+      await menu(tester, core, 'openRequested');
+      expect(core.mutations, 1);
       expect(core.saves, 1);
-      expect(core.dirty, false);
-      expect(core.reportedInterface!['documentEdited'], false);
-      expect(
-        (core.reportedInterface!['commandAvailability']
-            as Map)['saveRequested'],
-        false,
-      );
-      expect(
-        tester.widget<TextButton>(find.byKey(const Key('save'))).onPressed,
-        isNull,
-      );
+      expect(core.opens, 2);
+      expect(find.byKey(const Key('unlock')), findsOneWidget);
     },
   );
   testWidgets(
@@ -71,9 +48,8 @@ void main() {
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(
-        (core.reportedInterface!['commandAvailability']
-            as Map)['saveRequested'],
-        false,
+        core.reportedInterface!['commandAvailability'],
+        isNot(contains('saveRequested')),
       );
       await menu(tester, core, 'saveRequested');
       expect(core.attempts, 1);
@@ -101,7 +77,7 @@ void main() {
       expect(availability(), isNot(contains('authorizeEditingRequested')));
       expect(find.text('允许编辑'), findsNothing);
       expect(find.text('重新授权'), findsNothing);
-      expect(availability()['saveRequested'], false);
+      expect(availability(), isNot(contains('saveRequested')));
       for (final key in [
         'newEntryRequested',
         'findRequested',
@@ -121,7 +97,6 @@ void main() {
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       for (final key in [
-        'saveRequested',
         'newEntryRequested',
       ])
         expect(availability()[key], false);
@@ -142,17 +117,16 @@ void main() {
       final availability =
           core.reportedInterface!['commandAvailability'] as Map;
       for (final key in [
-        'saveRequested',
         'newEntryRequested',
       ])
         expect(availability[key], false);
       expect(availability['findRequested'], true);
       tester.view.physicalSize = const Size(700, 760);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('detail-to-list')), findsOneWidget);
+      expect(find.byTooltip('返回'), findsOneWidget);
       await menu(tester, core, 'findRequested');
       expect(find.byKey(const Key('filter')), findsOneWidget);
-      expect(find.byKey(const Key('detail-to-list')), findsNothing);
+      expect(find.byTooltip('返回'), findsNothing);
       await menu(tester, core, 'saveRequested');
       expect(core.saves, 0);
     },
@@ -192,27 +166,18 @@ void main() {
     },
   );
   testWidgets(
-    'clean save shares wide and compact availability; workspace blocks utility commands',
+    'removed app commands stay absent in both widths and during editing',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      final wide = tester.widget<TextButton>(find.byKey(const Key('save')));
-      expect(wide.onPressed, isNull);
-      expect(
-        (core.reportedInterface!['commandAvailability']
-            as Map)['saveRequested'],
-        false,
-      );
-
+      expect(find.byKey(const Key('save')), findsNothing);
       tester.view.physicalSize = const Size(700, 760);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('compact-actions')));
+      await tester.tap(find.byKey(const Key('workspace-vault-actions')));
       await tester.pumpAndSettle();
-      final save = tester.widget<KMenuItem<String>>(
-        find.widgetWithText(KMenuItem<String>, '保存'),
-      );
-      expect(save.enabled, false);
-      await tester.tapAt(const Offset(10, 500));
+      expect(find.text('设置…'), findsOneWidget);
+      expect(find.text('保存'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(1120, 760);
       await tester.pumpAndSettle();
@@ -222,12 +187,12 @@ void main() {
       expect(find.byType(EntryWorkspace), findsOneWidget);
       final availability =
           core.reportedInterface!['commandAvailability'] as Map;
-      expect(availability['saveRequested'], true);
+      for (final retired in ['saveRequested', 'helpRequested', 'recoveryRequested']) {
+        expect(availability, isNot(contains(retired)));
+      }
       for (final key in [
         'newEntryRequested',
         'findRequested',
-        'helpRequested',
-        'recoveryRequested',
       ])
         expect(availability[key], false);
       expect(availability['lockRequested'], true);

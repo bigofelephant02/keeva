@@ -15,7 +15,7 @@ class WelcomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => VaultAccessPage(
-    state: const VaultAccessState(hasRecords: false, hasSelection: false),
+    state: const VaultAccessState(hasSelection: false),
     selector: const SizedBox.shrink(),
     onOpen: onOpen,
     onCreate: onCreate,

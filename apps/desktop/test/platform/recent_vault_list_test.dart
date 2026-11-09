@@ -238,11 +238,10 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: VaultAccessPage.forSession(
-              state: const VaultAccessState(hasRecords: false, hasSelection: true),
+              state: const VaultAccessState(hasSelection: true),
               commands: commands,
               password: password,
               onUnlock: null,
-              recent: const [],
               name: 'Synthetic.kdbx',
             ),
           ),

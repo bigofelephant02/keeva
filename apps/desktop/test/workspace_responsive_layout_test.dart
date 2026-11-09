@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -290,6 +289,7 @@ void main() {
     }
 
     await tester.pumpWidget(MaterialApp(
+      theme: KeepluneTheme.create(Brightness.light),
       home: Scaffold(body: CallbackShortcuts(
         bindings: workspaceEntryNavigationBindings(
           enabled: () => true,
@@ -343,6 +343,7 @@ void main() {
     });
     Future<void> show({required bool fallbackMenu}) => tester.pumpWidget(
       MaterialApp(
+        theme: KeepluneTheme.create(Brightness.light),
         home: Scaffold(
           body: Align(
             alignment: Alignment.topLeft,

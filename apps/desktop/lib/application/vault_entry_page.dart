@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../platform/contracts.dart';
 import '../vault_creation_fields.dart';
 import '../vault_name_label.dart';
 
@@ -168,7 +167,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   });
 
   VaultAccessPresentation get access => VaultAccessPresentation(
-    recent: model.recent,
     recentError: model.recentError,
     selection: model.selectedSource,
     name: model.name,

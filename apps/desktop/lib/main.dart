@@ -4,7 +4,6 @@ import 'entry_list_row.dart';
 import 'dart:async';
 import 'dart:convert' show utf8;
 
-import 'welcome_page.dart';
 import 'application/vault_session_surface.dart';
 import 'vault_creation_fields.dart';
 import 'save_conflict_dialog.dart';
@@ -73,12 +72,10 @@ import 'group_editor_dialog.dart';
 import 'group_labels.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
-import 'bridge/entry_queries.dart';
 import 'bridge/entry_detail.dart';
 import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
-import 'bridge/master_password.dart';
 import 'bridge/entry_workspace.dart' as workspace_bridge;
 import 'bridge/password_generation.dart' as generator_bridge;
 import 'bridge/session_write_state.dart' as state_bridge;
@@ -299,7 +296,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     reload: (selection) => vaultLocations.reload(selection),
     readRecent: () => vaultLocations.recent(),
   );
-  List<RecentLocation> get recentVaults => vaultOpenFlow.records;
   String? get recentError => vaultOpenFlow.error;
 
   List<TextEditingController> structureControllers = [];
@@ -1382,7 +1378,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           arguments is Map) {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(
           AppPreferences.fromMap(
-            Map<String, dynamic>.from(arguments as Map),
+            Map<String, dynamic>.from(arguments),
           ),
         );
         return null;
@@ -1411,6 +1407,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (!mounted || started != operation || workspaceOpen) return false;
         return await mayLeave();
       }
+      return null;
     });
     unawaited(restoreStartupVault());
   }
@@ -5829,7 +5826,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : null,
       accessPage: (_) {
         final access = entry?.access ?? VaultAccessPresentation(
-          recent: recentVaults,
           recentError: recentError,
           selection: sourceSelection,
           name: name,

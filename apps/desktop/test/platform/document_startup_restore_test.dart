@@ -8,8 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/app_entry.dart';
 import 'package:keeplune/main.dart' show KeepluneApp, VaultWindow, buildVaultWindow;
 import 'package:keeplune/application/vault_navigation_location.dart';
-import 'package:keeplune/application/vault_workspace_layout.dart' show VaultWorkspaceBody, VaultWorkspaceToolbar;
-import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/application/vault_workspace_layout.dart' show VaultWorkspaceBody;
 import 'package:keeplune/application/vault_session_surface.dart' show VaultSessionSurface, VaultSessionSurfaceState;
 import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/platform/composition.dart';
@@ -1339,7 +1338,6 @@ void main() {
       await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
       await tester.tap(find.byKey(const Key('unlock')));
       await tester.pumpAndSettle();
-      final toolbar = tester.widget<VaultWorkspaceToolbar>(find.byType(VaultWorkspaceToolbar));
       final row = find.byKey(const Key('entry-0'));
       expect(find.descendant(of: row, matching: find.byIcon(Icons.key_rounded)), findsOneWidget);
       expect(find.text('电子'), findsNothing);

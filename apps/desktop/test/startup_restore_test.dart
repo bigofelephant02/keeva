@@ -90,18 +90,25 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           platformServicesProvider.overrideWithValue(
-            createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false),
+            createPlatformServices(
+              TargetPlatform.macOS,
+              nativeWindowChrome: false,
+              macosSecureInput: null,
+            ),
           ),
         ],
         child: const KeepluneApp(),
       ));
       if (mode != 'manual') await tester.pumpAndSettle();
       if (mode == 'manual') {
-        await tester.tap(find.byKey(const Key('open')).first);
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
         await tester.pump();
         delayedPreferences.complete({'restoreRecentVault': true});
         await tester.pumpAndSettle();
-        expect(find.text('manual.kdbx'), findsOneWidget);
+        expect(find.text('manual'), findsOneWidget);
       }
       expect(unlocks, 0);
       expect(opened, ['default', 'enabled', 'failed', 'unavailable', 'replacement-unavailable'].contains(mode) ? 1 : 0);
@@ -137,10 +144,12 @@ void main() {
         expect(unlocks, 1);
       }
       if (mode == 'replacement-unavailable') {
-        expect(find.text('synthetic.kdbx'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('open')).first);
+        expect(find.text('synthetic'), findsOneWidget);
+        await tester.tap(find.byTooltip('切换密码库'));
         await tester.pumpAndSettle();
-        expect(find.text('synthetic.kdbx'), findsOneWidget);
+        await tester.tap(find.text('打开其他密码库…'));
+        await tester.pumpAndSettle();
+        expect(find.text('synthetic'), findsOneWidget);
         expect(find.byKey(const Key('password')), findsOneWidget);
       }
       if (mode == 'failed') {

@@ -18,6 +18,7 @@ import 'android_documents.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
 import 'macos_secure_input.dart';
+import 'secure_input_access.dart';
 import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
@@ -45,6 +46,7 @@ Future<String> _entryMetadataDirectory(MethodChannel channel) async {
 PlatformServices createPlatformServices(
   TargetPlatform platform, {
   bool nativeWindowChrome = true,
+  SecureInputAccess? macosSecureInput = const MacosSecureInputAccess(),
 }) {
   if (platform == TargetPlatform.android) {
     return PlatformServices(
@@ -142,7 +144,7 @@ PlatformServices createPlatformServices(
       useMetaForShortcuts: true,
       workspaceWindow: window,
       systemLockEvents: window.systemLockEvents,
-      secureInput: const MacosSecureInputAccess(),
+      secureInput: macosSecureInput,
       totpQrImages: (
         select: () => const MethodChannel('dev.keeplune/core')
             .invokeMethod<String>('selectTotpQrImage'),

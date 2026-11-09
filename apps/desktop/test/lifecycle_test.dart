@@ -12,7 +12,11 @@ import 'history_restore_save_test.dart' show nativeEvent;
 Widget macosVault() => ProviderScope(
   overrides: [
     platformServicesProvider.overrideWithValue(
-      createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false),
+      createPlatformServices(
+        TargetPlatform.macOS,
+        nativeWindowChrome: false,
+        macosSecureInput: null,
+      ),
     ),
   ],
   child: const KeepluneApp(),
@@ -40,7 +44,9 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
     await tester.pumpWidget(macosVault());
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('open')).first);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pump();
     await nativeEvent(tester, const MethodCall('sourceChanging', 'late-source'));
     await nativeEvent(tester, const MethodCall('locked'));
@@ -82,9 +88,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open')).first);
     await tester.pumpAndSettle();
-    expect(find.text('Original.kdbx'), findsOneWidget);
+    expect(find.text('Original'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('open')).first);
+    await tester.tap(find.byTooltip('切换密码库'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('打开其他密码库…'));
     await tester.pump();
     await nativeEvent(tester, const MethodCall('sourceChanging'));
     pending.completeError(PlatformException(code: 'core_9', message: '候选文件超出限制'));
@@ -108,6 +116,8 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
+            case 'recentVaults':
+              return [];
             case 'open':
               return {
                 'name': 'synthetic',
@@ -146,6 +156,7 @@ void main() {
           .setMockMethodCallHandler(coreChannel, null),
     );
     await tester.pumpWidget(macosVault());
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
@@ -180,6 +191,8 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
+            case 'recentVaults':
+              return [];
             case 'open':
               return {
                 'name': 'synthetic',
@@ -221,6 +234,7 @@ void main() {
           .setMockMethodCallHandler(coreChannel, null),
     );
     await tester.pumpWidget(macosVault());
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');

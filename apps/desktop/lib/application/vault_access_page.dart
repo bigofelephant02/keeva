@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_theme.dart';
-import '../platform/contracts.dart' show RecentLocation;
 import '../secure_input.dart';
 import '../vault_switch_menu.dart';
 import '../vault_name_label.dart';
@@ -18,19 +17,18 @@ enum VaultAccessPhase { loading, unavailable, welcome, unlock }
 
 class VaultAccessState {
   const VaultAccessState({
-    required this.hasRecords,
     required this.hasSelection,
     this.loading = false,
     this.recordsUnavailable = false,
   });
 
-  final bool hasRecords, hasSelection, loading, recordsUnavailable;
+  final bool hasSelection, loading, recordsUnavailable;
 
   VaultAccessPhase get phase => loading
       ? VaultAccessPhase.loading
       : recordsUnavailable && !hasSelection
       ? VaultAccessPhase.unavailable
-      : hasRecords || hasSelection
+      : hasSelection
       ? VaultAccessPhase.unlock
       : VaultAccessPhase.welcome;
 }
@@ -55,7 +53,6 @@ Widget? vaultAccessNotice({
 /// The data and actions needed to show the shared locked session page.
 class VaultAccessPresentation {
   const VaultAccessPresentation({
-    required this.recent,
     required this.recentError,
     required this.selection,
     required this.name,
@@ -75,7 +72,6 @@ class VaultAccessPresentation {
     this.showQuickUnlock = false,
   });
 
-  final List<RecentLocation> recent;
   final String? recentError, selection, name, vaultTitle, error, information;
   final bool restoring, busy, canReselect, showCreate, canSwitchSelection;
   final bool recovering, showQuickUnlock;
@@ -87,13 +83,11 @@ class VaultAccessPresentation {
     final passwordError = name != null && error == invalidVaultPassword ? error : null;
     return VaultAccessPage.forSession(
       state: VaultAccessState(
-        hasRecords: recent.isNotEmpty,
         hasSelection: name != null,
         loading: restoring,
         recordsUnavailable: recentError != null,
       ),
       commands: commands,
-      recent: recent,
       password: password,
       onUnlock: busy || name == null ? null : unlock,
       name: name,
@@ -150,7 +144,6 @@ class VaultAccessPage extends StatelessWidget {
   factory VaultAccessPage.forSession({
     required VaultAccessState state,
     required ActionRegistry commands,
-    required List<RecentLocation> recent,
     required TextEditingController password,
     required ValueChanged<String>? onUnlock,
     String? name,
@@ -185,7 +178,7 @@ class VaultAccessPage extends StatelessWidget {
       focusKey: ValueKey(selection),
       selector: VaultSwitchMenu(
         key: const Key('locked-vault-menu'),
-        name: vaultTitle ?? vaultFileLabel(name ?? recent.firstOrNull?.name ?? '密码库'),
+        name: vaultTitle ?? vaultFileLabel(name ?? '密码库'),
         enabled: canSwitchSelection,
         canSwitch: commands.isEnabled(AppCommand.open),
         canCreate: commands.isEnabled(AppCommand.newVault),

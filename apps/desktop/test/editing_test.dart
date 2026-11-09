@@ -4,7 +4,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1581,12 +1580,17 @@ Future<void> prepare(
     ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(
-          createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false),
+          createPlatformServices(
+            TargetPlatform.macOS,
+            nativeWindowChrome: false,
+            macosSecureInput: null,
+          ),
         ),
       ],
       child: const KeepluneApp(),
     ),
   );
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('open')));
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
@@ -2511,7 +2515,11 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(
-          createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false),
+          createPlatformServices(
+            TargetPlatform.macOS,
+            nativeWindowChrome: false,
+            macosSecureInput: null,
+          ),
         ),
       ],
       child: const KeepluneApp(),
