@@ -83,9 +83,9 @@ class ChannelWebsiteLauncher implements EntryWebsiteLauncher {
     required int epoch,
     required int ticket,
   }) async {
-    final bool? opened;
+    final Object? opened;
     try {
-      opened = await channel.invokeMethod<bool>('openPreparedWebsite', {
+      opened = await channel.invokeMethod<Object>('openPreparedWebsite', {
         'host': host,
         'handle': handle,
         'epoch': epoch,
@@ -95,7 +95,12 @@ class ChannelWebsiteLauncher implements EntryWebsiteLauncher {
       // TODO: Register the one-use website launcher on newly supported hosts.
       throw UnimplementedError('Website launcher is not registered for this host');
     }
-    if (opened == null) throw PlatformException(code: 'website_invalid_reply');
+    if (opened is! bool) {
+      throw PlatformException(
+        code: 'website_invalid_reply',
+        message: '无法确认网址是否已打开，请先查看浏览器。',
+      );
+    }
     return opened;
   }
 }
