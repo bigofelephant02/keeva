@@ -2,7 +2,7 @@ import Foundation
 import KeepluneNative
 
 // Internal compatibility harness only. Product recovery observations and
-// confirmed retirement use the typed Rust discard contract.
+// automatic cleanup use the typed Rust retirement contract.
 struct NativeRecoveryRetirementObservation: Sendable {
     let sourceID: Data
     let fingerprint: Data
@@ -26,8 +26,7 @@ extension NativeLocalWriteBinding {
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         return NativeRecoveryRetirementObservation(sourceID: sourceID, fingerprint: Data(fingerprint))
     }
-    // UI must first revoke/lock its editing session and require an explicit
-    // discard choice. Encrypted archives are retained, never permanently purged.
+    // The saved-recovery harness locks first and verifies the original and fingerprint.
     static func retireRecovery(_ observation: NativeRecoveryRetirementObservation,
                                access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
         var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)

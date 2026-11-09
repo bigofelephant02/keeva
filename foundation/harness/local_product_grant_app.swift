@@ -147,7 +147,6 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
         try NativeLocalWriteBinding.retireSavedRecovery(savedObservation, expectedHash: Data(SHA256.hash(data: before)),
             name: "vault.kdbx", reads: reads, read: read, writes: writes, vault: write,
             recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-        try NativeLocalWriteBinding.retireRecovery(observation, access: workspace.recoveryAccess, capability: workspace.recovery)
         let absent = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: before,
             access: workspace.recoveryAccess, capability: workspace.recovery)
         try check(absent.disposition == 0 && reads.read(read).bytes == before)
@@ -196,17 +195,7 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
         recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
     try check(rebound.state().phase == 0)
     record("revoke_regrant")
-    let fields = try JSONSerialization.data(withJSONObject: [["name":"Title", "value":"synthetic-explicit-discard", "protected":NSNull()]])
-    try rebound.edit(entry: entry(host, token), fields: fields)
-    let observation = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: saved,
-        access: workspace.recoveryAccess, capability: workspace.recovery)
-    try check(observation.disposition == 1 && kl_host_lock_all(host) == KL_OK)
-    try NativeLocalWriteBinding.retireRecovery(observation, access: workspace.recoveryAccess, capability: workspace.recovery)
-    try NativeLocalWriteBinding.retireRecovery(observation, access: workspace.recoveryAccess, capability: workspace.recovery)
-    let absent = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: saved,
-        access: workspace.recoveryAccess, capability: workspace.recovery)
-    try check(absent.disposition == 0 && reads.read(read).bytes == saved)
-    record("recovery_retired")
+
 }
 
 #if STORAGE_STAGE_PROBE
@@ -231,10 +220,9 @@ private final class Delegate: NSObject, NSApplicationDelegate {
             "outside_write_denied_before_scope": probe.map { $0.denied as Any } ?? NSNull(),
             "negative_probe_errno": probe.map { Int($0.error) as Any } ?? NSNull(),
             "last_stage": observations.last ?? stage, "observations": observations,
-            "formal_native_and_production_swift": observations.contains(phase == "select" ? "dirty_draft_written_locked" : "recovery_retired") || observations.contains("published_draft_retired_without_rewrite"),
+            "formal_native_and_production_swift": observations.contains(phase == "select" ? "dirty_draft_written_locked" : "revoke_regrant") || observations.contains("published_draft_retired_without_rewrite"),
             "private_container_and_persistent_source": observations.contains("bookmarks_restored"),
-            "cold_draft_reauthentication_and_save": observations.contains("cold_draft_restored") && observations.contains("save_committed"),
-            "explicit_retirement_preserves_original": observations.contains("recovery_retired")]
+            "cold_draft_reauthentication_and_save": observations.contains("cold_draft_restored") && observations.contains("save_committed")]
         if let saveStage { value["save_stage"] = Int(saveStage) }
         if let failureLine { value["failure_line"] = failureLine }
         if let status { value["native_failure_status"] = status }

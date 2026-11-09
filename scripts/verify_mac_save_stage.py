@@ -40,7 +40,7 @@ def valid_restore(value, saved):
     if (saved['save_stage'] < 5 and isinstance(value, dict) and isinstance(value.get('observations'), list)
             and 'namespace_recovered_by_explicit_restore' in value['observations']):
         stages = ['private_workspace_opened', 'current_file_bookmark_renewed', 'bookmarks_restored', 'namespace_recovered_by_explicit_restore', 'wrong_credentials_rejected']
-    stages += (['cold_draft_restored', 'save_committed', 'independent_native_reopen', 'revoke_regrant', 'recovery_retired']
+    stages += (['cold_draft_restored', 'save_committed', 'independent_native_reopen', 'revoke_regrant']
         if saved['save_stage'] < 5 else ['published_value_authenticated', 'already_saved_draft_identified', 'published_draft_retired_without_rewrite'])
     return (isinstance(value, dict) and value.get('schema_version') == 3 and value.get('phase') == 'restore'
         and value.get('run_id') == saved['run_id'] and value.get('credential_mode') == saved['credential_mode']

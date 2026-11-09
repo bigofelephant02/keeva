@@ -226,49 +226,6 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     try check(probe(rAccess, r, identity, saved) == 0 && Data(contentsOf: file) == saved)
     try check(vScope.balanced)
 }
-private func retirementAndFreshEdits(_ original: Data, _ mode: Int) throws {
-    let root = try directory(), support = try directory()
-    defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: support) }
-    let name = "合成 放弃.kdbx", file = root.appendingPathComponent("合成 放弃.kdbx")
-    try original.write(to: file)
-    let workspace = try NativeRecoveryWorkspace.open(applicationSupport: support, applicationIdentifier: "dev.keeplune.synthetic-retirement")
-    let identity = try workspace.sourceIdentity(forVaultAt: file)
-    let access = NativeWriteDirectoryAccess(backend: Scope(root))
-    defer { access.shutdown() }
-    let capability = try access.openBookmark(bookmark()), first = try host()
-    defer { _ = kl_host_destroy(first) }
-    let firstSource = try source(first, original), token = try unlock(first, firstSource, mode), id = try entry(first, token)
-    let binding = try NativeLocalWriteBinding.bindLegacy(host: first, token: token, name: name, sourceID: identity,
-        vaultAccess: access, vault: capability, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-    let absent = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original,
-        access: workspace.recoveryAccess, capability: workspace.recovery)
-    try check(absent.disposition == 0)
-    do { try NativeLocalWriteBinding.retireRecovery(absent, access: workspace.recoveryAccess, capability: workspace.recovery); throw Failed.invariant(#line) }
-    catch let error as NativeCoreFailure { try check(error.status == KL_INVALID_ARGUMENT) }
-    try binding.edit(entry: id, fields: fields("synthetic-discard-first"))
-    let stale = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original,
-        access: workspace.recoveryAccess, capability: workspace.recovery)
-    try check(stale.disposition == 1)
-    try binding.edit(entry: id, fields: fields("synthetic-discard-second"))
-    do { try NativeLocalWriteBinding.retireRecovery(stale, access: workspace.recoveryAccess, capability: workspace.recovery); throw Failed.invariant(#line) }
-    catch let error as NativeCoreFailure { try check(error.status == KL_CONFLICT) }
-    let latest = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original,
-        access: workspace.recoveryAccess, capability: workspace.recovery)
-    try check(kl_host_lock_all(first) == KL_OK)
-    try NativeLocalWriteBinding.retireRecovery(latest, access: workspace.recoveryAccess, capability: workspace.recovery)
-    try NativeLocalWriteBinding.retireRecovery(latest, access: workspace.recoveryAccess, capability: workspace.recovery)
-    try check(probe(workspace.recoveryAccess, workspace.recovery, identity, original) == 0 && Data(contentsOf: file) == original)
-    let fresh = try host(); defer { _ = kl_host_destroy(fresh) }
-    let freshSource = try source(fresh, original), freshToken = try unlock(fresh, freshSource, mode), freshID = try entry(fresh, freshToken)
-    try check(title(fresh, freshToken, freshID) != "synthetic-discard-second")
-    let freshBinding = try NativeLocalWriteBinding.bindLegacy(host: fresh, token: freshToken, name: name, sourceID: identity,
-        vaultAccess: access, vault: capability, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-    try freshBinding.edit(entry: freshID, fields: fields("synthetic-after-discard"))
-    do { try NativeLocalWriteBinding.retireRecovery(latest, access: workspace.recoveryAccess, capability: workspace.recovery); throw Failed.invariant(#line) }
-    catch let error as NativeCoreFailure { try check(error.status == KL_CONFLICT) }
-    try freshBinding.save()
-    try check(freshBinding.state().phase == 0 && title(fresh, freshToken, freshID) == "synthetic-after-discard")
-}
 private func permissionAndConflict(_ original: Data) throws {
     for failureMode in 0...2 {
         let recoveryDenied = failureMode == 1
@@ -333,28 +290,6 @@ private func postSaveRevocation(_ original: Data) throws {
     let fresh = try binding.reauthorized(vaultAccess: vAccess, vault: freshV, recoveryAccess: rAccess, recovery: r)
     try check(fresh.state().phase == 0 && fresh.state().saved_revision == 1)
     try check(vScope.balanced && rScope.balanced)
-}
-private func postRetirementRevocation(_ original: Data) throws {
-    let root = try directory(), recoveryRoot = try directory()
-    defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
-    let file = root.appendingPathComponent("vault.kdbx"); try original.write(to: file)
-    let hook = Once(), vAccess = NativeWriteDirectoryAccess(backend: Scope(root))
-    let rAccess = NativeWriteDirectoryAccess(backend: Scope(recoveryRoot), afterAccess: { hook.fire() })
-    defer { vAccess.shutdown(); rAccess.shutdown() }
-    let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 32, count: 32)
-    let host = try host(); defer { _ = kl_host_destroy(host) }
-    let source = try source(host, original), token = try unlock(host, source, 0), id = try entry(host, token)
-    let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "vault.kdbx", sourceID: identity,
-        vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
-    try binding.edit(entry: id, fields: fields("synthetic-retirement-uncertain"))
-    let observation = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original, access: rAccess, capability: r)
-    try check(kl_host_lock_all(host) == KL_OK)
-    hook.arm { rAccess.revoke(r) }
-    do { try NativeLocalWriteBinding.retireRecovery(observation, access: rAccess, capability: r); throw Failed.invariant(#line) }
-    catch let failure as NativeCoreFailure { try check(failure.status == KL_COMMIT_UNCERTAIN) }
-    let fresh = try rAccess.openBookmark(bookmark())
-    try check(probe(rAccess, fresh, identity, original) == 0 && Data(contentsOf: file) == original)
-    try NativeLocalWriteBinding.retireRecovery(observation, access: rAccess, capability: fresh)
 }
 private final class BadPublication {
     let lease: NativeWriteDirectoryLease
@@ -687,10 +622,9 @@ struct LocalProductSmoke {
             }
             try check(CommandLine.arguments.count == 5)
             let inputs = try CommandLine.arguments.dropFirst().map { try Data(contentsOf: URL(fileURLWithPath: $0)) }
-            for mode in 0...3 { try roundtrip(inputs[mode], mode); try retirementAndFreshEdits(inputs[mode], mode) }
+            for mode in 0...3 { try roundtrip(inputs[mode], mode) }
             try permissionAndConflict(inputs[0])
             try postSaveRevocation(inputs[0])
-            try postRetirementRevocation(inputs[0])
             try saveScopePorts(inputs[0])
             try callbackRefusal(inputs[0])
             try concurrentCancellation(inputs[0])

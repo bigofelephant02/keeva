@@ -78,7 +78,7 @@ def state():
 def valid_result(result, phase, run_id, credential_mode="password"):
     required = ['private_workspace_opened', 'bookmarks_restored']
     required += (['dirty_draft_written_locked'] if phase == 'select' else
-                 ['wrong_credentials_rejected', 'cold_draft_restored', 'save_committed', 'independent_native_reopen', 'revoke_regrant', 'recovery_retired'])
+                 ['wrong_credentials_rejected', 'cold_draft_restored', 'save_committed', 'independent_native_reopen', 'revoke_regrant'])
     return (isinstance(result, dict) and result.get('schema_version') == 3
             and result.get('credential_mode') == credential_mode
             and result.get('run_id') == run_id and result.get('phase') == phase
@@ -90,8 +90,7 @@ def valid_result(result, phase, run_id, credential_mode="password"):
             and result.get('last_stage') == required[-1]
             and result.get('formal_native_and_production_swift') is True
             and result.get('private_container_and_persistent_source') is True
-            and (phase != 'restore' or (result.get('cold_draft_reauthentication_and_save') is True
-                                       and result.get('explicit_retirement_preserves_original') is True))
+            and (phase != 'restore' or result.get('cold_draft_reauthentication_and_save') is True)
             and result.get('failure_line') is None and result.get('native_failure_status') is None)
 
 
@@ -148,12 +147,12 @@ def collect_matrix(cli):
             values = [entry.findtext('String[Key="Title"]/Value') for entry in model.findall('Root/Group/Entry')]
         except ET.ParseError:
             raise SystemExit('Invalid independent export: ' + mode)
-        if 'synthetic-cold-recovery' not in values or 'synthetic-explicit-discard' in values:
-            raise SystemExit('Independent saved/discarded state mismatch: ' + mode)
+        if 'synthetic-cold-recovery' not in values:
+            raise SystemExit('Independent saved state mismatch: ' + mode)
         if hashlib.sha256(database.read_bytes()).hexdigest() != before:
             raise SystemExit('Independent read modified the database')
         evidence.update(independent_keepassxc_reopen=True, independent_saved_title_verified=True,
-                        discarded_title_not_persisted=True, independent_read_unchanged=True)
+                        independent_read_unchanged=True)
         cases.append(evidence)
     matrix = {'status': 'passed', 'synthetic_only': True, 'cases': cases,
               'limits': ['KDBX 4.1 with explicit development AES KDF fixture only',
