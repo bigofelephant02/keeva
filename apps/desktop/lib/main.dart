@@ -1701,11 +1701,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> unlock(String secret) async {
     if (busy || editing) return;
-    try {
-      await unlockWithRecovery(suppliedSecret: secret);
-    } on PlatformException catch (e) {
-      if (mounted) setState(() => failure(e));
-    }
+    await unlockWithRecovery(suppliedSecret: secret);
   }
 
   Future<void> unlockWithRecovery({
@@ -1725,7 +1721,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final services = ref.read(platformServicesProvider);
       final unlockAccess = services.vaultUnlockAccess;
       VaultUnlockReceipt? acceptedUnlock;
-      var authenticationStarted = false;
       bool Function()? restoredSessionIsCurrent;
       var keepRestoredSession = false, resumedSaved = false;
       var resumedSaveConflict = false;
@@ -1745,7 +1740,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ),
           quick: quick,
           authenticate: (selection, restoring, isCurrent) async {
-            authenticationStarted = true;
             if (unlockAccess == null) {
               // TODO: Supply scoped unlock access when bringing up each host.
               throw UnimplementedError('VaultUnlockAccess is not configured for this host');
@@ -1814,7 +1808,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ));
         }
       } on PlatformException catch (issue) {
-        if (!authenticationStarted) rethrow;
         if (keepRestoredSession) {
           // A submitted save has already been recovered. Keep its sole live
           // model on IO/view failure; lock/source changes revoke it separately.
@@ -1829,7 +1822,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             await revokeVaultUnlockResult(unlockAccess, acceptedUnlock);
           if (current()) {
             setState(() {
-              sessionController.clearSession(preserveVaultTitle: true);
+              if (acceptedUnlock != null) {
+                sessionController.clearSession(preserveVaultTitle: true);
+              }
               if (issue.code != 'cancelled') failure(issue);
             });
           }
