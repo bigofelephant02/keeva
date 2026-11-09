@@ -60,6 +60,14 @@ Flutter 负责共享内容、响应式布局和用户流程。Rust 负责密码�
 
 Linux 具备部分写入底层代码，完整产品写入仍待接线。Android 的文件选择已有实现，解锁依赖的恢复目录及安全输入仍缺。KDBX 导入导出、CSV 导出、手动备份、备份浏览、另存和恢复副本不列入能力需求。
 
+### 宿主接线入口
+
+| 平台 | Flutter 适配 | 原生入口 | 后续定位 |
+| --- | --- | --- | --- |
+| macOS | [宿主服务](../../apps/desktop/lib/platform/macos_services.dart) | [应用代理](../../apps/desktop/macos/Runner/AppDelegate.swift)、[主窗口](../../apps/desktop/macos/Runner/MainFlutterWindow.swift) | 以当前 macOS 接线为基准，由用户确认流程及授权撤销行为 |
+| Linux | [文档适配](../../apps/desktop/lib/platform/linux_documents.dart) | [Linux runner](../../apps/desktop/linux/runner/my_application.cc) | 普通和恢复写入工厂从产品装配接入。安全输入、目录选择、应用退出等能力由宿主提供 |
+| Android | [文档适配](../../apps/desktop/lib/platform/android_documents.dart) | [MainActivity](../../apps/desktop/android/app/src/main/kotlin/dev/keeplune/keeplune/MainActivity.kt) | 先补恢复目录和安全输入两项解锁依赖，再接创建、授权回写及附件输出 |
+
 ## 历史记录
 
 以下内容记录当时的迁移切片。当前行为与范围以上表为准。
