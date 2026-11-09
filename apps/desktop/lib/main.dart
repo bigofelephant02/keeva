@@ -2816,9 +2816,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<BridgeSaveState> submitEntryMutation(
     Map<String, dynamic> current,
-    BridgeEntryMutation mutation,
-  ) => submitVaultMutation(current, (workspace, isCurrent) =>
-      workspace.mutateEntry(mutation, isCurrent: isCurrent));
+    BridgeEntryMutation mutation, {
+    void Function(BridgeSaveState)? onCommitted,
+  }) => submitVaultMutation(current, (workspace, isCurrent) =>
+      workspace.mutateEntry(mutation, isCurrent: isCurrent, onCommitted: onCommitted));
 
   Future<BridgeSaveState> submitGroupMutation(
     Map<String, dynamic> current,
@@ -3442,28 +3443,34 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() => dirty = false);
       },
       onConflict: () => conflict = true,
-      confirm: (target, isCurrent) => coordinator.run(
-        staged: staged,
-        isCurrent: isCurrent,
-        submit: () => group == null
-            ? submitEntryMutation(current!, BridgeEntryMutation(
-                kind: BridgeEntryMutationKind.move,
-                id: id,
-                targetGroup: target,
-                tags: const [],
-              ))
-            : submitGroupMutation(current!, BridgeGroupMutation(
-                kind: BridgeGroupMutationKind.move,
-                id: id,
-                parent: target,
-              )),
-        save: (revision) => saveBoundSession(current!, expectedRevision: revision),
-        onStaged: (candidateDirty) {
+      confirm: (target, isCurrent) {
+        void onStaged(bool candidateDirty) {
           publishMutationReceipt(coordinator, current);
           staged = true;
           setState(() => dirty = candidateDirty);
-        },
-      ),
+        }
+        void onCommitted(BridgeSaveState result) {
+          if (isCurrent()) coordinator.recordAccepted(result, onStaged);
+        }
+        return coordinator.run(
+          staged: staged,
+          isCurrent: isCurrent,
+          submit: () => group == null
+              ? submitEntryMutation(current!, BridgeEntryMutation(
+                  kind: BridgeEntryMutationKind.move,
+                  id: id,
+                  targetGroup: target,
+                  tags: const [],
+                ), onCommitted: onCommitted)
+              : submitGroupMutation(current!, BridgeGroupMutation(
+                  kind: BridgeGroupMutationKind.move,
+                  id: id,
+                  parent: target,
+                ), onCommitted: onCommitted),
+          save: (revision) => saveBoundSession(current!, expectedRevision: revision),
+          onStaged: onStaged,
+        );
+      },
     );
     final route = DialogRoute<bool>(
       context: context,
