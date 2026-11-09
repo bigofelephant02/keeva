@@ -29,9 +29,9 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
     BridgeUnlockState session,
     String suggestedName,
   ) async {
-    final Map<String, dynamic>? scope;
+    final Object? scope;
     try {
-      scope = await channel.invokeMapMethod<String, dynamic>(
+      scope = await channel.invokeMethod<Object>(
         'prepareAttachmentExportScope',
         {
           'host': session.host,
@@ -46,13 +46,11 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
       throw UnimplementedError('Attachment export provider is not registered for this host');
     }
     if (scope == null) return null;
+    if (scope is! Map) throw _invalidScope();
     final registration = scope['registration'];
     if (registration is! int || registration <= 0 ||
         registration > 0x7fffffffffffffff) {
-      throw PlatformException(
-        code: 'core_1',
-        message: '无法确认导出文件授权，请重新选择位置',
-      );
+      throw _invalidScope();
     }
     final host = scope['host'], handle = scope['handle'], epoch = scope['epoch'];
     if (host is! int || handle is! int || epoch is! int) {
@@ -61,13 +59,15 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
       } on Exception {
         // The session may already have retired this registration.
       }
-      throw PlatformException(
-        code: 'core_1',
-        message: '无法确认导出文件授权，请重新选择位置',
-      );
+      throw _invalidScope();
     }
     return (host: host, handle: handle, epoch: epoch, registration: registration);
   }
+
+  PlatformException _invalidScope() => PlatformException(
+    code: 'core_1',
+    message: '无法确认导出文件授权，请重新选择位置',
+  );
 
   @override
   Future<void> close(int host, int registration) async {

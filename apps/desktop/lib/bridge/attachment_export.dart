@@ -34,6 +34,7 @@ Future<bool> exportEntryAttachment({
   if (registration <= 0 || registration > _maxInteger) {
     throw PlatformException(code: 'core_1', message: '无法确认导出文件授权，请重新选择位置');
   }
+  var missingExport = false;
   try {
     if (!isCurrent() ||
         scope.host != session.host ||
@@ -87,6 +88,7 @@ Future<bool> exportEntryAttachment({
         _ => _uncertain(),
       };
     } on UnimplementedError {
+      missingExport = true;
       rethrow;
     } catch (_) {
       throw _uncertain();
@@ -96,7 +98,7 @@ Future<bool> exportEntryAttachment({
       await access.close(session.host, registration);
     } on Exception {
       // The output may already exist. A cleanup failure cannot authorize a retry.
-      throw _uncertain();
+      if (!missingExport) throw _uncertain();
     }
   }
 }
