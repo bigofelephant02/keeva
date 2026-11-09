@@ -85,6 +85,7 @@ void main() {
                   expect(args['registration'], 55);
                   expect(args['writer'], 19);
                   expect(args['authority'], 23);
+                  expect(args.containsKey('vaultName'), false);
                   if (mode == 'late-platform') current = false;
                   if (mode != 'platform-refused') pendingRestore = false;
                   return mode != 'platform-refused';

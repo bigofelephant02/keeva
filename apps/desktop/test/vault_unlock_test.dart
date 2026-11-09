@@ -81,6 +81,7 @@ void main() {
                   );
                   expect((call.arguments as Map)['ticket'], attempt);
                   expect((call.arguments as Map)['unlockAttempt'], 73);
+                  expect((call.arguments as Map).containsKey('vaultName'), false);
                   if (mode == 'late-platform') current = false;
                   return mode != 'platform-refused';
                 case 'abandonUnlock':

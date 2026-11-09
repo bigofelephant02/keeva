@@ -147,7 +147,6 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
         'handle': receipt.sessionHandle.toInt(),
         'epoch': receipt.epoch.toInt(),
         'editable': receipt.editable,
-        'vaultName': receipt.vaultName,
         if (unlockAttempt != null) 'unlockAttempt': unlockAttempt,
         if (registration != null) 'registration': registration,
         if (writer != null) 'writer': writer,

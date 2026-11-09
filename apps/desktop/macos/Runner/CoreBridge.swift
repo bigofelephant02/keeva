@@ -221,7 +221,7 @@ class CoreBridge {
             try action()
         }
     }
-    private struct UnlockPayload { let token: KlSessionToken; let local: NativeLocalWriteBinding?; let vaultName: String? }
+    private struct UnlockPayload { let token: KlSessionToken; let local: NativeLocalWriteBinding? }
     // A restored token is claimed on the worker before MainActor publication.
     // If the work result is revoked or discarded, release that exact token;
     // another source/session can never be closed by a late payload destructor.
@@ -511,7 +511,6 @@ class CoreBridge {
         guard attachmentSessionIsCurrent(value.token.handle, value.token.epoch) else { throw FileAccessFailure.revoked }
         local = value.local
         activeSession = value.token
-        displayVaultName = value.vaultName
         lastActivityReport = nil
     }
 
@@ -1557,7 +1556,6 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "解锁操作已失效，请重试", details: nil)); return
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)
-            let vaultName = args["vaultName"] as? String
             if let choice = unlockEditingSelection {
                 guard choice.ticket == ticket, choice.selection == selection, choice.source == source,
                       args["unlockAttempt"] as? UInt64 == choice.attempt.registration,
@@ -1586,7 +1584,7 @@ class CoreBridge {
                         claimed = true
                         candidate = nil
                     }
-                    try publishUnlocked(UnlockPayload(token: token, local: candidate, vaultName: vaultName))
+                    try publishUnlocked(UnlockPayload(token: token, local: candidate))
                     unlockEditingSelection = nil; choice.close()
                     result(true)
                 } catch {
@@ -1630,7 +1628,7 @@ class CoreBridge {
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 let local = try restoreScope.adopt(token: token, writer: writer, authority: authority)
                 let owned = RestoredUnlockPublication(host: self.host,
-                    payload: UnlockPayload(token: token, local: local, vaultName: vaultName))
+                    payload: UnlockPayload(token: token, local: local))
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 return owned
             }
