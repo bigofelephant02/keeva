@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 590970115;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 590970116;
 
 // Section: executor
 
@@ -2380,7 +2380,6 @@ impl SseDecode for crate::api::BridgeEntryContentMutationKind {
             0 => crate::api::BridgeEntryContentMutationKind::RestoreHistory,
             1 => crate::api::BridgeEntryContentMutationKind::DeleteHistory,
             2 => crate::api::BridgeEntryContentMutationKind::RemoveAttachment,
-            3 => crate::api::BridgeEntryContentMutationKind::RemoveField,
             _ => unreachable!(
                 "Invalid variant for BridgeEntryContentMutationKind: {}",
                 inner
@@ -4041,7 +4040,6 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeEntryContentMutationKin
             Self::RestoreHistory => 0.into_dart(),
             Self::DeleteHistory => 1.into_dart(),
             Self::RemoveAttachment => 2.into_dart(),
-            Self::RemoveField => 3.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -5616,7 +5614,6 @@ impl SseEncode for crate::api::BridgeEntryContentMutationKind {
                 crate::api::BridgeEntryContentMutationKind::RestoreHistory => 0,
                 crate::api::BridgeEntryContentMutationKind::DeleteHistory => 1,
                 crate::api::BridgeEntryContentMutationKind::RemoveAttachment => 2,
-                crate::api::BridgeEntryContentMutationKind::RemoveField => 3,
                 _ => {
                     unimplemented!("");
                 }

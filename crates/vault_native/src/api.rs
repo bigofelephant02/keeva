@@ -930,7 +930,6 @@ pub enum BridgeEntryContentMutationKind {
     RestoreHistory,
     DeleteHistory,
     RemoveAttachment,
-    RemoveField,
 }
 pub struct BridgeEntryContentMutation {
     pub kind: BridgeEntryContentMutationKind,

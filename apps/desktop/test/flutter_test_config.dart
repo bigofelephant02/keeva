@@ -834,7 +834,6 @@ class SyntheticRustApi implements RustLibApi {
       frb.BridgeEntryContentMutationKind.deleteHistory => 'delete_history',
       frb.BridgeEntryContentMutationKind.removeAttachment =>
         'remove_attachment',
-      frb.BridgeEntryContentMutationKind.removeField => 'remove_field',
     },
     'id': mutation.id,
     'revision': expectedRevision.toInt(),

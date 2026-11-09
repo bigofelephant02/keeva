@@ -328,24 +328,16 @@ pub(crate) fn mutate_entry_content_typed(
                 }
             }
         }
-        kind => {
+        Kind::RemoveAttachment => {
             if input.index.is_some() {
                 return Err(Status::InvalidArgument);
             }
             let name = input.name.as_deref().ok_or(Status::InvalidArgument)?;
             text(name, 4096)?;
-            match kind {
-                Kind::RemoveAttachment => VaultMutation::RemoveAttachment {
-                    id: &input.id,
-                    name,
-                    revision: expected_revision,
-                },
-                Kind::RemoveField => VaultMutation::RemoveField {
-                    id: &input.id,
-                    name,
-                    revision: expected_revision,
-                },
-                _ => unreachable!(),
+            VaultMutation::RemoveAttachment {
+                id: &input.id,
+                name,
+                revision: expected_revision,
             }
         }
     };
