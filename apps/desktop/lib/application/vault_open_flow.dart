@@ -85,8 +85,14 @@ class VaultOpenFlow<T> {
     }
   }
 
-  /// Re-read the exact current selection without consulting recent records.
-  Future<T> _reload(String? selection, Future<T> Function(String) read) async {
+  /// Re-read the exact selection and take ownership of the result in one step.
+  Future<bool> reloadAndAdopt(
+    String? selection, {
+    required Future<T> Function(String) read,
+    required bool Function() isCurrent,
+    required FutureOr<void> Function(T) adopt,
+  }) async {
+    if (!isCurrent()) return false;
     if (selection == null || selection.isEmpty) {
       throw const PlatformFailure(
         'file_access',
@@ -94,19 +100,8 @@ class VaultOpenFlow<T> {
         details: {'canReselect': true},
       );
     }
-    return _readExisting(() => read(selection));
-  }
-
-  Future<T?> reloadCurrent(
-    String? selection, {
-    required Future<T> Function(String) read,
-    required bool Function() isCurrent,
-  }) async {
-    if (!isCurrent()) return null;
-    final selected = await _reload(selection, read);
-    if (isCurrent()) return selected;
-    await releaseUnretained(selected);
-    return null;
+    final selected = await _readExisting(() => read(selection));
+    return adoptSelection(selected, isCurrent: isCurrent, adopt: adopt);
   }
 
   /// A late result or failed adoption must never close the active selection.

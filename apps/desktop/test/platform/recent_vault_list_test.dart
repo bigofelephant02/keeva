@@ -56,10 +56,11 @@ void main() {
     await expectLater(open('old'), throwsA(isA<PlatformFailure>().having(
       (failure) => failure.canReselect, 'canReselect', true,
     )));
-    await expectLater(flow.reloadCurrent(
+    await expectLater(flow.reloadAndAdopt(
       'selected',
       read: (_) async => throw conflict,
       isCurrent: () => true,
+      adopt: (_) => fail('a read conflict must prevent adoption'),
     ), throwsA(same(conflict)));
   });
 
@@ -125,17 +126,18 @@ void main() {
       readLastOpened: () async => null,
       release: (value) async => released.add(value),
     );
-    final reopening = flow.reloadCurrent(
+    final reopening = flow.reloadAndAdopt(
       'original',
       read: (id) {
         expect(id, 'original');
         return candidate.future;
       },
       isCurrent: () => current,
+      adopt: (_) => fail('a retired reload must never be adopted'),
     );
     current = false;
     candidate.complete('reloaded');
-    expect(await reopening, isNull);
+    expect(await reopening, isFalse);
     expect(released, ['reloaded']);
   });
 
@@ -150,14 +152,15 @@ void main() {
       retainedSelection: () => 'retained',
       release: (_) async => fail('the retained selection must stay open'),
     );
-    final reopening = flow.reloadCurrent(
+    final reopening = flow.reloadAndAdopt(
       'retained',
       read: (_) => candidate.future,
       isCurrent: () => current,
+      adopt: (_) => fail('a retired reload must never be adopted'),
     );
     current = false;
     candidate.complete('retained');
-    expect(await reopening, isNull);
+    expect(await reopening, isFalse);
   });
 
   test('a newer open intent prevents an older picker result from being adopted', () async {

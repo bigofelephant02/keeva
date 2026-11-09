@@ -329,13 +329,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (identical(_creationAttempt, creation)) cancelCreation();
         return false;
       }
-      final selected = await _reloadCurrent(location.selection, generation);
-      if (selected == null) return false;
-      if (!await vaultOpenFlow.adoptSelection(
-        selected,
+      final adopted = await vaultOpenFlow.reloadAndAdopt(
+        location.selection,
+        read: files.refresh,
         isCurrent: current,
         adopt: (selected) => _adopt(selected, generation),
-      )) return false;
+      );
+      if (!adopted) return false;
     } on UnimplementedError {
       if (identical(_creationAttempt, creation)) cancelCreation();
       rethrow;
@@ -355,28 +355,19 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     return current();
   }
 
-  Future<SelectedDocument?> _reloadCurrent(String selection, int generation) =>
-      vaultOpenFlow.reloadCurrent(
-        selection,
-        read: files.refresh,
-        isCurrent: () => !_disposed && generation == _generation,
-      );
-
   Future<bool> unlock(String password) =>
       _run((generation) async {
         final document = _document;
         if (document == null) return;
-        final refreshed = await _reloadCurrent(document.id, generation);
-        if (refreshed == null) return;
-        final adopted = await vaultOpenFlow.adoptSelection(
-          refreshed,
+        final adopted = await vaultOpenFlow.reloadAndAdopt(
+          document.id,
+          read: files.refresh,
           isCurrent: () => !_disposed && generation == _generation,
-          adopt: (selected) => _adopt(
-            selected, generation, remember: false,
-          ),
+          adopt: (selected) => _adopt(selected, generation, remember: false),
         );
         if (adopted) await _unlock(password, generation);
       });
+
   Future<void> _unlock(String password, int generation) async {
     if (_document == null) return;
     final recovery = files;
