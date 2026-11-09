@@ -56,6 +56,7 @@ void main() {
   );
   late ExportApi api;
   late bool current, cancel;
+  late bool missingClose;
   late int prepares, closes;
   late Map<String, dynamic> scope;
   Future<void> Function()? duringPrepare;
@@ -65,6 +66,7 @@ void main() {
     RustLib.initMock(api: api);
     current = true;
     cancel = false;
+    missingClose = false;
     prepares = 0;
     closes = 0;
     duringPrepare = null;
@@ -86,6 +88,7 @@ void main() {
             case 'closeAttachmentExportScope':
               closes++;
               expect(call.arguments, {'host': 2, 'registration': 4});
+              if (missingClose) throw MissingPluginException();
               return true;
             default:
               fail(
@@ -119,6 +122,12 @@ void main() {
     expect(await export(), isFalse);
     expect(api.calls, 0);
     expect(closes, 0);
+  });
+  test('missing export scope withdrawal is explicit after the Rust write', () async {
+    missingClose = true;
+    await expectLater(export(), throwsA(isA<UnimplementedError>()));
+    expect(api.calls, 1);
+    expect(closes, 1);
   });
   test('malformed scope closes the registration without exporting', () async {
     scope['handle'] = 'invalid';

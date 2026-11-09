@@ -86,13 +86,15 @@ Future<bool> exportEntryAttachment({
         ),
         _ => _uncertain(),
       };
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       throw _uncertain();
     }
   } finally {
     try {
       await access.close(session.host, registration);
-    } catch (_) {
+    } on Exception {
       /* Lock or source change may already have withdrawn this scope. */
     }
   }
