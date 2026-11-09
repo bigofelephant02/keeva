@@ -122,7 +122,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     adopt: _adopt,
     windowOperation: () => _generation,
     canOpen: () => !_disposed && !busy,
-    onOpeningChanged: _setOperationBusy,
+    onOpeningChanged: () {
+      if (vaultOpenFlow.opening) _clearOperationFeedback();
+      notifyListeners();
+    },
     onSelectingChanged: (selecting) {
       if (selecting) cancelCreation();
     },
@@ -146,7 +149,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     );
 
   Future<bool> openRecent(String id) => vaultOpenFlow.requestOpen(recentId: id);
-  bool busy = false;
+  bool _operationBusy = false;
+  @override
+  bool get busy => _operationBusy || vaultOpenFlow.opening;
   String? error;
   bool canReselect = false;
   String? get vaultTitle => _windowSession.vaultTitle;
@@ -169,12 +174,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _ => '无法完成操作，请重试。',
   };
   void _setOperationBusy(bool value) {
-    busy = value;
-    if (value) {
-      error = null;
-      canReselect = false;
-    }
+    _operationBusy = value;
+    if (value) _clearOperationFeedback();
     notifyListeners();
+  }
+
+  void _clearOperationFeedback() {
+    error = null;
+    canReselect = false;
   }
 
   void _reportOperationFailure(Object failure) {
@@ -517,9 +524,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   @override
   void lock() {
     _retireHost(() => _windowSession.lockSession(revokeCapabilities: _revokeClipboard));
-    busy = false;
-    error = null;
-    canReselect = false;
+    _operationBusy = false;
+    _clearOperationFeedback();
     notifyListeners();
   }
 

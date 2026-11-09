@@ -13,7 +13,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     required int Function() windowOperation,
     required bool Function() canOpen,
     required void Function(Object) onOpenFailure,
-    void Function(bool)? onOpeningChanged,
+    void Function()? onOpeningChanged,
     void Function(bool)? onSelectingChanged,
     int Function()? advanceSelection,
     required String? Function() currentSelection,
@@ -40,7 +40,8 @@ class VaultOpenFlow<T extends VaultLocation> {
   final int Function() _windowOperation;
   final bool Function() _canOpen;
   final void Function(Object) _onOpenFailure;
-  final void Function(bool)? _onOpeningChanged, _onSelectingChanged;
+  final void Function()? _onOpeningChanged;
+  final void Function(bool)? _onSelectingChanged;
   final int Function()? _advanceSelection;
   final String? Function() _currentSelection;
   final String? Function() _retainedSelection;
@@ -51,6 +52,8 @@ class VaultOpenFlow<T extends VaultLocation> {
   int _selectionIntent = 0;
   bool _restoring = true;
   bool get restoring => _restoring;
+  bool Function()? _openingIsCurrent;
+  bool get opening => _openingIsCurrent?.call() ?? false;
 
   /// A manual replacement supersedes pending startup restoration immediately.
   Future<bool Function()?> prepareSelectionChange({
@@ -184,11 +187,12 @@ class VaultOpenFlow<T extends VaultLocation> {
   }
 
   Future<bool> requestOpen({String? recentId, bool Function()? startupIsCurrent}) async {
-    if (!_canOpen()) return false;
+    if (opening || !_canOpen()) return false;
     var operation = _windowOperation();
-    bool current() => operation == _windowOperation();
+    final current = () => operation == _windowOperation();
+    _openingIsCurrent = current;
     try {
-      _onOpeningChanged?.call(true);
+      _onOpeningChanged?.call();
       return await open(
         recentId: recentId,
         startupIsCurrent: startupIsCurrent,
@@ -204,7 +208,10 @@ class VaultOpenFlow<T extends VaultLocation> {
       if (current()) _onOpenFailure(failure);
       return false;
     } finally {
-      if (current()) _onOpeningChanged?.call(false);
+      if (identical(_openingIsCurrent, current)) {
+        _openingIsCurrent = null;
+        if (current()) _onOpeningChanged?.call();
+      }
     }
   }
 

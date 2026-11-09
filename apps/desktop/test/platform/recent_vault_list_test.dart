@@ -60,6 +60,42 @@ VaultOpenFlow<VaultLocation> _flow({
 );
 
 void main() {
+  test('opening reserves the window while replacement is prepared', () async {
+    final firstPreparation = Completer<bool>();
+    final secondPreparation = Completer<bool>();
+    var preparations = 0;
+    var generation = 0;
+    final flow = _flow(
+      choose: () async => null,
+      reopen: (_) async => fail('unexpected reopen'),
+      readLastOpened: () async => null,
+      remember: (_) async {},
+      retainedSelection: () => null,
+      release: (_) async {},
+      onRememberFailure: fail,
+      windowOperation: () => generation,
+      prepareReplacement: (_) => preparations++ == 0
+          ? firstPreparation.future
+          : secondPreparation.future,
+    );
+
+    final first = flow.requestOpen();
+    expect(flow.opening, isTrue);
+    expect(await flow.requestOpen(), isFalse);
+    expect(preparations, 1);
+
+    generation++;
+    expect(flow.opening, isFalse);
+    final second = flow.requestOpen();
+    firstPreparation.complete(true);
+    expect(await first, isFalse);
+    expect(flow.opening, isTrue);
+
+    secondPreparation.complete(true);
+    expect(await second, isFalse);
+    expect(flow.opening, isFalse);
+  });
+
   test('content uses the active window selection commands and their result', () async {
     var allowSelection = true;
     var locks = 0;
