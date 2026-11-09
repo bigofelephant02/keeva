@@ -461,6 +461,31 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
 
   bool get inputBlocked =>
       widget.saving || widget.staged || widget.submissionBlocked;
+
+  Widget attachmentTag(
+    Map<String, dynamic> attachment, {
+    bool added = false,
+    bool removed = false,
+  }) {
+    final name = attachment['name'] as String;
+    return KTag(
+      key: Key(added ? 'workspace-added-$name' : 'workspace-attachment-$name'),
+      label: Text(
+        '$name · ${attachmentSize(attachment['bytes'])}',
+        style: removed
+            ? const TextStyle(decoration: TextDecoration.lineThrough)
+            : null,
+      ),
+      deleteIcon: removed ? const Icon(Icons.undo) : null,
+      deleteButtonTooltipMessage: removed ? '撤销移除 $name' : '移除 $name',
+      onDeleted: inputBlocked
+          ? null
+          : added
+          ? () => widget.onRemoveAddedAttachment(attachment['token'] as String)
+          : () => widget.onToggleAttachmentRemoval(name),
+    );
+  }
+
   Widget fieldRow(
     BuildContext context,
     EntryDraftField field, {
@@ -953,19 +978,11 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                 runSpacing: 4,
                 children: [
                   for (final attachment in widget.attachments)
-                    FilterChip(
-                      key: Key('workspace-attachment-${attachment['name']}'),
-                      label: Text(
-                        '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
-                      ),
-                      selected: widget.removedAttachments.contains(
+                    attachmentTag(
+                      attachment,
+                      removed: widget.removedAttachments.contains(
                         attachment['name'],
                       ),
-                      onSelected: inputBlocked
-                          ? null
-                          : (_) => widget.onToggleAttachmentRemoval(
-                              attachment['name'] as String,
-                            ),
                     ),
                 ],
               ),
@@ -989,17 +1006,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                   runSpacing: 4,
                   children: [
                     for (final attachment in widget.addedAttachments)
-                      InputChip(
-                        key: Key('workspace-added-${attachment['name']}'),
-                        label: Text(
-                          '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
-                        ),
-                        onDeleted: inputBlocked
-                            ? null
-                            : () => widget.onRemoveAddedAttachment(
-                                attachment['token'] as String,
-                              ),
-                      ),
+                      attachmentTag(attachment, added: true),
                   ],
                 ),
               ],
@@ -1015,7 +1022,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               ),
               if (widget.removedAttachments.isNotEmpty)
                 Text(
-                  '选中的附件将在保存后移除。',
+                  '标记移除的附件将在保存后删除。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               if ([...widget.attachments, ...widget.addedAttachments].any(

@@ -1583,6 +1583,16 @@ Future<void> revealWorkspaceControl(WidgetTester tester, Key key) =>
       scrollable: workspaceScrollable(),
     );
 
+Future<void> tapWorkspaceAttachmentAction(
+  WidgetTester tester,
+  String tooltip,
+) async {
+  final action = find.byTooltip(tooltip).hitTestable();
+  await tester.scrollUntilVisible(action, 96, scrollable: workspaceScrollable());
+  await tester.tap(action);
+  await tester.pumpAndSettle();
+}
+
 Future<void> openWorkspaceExtras(WidgetTester tester) async {
   final disclosure = find.text('补充信息');
   await tester.scrollUntilVisible(disclosure.hitTestable(), 96,
@@ -5223,6 +5233,10 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic revised without custom',
+    );
     await tester.ensureVisible(
       find.byKey(const Key('workspace-order-Synthetic custom')),
     );
@@ -5245,10 +5259,6 @@ void main() {
       find.byKey(const Key('workspace-remove-Synthetic custom')),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('workspace-Title')),
-      'Synthetic revised without custom',
-    );
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final edits = jsonDecode(core.editedFields!) as List;
@@ -6589,8 +6599,9 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(const Key('workspace-order-Synthetic second')),
+    await revealWorkspaceControl(
+      tester,
+      const Key('workspace-order-Synthetic second'),
     );
     await tester.tap(find.byKey(const Key('workspace-order-Synthetic second')));
     await tester.pumpAndSettle();
@@ -6603,8 +6614,14 @@ void main() {
       find.byKey(const Key('workspace-Synthetic custom')),
     );
     expect(first.dy, lessThan(second.dy));
-    await tester.tap(find.byKey(const Key('workspace-undo')));
+    final undo = find.byKey(const Key('workspace-undo')).hitTestable();
+    await tester.scrollUntilVisible(undo, -96, scrollable: workspaceScrollable());
+    await tester.tap(undo);
     await tester.pumpAndSettle();
+    await revealWorkspaceControl(
+      tester,
+      const Key('workspace-order-Synthetic second'),
+    );
     expect(
       tester.getTopLeft(find.byKey(const Key('workspace-Synthetic second'))).dy,
       greaterThan(
@@ -6778,10 +6795,12 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const Key('workspace-attachment-remove-me.bin')),
     );
-    await tester.tap(
-      find.byKey(const Key('workspace-attachment-remove-me.bin')),
-    );
-    await tester.pumpAndSettle();
+    await tapWorkspaceAttachmentAction(tester, '移除 remove-me.bin');
+    expect(core.removedAttachments, isEmpty);
+    expect(find.byTooltip('撤销移除 remove-me.bin'), findsOneWidget);
+    await tapWorkspaceAttachmentAction(tester, '撤销移除 remove-me.bin');
+    expect(find.byTooltip('移除 remove-me.bin'), findsOneWidget);
+    await tapWorkspaceAttachmentAction(tester, '移除 remove-me.bin');
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.removedAttachments, ['remove-me.bin']);
@@ -6807,10 +6826,7 @@ void main() {
         await tester.ensureVisible(
           find.byKey(const Key('workspace-attachment-synthetic.bin')),
         );
-        await tester.tap(
-          find.byKey(const Key('workspace-attachment-synthetic.bin')),
-        );
-        await tester.pumpAndSettle();
+        await tapWorkspaceAttachmentAction(tester, '移除 synthetic.bin');
         for (var i = 0; i < 2; i++) {
           await tester.ensureVisible(
             find.byKey(const Key('workspace-add-attachment')),
@@ -6961,11 +6977,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.stagedAttachmentTokens, ['staged-token', 'staged-token-2']);
 
-    final first = tester.widget<InputChip>(
-      find.byKey(const Key('workspace-added-draft.bin')),
-    );
-    first.onDeleted!();
-    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-added-draft.bin')));
+    await tapWorkspaceAttachmentAction(tester, '移除 draft.bin');
     expect(core.stagedAttachmentTokens, ['staged-token-2']);
     expect(find.byKey(const Key('workspace-added-draft.bin')), findsNothing);
     expect(
@@ -7032,10 +7045,7 @@ void main() {
       find.byKey(const Key('workspace-attachment-remove-me.bin')),
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const Key('workspace-attachment-remove-me.bin')),
-    );
-    await tester.pumpAndSettle();
+    await tapWorkspaceAttachmentAction(tester, '移除 remove-me.bin');
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(find.text('放弃未保存的草稿？'), findsOneWidget);

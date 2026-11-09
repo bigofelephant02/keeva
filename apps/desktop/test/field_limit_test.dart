@@ -52,15 +52,14 @@ void main() {
   ) async {
     final core = LimitCore();
     await prepare(tester, core);
-    await tester.tap(find.text('新建条目'));
+    await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Synthetic entry',
     );
     final input = List.filled(8193, 'x').join();
-    await tester.drag(find.byType(ListView).last, const Offset(0, -320));
-    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-Notes')));
     await tester.enterText(find.byKey(const Key('workspace-Notes')), input);
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
