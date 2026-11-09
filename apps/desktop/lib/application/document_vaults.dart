@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../platform/recovery_directory_access.dart';
 import '../bridge/document_restore.dart';
-import '../bridge/session_write_state.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/vault_creation_access.dart';
 import '../preferences_dialog.dart';
@@ -473,8 +472,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (result == null || !result.isCurrent()) return;
       if (result.recoveredSave case final resume?) {
-        final failure = resume.failure;
-        if (failure != null) error = submittedSaveFailureMessage(failure);
+        if (resume.message case final message?) error = message;
         if (resume.conflict) await _reportSaveConflict(result.isCurrent);
       }
     } catch (_) {

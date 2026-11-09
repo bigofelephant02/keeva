@@ -61,7 +61,18 @@ final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
 
 typedef VaultSelection = ({String? id, String? filename});
 
-typedef RecoveredSaveOutcome = ({PlatformException? failure, bool conflict});
+class RecoveredSaveOutcome {
+  const RecoveredSaveOutcome({this.failure});
+
+  final PlatformException? failure;
+  bool get saved => failure == null;
+  bool get conflict => failure?.code == 'core_10';
+
+  String? get message {
+    final issue = failure;
+    return issue == null ? null : submittedSaveFailureMessage(issue);
+  }
+}
 
 typedef PublishedVaultUnlock = ({
   VaultUnlockReceipt receipt,
@@ -429,12 +440,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         expectedRevision: state.revision.toInt(),
         isCommandCurrent: current,
       );
-      return current() ? (failure: null, conflict: false) : null;
+      return current() ? const RecoveredSaveOutcome() : null;
     } on PlatformException catch (failure) {
       if (!current()) return null;
-      final conflict = failure.code == 'core_10';
-      if (conflict) access.blockDocumentWrites();
-      return (failure: failure, conflict: conflict);
+      final outcome = RecoveredSaveOutcome(failure: failure);
+      if (outcome.conflict) access.blockDocumentWrites();
+      return outcome;
     }
   }
 

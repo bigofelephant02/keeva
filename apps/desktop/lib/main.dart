@@ -1823,7 +1823,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (result.recoveredSave case final resume?) {
           resumeIssue = resume.failure;
           resumedSaveConflict = resume.conflict;
-          if (resumeIssue == null) {
+          if (resume.saved) {
             resumedSaved = true;
             unawaited(refreshStructuralHistory());
             setState(() {
