@@ -1721,7 +1721,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       VaultUnlockReceipt? acceptedUnlock;
       var authenticationStarted = false, resumeSubmittedSave = false;
       var authenticated = false;
-      Map<String, dynamic>? restoredReference;
+      bool Function()? restoredSessionIsCurrent;
       var keepRestoredSession = false, resumedSaved = false;
       var resumedSaveConflict = false;
       PlatformException? resumeIssue;
@@ -1763,7 +1763,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (result == null) return;
         final receipt = result.receipt;
         acceptedUnlock = receipt;
-        if (!current()) {
+        if (!result.isCurrent()) {
           await revokeVaultUnlockResult(unlockAccess!, receipt);
           return;
         }
@@ -1773,16 +1773,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             authorized = false;
           });
           keepRestoredSession = true;
-          restoredReference = token;
-          bool sameRestoredSession() =>
-              current() && identical(token, restoredReference);
+          restoredSessionIsCurrent = result.isCurrent;
           try {
             requireConfirmedMutationState();
-            final resume = await sessionController.resumePublishedSave(
-              receipt,
-              isCurrent: sameRestoredSession,
-            );
-            if (resume == null || !sameRestoredSession()) return;
+            final resume = await sessionController.resumePublishedSave(result);
+            if (resume == null || !result.isCurrent()) return;
             resumeIssue = resume.failure;
             resumedSaveConflict = resume.conflict;
             if (resumeIssue == null) {
@@ -1794,11 +1789,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               });
             }
           } on PlatformException catch (issue) {
-            if (!sameRestoredSession()) return;
+            if (!result.isCurrent()) return;
             resumeIssue = issue;
           }
         }
-        if (!current()) return;
+        if (!result.isCurrent()) return;
         final access = workspaceAccess;
         if (access == null) return;
         await initializePublishedWorkspace(
@@ -1812,7 +1807,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             }
           },
         );
-        if (current() && resumeIssue != null) {
+        if (result.isCurrent() && resumeIssue != null) {
           setState(() => error = state_bridge.submittedSaveFailureMessage(
             resumeIssue!,
             saved: resumedSaved,
@@ -1823,7 +1818,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (keepRestoredSession) {
           // A submitted save has already been recovered. Keep its sole live
           // model on IO/view failure; lock/source changes revoke it separately.
-          if (current() && identical(token, restoredReference)) {
+          if (restoredSessionIsCurrent?.call() == true) {
             setState(() => error = state_bridge.submittedSaveFailureMessage(
               issue,
               saved: resumedSaved,
@@ -1861,10 +1856,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       } finally {
         if (current()) setState(() => busy = false);
       }
-      if (current() &&
-          keepRestoredSession &&
-          identical(token, restoredReference) &&
-          resumedSaveConflict) {
+      if (restoredSessionIsCurrent?.call() == true && resumedSaveConflict) {
         await resolveSaveConflict(started);
       }
     } finally {

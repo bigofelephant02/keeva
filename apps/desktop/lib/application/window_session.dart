@@ -56,6 +56,12 @@ final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
 
 typedef VaultSelection = ({String? id, String? filename});
 
+typedef PublishedVaultUnlock = ({
+  VaultUnlockReceipt receipt,
+  bool resumesSubmittedSave,
+  bool Function() isCurrent,
+});
+
 typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
   BridgeUnlockState,
   bool Function(),
@@ -146,8 +152,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     );
   }
 
-  Future<({VaultUnlockReceipt receipt, bool resumesSubmittedSave})?>
-  unlockAndPublish({
+  Future<PublishedVaultUnlock?> unlockAndPublish({
     required String? selection,
     required int operation,
     required bool Function() isCurrent,
@@ -201,7 +206,19 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       onRejected: onRejected,
       restoringSubmittedSave: restoring,
     );
-    return receipt == null ? null : (receipt: receipt, resumesSubmittedSave: restoring);
+    if (receipt == null) return null;
+    final published = value;
+    final access = workspace;
+    return (
+      receipt: receipt,
+      resumesSubmittedSave: restoring,
+      isCurrent: () =>
+          current() &&
+          identical(value, published) &&
+          identical(published.session, receipt.session) &&
+          access != null &&
+          identical(workspace, access),
+    );
   }
 
   Future<VaultUnlockReceipt?> authenticateAndPublish({
@@ -263,17 +280,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   /// Keep recovery writes bound to the exact workspace that was published.
   Future<({PlatformException? failure, bool conflict})?> resumePublishedSave(
-    VaultUnlockReceipt receipt, {
-    required bool Function() isCurrent,
-  }) async {
-    final published = value;
+    PublishedVaultUnlock unlock,
+  ) async {
+    final current = unlock.isCurrent;
     final access = workspace;
-    if (access == null) return null;
-    bool current() => isCurrent() &&
-        identical(value, published) &&
-        identical(published.session, receipt.session) &&
-        identical(workspace, access);
-    if (!current()) return null;
+    if (access == null || !current()) return null;
+    final receipt = unlock.receipt;
     try {
       final state = await readSessionWriteState(receipt.session, isCurrent: current);
       if (!current()) return null;
