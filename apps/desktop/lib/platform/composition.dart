@@ -115,7 +115,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(channel),
       recoveryReadAccess: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
       recoveryCleanupAccess: const ChannelRecoveryDirectoryAccess(channel).borrowCleanup,
-      recoveryDiscardAccess: const RecoveryDiscardAccess(channel),
+      recoveryDiscardAccess: const ChannelRecoveryDiscardAccess(channel),
       recoveryCopyAccess: const ChannelRecoveryCopyAccess(channel),
       readQuickUnlockContext: (selection) =>
           channel.invokeMapMethod<String, dynamic>(

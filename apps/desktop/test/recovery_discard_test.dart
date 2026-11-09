@@ -136,7 +136,7 @@ void main() {
     RustLib.initMock(api: SyntheticRustApi());
   });
   Future<RecoveryDiscardRequest> prepare() => prepareRecoveryDiscard(
-    access: const RecoveryDiscardAccess(channel),
+    access: const ChannelRecoveryDiscardAccess(channel),
     selection: 'synthetic-source',
     isCurrent: () => current,
   );

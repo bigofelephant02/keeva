@@ -5,9 +5,6 @@ import '../src/rust/api.dart' as frb;
 
 const _maximum = 0x7fffffffffffffff;
 int _attempt = 0;
-bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
-bool _unsigned(Object? value) =>
-    value is int && value >= 0 && value <= _maximum;
 PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '密码库状态已改变，请重新确认要放弃的修改');
 PlatformException _uncertain() =>
@@ -47,32 +44,21 @@ PlatformException _failure(frb.BridgeRecoveryDiscardError error) =>
 /// fixes the exact recovery witness before showing the destructive choice.
 /// Merely closing this owner never locks a vault or discards its contents.
 class RecoveryDiscardRequest {
-  RecoveryDiscardRequest._(
-    this.host,
-    this.source,
-    this.registration,
-    this.ticket,
-    this.selection,
-    this._attempt,
-    this._isCurrent,
-    this._access,
-  );
-  final int host, source, registration, ticket;
-  final String selection, _attempt;
+  RecoveryDiscardRequest._(this._scope, this.ticket, this._isCurrent, this._access);
+
+  final RecoveryDiscardScope _scope;
+  final int ticket;
+  int get host => _scope.host;
+  int get source => _scope.source;
+  int get registration => _scope.registration;
+  String get selection => _scope.selection;
   final bool Function() _isCurrent;
   final RecoveryDiscardAccess _access;
   bool _closed = false, _executed = false;
 
   Future<bool> _withdrawRevokedPresentation() async {
     try {
-      return await _access.revokePresentation({
-        'host': host,
-        'source': source,
-        'selection': selection,
-        'attempt': _attempt,
-        'registration': registration,
-        'ticket': ticket,
-      });
+      return await _access.revokePresentation(_scope, ticket);
     } catch (_) {
       return false;
     }
@@ -120,7 +106,7 @@ class RecoveryDiscardRequest {
         ticket: BigInt.from(ticket),
       );
     } catch (_) {}
-    await _end(_access, _attempt);
+    await _end(_access, _scope.attempt);
   }
 }
 
@@ -152,19 +138,13 @@ Future<RecoveryDiscardRequest> prepareRecoveryDiscard({
   int? host, ticket;
   var transferred = false;
   try {
-    final raw = await access.open(selection, attempt);
+    final scope = await access.open(selection, attempt);
     if (!isCurrent()) throw _stale();
-    if (raw == null ||
-        !_positive(raw['host']) ||
-        !_unsigned(raw['source']) ||
-        !_positive(raw['registration']) ||
-        raw['selection'] != selection ||
-        raw['ticket'] != attempt) {
+    if (scope == null || scope.selection != selection || scope.attempt != attempt) {
       throw _uncertain();
     }
-    host = raw['host'] as int;
-    final source = raw['source'] as int;
-    final registration = raw['registration'] as int;
+    host = scope.host;
+    final source = scope.source, registration = scope.registration;
     frb.BridgeRecoveryDiscardTicket value;
     try {
       value = await frb.prepareRecoveryDiscard(
@@ -187,16 +167,9 @@ Future<RecoveryDiscardRequest> prepareRecoveryDiscard({
     ticket = value.ticket.toInt();
     if (!isCurrent()) throw _stale();
     transferred = true;
-    return RecoveryDiscardRequest._(
-      host,
-      source,
-      registration,
-      ticket,
-      selection,
-      attempt,
-      isCurrent,
-      access,
-    );
+    return RecoveryDiscardRequest._(scope, ticket, isCurrent, access);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {
