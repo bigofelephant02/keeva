@@ -585,7 +585,10 @@ void main() {
     final request = (await prepare())!;
     api.cancelError = PlatformException(code: 'cancel');
     endError = PlatformException(code: 'end');
-    await request.close();
+    await expectLater(
+      request.close(),
+      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'end')),
+    );
     expect(calls('endCreationScope'), 1);
   });
 

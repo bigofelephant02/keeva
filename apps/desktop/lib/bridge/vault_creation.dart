@@ -332,12 +332,8 @@ Future<void> _retireCreation(
   } on Exception {
     // Transport failures must not prevent platform cleanup.
   } finally {
-    try {
-      // The caller knows the attempt even when the grant reply was lost.
-      await access.close(attempt);
-    } on Exception {
-      // The platform may have already retired this exact attempt.
-    }
+    // The caller knows the attempt even when the grant reply was lost.
+    await access.close(attempt);
   }
 }
 

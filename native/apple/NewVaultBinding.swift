@@ -27,11 +27,12 @@ final class NativeCreationScopeRegistration: @unchecked Sendable {
         return kl_creation_scope_created(host, request, registration, &value) == KL_OK && value == 1
     }
     deinit { close() }
-    func close() {
+    @discardableResult
+    func close() -> UInt32 {
         mutex.lock()
-        guard !closed else { mutex.unlock(); return }
+        guard !closed else { mutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
         closed = true; mutex.unlock()
-        _ = kl_creation_scope_unregister(host, registration)
         // The location owner controls grant transfer or shutdown.
+        return kl_creation_scope_unregister(host, registration)
     }
 }

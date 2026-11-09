@@ -139,12 +139,14 @@ class CoreBridge {
             self.attempt = attempt; self.selection = selection; self.generation = generation
             self.location = location; self.scope = scope
         }
-        func close() {
+        @discardableResult
+        func close() -> UInt32 {
             mutex.lock()
-            guard !closed else { mutex.unlock(); return }
+            guard !closed else { mutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
             closed = true; mutex.unlock()
-            scope.close()
+            let status = scope.close()
             if !transferred { location.access.shutdown() }
+            return status
         }
         deinit { close() }
     }
@@ -533,9 +535,10 @@ class CoreBridge {
         candidate.revoke()
     }
 
-    private func endCreation(_ choice: CreationSelection) {
+    @discardableResult
+    private func endCreation(_ choice: CreationSelection) -> UInt32 {
         if creationSelection === choice { creationSelection = nil }
-        choice.close()
+        return choice.close()
     }
 
     private func prepareLocation(url: URL, bookmark: Data, expectedSource: Data? = nil,
@@ -1270,12 +1273,11 @@ class CoreBridge {
         case "endCreationScope":
             guard Set(args.keys) == Set(["attempt"]), let attempt = args["attempt"] as? String,
                   let choice = creationSelection, choice.attempt == attempt else { result(false); return }
+            let status = endCreation(choice)
             if openCandidate?.creation?.choice === choice {
                 replaceLocationIntent()
-            } else {
-                endCreation(choice)
             }
-            result(true)
+            respondScopeWithdrawal(status, result)
         case "clearSensitiveClipboard":
             clearClipboard()
             result(true)

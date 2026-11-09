@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cerrno>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -205,17 +206,24 @@ struct CreationDestination {
   DirectoryGrant* directory;
 };
 
-void release_creation(gpointer raw) {
-  auto* destination = static_cast<CreationDestination*>(raw);
+std::optional<uint32_t> withdraw_creation(CreationDestination* destination) {
   destination->directory->Revoke();
+  std::optional<uint32_t> status = KL_STORAGE_UNAVAILABLE;
   if (void* library = loaded_vault_library()) {
     auto unregister = reinterpret_cast<decltype(&kl_creation_scope_unregister)>(
         dlsym(library, "kl_creation_scope_unregister"));
-    if (unregister != nullptr) unregister(destination->host, destination->registration);
+    status = unregister != nullptr
+        ? std::optional<uint32_t>(unregister(destination->host, destination->registration))
+        : std::nullopt;
     dlclose(library);
   }
   DirectoryGrant::Release(destination->directory);
   delete destination;
+  return status;
+}
+
+void release_creation(gpointer raw) {
+  withdraw_creation(static_cast<CreationDestination*>(raw));
 }
 
 const gchar* string_argument(FlValue* args, const char* key) {
@@ -528,8 +536,20 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
       g_object_get_data(G_OBJECT(window), creation_key));
   const bool matches = target != nullptr && attempt != nullptr && target->attempt == attempt;
   if (g_strcmp0(method, "endCreationScope") == 0) {
-    if (matches) g_object_set_data(G_OBJECT(window), creation_key, nullptr);
-    g_autoptr(FlValue) value = fl_value_new_bool(matches);
+    auto status = std::optional<uint32_t>(KL_INVALID_HANDLE);
+    if (matches) {
+      g_object_steal_data(G_OBJECT(window), creation_key);
+      status = withdraw_creation(target);
+    }
+    if (!status.has_value()) {
+      fl_method_call_respond_not_implemented(call, nullptr);
+      return;
+    }
+    if (*status != KL_OK && *status != KL_INVALID_HANDLE) {
+      fl_method_call_respond_error(call, "file_access", "无法撤销新建密码库的文件授权。", nullptr, nullptr);
+      return;
+    }
+    g_autoptr(FlValue) value = fl_value_new_bool(*status == KL_OK);
     fl_method_call_respond_success(call, value, nullptr);
     return;
   }
