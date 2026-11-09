@@ -750,7 +750,7 @@ void main() {
     expect(model.busy, isFalse);
   });
 
-  test('rejected document unlock closes its Rust host and can be retried', () async {
+  test('rejected document unlock closes its Rust host and supports reselection', () async {
     final window = WindowSessionController();
     addTearDown(window.dispose);
     RustLib.dispose();
@@ -775,10 +775,11 @@ void main() {
     expect(model.error, '解锁操作已失效，请重试');
     expect(core.closed, 2);
     core.reject = false;
+    expect(await model.openRecent(location.id), isTrue);
     final reopened = await model.unlock('synthetic-only');
     expect(reopened, isTrue, reason: model.error);
     expect(model.workspace?.active, isTrue);
-    expect(core.closed, 2);
+    expect(core.closed, 3);
   });
 
   test('startup exposes reselection when recent file access is lost', () async {

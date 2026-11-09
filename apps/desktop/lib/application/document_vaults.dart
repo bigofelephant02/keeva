@@ -114,12 +114,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final DocumentFiles files;
   final CoreRuntime runtime;
   Future<void>? _initializing;
-  ({BigInt host, BigInt source})? _adoptedSource;
+  ({BigInt host, BigInt source, String selection})? _adoptedSource;
   BigInt? _creationHost, _openingHost;
   VaultCreationAttempt? _creationAttempt;
   final WindowSessionController _windowSession;
   final bool _ownsWindowSession;
-  SelectedDocument? _document;
   int get _generation => _windowSession.value.operation;
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     files: files,
@@ -127,7 +126,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _windowSession.finishSubmittedChanges(isCurrent: current),
     adopt: _adopt,
     currentSelection: () => sourceSelection,
-    retainedSelection: () => _document?.id,
+    retainedSelection: () => selectedSource,
     onRememberFailure: (message) {
       error = message;
       notifyListeners();
@@ -144,7 +143,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       isCurrent: () => generation == _generation,
       changed: notifyListeners,
       onFailure: (failure) => error = failure.message,
-      canReopen: () => _document == null && !busy,
+      canReopen: () => selectedSource == null && !busy,
       open: (id, current) async { await _open(id, startupIsCurrent: current); },
     );
   }
@@ -235,12 +234,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         encryptedPath: selected.encryptedPath,
       );
       if (!isCurrent()) return;
-      final previous = _document, previousHost = _adoptedSource?.host;
+      final previous = selectedSource, previousHost = _adoptedSource?.host;
       final revokeClipboard = unlocked;
-      _adoptedSource = (host: candidate, source: source);
+      _adoptedSource = (host: candidate, source: source, selection: selected.id);
       _openingHost = null;
       candidate = null;
-      _document = selected;
       try {
         if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
       } finally {
@@ -249,8 +247,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           revokeCapabilities: revokeClipboard ? _revokeClipboard : null,
         );
       }
-      if (previous != null && previous.id != selected.id) {
-        await releaseRetiredVaultSelection(() => files.release(previous.id));
+      if (previous != null && previous != selected.id) {
+        await releaseRetiredVaultSelection(() => files.release(previous));
       }
     } finally {
       if (candidate != null && _openingHost == candidate) {
@@ -343,10 +341,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<bool> unlock(String password) =>
       _run((generation) async {
-        final document = _document;
-        if (document == null) return;
+        final selection = selectedSource;
+        if (selection == null) return;
         await vaultOpenFlow.reloadAndAdopt(
-          document.id,
+          selection,
           read: files.refresh,
           isCurrent: () => !_disposed && generation == _generation,
           remember: false,
@@ -360,9 +358,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     bool Function() isCurrent,
   ) async {
     if (!isCurrent()) return;
-    final document = _document;
     final adopted = _adoptedSource;
-    if (document == null || adopted == null) {
+    if (adopted == null || selectedSource != adopted.selection) {
       throw StateError('Document unlock requires an adopted Rust source');
     }
     final recovery = files;
@@ -370,7 +367,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       // TODO: Implement scoped recovery reads for document hosts without this capability.
       throw UnimplementedError('Document recovery read access is not configured for this host');
     }
-    final owner = adopted.host, source = adopted.source, selection = document.id;
+    final owner = adopted.host, source = adopted.source, selection = adopted.selection;
     bool current() => isCurrent() && _adoptedSource == adopted;
     try {
       final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
@@ -545,13 +542,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   @override
   void dispose() {
     _disposed = true;
-    final selection = _document;
-    _document = null;
+    final selection = selectedSource;
     try {
       _retireHost(clearSelection: true);
     } finally {
       if (selection != null) {
-        unawaited(releaseRetiredVaultSelection(() => files.release(selection.id)));
+        unawaited(releaseRetiredVaultSelection(() => files.release(selection)));
       }
       if (_ownsWindowSession) _windowSession.dispose();
       super.dispose();
