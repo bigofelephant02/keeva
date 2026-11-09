@@ -154,7 +154,7 @@ void main() {
         return switch (call.method) {
           'clipboardContext' => 'synthetic-generation',
           'copyText' || 'copySensitiveText' => true,
-          'clearSensitiveClipboard' => null,
+          'clearSensitiveClipboard' => true,
           _ => fail('Unexpected clipboard operation'),
         };
       });

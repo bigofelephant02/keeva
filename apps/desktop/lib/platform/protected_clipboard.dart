@@ -100,7 +100,9 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
     final transport = platformTransport;
     try {
       if (transport == null) {
-        await _channel!.invokeMethod<void>('clearSensitiveClipboard');
+        requireClipboardWithdrawal(
+          await _channel!.invokeMethod<Object>('clearSensitiveClipboard'),
+        );
       } else {
         final started = revision;
         try {

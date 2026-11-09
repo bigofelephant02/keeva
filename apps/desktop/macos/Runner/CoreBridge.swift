@@ -1278,7 +1278,7 @@ class CoreBridge {
             result(true)
         case "clearSensitiveClipboard":
             clearClipboard()
-            result(nil)
+            result(true)
         case "openPreparedWebsite":
             guard Set(args.keys) == Set(["host", "handle", "epoch", "ticket"]),
                   args["host"] as? UInt64 == host,

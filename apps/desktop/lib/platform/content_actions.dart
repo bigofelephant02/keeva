@@ -33,7 +33,7 @@ class ChannelSensitiveClipboard implements SensitiveClipboard {
 
   @override
   Future<void> clearOwned() async {
-    await _invoke<void>('clearSensitiveClipboard');
+    requireClipboardWithdrawal(await _invoke<Object>('clearSensitiveClipboard'));
   }
 
   @override
@@ -51,6 +51,15 @@ class ChannelSensitiveClipboard implements SensitiveClipboard {
     });
     if (copied is! bool) throw PlatformException(code: 'clipboard_invalid_reply');
     return copied;
+  }
+}
+
+void requireClipboardWithdrawal(Object? reply) {
+  if (reply != true) {
+    throw PlatformException(
+      code: 'clipboard_clear_unconfirmed',
+      message: '无法确认剪贴板内容已清除。',
+    );
   }
 }
 

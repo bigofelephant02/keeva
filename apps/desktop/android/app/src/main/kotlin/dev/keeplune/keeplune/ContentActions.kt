@@ -60,8 +60,7 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                     result.success(value)
                 } catch (_: Exception) { result.error("preferences", "无法保存设置，请重试。", null) }
                 "clearSensitiveClipboard" -> {
-                    clearOwned()
-                    result.success(null)
+                    result.success(clearOwned())
                 }
                 "copySensitiveText" -> try {
                     val text = call.argument<String>("text") ?: throw IllegalArgumentException()
@@ -102,23 +101,31 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
             }
         }
     }
-    private fun clearOwned() {
-        if (owned == null) return
+    private fun clearOwned(): Boolean {
+        if (owned == null) return true
         expires = 0L
-        clearExpired()
+        return clearExpired()
     }
 
     // Background restrictions can prevent observation; retry on resume. Never
     // clear a clip that was replaced by another app or a newer copy gesture.
-    fun clearExpired() {
-        val nonce = owned ?: return
-        if (android.os.SystemClock.elapsedRealtime() < expires) return
-        try {
-            val description = clipboard.primaryClipDescription ?: return
-            if (description.extras?.getString(ownerKey) != nonce) { owned = null; return }
+    fun clearExpired(): Boolean {
+        val nonce = owned ?: return true
+        if (android.os.SystemClock.elapsedRealtime() < expires) return false
+        return try {
+            if (!activity.hasWindowFocus()) return false
+            val description = clipboard.primaryClipDescription
+            if (description?.extras?.getString(ownerKey) != nonce) {
+                if (description == null && clipboard.hasPrimaryClip()) return false
+                owned = null
+                return true
+            }
             if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
             else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
             owned = null
-        } catch (_: Exception) { /* Retry while foreground; no secret logs. */ }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 }

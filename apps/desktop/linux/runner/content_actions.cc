@@ -159,7 +159,8 @@ void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
     if (owner != nullptr && g_object_get_data(owner, clipboard_text) != nullptr) {
       gtk_clipboard_clear(clipboard);
     }
-    fl_method_call_respond_success(call, nullptr, nullptr);
+    g_autoptr(FlValue) cleared = fl_value_new_bool(true);
+    fl_method_call_respond_success(call, cleared, nullptr);
     return;
   }
   const bool copy = g_strcmp0(method, "copySensitiveText") == 0;
