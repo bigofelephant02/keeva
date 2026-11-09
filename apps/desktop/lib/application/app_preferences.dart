@@ -53,6 +53,8 @@ class AppPreferencesController extends Notifier<AppPreferences> {
 
   Future<void> ensureLoaded() async {
     final failure = await _loadFailure;
+    // A pushed snapshot can replace stale data, but cannot supply storage.
+    if (failure is UnimplementedError) throw failure;
     if (failure != null && revision == 0) throw failure;
   }
 

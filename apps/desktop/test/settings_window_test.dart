@@ -8,6 +8,7 @@ import 'package:keeplune/application/app_preferences.dart';
 import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/settings_window_access.dart';
 import 'package:keeplune/settings_window.dart';
 import 'synthetic_macos_host.dart';
@@ -151,6 +152,19 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  test('a settings update cannot hide missing persistent storage', () async {
+    final container = ProviderContainer.test(overrides: [
+      platformServicesProvider.overrideWithValue(PlatformServices()),
+    ]);
+    final preferences = container.read(appPreferencesProvider.notifier);
+    preferences.acceptPlatformUpdate(const AppPreferences().toMap());
+
+    await expectLater(
+      preferences.readSavePolicy(),
+      throwsA(isA<UnimplementedError>()),
+    );
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('missing settings channel reports an unimplemented capability', () async {
