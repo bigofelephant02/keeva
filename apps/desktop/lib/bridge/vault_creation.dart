@@ -113,6 +113,7 @@ class VaultCreationRequest {
   final bool Function() _isCurrent;
   final VaultCreationAccess _access;
   bool _closed = false;
+  Future<void>? _closing;
   bool get created => _phase == frb.BridgeVaultCreationPhase.created;
   bool get needsReconciliation =>
       _phase == frb.BridgeVaultCreationPhase.needsReconciliation;
@@ -227,10 +228,9 @@ class VaultCreationRequest {
     return location;
   }
 
-  Future<void> close() async {
-    if (_closed) return;
+  Future<void> close() {
     _closed = true;
-    await _retireCreation(_access, _attempt, host: host, request: request);
+    return _closing ??= _retireCreation(_access, _attempt, host: host, request: request);
   }
 }
 
@@ -252,6 +252,7 @@ class VaultCreationAttempt {
   bool _renewScope = false;
   bool _selectAnother = false;
   bool _closed = false;
+  Future<void>? _closing;
 
   bool get hasRequest => _request != null;
   bool get created => _request?.created == true;
@@ -341,8 +342,12 @@ class VaultCreationAttempt {
     }
   }
 
-  Future<void> close() async {
+  Future<void> close() {
     _closed = true;
+    return _closing ??= _closeRequest();
+  }
+
+  Future<void> _closeRequest() async {
     final request = _request;
     _request = null;
     await request?.close();
