@@ -144,8 +144,6 @@ final draftAttachmentsProvider =
     );
 
 class DraftAttachmentsController extends Notifier<DraftAttachments> {
-  DraftAttachmentsController({this.discard});
-  final void Function(Iterable<String>)? discard;
   final Set<String> _ownedTokens = {};
   ({AttachmentWriteAccess writer, BridgeUnlockState session})? _grant;
 
@@ -187,8 +185,6 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
         (Object _) {},
         test: (error) => error is Exception,
       ));
-    } else if (tokens.isNotEmpty) {
-      discard?.call(tokens);
     }
   }
 
@@ -225,6 +221,7 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
 
   bool add(int instance, DraftAttachment attachment) {
     if (!_current(instance, editing: true) ||
+        _grant == null ||
         attachment.token == null ||
         state.added.any((item) => item.token == attachment.token))
       return false;

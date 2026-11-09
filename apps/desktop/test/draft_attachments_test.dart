@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/attachment_staging_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/src/rust/api.dart' show BridgeSafeSavePolicy;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,21 @@ void main() {
   const session = BridgeUnlockState(
     host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
   );
+
+  MacosSafeWriteAccess stagingWriter(List<String> discarded) {
+    const channel = MethodChannel('test/draft-staging-withdrawal');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'discardStagedAttachment');
+      discarded.add((call.arguments as Map)['token'] as String);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    return MacosSafeWriteAccess(
+      channel,
+      () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
+    );
+  }
 
   test('Linux picker and discard use the same session and registration', () async {
     const channel = MethodChannel('test/linux-attachment-input');
@@ -144,17 +160,12 @@ void main() {
 
   test('save failure retains metadata and saved candidates release token ownership', () async {
     final discarded = <String>[];
-    final container = ProviderContainer.test(
-      overrides: [
-        draftAttachmentsProvider.overrideWith(
-          () => DraftAttachmentsController(discard: discarded.addAll),
-        ),
-      ],
-    );
+    final container = ProviderContainer.test();
     final lifecycle = container.read(draftLifecycleProvider.notifier);
     final attachments = container.read(draftAttachmentsProvider.notifier);
     final instance = lifecycle.begin(creating: true);
     attachments.begin(instance);
+    await attachments.staging(instance, session, () => stagingWriter(discarded));
     expect(attachments.add(instance, item), isTrue);
     expect(attachments.add(instance, item), isFalse);
     lifecycle.beginSave(instance);
@@ -178,23 +189,19 @@ void main() {
 
   test(
     'new instance releases exactly its prior tokens and rejects old results',
-    () {
+    () async {
       final discarded = <String>[];
-      final container = ProviderContainer.test(
-        overrides: [
-          draftAttachmentsProvider.overrideWith(
-            () => DraftAttachmentsController(discard: discarded.addAll),
-          ),
-        ],
-      );
+      final container = ProviderContainer.test();
       final lifecycle = container.read(draftLifecycleProvider.notifier);
       final attachments = container.read(draftAttachmentsProvider.notifier);
       final old = lifecycle.begin(creating: true);
       attachments.begin(old);
+      await attachments.staging(old, session, () => stagingWriter(discarded));
       attachments.add(old, item);
       lifecycle.close();
       final next = lifecycle.begin(creating: true);
       attachments.begin(next);
+      await Future<void>.delayed(Duration.zero);
       expect(discarded, [item.token]);
       expect(attachments.add(old, item), isFalse);
       expect(container.read(draftAttachmentsProvider).added, isEmpty);
