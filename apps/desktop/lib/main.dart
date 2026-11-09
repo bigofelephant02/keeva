@@ -1015,10 +1015,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  bool canChangeLocalVault() => mounted && !busy && !editing && !leaving;
+  bool canChangeLocalVault() => mounted && !busy && !editing && !leaving && !creatingVault;
 
   bool canChangeVaultFromWindow() =>
-      canChangeLocalVault() && !creatingVault && (ownsSession || !workspaceOpen);
+      canChangeLocalVault() && (ownsSession || !workspaceOpen);
 
   Map<AppCommand, CommandBinding> windowEntryBindings() {
     final supplied = widget.entryPresentation?.commands;
@@ -3131,17 +3131,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       // TODO: Implement the create-only destination contract on remaining hosts.
       throw UnimplementedError('VaultCreationAccess is not configured for this host');
     }
-    if (!canChangeLocalVault() || creatingVault) return;
     final openFlow = vaultOpenFlow;
+    if (!canChangeLocalVault() || openFlow.opening) return;
     var started = operation;
-    final currentIntent = await openFlow.prepareSelectionChange(
-      isCurrent: () => mounted && started == operation,
-    );
-    if (currentIntent == null || !currentIntent()) return;
-    started = advanceKeepingWorkspace();
-    creatingVault = true;
-    editing = true;
+    bool current() => mounted && started == operation;
+    setState(() => creatingVault = true);
     try {
+      final currentIntent = await openFlow.prepareSelectionChange(isCurrent: current);
+      if (currentIntent == null || !currentIntent()) return;
+      started = advanceKeepingWorkspace();
+      editing = true;
       await runVaultCreationDialog(
         context: context,
         dialogFlow: creationDialog,
@@ -3155,6 +3154,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
         onFailure: (error) => setState(() => failure(error)),
       );
+    } on PlatformFailure catch (issue) {
+      if (current()) setState(() => failure(PlatformException(
+        code: issue.code, message: issue.message, details: issue.details,
+      )));
+    } on PlatformException catch (issue) {
+      if (current()) setState(() => failure(issue));
     } finally {
       creatingVault = false;
       if (mounted) {
