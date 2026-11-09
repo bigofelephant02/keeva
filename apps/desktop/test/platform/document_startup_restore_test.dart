@@ -14,6 +14,7 @@ import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/vault_open_flow.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/draft_history.dart';
 import 'package:keeplune/application/draft_save.dart';
@@ -709,6 +710,21 @@ void main() {
     expect(await model.open(), isTrue);
     expect(model.name, document.name);
     expect(model.error, '未能记住本次打开的密码库。');
+  });
+
+  test('a missing Android document release surfaces through shared cleanup', () async {
+    const channel = MethodChannel('dev.keeplune/documents');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      throw MissingPluginException();
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    const files = AndroidDocumentFiles();
+
+    await expectLater(
+      releaseRetiredVaultSelection(() => files.release(document.id)),
+      throwsA(isA<UnimplementedError>()),
+    );
   });
 
   test('Android creation requires a create-only destination adapter', () async {

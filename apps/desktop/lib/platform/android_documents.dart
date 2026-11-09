@@ -83,6 +83,6 @@ class AndroidDocumentFiles implements DocumentFiles {
 
   @override
   Future<void> release(String id) async {
-    await _channel.invokeMethod<void>('release', {'id': id});
+    await _call('release', {'id': id});
   }
 }

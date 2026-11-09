@@ -191,8 +191,8 @@ class VaultOpenFlow<T> {
 Future<void> releaseRetiredVaultSelection(Future<void> Function() release) async {
   try {
     await release();
-  } catch (_) {
-    // Cleanup cannot change the result of the active selection.
+  } on Exception {
+    // An operational cleanup failure must not change the active selection.
   }
 }
 
