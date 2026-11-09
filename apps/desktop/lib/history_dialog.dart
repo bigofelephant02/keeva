@@ -76,9 +76,8 @@ class HistoryDialog extends StatefulWidget {
     required this.detail,
     required this.field,
     required this.refreshRevision,
-    required this.restore,
+    this.restore,
     this.remove,
-    required this.editable,
     this.copyField,
   });
   final List<TextEditingController> controllers;
@@ -87,9 +86,8 @@ class HistoryDialog extends StatefulWidget {
   final Future<BridgeHistoryDetail?> Function(int index, int revision) detail;
   final Future<String?> Function(int index, int revision, String name) field;
   final Future<int?> Function() refreshRevision;
-  final Future<HistoryRestoreSaveResult> Function(int, int) restore;
+  final Future<HistoryRestoreSaveResult> Function(int, int)? restore;
   final Future<HistoryRestoreSaveResult> Function(int, int)? remove;
-  final bool editable;
   final Future<bool> Function(
     int index,
     int revision,
@@ -310,7 +308,9 @@ class _HistoryDialogState extends State<HistoryDialog> {
   }
 
   Future<void> apply(bool remove) async {
-    if (selected == null ||
+    final action = remove ? widget.remove : widget.restore;
+    if (action == null ||
+        selected == null ||
         retryBlocked ||
         loading ||
         restoring ||
@@ -330,7 +330,6 @@ class _HistoryDialogState extends State<HistoryDialog> {
       error = null;
     });
     try {
-      final action = remove ? widget.remove! : widget.restore;
       final result = await action(index, revision);
       if (!current(request)) return;
       if (result.saved) {
@@ -343,6 +342,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
               result.error ?? (staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试');
         });
       }
+    } on UnimplementedError {
+      rethrow;
     } catch (e) {
       if (current(request)) setState(() => error = message(e));
     } finally {
@@ -603,7 +604,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
             : () => Navigator.pop(context, false),
         child: const Text('关闭'),
       ),
-      if (widget.editable && widget.remove != null)
+      if (widget.remove != null)
         KTextAction(
           key: const Key('delete-history'),
           style: TextButton.styleFrom(
@@ -627,7 +628,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                 : '删除此版本…',
           ),
         ),
-      if (widget.editable)
+      if (widget.restore != null)
         KPrimaryAction(
           key: const Key('restore-history'),
           onPressed:

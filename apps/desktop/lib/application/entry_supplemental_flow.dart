@@ -46,12 +46,8 @@ HistoryDialog entryHistoryDialog({
   field: (index, revision, name) =>
       access.historyField(id, revision, index, name),
   refreshRevision: () async => (await access.detail(id)).revision.toInt(),
-  restore:
-      restore ??
-      (_, _) async =>
-          const HistoryRestoreSaveResult(saved: false, staged: false),
+  restore: restore,
   remove: remove,
-  editable: restore != null,
   copyField: access.canCopy
       ? (index, revision, name, isCurrent) => access.copyHistoryField(
           id,
