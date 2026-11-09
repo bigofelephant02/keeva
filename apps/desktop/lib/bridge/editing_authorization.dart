@@ -71,7 +71,10 @@ Future<bool> authorizeVaultEditing({
       : await readSessionWriteState(session, isCurrent: isCurrent);
   if (!isCurrent()) throw _stale();
   final scope = await access.select(selection, session);
-  if (scope == null) return false;
+  if (scope == null) {
+    if (!isCurrent()) throw _stale();
+    return false;
+  }
   if (scope is EditingDirectoryGrant) {
     if (session != null || !isCurrent()) throw _stale();
     return true;
@@ -218,6 +221,9 @@ Future<frb.BridgeEditingAuthorization?> authorizeDocumentEditing({
       host,
       BigInt.from(source),
     );
+  } on MissingPluginException {
+    // TODO: Register the document writer scope when bringing up a new host.
+    throw UnimplementedError('Document writer scope is not registered for this host');
   } on PlatformFailure catch (error) {
     if (error.code != 'file_access') rethrow;
     if (!isCurrent()) throw _stale();
@@ -295,6 +301,11 @@ Future<frb.BridgeEditingAuthorization> _authorizeFreshEditing({
     return value;
   } on frb.BridgeEditingAuthorizationError catch (error) {
     throw _editingError(error);
+  } on UnimplementedError {
+    rethrow;
+  } on MissingPluginException {
+    // TODO: Register the document writer claim when bringing up a new host.
+    throw UnimplementedError('Document writer claim is not registered for this host');
   } on PlatformException {
     rethrow;
   } catch (_) {

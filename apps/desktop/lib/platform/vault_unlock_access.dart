@@ -47,6 +47,15 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
 
   final MethodChannel channel;
 
+  Future<T?> _invoke<T>(String method, Map<String, Object?> arguments) async {
+    try {
+      return await channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      // TODO: Register vault unlock methods when bringing up each host.
+      throw UnimplementedError('Vault unlock platform method $method is not registered');
+    }
+  }
+
   @override
   Future<VaultUnlockScope> prepare(String selection, String attempt, {required bool restoring}) async {
     final Map<String, dynamic>? raw;
@@ -99,7 +108,7 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
     required String selection,
     required String ticket,
   }) async =>
-      await channel.invokeMethod<bool>('adoptUnlockEditing', {
+      await _invoke<bool>('adoptUnlockEditing', {
         'selection': selection,
         'ticket': ticket,
         'host': receipt.host.toInt(),
@@ -122,7 +131,7 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
     int? writer,
     int? authority,
   }) async =>
-      await channel.invokeMethod<bool>('activateUnlocked', {
+      await _invoke<bool>('activateUnlocked', {
         'selection': selection,
         'ticket': ticket,
         'host': receipt.host.toInt(),

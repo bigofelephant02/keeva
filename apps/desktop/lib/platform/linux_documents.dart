@@ -149,7 +149,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
       'source': source.toInt(),
     });
     if (registration == null || registration <= 0) {
-      throw const PlatformFailure('file_access', '无法取得密码库恢复目录授权。');
+      throw PlatformException(code: 'core_1', message: '无法确认密码库恢复目录授权。');
     }
     return registration;
   }

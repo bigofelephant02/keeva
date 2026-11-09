@@ -44,12 +44,21 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
 
   final MethodChannel channel;
 
+  Future<T?> _invoke<T>(String method, Map<String, Object?> arguments) async {
+    try {
+      return await channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      // TODO: Register editing authorization methods when bringing up each host.
+      throw UnimplementedError('Editing authorization platform method $method is not registered');
+    }
+  }
+
   @override
   Future<EditingAuthorizationSelection?> select(
     String selection,
     BridgeUnlockState? session,
   ) async {
-    final raw = await channel.invokeMapMethod<String, dynamic>(
+    final raw = await _invoke<Map<Object?, Object?>>(
       'selectVaultWriteScope',
       {
         'selection': selection,
@@ -112,7 +121,7 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
     String ticket,
     BridgeEditingAuthorization receipt,
   ) async =>
-      await channel.invokeMethod<bool>('adoptEditingAuthorization', {
+      await _invoke<bool>('adoptEditingAuthorization', {
         'selection': selection,
         'ticket': ticket,
         'registration': receipt.registration.toInt(),
@@ -128,7 +137,7 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
 
   @override
   Future<bool> close(int registration, {required bool complete}) async =>
-      await channel.invokeMethod<bool>('closeEditingAuthorizationScope', {
+      await _invoke<bool>('closeEditingAuthorizationScope', {
         'registration': registration,
         'complete': complete,
       }) ==
