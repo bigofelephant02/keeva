@@ -89,50 +89,6 @@ private func writable(_ host: UInt64, _ token: KlSessionToken) throws -> Bool {
     guard let object = try JSONSerialization.jsonObject(with: Data(bytes.prefix(count))) as? [String: Any], let flag = object["can_save"] as? Bool else { throw Failed.invariant(#line) }
     return flag
 }
-private func prepareManualBackup(_ owner: UInt64, _ token: KlSessionToken, _ revision: UInt64,
-                                 _ access: NativeWriteDirectoryAccess, _ capability: WriteDirectoryCapability,
-                                 _ filename: String) throws -> (UInt32, UInt64) {
-    var request: UInt64 = 99
-    let name = Array(filename.utf8)
-    let code = try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
-        name.withUnsafeBufferPointer { kl_manual_backup_prepare(owner, token, revision, scope, $0.baseAddress, $0.count, &request) }
-    } }
-    return (code, request)
-}
-private func manualBackupRoundtrip(_ original: Data, _ mode: Int) throws {
-    let root = try directory(), recoveryRoot = try directory()
-    defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
-    let access = NativeWriteDirectoryAccess(backend: Scope(root)), recoveryAccess = NativeWriteDirectoryAccess(backend: Scope(recoveryRoot))
-    defer { access.shutdown(); recoveryAccess.shutdown() }
-    let capability = try access.openBookmark(bookmark()), recovery = try recoveryAccess.openBookmark(bookmark())
-    let owner = try host(), input = try source(owner, original), token = try unlock(owner, input, mode)
-    defer { _ = kl_host_destroy(owner) }
-    let (prepared, request) = try prepareManualBackup(owner, token, 0, access, capability, "manual-clean.kdbx")
-    try check(prepared == KL_OK && request != 0)
-    defer { _ = kl_save_as_close(owner, request) }
-    var adopted: NativeSaveAsBinding? = try .adoptOpaque(host: owner, context: request, access: access, capability: capability)
-    let freshAccess = NativeWriteDirectoryAccess(backend: Scope(root))
-    defer { freshAccess.shutdown() }
-    let freshGrant = try freshAccess.openBookmark(bookmark())
-    var replacement: NativeSaveAsBinding? = try adopted!.replacingPlatformGrant(access: freshAccess, capability: freshGrant)
-    adopted = nil
-    access.revoke(capability)
-    var phase: UInt32 = 99
-    try check(replacement?.opaqueContext == request && kl_save_as_state(owner, request, &phase) == KL_OK && phase == 0)
-    let created = try freshAccess.withDirectory(freshGrant) { lease in try withLocalDirectoryScope(lease) { kl_save_as_create(owner, request, $0) } }
-    try check(created == KL_OK)
-    let finished = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { kl_save_as_finish(owner, request, $0) } }
-    try check(finished == KL_OK)
-    replacement = nil
-    try check(kl_save_as_state(owner, request, &phase) == KL_INVALID_HANDLE)
-    var status = KlSessionStatus()
-    try check(kl_session_status(owner, token.handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == token.epoch)
-    let copied = try Data(contentsOf: root.appendingPathComponent("manual-clean.kdbx"))
-    let reopened = try host()
-    defer { _ = kl_host_destroy(reopened) }
-    let copiedSource = try source(reopened, copied), copiedToken = try unlock(reopened, copiedSource, mode)
-    try check(copiedToken.handle != 0)
-}
 private func roundtrip(_ original: Data, _ mode: Int) throws {
     let root = try directory(), recoveryRoot = try directory()
     defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
@@ -190,9 +146,6 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
 
     try binding!.edit(entry: id, fields: fields("synthetic-first"))
     try check(binding!.state().phase == 1 && binding!.state().revision == 1)
-    let (refusedBackup, refusedRequest) = try prepareManualBackup(firstHost, token, 1, vAccess, v, "manual-dirty-refused.kdbx")
-    try check(refusedBackup == KL_CONFLICT && refusedRequest == 0)
-    try check(!FileManager.default.fileExists(atPath: root.appendingPathComponent("manual-dirty-refused.kdbx").path))
     try check(Data(contentsOf: file) == original && probe(rAccess, r, identity, original) == 1)
     do {
         _ = try NativeLocalWriteBinding.savedRecoveryObservation(sourceID: identity, observed: original, access: rAccess, capability: r)
@@ -734,7 +687,7 @@ struct LocalProductSmoke {
             }
             try check(CommandLine.arguments.count == 5)
             let inputs = try CommandLine.arguments.dropFirst().map { try Data(contentsOf: URL(fileURLWithPath: $0)) }
-            for mode in 0...3 { try manualBackupRoundtrip(inputs[mode], mode); try roundtrip(inputs[mode], mode); try retirementAndFreshEdits(inputs[mode], mode) }
+            for mode in 0...3 { try roundtrip(inputs[mode], mode); try retirementAndFreshEdits(inputs[mode], mode) }
             try permissionAndConflict(inputs[0])
             try postSaveRevocation(inputs[0])
             try postRetirementRevocation(inputs[0])

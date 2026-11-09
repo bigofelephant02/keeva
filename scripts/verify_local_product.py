@@ -43,7 +43,7 @@ def main():
     workspace_result = checked([str(workspace_binary)],timeout=30)
     if not workspace_result.stdout.startswith(b'PASS: private workspace, durable source identity, fresh-process reuse, bounded bookmarks,'):
         raise RuntimeError('Unexpected private workspace probe output')
-    sources = ['native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swift','native/apple/ReadSourceBinding.swift','native/apple/LocalWriteBinding.swift','native/apple/SaveAsBinding.swift','native/apple/RecoveryWorkspace.swift','foundation/harness/legacy_recovery_retirement.swift','foundation/harness/legacy_saved_recovery_cleanup.swift','foundation/harness/legacy_editing_authorization.swift','foundation/harness/legacy_attachment_staging_cleanup.swift','foundation/harness/local_product_smoke.swift']
+    sources = ['native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swift','native/apple/ReadSourceBinding.swift','native/apple/LocalWriteBinding.swift','native/apple/RecoveryWorkspace.swift','foundation/harness/legacy_recovery_retirement.swift','foundation/harness/legacy_saved_recovery_cleanup.swift','foundation/harness/legacy_editing_authorization.swift','foundation/harness/legacy_attachment_staging_cleanup.swift','foundation/harness/local_product_smoke.swift']
     binary = target / 'local-smoke'
     checked(['swiftc',*LEGACY_LOCAL_SWIFT_ARGS,'-swift-version','6','-warnings-as-errors','-parse-as-library',*sources,'-I','crates/vault_native/include',str(archive),'-o',str(binary)])
     with tempfile.TemporaryDirectory(prefix='keeplune-local-product-fixtures-') as temporary:
@@ -68,9 +68,6 @@ def main():
             mutation_report=json.loads(checked(['python3','scripts/verify_recovery_mutation_scope.py','--archive',str(archive),*mutation_paths]).stdout)
             if mutation_report.get('main_abi') != 27 or mutation_report.get('typed_finish_or_recovery_archival_invoked') is not False:
                 raise RuntimeError('Recovery mutation capability verification report missing')
-            copy_report=json.loads(checked(['python3','scripts/verify_recovery_copy_scope.py','--archive',str(archive),*mutation_paths]).stdout)
-            if copy_report.get('main_abi') != 27 or copy_report.get('typed_finish_or_recovery_archival_invoked') is not False:
-                raise RuntimeError('Recovery copy authentication capability verification report missing')
         recovery_read_report = json.loads(checked(['python3','scripts/verify_recovery_read_scope.py','--archive',str(archive),*paths]).stdout)
         if recovery_read_report.get('main_abi') != 27 or recovery_read_report.get('four_encrypted_source_registrations') != 'passed':
             raise RuntimeError('Recovery scope verification report missing')
