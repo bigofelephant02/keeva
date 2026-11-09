@@ -161,13 +161,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   Future<PublishedVaultUnlock?> unlockAndPublish({
-    required String? selection,
-    required int operation,
     required bool Function() isCurrent,
     required RecoveryDirectoryAccess? readAccess,
     required RecoveryDirectoryAccess? cleanupAccess,
     required Future<void> Function() onConflict,
     required Future<VaultUnlockReceipt> Function(
+      String selection,
       bool restoring,
       bool Function() isCurrent,
     ) authenticate,
@@ -178,9 +177,15 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     ) createWorkspace,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
-    Future<bool> Function(bool Function() isCurrent)? authorizeRecovery,
+    Future<bool> Function(String selection, bool Function() isCurrent)? authorizeRecovery,
     bool quick = false,
   }) async {
+    if (!isCurrent()) return null;
+    final selection = selectedSource;
+    if (selection == null) {
+      throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
+    }
+    final operation = value.operation;
     bool current() => isCurrent() &&
         value.accepts(operation) && selectedSource == selection;
     Future<PublishedVaultUnlock?> run({bool rechecked = false}) async {
@@ -205,7 +210,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             message: '请使用主密码解锁，以完成上次修改。',
           );
         }
-        if (authorizeRecovery != null && (!await authorizeRecovery(current) || !current())) {
+        if (authorizeRecovery != null && (!await authorizeRecovery(selection, current) || !current())) {
           return null;
         }
       }
@@ -219,7 +224,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           authenticate: () async {
             authenticationStarted = true;
             try {
-              return await authenticate(restoring, current);
+              return await authenticate(selection, restoring, current);
             } on PlatformException catch (failure) {
               recoveryAuthenticationConflict = restoring && failure.code == 'core_10';
               rethrow;

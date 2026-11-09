@@ -318,7 +318,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           if (identical(_creationAttempt, creation)) cancelCreation();
           if (!retained()) return;
           try {
-            await _unlock(password, generation, retained);
+            await _unlock(password, retained);
           } on UnimplementedError {
             rethrow;
           } catch (failure) {
@@ -344,15 +344,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           read: files.refresh,
           isCurrent: () => !_disposed && generation == _generation,
           remember: false,
-          afterAdoption: (retained) => _unlock(password, generation, retained),
+          afterAdoption: (retained) => _unlock(password, retained),
         );
       });
 
-  Future<void> _unlock(
-    String password,
-    int generation,
-    bool Function() isCurrent,
-  ) async {
+  Future<void> _unlock(String password, bool Function() isCurrent) async {
     if (!isCurrent()) return;
     final adopted = _adoptedSource;
     if (adopted == null || selectedSource != adopted.selection) {
@@ -363,18 +359,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       // TODO: Implement scoped recovery reads for document hosts without this capability.
       throw UnimplementedError('Document recovery read access is not configured for this host');
     }
-    final owner = adopted.host, source = adopted.source, selection = adopted.selection;
+    final owner = adopted.host, source = adopted.source;
     bool current() => isCurrent() && _adoptedSource == adopted;
     try {
       final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
       final result = await _windowSession.unlockAndPublish(
-        selection: selection,
-        operation: generation,
         isCurrent: current,
         readAccess: directories.borrowRead,
         cleanupAccess: directories.borrowCleanup,
         onConflict: () => _reportSaveConflict(current),
-        authenticate: (restoring, isCurrent) {
+        authenticate: (selection, restoring, isCurrent) {
           if (restoring) {
             if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
               // TODO: Implement recovery writer grants on remaining hosts.

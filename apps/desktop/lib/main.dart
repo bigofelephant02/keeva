@@ -1733,20 +1733,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
       try {
         final result = await sessionController.unlockAndPublish(
-          selection: selection,
-          operation: started,
           readAccess: services.recoveryReadAccess,
           cleanupAccess: services.recoveryCleanupAccess,
           isCurrent: current,
           onConflict: () => resolveSaveConflict(started),
           onRecoveryStatus: (status) => setState(() => recovery = status),
-          authorizeRecovery: (isCurrent) => authorizeSelectedEditing(
+          authorizeRecovery: (selection, isCurrent) => authorizeSelectedEditing(
             selection: selection,
             session: null,
             isCommandCurrent: isCurrent,
           ),
           quick: quick,
-          authenticate: (restoring, isCurrent) async {
+          authenticate: (selection, restoring, isCurrent) async {
             authenticationStarted = true;
             if (unlockAccess == null) {
               // TODO: Supply scoped unlock access when bringing up each host.
