@@ -50,7 +50,8 @@ static void app_state(FlMethodCall* call, const gchar* filename, bool write) {
               static_cast<GFileSetContentsFlags>(
                   G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE),
               0600, nullptr)) {
-        fl_method_call_respond_success(call, nullptr, nullptr);
+        g_autoptr(FlValue) saved = fl_value_new_string(value);
+        fl_method_call_respond_success(call, saved, nullptr);
         return;
       }
     }

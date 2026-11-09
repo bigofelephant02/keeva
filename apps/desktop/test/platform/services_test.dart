@@ -36,6 +36,10 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (_) async => null);
     expect(await json.read(), isEmpty);
     await expectLater(native.read(), throwsA(isA<PlatformException>()));
+    await expectLater(json.write({}), throwsA(isA<PlatformException>()));
+
+    messenger.setMockMethodCallHandler(channel, (_) async => '{"different":true}');
+    await expectLater(json.write({}), throwsA(isA<PlatformException>()));
 
     messenger.setMockMethodCallHandler(channel, null);
     for (final storage in [json, native]) {
@@ -102,7 +106,7 @@ void main() {
           return stored;
         case 'writePaneWidths':
           stored = call.arguments as String;
-          return null;
+          return stored;
       }
       fail('Unexpected app storage call');
     });

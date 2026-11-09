@@ -72,10 +72,17 @@ class JsonPreferenceStorage implements PreferenceStorage {
 
   @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
-    await _requirePreferenceStorage(
+    final payload = jsonEncode(value);
+    final saved = await _requirePreferenceStorage(
       writeMethod,
-      () => channel.invokeMethod<void>(writeMethod, jsonEncode(value)),
+      () => channel.invokeMethod<Object>(writeMethod, payload),
     );
+    if (saved != payload) {
+      throw PlatformException(
+        code: 'preferences',
+        message: '无法确认设置是否已保存，请重试。',
+      );
+    }
     return value;
   }
 }
