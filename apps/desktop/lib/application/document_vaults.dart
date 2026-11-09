@@ -620,7 +620,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     } on UnimplementedError {
       _windowSession.requireReopeningAfterConnectionLoss();
       rethrow;
-    } on Exception {
+    } catch (_) {
       _windowSession.requireReopeningAfterConnectionLoss();
       error = '无法确认密码库已锁定，请重新打开密码库。';
     } finally {

@@ -2466,8 +2466,12 @@ pub fn create_document_host() -> Result<u64, BridgeReadError> {
     super::hosts().create().map_err(BridgeReadError::from)
 }
 #[flutter_rust_bridge::frb(sync)]
-pub fn close_document_host(host_handle: u64) {
-    super::kl_host_destroy(host_handle);
+pub fn close_document_host(host_handle: u64) -> Result<(), BridgeReadError> {
+    match super::kl_host_destroy(host_handle) {
+        status if status == super::Status::Ok as u32
+            || status == super::Status::InvalidHandle as u32 => Ok(()),
+        _ => Err(BridgeReadError::Internal),
+    }
 }
 pub fn open_document_source(
     host_handle: u64,
