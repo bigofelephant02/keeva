@@ -243,14 +243,15 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   final VaultUnlockScope scope;
   try {
     scope = await access.prepare(selection, attempt, restoring: restore);
-  } on UnimplementedError {
-    await access.endScope(selection: selection, ticket: attempt, restoring: restore);
-    rethrow;
-  } on PlatformException {
-    await access.endScope(selection: selection, ticket: attempt, restoring: restore);
-    rethrow;
-  } catch (_) {
-    await access.endScope(selection: selection, ticket: attempt, restoring: restore);
+  } catch (failure) {
+    try {
+      await access.endScope(selection: selection, ticket: attempt, restoring: restore);
+    } on Exception {
+      if (failure is! UnimplementedError) rethrow;
+    } on UnimplementedError {
+      if (failure is! UnimplementedError) rethrow;
+    }
+    if (failure is UnimplementedError || failure is PlatformException) rethrow;
     throw PlatformException(code: 'unlock', message: '无法准备解锁，请重新打开密码库');
   }
   frb.BridgeVaultUnlock? unlocked;
