@@ -979,6 +979,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
+  late final localEntryCommands = ActionRegistry(vaultEntryCommands(
+    canOpen: () => mounted && !busy && !editing && !leaving,
+    open: open,
+    hasOpenFeedback: () => error != null,
+    canCreate: () => mounted && !busy && !editing && !leaving && !creatingVault,
+    create: newVault,
+    canLock: () => mounted && (token != null || busy),
+    lock: lock,
+  ));
+
   late final ActionRegistry commands =
       ActionRegistry(
           {
@@ -1048,24 +1058,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               enabled: () => canActOnEntry,
               execute: showHistory,
             ),
-            if (widget.entryPresentation?.commands case final owner?)
-              ...vaultSelectionBindings(
-                owner,
-                canChangeSelection: () => mounted && !busy && !editing &&
-                    !leaving && !workspaceOpen,
-                canLock: () => mounted,
-              )
-            else
-              ...vaultEntryCommands(
-                canOpen: () => mounted && !busy && !editing && !leaving,
-                open: open,
-                hasOpenFeedback: () => error != null,
-                canCreate: () =>
-                    mounted && !busy && !editing && !leaving && !creatingVault,
-                create: newVault,
-                canLock: () => mounted && (token != null || busy),
-                lock: lock,
-              ),
+            ...vaultSelectionBindings(
+              widget.entryPresentation?.commands ?? localEntryCommands,
+              canChangeSelection: () => mounted && !busy && !editing &&
+                  !leaving && (ownsSession || !workspaceOpen),
+              canLock: () => mounted,
+            ),
             AppCommand.settings: CommandBinding(
               enabled: () {
                 if (!mounted) return false;
@@ -4616,7 +4614,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final unlocked = workspaceAccess != null;
     final presentation = entry ?? VaultEntryPresentation(
-      commands: commands,
+      commands: localEntryCommands,
       access: VaultAccessPresentation(
         selection: sourceSelection,
         name: name,
