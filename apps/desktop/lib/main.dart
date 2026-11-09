@@ -1643,7 +1643,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void adoptLocation(VaultLocation location, bool Function() isCurrent) {
     if (!isCurrent()) return;
     setState(() {
-      clearView(selection: (id: location.selection, filename: location.name));
+      resetSessionView(() => sessionController.publishSelection(
+        location,
+        revokeCapabilities: invalidateClipboardPresentation,
+      ));
       error = null;
     });
   }

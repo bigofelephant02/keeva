@@ -240,15 +240,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _openingHost = null;
       candidate = null;
       try {
-        if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
+        try {
+          if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
+        } finally {
+          _windowSession.publishSelection(
+            selected,
+            revokeCapabilities: revokeClipboard ? _revokeClipboard : null,
+          );
+        }
       } finally {
-        _windowSession.clearSession(
-          selection: (id: selected.id, filename: selected.name),
-          revokeCapabilities: revokeClipboard ? _revokeClipboard : null,
-        );
-      }
-      if (previous != null && previous != selected.id) {
-        await releaseRetiredVaultSelection(() => files.release(previous));
+        if (previous != null && previous != selected.selection) {
+          await releaseRetiredVaultSelection(() => files.release(previous));
+        }
       }
     } finally {
       if (candidate != null && _openingHost == candidate) {

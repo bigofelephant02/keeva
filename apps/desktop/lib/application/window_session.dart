@@ -6,6 +6,7 @@ import '../bridge/editing_state.dart';
 import '../bridge/recovery_state.dart';
 import '../bridge/session_write_state.dart';
 import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, abandonVaultUnlockReceipt;
+import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
 import '../src/rust/api.dart' show BridgeSessionWriteState;
 import 'vault_workspace_access.dart';
@@ -383,6 +384,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     value = next;
     return true;
   }
+
+  /// Commit a checked file selection and discard the previous workspace.
+  void publishSelection(VaultLocation location, {VoidCallback? revokeCapabilities}) =>
+      clearSession(
+        selection: (id: location.selection, filename: location.name),
+        revokeCapabilities: revokeCapabilities,
+      );
 
   /// Retire pending work while preserving the file and title for the unlock page.
   void lockSession({VoidCallback? revokeCapabilities}) => clearSession(
