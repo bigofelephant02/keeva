@@ -325,8 +325,9 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   }
 
   @override
-  void Function() handleEvents(
-    Future<Object?> Function(String, Object?)? handler, {
+  void Function() handleEvents({
+    void Function(WindowTextAction action, String clipboardContext)? onTextAction,
+    void Function()? onClipboardContextChanged,
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,
@@ -410,10 +411,25 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
           await onCommand(command, _commandContext(call.arguments));
           return null;
         }
-        if (handler == null) {
-          throw MissingPluginException('Window event ${call.method} is unavailable during startup');
+        if (call.method == 'clipboardContextChanged') {
+          onClipboardContextChanged?.call();
+          return null;
         }
-        return handler(call.method, call.arguments);
+        if (call.method == 'editingCommand') {
+          final raw = call.arguments;
+          final context = raw is Map ? raw['context'] : null;
+          final action = switch (raw is Map ? raw['action'] : null) {
+            'copy' => WindowTextAction.copy,
+            'cut' => WindowTextAction.cut,
+            'selectAll' => WindowTextAction.selectAll,
+            _ => null,
+          };
+          if (context is String && context.isNotEmpty && action != null) {
+            onTextAction?.call(action, context);
+          }
+          return null;
+        }
+        throw MissingPluginException('Window event ${call.method} is unavailable');
       },
     );
     return () {

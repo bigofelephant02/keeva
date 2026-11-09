@@ -96,6 +96,8 @@ abstract interface class WorkspacePaneWidthStorage {
 
 typedef WindowActivity = ({String selection, int handle, int epoch});
 
+enum WindowTextAction { copy, cut, selectAll }
+
 typedef WindowCommandContext = ({
   String? selection,
   int? handle,
@@ -122,8 +124,9 @@ abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
   Stream<WindowActivity> get inputActivity;
   Future<void> present(WorkspaceWindowPresentation state);
   /// The returned callback detaches only this registration.
-  void Function() handleEvents(
-    Future<Object?> Function(String, Object?)? handler, {
+  void Function() handleEvents({
+    void Function(WindowTextAction action, String clipboardContext)? onTextAction,
+    void Function()? onClipboardContextChanged,
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,

@@ -1363,35 +1363,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           context,
         ).showSnackBar(const KToast(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
     };
-    _detachWindowEvents = workspaceWindow?.handleEvents((method, arguments) async {
-      if (method == 'editingCommand') {
-        final args = arguments;
-        if (args is Map && clipboardContext?.accepts(args['context']) == true) {
-          if (args['action'] == 'selectAll' && entryListFocus.hasFocus) return null;
-          final focus = FocusManager.instance.primaryFocus?.context;
-          if (focus != null) {
-            final Intent? intent = switch (args['action']) {
-              'copy' => CopySelectionTextIntent.copy,
-              'cut' => const CopySelectionTextIntent.cut(
-                SelectionChangedCause.keyboard,
-              ),
-              'selectAll' => const SelectAllTextIntent(
-                SelectionChangedCause.keyboard,
-              ),
-              _ => null,
-            };
-            if (intent != null) Actions.maybeInvoke(focus, intent);
-          }
-        }
-        return null;
-      }
-      if (method == 'clipboardContextChanged') {
+    _detachWindowEvents = workspaceWindow?.handleEvents(
+      onTextAction: (action, context) {
+        if (!mounted || clipboardContext?.accepts(context) != true) return;
+        if (action == WindowTextAction.selectAll && entryListFocus.hasFocus) return;
+        final focus = FocusManager.instance.primaryFocus?.context;
+        if (focus == null) return;
+        final intent = switch (action) {
+          WindowTextAction.copy => CopySelectionTextIntent.copy,
+          WindowTextAction.cut => const CopySelectionTextIntent.cut(
+            SelectionChangedCause.keyboard,
+          ),
+          WindowTextAction.selectAll => const SelectAllTextIntent(
+            SelectionChangedCause.keyboard,
+          ),
+        };
+        Actions.maybeInvoke(focus, intent);
+      },
+      onClipboardContextChanged: () {
         clipboardContext?.invalidate();
         if (mounted) setState(() => reportedInterfaceState = null);
         unawaited(clipboardContext?.refresh());
-        return null;
-      }
-      return null;
     }, onQuickUnlockChange: (enabled, presentation) {
       if (!mounted || quickWorking) return false;
       unawaited(changeQuickUnlock(enabled, presentation: presentation));
