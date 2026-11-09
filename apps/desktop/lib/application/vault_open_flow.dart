@@ -168,14 +168,15 @@ class VaultOpenFlow<T extends VaultLocation> {
     required Future<void> Function(String, bool Function()) open,
     required void Function(PlatformFailure) onFailure,
   }) async {
-    bool current() => active() && isCurrent();
     final selectionIntent = _selectionIntent;
     final revision = ++_revision;
+    // Once opening starts, that operation owns its window generation. The
+    // startup request still owns the restore revision and selection intent.
     bool startupIsCurrent() =>
         revision == _revision &&
         selectionIntent == _selectionIntent &&
-        current();
-    bool canRestore() => startupIsCurrent() && canReopen();
+        active();
+    bool canRestore() => startupIsCurrent() && isCurrent() && canReopen();
     try {
       final bool restore;
       try {
