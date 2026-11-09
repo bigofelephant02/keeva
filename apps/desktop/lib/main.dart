@@ -1054,9 +1054,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 canLock: () => mounted,
               )
             else ...{
-              AppCommand.open: CommandBinding(
+              AppCommand.open: CommandBinding.withResult(
                 enabled: () => mounted && !busy && !editing && !leaving,
-                execute: () => open(),
+                execute: () async =>
+                    vaultOpenCommandResult(await open(), hasFeedback: error != null),
               ),
               AppCommand.newVault: CommandBinding(
                 enabled: () =>
@@ -1662,15 +1663,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> open({
+  Future<bool> open({
     String? recentID,
     bool Function()? startupIsCurrent,
   }) async {
-    if (busy || editing || leaving) return;
+    if (busy || editing || leaving) return false;
     var started = operation;
     bool current() => mounted && started == operation;
     try {
-      await platformCall(() => vaultOpenFlow.open(
+      return await platformCall(() => vaultOpenFlow.open(
         recentId: recentID,
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
@@ -1687,6 +1688,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ));
     } on PlatformException catch (e) {
       if (current()) setState(() => failure(e));
+      return false;
     }
   }
 

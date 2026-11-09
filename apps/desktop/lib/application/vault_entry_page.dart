@@ -10,6 +10,7 @@ import 'vault_session_surface.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
+import 'vault_open_flow.dart';
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
@@ -140,11 +141,11 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   }
 
   late final commands = ActionRegistry({
-    AppCommand.open: CommandBinding(
+    AppCommand.open: CommandBinding.withResult(
       enabled: () => canChangeVault,
       execute: () async {
         back();
-        await model.open();
+        return vaultOpenCommandResult(await model.open(), hasFeedback: model.error != null);
       },
     ),
     AppCommand.newVault: CommandBinding(

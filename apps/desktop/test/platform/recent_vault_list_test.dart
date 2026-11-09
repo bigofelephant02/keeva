@@ -415,10 +415,10 @@ void main() {
       open: (_, __) async => fail('the cancelled manual selection supersedes reopening'),
       onFailure: (failure) => fail(failure.message),
     );
-    await flow.open(
+    expect(await flow.open(
       recentId: null,
       isCurrent: () => true,
-    );
+    ), isFalse);
     preference.complete(true);
     await restoring;
     expect(flow.restoring, isFalse);

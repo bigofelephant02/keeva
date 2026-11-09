@@ -70,7 +70,7 @@ class VaultOpenFlow<T extends VaultLocation> {
           : await _readExisting(
               () => _files.reopen(recentId, currentSelection: selection),
             );
-      if (selected == null) return current();
+      if (selected == null) return false;
       return await adoptSelection(selected, isCurrent: current);
     } finally {
       // A superseded restore still ends selection for the same window operation.
@@ -224,6 +224,12 @@ Future<bool> releaseRetiredVaultSelection(Future<bool> Function() release) async
     // An operational cleanup failure must not change the active selection.
     return false;
   }
+}
+
+CommandResult vaultOpenCommandResult(bool opened, {required bool hasFeedback}) {
+  if (opened) return const CommandResult.completed();
+  if (hasFeedback) return const CommandResult.handled();
+  return const CommandResult.cancelled();
 }
 
 /// Borrow the window's selection commands without registering another owner.
