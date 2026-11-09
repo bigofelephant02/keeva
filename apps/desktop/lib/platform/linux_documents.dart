@@ -381,7 +381,12 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
 
   @override
   Future<void> close(BridgeUnlockState session) {
-    if (_owner != null && _owner != _identity(session)) return Future.value();
+    if (_owner != null && _owner != _identity(session)) {
+      return Future<void>.error(PlatformException(
+        code: 'stale',
+        message: '写入授权已不属于当前密码库会话。',
+      ));
+    }
     return _closing ??= _close(session);
   }
 
