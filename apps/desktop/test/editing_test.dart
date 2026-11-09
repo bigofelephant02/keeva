@@ -1550,6 +1550,12 @@ Future<void> prepare(
   }
 }
 
+Future<void> openVaultCreation(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('workspace-vault-actions')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('新建密码库…'));
+}
+
 Future<void> switchVault(WidgetTester tester) async {
   await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
   await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
@@ -6339,7 +6345,7 @@ void main() {
       await prepare(tester, core);
       expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
       core.metadataUnavailable = false;
-      await tester.tap(find.byKey(const Key('new-vault')));
+      await openVaultCreation(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('vault-password')),
@@ -6365,7 +6371,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-vault')));
+    await openVaultCreation(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('vault-password')),
@@ -6389,7 +6395,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..uncertainCreation = true;
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-vault')));
+      await openVaultCreation(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('vault-password')),
@@ -6412,7 +6418,7 @@ void main() {
   );
   Future<void> creationForm(WidgetTester tester, SyntheticCore core) async {
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-vault')));
+    await openVaultCreation(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('vault-password')),
@@ -6527,7 +6533,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-vault')));
+      await openVaultCreation(tester);
       await tester.pumpAndSettle();
       expect(find.text('选择密钥文件'), findsNothing);
       expect(find.text('使用主密码'), findsNothing);
@@ -6566,7 +6572,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..creationCompletion = Completer<Object?>();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-vault')));
+      await openVaultCreation(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('vault-password')),
