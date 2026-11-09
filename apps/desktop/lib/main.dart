@@ -1248,30 +1248,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     RustVaultWorkspaceAccess access, {
     void Function(PlatformException)? onEditingReadFailure,
   }) async {
-    final sessionIsCurrent = sessionController.beginWorkspaceInitialization(access);
-    if (sessionIsCurrent == null) return;
-    final started = operation;
-    bool current() => mounted && sessionIsCurrent();
-    await navigationController.initializeWorkspace(
-      access: access,
-      groups: groupList,
-      isCurrent: current,
-      prepare: () async {
-        await loadEntryMetadata();
-        if (!current() || (access.writeAccess == null && access.authorizeWrite == null)) return;
-        try {
-          await refreshEditingState();
-        } on PlatformException catch (failure) {
-          if (!current()) return;
-          if (onEditingReadFailure == null) rethrow;
-          onEditingReadFailure(failure);
-        }
-      },
-      loadGroups: loadGroups,
-      loadEntries: () => page(0, started: started),
-      restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
-      hasExplicitNavigation: () => navigationChosen || filter.text.isNotEmpty,
-    );
+    return sessionController.initializeWorkspaceOnce(access, (sessionIsCurrent) {
+      final started = operation;
+      bool current() => mounted && sessionIsCurrent();
+      return navigationController.initializeWorkspace(
+        access: access,
+        groups: groupList,
+        isCurrent: current,
+        prepare: () async {
+          await loadEntryMetadata();
+          if (!current() || (access.writeAccess == null && access.authorizeWrite == null)) return;
+          try {
+            await refreshEditingState();
+          } on PlatformException catch (failure) {
+            if (!current()) return;
+            if (onEditingReadFailure == null) rethrow;
+            onEditingReadFailure(failure);
+          }
+        },
+        loadGroups: loadGroups,
+        loadEntries: () => page(0, started: started),
+        restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
+        hasExplicitNavigation: () => navigationChosen || filter.text.isNotEmpty,
+      );
+    });
   }
 
   ProviderSubscription<BridgeUnlockState?>? _inheritedSessionSubscription;
