@@ -242,6 +242,32 @@ void main() {
       ),
     );
   });
+  test('macOS open and reopen return candidates that require exact adoption', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return switch (call.method) {
+        'open' => {'name': 'Synthetic.kdbx', 'selection': 'picked'},
+        'openRecent' => {'name': 'Recent.kdbx', 'selection': 'reopened'},
+        'adoptSelection' => (call.arguments as Map)['selection'] == 'picked',
+        _ => fail('unexpected vault location call'),
+      };
+    });
+    final picked = await adapter.choose(currentSelection: 'old');
+    final reopened = await adapter.reopen('recent-id', currentSelection: 'old');
+    expect(calls.map((call) => call.method), ['open', 'openRecent']);
+    expect(calls[1].arguments, {'selection': 'old', 'id': 'recent-id'});
+
+    await (picked as PreparedVaultLocation).adopt();
+    await expectLater(
+      (reopened as PreparedVaultLocation).adopt(),
+      throwsA(isA<PlatformFailure>().having((error) => error.code, 'code', 'stale')),
+    );
+    expect(calls.skip(2).map((call) => call.arguments), [
+      {'selection': 'picked'},
+      {'selection': 'reopened'},
+    ]);
+  });
   test('close preserves stale rejection and exact selection', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'closeSelection');

@@ -142,11 +142,13 @@ class CoreBridge {
     // Main owns the candidate until its read and optional write grants are
     // transferred. Workers borrow only the immutable locator and grants.
     private final class OpenCandidate {
+        let selection = UUID().uuidString
         let url: URL
         let bookmark: Data
         let readAccess: NativeFileAccess
         let readCapability: FileCapability
         let selectedWrites: NewLocation?
+        var prepared: PreparedOpen?
         private var ownsGrants = true
 
         init(url: URL, bookmark: Data, selectedWrites: NewLocation?) throws {
@@ -169,6 +171,7 @@ class CoreBridge {
         func revoke() {
             guard ownsGrants else { return }
             ownsGrants = false
+            prepared = nil
             readAccess.shutdown()
             selectedWrites?.access.shutdown()
         }
@@ -177,7 +180,8 @@ class CoreBridge {
     }
     private var openCandidate: OpenCandidate?
 
-    private struct OpenPayload {
+    private struct PreparedOpen {
+        let snapshot: EncryptedFileRead
         let workspace: NativeRecoveryWorkspace
         let id: Data
     }
@@ -499,77 +503,92 @@ class CoreBridge {
             guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
             guard started == generation, locationIntent === intent else { throw FileAccessFailure.revoked }
             let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
-            openLocation(url: url, bookmark: bookmark, intent: intent, result: result)
+            prepareLocation(url: url, bookmark: bookmark, intent: intent, result: result)
         } catch { result(failure(error)) }
     }
 
-    private func openLocation(url: URL, bookmark: Data, expectedSource: Data? = nil,
-                              selectedWrites: NewLocation? = nil,
-                              intent: LocationIntent,
-                              result: @escaping FlutterResult) {
+    private func discardOpenCandidate(_ candidate: OpenCandidate) {
+        if openCandidate === candidate { openCandidate = nil }
+        candidate.revoke()
+    }
+
+    private func prepareLocation(url: URL, bookmark: Data, expectedSource: Data? = nil,
+                                 selectedWrites: NewLocation? = nil, intent: LocationIntent,
+                                 result: @escaping FlutterResult) {
         do {
             let candidate = try OpenCandidate(url: url, bookmark: bookmark, selectedWrites: selectedWrites)
             guard locationIntent === intent, openCandidate == nil else { throw FileAccessFailure.revoked }
             openCandidate = candidate
-            // Keep the current selection until the candidate can be read.
-            // work checks the current generation before handing off the bytes.
             let finish: FlutterResult = { value in
-                if self.openCandidate === candidate { self.openCandidate = nil }
-                candidate.revoke()
+                if value is FlutterError { self.discardOpenCandidate(candidate) }
                 result(value)
             }
             work(finish, publish: { payload in
                 guard self.locationIntent === intent, self.openCandidate === candidate else {
                     throw FileAccessFailure.revoked
                 }
-                guard let prepared = payload as? (EncryptedFileRead, OpenPayload) else { throw FileAccessFailure.unavailable }
-                try self.adoptLocation(candidate, snapshot: prepared.0,
-                    metadata: prepared.1, intent: intent, result: finish)
-                return DeferredResult.pending
+                guard let prepared = payload as? PreparedOpen else { throw FileAccessFailure.unavailable }
+                candidate.prepared = prepared
+                return ["name": candidate.url.lastPathComponent, "selection": candidate.selection]
             }) {
                 let snapshot = try candidate.readAccess.read(candidate.readCapability)
                 // Verify the bookmark still names the recent record before replacing any selection.
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                 let id = try workspace.sourceIdentity(forVaultAt: url, publication: intent.publish)
                 if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
-                return (snapshot, OpenPayload(workspace: workspace, id: id))
+                return PreparedOpen(snapshot: snapshot, workspace: workspace, id: id)
             }
         } catch {
             result(failure(error))
         }
     }
 
-    private func adoptLocation(_ candidate: OpenCandidate,
-                               snapshot: EncryptedFileRead, metadata: OpenPayload, intent: LocationIntent,
-                               result: @escaping FlutterResult) throws {
+    private func commitSelection(_ selection: String, _ result: @escaping FlutterResult) {
+        guard let candidate = openCandidate, candidate.selection == selection,
+              let prepared = candidate.prepared else { result(false); return }
+        guard pending < 4 else {
+            discardOpenCandidate(candidate)
+            result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
+            return
+        }
+        candidate.prepared = nil
+        let intent = locationIntent
+        let finish: FlutterResult = { value in
+            self.discardOpenCandidate(candidate)
+            result(value)
+        }
         reset(preservingLocationIntent: true)
         channel?.invokeMethod("sourceChanging", arguments: nil)
-        let source = try NativeReadSourceBinding(host: host, access: candidate.readAccess, capability: candidate.readCapability)
-        work(result, publish: { payload in
+        let source: NativeReadSourceBinding
+        do {
+            source = try NativeReadSourceBinding(host: host, access: candidate.readAccess, capability: candidate.readCapability)
+        } catch {
+            finish(failure(error))
+            return
+        }
+        work(finish, publish: { _ in
             guard self.locationIntent === intent, self.openCandidate === candidate else {
                 throw FileAccessFailure.revoked
             }
-            guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
-            let selection = UUID().uuidString
             self.selectionID = selection
             candidate.transferGrants()
             self.access = candidate.readAccess; self.binding = source; self.readCapability = candidate.readCapability
             self.vaultURL = candidate.url; self.readBookmark = candidate.bookmark
             self.writeAccess = candidate.selectedWrites?.access ?? NativeWriteDirectoryAccess()
             self.writeCapability = candidate.selectedWrites?.capability
-            self.workspace = value.workspace; self.sourceID = value.id
+            self.workspace = prepared.workspace; self.sourceID = prepared.id
             self.channel?.invokeMethod("sourceChanging", arguments: selection)
-            return ["name": candidate.url.lastPathComponent, "selection": selection]
+            return true
         }) {
-            _ = try source.publishInitialSnapshot(snapshot)
-            let workspace = metadata.workspace, id = metadata.id
+            _ = try source.publishInitialSnapshot(prepared.snapshot)
+            let workspace = prepared.workspace, id = prepared.id
             let previous = try workspace.location(sourceID: id)
             try workspace.rememberSelection(.init(sourceID: id, filename: candidate.url.lastPathComponent, readBookmark: candidate.bookmark,
                 writeDirectoryBookmark: candidate.selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark,
                 lastOpened: Date()), replacing: previous?.version, updateStartupLocation: false,
                 publication: intent.publish)
             try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
-            return metadata
+            return true
         }
     }
 
@@ -891,12 +910,19 @@ class CoreBridge {
                   choice.selection == self.selectionID, choice.generation == self.generation,
                   choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
             choice.transferred = true; self.creationSelection = nil; choice.scope.close()
-            self.openLocation(url: choice.location.url, bookmark: bookmark,
+            self.prepareLocation(url: choice.location.url, bookmark: bookmark,
                 selectedWrites: choice.location, intent: intent) { value in
-                if value is FlutterError {
+                guard let location = value as? [String: String],
+                      let selection = location["selection"] else {
                     result(FlutterError(code: "created_not_opened", message: nil, details: nil))
-                } else {
-                    result(value)
+                    return
+                }
+                self.commitSelection(selection) { committed in
+                    if committed as? Bool == true {
+                        result(location)
+                    } else {
+                        result(FlutterError(code: "created_not_opened", message: nil, details: nil))
+                    }
                 }
             }
             return DeferredResult.pending
@@ -1147,8 +1173,17 @@ class CoreBridge {
             } catch NativeEntryMetadataFailure.conflict {
                 result(FlutterError(code: "metadata_conflict", message: "本地偏好已改变，请重试", details: nil))
             } catch { result(FlutterError(code: "metadata_unavailable", message: "无法更新本地条目偏好，请重试", details: nil)) }
+        case "adoptSelection":
+            guard Set(args.keys) == Set(["selection"]),
+                  let selection = args["selection"] as? String else { result(false); return }
+            commitSelection(selection, result)
         case "closeSelection":
-            guard let selection = args["selection"] as? String, selection == selectionID else {
+            guard let selection = args["selection"] as? String else { result(false); return }
+            if openCandidate?.selection == selection {
+                replaceLocationIntent()
+                result(true); return
+            }
+            guard selection == selectionID else {
                 result(false); return
             }
             reset()
@@ -1179,7 +1214,7 @@ class CoreBridge {
             work(result, publish: { payload in
                 guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
                 guard let read = payload as? NativeRecoveryWorkspace.RecentReadSelection else { throw FileAccessFailure.invalidGrant }
-                self.openLocation(url: read.url, bookmark: read.bookmark, expectedSource: identity,
+                self.prepareLocation(url: read.url, bookmark: read.bookmark, expectedSource: identity,
                     intent: intent, result: result)
                 return DeferredResult.pending
             }) {

@@ -57,6 +57,7 @@ void main() {
                   'selection': 'synthetic-selection',
                   'recovery': 0,
                 };
+              case 'adoptSelection':
               case 'rememberOpenedSelection':
                 return true;
               case 'open':

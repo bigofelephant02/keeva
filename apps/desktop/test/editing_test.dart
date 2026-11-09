@@ -266,6 +266,7 @@ class SyntheticCore {
       case 'openRecent':
         opens++;
         return {'name': 'recent.kdbx', 'selection': expectedSource};
+      case 'adoptSelection':
       case 'rememberOpenedSelection':
         return true;
       case 'closeSelection':

@@ -26,18 +26,22 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
     }
   }
 
-  VaultLocation decode(Object raw) {
+  PreparedVaultLocation _decodeCandidate(Object raw) {
     final location = VaultLocation.parse(raw);
     if (location == null) {
       throw const PlatformFailure('invalid', '打开结果无效，请重试');
     }
-    return location;
+    return _MacosPreparedVaultLocation(
+      selection: location.selection,
+      name: location.name,
+      adapter: this,
+    );
   }
 
   @override
   Future<VaultLocation?> choose({String? currentSelection}) async {
     final raw = await call<Object>('open', {'selection': currentSelection});
-    return raw == null ? null : decode(raw);
+    return raw == null ? null : _decodeCandidate(raw);
   }
 
   @override
@@ -51,7 +55,7 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
       'id': id,
     });
     if (raw == null) throw const PlatformFailure('invalid', '最近记录已失效，请重新选择密码库');
-    return decode(raw);
+    return _decodeCandidate(raw);
   }
 
   @override
@@ -78,6 +82,27 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
       throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
     }
     return RecentLocation(id: raw['id'] as String, name: raw['name'] as String);
+  }
+}
+
+class _MacosPreparedVaultLocation extends PreparedVaultLocation {
+  const _MacosPreparedVaultLocation({
+    required super.selection,
+    required super.name,
+    required this.adapter,
+  });
+
+  final MacosVaultLocations adapter;
+
+  @override
+  Future<void> adopt() async {
+    final accepted = await adapter.call<bool>('adoptSelection', {'selection': selection});
+    if (accepted == false) {
+      throw const PlatformFailure('stale', '文件选择已失效，请重新打开密码库。');
+    }
+    if (accepted != true) {
+      throw const PlatformFailure('invalid', '无法确认密码库是否已打开。');
+    }
   }
 }
 

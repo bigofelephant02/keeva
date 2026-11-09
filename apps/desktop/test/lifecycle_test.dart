@@ -44,6 +44,8 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(coreChannel, (call) async {
       switch (call.method) {
+        case 'adoptSelection':
+          fail('a retired candidate must not be adopted');
         case 'rememberOpenedSelection':
           return true;
         case 'open':
@@ -64,7 +66,6 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pump();
-    await nativeEvent(tester, const MethodCall('sourceChanging', 'late-source'));
     await nativeEvent(tester, const MethodCall('locked'));
     pending.complete({'name': 'Synthetic late.kdbx', 'selection': 'late-source'});
     await tester.pumpAndSettle();
@@ -86,17 +87,26 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(coreChannel, (call) async {
       switch (call.method) {
+        case 'adoptSelection':
+          return switch ((call.arguments as Map)['selection']) {
+            'original' => true,
+            'candidate' => pending.future,
+            _ => false,
+          };
         case 'rememberOpenedSelection':
           return true;
         case 'open':
           selections.add((call.arguments as Map)['selection']);
           return switch (selections.length) {
             1 => {'name': 'Original.kdbx', 'selection': 'original'},
-            2 => pending.future,
+            2 => {'name': 'Candidate.kdbx', 'selection': 'candidate'},
             _ => null,
           };
         case 'lastOpenedVault':
           return null;
+        case 'closeSelection':
+          expect((call.arguments as Map)['selection'], 'candidate');
+          return true;
         default:
           return null;
       }
@@ -136,6 +146,7 @@ void main() {
           switch (call.method) {
             case 'lastOpenedVault':
               return null;
+            case 'adoptSelection':
             case 'rememberOpenedSelection':
               return true;
             case 'open':
@@ -213,6 +224,7 @@ void main() {
           switch (call.method) {
             case 'lastOpenedVault':
               return null;
+            case 'adoptSelection':
             case 'rememberOpenedSelection':
               return true;
             case 'open':

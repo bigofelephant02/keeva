@@ -49,6 +49,13 @@ class VaultLocation {
   }
 }
 
+/// A file grant that must be committed before the window can use it.
+abstract class PreparedVaultLocation extends VaultLocation {
+  const PreparedVaultLocation({required super.selection, required super.name});
+
+  Future<void> adopt();
+}
+
 class RecentLocation {
   const RecentLocation({required this.id, required this.name});
   final String id, name;

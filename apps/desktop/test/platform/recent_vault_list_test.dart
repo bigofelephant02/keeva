@@ -9,6 +9,16 @@ import 'package:keeplune/platform/contracts.dart';
 
 VaultLocation _location(String id) => VaultLocation(selection: id, name: id);
 
+class _PreparedLocation extends PreparedVaultLocation {
+  const _PreparedLocation(this.commit)
+    : super(selection: 'candidate', name: 'Synthetic.kdbx');
+
+  final Future<void> Function() commit;
+
+  @override
+  Future<void> adopt() => commit();
+}
+
 class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
   _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record, this.retire);
 
@@ -61,6 +71,28 @@ VaultOpenFlow<VaultLocation> _flow({
 );
 
 void main() {
+  test('a retired native candidate cannot publish the window selection', () async {
+    var current = true;
+    final released = <String>[];
+    final candidate = _PreparedLocation(() async {
+      current = false;
+    });
+    final flow = _flow(
+      choose: () async => candidate,
+      reopen: (_) async => fail('unexpected reopen'),
+      readLastOpened: () async => null,
+      remember: (_) async => fail('unexpected remember'),
+      retainedSelection: () => 'old',
+      release: (id) async => released.add(id),
+      onRememberFailure: fail,
+    );
+    expect(
+      await flow.open(recentId: null, isCurrent: () => current),
+      isFalse,
+    );
+    expect(released, [candidate.selection]);
+  });
+
   test('selection retries keep the original intent until another request begins', () async {
     final flow = _flow(
       choose: () async => null,

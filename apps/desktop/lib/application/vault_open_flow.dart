@@ -124,6 +124,10 @@ class VaultOpenFlow<T extends VaultLocation> {
     void committing() => replaced = _retainedSelection();
     try {
       if (!isCurrent()) return false;
+      if (selected case final PreparedVaultLocation prepared) {
+        await prepared.adopt();
+        if (!isCurrent()) return false;
+      }
       try {
         await _adopt(selected, isCurrent, committing);
       } finally {
