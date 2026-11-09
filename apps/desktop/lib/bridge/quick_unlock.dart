@@ -116,7 +116,9 @@ Future<void> cancelQuickUnlock(QuickVaultStatus status, int operation) async {
       sourceHandle: BigInt.from(status.source),
       operation: BigInt.from(operation),
     );
-  } catch (_) {
-    // Native lock/source revocation also owns cancellation of its exact work.
+  } on UnimplementedError {
+    rethrow;
+  } catch (error) {
+    throw quickUnlockError(error);
   }
 }

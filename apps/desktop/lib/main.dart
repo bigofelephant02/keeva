@@ -469,18 +469,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         started = operation,
         current = token,
         selection = sourceSelection,
-        canceledOperation = quickIntent,
-        intent = ++quickIntent;
-    quickDesiredState = null;
-    if (status != null)
-      await quick_bridge.cancelQuickUnlock(status, canceledOperation);
-    if (!mounted ||
-        intent != quickIntent ||
-        started != operation ||
-        !identical(current, token) ||
-        selection != sourceSelection)
+        canceledOperation = quickIntent;
+    bool valid() =>
+        mounted &&
+        quickWorking &&
+        canceledOperation == quickIntent &&
+        started == operation &&
+        identical(current, token) &&
+        selection == sourceSelection;
+    try {
+      if (status != null)
+        await quick_bridge.cancelQuickUnlock(status, canceledOperation);
+    } on PlatformException {
+      if (valid()) setState(() => quickError = '无法确认取消快速解锁，请等待当前操作完成。');
       return;
+    }
+    if (!valid()) return;
     setState(() {
+      quickIntent++;
+      quickDesiredState = null;
       quickWorking = false;
       busy = false;
       quickActionStatus = null;
