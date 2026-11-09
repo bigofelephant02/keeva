@@ -128,9 +128,18 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
     return refresh(path);
   }
 
+  Future<T?> _invokeScope<T>(String method, Map<String, Object?> arguments) async {
+    try {
+      return await _channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      // TODO: Register the document scope capability on the Linux host.
+      throw UnimplementedError('Linux document scope method $method is not registered');
+    }
+  }
+
   @override
   Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) async {
-    final registration = await _channel.invokeMethod<int>(
+    final registration = await _invokeScope<int>(
       'prepareDocumentRecoveryReadScope',
       {'selection': selection, 'host': host.toInt(), 'source': source.toInt()},
     );
@@ -143,7 +152,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   @override
   Future<void> closeRecoveryRead(BigInt host, int registration) async {
     try {
-      await _channel.invokeMethod<bool>('closeDocumentRecoveryReadScope', {
+      await _invokeScope<bool>('closeDocumentRecoveryReadScope', {
         'host': host.toInt(),
         'registration': registration,
       });
@@ -154,7 +163,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
 
   @override
   Future<int> openRestoreScope(String selection, BigInt host, BigInt source) async {
-    final registration = await _channel.invokeMethod<int>('prepareDocumentRestoreScope', {
+    final registration = await _invokeScope<int>('prepareDocumentRestoreScope', {
       'selection': selection,
       'host': host.toInt(),
       'source': source.toInt(),
@@ -168,7 +177,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   @override
   Future<void> closeRestoreScope(BigInt host, int registration) async {
     try {
-      await _channel.invokeMethod<bool>('closeDocumentRestoreScope', {
+      await _invokeScope<bool>('closeDocumentRestoreScope', {
         'host': host.toInt(),
         'registration': registration,
       });
@@ -179,7 +188,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
 
   @override
   Future<bool> claimRecovery(BridgeRecoveryUnlock receipt) async =>
-      await _channel.invokeMethod<bool>('claimDocumentRecovery', {
+      await _invokeScope<bool>('claimDocumentRecovery', {
         'host': receipt.host.toInt(),
         'source': receipt.source.toInt(),
         'registration': receipt.registration.toInt(),
@@ -191,7 +200,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
 
   @override
   Future<bool> claimEditing(BridgeEditingAuthorization receipt) async =>
-      await _channel.invokeMethod<bool>('claimDocumentEditing', {
+      await _invokeScope<bool>('claimDocumentEditing', {
         'host': receipt.host.toInt(),
         'source': receipt.source.toInt(),
         'registration': receipt.registration.toInt(),

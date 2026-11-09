@@ -68,10 +68,16 @@ class ChannelRecoveryDirectoryAccess {
     String closeMethod, {
     bool forCleanup = false,
   }) async {
-    final scope = await channel.invokeMapMethod<String, dynamic>(
-      prepareMethod,
-      {'selection': selection},
-    );
+    final Map<String, dynamic>? scope;
+    try {
+      scope = await channel.invokeMapMethod<String, dynamic>(
+        prepareMethod,
+        {'selection': selection},
+      );
+    } on MissingPluginException {
+      // TODO: Register recovery directory scopes when bringing up each host.
+      throw UnimplementedError('Recovery directory method $prepareMethod is not registered');
+    }
     if (scope == null) {
       if (forCleanup) throw _invalidScope();
       throw PlatformException(code: 'recovery_unavailable');

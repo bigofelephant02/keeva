@@ -25,13 +25,7 @@ Future<void> cleanupSavedRecovery({
     // TODO: Supply scoped recovery cleanup when bringing up each host.
     throw UnimplementedError('Recovery cleanup access is not configured for this host');
   }
-  final RecoveryDirectoryLease lease;
-  try {
-    lease = await access(selection);
-  } on MissingPluginException {
-    // TODO: Register scoped cleanup when bringing up a new host.
-    throw UnimplementedError('Recovery cleanup provider is not registered for this host');
-  }
+  final lease = await access(selection);
   try {
     if (!isCurrent()) {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');

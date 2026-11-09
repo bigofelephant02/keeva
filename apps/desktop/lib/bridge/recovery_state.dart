@@ -69,9 +69,6 @@ Future<VaultRecoveryStatus> readRecoveryState({
   final RecoveryDirectoryLease lease;
   try {
     lease = await access(selection);
-  } on MissingPluginException {
-    // TODO: Register private recovery reads when bringing up a new host.
-    throw UnimplementedError('Recovery read provider is not registered for this host');
   } on PlatformException catch (failure) {
     if (!isCurrent() || failure.code == 'core_4') throw _stale();
     throw _unavailable();
