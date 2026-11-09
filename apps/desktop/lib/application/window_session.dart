@@ -115,6 +115,20 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     return next.operation;
   }
 
+  Future<void> resolveSaveConflict({
+    required bool Function() isCurrent,
+    required Future<bool> Function(bool Function() isCurrent) confirmExit,
+    required Future<void> Function(WindowSession session) exit,
+  }) async {
+    final session = value;
+    bool current() => isCurrent() && identical(session, value);
+    if (!current()) return;
+    workspace?.blockDocumentWrites();
+    if (await confirmExit(current) && current()) {
+      await exit(session);
+    }
+  }
+
   Future<bool> finishSubmittedChanges({
     required bool Function() isCurrent,
     void Function(BridgeSessionWriteState)? onObserved,

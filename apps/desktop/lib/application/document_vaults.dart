@@ -493,7 +493,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           if (!sameSession()) return;
           error = submittedSaveFailureMessage(issue);
           if (issue.code == 'core_10') {
-            recoveredWorkspace.blockDocumentWrites();
             await _reportSaveConflict(sameSession);
           }
         }
@@ -509,22 +508,27 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  Future<void> _reportSaveConflict(bool Function() isCurrent) async {
-    if (!isCurrent()) return;
-    final confirm = confirmConflictExit;
-    if (confirm == null) {
-      throw StateError('The document window must handle save conflicts');
-    }
-    if (!await confirm(isCurrent) || !isCurrent()) return;
-    final exit = requestApplicationExit;
-    if (exit == null) {
-      // TODO: Supply application termination when composing a new document host.
-      throw UnimplementedError('Application exit is not configured for this host');
-    }
-    // A conflict exit must not run the normal close path that finishes saves.
-    lock();
-    await exit();
-  }
+  Future<void> _reportSaveConflict(bool Function() isCurrent) =>
+      _windowSession.resolveSaveConflict(
+        isCurrent: isCurrent,
+        confirmExit: (current) {
+          final confirm = confirmConflictExit;
+          if (confirm == null) {
+            throw StateError('The document window must handle save conflicts');
+          }
+          return confirm(current);
+        },
+        exit: (_) async {
+          final exit = requestApplicationExit;
+          if (exit == null) {
+            // TODO: Supply application termination when composing a new document host.
+            throw UnimplementedError('Application exit is not configured for this host');
+          }
+          // Conflict exits skip the normal close path that finishes saves.
+          lock();
+          await exit();
+        },
+      );
 
   void _revokeOpening() {
     final owner = _openingHost;

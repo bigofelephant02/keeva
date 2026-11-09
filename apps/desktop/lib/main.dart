@@ -3004,25 +3004,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> resolveSaveConflict(int started) async {
-    if (!mounted || started != operation) return;
-    final session = sessionController.value;
-    workspaceAccess?.blockDocumentWrites();
-    final shouldQuit = await confirmSaveConflictExit(
-      context,
-      isCurrent: () => mounted && identical(session, sessionController.value),
-      onOpened: (dialog) => editorContext = dialog,
-    );
-    editorContext = null;
-    if (!mounted || !identical(session, sessionController.value) || !shouldQuit) return;
-    conflictQuitSession = session;
-    try {
-      await ref.read(platformServicesProvider).requestApplicationExit();
-    } catch (_) {
-      if (identical(conflictQuitSession, session)) conflictQuitSession = null;
-      rethrow;
-    }
-  }
+  Future<void> resolveSaveConflict(int started) =>
+      sessionController.resolveSaveConflict(
+        isCurrent: () => mounted && started == operation,
+        confirmExit: (isCurrent) async {
+          BuildContext? opened;
+          try {
+            return await confirmSaveConflictExit(
+              context,
+              isCurrent: isCurrent,
+              sessionChanges: sessionController,
+              onOpened: (dialog) {
+                opened = dialog;
+                editorContext = dialog;
+              },
+            );
+          } finally {
+            if (opened != null && identical(editorContext, opened)) {
+              editorContext = null;
+            }
+          }
+        },
+        exit: (session) async {
+          conflictQuitSession = session;
+          try {
+            await ref.read(platformServicesProvider).requestApplicationExit();
+          } catch (_) {
+            if (identical(conflictQuitSession, session)) conflictQuitSession = null;
+            rethrow;
+          }
+        },
+      );
 
   Future<bool> mayLeave() async {
     if (busy || editing || leaving) return false;
