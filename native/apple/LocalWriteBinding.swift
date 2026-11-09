@@ -34,10 +34,6 @@ enum NativeBackupDirectory {
     static func chooseLocation(_ url: URL) throws { try selected.choose(url) }
     static func useDefaultLocation() throws { try selected.useDefault() }
     static func refreshLocationAvailability() { selected.refreshAvailability() }
-    static var currentGeneration: UInt64 { selected.currentGeneration }
-    static func withSelectedDirectory<T>(expectedGeneration: UInt64, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
-        try selected.withSelectedDirectory(expectedGeneration: expectedGeneration, action)
-    }
     static func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
         try selected.withSelectedDirectory(action)
     }
@@ -112,7 +108,11 @@ struct NativeBackupSystemLocationBackend: NativeBackupLocationBackend {
 // One owned platform selection. Locks cover metadata only, never resolution,
 // coordination, persistence or a Rust callback. No descriptor is retained.
 final class NativeBackupLocationSelection: @unchecked Sendable {
-    private enum Selection: Sendable { case appDefault, external(bookmark: Data?, path: String) }
+    private enum Selection: Sendable {
+        case appDefault
+        case external(bookmark: Data, path: String)
+        case invalidExternal(path: String)
+    }
     private let mutex = NSLock()
     private let store: any NativeBackupLocationStore
     private let backend: any NativeBackupLocationBackend
@@ -128,7 +128,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         do {
             if let data = try store.load() { self.selection = Self.decode(data) }
             else { self.selection = .appDefault }
-        } catch { self.selection = .external(bookmark: nil, path: "") }
+        } catch { self.selection = .invalidExternal(path: "") }
     }
     private static func displayPath(_ value: String) -> String {
         guard !value.isEmpty, value.hasPrefix("/"),
@@ -139,11 +139,12 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     private static func decode(_ data: Data) -> Selection {
         guard data.count <= NativeWriteDirectoryAccess.maxBookmarkBytes + 65536,
               let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
-              let record = object as? [String: Any] else { return .external(bookmark: nil, path: "") }
+              let record = object as? [String: Any] else { return .invalidExternal(path: "") }
         let path = displayPath(record["path"] as? String ?? "")
         guard record["version"] as? Int == 1, let bookmark = record["bookmark"] as? Data,
-              !path.isEmpty, bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else {
-            return .external(bookmark: nil, path: path)
+              !path.isEmpty, !bookmark.isEmpty,
+              bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else {
+            return .invalidExternal(path: path)
         }
         return .external(bookmark: bookmark, path: path)
     }
@@ -152,6 +153,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         switch selection {
         case .appDefault: return NativeBackupLocationSnapshot(isDefault: true, path: defaultPath, available: available)
         case let .external(_, path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: available)
+        case let .invalidExternal(path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: false)
         }
     }
     var currentGeneration: UInt64 {
@@ -184,6 +186,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         let path = Self.displayPath(url.standardizedFileURL.path)
         guard !path.isEmpty else { throw FileAccessFailure.invalidGrant }
         let bookmark = try backend.bookmark(forSelected: url)
+        guard !bookmark.isEmpty else { throw FileAccessFailure.invalidGrant }
         guard bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else { throw FileAccessFailure.resourceLimit }
         try validate(backend.openExternal(bookmark))
         let data = try PropertyListSerialization.data(fromPropertyList: ["version": 1, "bookmark": bookmark, "path": path], format: .binary, options: 0)
@@ -236,8 +239,8 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
             switch selected {
             case .appDefault: pair = try backend.openDefault()
             case let .external(bookmark, _):
-                guard let bookmark else { throw FileAccessFailure.invalidGrant }
                 pair = try backend.openExternal(bookmark)
+            case .invalidExternal: throw FileAccessFailure.invalidGrant
             }
         } catch { finishLease(started, availability: false); throw error }
         var outcomeAvailable: Bool? = nil
@@ -260,7 +263,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
 
     func refreshAvailability() {
         mutex.lock(); let started = generation; mutex.unlock()
-        do { try withSelectedDirectory(onlyWhenIdle: true, expectedGeneration: nil) { access, capability in
+        do { try withSelectedDirectory(onlyWhenIdle: true, expectedGeneration: started) { access, capability in
             try access.withDirectory(capability) { lease in try lease.withDescriptor { _ in () } }
         } } catch AvailabilityProbeSkipped.busy { return }
         catch {
