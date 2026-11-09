@@ -1114,17 +1114,19 @@ class CoreBridge {
                 allowsPendingRevocation: blocked && handle == nil && epoch == nil)
             guard commandsAccepted || nextCommands.isEnabled("lockRequested") else { result(false); return }
 
+            if commandsAccepted {
+                guard let value = args["quickUnlock"] as? [String: Any],
+                      Set(value.keys) == Set(["configured", "canEnable", "canDisable", "working", "error"]),
+                      value["configured"] is Bool, value["canEnable"] is Bool,
+                      value["canDisable"] is Bool, value["working"] is Bool,
+                      value["error"] is NSNull || (value["error"] as? String).map({ $0.utf8.count <= 512 }) == true else {
+                    result(false); return
+                }
+                quickUnlockPresentation = value
+            }
             interfaceBlocked = blocked
             clearHistoryPresentation()
             commandAvailability = nextCommands
-            if commandsAccepted,
-               let value = args["quickUnlock"] as? [String: Any],
-               Set(value.keys) == Set(["configured", "canEnable", "canDisable", "working", "error"]),
-               value["configured"] is Bool, value["canEnable"] is Bool,
-               value["canDisable"] is Bool, value["working"] is Bool,
-               value["error"] is NSNull || (value["error"] as? String).map({ $0.utf8.count <= 512 }) == true {
-                quickUnlockPresentation = value
-            }
 
             if commandsAccepted {
                 // Localized action names only; never accept unbounded content.

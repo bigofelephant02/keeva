@@ -24,7 +24,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, listEquals, kDebugMode;
+    show defaultTargetPlatform, listEquals, kDebugMode, debugPrint;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -4742,7 +4742,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   'undoTitle': undoTitle(false),
                   'redoTitle': undoTitle(true),
                 })
-                .catchError((Object _) {}),
+                .onError<PlatformException>((_, _) {
+                  if (mounted &&
+                      reportedInterfaceState == interfaceState &&
+                      kDebugMode) {
+                    debugPrint('[window] presentation rejected');
+                  }
+                }),
           );
         });
       }
