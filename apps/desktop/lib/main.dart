@@ -69,7 +69,6 @@ import 'bridge/editing_state.dart';
 import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
-import 'bridge/entry_workspace.dart' as workspace_bridge;
 import 'bridge/session_write_state.dart' as state_bridge;
 import 'bridge/local_entry_metadata.dart';
 import 'src/rust/api.dart'
@@ -2058,9 +2057,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> removeWorkspaceAttachment(String attachmentToken) async {
     if (workspaceSaving || workspaceStaged || selectingWorkspaceAttachment) return;
     final started = operation, instance = workspaceInstance;
-    final current = token, access = workspaceAccess;
-    final writer = draftAttachmentsController.writer;
-    if (access == null || writer == null) return;
+    final current = token;
+    if (current == null) return;
     bool currentDraft() =>
         mounted &&
         started == operation &&
@@ -2068,13 +2066,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         draftLifecycleController.accepts(instance);
     setState(() => selectingWorkspaceAttachment = true);
     try {
-      await workspace_bridge.discardWorkspaceAttachmentTokens(
-        access.session,
-        [attachmentToken],
-        access: writer,
+      await draftAttachmentsController.remove(
+        instance,
+        attachmentToken,
         isCurrent: currentDraft,
       );
-      if (currentDraft()) draftAttachmentsController.remove(instance, attachmentToken);
     } on PlatformException catch (e) {
       if (currentDraft()) {
         setState(() => workspaceError = e.message ?? '无法移除暂存附件，请重试');

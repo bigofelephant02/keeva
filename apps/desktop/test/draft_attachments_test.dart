@@ -142,7 +142,7 @@ void main() {
     expect(DraftAttachment.parse({'name': 'bad', 'bytes': -1}), isNull);
   });
 
-  test('save failure retains metadata and saved candidates release token ownership', () {
+  test('save failure retains metadata and saved candidates release token ownership', () async {
     final discarded = <String>[];
     final container = ProviderContainer.test(
       overrides: [
@@ -166,7 +166,10 @@ void main() {
       container.read(draftAttachmentsProvider).added.single.name,
       item.name,
     );
-    expect(attachments.remove(instance, item.token!), isFalse);
+    expect(
+      await attachments.remove(instance, item.token!, isCurrent: () => true),
+      isFalse,
+    );
     lifecycle.beginSave(instance);
     attachments.saved(instance);
     attachments.clear();

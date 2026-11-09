@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
+import '../bridge/entry_workspace.dart';
 import '../platform/attachment_staging_access.dart';
 import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' show BridgeAttachmentPage;
@@ -232,8 +233,28 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     return true;
   }
 
-  bool remove(int instance, String token) {
-    if (!_current(instance, editing: true)) return false;
+  Future<bool> remove(
+    int instance,
+    String token, {
+    required bool Function() isCurrent,
+  }) async {
+    bool editing() => isCurrent() && _current(instance, editing: true);
+    if (!editing() || !_ownedTokens.contains(token)) return false;
+    final grant = _grant;
+    if (grant == null) {
+      throw PlatformException(
+        code: 'attachment_unavailable',
+        message: '无法确认附件暂存权限，请重试',
+      );
+    }
+    bool current() => editing() && _grant == grant;
+    await discardWorkspaceAttachmentTokens(
+      grant.session,
+      [token],
+      access: grant.writer,
+      isCurrent: current,
+    );
+    if (!current()) return false;
     _ownedTokens.remove(token);
     state = state.withoutAdded(token);
     return true;
