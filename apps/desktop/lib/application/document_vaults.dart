@@ -328,15 +328,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             }
           },
         );
+      } on UnimplementedError {
+        rethrow;
+      } catch (_) {
+        // Activation succeeded, but the returned document could not be adopted.
+        if (!creation.created) rethrow;
+        throw vaultCreatedNotOpened();
       } finally {
         if (!current() && identical(_creationAttempt, creation)) cancelCreation();
       }
     } on UnimplementedError {
       if (identical(_creationAttempt, creation)) cancelCreation();
       rethrow;
-    } catch (_) {
-      if (!creation.created) rethrow;
-      throw vaultCreatedNotOpened();
     }
   }
 
