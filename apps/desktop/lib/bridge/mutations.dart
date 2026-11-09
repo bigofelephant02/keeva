@@ -17,11 +17,13 @@ Future<frb.BridgeSaveState> mutateVaultEntries(
   required SafeWriteAccess access,
   int? expectedRevision,
   required bool Function() isCurrent,
+  bool Function()? isCommandCurrent,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
+  isCommandCurrent: isCommandCurrent,
   run: (scope, revision, policy) => frb.mutateEntries(
     request: scope.request,
     expectedRevision: revision,
@@ -36,11 +38,13 @@ Future<frb.BridgeSaveState> mutateVaultEntryContent(
   required SafeWriteAccess access,
   required int expectedRevision,
   required bool Function() isCurrent,
+  bool Function()? isCommandCurrent,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
+  isCommandCurrent: isCommandCurrent,
   run: (scope, revision, policy) => frb.mutateEntryContent(
     request: scope.request,
     expectedRevision: revision,
@@ -54,11 +58,13 @@ Future<frb.BridgeSaveState> emptyVaultRecycleBin(
   required SafeWriteAccess access,
   int? expectedRevision,
   required bool Function() isCurrent,
+  bool Function()? isCommandCurrent,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
+  isCommandCurrent: isCommandCurrent,
   run: (scope, revision, policy) => frb.emptyRecycleBin(
     request: scope.request,
     expectedRevision: revision,
@@ -72,11 +78,13 @@ Future<frb.BridgeSaveState> mutateVaultGroup(
   required SafeWriteAccess access,
   int? expectedRevision,
   required bool Function() isCurrent,
+  bool Function()? isCommandCurrent,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
+  isCommandCurrent: isCommandCurrent,
   run: (scope, revision, policy) => frb.mutateGroup(
     request: scope.request,
     expectedRevision: revision,
@@ -91,11 +99,13 @@ Future<frb.BridgeSaveState> mutateVaultMetadata(
   required SafeWriteAccess access,
   required int expectedRevision,
   required bool Function() isCurrent,
+  bool Function()? isCommandCurrent,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
+  isCommandCurrent: isCommandCurrent,
   run: (scope, revision, policy) => frb.mutateMetadata(
     request: scope.request,
     expectedRevision: revision,
@@ -109,14 +119,16 @@ Future<frb.BridgeSaveState> _submitMutation(
   required SafeWriteAccess access,
   required int? expectedRevision,
   required bool Function() isCurrent,
+  required bool Function()? isCommandCurrent,
   required Future<frb.BridgeSaveState> Function(
     SafeWriteScope, BigInt, frb.BridgeSafeSavePolicy,
   ) run,
 }) async {
-  if (!isCurrent()) throw _revoked();
+  bool canDispatch() => isCurrent() && (isCommandCurrent?.call() ?? true);
+  if (!canDispatch()) throw _revoked();
   final scope = await prepareSafeWriteScope(
     session,
-    isCurrent: isCurrent,
+    isCurrent: canDispatch,
     access: access,
   );
   BigInt revision;
@@ -144,9 +156,9 @@ Future<frb.BridgeSaveState> _submitMutation(
       );
     }
   }
-  if (!isCurrent()) throw _revoked();
-  final policy = await readSafeWritePolicy(access, isCurrent);
-  if (!isCurrent()) throw _revoked();
+  if (!canDispatch()) throw _revoked();
+  final policy = await readSafeWritePolicy(access, canDispatch);
+  if (!canDispatch()) throw _revoked();
   final frb.BridgeSaveState state;
   try {
     state = await run(scope, revision, policy);
@@ -171,6 +183,8 @@ Future<frb.BridgeSaveState> _submitMutation(
       message: '无法确认修改结果，请重新打开密码库核对',
     );
   }
+  // Once Rust accepts the mutation, only retiring the session can discard
+  // the receipt. A closed dialog still prevents a subsequent save.
   if (!isCurrent()) throw _revoked();
   if (state.epoch != BigInt.from(session.epoch) ||
       state.phase != frb.BridgeSavePhase.dirty ||

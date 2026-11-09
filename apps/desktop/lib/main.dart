@@ -1927,7 +1927,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           staged: staged,
           isCurrent: isCurrent,
           submit: () => submit((result) {
-            if (isCurrent()) coordinator.recordAccepted(result, onStaged);
+            coordinator.recordAccepted(result, onStaged);
           }),
           save: (revision) => saveBoundSession(
             current,
@@ -2820,28 +2820,45 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<BridgeSaveState> submitEntryMutation(
     Map<String, dynamic> current,
     BridgeEntryMutation mutation, {
+    bool Function()? isCommandCurrent,
     void Function(BridgeSaveState)? onCommitted,
-  }) => submitVaultMutation(current, (workspace, isCurrent) =>
-      workspace.mutateEntry(mutation, isCurrent: isCurrent, onCommitted: onCommitted));
+  }) => submitVaultMutation(
+    current,
+    (workspace, isCurrent) => workspace.mutateEntry(
+      mutation,
+      isCurrent: isCurrent,
+      isCommandCurrent: isCommandCurrent,
+      onCommitted: onCommitted,
+    ),
+    isCommandCurrent: isCommandCurrent,
+  );
 
   Future<BridgeSaveState> submitGroupMutation(
     Map<String, dynamic> current,
     BridgeGroupMutation mutation, {
+    bool Function()? isCommandCurrent,
     void Function(BridgeSaveState)? onCommitted,
-  }) => submitVaultMutation(current, (workspace, isCurrent) =>
-      workspace.mutateGroup(
-        mutation, isCurrent: isCurrent, onCommitted: onCommitted,
-      ));
+  }) => submitVaultMutation(
+    current,
+    (workspace, isCurrent) => workspace.mutateGroup(
+      mutation,
+      isCurrent: isCurrent,
+      isCommandCurrent: isCommandCurrent,
+      onCommitted: onCommitted,
+    ),
+    isCommandCurrent: isCommandCurrent,
+  );
 
   Future<BridgeSaveState> submitVaultMutation(
     Map<String, dynamic> current,
-    Future<BridgeSaveState> Function(RustVaultWorkspaceAccess, bool Function()) submit,
-  ) async {
+    Future<BridgeSaveState> Function(RustVaultWorkspaceAccess, bool Function()) submit, {
+    bool Function()? isCommandCurrent,
+  }) async {
     requireConfirmedMutationState();
     final workspace = workspaceAccess;
     bool stillCurrent() =>
         identical(current, token) && identical(workspaceAccess, workspace);
-    if (workspace == null || !stillCurrent()) {
+    if (workspace == null || !stillCurrent() || isCommandCurrent?.call() == false) {
       throw PlatformException(code: 'core_4', message: '修改操作已失效');
     }
     final previousReceipt = pendingWorkspaceSave;
@@ -3316,12 +3333,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       setState(() => dirty = candidateDirty);
       staged = true;
     }
+    late final DialogRoute<bool> route;
     final confirmation = groupEditorMutation(
       id: group?['id'] as String?,
       parent: parentID,
       name: controller,
       tags: tagsController,
-      isCurrent: () => mounted && started == operation,
+      isCurrent: () => mounted && started == operation && route.isActive,
       isStaged: () => staged,
       retryBlocked: () => coordinator.retryBlocked,
       confirm: (mutation, isCurrent) => coordinator.run(
@@ -3330,8 +3348,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         submit: () => submitGroupMutation(
           current!,
           mutation,
+          isCommandCurrent: isCurrent,
           onCommitted: (result) {
-            if (isCurrent()) coordinator.recordAccepted(result, onStaged);
+            coordinator.recordAccepted(result, onStaged);
           },
         ),
         save: (revision) => saveBoundSession(
@@ -3350,7 +3369,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       },
       onConflict: () => conflict = true,
     );
-    final route = DialogRoute<bool>(
+    route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialog) {
@@ -3419,7 +3438,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             kind: BridgeGroupMutationKind.move,
             id: id,
             parent: target['parent'] == null ? null : dropTarget,
-          ), onCommitted: onCommitted),
+          ), isCommandCurrent: valid, onCommitted: onCommitted),
           isCurrent: valid,
         );
         if (!valid() || result == null) return;
@@ -3447,13 +3466,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             id, group['parent'] as String?, candidate, (id) => groupIndex[id],
           );
 
+    late final DialogRoute<bool> route;
     final confirmation = moveMutationDialog(
       title: group == null ? '移动条目' : '移动分组',
       groups: () => groups,
       allowed: allowed,
       hasMore: () => groupList.hasMore,
       loadMore: () => loadGroups(more: true),
-      isCurrent: valid,
+      isCurrent: () => valid() && route.isActive,
       isStaged: () => staged,
       retryBlocked: () => coordinator.retryBlocked,
       onSaved: (target) {
@@ -3468,7 +3488,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           setState(() => dirty = candidateDirty);
         }
         void onCommitted(BridgeSaveState result) {
-          if (isCurrent()) coordinator.recordAccepted(result, onStaged);
+          coordinator.recordAccepted(result, onStaged);
         }
         return coordinator.run(
           staged: staged,
@@ -3479,12 +3499,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   id: id,
                   targetGroup: target,
                   tags: const [],
-                ), onCommitted: onCommitted)
+                ), isCommandCurrent: isCurrent, onCommitted: onCommitted)
               : submitGroupMutation(current!, BridgeGroupMutation(
                   kind: BridgeGroupMutationKind.move,
                   id: id,
                   parent: target,
-                ), onCommitted: onCommitted),
+                ), isCommandCurrent: isCurrent, onCommitted: onCommitted),
           save: (revision) => saveBoundSession(
             current!,
             expectedRevision: revision,
@@ -3494,7 +3514,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
       },
     );
-    final route = DialogRoute<bool>(
+    route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialog) {
@@ -3591,6 +3611,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : group == null
           ? '条目'
           : '分组';
+      late final DialogRoute<bool> route;
       final confirmation = recycleMutationDialog(
         title: '$label$target？',
         label: label,
@@ -3599,7 +3620,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         restoring: restoring,
         group: group != null,
         recycleDisabled: disabled,
-        isCurrent: () => valid() && matchesSelection(),
+        isCurrent: () => valid() && matchesSelection() && route.isActive,
         isStaged: () => staged,
         retryBlocked: () => coordinator.retryBlocked,
         onSaved: () => setState(() => dirty = false),
@@ -3620,16 +3641,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             setState(() => dirty = candidateDirty);
           }
           void onCommitted(BridgeSaveState result) {
-            if (isCurrent()) coordinator.recordAccepted(result, onStaged);
+            coordinator.recordAccepted(result, onStaged);
           }
           return coordinator.run(
             staged: staged,
             isCurrent: isCurrent,
             submit: () => kind == 'empty_recycle_bin'
-                ? submitVaultMutation(current!, (workspace, isCurrent) =>
+                ? submitVaultMutation(current!, (workspace, sessionCurrent) =>
                     workspace.emptyRecycleBin(
-                      isCurrent: isCurrent, onCommitted: onCommitted,
-                    ))
+                      isCurrent: sessionCurrent,
+                      isCommandCurrent: isCurrent,
+                      onCommitted: onCommitted,
+                    ), isCommandCurrent: isCurrent)
                 : group == null
                 ? submitEntryMutation(current!, BridgeEntryMutation(
                     kind: switch (kind) {
@@ -3640,7 +3663,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     },
                     id: id!,
                     tags: const [],
-                  ), onCommitted: onCommitted)
+                  ), isCommandCurrent: isCurrent, onCommitted: onCommitted)
                 : submitGroupMutation(current!, BridgeGroupMutation(
                     kind: switch (kind) {
                       'trash_group' => BridgeGroupMutationKind.trash,
@@ -3649,7 +3672,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       _ => throw StateError('Unsupported group operation: $kind'),
                     },
                     id: id,
-                  ), onCommitted: onCommitted),
+                  ), isCommandCurrent: isCurrent, onCommitted: onCommitted),
             save: (revision) => saveBoundSession(
               current!,
               expectedRevision: revision,
@@ -3659,7 +3682,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           );
         },
       );
-      final route = DialogRoute<bool>(
+      route = DialogRoute<bool>(
         context: context,
         barrierDismissible: false,
         builder: (dialog) {
@@ -3721,6 +3744,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         context,
         (dialog) {
           editorContext = dialog;
+          bool currentDialog() =>
+              valid() && dialog.mounted && ModalRoute.of(dialog)?.isActive == true;
           return VaultSettingsDialog(
             snapshot: snapshot,
             inputs: form,
@@ -3732,20 +3757,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   staged: false,
                   error: '无法确认修改结果，请关闭后重新打开密码库核对',
                 );
-              if (!valid() || !dialog.mounted)
+              if (!currentDialog())
                 return VaultSettingsSaveResult(saved: false, staged: staged);
               try {
                 // Directory access may be revoked by the previous save. Read
                 // Rust's current qualification before retrying the same draft.
                 await refreshEditingState();
-                if (!valid() || !dialog.mounted)
+                if (!currentDialog())
                   return VaultSettingsSaveResult(
                     saved: false,
                     staged: staged,
                   );
                 if (!authorized) {
                   final granted = await authorizeWorkspaceEditing(current);
-                  if (!valid() || !dialog.mounted)
+                  if (!currentDialog())
                     return VaultSettingsSaveResult(
                       saved: false,
                       staged: staged,
@@ -3758,7 +3783,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     );
                   await refreshEditingState();
                 }
-                if (!valid() || !dialog.mounted)
+                if (!currentDialog())
                   return VaultSettingsSaveResult(
                     saved: false,
                     staged: staged,
@@ -3768,12 +3793,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   mutation: mutation,
                   coordinator: coordinator,
                   staged: staged,
-                  isCommandCurrent: () => valid() && dialog.mounted,
+                  isSessionCurrent: valid,
+                  isCommandCurrent: currentDialog,
                   saveRevision: (revision) async {
                     await saveBoundSession(
                       current!,
                       expectedRevision: revision,
-                      isCommandCurrent: () => valid() && dialog.mounted,
+                      isCommandCurrent: currentDialog,
                     );
                   },
                   onStaged: (candidateDirty) {
@@ -3786,7 +3812,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     });
                   },
                 );
-                if (!valid() || !dialog.mounted)
+                if (!currentDialog())
                   return VaultSettingsSaveResult(
                     saved: false,
                     staged: staged,
@@ -3806,8 +3832,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       : '无法确认修改结果，请关闭后重新打开密码库核对',
                 );
               } on PlatformException catch (e) {
-                if (valid() &&
-                    dialog.mounted &&
+                if (currentDialog() &&
                     staged &&
                     e.code == 'core_10') {
                   conflict = true;
@@ -4162,8 +4187,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool valid() => sameSession() && selected == id && selectionRequest == selection;
     var attachmentsOpen = true;
     BuildContext? attachmentsContext;
-    bool currentDialog() => attachmentsOpen && valid() &&
-        attachmentsContext?.mounted == true;
+    bool currentDialog() {
+      final dialog = attachmentsContext;
+      return attachmentsOpen && valid() && dialog != null && dialog.mounted &&
+          ModalRoute.of(dialog)?.isActive == true;
+    }
     bool changed = false;
     editing = true;
     Future<bool> mutateAttachment(
@@ -4204,8 +4232,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             revision,
             isCurrent: isCurrent,
+            isCommandCurrent: currentDialog,
             onCommitted: onCommitted,
           ),
+          isCommandCurrent: currentDialog,
         ),
         isCurrent: currentDialog,
       ),
