@@ -31,7 +31,8 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
   final SensitiveClipboard? platformTransport;
   String? _context;
   bool _contextProviderMissing = false;
-  int _revision = 0, _contextRequest = 0;
+  int _revision = 0;
+  Future<void>? _refreshing;
   @override
   VoidCallback? onFailure;
   @override
@@ -42,7 +43,14 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
     if (_context == null) await refresh();
     if (started != _revision) return null;
     _requireContextProvider();
-    return _context;
+    final context = _context;
+    if (context == null) {
+      throw PlatformException(
+        code: 'clipboard_context_unavailable',
+        message: '无法取得剪贴板授权，请重试。',
+      );
+    }
+    return context;
   }
 
   @override
@@ -50,14 +58,24 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
   @override
   void invalidate() {
     _revision++;
+    _refreshing = null;
     _context = null;
     _contextProviderMissing = false;
   }
 
   @override
-  Future<void> refresh() async {
-    final revision = _revision, request = ++_contextRequest;
-    bool current() => revision == _revision && request == _contextRequest;
+  Future<void> refresh() {
+    final pending = _refreshing;
+    if (pending != null) return pending;
+    late final Future<void> request;
+    request = _refresh(_revision).whenComplete(() {
+      if (identical(_refreshing, request)) _refreshing = null;
+    });
+    return _refreshing = request;
+  }
+
+  Future<void> _refresh(int revision) async {
+    bool current() => revision == _revision;
     try {
       final context = platformTransport != null
           ? 'clipboard-generation-$revision'
