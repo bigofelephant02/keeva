@@ -10,17 +10,19 @@ class KeeluneAppShell extends StatelessWidget {
   const KeeluneAppShell({
     super.key,
     required this.home,
+    this.title = 'Keelune · 月匣',
     this.themeMode = ThemeMode.system,
     this.secureInput,
   });
 
   final Widget home;
+  final String title;
   final ThemeMode themeMode;
   final SecureInputAccess? secureInput;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Keelune · 月匣',
+    title: title,
     scrollBehavior: const KeepluneScrollBehavior(),
     themeMode: themeMode,
     debugShowCheckedModeBanner: false,

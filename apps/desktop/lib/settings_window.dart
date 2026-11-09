@@ -2,7 +2,6 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'keelune_theme.dart';
 import 'preferences_dialog.dart';
@@ -51,8 +50,7 @@ class SettingsWindowApp extends StatefulWidget {
   State<SettingsWindowApp> createState() => _SettingsWindowAppState();
 }
 
-class _SettingsWindowAppState extends State<SettingsWindowApp>
-    with WidgetsBindingObserver {
+class _SettingsWindowAppState extends State<SettingsWindowApp> {
   AppPreferences? value;
   BackupLocationSnapshot? backupLocation;
   bool changingLocation = false;
@@ -64,7 +62,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   bool? quickUnlockAvailable;
   QuickUnlockPresentation? quickUnlock;
   String? presentation;
-  bool highContrast = false;
   String? loadError, saveError, actionError;
   int revision = 0, snapshotEvents = 0;
   Map<String, dynamic>? latestSnapshot;
@@ -87,12 +84,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    highContrast = WidgetsBinding
-        .instance
-        .platformDispatcher
-        .accessibilityFeatures
-        .highContrast;
     widget.access.listen(
       flush: () async {
         await pendingSave;
@@ -435,21 +426,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   }
 
   @override
-  void didChangeAccessibilityFeatures() {
-    setState(
-      () => highContrast = WidgetsBinding
-          .instance
-          .platformDispatcher
-          .accessibilityFeatures
-          .highContrast,
-    );
-  }
-
-  @override
   void dispose() {
     locationRevision++;
     widget.access.stopListening();
-    WidgetsBinding.instance.removeObserver(this);
     for (final node in formFocus.values) {
       node.dispose();
     }
@@ -457,21 +436,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => KeeluneAppShell(
     title: '设置',
-    debugShowCheckedModeBanner: false,
-    locale: const Locale('zh', 'CN'),
-    supportedLocales: const [Locale('zh', 'CN')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     themeMode: value?.themeMode ?? ThemeMode.system,
-    theme: KeepluneTheme.create(
-      Brightness.light,
-      highContrast: highContrast,
-    ),
-    darkTheme: KeepluneTheme.create(
-      Brightness.dark,
-      highContrast: highContrast,
-    ),
     home: Builder(
       builder: (context) => Scaffold(
         body: value == null
