@@ -10,7 +10,7 @@ PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
 PlatformException _unavailable() => PlatformException(
   code: 'recovery_unavailable',
-  message: '暂时无法检查此前保留的修改，请重新打开密码库后重试',
+  message: '暂时无法检查此前保留的修改。请重试解锁，或重新选择密码库。',
 );
 
 /// The last case is the compatibility selection for a detached recovery copy.
