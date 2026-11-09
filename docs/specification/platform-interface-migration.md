@@ -27,17 +27,19 @@ Flutter 负责共享内容、响应式布局和用户流程。Rust 负责密码�
 
 ## Rust 接口与宿主能力盘点
 
-当前 Flutter–Rust 桥接源文件有 53 个公开函数。该数量包括启动、查询、命令、回执及撤销函数，C ABI 单独维护。按产品用途分组如下。
+当前 [Flutter–Rust 桥接源文件](../../crates/vault_native/src/api.rs) 有 53 个公开函数。该数量包括启动、查询、命令、回执及撤销函数，C ABI 单独维护。按产品用途分组如下。
 
-| 业务 | Rust 接口范围 |
+| 业务 | Rust 接口 |
 | --- | --- |
-| 启动与会话 | 桥接版本、宿主状态、文档宿主与源、解锁与撤销 |
-| 创建与恢复 | 创建准备、查询、执行和取消，恢复状态、恢复解锁与清理 |
-| 查询与内容修改 | 条目和分组分页、搜索、详情、受保护字段、附件、历史、库设置、工作区提交、分组和回收站修改、结构撤销 |
-| 授权与保存 | 编辑授权、保存状态、修订校验、安全保存和主密码变更 |
-| 辅助与系统交接 | 密码生成、TOTP、网址一次性许可、附件输出、生物识别快速解锁 |
+| 启动与会话 | `unlock_vault`, `abandon_vault_unlock`, `bridge_abi_version`, `host_state_typed`, `create_document_host`, `close_document_host`, `open_document_source`, `unlock_document_source` |
+| 创建与恢复 | `restore_vault`, `abandon_recovery_unlock`, `cleanup_saved_recovery`, `query_recovery_state`, `prepare_vault_creation`, `query_vault_creation`, `run_vault_creation`, `cancel_vault_creation` |
+| 内容查询 | `query_entry_field`, `query_attachment_text_preview`, `query_entry_history_page`, `query_history_detail`, `query_history_field`, `query_entry_attachments`, `query_entry_page`, `query_vault_settings`, `query_entry_detail`, `query_group_page` |
+| 内容修改 | `commit_entry_workspace`, `discard_staged_attachments`, `query_structural_history`, `execute_structural_history`, `mutate_entries`, `mutate_group`, `mutate_metadata`, `mutate_entry_content`, `empty_recycle_bin` |
+| 授权与保存 | `query_session_write_state`, `query_save_state`, `change_master_password`, `safe_save`, `authorize_vault_editing`, `confirm_editing_authorization`, `abandon_editing_authorization` |
+| 生成器、验证码及系统交接 | `generate_password`, `generate_passphrase`, `prepare_entry_website`, `validate_totp_uri`, `query_entry_totp`, `export_entry_attachment` |
+| 生物识别快速解锁 | `query_vault_quick_unlock`, `enable_vault_quick_unlock`, `disable_vault_quick_unlock`, `cancel_vault_quick_unlock`, `quick_unlock_vault` |
 
-以下状态以产品装配为准。已接表示源码中存在产品接线，运行与实机表现由用户确认。
+以下状态以 [产品装配](../../apps/desktop/lib/platform/composition.dart) 和对应宿主的能力注入为准。已接表示源码中存在产品接线，运行与实机表现由用户确认。
 
 | 平台能力 | macOS | Linux | Android |
 | --- | --- | --- | --- |
