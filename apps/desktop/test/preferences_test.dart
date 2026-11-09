@@ -69,7 +69,7 @@ Widget preferencesFixtureApp() {
   return ProviderScope(
     overrides: [
       platformServicesProvider.overrideWithValue(PlatformServices(
-        capabilities: host.capabilities,
+        hasSystemAppMenu: host.hasSystemAppMenu,
         locations: host.locations,
         runtime: host.runtime,
         vaultUnlockAccess: host.vaultUnlockAccess,

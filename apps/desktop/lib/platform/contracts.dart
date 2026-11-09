@@ -14,11 +14,6 @@ import 'recovery_directory_access.dart';
 
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
-enum PlatformCapability {
-  coreRuntime,
-  systemAppMenu,
-}
-
 class PlatformFailure implements Exception {
   const PlatformFailure(this.code, this.message, {this.details});
   final String code;
@@ -104,9 +99,9 @@ abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
 
 class PlatformServices {
   PlatformServices({
-    required Set<PlatformCapability> capabilities,
+    this.hasSystemAppMenu = false,
     this.locations,
-    required this.runtime,
+    this.runtime,
     this.documentFiles,
     this.vaultUnlockAccess,
     this.editingAuthorizationAccess,
@@ -132,10 +127,10 @@ class PlatformServices {
     this.applicationExit,
     this.paneWidthStorage,
     this.useMetaForShortcuts = false,
-  }) : capabilities = Set.unmodifiable(capabilities);
-  final Set<PlatformCapability> capabilities;
+  });
+  final bool hasSystemAppMenu;
   final VaultLocations? locations;
-  final CoreRuntime runtime;
+  final CoreRuntime? runtime;
   final DocumentFiles? documentFiles;
   final VaultUnlockAccess? vaultUnlockAccess;
   final EditingAuthorizationAccess? editingAuthorizationAccess;
@@ -179,6 +174,12 @@ class PlatformServices {
     await exit();
   }
 
-  bool supports(PlatformCapability capability) =>
-      capabilities.contains(capability);
+  CoreRuntime requireCoreRuntime() {
+    final access = runtime;
+    if (access == null) {
+      // TODO: Register the Rust runtime when bringing up this host.
+      throw UnimplementedError('Keelune core runtime is not implemented for this host');
+    }
+    return access;
+  }
 }

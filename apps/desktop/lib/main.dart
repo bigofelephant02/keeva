@@ -4629,7 +4629,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
       },
     ),
-    showAppActions: !services.supports(PlatformCapability.systemAppMenu),
+    showAppActions: !services.hasSystemAppMenu,
     paneWidthStorage: services.paneWidthStorage,
     onEditorBack: () => unawaited(closeEntryWorkspace()),
     sidebar: (_, layout, onEntries) => sidebarPane(
@@ -4708,7 +4708,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final activitySession = sessionController.value.session;
     return VaultSessionSurface(
       key: entry?.surfaceKey,
-      appBar: unlocked || services.supports(PlatformCapability.systemAppMenu)
+      appBar: unlocked || services.hasSystemAppMenu
           ? null
           : PreferredSize(
               preferredSize: const Size.fromHeight(48),

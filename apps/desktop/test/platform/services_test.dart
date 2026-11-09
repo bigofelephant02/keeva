@@ -255,20 +255,16 @@ void main() {
   });
   test('unimplemented host never reports success or empty records', () async {
     final services = createPlatformServices(TargetPlatform.iOS);
-    expect(services.capabilities, isEmpty);
+    expect(services.hasSystemAppMenu, isFalse);
     expect(services.locations, isNull);
     expect(services.requireVaultLocations, throwsA(isA<UnimplementedError>()));
-    await expectLater(
-      services.runtime.initialize(),
-      throwsA(isA<PlatformFailure>()),
-    );
+    expect(services.runtime, isNull);
+    expect(services.requireCoreRuntime, throwsA(isA<UnimplementedError>()));
   });
   test(
     'composition can be replaced without host detection or runtime init',
     () async {
       final injected = PlatformServices(
-        capabilities: {},
-        runtime: UnsupportedRuntime(),
       );
       final container = ProviderContainer(
         overrides: [platformServicesProvider.overrideWithValue(injected)],

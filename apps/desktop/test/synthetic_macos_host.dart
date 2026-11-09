@@ -10,11 +10,6 @@ const coreChannel = MethodChannel('dev.keeplune/core');
 PlatformServices syntheticMacosHost() {
   final host = createPlatformServices(TargetPlatform.macOS);
   return PlatformServices(
-    capabilities: {
-      ...host.capabilities.where(
-        (value) => value != PlatformCapability.systemAppMenu,
-      ),
-    },
     locations: host.locations,
     runtime: host.runtime,
     vaultUnlockAccess: host.vaultUnlockAccess,

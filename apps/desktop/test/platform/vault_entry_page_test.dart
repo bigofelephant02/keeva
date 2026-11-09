@@ -152,8 +152,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final entry = Entry()..name = 'Synthetic.kdbx';
     final services = PlatformServices(
-      capabilities: {},
-      runtime: UnsupportedRuntime(),
       preferences: const ChannelPreferenceStorage(channel),
       documentEntryMetadata: DirectoryEntryMetadataAccess(() async => '/synthetic/metadata'),
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
@@ -231,8 +229,6 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(PlatformServices(
-          capabilities: {},
-          runtime: UnsupportedRuntime(),
           systemLockEvents: locks.stream,
         )),
       ],
@@ -261,8 +257,6 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(PlatformServices(
-          capabilities: {},
-          runtime: UnsupportedRuntime(),
           systemLockEvents: locks.stream,
         )),
       ],
@@ -286,8 +280,6 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(PlatformServices(
-          capabilities: {},
-          runtime: UnsupportedRuntime(),
           systemLockEvents: locks.stream,
         )),
       ],

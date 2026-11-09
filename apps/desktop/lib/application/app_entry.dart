@@ -24,12 +24,7 @@ class AppEntry extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ref.watch(platformServicesProvider);
     final files = services.documentFiles;
-    if (!services.supports(PlatformCapability.coreRuntime)) {
-      // TODO: Add runtime and platform services when bringing up a new host.
-      throw UnimplementedError(
-        'Keelune core runtime is not implemented for this host',
-      );
-    }
+    if (services.runtime == null) services.requireCoreRuntime();
     if (files == null) services.requireVaultLocations();
     final runtime = ref.watch(sharedCoreRuntimeProvider);
     return BridgeBootstrap(

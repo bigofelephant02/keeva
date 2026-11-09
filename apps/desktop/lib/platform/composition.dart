@@ -33,7 +33,7 @@ final platformServicesProvider = Provider<PlatformServices>(
 );
 
 final sharedCoreRuntimeProvider = Provider<SharedCoreRuntime>(
-  (ref) => SharedCoreRuntime(ref.watch(platformServicesProvider).runtime),
+  (ref) => SharedCoreRuntime(ref.watch(platformServicesProvider).requireCoreRuntime()),
 );
 
 Future<String> _entryMetadataDirectory(MethodChannel channel) async {
@@ -51,9 +51,6 @@ Future<String> _entryMetadataDirectory(MethodChannel channel) async {
 PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.android) {
     return PlatformServices(
-      capabilities: {
-        PlatformCapability.coreRuntime,
-      },
       systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       runtime: AndroidDocumentRuntime(),
       secureInput: UnsupportedSecureInput(platform.name),
@@ -76,9 +73,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
   }
   if (platform == TargetPlatform.linux) {
     return PlatformServices(
-      capabilities: {
-        PlatformCapability.coreRuntime,
-      },
       systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       runtime: LinuxDocumentRuntime(),
       secureInput: UnsupportedSecureInput(platform.name),
@@ -109,10 +103,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     final window = MacosWorkspaceWindow(channel);
     final clipboard = ClipboardRelay(channel);
     return PlatformServices(
-      capabilities: {
-        PlatformCapability.systemAppMenu,
-        PlatformCapability.coreRuntime,
-      },
+      hasSystemAppMenu: true,
       locations: const MacosVaultLocations(channel),
       runtime: MacosCoreRuntime(),
       vaultUnlockAccess: const ChannelVaultUnlockAccess(channel),
@@ -139,16 +130,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     );
   }
   return PlatformServices(
-    capabilities: {},
-    runtime: UnsupportedRuntime(),
     secureInput: UnsupportedSecureInput(platform.name),
   );
-}
-
-Never unavailable() =>
-    throw const PlatformFailure('unsupported', '当前平台暂不支持此操作');
-
-class UnsupportedRuntime implements CoreRuntime {
-  @override
-  Future<void> initialize() async => unavailable();
 }

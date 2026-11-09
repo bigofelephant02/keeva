@@ -1194,7 +1194,6 @@ void main() {
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
     final services = PlatformServices(
-      capabilities: {PlatformCapability.coreRuntime},
       runtime: _Runtime(),
       documentFiles: _EditingFiles(),
       systemLockEvents: locks.stream,
@@ -1321,7 +1320,6 @@ void main() {
       RustLib.initMock(api: core);
       final content = createPlatformServices(platform);
       final services = PlatformServices(
-        capabilities: {PlatformCapability.coreRuntime},
         runtime: _Runtime(),
         documentFiles: _RecoveryFiles(),
         clipboard: content.clipboard,
@@ -1418,7 +1416,6 @@ void main() {
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       final services = PlatformServices(
-        capabilities: {PlatformCapability.coreRuntime},
         runtime: _Runtime(),
         documentFiles: files,
         systemLockEvents: locks.stream,
