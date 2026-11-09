@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 
 abstract interface class SettingsWindowAccess {
-  Future<Map<String, dynamic>?> read();
-  Future<Map<String, dynamic>?> save(
+  Future<Map<String, dynamic>> read();
+  Future<Map<String, dynamic>> save(
     Map<String, dynamic> preferences, {
     required String presentation,
     required String operation,
@@ -46,15 +46,26 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
     return Map<String, dynamic>.from(raw);
   }
 
-  @override
-  Future<Map<String, dynamic>?> read() => _snapshot('snapshot');
+  Future<Map<String, dynamic>> _requiredSnapshot(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    final snapshot = await _snapshot(method, arguments);
+    if (snapshot == null) {
+      throw const FormatException('Missing settings window response');
+    }
+    return snapshot;
+  }
 
   @override
-  Future<Map<String, dynamic>?> save(
+  Future<Map<String, dynamic>> read() => _requiredSnapshot('snapshot');
+
+  @override
+  Future<Map<String, dynamic>> save(
     Map<String, dynamic> preferences, {
     required String presentation,
     required String operation,
-  }) => _snapshot(
+  }) => _requiredSnapshot(
     'savePreferences',
     {
       'preferences': preferences,
@@ -68,10 +79,12 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
     required bool useDefault,
     required String presentation,
     required String operation,
-  }) => _snapshot(
-    useDefault ? 'useDefaultBackupLocation' : 'chooseBackupLocation',
-    {'presentation': presentation, 'operation': operation},
-  );
+  }) {
+    final arguments = {'presentation': presentation, 'operation': operation};
+    return useDefault
+        ? _requiredSnapshot('useDefaultBackupLocation', arguments)
+        : _snapshot('chooseBackupLocation', arguments);
+  }
 
   @override
   Future<bool> changeQuickUnlock(bool enabled, {required String presentation}) async {

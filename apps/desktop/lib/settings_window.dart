@@ -217,7 +217,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       if (!_preferenceReceipt(raw, origin, operation)) {
         throw const FormatException('invalid preferences acknowledgment');
       }
-      final saved = AppPreferences.requireSaveReceipt(raw?['preferences'], next);
+      final saved = AppPreferences.requireSaveReceipt(raw['preferences'], next);
       setState(() => value = saved);
     } on Exception {
       if (!current()) return;
@@ -285,7 +285,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         operation: operation,
       );
       if (!current()) return;
-      if (raw == null && !useDefault) {
+      if (raw == null) {
         await refreshCancelledLocation(original, started, origin);
         return;
       }
