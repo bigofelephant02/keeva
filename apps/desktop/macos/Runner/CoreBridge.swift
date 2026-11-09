@@ -967,7 +967,14 @@ class CoreBridge {
                     access: location.access, capability: location.capability)
                 let replacement = CreationSelection(attempt: choice.attempt, selection: choice.selection,
                     generation: choice.generation, location: location, scope: scope)
-                creationSelection = replacement; choice.close(); result(creationTransport(replacement))
+                creationSelection = replacement
+                let status = choice.close()
+                guard status == KL_OK || status == KL_INVALID_HANDLE else {
+                    result(FlutterError(code: "creation_retirement_unconfirmed",
+                        message: "无法确认原保存授权已撤销，请先检查保存位置。", details: nil))
+                    return
+                }
+                result(creationTransport(replacement))
             } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
     }

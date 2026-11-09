@@ -25,7 +25,7 @@ VaultCreationOutcome nextVaultCreationOutcome(
   PlatformException? failure,
 }) {
   if (failure?.code == vaultCreatedNotOpenedCode ||
-      failure?.code == _creationRetirementUnconfirmed) {
+      failure?.code == creationRetirementUnconfirmedCode) {
     return VaultCreationOutcome.checkDestination;
   }
   if (attempt?.created == true) return VaultCreationOutcome.openCreated;
@@ -35,7 +35,6 @@ VaultCreationOutcome nextVaultCreationOutcome(
   return VaultCreationOutcome.retry;
 }
 
-const _creationRetirementUnconfirmed = 'creation_retirement_unconfirmed';
 const vaultCreationUnconfirmedMessage = '无法确认密码库是否已创建，请先检查保存位置。';
 
 PlatformException vaultCreatedNotOpened() => PlatformException(
@@ -351,7 +350,7 @@ class VaultCreationAttempt {
 }
 
 PlatformException _retirementUnconfirmed() => PlatformException(
-  code: _creationRetirementUnconfirmed,
+  code: creationRetirementUnconfirmedCode,
   message: '无法确认创建操作已取消，请先检查保存位置。',
 );
 

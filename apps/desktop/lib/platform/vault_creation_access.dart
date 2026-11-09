@@ -48,6 +48,7 @@ PlatformException _invalidScope() => PlatformException(
 );
 
 const vaultCreatedNotOpenedCode = 'created_not_opened';
+const creationRetirementUnconfirmedCode = 'creation_retirement_unconfirmed';
 
 /// Lends a destination to a Rust-owned create-only transaction.
 abstract interface class VaultCreationAccess {

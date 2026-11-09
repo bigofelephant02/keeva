@@ -612,9 +612,14 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
           reinterpret_cast<const uint8_t*>(target->basename.data()), target->basename.size(),
           target->directory->OutputPort(),
           &registration) == KL_OK) {
-        unregister(host, target->registration);
+        const auto status = unregister(host, target->registration);
         target->registration = registration;
         dlclose(library);
+        if (status != KL_OK && status != KL_INVALID_HANDLE) {
+          fl_method_call_respond_error(call, "creation_retirement_unconfirmed",
+              "无法确认原保存授权已撤销，请先检查保存位置。", nullptr, nullptr);
+          return;
+        }
         respond_creation_scope(call, *target);
         return;
       }
