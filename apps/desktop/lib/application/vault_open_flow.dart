@@ -228,7 +228,6 @@ extension RecentVaultCommands on ActionRegistry {
       AppCommand.closeVault,
       AppCommand.newVault,
       AppCommand.lock,
-      AppCommand.openRecent,
       AppCommand.clearRecent,
     ]) {
       bindings.remove(command);
@@ -256,14 +255,9 @@ extension RecentVaultCommands on ActionRegistry {
     required bool Function() enabled,
     required Future<void> Function(String id) select,
     required Future<void> Function(String id) forget,
-    required Future<void> Function() showPicker,
     required Future<void> Function() clear,
     required bool Function() hasReadableRecords,
   }) {
-    bindings[AppCommand.openRecent] = CommandBinding(
-      enabled: enabled,
-      execute: showPicker,
-    );
     bindings[AppCommand.clearRecent] = CommandBinding(
       enabled: () => enabled() && hasReadableRecords(),
       execute: clear,

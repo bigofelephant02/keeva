@@ -447,7 +447,6 @@ class VaultWorkspaceToolbar extends StatelessWidget
       for (final (command, label) in [
         if (compact) (AppCommand.settings, '设置…'),
         (AppCommand.open, '打开密码库…'),
-        (AppCommand.openRecent, '切换密码库…'),
         (AppCommand.newVault, '新建密码库…'),
         (AppCommand.vaultSettings, '当前密码库设置…'),
         if (compact) (AppCommand.lock, '锁定密码库'),

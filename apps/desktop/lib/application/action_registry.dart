@@ -13,7 +13,6 @@ enum AppCommand {
   newEntry,
   save,
   open,
-  openRecent,
   clearRecent,
   closeVault,
   newVault,

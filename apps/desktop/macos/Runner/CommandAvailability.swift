@@ -5,7 +5,7 @@ import Foundation
 struct NativeCommandAvailability {
   static let names: Set<String> = [
     "undoRequested", "redoRequested", "findRequested", "newEntryRequested",
-    "openRequested", "openRecentRequested", "newRequested",
+    "openRequested", "newRequested",
     "settingsRequested", "vaultSettingsRequested",
     "toggleSidebarRequested", "lockRequested",
     "closeVaultRequested"

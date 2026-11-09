@@ -97,7 +97,7 @@ void main() {
       await prepare(tester, core);
       Map availability() =>
           core.reportedInterface!['commandAvailability'] as Map;
-      expect(availability()['openRecentRequested'], isTrue);
+      expect(availability().containsKey('openRecentRequested'), isFalse);
       expect(availability(), isNot(contains('authorizeEditingRequested')));
       expect(find.text('允许编辑'), findsNothing);
       expect(find.text('重新授权'), findsNothing);

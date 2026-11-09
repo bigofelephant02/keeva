@@ -167,16 +167,10 @@ class VaultAccessPage extends StatelessWidget {
         key: const Key('locked-vault-menu'),
         name: vaultTitle ?? vaultFileLabel(name ?? recent.firstOrNull?.name ?? '密码库'),
         enabled: canSwitchSelection,
-        recent: recent,
-        onClear: commands.callback(AppCommand.clearRecent),
         canSwitch: commands.isEnabled(AppCommand.open),
         canClose: commands.isEnabled(AppCommand.closeVault),
         canCreate: commands.isEnabled(AppCommand.newVault),
         showCreate: showCreate,
-        onOpenRecent: (id) =>
-            unawaited(commands.invokeArgument(selectRecentVaultCommand, id)),
-        onForgetRecent: (id) =>
-            unawaited(commands.invokeArgument(forgetRecentVaultCommand, id)),
         onSelected: (action) => unawaited(
           commands.invoke(switch (action) {
             VaultMenuAction.switchVault => AppCommand.open,

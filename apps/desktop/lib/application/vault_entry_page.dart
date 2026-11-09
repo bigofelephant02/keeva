@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'vault_session_surface.dart';
-import '../recent_vault_picker.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
@@ -63,7 +62,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   VaultWorkspaceAccess? shownWorkspace;
   final password = TextEditingController();
   final creationDialog = VaultCreationDialogFlow();
-  final recentPicker = RecentVaultPickerFlow();
   bool creating = false;
   Object? authentication;
   @override
@@ -119,7 +117,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   }
 
   bool get canChangeVault =>
-      mounted && !model.busy && !creating && !recentPicker.isOpen;
+      mounted && !model.busy && !creating;
 
   Future<void> createVault() async {
     back();
@@ -182,27 +180,9 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         await model.openRecent(id);
       },
       forget: model.forgetRecent,
-      showPicker: switchVault,
       clear: model.clearRecent,
       hasReadableRecords: () => model.recent.isNotEmpty && model.recentError == null,
     );
-
-  Future<void> switchVault() async {
-    final access = model.workspace;
-    bool isCurrent() => mounted && identical(access, model.workspace);
-    await recentPicker.run(
-      context: surfaceKey.currentState?.workspaceRouteContext ?? context,
-      commands: commands,
-      useRootNavigator: false,
-      records: () => model.recent,
-      unavailable: () => model.recentError != null,
-      refresh: model.loadRecent,
-      isCurrent: isCurrent,
-      onOpenChanged: (_) {
-        if (mounted) setState(() {});
-      },
-    );
-  }
 
   Widget accessPage(ActionRegistry windowCommands) => lockedVaultPage(
     commands: windowCommands,

@@ -22,7 +22,6 @@ void main() {
         enabled: () => true,
         select: (id) async => selections.add(id),
         forget: (_) async {},
-        showPicker: () async {},
         clear: () async {},
         hasReadableRecords: () => true,
       );
@@ -43,7 +42,6 @@ void main() {
     allowSelection = false;
     await content.invokeArgument(selectRecentVaultCommand, 'late');
     expect(selections, ['synthetic']);
-    expect(content.isEnabled(AppCommand.openRecent), isFalse);
     await content.invoke(AppCommand.lock);
     expect(locks, 1);
   });
@@ -372,7 +370,6 @@ void main() {
           enabled: () => true,
           select: (id) async { opened = id; },
           forget: (id) async { forgotten = id; },
-          showPicker: () async {},
           clear: () async { clears++; },
           hasReadableRecords: () => readable,
         );

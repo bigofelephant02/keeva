@@ -68,7 +68,6 @@ import 'vault_settings_dialog.dart';
 import 'bridge/vault_settings.dart';
 import 'bridge/vault_unlock.dart';
 import 'recovery_picker.dart';
-import 'recent_vault_picker.dart';
 import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
@@ -1237,7 +1236,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           enabled: () => mounted && !busy && !editing && !leaving,
           select: (id) => open(recentID: id),
           forget: forgetRecentVault,
-          showPicker: chooseRecentVault,
           clear: clearRecentVaults,
           hasReadableRecords: () =>
               !vaultOpenFlow.clearing && recentVaults.isNotEmpty && recentError == null,
@@ -1880,28 +1878,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
     }
-  }
-
-  final recentPicker = RecentVaultPickerFlow();
-
-  Future<void> chooseRecentVault() async {
-    if (!mounted || busy || editing || leaving) return;
-    final started = operation;
-    bool current() => mounted && started == operation;
-    BuildContext? openedDialog;
-    await recentPicker.run(
-      context: context,
-      commands: commands,
-      records: () => recentVaults,
-      unavailable: () => recentError != null,
-      refresh: loadRecentVaults,
-      isCurrent: current,
-      onOpenChanged: (open) {
-        if (!open && identical(editorContext, openedDialog)) editorContext = null;
-        if (current()) setState(() => busy = open);
-      },
-      onDialogOpened: (dialog) => editorContext = openedDialog = dialog,
-    );
   }
 
   void adoptLocation(VaultLocation location) {

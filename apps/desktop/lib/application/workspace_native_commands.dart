@@ -13,7 +13,6 @@ class WorkspaceNativeCommands {
     'findRequested': AppCommand.find,
     'newEntryRequested': AppCommand.newEntry,
     'openRequested': AppCommand.open,
-    'openRecentRequested': AppCommand.openRecent,
     'newRequested': AppCommand.newVault,
     'settingsRequested': AppCommand.settings,
     'vaultSettingsRequested': AppCommand.vaultSettings,

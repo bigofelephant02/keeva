@@ -40,7 +40,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func recycleSelection(_ sender: Any?) { entryCommandWindow()?.requestEntryCommand(recycle: true) }
   @objc private func newVault(_ sender: Any?) { vaultWindow?.requestAction("newRequested") }
   @objc private func newEntry(_ sender: Any?) { vaultWindow?.requestAction("newEntryRequested") }
-  @objc private func openRecentVault(_ sender: Any?) { vaultWindow?.requestAction("openRecentRequested") }
   @objc private func openVault(_ sender: Any?) { vaultWindow?.requestAction("openRequested") }
   @objc private func showVaultSettings(_ sender: Any?) { vaultWindow?.requestAction("vaultSettingsRequested") }
   @objc private func lockVault(_ sender: Any?) { vaultWindow?.requestAction("lockRequested") }
@@ -124,7 +123,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       #selector(showPreferences(_:)): "settingsRequested",
       #selector(findVault(_:)): "findRequested", #selector(toggleSidebar(_:)): "toggleSidebarRequested",
       #selector(newVault(_:)): "newRequested", #selector(newEntry(_:)): "newEntryRequested",
-      #selector(openRecentVault(_:)): "openRecentRequested",
       #selector(openVault(_:)): "openRequested",
       #selector(showVaultSettings(_:)): "vaultSettingsRequested",
       #selector(lockVault(_:)): "lockRequested",
@@ -132,7 +130,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     ]
     guard let selector = menuItem.action, let name = messages[selector],
           NSApp.modalWindow == nil, let window = vaultWindow else { return false }
-    let global: Set<String> = ["settingsRequested", "openRequested", "newRequested", "openRecentRequested"]
+    let global: Set<String> = ["settingsRequested", "openRequested", "newRequested"]
     guard global.contains(name) || (editingWindow === window && window.attachedSheet == nil) else { return false }
     return window.commandIsEnabled(name)
   }

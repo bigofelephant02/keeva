@@ -89,11 +89,6 @@
                                     <action selector="openVault:" target="Voe-Tx-rLC" id="KFA-00-001" />
                                 </connections>
                             </menuItem>
-                            <menuItem title="打开最近的密码库…" id="KFI-V1-RECENT">
-                                <connections>
-                                    <action selector="openRecentVault:" target="Voe-Tx-rLC" id="KFA-V1-RECENT" />
-                                </connections>
-                            </menuItem>
                             <menuItem title="当前密码库设置…" id="KFI-VST-001">
                                 <connections>
                                     <action selector="showVaultSettings:" target="Voe-Tx-rLC" id="KFA-VST-001" />
