@@ -132,20 +132,23 @@ Future<bool> authorizeVaultEditing({
     }
   } finally {
     if (!completed) {
-      if (validReceipt && value != null) {
-        await _abandonAuthorization(
-          host: value.host,
-          handle: value.sessionHandle,
-          epoch: value.epoch,
-          writer: value.writer,
-          authority: value.authority,
-          reusedWriter: value.reusedWriter,
-        );
-      }
       try {
-        await access.close(registration, complete: false);
-      } catch (_) {
-        /* Source reset may already have closed the exact selection. */
+        if (validReceipt && value != null) {
+          await _abandonAuthorization(
+            host: value.host,
+            handle: value.sessionHandle,
+            epoch: value.epoch,
+            writer: value.writer,
+            authority: value.authority,
+            reusedWriter: value.reusedWriter,
+          );
+        }
+      } finally {
+        try {
+          await access.close(registration, complete: false);
+        } on Exception {
+          // Source reset may already have closed the exact selection.
+        }
       }
     }
   }
@@ -233,16 +236,33 @@ Future<frb.BridgeEditingAuthorization?> authorizeDocumentEditing({
     if (!isCurrent()) throw _stale();
     return null;
   }
+  frb.BridgeEditingAuthorization? authorization;
   try {
-    return await _authorizeFreshEditing(
+    authorization = await _authorizeFreshEditing(
       session: session,
       source: source,
       registration: registration,
       isCurrent: isCurrent,
       claim: access.claimEditing,
     );
+    return authorization;
   } finally {
-    await access.closeRestoreScope(host, registration);
+    try {
+      await access.closeRestoreScope(host, registration);
+    } catch (_) {
+      final rejected = authorization;
+      if (rejected != null) {
+        await _abandonAuthorization(
+          host: rejected.host,
+          handle: rejected.sessionHandle,
+          epoch: rejected.epoch,
+          writer: rejected.writer,
+          authority: rejected.authority,
+          reusedWriter: rejected.reusedWriter,
+        );
+      }
+      rethrow;
+    }
   }
 }
 

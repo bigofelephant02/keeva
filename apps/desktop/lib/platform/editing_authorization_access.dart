@@ -93,7 +93,7 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
             (!_positive(previousWriter) || !_positive(previousAuthority)))) {
       try {
         await close(scopeRegistration, complete: false);
-      } catch (_) {
+      } on Exception {
         // The source may already have retired this exact registration.
       }
       throw _stale();
