@@ -17,6 +17,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     private val worker = Executors.newSingleThreadExecutor()
     private val root = File(activity.cacheDir, "vault-entry").apply { mkdirs() }
     private data class Selection(val file: File, val name: String, val uri: Uri)
+    private data class Refresh(val id: String, val previous: Selection)
     private val selections = mutableMapOf<String, Selection>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
     private data class Recent(val id: String, val name: String, val uri: Uri)
@@ -81,8 +82,10 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 readDocument(item.uri, result)
             } catch (_: Exception) { fail(result) }
             "refresh" -> {
-                val uri = selections[call.argument<String>("id")]?.uri
-                if (uri == null) fail(result) else readDocument(uri, result)
+                val id = call.argument<String>("id")
+                val previous = selections[id]
+                if (id == null || previous == null) fail(result)
+                else readDocument(previous.uri, result, Refresh(id, previous))
             }
             "release" -> {
                 val selected = selections.remove(call.argument<String>("id"))
@@ -111,7 +114,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         readDocument(uri, result)
         return true
     }
-    private fun readDocument(uri: Uri, result: MethodChannel.Result) {
+    private fun readDocument(uri: Uri, result: MethodChannel.Result, refresh: Refresh? = null) {
         worker.execute {
             var temporary: File? = null
             try {
@@ -119,15 +122,28 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
                 } ?: "密码库.kdbx"
-                val id = UUID.randomUUID().toString()
-                val dir = File(root, id).apply { check(mkdir()) }; temporary = dir
+                val stagingId = UUID.randomUUID().toString()
+                val dir = File(root, stagingId).apply { check(mkdir()) }; temporary = dir
                 val file = File(dir, "vault.kdbx")
                 resolver.openInputStream(uri)?.use { input -> file.outputStream().use { output ->
                     val buffer = ByteArray(65536); var total = 0
                     while (true) { val n = input.read(buffer); if (n < 0) break; total += n; require(total <= 32 * 1024 * 1024); output.write(buffer, 0, n) }
                 } } ?: throw IllegalStateException()
                 val selected = Selection(file, name, uri)
-                activity.runOnUiThread { selections[id] = selected; result.success(transport(id, selected)) }
+                activity.runOnUiThread {
+                    val id = refresh?.id ?: stagingId
+                    if (refresh != null && selections[id] !== refresh.previous) {
+                        // A release or another refresh won while copying the encrypted file.
+                        dir.deleteRecursively()
+                        fail(result)
+                    } else {
+                        selections[id] = selected
+                        // Rust owns its admitted snapshot. Each refresh uses a fresh staging
+                        // path so it never overwrites a file another read has already opened.
+                        refresh?.previous?.file?.parentFile?.deleteRecursively()
+                        result.success(transport(id, selected))
+                    }
+                }
                 temporary = null
             } catch (_: Exception) {
                 temporary?.deleteRecursively()

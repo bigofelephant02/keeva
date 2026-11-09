@@ -3,6 +3,7 @@ import 'contracts.dart' show VaultLocation, VaultSelectionAccess;
 
 /// File transport is injected; only encrypted staging locators enter this layer.
 abstract interface class DocumentFiles implements VaultSelectionAccess<SelectedDocument> {
+  /// Re-read the same selection. The encrypted staging path can change.
   Future<SelectedDocument> refresh(String selectionId);
 }
 
