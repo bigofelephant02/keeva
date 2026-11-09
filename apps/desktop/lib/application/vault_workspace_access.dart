@@ -331,6 +331,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) {
     bool sessionCurrent() => isSessionCurrent() && snapshot.matches(session);
     bool current() => active && sessionCurrent() && isCommandCurrent();
+    void accepted(bool dirty) {
+      if (mutation.name case final name?) onVaultRenamed?.call(name);
+      onStaged(dirty);
+    }
+
     return coordinator.run(
       staged: staged,
       isCurrent: current,
@@ -350,12 +355,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
             isCommandCurrent: isCommandCurrent,
           ),
           isCommandCurrent: isCommandCurrent,
-          onCommitted: (result) => coordinator.recordAccepted(result, onStaged),
+          onCommitted: (result) => coordinator.recordAccepted(result, accepted),
         );
       },
       save: saveRevision ??
           (revision) => saveDocument(BigInt.from(revision), isCommandCurrent: current),
-      onStaged: onStaged,
+      onStaged: accepted,
     );
   }
 
