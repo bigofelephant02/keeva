@@ -164,7 +164,14 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
       (_) {
         if (current()) widget.onWindowEvent?.call(VaultWindowEvent.systemLock);
       },
-      onError: (Object _) => lostLockEvents(),
+      onError: (Object error, StackTrace stack) {
+        if (!current()) return;
+        try {
+          lostLockEvents();
+        } finally {
+          if (error is UnimplementedError) Error.throwWithStackTrace(error, stack);
+        }
+      },
       onDone: lostLockEvents,
     );
   }
