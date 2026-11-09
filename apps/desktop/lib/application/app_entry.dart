@@ -21,7 +21,7 @@ class AppEntry extends ConsumerWidget {
     return BridgeBootstrap(
       key: ObjectKey(runtime),
       initialize: runtime.initialize,
-      window: services.workspaceWindow,
+      window: services.windowForPresentation,
       child: VaultWindowScope(child: buildWindow()),
     );
   }

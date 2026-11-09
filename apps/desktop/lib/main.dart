@@ -1235,7 +1235,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         _ => null,
       };
   late final WorkspaceWindow? workspaceWindow =
-      ref.read(platformServicesProvider).workspaceWindow;
+      ref.read(platformServicesProvider).windowForPresentation;
   void Function()? _detachWindowEvents;
 
   Future<void> initializePublishedWorkspace(

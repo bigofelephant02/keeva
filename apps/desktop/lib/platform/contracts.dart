@@ -191,6 +191,15 @@ class PlatformServices {
   final WorkspacePaneWidthStorage? paneWidthStorage;
   final bool useMetaForShortcuts;
 
+  WorkspaceWindow? get windowForPresentation {
+    final window = workspaceWindow;
+    if (window == null && hasSystemAppMenu) {
+      // TODO: Bind system menu commands and window events in the host adapter.
+      throw UnimplementedError('System menu window integration is not configured');
+    }
+    return window;
+  }
+
   PreferenceReader requirePreferenceReader() {
     final reader = preferences;
     if (reader != null) return reader;
