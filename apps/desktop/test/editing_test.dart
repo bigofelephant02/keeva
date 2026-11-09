@@ -1527,7 +1527,7 @@ Future<void> prepare(
           createPlatformServices(
             TargetPlatform.macOS,
             nativeWindowChrome: false,
-            macosSecureInput: null,
+            useMacosSecureInput: false,
           ),
         ),
       ],
@@ -2130,7 +2130,7 @@ void main() {
           createPlatformServices(
             TargetPlatform.macOS,
             nativeWindowChrome: false,
-            macosSecureInput: null,
+            useMacosSecureInput: false,
           ),
         ),
       ],

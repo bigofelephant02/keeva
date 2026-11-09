@@ -1,4 +1,4 @@
-import 'platform/content_actions.dart';
+import 'content_actions.dart';
 
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -7,9 +7,19 @@ import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+/// Window-scoped authority shared by native editing events and secure input.
+abstract interface class ClipboardContext {
+  int get revision;
+  set onFailure(VoidCallback? callback);
+  Future<String?> contextForInput();
+  bool accepts(Object? context);
+  void invalidate();
+  Future<void> refresh();
+}
+
 // Captures a Native platform generation at each synchronous copy gesture. No
 // vault projection, session authority or copied text is retained in this relay.
-class ClipboardRelay implements GuardedSensitiveClipboard {
+class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
   ClipboardRelay(this._channel) : platformTransport = null;
   ClipboardRelay.forTransport(SensitiveClipboard transport)
     : _channel = null,
@@ -19,20 +29,26 @@ class ClipboardRelay implements GuardedSensitiveClipboard {
   final SensitiveClipboard? platformTransport;
   String? _context;
   int _revision = 0;
+  @override
   VoidCallback? onFailure;
+  @override
   int get revision => _revision;
+  @override
   Future<String?> contextForInput() async {
     final started = _revision;
     if (_context == null) await refresh();
     return started == _revision ? _context : null;
   }
 
+  @override
   bool accepts(Object? context) => _context != null && _context == context;
+  @override
   void invalidate() {
     _revision++;
     _context = null;
   }
 
+  @override
   Future<void> refresh() async {
     final revision = _revision;
     try {
@@ -131,10 +147,6 @@ class ClipboardRelay implements GuardedSensitiveClipboard {
     return copied;
   }
 }
-
-final protectedClipboard = ClipboardRelay(
-  const MethodChannel('dev.keeplune/core'),
-);
 
 class ProtectedClipboardBinding extends WidgetsFlutterBinding {
   ProtectedClipboardBinding(this.clipboard);

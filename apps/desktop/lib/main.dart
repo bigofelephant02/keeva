@@ -65,7 +65,7 @@ import 'settings_window.dart';
 import 'vault_settings_dialog.dart';
 import 'bridge/vault_settings.dart';
 import 'bridge/vault_unlock.dart';
-import 'protected_clipboard.dart';
+import 'platform/protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
 import 'group_editor_dialog.dart';
@@ -1264,6 +1264,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ),
         );
 
+  late final ClipboardContext? clipboardContext =
+      switch (ref.read(platformServicesProvider).clipboard) {
+        ClipboardContext context => context,
+        _ => null,
+      };
   late final WorkspaceWindow? workspaceWindow =
       ref.read(platformServicesProvider).workspaceWindow;
 
@@ -1289,9 +1294,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       });
     }
     if (!ownsSession) return;
-    protectedClipboard.invalidate();
-    unawaited(protectedClipboard.refresh());
-    protectedClipboard.onFailure = () {
+    clipboardContext?.invalidate();
+    unawaited(clipboardContext?.refresh());
+    clipboardContext?.onFailure = () {
       if (mounted)
         ScaffoldMessenger.of(
           context,
@@ -1331,7 +1336,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
       if (method == 'editingCommand') {
         final args = arguments;
-        if (args is Map && protectedClipboard.accepts(args['context'])) {
+        if (args is Map && clipboardContext?.accepts(args['context']) == true) {
           if (args['action'] == 'selectAll' && entryListFocus.hasFocus) return null;
           final focus = FocusManager.instance.primaryFocus?.context;
           if (focus != null) {
@@ -1351,9 +1356,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return null;
       }
       if (method == 'clipboardContextChanged') {
-        protectedClipboard.invalidate();
+        clipboardContext?.invalidate();
         if (mounted) setState(() => reportedInterfaceState = null);
-        unawaited(protectedClipboard.refresh());
+        unawaited(clipboardContext?.refresh());
         return null;
       }
       if (method == 'sourceChanging' && mounted) {
@@ -1425,8 +1430,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     inspector.reset();
     if (ownsSession) {
       workspaceWindow?.handleEvents(null);
-      protectedClipboard.invalidate();
-      protectedClipboard.onFailure = null;
+      clipboardContext?.invalidate();
+      clipboardContext?.onFailure = null;
     }
     for (final field in workspaceFields) {
       field.dispose();
@@ -1504,8 +1509,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       preserveVaultTitle: preserveVaultTitle,
       selection: selection,
       revokeCapabilities: () {
-        protectedClipboard.invalidate();
-        unawaited(protectedClipboard.refresh());
+        clipboardContext?.invalidate();
+        unawaited(clipboardContext?.refresh());
       },
     );
     groupList.reset();

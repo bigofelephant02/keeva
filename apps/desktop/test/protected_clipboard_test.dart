@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/protected_clipboard.dart';
+import 'package:keeplune/platform/protected_clipboard.dart';
 import 'package:keeplune/platform/content_actions.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare, startEdit;

@@ -8,17 +8,24 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_theme.dart';
-import '../protected_clipboard.dart';
+import 'protected_clipboard.dart';
 import 'secure_input_access.dart';
 
 /// The pinned macOS engine's editable proxy exposes the unmasked native value.
 class MacosSecureInputAccess implements SecureInputAccess {
-  const MacosSecureInputAccess();
+  const MacosSecureInputAccess(this.clipboardContext);
+
+  final ClipboardContext clipboardContext;
 
   @override
   Widget concealedField(TextField field, {required String label}) => KeyedSubtree(
-    key: ValueKey(protectedClipboard.revision),
-    child: _SecureInput(key: field.key, field: field, label: label),
+    key: ValueKey((clipboardContext, clipboardContext.revision)),
+    child: _SecureInput(
+      key: field.key,
+      field: field,
+      label: label,
+      clipboardContext: clipboardContext,
+    ),
   );
 
   @override
@@ -32,9 +39,11 @@ class _SecureInput extends StatefulWidget {
     super.key,
     required this.field,
     required this.label,
+    required this.clipboardContext,
   });
   final TextField field;
   final String label;
+  final ClipboardContext clipboardContext;
   @override
   State<_SecureInput> createState() => _SecureInputState();
 }
@@ -55,12 +64,12 @@ class _SecureInputState extends State<_SecureInput> {
   Map<dynamic, dynamic>? _pendingEdit;
   TextEditingController get _controller => widget.field.controller!;
   bool get _current =>
-      mounted && !_revoked && protectedClipboard.revision == _birthRevision;
+      mounted && !_revoked && widget.clipboardContext.revision == _birthRevision;
 
   @override
   void initState() {
     super.initState();
-    _birthRevision = protectedClipboard.revision;
+    _birthRevision = widget.clipboardContext.revision;
     _ownsFocus = widget.field.focusNode == null;
     _focus = widget.field.focusNode ?? FocusNode();
     _focus.addListener(_focusChanged);
@@ -79,7 +88,7 @@ class _SecureInputState extends State<_SecureInput> {
   Future<void> _create() async {
     AppKitViewController? view;
     try {
-      final contextToken = await protectedClipboard.contextForInput();
+      final contextToken = await widget.clipboardContext.contextForInput();
       if (!_current || contextToken == null) return;
       final id = platformViewsRegistry.getNextPlatformViewId();
       view = await PlatformViewsService.initAppKitView(

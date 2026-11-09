@@ -1,4 +1,4 @@
-import '../protected_clipboard.dart';
+import 'protected_clipboard.dart';
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'vault_creation_access.dart';
@@ -18,7 +18,6 @@ import 'android_documents.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
 import 'macos_secure_input.dart';
-import 'secure_input_access.dart';
 import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
@@ -46,7 +45,7 @@ Future<String> _entryMetadataDirectory(MethodChannel channel) async {
 PlatformServices createPlatformServices(
   TargetPlatform platform, {
   bool nativeWindowChrome = true,
-  SecureInputAccess? macosSecureInput = const MacosSecureInputAccess(),
+  bool useMacosSecureInput = true,
 }) {
   if (platform == TargetPlatform.android) {
     return PlatformServices(
@@ -106,7 +105,9 @@ PlatformServices createPlatformServices(
     );
   }
   if (platform == TargetPlatform.macOS) {
-    final window = MacosWorkspaceWindow(const MethodChannel('dev.keeplune/core'));
+    const channel = MethodChannel('dev.keeplune/core');
+    final window = MacosWorkspaceWindow(channel);
+    final clipboard = ClipboardRelay(channel);
     return PlatformServices(
       capabilities: {
         if (nativeWindowChrome) ...{
@@ -144,7 +145,7 @@ PlatformServices createPlatformServices(
       useMetaForShortcuts: true,
       workspaceWindow: window,
       systemLockEvents: window.systemLockEvents,
-      secureInput: macosSecureInput,
+      secureInput: useMacosSecureInput ? MacosSecureInputAccess(clipboard) : null,
       totpQrImages: (
         select: () => const MethodChannel('dev.keeplune/core')
             .invokeMethod<String>('selectTotpQrImage'),
@@ -164,7 +165,7 @@ PlatformServices createPlatformServices(
       websiteLauncher: const MacosWebsiteLauncher(
         MethodChannel('dev.keeplune/core'),
       ),
-      clipboard: protectedClipboard,
+      clipboard: clipboard,
       vaultNavigationStore: const ChannelVaultNavigationStore(
         MethodChannel('dev.keeplune/core'),
       ),

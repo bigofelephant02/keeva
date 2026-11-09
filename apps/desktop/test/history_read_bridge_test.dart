@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/platform/content_actions.dart';
-import 'package:keeplune/protected_clipboard.dart';
+import 'package:keeplune/platform/protected_clipboard.dart';
 import 'package:keeplune/bridge/history.dart';
 import 'package:keeplune/bridge/attachments.dart';
 import 'package:keeplune/bridge/editing_state.dart';

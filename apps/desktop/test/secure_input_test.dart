@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:keeplune/protected_clipboard.dart';
+import 'package:keeplune/platform/protected_clipboard.dart';
 import 'package:keeplune/secure_input.dart';
 import 'package:keeplune/platform/macos_secure_input.dart';
 import 'package:keeplune/platform/secure_input_access.dart';
+
+late ClipboardRelay clipboardContext;
 
 class InputSlot {
   InputSlot(this.id, {this.type = 'dev.keeplune/secure-input'});
@@ -102,7 +104,7 @@ Widget input(
   ValueChanged<String>? submitted,
 }) => MaterialApp(
   builder: (_, child) => SecureInputScope(
-    access: const MacosSecureInputAccess(),
+    access: MacosSecureInputAccess(clipboardContext),
     child: child!,
   ),
   home: Scaffold(
@@ -127,7 +129,7 @@ Widget input(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
-    protectedClipboard.invalidate();
+    clipboardContext = ClipboardRelay(const MethodChannel('dev.keeplune/core'));
   });
 
   testWidgets(
@@ -251,7 +253,7 @@ void main() {
       await tester.pumpWidget(input(controller));
       await tester.pumpAndSettle();
       expect(host.slots.length, 1);
-      protectedClipboard.invalidate();
+      clipboardContext.invalidate();
       await tester.pumpWidget(const SizedBox.shrink());
       host.heldCreation!.complete(null);
       await tester.pumpAndSettle();
@@ -306,7 +308,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           builder: (_, child) => SecureInputScope(
-            access: const MacosSecureInputAccess(),
+            access: MacosSecureInputAccess(clipboardContext),
             child: child!,
           ),
           home: Scaffold(
@@ -397,7 +399,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           builder: (_, child) => SecureInputScope(
-            access: const MacosSecureInputAccess(),
+            access: MacosSecureInputAccess(clipboardContext),
             child: child!,
           ),
           home: Scaffold(

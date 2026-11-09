@@ -33,7 +33,7 @@ void main() {
           createPlatformServices(
             TargetPlatform.macOS,
             nativeWindowChrome: false,
-            macosSecureInput: null,
+            useMacosSecureInput: false,
           ),
         ),
       ],
