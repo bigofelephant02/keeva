@@ -14,8 +14,14 @@ class AndroidDocumentRuntime implements CoreRuntime {
 class AndroidDocumentFiles implements DocumentFiles {
   const AndroidDocumentFiles();
   static const _channel = MethodChannel('dev.keeplune/documents');
-  Future<Map<Object?, Object?>?> _call(String method, [Object? args]) =>
-      _invoke(method, () => _channel.invokeMapMethod<Object?, Object?>(method, args));
+  Future<Map<Object?, Object?>?> _call(String method, [Object? args]) async {
+    final reply = await _invoke(method, () => _channel.invokeMethod<Object>(method, args));
+    if (reply == null) return null;
+    if (reply is! Map<Object?, Object?>) {
+      throw const PlatformFailure('invalid', '无法确认所选文件，请重新选择');
+    }
+    return reply;
+  }
 
   Future<T> _invoke<T>(String method, Future<T> Function() invoke) async {
     try {

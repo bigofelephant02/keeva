@@ -67,8 +67,12 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   @override
   Future<SelectedDocument?> choose({String? currentSelection}) async {
     try {
-      final path = await _channel.invokeMethod<String>('choose');
-      return path == null ? null : await refresh(path);
+      final path = await _channel.invokeMethod<Object>('choose');
+      if (path == null) return null;
+      if (path is! String || path.isEmpty) {
+        throw const PlatformFailure('invalid', '无法确认所选文件，请重新选择');
+      }
+      return await refresh(path);
     } on MissingPluginException {
       // TODO: Register the native Linux file picker.
       throw UnimplementedError('Linux document picker is not registered');

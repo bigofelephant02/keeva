@@ -139,7 +139,8 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         val result = pending ?: return true
         pending = null
         val uri = data?.data
-        if (code != Activity.RESULT_OK || uri == null) { result.success(null); return true }
+        if (code == Activity.RESULT_CANCELED) { result.success(null); return true }
+        if (code != Activity.RESULT_OK || uri == null) { fail(result); return true }
         try {
             val flags = data?.flags ?: 0
             val required = Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
