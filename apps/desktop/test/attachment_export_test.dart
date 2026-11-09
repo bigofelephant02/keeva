@@ -120,6 +120,19 @@ void main() {
     expect(api.calls, 0);
     expect(closes, 0);
   });
+  test('malformed scope closes the registration without exporting', () async {
+    scope['handle'] = 'invalid';
+    await expectLater(export(), code('core_1'));
+    expect(api.calls, 0);
+    expect(closes, 1);
+  });
+  test('a canceled picker after revocation reports stale', () async {
+    cancel = true;
+    duringPrepare = () async { current = false; };
+    await expectLater(export(), code('core_4'));
+    expect(api.calls, 0);
+    expect(closes, 0);
+  });
   test('revoked caller never opens a system panel', () async {
     current = false;
     await expectLater(export(), code('core_4'));

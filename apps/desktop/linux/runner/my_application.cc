@@ -122,8 +122,12 @@ void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
       dlsym(library, "kl_session_revision"));
   const KlSessionToken token{output_argument(args, "handle"), output_argument(args, "epoch")};
   uint64_t observed_revision = 0;
-  if (register_scope == nullptr || revision == nullptr ||
-      revision(host, token, &observed_revision) != KL_OK) {
+  if (register_scope == nullptr || revision == nullptr) {
+    dlclose(library);
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  if (revision(host, token, &observed_revision) != KL_OK) {
     dlclose(library);
     fl_method_call_respond_error(call, "stale", "操作已失效，请重新打开附件列表。", nullptr, nullptr);
     return;

@@ -1112,8 +1112,9 @@ class CoreBridge {
             catch { result(failure(error)) }
         case "prepareAttachmentExportScope": prepareAttachmentExportScope(args, result)
         case "closeAttachmentExportScope":
-            guard args["registration"] as? UInt64 == attachmentExportScope?.registration else { result(false); return }
-            attachmentExportScope?.close(); attachmentExportScope = nil
+            guard let scope = attachmentExportScope, args["host"] as? UInt64 == host,
+                  args["registration"] as? UInt64 == scope.registration else { result(false); return }
+            scope.close(); attachmentExportScope = nil
             result(true)
         case "selectVaultWriteScope": selectVaultWriteScope(args, result)
         case "adoptEditingAuthorization": adoptEditingAuthorization(args, result)

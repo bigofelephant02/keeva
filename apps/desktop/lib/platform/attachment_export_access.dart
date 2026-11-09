@@ -29,16 +29,22 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
     BridgeUnlockState session,
     String suggestedName,
   ) async {
-    final scope = await channel.invokeMapMethod<String, dynamic>(
-      'prepareAttachmentExportScope',
-      {
-        'host': session.host,
-        'handle': session.handle,
-        'epoch': session.epoch,
-        'selection': session.selection,
-        'suggestedName': suggestedName,
-      },
-    );
+    final Map<String, dynamic>? scope;
+    try {
+      scope = await channel.invokeMapMethod<String, dynamic>(
+        'prepareAttachmentExportScope',
+        {
+          'host': session.host,
+          'handle': session.handle,
+          'epoch': session.epoch,
+          'selection': session.selection,
+          'suggestedName': suggestedName,
+        },
+      );
+    } on MissingPluginException {
+      // TODO: Register the attachment output provider on newly supported hosts.
+      throw UnimplementedError('Attachment export provider is not registered for this host');
+    }
     if (scope == null) return null;
     final registration = scope['registration'];
     if (registration is! int || registration <= 0 ||
@@ -48,12 +54,19 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
         message: '无法确认导出文件授权，请重新选择位置',
       );
     }
-    return (
-      host: scope['host'] is int ? scope['host'] as int : 0,
-      handle: scope['handle'] is int ? scope['handle'] as int : 0,
-      epoch: scope['epoch'] is int ? scope['epoch'] as int : 0,
-      registration: registration,
-    );
+    final host = scope['host'], handle = scope['handle'], epoch = scope['epoch'];
+    if (host is! int || handle is! int || epoch is! int) {
+      try {
+        await close(session.host, registration);
+      } on Exception {
+        // The session may already have retired this registration.
+      }
+      throw PlatformException(
+        code: 'core_1',
+        message: '无法确认导出文件授权，请重新选择位置',
+      );
+    }
+    return (host: host, handle: handle, epoch: epoch, registration: registration);
   }
 
   @override

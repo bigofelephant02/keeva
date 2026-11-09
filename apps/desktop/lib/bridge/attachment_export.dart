@@ -26,8 +26,14 @@ Future<bool> exportEntryAttachment({
     throw PlatformException(code: 'core_1', message: '附件版本无效，请重新打开附件列表');
   }
   final scope = await access.open(session, attachmentName);
-  if (scope == null) return false;
+  if (scope == null) {
+    if (!isCurrent()) throw _stale();
+    return false;
+  }
   final registration = scope.registration;
+  if (registration <= 0 || registration > _maxInteger) {
+    throw PlatformException(code: 'core_1', message: '无法确认导出文件授权，请重新选择位置');
+  }
   try {
     if (!isCurrent() ||
         scope.host != session.host ||
