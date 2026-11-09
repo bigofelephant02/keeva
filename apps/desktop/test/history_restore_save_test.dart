@@ -308,13 +308,11 @@ void main() {
       await openHistory(tester);
       await confirmRestore(tester);
       expect(find.byType(HistoryDialog), findsNothing);
-      expect(find.text('修改尚未保存'), findsOneWidget);
+      expect(find.text('密码库文件已改变'), findsOneWidget);
       expect(core.mutations, 1);
       expect(core.saves, 1);
       expect(core.historyTotal, 3);
       expect(core.dirty, isTrue);
-      await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
       expect(core.mutations, 1);
       expect(core.saves, 1);
       await finish(tester);

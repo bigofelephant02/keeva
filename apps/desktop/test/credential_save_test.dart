@@ -373,8 +373,6 @@ void main() {
       expect(core.credentialChanges, 1);
       expect(core.saves, 1);
       expect(core.dirty, isTrue);
-      await tester.tap(find.descendant(of: find.byType(SaveConflictDialog), matching: find.text('取消')));
-      await tester.pumpAndSettle();
       expect(core.credentialChanges, 1);
       expect(core.saves, 1);
       await finish(tester);

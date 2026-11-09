@@ -547,10 +547,9 @@ void main() {
       await stageGroup(tester, core);
       core.conflictSave = true;
       await nativeSettings(tester, core);
-      expect(find.text('修改尚未保存'), findsOneWidget);
+      expect(find.text('密码库文件已改变'), findsOneWidget);
       expect(find.byType(VaultSettingsDialog), findsNothing);
       expect(core.mutations, 1);
-      await click(tester, find.text('取消'));
       expect(core.dirty, isTrue);
       expect(core.saves, 1);
       expect(find.byType(VaultSettingsDialog), findsNothing);

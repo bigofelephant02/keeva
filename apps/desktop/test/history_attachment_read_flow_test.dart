@@ -278,9 +278,8 @@ void main() {
         expect(core.mutations, 1);
         expect(core.saves, 2);
         expect(core.dirty, true);
-        expect(find.text('修改尚未保存'), findsOneWidget);
-        await tester.tap(find.text('取消'));
-        await tester.pumpAndSettle();
+        expect(find.text('密码库文件已改变'), findsOneWidget);
+
       },
     );
   }
