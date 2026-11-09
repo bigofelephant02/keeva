@@ -15,7 +15,7 @@ String entryPageErrorMessage(frb.BridgeReadError error) => switch (error) {
   frb.BridgeReadError.internal => '无法读取条目列表，请重新打开密码库',
 };
 
-/// Minimal list projection used by both FRB and the legacy channel.
+/// Minimal list projection from the typed Rust query.
 class BridgeEntryPage {
   const BridgeEntryPage({
     required this.epoch,
@@ -53,25 +53,6 @@ class BridgeEntryPage {
         for (final entry in page.entries)
           {'id': entry.id, 'title': entry.title, 'username': entry.username, 'iconIndex': entry.iconIndex, 'entryType': entry.entryType, 'createdAt': entry.createdAt?.toInt(), 'modifiedAt': entry.modifiedAt?.toInt()},
       ],
-    );
-  }
-
-  static BridgeEntryPage? parse(Object? raw) {
-    if (raw is! Map ||
-        raw['epoch'] is! int ||
-        raw['total'] is! int ||
-        raw['entries'] is! List) {
-      return null;
-    }
-    final entries = <Map<String, dynamic>>[];
-    for (final value in raw['entries'] as List) {
-      if (value is! Map || value['id'] is! String) return null;
-      entries.add(Map<String, dynamic>.from(value));
-    }
-    return BridgeEntryPage(
-      epoch: raw['epoch'] as int,
-      total: raw['total'] as int,
-      entries: entries,
     );
   }
 }
