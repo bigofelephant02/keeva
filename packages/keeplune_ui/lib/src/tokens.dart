@@ -10,13 +10,6 @@ export 'palette.dart';
 /// Product semantics, independent of Material component defaults and vault data.
 @immutable
 class KDesign extends ThemeExtension<KDesign> {
-  factory KDesign.forPlatform({required TargetPlatform platform, required Brightness brightness}) => KDesign(
-    profile: switch (platform) {
-      TargetPlatform.iOS => KProfile.ios,
-      TargetPlatform.android => KProfile.android,
-      _ => KProfile.desktop,
-    }, typographyPlatform: platform, brightness: brightness);
-
   const KDesign({
     required this.profile,
     required this.brightness,

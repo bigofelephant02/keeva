@@ -44,6 +44,13 @@ abstract final class KRadius {
 }
 
 abstract final class KLayout {
+  static KProfile profileForWindow(BuildContext context) {
+    final media = MediaQuery.maybeOf(context);
+    if (media == null) return KProfile.desktop;
+    final width = media.size.width - media.padding.horizontal;
+    return width < medium ? KProfile.compact : KProfile.desktop;
+  }
+
   static const medium = 820.0, expanded = 1120.0;
   static const sidebar = 236.0,
       entryList = 312.0,

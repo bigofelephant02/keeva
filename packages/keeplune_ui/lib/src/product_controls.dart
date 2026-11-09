@@ -10,12 +10,17 @@ part 'controls/content.dart';
 
 // Compatibility-preserving controls for existing product forms. Material is
 // an internal rendering primitive; callers consume Keelune roles and states.
-KDesign _design(BuildContext context) => Theme.of(context).extension<KDesign>() ?? KDesign(
-  profile: switch (Theme.of(context).platform) {
-    TargetPlatform.android => KProfile.android,
-    TargetPlatform.iOS => KProfile.ios,
-    _ => KProfile.desktop,
-  }, brightness: Theme.of(context).brightness);
+KDesign _design(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.extension<KDesign>() ??
+      KDesign(
+        profile: KLayout.profileForWindow(context),
+        brightness: theme.brightness,
+        highContrast: MediaQuery.maybeOf(context)?.highContrast ?? false,
+        typographyPlatform: theme.platform,
+      );
+}
+
 Widget _surface(BuildContext context, Widget child) => Theme(
   data: _design(context).theme().copyWith(platform: Theme.of(context).platform),
   child: child,

@@ -13,7 +13,7 @@ class KTypography {
       platform == TargetPlatform.macOS || platform == TargetPlatform.iOS;
   String get family =>
       apple ? '.AppleSystemUIFont' : 'packages/keeplune_ui/HarmonyOSSansSC3500';
-  FontWeight get headingWeight => apple ? FontWeight.w600 : FontWeight.w500;
+  FontWeight get headingWeight => FontWeight.w600;
   TextStyle role(
     double size,
     double line, [

@@ -3,14 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-/// Product density follows the same width boundary as the workspace panes.
-KProfile keeluneProfile(BuildContext context) {
-  final media = MediaQuery.maybeOf(context);
-  if (media == null) return KProfile.desktop;
-  final width = media.size.width - media.padding.horizontal;
-  return width < KLayout.medium ? KProfile.compact : KProfile.desktop;
-}
-
 /// Common application frame for startup, vault access and workspace routes.
 class KeeluneAppShell extends StatelessWidget {
   const KeeluneAppShell({
@@ -48,7 +40,7 @@ class KeeluneAppShell extends StatelessWidget {
           host.brightness,
           highContrast: MediaQuery.highContrastOf(context),
           platform: host.platform,
-          profile: keeluneProfile(context),
+          profile: KLayout.profileForWindow(context),
         ),
         child: child!,
       );
@@ -67,7 +59,7 @@ abstract final class KeepluneTheme {
     highContrast: MediaQuery.highContrastOf(context),
     colorway: KColorway.slateDraft,
     platform: Theme.of(context).platform,
-    profile: keeluneProfile(context),
+    profile: KLayout.profileForWindow(context),
   );
 
   static ThemeData create(
@@ -154,7 +146,7 @@ class KeepluneScrollBehavior extends MaterialScrollBehavior {
   @override
   Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
     if (axisDirectionToAxis(details.direction) != Axis.vertical ||
-        keeluneProfile(context).touch) {
+        KLayout.profileForWindow(context).touch) {
       return child;
     }
     return RawScrollbar(

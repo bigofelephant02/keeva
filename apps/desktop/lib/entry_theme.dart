@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-import 'keelune_theme.dart' show keeluneProfile;
-
 KDesign entryDesign(BuildContext context) {
   final host = Theme.of(context);
   return KDesign(
-    profile: keeluneProfile(context),
+    profile: KLayout.profileForWindow(context),
     typographyPlatform: host.platform,
     brightness: host.brightness,
     colorway: host.extension<KDesign>()?.colorway ?? KColorway.slateDraft,
