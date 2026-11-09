@@ -39,9 +39,12 @@ class LinuxWorkspacePaneWidths implements WorkspacePaneWidthStorage {
   @override
   Future<WorkspacePaneWidths?> readPaneWidths() async {
     final values = await _storage.read();
+    if (values.isEmpty) return null;
     final sidebar = values['sidebar'], entries = values['entries'];
     if (sidebar is! num || entries is! num ||
-        !sidebar.isFinite || !entries.isFinite) return null;
+        !sidebar.isFinite || !entries.isFinite) {
+      throw PlatformException(code: 'window_preferences');
+    }
     return (sidebar: sidebar.toDouble(), entries: entries.toDouble());
   }
 

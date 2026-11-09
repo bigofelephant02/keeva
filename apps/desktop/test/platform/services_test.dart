@@ -40,6 +40,7 @@ void main() {
 
     messenger.setMockMethodCallHandler(channel, (_) async => '{"different":true}');
     await expectLater(json.write({}), throwsA(isA<PlatformException>()));
+    await expectLater(native.read(), throwsA(isA<PlatformException>()));
 
     messenger.setMockMethodCallHandler(channel, null);
     for (final storage in [json, native]) {
@@ -132,7 +133,7 @@ void main() {
     final reopened = createPlatformServices(TargetPlatform.linux).paneWidthStorage!;
     expect(await reopened.readPaneWidths(), (sidebar: 285.0, entries: 347.5));
     stored = '{"sidebar":"invalid","entries":300}';
-    expect(await reopened.readPaneWidths(), isNull);
+    await expectLater(reopened.readPaneWidths(), throwsA(isA<PlatformException>()));
   });
 
   for (final platform in [

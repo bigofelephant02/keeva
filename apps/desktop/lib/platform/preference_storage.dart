@@ -22,27 +22,29 @@ Future<T> _requirePreferenceStorage<T>(
 class ChannelPreferenceStorage implements PreferenceStorage {
   const ChannelPreferenceStorage(this.channel);
   final MethodChannel channel;
-  @override
-  Future<Map<String, dynamic>> read() async {
-    final value = await _requirePreferenceStorage(
-      'preferences',
-      () => channel.invokeMapMethod<String, dynamic>('preferences'),
+
+  Future<Map<String, dynamic>> _snapshot(
+    String method,
+    String message, [
+    Map<String, dynamic>? arguments,
+  ]) async {
+    final reply = await _requirePreferenceStorage(
+      method,
+      () => channel.invokeMethod<Object>(method, arguments),
     );
-    if (value == null) {
-      throw PlatformException(code: 'preferences', message: '无法读取应用设置。');
+    if (reply is! Map || reply.keys.any((key) => key is! String)) {
+      throw PlatformException(code: 'preferences', message: message);
     }
-    return value;
+    return Map<String, dynamic>.from(reply);
   }
+
   @override
-  Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
-    final saved = await _requirePreferenceStorage(
-      'setPreferences',
-      () => channel.invokeMapMethod<String, dynamic>('setPreferences', value),
-    );
-    if (saved == null)
-      throw PlatformException(code: 'preferences', message: '无法保存设置，请重试。');
-    return saved;
-  }
+  Future<Map<String, dynamic>> read() =>
+      _snapshot('preferences', '无法读取应用设置。');
+
+  @override
+  Future<Map<String, dynamic>> write(Map<String, dynamic> value) =>
+      _snapshot('setPreferences', '无法确认设置是否已保存，请重试。', value);
 }
 
 /// For hosts that supply private, atomic storage for an opaque payload.
@@ -60,9 +62,10 @@ class JsonPreferenceStorage implements PreferenceStorage {
   Future<Map<String, dynamic>> read() async {
     final payload = await _requirePreferenceStorage(
       readMethod,
-      () => channel.invokeMethod<String>(readMethod),
+      () => channel.invokeMethod<Object>(readMethod),
     );
     if (payload == null) return {};
+    if (payload is! String) throw const FormatException('Invalid preference storage response');
     final decoded = jsonDecode(payload);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Invalid preferences');
