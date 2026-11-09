@@ -63,11 +63,11 @@ class VaultEntryInteraction {
     unawaited(model.restoreStartup());
   }
 
-  void revokeSession({required bool cancelFileWork}) {
+  bool get hasActiveUnlock => model.unlocked || authentication != null;
+
+  void revokeSession() {
     if (!mounted) return;
-    final shouldLock = model.unlocked ||
-        authentication != null ||
-        (cancelFileWork && (model.busy || model.restoring || isCreating()));
+    final shouldLock = hasActiveUnlock || model.busy || model.restoring || isCreating();
     authentication = null;
     try {
       if (shouldLock) model.lock();

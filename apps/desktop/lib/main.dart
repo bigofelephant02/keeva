@@ -1569,10 +1569,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:
         // A system picker can hide a locked window while selecting a file.
-        if (documentEntry != null) {
-          retireToAuthentication(cancelFileWork: false);
-        } else if (token != null || sessionController.authenticating) {
+        if (token != null ||
+            sessionController.authenticating ||
+            documentEntry?.hasActiveUnlock == true) {
           unawaited(lock(inspectRecovery: false));
+        } else {
+          password.clear();
         }
     }
   }
@@ -2203,16 +2205,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  void retireToAuthentication({
-    bool retainSelection = true,
-    bool cancelFileWork = true,
-  }) {
+  void retireToAuthentication({bool retainSelection = true}) {
     final entry = documentEntry;
     if (entry != null) {
-      entry.revokeSession(cancelFileWork: cancelFileWork);
+      entry.revokeSession();
       return;
     }
-    if (!cancelFileWork) return;
     dismissEditor();
     setState(() {
       resetSessionView(() => sessionController.retireSession(
