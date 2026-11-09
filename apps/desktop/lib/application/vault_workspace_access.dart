@@ -426,13 +426,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         });
       } finally {
         if (!accepted) {
-          try {
-            await staging.discard(token);
-          } on UnimplementedError {
-            rethrow;
-          } catch (_) {
-            // Retiring the grant or session also retires its unused tokens.
-          }
+          await staging.discard(token);
         }
       }
     });

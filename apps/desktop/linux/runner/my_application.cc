@@ -409,18 +409,34 @@ void attachment_input(FlMethodCall* call, GtkWindow* window, bool select) {
   if (!select) {
     auto discard = reinterpret_cast<decltype(&kl_local_discard_staged_attachment)>(
         dlsym(library, "kl_local_discard_staged_attachment"));
+    if (discard == nullptr) {
+      dlclose(library);
+      fl_method_call_respond_not_implemented(call, nullptr);
+      return;
+    }
     const auto* token = string_argument(args, "token");
-    const bool removed = discard != nullptr && token != nullptr && strlen(token) == 64 &&
-        discard(host, writer, handle, epoch, registration,
-                reinterpret_cast<const uint8_t*>(token), 64) == KL_OK;
+    const auto status = token != nullptr && strlen(token) == 64
+        ? discard(host, writer, handle, epoch, registration,
+                  reinterpret_cast<const uint8_t*>(token), 64)
+        : static_cast<uint32_t>(KL_INVALID_ARGUMENT);
     dlclose(library);
-    g_autoptr(FlValue) result = fl_value_new_bool(removed);
+    if (status != KL_OK && status != KL_INVALID_HANDLE &&
+        status != KL_LOCKED && status != KL_STALE_EPOCH) {
+      fl_method_call_respond_error(call, "attachment_unavailable", nullptr, nullptr, nullptr);
+      return;
+    }
+    g_autoptr(FlValue) result = fl_value_new_bool(status == KL_OK);
     fl_method_call_respond_success(call, result, nullptr);
     return;
   }
 
   auto stage = reinterpret_cast<decltype(&kl_local_stage_attachment)>(
       dlsym(library, "kl_local_stage_attachment"));
+  if (stage == nullptr) {
+    dlclose(library);
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
   g_autoptr(GtkFileChooserNative) chooser = gtk_file_chooser_native_new(
       "添加附件", window, GTK_FILE_CHOOSER_ACTION_OPEN, "添加", "取消");
   gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(chooser), TRUE);
@@ -441,7 +457,7 @@ void attachment_input(FlMethodCall* call, GtkWindow* window, bool select) {
   uint32_t status = KL_STORAGE_UNAVAILABLE;
   size_t size = 0;
   uint8_t token[65] = {};
-  if (stage != nullptr && name != nullptr && strlen(name) <= 255 && fd >= 0 &&
+  if (name != nullptr && strlen(name) <= 255 && fd >= 0 &&
       fstat(fd, &before) == 0 && S_ISREG(before.st_mode) && before.st_size >= 0 &&
       static_cast<uint64_t>(before.st_size) <= maximum) {
     size = static_cast<size_t>(before.st_size);

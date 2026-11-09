@@ -2038,7 +2038,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (!currentDraft() || !draftAttachmentsController.add(instance, attachment)) {
         final token = attachment.token!;
         if (!ownsToken(token)) {
-          unawaited(staging.discard(token).catchError((Object _) {}));
+          await staging.discard(token);
         }
       }
     } on PlatformException catch (e) {

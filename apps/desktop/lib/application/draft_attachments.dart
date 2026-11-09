@@ -89,11 +89,7 @@ Future<DraftAttachment?> stageDraftAttachment({
   if (isCurrent() && attachment != null) return attachment;
   final token = raw['token'];
   if (token is String && token.isNotEmpty && !(alreadyOwned?.call(token) ?? false)) {
-    try {
-      await access.discard(token);
-    } on Exception {
-      // The grant may already have been retired.
-    }
+    await access.discard(token);
   }
   if (!isCurrent()) return null;
   throw PlatformException(

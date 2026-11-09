@@ -254,11 +254,11 @@ class LinuxDocumentAttachmentStagingAccess implements AttachmentStagingAccess {
   @override
   Future<void> discard(String token) async {
     try {
-      final discarded = await channel.invokeMethod<bool>('discardDocumentAttachment', {
+      final discarded = await channel.invokeMethod<Object>('discardDocumentAttachment', {
         ..._identity,
         'token': token,
       });
-      if (discarded != true) throw PlatformException(code: 'attachment_unavailable');
+      if (discarded is! bool) throw PlatformException(code: 'attachment_unavailable');
     } on MissingPluginException {
       // TODO: Register staging withdrawal on Linux document hosts.
       throw UnimplementedError('Linux attachment staging withdrawal is not registered');

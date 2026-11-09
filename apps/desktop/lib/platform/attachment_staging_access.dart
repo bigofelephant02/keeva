@@ -9,8 +9,9 @@ abstract interface class AttachmentStagingAccess {
 }
 
 class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
-  const ChannelAttachmentStagingAccess(this.channel);
+  const ChannelAttachmentStagingAccess(this.channel, this.owner);
   final MethodChannel channel;
+  final BridgeUnlockState owner;
 
   @override
   Future<Map<String, dynamic>?> select(BridgeUnlockState session) =>
@@ -22,7 +23,12 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   @override
   Future<void> discard(String token) async {
     try {
-      await channel.invokeMethod<void>('discardStagedAttachment', {'token': token});
+      final reply = await channel.invokeMethod<Object>('discardStagedAttachment', {
+        'handle': owner.handle,
+        'epoch': owner.epoch,
+        'token': token,
+      });
+      if (reply is! bool) throw PlatformException(code: 'attachment_unavailable');
     } on MissingPluginException {
       // TODO: Register staging withdrawal on hosts with native attachment input.
       throw UnimplementedError('Attachment staging withdrawal is not registered for this host');

@@ -125,11 +125,11 @@ class MacosSafeWriteAccess extends ChannelSafeWriteAccess
 
   @override
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async =>
-      ChannelAttachmentStagingAccess(channel);
+      ChannelAttachmentStagingAccess(channel, session);
 
   @override
   Future<void> releaseStaging(BridgeUnlockState session, Iterable<String> tokens) async {
-    final staging = ChannelAttachmentStagingAccess(channel);
+    final staging = ChannelAttachmentStagingAccess(channel, session);
     await Future.wait(tokens.map(staging.discard));
   }
 }
