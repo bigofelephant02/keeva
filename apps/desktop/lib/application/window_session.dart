@@ -175,62 +175,90 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }) async {
     bool current() => isCurrent() &&
         value.accepts(operation) && selectedSource == selection;
-    final route = await prepareRecoveryForUnlock(
-      selection: selection,
-      readAccess: readAccess,
-      cleanupAccess: cleanupAccess,
-      isCurrent: current,
-    );
-    if (route == null || !current()) return null;
-    onRecoveryStatus?.call(route.recoveryStatus);
-    if (!current()) return null;
-    if (route == VaultUnlockRoute.externalConflict) {
-      await onConflict();
-      return null;
-    }
-    if (route == VaultUnlockRoute.resumeSubmittedSave) {
-      if (quick) {
-        throw PlatformException(
-          code: 'quick_unlock',
-          message: '请使用主密码解锁，以完成上次修改。',
-        );
-      }
-      if (authorizeRecovery != null && (!await authorizeRecovery(current) || !current())) {
+    Future<PublishedVaultUnlock?> run({bool rechecked = false}) async {
+      if (!current()) return null;
+      final route = await prepareRecoveryForUnlock(
+        selection: selection,
+        readAccess: readAccess,
+        cleanupAccess: cleanupAccess,
+        isCurrent: current,
+      );
+      if (route == null || !current()) return null;
+      onRecoveryStatus?.call(route.recoveryStatus);
+      if (!current()) return null;
+      if (route == VaultUnlockRoute.externalConflict) {
+        await onConflict();
         return null;
       }
-    }
-    if (!current()) return null;
-    final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
-    var authenticationStarted = false;
-    final receipt = await authenticateAndPublish(
-      authenticate: () {
-        authenticationStarted = true;
-        return authenticate(restoring, current);
-      },
-      operation: operation,
-      isCurrent: current,
-      createWorkspace: (receipt, current) => createWorkspace(receipt, current, restoring),
-      onRejected: onRejected,
-      restoringSubmittedSave: restoring,
-    );
-    if (receipt == null) {
-      if (authenticationStarted && value.accepts(operation)) {
-        throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
+      if (route == VaultUnlockRoute.resumeSubmittedSave) {
+        if (quick) {
+          throw PlatformException(
+            code: 'quick_unlock',
+            message: '请使用主密码解锁，以完成上次修改。',
+          );
+        }
+        if (authorizeRecovery != null && (!await authorizeRecovery(current) || !current())) {
+          return null;
+        }
       }
-      return null;
+      if (!current()) return null;
+      final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
+      var authenticationStarted = false;
+      var recoveryAuthenticationConflict = false;
+      final VaultUnlockReceipt? receipt;
+      try {
+        receipt = await authenticateAndPublish(
+          authenticate: () async {
+            authenticationStarted = true;
+            try {
+              return await authenticate(restoring, current);
+            } on PlatformException catch (failure) {
+              recoveryAuthenticationConflict = restoring && failure.code == 'core_10';
+              rethrow;
+            }
+          },
+          operation: operation,
+          isCurrent: current,
+          createWorkspace: (receipt, current) => createWorkspace(receipt, current, restoring),
+          onRejected: onRejected,
+          restoringSubmittedSave: restoring,
+        );
+      } on PlatformException {
+        if (!recoveryAuthenticationConflict || rechecked || !current()) rethrow;
+        final status = await readRecoveryState(
+          selection: selection,
+          access: readAccess,
+          isCurrent: current,
+        );
+        if (!current()) return null;
+        onRecoveryStatus?.call(status);
+        if (status == VaultRecoveryStatus.alreadySaved ||
+            status == VaultRecoveryStatus.conflict) {
+          return run(rechecked: true);
+        }
+        rethrow;
+      }
+      if (receipt == null) {
+        if (authenticationStarted && value.accepts(operation)) {
+          throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
+        }
+        return null;
+      }
+      final published = value;
+      final access = workspace;
+      return (
+        receipt: receipt,
+        resumesSubmittedSave: restoring,
+        isCurrent: () =>
+            current() &&
+            identical(value, published) &&
+            identical(published.session, receipt.session) &&
+            access != null &&
+            identical(workspace, access),
+      );
     }
-    final published = value;
-    final access = workspace;
-    return (
-      receipt: receipt,
-      resumesSubmittedSave: restoring,
-      isCurrent: () =>
-          current() &&
-          identical(value, published) &&
-          identical(published.session, receipt.session) &&
-          access != null &&
-          identical(workspace, access),
-    );
+
+    return run();
   }
 
   Future<VaultUnlockReceipt?> authenticateAndPublish({

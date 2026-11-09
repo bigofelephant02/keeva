@@ -1703,7 +1703,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> unlockWithRecovery({
     String? suppliedSecret,
-    bool recheckedConflict = false,
     bool quick = false,
   }) async {
     final selection = sourceSelection;
@@ -1719,8 +1718,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final services = ref.read(platformServicesProvider);
       final unlockAccess = services.vaultUnlockAccess;
       VaultUnlockReceipt? acceptedUnlock;
-      var authenticationStarted = false, resumeSubmittedSave = false;
-      var authenticated = false;
+      var authenticationStarted = false;
       bool Function()? restoredSessionIsCurrent;
       var keepRestoredSession = false, resumedSaved = false;
       var resumedSaveConflict = false;
@@ -1742,7 +1740,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           quick: quick,
           authenticate: (restoring, isCurrent) async {
             authenticationStarted = true;
-            resumeSubmittedSave = restoring;
             if (unlockAccess == null) {
               // TODO: Supply scoped unlock access when bringing up each host.
               throw UnimplementedError('VaultUnlockAccess is not configured for this host');
@@ -1755,7 +1752,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               quick: quick,
               isCurrent: isCurrent,
             );
-            authenticated = true;
             if (quick && isCurrent()) password.clear();
             return receipt;
           },
@@ -1827,25 +1823,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               saved: resumedSaved,
             ));
           }
-        } else if (resumeSubmittedSave &&
-            !authenticated &&
-            issue.code == 'core_10' &&
-            !recheckedConflict &&
-            current()) {
-          // Re-read the actual file after the restore gate refused the hint.
-          // Only a proved AlreadySaved result may clean up and unlock normally;
-          // a different original must enter the real external-conflict choice.
-          await refreshLockedRecovery(requireResult: true);
-          if (!current()) return;
-          if (recovery == VaultRecoveryStatus.alreadySaved || recovery == VaultRecoveryStatus.conflict) {
-            setState(() => busy = false);
-            await unlockWithRecovery(
-              suppliedSecret: secret,
-              recheckedConflict: true,
-            );
-            return;
-          }
-          setState(() => failure(issue));
         } else {
           if (acceptedUnlock != null && unlockAccess != null)
             await revokeVaultUnlockResult(unlockAccess, acceptedUnlock);
@@ -2230,7 +2207,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> refreshLockedRecovery({bool requireResult = false}) async {
+  Future<void> refreshLockedRecovery() async {
     final selection = sourceSelection, started = operation;
     if (selection == null || token != null) return;
     bool isCurrent() =>
@@ -2248,7 +2225,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() => recovery = disposition);
       }
     } on PlatformException catch (e) {
-      if (requireResult) rethrow;
       if (isCurrent()) {
         setState(() => failure(e));
       }
