@@ -25,6 +25,10 @@ internal class SessionLockEvents(
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         onCancel(null)
+        val keyguard = checkNotNull(context.getSystemService(KeyguardManager::class.java)) {
+            "System lock state provider is unavailable"
+        }
+        val locked = keyguard.isDeviceLocked
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) {
             context.registerReceiver(screenOff, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -32,13 +36,20 @@ internal class SessionLockEvents(
             context.registerReceiver(screenOff, filter)
         }
         sink = events
-        reportIfLocked()
+        if (locked) events.success(null) else reportIfLocked()
     }
 
     fun reportIfLocked() {
         val events = sink ?: return
-        if (context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true) {
-            events.success(null)
+        val locked = try {
+            context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked
+        } catch (_: RuntimeException) {
+            null
+        }
+        when (locked) {
+            true -> events.success(null)
+            false -> Unit
+            null -> events.error("session_lock_unavailable", null, null)
         }
     }
 
