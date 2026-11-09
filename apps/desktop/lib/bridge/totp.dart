@@ -67,6 +67,8 @@ Future<TotpSetupInfo?> inspectTotpUri(String uri) async {
     );
   } on frb.BridgeReadError catch (error) {
     throw _error(error);
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw PlatformException(
       code: 'bridge_unavailable',
@@ -125,6 +127,8 @@ Future<EntryTotp?> readEntryTotp(
     );
   } on frb.BridgeReadError catch (error) {
     throw _error(error);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {

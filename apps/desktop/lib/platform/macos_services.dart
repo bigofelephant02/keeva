@@ -159,15 +159,15 @@ Future<QuickUnlockContext> readMacosQuickUnlockContext(
 
 TotpQrImages macosTotpQrImages(MethodChannel channel) {
   Future<String?> read(String method, {required bool cancellable}) async {
-    final String? payload;
+    final Object? payload;
     try {
-      payload = await channel.invokeMethod<String>(method);
+      payload = await channel.invokeMethod<Object>(method);
     } on MissingPluginException {
       // TODO: Register QR image input when bringing up a new host.
       throw UnimplementedError('QR image input method $method is not registered');
     }
     if (payload == null && cancellable) return null;
-    if (payload == null || payload.isEmpty) throw PlatformException(code: 'qr_image');
+    if (payload is! String || payload.isEmpty) throw PlatformException(code: 'qr_image');
     return payload;
   }
 

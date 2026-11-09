@@ -99,6 +99,8 @@ class _EntryTotpViewState extends State<EntryTotpView>
         onTick: (_) => setState(() {}),
         onExpire: () => unawaited(refresh()),
       );
+    } on UnimplementedError {
+      if (current()) rethrow;
     } catch (_) {
       if (current()) setState(() => error = '暂时无法加载验证码。');
     } finally {
@@ -122,6 +124,11 @@ class _EntryTotpViewState extends State<EntryTotpView>
     var result = TotpCopyResult.unavailable;
     try {
       result = await write(current);
+    } on UnimplementedError {
+      if (current()) {
+        setState(() => copying = false);
+        rethrow;
+      }
     } catch (_) {
       // The common panel offers the same retry for failed clipboard writes.
     }

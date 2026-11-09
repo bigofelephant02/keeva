@@ -98,6 +98,8 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
       } else {
         setState(() => error = '无法识别此密钥或地址，请检查后重试。');
       }
+    } on UnimplementedError {
+      if (mounted) rethrow;
     } catch (_) {
       if (mounted) setState(() => error = '暂时无法检查验证码设置，请重试。');
     } finally {
