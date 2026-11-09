@@ -13,14 +13,24 @@ class VaultOpenFlow<T> {
     required Future<T> Function(String) reopen,
     required Future<T> Function(String) reload,
     required Future<List<RecentLocation>> Function() readRecent,
+    required String Function(T) selectionId,
+    required String? Function() retainedSelection,
+    required Future<void> Function(String) release,
   }) : _choose = choose,
        _reopen = reopen,
        _reload = reload,
-       _readRecent = readRecent;
+       _readRecent = readRecent,
+       _selectionId = selectionId,
+       _retainedSelection = retainedSelection,
+       _release = release;
 
   final Future<T?> Function() _choose;
   final Future<T> Function(String) _reopen, _reload;
   final Future<List<RecentLocation>> Function() _readRecent;
+
+  final String Function(T) _selectionId;
+  final String? Function() _retainedSelection;
+  final Future<void> Function(String) _release;
 
   int _revision = 0;
   int _selectionIntent = 0;
@@ -33,19 +43,17 @@ class VaultOpenFlow<T> {
     required String? recentId,
     required bool Function() isCurrent,
     Future<bool> Function()? prepare,
-    Future<T?> Function()? choose,
     required FutureOr<void> Function(T) adopt,
-    required Future<void> Function(T) release,
   }) async {
     if (!isCurrent()) return false;
     _selectionIntent++;
     if (prepare != null && (!await prepare() || !isCurrent())) return false;
     final selected = recentId == null
-        ? await (choose ?? _choose)()
+        ? await _choose()
         : await _readExisting(() => _reopen(recentId));
     if (selected == null) return isCurrent();
     if (!isCurrent()) {
-      await releaseRetiredVaultSelection(() => release(selected));
+      await releaseUnretained(selected);
       return false;
     }
     await adopt(selected);
@@ -67,13 +75,19 @@ class VaultOpenFlow<T> {
   Future<T?> reloadCurrent(
     String? selection, {
     required bool Function() isCurrent,
-    required Future<void> Function(T) release,
   }) async {
     if (!isCurrent()) return null;
     final selected = await reload(selection);
     if (isCurrent()) return selected;
-    await releaseRetiredVaultSelection(() => release(selected));
+    await releaseUnretained(selected);
     return null;
+  }
+
+  /// A late result or failed adoption must never close the active selection.
+  Future<void> releaseUnretained(T selected) async {
+    final id = _selectionId(selected);
+    if (_retainedSelection() == id) return;
+    await releaseRetiredVaultSelection(() => _release(id));
   }
 
   Future<T> _readExisting(Future<T> Function() read) async {

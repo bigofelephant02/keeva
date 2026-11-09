@@ -291,6 +291,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     reopen: (id) => vaultLocations.reopen(id, currentSelection: sourceSelection),
     reload: (selection) => vaultLocations.reload(selection),
     readRecent: () => vaultLocations.recent(),
+    selectionId: (location) => location.selection,
+    retainedSelection: () => mounted && name != null ? sourceSelection : null,
+    release: bindLocationRelease(vaultLocations),
   );
 
   List<TextEditingController> structureControllers = [];
@@ -1648,9 +1651,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   // Temporary translation at the legacy application boundary. New pages use
   // PlatformFailure directly; transport types stay inside the adapter.
-  Future<T> platformCall<T>(Future<T> Function(VaultLocations) action) async {
+  Future<T> platformCall<T>(Future<T> Function() action) async {
     try {
-      return await action(vaultLocations);
+      return await action();
     } on PlatformFailure catch (e) {
       throw PlatformException(
         code: e.code,
@@ -1668,17 +1671,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<VaultLocation?> reloadLocation(String? selection, int started) =>
-      platformCall((locations) => vaultOpenFlow.reloadCurrent(
+      platformCall(() => vaultOpenFlow.reloadCurrent(
         selection,
         isCurrent: () => mounted && started == operation,
-        release: (opened) => releaseLateLocation(locations, opened),
       ));
 
-  Future<void> releaseLateLocation(VaultLocations locations, VaultLocation opened) async {
-    // The system may already have moved the window to another selection.
-    if (opened.selection == sourceSelection && name != null) return;
-    final closed = await locations.close(opened.selection);
-    if (closed && mounted && sourceSelection == opened.selection && name == null) {
+  Future<void> Function(String) bindLocationRelease(VaultLocations locations) =>
+      (selection) => releaseLateLocation(locations, selection);
+
+  Future<void> releaseLateLocation(VaultLocations locations, String selection) async {
+    final closed = await locations.close(selection);
+    if (closed && mounted && sourceSelection == selection && name == null) {
       setState(() => sessionController.clearSession(
         selection: (id: null, filename: null),
       ));
@@ -1690,8 +1693,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     var selecting = false;
     bool current() => mounted && started == operation;
     try {
-      final locations = vaultLocations;
-      await platformCall((_) => vaultOpenFlow.open(
+      await platformCall(() => vaultOpenFlow.open(
         recentId: recentID,
         isCurrent: current,
         prepare: () async {
@@ -1706,7 +1708,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return true;
         },
         adopt: (opened) => setState(() => adoptLocation(opened)),
-        release: (opened) => releaseLateLocation(locations, opened),
       ));
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));

@@ -125,6 +125,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     reopen: files.reopen,
     reload: files.refresh,
     readRecent: files.recent,
+    selectionId: (selected) => selected.id,
+    retainedSelection: () => _document?.id,
+    release: files.release,
   );
   bool get restoring => vaultOpenFlow.restoring;
   List<RecentLocation> get recent => vaultOpenFlow.records;
@@ -230,9 +233,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           return true;
         },
         adopt: (selected) => _adopt(selected, generation, recentId: recentId),
-        release: (selected) async {
-          if (_document?.id != selected.id) await files.release(selected.id);
-        },
       );
     });
     return ran && finished;
@@ -292,9 +292,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _openingHost = null;
         core.closeDocumentHost(hostHandle: candidate);
       }
-      if (_document?.id != selected.id) {
-        await releaseRetiredVaultSelection(() => files.release(selected.id));
-      }
+      await vaultOpenFlow.releaseUnretained(selected);
     }
   }
 
@@ -360,7 +358,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (identical(_creationAttempt, creation)) cancelCreation();
         return false;
       }
-      final selected = await vaultOpenFlow.reload(location.selection);
+      final selected = await _reloadCurrent(location.selection, generation);
+      if (selected == null) return false;
       await _adopt(selected, generation);
     } catch (_) {
       if (!creation.created) rethrow;
@@ -380,9 +379,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       vaultOpenFlow.reloadCurrent(
         selection,
         isCurrent: () => !_disposed && generation == _generation,
-        release: (selected) async {
-          if (_document?.id != selected.id) await files.release(selected.id);
-        },
       );
 
   Future<bool> unlock(String password) =>

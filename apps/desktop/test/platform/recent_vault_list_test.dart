@@ -45,6 +45,9 @@ void main() {
       details: {'canReselect': false},
     );
     final flow = VaultOpenFlow<String>(
+      selectionId: (id) => id,
+      retainedSelection: () => null,
+      release: (_) async {},
       choose: () async => throw expired,
       reopen: (_) async => throw expired,
       reload: (_) async => throw conflict,
@@ -54,7 +57,6 @@ void main() {
       recentId: id,
       isCurrent: () => true,
       adopt: (_) => fail('failed grants cannot be adopted'),
-      release: (_) async {},
     );
     await expectLater(open(null), throwsA(same(expired)));
     await expectLater(open('old'), throwsA(isA<PlatformFailure>().having(
@@ -68,19 +70,21 @@ void main() {
     final released = <String>[];
     var current = true;
     final flow = VaultOpenFlow<String>(
+      selectionId: (id) => id,
+      retainedSelection: () => null,
       choose: () => selection.future,
       reopen: (id) async => id,
       reload: (id) async => id,
       readRecent: () async => [],
+      release: (value) async {
+        released.add(value);
+        throw const PlatformFailure('already_released', 'Synthetic retirement');
+      },
     );
     final opening = flow.open(
       recentId: null,
       isCurrent: () => current,
       adopt: (_) => fail('the old selection must never be adopted'),
-      release: (value) async {
-        released.add(value);
-        throw const PlatformFailure('already_released', 'Synthetic retirement');
-      },
     );
     current = false;
     selection.complete('old-selection');
@@ -93,6 +97,9 @@ void main() {
       final preparation = Completer<bool>();
       var current = true;
       final flow = VaultOpenFlow<String>(
+        selectionId: (id) => id,
+        retainedSelection: () => null,
+        release: (_) async {},
         choose: () async => fail('the picker must stay closed'),
         reopen: (_) async => fail('recent file access must not be borrowed'),
         reload: (id) async => id,
@@ -103,7 +110,6 @@ void main() {
         isCurrent: () => current,
         prepare: () => preparation.future,
         adopt: (_) => fail('the file must not be adopted'),
-        release: (_) async => fail('no file access was borrowed'),
       );
       if (revoke) current = false;
       preparation.complete(revoke);
@@ -116,6 +122,8 @@ void main() {
     final released = <String>[];
     var current = true;
     final flow = VaultOpenFlow<String>(
+      selectionId: (id) => id,
+      retainedSelection: () => null,
       choose: () async => null,
       reopen: (id) async => id,
       reload: (id) {
@@ -123,11 +131,11 @@ void main() {
         return candidate.future;
       },
       readRecent: () async => [],
+      release: (value) async => released.add(value),
     );
     final reopening = flow.reloadCurrent(
       'original',
       isCurrent: () => current,
-      release: (value) async => released.add(value),
     );
     current = false;
     candidate.complete('reloaded');
@@ -135,8 +143,29 @@ void main() {
     expect(released, ['reloaded']);
   });
 
+  test('a late reload leaves the retained selection open', () async {
+    final candidate = Completer<String>();
+    var current = true;
+    final flow = VaultOpenFlow<String>(
+      choose: () async => null,
+      reopen: (id) async => id,
+      reload: (_) => candidate.future,
+      readRecent: () async => [],
+      selectionId: (id) => id,
+      retainedSelection: () => 'retained',
+      release: (_) async => fail('the retained selection must stay open'),
+    );
+    final reopening = flow.reloadCurrent('retained', isCurrent: () => current);
+    current = false;
+    candidate.complete('retained');
+    expect(await reopening, isNull);
+  });
+
   test('opening a vault does not reload startup records', () async {
     final flow = VaultOpenFlow<String>(
+      selectionId: (id) => id,
+      retainedSelection: () => null,
+      release: (_) async {},
       choose: () async => 'selected',
       reopen: (id) async => id,
       reload: (id) async => id,
@@ -146,7 +175,6 @@ void main() {
       recentId: null,
       isCurrent: () => true,
       adopt: (selected) => expect(selected, 'selected'),
-      release: (_) async {},
     ), isTrue);
   });
 
@@ -155,6 +183,9 @@ void main() {
     final preference = Completer<bool>();
     var reads = 0;
     final flow = VaultOpenFlow<String>(
+      selectionId: (id) => id,
+      retainedSelection: () => null,
+      release: (_) async {},
       choose: () async => null,
       reopen: (id) async => id,
       reload: (id) async => id,
@@ -185,6 +216,9 @@ void main() {
     const record = RecentLocation(id: 'old', name: 'Old.kdbx');
     final preference = Completer<bool>();
     final flow = VaultOpenFlow<String>(
+      selectionId: (id) => id,
+      retainedSelection: () => null,
+      release: (_) async {},
       choose: () async => null,
       reopen: (id) async => id,
       reload: (id) async => id,
@@ -202,7 +236,6 @@ void main() {
       recentId: null,
       isCurrent: () => true,
       adopt: (_) => fail('the picker was cancelled'),
-      release: (_) async {},
     );
     preference.complete(true);
     await restoring;
