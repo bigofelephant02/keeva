@@ -441,6 +441,11 @@ Future<void> revokePlatformVaultUnlock(
   await access.revoke(result.session);
 }
 
+PlatformException _revocationUnconfirmed() => PlatformException(
+  code: 'vault_revocation_unconfirmed',
+  message: '无法确认解锁授权已撤销，请重新打开应用。',
+);
+
 Future<void> _abandonRustUnlock({
   required BigInt host,
   required BigInt handle,
@@ -467,8 +472,14 @@ Future<void> _abandonRustUnlock({
         );
       } on UnimplementedError {
         rethrow;
+      } on frb.BridgeRecoveryUnlockError catch (failure) {
+        if (!const {
+          frb.BridgeRecoveryUnlockError.invalidHandle,
+          frb.BridgeRecoveryUnlockError.locked,
+          frb.BridgeRecoveryUnlockError.staleEpoch,
+        }.contains(failure)) throw _revocationUnconfirmed();
       } catch (_) {
-        /* Native adoption may already have released the writer. */
+        throw _revocationUnconfirmed();
       }
     }
   } finally {
@@ -481,8 +492,14 @@ Future<void> _abandonRustUnlock({
       );
     } on UnimplementedError {
       rethrow;
+    } on frb.BridgeUnlockError catch (failure) {
+      if (!const {
+        frb.BridgeUnlockError.invalidHandle,
+        frb.BridgeUnlockError.locked,
+        frb.BridgeUnlockError.staleEpoch,
+      }.contains(failure)) throw _revocationUnconfirmed();
     } catch (_) {
-      /* Already closed or a newer epoch; neither is touched. */
+      throw _revocationUnconfirmed();
     }
   }
 }
