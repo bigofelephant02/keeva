@@ -16,7 +16,6 @@ pub mod backup;
 mod byte_budget;
 mod cache_budget;
 pub mod events;
-pub mod explicit_discard;
 pub mod password;
 pub mod quick_unlock;
 pub mod recovery_retirement;
