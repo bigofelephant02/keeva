@@ -21,7 +21,7 @@ class VaultEntryPresentation {
     required this.surfaceKey,
     required this.commands,
     required this.access,
-    required this.workspace,
+    required this.workspaceKey,
     required this.title,
     required this.busy,
     required this.canOpenSettings,
@@ -33,7 +33,7 @@ class VaultEntryPresentation {
   final GlobalKey<VaultSessionSurfaceState> surfaceKey;
   final ActionRegistry commands;
   final VaultAccessPresentation access;
-  final VaultWorkspaceAccess? workspace;
+  final Key workspaceKey;
   final String title;
   final bool busy, canOpenSettings;
   final List<Widget> notices;
@@ -192,7 +192,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         busy: model.busy,
         canOpenSettings: !model.restoring && canChangeVault,
         title: name,
-        workspace: workspace,
+        workspaceKey: ObjectKey(workspace),
         notices: [
           if (model.error case final message?)
             VaultWorkspaceNotice(

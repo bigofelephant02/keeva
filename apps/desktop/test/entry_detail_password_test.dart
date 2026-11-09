@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/window_session.dart';
-import 'package:keeplune/main.dart' show buildUnlockedVaultWorkspace;
+import 'package:keeplune/main.dart' show VaultWindow;
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -174,13 +174,18 @@ Widget productionWorkspace(RustVaultWorkspaceAccess access) => ProviderScope(
       final controller = WindowSessionController();
       controller.clearSession(selection: (id: access.session.selection, filename: 'Synthetic.kdbx'));
       controller.publish(access.session, operation: controller.value.operation);
+      controller.bindWorkspace((_, _) => access, isOwnerCurrent: () => true);
       return controller;
     }),
   ],
   child: Theme(
     data: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
     child: Scaffold(
-      body: buildUnlockedVaultWorkspace(access, 'Synthetic', ActionRegistry({})),
+      body: VaultWindow(
+        inheritSession: true,
+        unlockedTitle: 'Synthetic',
+        windowCommands: ActionRegistry({}),
+      ),
     ),
   ),
 );

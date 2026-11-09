@@ -134,14 +134,12 @@ class _PreferenceVaultWindow extends ConsumerWidget {
   const _PreferenceVaultWindow({
     super.key,
     this.inheritSession = false,
-    this.unlockedAccess,
     this.unlockedTitle,
     this.windowCommands,
     this.entryPresentation,
   });
 
   final bool inheritSession;
-  final VaultWorkspaceAccess? unlockedAccess;
   final String? unlockedTitle;
   final ActionRegistry? windowCommands;
   final VaultEntryPresentation? entryPresentation;
@@ -150,7 +148,6 @@ class _PreferenceVaultWindow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => VaultWindow(
     listDensity: ref.watch(appPreferencesProvider).listDensity,
     inheritSession: inheritSession,
-    unlockedAccess: unlockedAccess,
     unlockedTitle: unlockedTitle,
     windowCommands: windowCommands,
     entryPresentation: entryPresentation,
@@ -159,29 +156,16 @@ class _PreferenceVaultWindow extends ConsumerWidget {
 
 Widget buildVaultWindow(VaultEntryPresentation? entry) =>
     _PreferenceVaultWindow(
-      key: entry == null ? null : ObjectKey(entry.workspace),
+      key: entry?.workspaceKey,
       inheritSession: true,
-      unlockedAccess: entry?.workspace,
       unlockedTitle: entry?.title,
       windowCommands: entry?.commands,
       entryPresentation: entry,
     );
 
-Widget buildUnlockedVaultWorkspace(
-  VaultWorkspaceAccess access,
-  String name,
-  ActionRegistry commands,
-) => _PreferenceVaultWindow(
-  inheritSession: true,
-  unlockedAccess: access,
-  unlockedTitle: name,
-  windowCommands: commands,
-);
-
 class VaultWindow extends StatelessWidget {
   final String listDensity;
   final bool inheritSession;
-  final VaultWorkspaceAccess? unlockedAccess;
   final String? unlockedTitle;
   final ActionRegistry? windowCommands;
   final VaultEntryPresentation? entryPresentation;
@@ -189,7 +173,6 @@ class VaultWindow extends StatelessWidget {
     super.key,
     this.listDensity = 'standard',
     this.inheritSession = false,
-    this.unlockedAccess,
     this.unlockedTitle,
     this.windowCommands,
     this.entryPresentation,
@@ -205,7 +188,6 @@ class VaultWindow extends StatelessWidget {
       ],
       child: _VaultWindowBody(
         listDensity: listDensity,
-        unlockedAccess: unlockedAccess,
         unlockedTitle: unlockedTitle,
         windowCommands: windowCommands,
         entryPresentation: entryPresentation,
@@ -218,13 +200,11 @@ class VaultWindow extends StatelessWidget {
 class _VaultWindowBody extends ConsumerStatefulWidget {
   const _VaultWindowBody({
     required this.listDensity,
-    this.unlockedAccess,
     this.unlockedTitle,
     this.windowCommands,
     this.entryPresentation,
   });
   final String listDensity;
-  final VaultWorkspaceAccess? unlockedAccess;
   final String? unlockedTitle;
   final ActionRegistry? windowCommands;
   final VaultEntryPresentation? entryPresentation;
@@ -649,13 +629,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   RustVaultWorkspaceAccess? get workspaceAccess {
     if (!mounted) return null;
-    if (widget.unlockedAccess case final access?) {
-      return switch (access) {
-        RustVaultWorkspaceAccess() when access.active &&
-            identical(sessionController.value.session, access.session) => access,
-        _ => null,
-      };
-    }
+    final published = sessionController.workspace;
+    if (published != null) return published.active ? published : null;
+    if (!ownsSession) return null;
     return sessionController.bindWorkspace(
       createWorkspaceAccess,
       isOwnerCurrent: () => mounted,
@@ -1228,7 +1204,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void initState() {
     super.initState();
     FocusManager.instance.addListener(undoFocusChanged);
-    if (widget.unlockedAccess case final access?) {
+    final published = ownsSession ? null : workspaceAccess;
+    if (published case final access?) {
       unawaited(navigationController.initializeWorkspace(
         access: access,
         groups: groupList,
@@ -5207,7 +5184,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         });
       }
     }
-    final unlocked = entry == null ? token != null : entry.workspace != null;
+    final unlocked = entry == null ? token != null : workspaceAccess != null;
     final useMeta = services.useMetaForShortcuts;
     return VaultSessionSurface(
       key: entry?.surfaceKey,
@@ -5253,7 +5230,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       useMetaForShortcuts: useMeta,
       workspaceSessionKey: entry == null
           ? ValueKey((token?['handle'], token?['epoch']))
-          : unlocked ? ObjectKey(entry.workspace) : null,
+          : unlocked ? entry.workspaceKey : null,
       workspace: unlocked
           ? unlockedWorkspace(navigation, services)
           : null,

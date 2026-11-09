@@ -1182,8 +1182,7 @@ void main() {
     expect(find.byKey(const Key('filter')), findsOneWidget);
     final contentScope = ProviderScope.containerOf(tester.element(workspace), listen: false);
     expect(contentScope.read(windowNavigationProvider.notifier), same(navigation));
-    final view = tester.widget<VaultWindow>(workspace);
-    final access = view.unlockedAccess as RustVaultWorkspaceAccess;
+    final access = contentScope.read(windowSessionProvider).workspace!;
     access.onVaultRenamed?.call('Renamed synthetic');
     await tester.pumpAndSettle();
     expect(tester.widget<VaultWindow>(workspace).unlockedTitle, 'Renamed synthetic');
