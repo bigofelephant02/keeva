@@ -2800,16 +2800,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     Future<BridgeSaveState> Function(RustVaultWorkspaceAccess, bool Function()) submit,
   ) async {
     requireConfirmedMutationState();
-    final started = operation;
     final workspace = workspaceAccess;
-    if (workspace == null) {
+    bool stillCurrent() =>
+        identical(current, token) && identical(workspaceAccess, workspace);
+    if (workspace == null || !stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '修改操作已失效');
     }
-    final accepted = await submit(
-      workspace,
-      () => mounted && started == operation && identical(current, token),
-    );
-    if (mounted && started == operation && identical(current, token)) {
+    final accepted = await submit(workspace, stillCurrent);
+    if (stillCurrent()) {
       pendingStructuralUndo = null;
       pendingCredentialSave = null;
       pendingCredentialSession = null;
@@ -2819,42 +2817,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return accepted;
   }
 
-  Future<BridgeSaveState> saveCurrentSession(
-    BridgeUnlockState session, {
-    required bool Function() isCurrent,
-    int? expectedRevision,
-  }) async {
-    final access = workspaceAccess;
-    final current = access?.session;
-    if (!isCurrent() ||
-        access == null ||
-        current == null ||
-        current.host != session.host ||
-        current.handle != session.handle ||
-        current.epoch != session.epoch ||
-        current.selection != session.selection) {
-      throw PlatformException(code: 'core_4', message: '保存操作已失效');
-    }
-    return access.saveWorkspace(
-      expectedRevision: expectedRevision,
-      isCommandCurrent: isCurrent,
-    );
-  }
-
   Future<void> saveBoundSession(
     Map<String, dynamic> current, {
     int? expectedRevision,
   }) async {
     requireConfirmedMutationState();
-    final started = operation;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null)
-      throw PlatformException(code: 'core_1', message: '保存会话无效，请重新打开密码库');
+    final access = workspaceAccess;
     bool stillCurrent() =>
-        mounted && started == operation && identical(current, token);
-    await saveCurrentSession(
-      session,
-      isCurrent: stillCurrent,
+        identical(current, token) && identical(workspaceAccess, access);
+    if (access == null || !stillCurrent()) {
+      throw PlatformException(code: 'core_4', message: '保存操作已失效');
+    }
+    await access.saveWorkspace(
+      isCommandCurrent: stillCurrent,
       // An accepted save receipt is pinned to its original Rust revision.
       // A later observation must not widen what a retry is allowed to write.
       expectedRevision:
