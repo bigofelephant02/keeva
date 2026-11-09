@@ -551,7 +551,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             throw UnimplementedError('Application exit is not configured for this host');
           }
           // Conflict exits skip the normal close path that finishes saves.
-          lock();
+          _lock(requireConfirmation: true);
           await exit();
         },
       );
@@ -642,7 +642,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   @override
-  void lock() {
+  void lock() => _lock(requireConfirmation: false);
+
+  void _lock({required bool requireConfirmation}) {
     _clearOperationFeedback();
     try {
       _windowSession.retireSession(
@@ -655,7 +657,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       rethrow;
     } catch (_) {
       _windowSession.requireReopeningAfterConnectionLoss();
-      error = '无法确认密码库已锁定，请重新打开密码库。';
+      const message = '无法确认密码库已锁定，请重新打开密码库。';
+      error = message;
+      if (requireConfirmation) {
+        throw PlatformException(code: 'vault_revocation_unconfirmed', message: message);
+      }
     } finally {
       _operationBusy = false;
       notifyListeners();
