@@ -41,14 +41,27 @@ class VaultLocation {
   const VaultLocation({
     required this.selection,
     required this.name,
-    required this.recovery,
     this.readOnlyNotice,
   });
   final String selection, name;
-  // Compatibility projection supplied by existing Rust-backed host; not a
-  // platform decision about recovery eligibility.
-  final int recovery;
   final String? readOnlyNotice;
+
+  static VaultLocation? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final selection = raw['selection'];
+    final name = raw['name'];
+    final notice = raw['readOnlyNotice'];
+    if (selection is! String || selection.isEmpty ||
+        name is! String || name.isEmpty ||
+        (notice != null && notice is! String)) {
+      return null;
+    }
+    return VaultLocation(
+      selection: selection,
+      name: name,
+      readOnlyNotice: notice as String?,
+    );
+  }
 }
 
 class RecentLocation {

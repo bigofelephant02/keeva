@@ -13,8 +13,7 @@ PlatformException _unavailable() => PlatformException(
   message: '暂时无法检查此前保留的修改。请重试解锁，或重新选择密码库。',
 );
 
-/// The last case is the compatibility selection for a detached recovery copy.
-enum VaultRecoveryStatus { none, unsaved, alreadySaved, conflict, detachedCopy }
+enum VaultRecoveryStatus { none, unsaved, alreadySaved, conflict }
 
 /// Inspect before authenticating. Only Rust's confirmed saved disposition can
 /// retire the old record and continue to ordinary unlock.

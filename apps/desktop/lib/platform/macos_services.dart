@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-import '../bridge/open_result.dart';
 import 'contracts.dart';
 import 'core_runtime.dart';
 
@@ -27,16 +26,11 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   VaultLocation decode(Object raw) {
-    final result = BridgeOpenResult.parse(raw);
-    if (result == null || result.selection.isEmpty || result.name.isEmpty) {
+    final location = VaultLocation.parse(raw);
+    if (location == null) {
       throw const PlatformFailure('invalid', '打开结果无效，请重试');
     }
-    return VaultLocation(
-      selection: result.selection,
-      name: result.name,
-      recovery: result.recovery,
-      readOnlyNotice: result.readOnlyNotice,
-    );
+    return location;
   }
 
   @override

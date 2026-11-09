@@ -282,7 +282,6 @@ void main() {
     opened!['readOnlyNotice'] = 'Synthetic read-only notice';
     final location = await request.openCreated();
     expect(location.selection, 'created-source');
-    expect(location.recovery, 0);
     expect(location.readOnlyNotice, 'Synthetic read-only notice');
     await request.close();
     await request.close();

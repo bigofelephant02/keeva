@@ -62,14 +62,13 @@ class VaultAccessPresentation {
     this.information,
     this.showCreate = true,
     this.canSwitchSelection = true,
-    this.recovering = false,
     this.quickUnlock,
     this.showQuickUnlock = false,
   });
 
   final String? selection, name, vaultTitle, error, information;
   final bool restoring, busy, canReselect, showCreate, canSwitchSelection;
-  final bool recovering, showQuickUnlock;
+  final bool showQuickUnlock;
   final TextEditingController password;
   final ValueChanged<String>? unlock;
   final VoidCallback? quickUnlock;
@@ -112,8 +111,6 @@ class VaultAccessPresentation {
                 icon: Icons.fingerprint,
               ),
             ),
-      title: recovering ? '恢复保留的修改' : '解锁密码库',
-      submitLabel: recovering ? '验证并恢复' : '解锁',
     );
   }
 }

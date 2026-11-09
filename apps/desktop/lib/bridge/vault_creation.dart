@@ -197,21 +197,11 @@ class VaultCreationRequest {
     );
     // This action deliberately changes the platform source. Main separately
     // checks its operation and permits only this returned selection.
-    if (raw == null ||
-        raw['selection'] is! String ||
-        (raw['selection'] as String).isEmpty ||
-        raw['selection'] == selection ||
-        raw['name'] is! String ||
-        (raw['name'] as String).isEmpty ||
-        (raw['readOnlyNotice'] != null && raw['readOnlyNotice'] is! String)) {
+    final location = VaultLocation.parse(raw);
+    if (location == null || location.selection == selection) {
       throw vaultCreatedNotOpened();
     }
-    return VaultLocation(
-      selection: raw['selection'] as String,
-      name: raw['name'] as String,
-      recovery: 0,
-      readOnlyNotice: raw['readOnlyNotice'] as String?,
-    );
+    return location;
   }
 
   Future<void> close() async {

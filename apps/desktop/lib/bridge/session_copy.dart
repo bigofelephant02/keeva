@@ -22,25 +22,14 @@ VaultLocation verifiedCopyLocation(
   Map<String, dynamic>? receipt, {
   required String? originalSelection,
 }) {
-  final selection = receipt?['selection'];
-  final name = receipt?['name'];
-  final recovery = receipt?['recovery'] ?? 0;
-  final notice = receipt?['readOnlyNotice'];
-  if (selection is! String || selection.isEmpty || selection == originalSelection ||
-      name is! String || name.isEmpty ||
-      recovery is! int || recovery < 0 || recovery > 4 ||
-      (notice != null && notice is! String)) {
+  final location = VaultLocation.parse(receipt);
+  if (location == null || location.selection == originalSelection) {
     throw PlatformException(
       code: 'saved_not_opened',
       message: '副本已写入，但未能打开。请使用“打开密码库”重新选择副本。',
     );
   }
-  return VaultLocation(
-    selection: selection,
-    name: name,
-    recovery: recovery,
-    readOnlyNotice: notice as String?,
-  );
+  return location;
 }
 
 class _Scope {

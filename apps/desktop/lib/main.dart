@@ -1642,8 +1642,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void adoptLocation(VaultLocation location) {
     clearView(selection: (id: location.selection, filename: location.name));
-    recovery = VaultRecoveryStatus.values.elementAtOrNull(location.recovery) ??
-        VaultRecoveryStatus.none;
     sourceNotice = location.readOnlyNotice;
   }
 
@@ -1718,20 +1716,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         busy = true;
         error = null;
       });
-      if (recovery != VaultRecoveryStatus.detachedCopy) {
-        final services = ref.read(platformServicesProvider);
-        final disposition = await prepareRecoveryForUnlock(
-          selection: selection,
-          readAccess: services.recoveryReadAccess,
-          cleanupAccess: services.recoveryCleanupAccess,
-          isCurrent: openedCurrent,
-        );
-        if (disposition == null || !openedCurrent()) return;
-        setState(() => recovery = disposition);
-      }
-      final copyAccess = ref.read(platformServicesProvider).recoveryCopyAccess;
+      final services = ref.read(platformServicesProvider);
+      final disposition = await prepareRecoveryForUnlock(
+        selection: selection,
+        readAccess: services.recoveryReadAccess,
+        cleanupAccess: services.recoveryCleanupAccess,
+        isCurrent: openedCurrent,
+      );
+      if (disposition == null || !openedCurrent()) return;
+      setState(() => recovery = disposition);
+      final copyAccess = services.recoveryCopyAccess;
       final resumeSubmittedSave = recovery == VaultRecoveryStatus.unsaved;
-      var restore = false, preserveCopy = recovery == VaultRecoveryStatus.detachedCopy;
+      var restore = false, preserveCopy = false;
       if (resumeSubmittedSave) {
         // The user already submitted these changes. Resume that save without
         // asking them to choose how to handle an internal recovery record.
@@ -2372,7 +2368,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> refreshLockedRecovery({bool requireResult = false}) async {
     final selection = sourceSelection, started = operation;
-    if (selection == null || token != null || recovery == VaultRecoveryStatus.detachedCopy) return;
+    if (selection == null || token != null) return;
     bool isCurrent() =>
         mounted &&
         started == operation &&
@@ -5266,9 +5262,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           unlock: editing ? null : unlock,
           information: sourceNotice,
           canSwitchSelection: !leaving,
-          recovering: recovery == VaultRecoveryStatus.detachedCopy,
-          quickUnlock: services.readQuickUnlockContext == null ||
-                  recovery == VaultRecoveryStatus.detachedCopy
+          quickUnlock: services.readQuickUnlockContext == null
               ? null
               : unlockWithTouchId,
           showQuickUnlock: showQuickUnlock,
