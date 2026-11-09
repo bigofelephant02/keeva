@@ -913,9 +913,22 @@ class CoreBridge {
             result(["host": host, "source": source.source, "selection": selectionID, "available": available])
         case "interfaceState":
             guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
+            let handle = args["handle"] as? UInt64, epoch = args["epoch"] as? UInt64
+            guard (handle != nil && epoch != nil) || (args["handle"] is NSNull && args["epoch"] is NSNull) else {
+                result(false); return
+            }
+            let contextMatches = handle == activeSession?.handle && epoch == activeSession?.epoch
+            var nextCommands = NativeCommandAvailability()
+            let commandsAccepted = nextCommands.update(args["commandAvailability"],
+                documentEdited: activeSession != nil && args["documentEdited"] as? Bool == true,
+                contextMatches: contextMatches,
+                allowsPendingRevocation: blocked && handle == nil && epoch == nil)
+            guard commandsAccepted || nextCommands.isEnabled("lockRequested") else { result(false); return }
+
             interfaceBlocked = blocked
-            if args["handle"] as? UInt64 == activeSession?.handle,
-               args["epoch"] as? UInt64 == activeSession?.epoch,
+            clearHistoryPresentation()
+            commandAvailability = nextCommands
+            if commandsAccepted,
                let value = args["quickUnlock"] as? [String: Any],
                Set(value.keys) == Set(["configured", "canEnable", "canDisable", "working", "error"]),
                value["configured"] is Bool, value["canEnable"] is Bool,
@@ -924,11 +937,6 @@ class CoreBridge {
                 quickUnlockPresentation = value
             }
 
-            clearHistoryPresentation()
-            let commandsAccepted = commandAvailability.update(args["commandAvailability"], documentEdited: activeSession != nil && args["documentEdited"] as? Bool == true, contextMatches:
-                args["handle"] as? UInt64 == activeSession?.handle &&
-                args["epoch"] as? UInt64 == activeSession?.epoch,
-                allowsPendingRevocation: blocked && args["handle"] as? UInt64 == nil && args["epoch"] as? UInt64 == nil)
             if commandsAccepted {
                 // Localized action names only; never accept unbounded content.
                 if let title = args["undoTitle"] as? String, !title.isEmpty,
@@ -940,9 +948,7 @@ class CoreBridge {
                     historyRedoTitle = title
                 }
             }
-            if !blocked, activeSession != nil,
-               args["handle"] as? UInt64 == activeSession?.handle,
-               args["epoch"] as? UInt64 == activeSession?.epoch,
+            if commandsAccepted, !blocked, activeSession != nil,
                let stamp = args["entryActionStamp"] as? UInt64 {
                 entryActionStamp = stamp
             }
