@@ -2855,37 +2855,44 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> saveBoundSession(
     Map<String, dynamic> current, {
     int? expectedRevision,
+    bool Function()? isCommandCurrent,
   }) async {
     requireConfirmedMutationState();
     final access = workspaceAccess;
     bool stillCurrent() =>
-        identical(current, token) && identical(workspaceAccess, access);
+        identical(current, token) && identical(workspaceAccess, access) &&
+        (isCommandCurrent?.call() ?? true);
     if (access == null || !stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');
     }
+    final workspaceReceipt = identical(current, pendingWorkspaceSession)
+        ? pendingWorkspaceSave
+        : null;
+    final credentialReceipt = identical(current, pendingCredentialSession)
+        ? pendingCredentialSave
+        : null;
+    final structuralReceipt = pendingStructuralUndo;
     await access.saveWorkspace(
       isCommandCurrent: stillCurrent,
       // An accepted save receipt is pinned to its original Rust revision.
       // A later observation must not widen what a retry is allowed to write.
       expectedRevision:
-          (identical(current, pendingWorkspaceSession)
-              ? pendingWorkspaceSave?.pendingRevision
-              : null) ??
-          (identical(current, pendingCredentialSession)
-              ? pendingCredentialSave?.pendingRevision
-              : null) ??
-          pendingStructuralUndo?.pendingRevision ??
+          workspaceReceipt?.pendingRevision ??
+          credentialReceipt?.pendingRevision ??
+          structuralReceipt?.pendingRevision ??
           expectedRevision,
     );
     if (!stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');
     }
-    pendingStructuralUndo = null;
-    if (identical(current, pendingWorkspaceSession)) {
+    if (identical(structuralReceipt, pendingStructuralUndo)) pendingStructuralUndo = null;
+    if (identical(current, pendingWorkspaceSession) &&
+        identical(workspaceReceipt, pendingWorkspaceSave)) {
       pendingWorkspaceSave = null;
       pendingWorkspaceSession = null;
     }
-    if (identical(current, pendingCredentialSession)) {
+    if (identical(current, pendingCredentialSession) &&
+        identical(credentialReceipt, pendingCredentialSave)) {
       pendingCredentialSave = null;
       pendingCredentialSession = null;
     }
@@ -2912,7 +2919,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (state.revision != BigInt.from(observedRevision))
       throw PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试');
     if (!state.dirty) return;
-    await saveBoundSession(current, expectedRevision: observedRevision);
+    await saveBoundSession(
+      current,
+      expectedRevision: observedRevision,
+      isCommandCurrent: stillCurrent,
+    );
     if (!stillCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
     setState(() => dirty = false);
   }
