@@ -645,8 +645,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   VaultEntryInteraction? documentEntry;
   bool get ownsSession => documentEntry == null && widget.entryPresentation == null;
   bool get entryBusy => documentEntry?.model.busy ?? (widget.entryPresentation?.busy == true);
-  ActionRegistry get entryCommands =>
-      documentEntry?.commands ?? widget.entryPresentation?.commands ?? localEntryCommands;
   bool navigationChosen = false;
   bool groupReadFailed = false;
 
@@ -1010,15 +1008,36 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   bool canChangeLocalVault() => mounted && !busy && !editing && !leaving;
 
-  late final localEntryCommands = ActionRegistry(vaultEntryCommands(
-    canChangeSelection: canChangeLocalVault,
-    open: open,
-    hasOpenFeedback: () => error != null,
-    canCreate: () => !creatingVault,
-    create: newVault,
-    canLock: () => mounted && (token != null || busy),
-    lock: lock,
-  ));
+  bool canChangeVaultFromWindow() =>
+      canChangeLocalVault() && (ownsSession || !workspaceOpen);
+
+  Map<AppCommand, CommandBinding> windowEntryBindings() {
+    final supplied = widget.entryPresentation?.commands;
+    if (supplied != null) {
+      return vaultSelectionBindings(
+        supplied,
+        canChangeSelection: canChangeVaultFromWindow,
+        canLock: () => mounted,
+      );
+    }
+    final entry = documentEntry;
+    return vaultEntryCommands(
+      canChangeSelection: () => canChangeVaultFromWindow() &&
+          (entry?.canChangeVault ?? true),
+      open: entry?.open ?? open,
+      hasOpenFeedback: () => (entry == null ? error : entry.model.error) != null,
+      canCreate: () => entry?.canCreate ?? !creatingVault,
+      create: entry?.createVault ?? newVault,
+      canLock: () => mounted && (entry?.canLock ?? (token != null || busy)),
+      lock: () async {
+        if (entry != null) {
+          entry.lock();
+        } else {
+          await lock();
+        }
+      },
+    );
+  }
 
   late final ActionRegistry commands =
       ActionRegistry(
@@ -1089,12 +1108,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               enabled: () => canActOnEntry,
               execute: showHistory,
             ),
-            ...vaultSelectionBindings(
-              entryCommands,
-              canChangeSelection: () =>
-                  canChangeLocalVault() && (ownsSession || !workspaceOpen),
-              canLock: () => mounted,
-            ),
+            ...windowEntryBindings(),
             AppCommand.settings: CommandBinding(
               enabled: () {
                 if (!mounted) return false;
@@ -4589,7 +4603,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
-    final entry = documentEntry?.presentation ?? widget.entryPresentation;
+    final entry = documentEntry?.presentation(commands) ?? widget.entryPresentation;
     final showQuickUnlock =
         ownsSession && quickStatusCurrent &&
         quickStatus?.available == true &&
@@ -4642,7 +4656,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final unlocked = workspaceAccess != null;
     final presentation = entry ?? VaultEntryPresentation(
-      commands: localEntryCommands,
+      commands: commands,
       access: VaultAccessPresentation(
         selection: sourceSelection,
         name: name,

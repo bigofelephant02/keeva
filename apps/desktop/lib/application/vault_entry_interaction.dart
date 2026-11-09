@@ -9,7 +9,6 @@ import 'vault_session_surface.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
-import 'vault_open_flow.dart';
 
 /// Selection and lifecycle inputs supplied to the shared vault window.
 class VaultEntryPresentation {
@@ -100,6 +99,14 @@ class VaultEntryInteraction {
   bool get canChangeVault =>
       mounted && !model.busy && !creating;
   bool get canOpenSettings => !model.restoring && canChangeVault;
+  bool get canLock => mounted && (model.unlocked || model.busy);
+
+  Future<bool> open() {
+    back();
+    return model.open();
+  }
+
+  void lock() => revokeSession(cancelFileWork: true);
 
   Future<void> createVault() async {
     back();
@@ -125,19 +132,6 @@ class VaultEntryInteraction {
     }
   }
 
-  late final commands = ActionRegistry(vaultEntryCommands(
-    canChangeSelection: () => canChangeVault,
-    open: () {
-      back();
-      return model.open();
-    },
-    hasOpenFeedback: () => model.error != null,
-    canCreate: () => canCreate,
-    create: createVault,
-    canLock: () => mounted && (model.unlocked || model.busy),
-    lock: () => revokeSession(cancelFileWork: true),
-  ));
-
   VaultAccessPresentation get access => VaultAccessPresentation(
     selection: model.selectedSource,
     name: model.name,
@@ -151,7 +145,7 @@ class VaultEntryInteraction {
     showCreate: canCreate,
   );
 
-  VaultEntryPresentation get presentation => VaultEntryPresentation(
+  VaultEntryPresentation presentation(ActionRegistry commands) => VaultEntryPresentation(
     commands: commands,
     busy: model.busy,
     canOpenSettings: canOpenSettings,
