@@ -196,7 +196,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }) async {
     if (!isCurrent()) return null;
     final selection = selectedSource;
-    if (selection == null) {
+    if (selection == null || connectionInterrupted) {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
     }
     final operation = value.operation;
@@ -435,7 +435,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }) async {
     final locked = value;
     final selection = selectedSource;
-    if (selection == null || locked.session != null) return;
+    if (selection == null || locked.session != null || connectionInterrupted) return;
     bool current() =>
         isWindowActive() &&
         identical(locked, value) &&

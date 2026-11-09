@@ -336,7 +336,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<bool> unlock(String password) =>
       _run((generation) async {
         final selection = selectedSource;
-        if (selection == null) return;
+        if (selection == null || _windowSession.connectionInterrupted) return;
         await vaultOpenFlow.reloadAndAdopt(
           selection,
           read: files.refresh,

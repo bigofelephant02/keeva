@@ -330,7 +330,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   );
 
   Future<void> refreshQuickUnlock() async {
-    if (!mounted || busy || editing || leaving || quickWorking) return;
+    if (!mounted || busy || editing || leaving || quickWorking ||
+        sessionController.connectionInterrupted) return;
     final readContext = ref.read(platformServicesProvider).readQuickUnlockContext;
     if (readContext == null) return;
     final selection = sourceSelection,
@@ -1440,9 +1441,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     settingsDialogs.close();
   }
 
-  void clearView({required VaultSelection selection, bool revokePending = false}) {
+  void clearView({required VaultSelection selection}) {
     resetSessionView(() => sessionController.clearSession(
-      revokePending: revokePending,
       selection: selection,
       revokeCapabilities: invalidateClipboardPresentation,
     ));
@@ -1520,6 +1520,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         retireToAuthentication();
         unawaited(refreshLockedRecovery());
       case VaultWindowEvent.sessionRetired:
+      case VaultWindowEvent.connectionInterrupted:
         retireToAuthentication();
       case VaultWindowEvent.selectionReleased:
         retireToAuthentication(retainSelection: false);
@@ -1528,15 +1529,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       case VaultWindowEvent.background:
         // A system picker can hide the window while a file operation runs.
         break;
-      case VaultWindowEvent.connectionInterrupted:
-        dismissEditor();
-        setState(() {
-          clearView(
-            revokePending: true,
-            selection: (id: sourceSelection, filename: null),
-          );
-          error = null;
-        });
     }
   }
 
