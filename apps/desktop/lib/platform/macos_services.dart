@@ -272,8 +272,20 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   }
 
   @override
-  Future<void> present(Map<String, Object?> state) async {
-    final accepted = await _invokeWindow<Object>('interfaceState', state);
+  Future<void> present(WorkspaceWindowPresentation state) async {
+    final accepted = await _invokeWindow<Object>('interfaceState', {
+      'selection': state.selection,
+      'handle': state.session?.handle,
+      'epoch': state.session?.epoch,
+      'blocked': state.blocked,
+      'documentEdited': state.documentEdited,
+      'vaultName': state.vaultName,
+      'commandAvailability': state.commandAvailability,
+      'quickUnlock': state.quickUnlock,
+      'entryActionStamp': state.entryActionStamp,
+      'undoTitle': state.undoTitle,
+      'redoTitle': state.redoTitle,
+    });
     if (accepted != true) throw PlatformException(code: 'window_presentation_rejected');
   }
 

@@ -4705,13 +4705,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             unawaited(refreshQuickUnlock());
         });
       }
-      final commandAvailability = nativeCommands.availability();
-      final presentationToken = token, presentationSelection = sourceSelection;
+      final presentationToken = token;
       final presentationOperation = operation;
-      final documentEdited = token != null && (dirty || hasWorkspaceEdits);
-      final windowVaultName = presentationToken == null ? null : vaultTitle;
-      final interfaceState =
-          '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/${token == null}/${undoTitle(false)}/${undoTitle(true)}/$selectionRequest/$commandAvailability/${quickPresentation.toMap()}/$windowVaultName';
+      final session = sessionController.value.session;
+      final WorkspaceWindowPresentation presentation = (
+        selection: sourceSelection,
+        session: session == null ? null : (handle: session.handle, epoch: session.epoch),
+        blocked: busy || editing || leaving,
+        documentEdited: session != null && (dirty || hasWorkspaceEdits),
+        vaultName: session == null ? null : vaultTitle,
+        commandAvailability: nativeCommands.availability(),
+        quickUnlock: quickPresentation.toMap(),
+        entryActionStamp: selectionRequest,
+        undoTitle: undoTitle(false),
+        redoTitle: undoTitle(true),
+      );
+      final interfaceState = '$presentationOperation/$presentation';
       final window = workspaceWindow;
       if (window != null && interfaceState != reportedInterfaceState) {
         reportedInterfaceState = interfaceState;
@@ -4719,24 +4728,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           if (!mounted ||
               reportedInterfaceState != interfaceState ||
               !identical(presentationToken, token) ||
-              presentationSelection != sourceSelection ||
+              presentation.selection != sourceSelection ||
               presentationOperation != operation)
             return;
           unawaited(
             window
-                .present({
-                  'selection': presentationSelection,
-                  'quickUnlock': quickPresentation.toMap(),
-                  'documentEdited': documentEdited,
-                  'vaultName': windowVaultName,
-                  'commandAvailability': commandAvailability,
-                  'blocked': busy || editing || leaving,
-                  'handle': presentationToken?['handle'],
-                  'epoch': presentationToken?['epoch'],
-                  'entryActionStamp': selectionRequest,
-                  'undoTitle': undoTitle(false),
-                  'redoTitle': undoTitle(true),
-                })
+                .present(presentation)
                 .onError<PlatformException>((_, _) {
                   if (mounted &&
                       reportedInterfaceState == interfaceState &&

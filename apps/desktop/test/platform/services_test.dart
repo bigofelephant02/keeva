@@ -103,13 +103,25 @@ void main() {
 
   test('macOS exit and window presentation require acknowledgement', () async {
     final window = MacosWorkspaceWindow(channel);
+    const WorkspaceWindowPresentation presentation = (
+      selection: null,
+      session: null,
+      blocked: false,
+      documentEdited: false,
+      vaultName: null,
+      commandAvailability: {},
+      quickUnlock: {},
+      entryActionStamp: 0,
+      undoTitle: '',
+      redoTitle: '',
+    );
     messenger.setMockMethodCallHandler(channel, (_) async => false);
     await expectLater(requestMacosApplicationExit(channel), throwsA(isA<PlatformException>()));
-    await expectLater(window.present({}), throwsA(isA<PlatformException>()));
+    await expectLater(window.present(presentation), throwsA(isA<PlatformException>()));
 
     messenger.setMockMethodCallHandler(channel, (_) async => true);
     await requestMacosApplicationExit(channel);
-    await window.present({});
+    await window.present(presentation);
   });
 
   test('Linux persists workspace pane widths through private app storage', () async {

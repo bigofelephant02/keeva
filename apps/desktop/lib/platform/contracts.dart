@@ -95,11 +95,24 @@ abstract interface class WorkspacePaneWidthStorage {
 
 typedef WindowActivity = ({String selection, int handle, int epoch});
 
+typedef WorkspaceWindowPresentation = ({
+  String? selection,
+  ({int handle, int epoch})? session,
+  bool blocked,
+  bool documentEdited,
+  String? vaultName,
+  Map<String, bool> commandAvailability,
+  Map<String, Object?> quickUnlock,
+  int entryActionStamp,
+  String undoTitle,
+  String redoTitle,
+});
+
 /// Native window integration. The workspace owns command decisions and state.
 abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
   Stream<Object?> get systemLockEvents;
   Stream<WindowActivity> get inputActivity;
-  Future<void> present(Map<String, Object?> state);
+  Future<void> present(WorkspaceWindowPresentation state);
   /// The returned callback detaches only this registration.
   void Function() handleEvents(
     Future<Object?> Function(String, Object?)? handler, {
