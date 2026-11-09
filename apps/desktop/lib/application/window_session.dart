@@ -128,7 +128,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   RustVaultWorkspaceAccess? get workspace {
     final bound = _workspace;
-    return bound != null && identical(value, bound.window) ? bound.access : null;
+    return !_disposed && bound != null && identical(value, bound.window) ? bound.access : null;
   }
 
   bool Function()? beginWorkspaceInitialization(RustVaultWorkspaceAccess access) {
@@ -180,7 +180,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required Future<void> Function() exit,
   }) async {
     final session = value;
-    bool current() => isCurrent() && identical(session, value);
+    bool current() => !_disposed && isCurrent() && identical(session, value);
     if (!current()) return;
     workspace?.blockDocumentWrites();
     if (!await confirmExit(current) || !current()) return;
@@ -205,13 +205,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     void Function(BridgeSessionWriteState)? onObserved,
     Future<bool> Function(int revision)? saveRevision,
   }) async {
-    if (!isCurrent()) return false;
+    if (_disposed || !isCurrent()) return false;
     final window = value;
     if (window.session == null) return true;
     final access = workspace;
     if (access == null) return false;
     return access.finishSubmittedChanges(
-      isCommandCurrent: () => isCurrent() && identical(value, window),
+      isCommandCurrent: () => !_disposed && isCurrent() && identical(value, window),
       onObserved: onObserved,
       saveRevision: saveRevision,
     );
@@ -242,14 +242,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     bool quick = false,
     void Function(bool Function() isCurrent)? onRecoverySaveStarted,
   }) async {
-    if (!isCurrent()) return null;
+    if (_disposed || !isCurrent()) return null;
     final selection = selectedSource;
     if (selection == null || connectionInterrupted) {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
     }
     final operation = value.operation;
     bool Function()? sourceIsCurrent;
-    bool current() => isCurrent() &&
+    bool current() => !_disposed && isCurrent() &&
         !connectionInterrupted &&
         value.accepts(operation) && selectedSource == selection &&
         (sourceIsCurrent?.call() ?? true);
@@ -470,9 +470,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool Function() isWindowActive,
     required void Function(SessionConnectionLoss) onLoss,
   }) async {
+    if (_disposed || !isWindowActive()) return;
     final window = value;
     final session = window.session;
-    if (session == null || identical(_checkingConnection, window) || !isWindowActive()) return;
+    if (session == null || identical(_checkingConnection, window)) return;
+    bool current() => !_disposed && isWindowActive() && identical(value, window);
     _checkingConnection = window;
     SessionConnectionLoss? loss;
     try {
@@ -481,7 +483,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         loss = SessionConnectionLoss.retired;
       }
     } on UnimplementedError {
-      rethrow;
+      if (current()) rethrow;
     } catch (failure) {
       loss = switch (failure) {
         BridgeReadError.invalidHandle ||
@@ -492,7 +494,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     } finally {
       if (identical(_checkingConnection, window)) _checkingConnection = null;
     }
-    if (loss != null && isWindowActive() && identical(value, window)) onLoss(loss);
+    if (loss != null && current()) onLoss(loss);
   }
 
   Future<void> inspectLockedRecovery({
@@ -501,11 +503,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required void Function(VaultRecoveryStatus) onStatus,
     required void Function(PlatformException) onFailure,
   }) async {
+    if (_disposed) return;
     final locked = value;
     final selection = selectedSource;
     if (selection == null || locked.session != null || connectionInterrupted) return;
     bool current() =>
-        isWindowActive() &&
+        !_disposed && isWindowActive() &&
         identical(locked, value) &&
         selectedSource == selection;
     if (!current()) return;
