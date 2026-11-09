@@ -1259,39 +1259,6 @@ unsafe fn recovery_inspection(
 }
 
 /// # Safety
-/// Live private recovery scope, borrowed ID32 and nonaliasing writable output32.
-/// Metadata-only exact retirement observation; no original-file IO or disposition
-/// inference. Output is zeroed before validation. NotFound means no active draft.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_local_recovery_observe(
-    recovery: KlLocalScope,
-    id: *const u8,
-    out_fingerprint: *mut u8,
-) -> u32 {
-    guard(|| {
-        if out_fingerprint.is_null() {
-            return Err(Status::InvalidArgument);
-        }
-        unsafe {
-            std::ptr::write_bytes(out_fingerprint, 0, 32);
-        }
-        let id = unsafe { identity(id)? };
-        let (fd, fence) = unsafe { scope(recovery)? };
-        let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
-        let store = state.bind(fd, &fence).map_err(storage)?;
-        store
-            .recover_transaction()
-            .map_err(|e| fence.error(storage(e)))?;
-        let blob = store.read().map_err(|e| fence.error(storage(e)))?;
-        fence.check().map_err(|_| Status::StaleEpoch)?;
-        unsafe {
-            std::ptr::copy_nonoverlapping(blob.fingerprint().as_ptr(), out_fingerprint, 32);
-        }
-        Ok(())
-    })
-}
-
-/// # Safety
 /// Same scope/ID/observed contract as probe; out is writable, nonaliasing metadata.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_recovery_inspect(
@@ -1317,26 +1284,32 @@ pub unsafe extern "C" fn kl_local_recovery_inspect(
 }
 
 /// # Safety
-/// Live private scope and borrowed ID32/fingerprint32. Explicit discard only;
-/// caller must revoke its editing session first. Does not touch original vault.
+/// Live private scope, borrowed ID32, fingerprint32 and bounded original bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_local_recovery_retire(
+pub unsafe extern "C" fn kl_local_recovery_retire_saved(
     recovery: KlLocalScope,
     id: *const u8,
     expected: *const u8,
+    observed: *const u8,
+    observed_len: usize,
 ) -> u32 {
     guard(|| {
         let id = unsafe { identity(id)? };
         let expected: [u8; 32] = unsafe { bytes(expected, 32, 32)? }
             .try_into()
             .map_err(|_| Status::InvalidArgument)?;
+        let observed = unsafe { bytes(observed, observed_len, MAX_DATABASE_BYTES)? };
         let (fd, fence) = unsafe { scope(recovery)? };
         let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
-        state
-            .bind(fd, &fence)
-            .map_err(storage)?
-            .retire(expected)
-            .map_err(|error| fence.error(storage(error)))
+        let store = state.bind(fd, &fence).map_err(storage)?;
+        let blob = store.read().map_err(|error| fence.error(storage(error)))?;
+        if blob.fingerprint() != expected
+            || blob.disposition(id, observed).map_err(storage)? != RecoveryDisposition::AlreadySaved
+        {
+            return Err(Status::Conflict);
+        }
+        drop(blob);
+        store.retire(expected).map_err(|error| fence.error(storage(error)))
     })
 }
 
@@ -1683,20 +1656,6 @@ mod tests {
             assert_eq!(
                 (info.disposition, info.reserved, info.fingerprint),
                 (0, 0, [0; 32])
-            );
-            let mut fingerprint = [99; 32];
-            assert_eq!(
-                kl_local_recovery_observe(invalid(), std::ptr::null(), fingerprint.as_mut_ptr()),
-                1
-            );
-            assert_eq!(fingerprint, [0; 32]);
-            assert_eq!(
-                kl_local_recovery_observe(invalid(), std::ptr::null(), std::ptr::null_mut()),
-                1
-            );
-            assert_eq!(
-                kl_local_recovery_retire(invalid(), std::ptr::null(), std::ptr::null()),
-                1
             );
             let mut host = 0;
             assert_eq!(kl_host_create(&mut host), 0);

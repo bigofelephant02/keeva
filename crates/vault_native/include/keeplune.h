@@ -485,26 +485,16 @@ uint32_t kl_local_recovery_probe(KlLocalScope recovery, const uint8_t *source_id
     const uint8_t *observed, size_t observed_len, uint32_t *out_disposition);
 /* Additive local extension1 metadata: same disposition as probe; fingerprint is
  * SHA256 of the exact complete encrypted envelope, zero if absent/on error.
- * It is not authentication. It must accompany a user's explicit discard choice.
+ * It is not authentication. Used by the historical saved-record harness.
  */
 typedef struct { uint32_t disposition; uint32_t reserved; uint8_t fingerprint[32]; } KlLocalRecoveryInfo;
-/* Exact private draft observation for an explicit retirement confirmation.
- * No original-file IO or disposition inference; metadata only. Writes32 zero
- * bytes on failure; NOT_FOUND if no active draft. Does not authorize retirement
- * without the existing revoke-first and exact fingerprint contract. */
-uint32_t kl_local_recovery_observe(KlLocalScope recovery, const uint8_t *source_id32,
-    uint8_t *out_fingerprint32);
 uint32_t kl_local_recovery_inspect(KlLocalScope recovery, const uint8_t *source_id32,
     const uint8_t *observed, size_t observed_len, KlLocalRecoveryInfo *out_info);
-/* Caller first locks/revokes its editing session. Retire ONLY the exact observed
- * envelope into a durable encrypted archive, never overwrite a newer draft or
- * original vault. No permanent deletion/purge. Pending journal/damage refused.
- * Retry of the same retired fingerprint succeeds while the matching archive is
- * intact and no newer active draft exists.15 means removal/sync may have occurred;
- * inspect actual state before another action. Archives require later retention UI.
- */
-uint32_t kl_local_recovery_retire(KlLocalScope recovery, const uint8_t *source_id32,
-    const uint8_t *expected_fingerprint32);
+/* Historical saved-record harness only. Caller first revokes its editing
+ * session and supplies the current original snapshot. Rust retires only the
+ * exact envelope already reflected in those bytes. No original-file writes. */
+uint32_t kl_local_recovery_retire_saved(KlLocalScope recovery, const uint8_t *source_id32,
+    const uint8_t *expected_fingerprint32, const uint8_t *observed, size_t observed_len);
 /* Owned private recovery read capability, version1/reserved0. with_scope
  * borrows one private directory scope, synchronously exactly once on the calling
  * thread; never retain action/context. retain/release are thread-safe. Register

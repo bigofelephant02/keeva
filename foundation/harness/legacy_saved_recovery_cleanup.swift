@@ -5,6 +5,11 @@ import KeepluneNative
 // Product cleanup uses the typed Rust source-retirement ticket instead.
 // Exact encrypted observation returned by Rust. Keep identity/fingerprint out of
 // Dart and keep observation metadata in the harness.
+struct NativeRecoveryRetirementObservation: Sendable {
+    fileprivate let sourceID: Data
+    fileprivate let fingerprint: Data
+}
+
 struct NativeRecoveryObservation: Sendable {
     let disposition: UInt32
     fileprivate let fingerprint: Data
@@ -32,10 +37,7 @@ extension NativeLocalWriteBinding {
                                          access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws -> NativeRecoveryRetirementObservation {
         let info = try inspectRecovery(sourceID: sourceID, observed: observed, access: access, capability: capability)
         guard info.disposition == 2 else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
-        let observation = try observeRecoveryForRetirement(sourceID: sourceID, access: access, capability: capability)
-        let same = observation.withNativeArguments { _, fingerprint in Data(bytes: fingerprint!, count: 32) == info.fingerprint }
-        guard same else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
-        return observation
+        return NativeRecoveryRetirementObservation(sourceID: sourceID, fingerprint: info.fingerprint)
     }
 
     static func retireSavedRecovery(_ observation: NativeRecoveryRetirementObservation, expectedHash: Data,
@@ -44,20 +46,36 @@ extension NativeLocalWriteBinding {
                                     recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws {
         let before = try reads.read(read)
         guard before.observation.sha256 == expectedHash else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
-        let (sourceID, fingerprint) = observation.withNativeArguments { id, hash in
-            (Data(bytes: id!, count: 32), Data(bytes: hash!, count: 32))
-        }
-        let current = try savedRecoveryObservation(sourceID: sourceID, observed: before.bytes,
-            access: recoveryAccess, capability: recovery)
-        let matches = current.withNativeArguments { _, hash in Data(bytes: hash!, count: 32) == fingerprint }
-        guard matches else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
         let code = try writes.withDirectory(vault) { lease in try withLocalDirectoryScope(lease) { scope in
             let bytes = Array(name.utf8)
             return bytes.withUnsafeBufferPointer { kl_local_file_recover(scope, $0.baseAddress, $0.count) }
         } }
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         guard try reads.read(read).bytes == before.bytes else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
-        try retireRecovery(observation, access: recoveryAccess, capability: recovery)
+        var attempted = false
+        var retirement = UInt32(KL_STORAGE_UNAVAILABLE)
+        do {
+            try recoveryAccess.withDirectory(recovery) { lease in
+                try withLocalDirectoryScope(lease) { scope in
+                    attempted = true
+                    retirement = observation.sourceID.withUnsafeBytes { identity in
+                        observation.fingerprint.withUnsafeBytes { fingerprint in
+                            before.bytes.withUnsafeBytes { original in
+                                kl_local_recovery_retire_saved(scope, identity.bindMemory(to: UInt8.self).baseAddress,
+                                    fingerprint.bindMemory(to: UInt8.self).baseAddress,
+                                    original.bindMemory(to: UInt8.self).baseAddress, original.count)
+                            }
+                        }
+                    }
+                }
+            }
+            guard retirement == KL_OK else { throw NativeCoreFailure(status: retirement) }
+        } catch {
+            if attempted && (retirement == KL_OK || retirement == KL_COMMIT_UNCERTAIN) {
+                throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN))
+            }
+            throw error
+        }
         guard try reads.read(read).bytes == before.bytes else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
     }
 }
