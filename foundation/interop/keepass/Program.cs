@@ -990,10 +990,6 @@ partial class Program
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
                 if (args[0] == "create-history-attachments-gui") VerifyHistoryAttachmentsGui(work);
             }
-            else if (args[0] == "compare-typed-recovery-copy") CompareTypedRecoveryCopy(work, args[4], args.Length > 5 && args[5] == "resaved");
-            else if (args[0] == "resave-typed-recovery-copy") ResaveTypedRecoveryCopy(work, args[4]);
-            else if (args[0] == "compare-typed-session-copy") CompareTypedSessionCopy(work, args[4], args.Length > 5 && args[5] == "resaved");
-            else if (args[0] == "resave-typed-session-copy") ResaveTypedSessionCopy(work, args[4]);
             else if (args[0] == "compare-typed-recovery-cleanup") CompareTypedRecoveryCleanup(work, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "resave-typed-recovery-cleanup") ResaveTypedRecoveryCleanup(work);
             else if (args[0] == "compare-typed-editing-authorization-initial") CompareEditingAuthorizationFile(work, "initial-saved.kdbx", "Authorized Baseline");
