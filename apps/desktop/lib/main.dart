@@ -1568,8 +1568,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       case VaultWindowEvent.detach:
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:
-        // A system picker can hide the window while a file operation runs.
-        retireToAuthentication(cancelFileWork: false);
+        // A system picker can hide a locked window while selecting a file.
+        if (documentEntry != null) {
+          retireToAuthentication(cancelFileWork: false);
+        } else if (token != null) {
+          unawaited(lock(inspectRecovery: false));
+        }
     }
   }
 
