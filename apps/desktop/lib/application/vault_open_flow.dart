@@ -186,7 +186,8 @@ class VaultOpenFlow<T extends VaultLocation> {
     await finishTransfer();
     if (!retained()) return false;
     await afterAdoption(retained);
-    return retained();
+    // Authentication can advance the operation while retaining this selection.
+    return _retainedSelection() == selection;
   }
 
   Future<void> _rememberAdoptedSelection(

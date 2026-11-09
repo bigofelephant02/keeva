@@ -209,17 +209,14 @@ Future<void> runVaultCreationDialog({
           // The scoped host may retire the old selection before publishing the new one.
           return selected == null || selected == originalSelection || selected == selection;
         }
-        var accepted = false;
+        final bool adopted;
         try {
-          await openFlow.adoptCreated(
+          adopted = await openFlow.adoptCreated(
             location,
             resolve: (created) async => created,
             isCurrent: current,
             finishTransfer: creation.close,
-            afterAdoption: (_) async {
-              accepted = true;
-              await onAdopted(password);
-            },
+            afterAdoption: (_) => onAdopted(password),
           );
         } on PlatformException catch (failure) {
           if (!current()) return null;
@@ -228,7 +225,7 @@ Future<void> runVaultCreationDialog({
             error: failure.message ?? '无法打开新建的密码库。',
           );
         }
-        return accepted && formCurrent()
+        return adopted && formCurrent()
             ? (outcome: VaultCreationOutcome.opened, error: null)
             : null;
       },
