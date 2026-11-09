@@ -2064,11 +2064,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       try {
         final result = await coordinator.run(
           staged: staged,
-          method: 'mutate',
-          arguments: {'mutation': mutation},
           isCurrent: isCurrent,
-          invoke: (method, arguments) =>
-              invokeSessionCommand(current, method, arguments),
+          submit: () => submitStructureMutation(current, mutation),
+          save: (revision) => saveBoundSession(current, expectedRevision: revision),
           onStaged: (candidateDirty) {
             publishMutationReceipt(coordinator, current);
             staged = true;
@@ -2969,40 +2967,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       });
   }
 
-  Future<Map<String, dynamic>?> invokeSessionCommand(
+  Future<Map<String, dynamic>> submitStructureMutation(
     Map<String, dynamic> current,
-    String method,
-    Map<String, dynamic> arguments,
+    Map<String, dynamic> mutation,
   ) async {
-    if (method == 'save' || method == 'mutate') requireConfirmedMutationState();
-    if (method == 'save')
-      return saveBoundSession(
-        current,
-        expectedRevision: arguments['expectedRevision'] as int?,
-      );
-    if (method == 'mutate') {
-      final started = operation;
-      final workspace = workspaceAccess;
-      final mutation = arguments['mutation'];
-      if (workspace == null || mutation is! Map<String, dynamic>) {
-        throw PlatformException(code: 'core_1', message: '修改参数无效，请重新打开后重试');
-      }
-      final accepted = await workspace.mutateStructure(
-        mutation,
-        null,
-        isCurrent: () =>
-            mounted && started == operation && identical(current, token),
-      );
-      if (mounted && started == operation && identical(current, token)) {
-        pendingStructuralUndo = null;
-        pendingCredentialSave = null;
-        pendingCredentialSession = null;
-        pendingWorkspaceSave = null;
-        pendingWorkspaceSession = null;
-      }
-      return accepted;
+    requireConfirmedMutationState();
+    final started = operation;
+    final workspace = workspaceAccess;
+    if (workspace == null) {
+      throw PlatformException(code: 'core_4', message: '修改操作已失效');
     }
-    throw StateError('Unsupported mutation coordinator action: $method');
+    final accepted = await workspace.mutateStructure(
+      mutation,
+      null,
+      isCurrent: () =>
+          mounted && started == operation && identical(current, token),
+    );
+    if (mounted && started == operation && identical(current, token)) {
+      pendingStructuralUndo = null;
+      pendingCredentialSave = null;
+      pendingCredentialSession = null;
+      pendingWorkspaceSave = null;
+      pendingWorkspaceSession = null;
+    }
+    return accepted;
   }
 
   Future<BridgeSaveState> saveCurrentSession(
@@ -3027,7 +3015,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  Future<Map<String, dynamic>> saveBoundSession(
+  Future<void> saveBoundSession(
     Map<String, dynamic> current, {
     int? expectedRevision,
   }) async {
@@ -3038,7 +3026,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       throw PlatformException(code: 'core_1', message: '保存会话无效，请重新打开密码库');
     bool stillCurrent() =>
         mounted && started == operation && identical(current, token);
-    final saved = await saveCurrentSession(
+    await saveCurrentSession(
       session,
       isCurrent: stillCurrent,
       // An accepted save receipt is pinned to its original Rust revision.
@@ -3066,11 +3054,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       pendingCredentialSession = null;
     }
     unawaited(refreshStructuralHistory());
-    return {
-      'dirty': false,
-      'authorized': true,
-      'revision': saved.revision.toInt(),
-    };
   }
 
   Future<void> saveSubmittedChangesForTask(
@@ -3655,10 +3638,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       retryBlocked: () => coordinator.retryBlocked,
       confirm: (mutation, isCurrent) => coordinator.run(
         staged: staged,
-        method: 'mutate',
-        arguments: {'mutation': mutation},
         isCurrent: isCurrent,
-        invoke: (method, arguments) => invokeSessionCommand(current!, method, arguments),
+        submit: () => submitStructureMutation(current!, mutation),
+        save: (revision) => saveBoundSession(current!, expectedRevision: revision),
         onStaged: (candidateDirty) {
           publishMutationReceipt(coordinator, current);
           setState(() => dirty = candidateDirty);
@@ -3787,16 +3769,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onConflict: () => conflict = true,
       confirm: (target, isCurrent) => coordinator.run(
         staged: staged,
-        method: 'mutate',
-        arguments: {
-          'mutation': {
-            'kind': group == null ? 'move_entry' : 'move_group',
-            'id': id,
-            group == null ? 'group' : 'parent': target,
-          },
-        },
         isCurrent: isCurrent,
-        invoke: (method, arguments) => invokeSessionCommand(current!, method, arguments),
+        submit: () => submitStructureMutation(current!, {
+          'kind': group == null ? 'move_entry' : 'move_group',
+          'id': id,
+          group == null ? 'group' : 'parent': target,
+        }),
+        save: (revision) => saveBoundSession(current!, expectedRevision: revision),
         onStaged: (candidateDirty) {
           publishMutationReceipt(coordinator, current);
           staged = true;
@@ -3927,11 +3906,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }
           return coordinator.run(
             staged: staged,
-            method: 'mutate',
-            arguments: {'mutation': mutation},
             isCurrent: isCurrent,
-            invoke: (method, arguments) =>
-                invokeSessionCommand(current!, method, arguments),
+            submit: () => submitStructureMutation(current!, mutation),
+            save: (revision) => saveBoundSession(current!, expectedRevision: revision),
             onStaged: (candidateDirty) {
               publishMutationReceipt(coordinator, current);
               staged = true;

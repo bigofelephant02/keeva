@@ -8,26 +8,18 @@ void main() {
     () async {
       final coordinator = MutationSaveCoordinator();
       var mutations = 0, saves = 0;
-      final revisions = <Object?>[];
-      Future<Map<String, dynamic>?> invoke(
-        String method,
-        Map<String, dynamic> args,
-      ) async {
-        if (method == 'mutate') {
-          mutations++;
-          return {'dirty': true, 'revision': 7};
-        }
-        revisions.add(args['expectedRevision']);
-        if (++saves == 1) throw PlatformException(code: 'core_13');
-        return {'dirty': false};
-      }
-
+      final revisions = <int>[];
       Future<MutationSaveResult> run(bool staged) => coordinator.run(
         staged: staged,
-        method: 'mutate',
-        arguments: const {},
         isCurrent: () => true,
-        invoke: invoke,
+        submit: () async {
+          mutations++;
+          return {'dirty': true, 'revision': 7};
+        },
+        save: (revision) async {
+          revisions.add(revision);
+          if (++saves == 1) throw PlatformException(code: 'core_13');
+        },
         onStaged: (_) {},
       );
       await expectLater(run(false), throwsA(isA<PlatformException>()));
@@ -43,13 +35,12 @@ void main() {
       var calls = 0;
       Future<MutationSaveResult> run() => coordinator.run(
         staged: false,
-        method: 'mutate',
-        arguments: const {},
         isCurrent: () => true,
-        invoke: (method, args) async {
+        submit: () async {
           calls++;
           return null;
         },
+        save: (_) async => fail('unconfirmed mutations must not be saved'),
         onStaged: (_) {},
       );
       expect(await run(), MutationSaveResult.editUnconfirmed);
@@ -63,13 +54,12 @@ void main() {
       var calls = 0;
       Future<MutationSaveResult> run() => coordinator.run(
         staged: false,
-        method: 'mutate',
-        arguments: const {},
         isCurrent: () => true,
-        invoke: (method, args) async {
+        submit: () async {
           calls++;
           throw PlatformException(code: code);
         },
+        save: (_) async => fail('unconfirmed mutations must not be saved'),
         onStaged: (_) {},
       );
       await expectLater(run(), throwsA(isA<PlatformException>()));
@@ -85,14 +75,12 @@ void main() {
     var current = true, mutations = 0, saves = 0;
     Future<MutationSaveResult> run(bool staged) => coordinator.run(
       staged: staged,
-      method: 'mutate',
-      arguments: const {},
       isCurrent: () => current,
-      invoke: (method, args) async {
-        if (method == 'mutate') {
-          mutations++;
-          return {'dirty': true, 'revision': 11};
-        }
+      submit: () async {
+        mutations++;
+        return {'dirty': true, 'revision': 11};
+      },
+      save: (_) async {
         saves++;
         throw PlatformException(code: 'core_13');
       },

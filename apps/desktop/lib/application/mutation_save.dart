@@ -2,16 +2,9 @@ import 'package:flutter/services.dart';
 
 import 'accepted_mutation_save.dart';
 
-enum MutationSaveResult { saved, revoked, editUnconfirmed, saveUnconfirmed }
-
-typedef MutationTransport = Future<Map<String, dynamic>?> Function(
-  String method,
-  Map<String, dynamic> arguments,
-);
+enum MutationSaveResult { saved, revoked, editUnconfirmed }
 
 class _UnconfirmedMutation implements Exception {}
-
-class _UnconfirmedSave implements Exception {}
 
 /// One interaction owns the existing accepted-revision receipt. UI `staged`
 /// is presentation only: it must never reconstruct or replace a save revision.
@@ -30,10 +23,9 @@ class MutationSaveCoordinator {
 
   Future<MutationSaveResult> run({
     required bool staged,
-    required String method,
-    required Map<String, dynamic> arguments,
     required bool Function() isCurrent,
-    required MutationTransport invoke,
+    required Future<Map<String, dynamic>?> Function() submit,
+    required Future<void> Function(int revision) save,
     required void Function(bool dirty) onStaged,
   }) async {
     if (!isCurrent()) return MutationSaveResult.revoked;
@@ -45,7 +37,7 @@ class MutationSaveCoordinator {
       final saved = await receipt.run(
         isCurrent: isCurrent,
         execute: () async {
-          final result = await invoke(method, arguments);
+          final result = await submit();
           final revision = result?['revision'];
           if (result?['dirty'] != true ||
               revision is! int ||
@@ -56,20 +48,13 @@ class MutationSaveCoordinator {
           return revision;
         },
         onAccepted: (_) => onStaged(true),
-        save: (revision) async {
-          final saved = await invoke('save', {'expectedRevision': revision});
-          if (saved?['dirty'] != false) throw _UnconfirmedSave();
-        },
+        save: save,
       );
       return saved ? MutationSaveResult.saved : MutationSaveResult.revoked;
     } on _UnconfirmedMutation {
       _block();
       return isCurrent()
           ? MutationSaveResult.editUnconfirmed
-          : MutationSaveResult.revoked;
-    } on _UnconfirmedSave {
-      return isCurrent()
-          ? MutationSaveResult.saveUnconfirmed
           : MutationSaveResult.revoked;
     } on PlatformException catch (error) {
       if (receipt.pendingRevision == null &&

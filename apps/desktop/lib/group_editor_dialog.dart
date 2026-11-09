@@ -171,11 +171,6 @@ Widget groupEditorMutation({
                         code: 'mutation_unconfirmed',
                         message: unconfirmed,
                       );
-                    case MutationSaveResult.saveUnconfirmed:
-                      throw PlatformException(
-                        code: 'save_pending',
-                        message: '尚未确认写入磁盘，请重试保存',
-                      );
                     case MutationSaveResult.saved:
                       onSaved();
                       Navigator.pop(dialog, true);

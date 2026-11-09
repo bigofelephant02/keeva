@@ -276,24 +276,15 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     bool current() => active && isCommandCurrent() && snapshot.matches(session);
     return coordinator.run(
       staged: staged,
-      method: 'mutate',
-      arguments: const {},
       isCurrent: current,
-      invoke: (method, arguments) async {
-        if (method == 'mutate') {
-          if (await documentCleanRevision() != BigInt.from(snapshot.revision)) {
-            throw PlatformException(code: 'core_10');
-          }
-          return mutateStructure(mutation, snapshot.revision, isCurrent: current);
+      submit: () async {
+        if (await documentCleanRevision() != BigInt.from(snapshot.revision)) {
+          throw PlatformException(code: 'core_10');
         }
-        final revision = arguments['expectedRevision'] as int;
-        if (saveRevision == null) {
-          await saveDocument(BigInt.from(revision), isCommandCurrent: current);
-        } else {
-          await saveRevision(revision);
-        }
-        return {'dirty': false};
+        return mutateStructure(mutation, snapshot.revision, isCurrent: current);
       },
+      save: saveRevision ??
+          (revision) => saveDocument(BigInt.from(revision), isCommandCurrent: current),
       onStaged: onStaged,
     );
   }
