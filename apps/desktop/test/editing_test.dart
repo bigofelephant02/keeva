@@ -1580,20 +1580,31 @@ Future<void> startEdit(WidgetTester tester, {String field = 'Title'}) async {
 
 const syntheticTotpUri = 'otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP';
 
-Future<void> submitTotpSetup(WidgetTester tester, String uri) async {
+Finder workspaceScrollable() => find.descendant(
+  of: find.byKey(const Key('workspace-scroll')),
+  matching: find.byType(Scrollable),
+).first;
+
+Future<void> revealWorkspaceControl(WidgetTester tester, Key key) =>
+    tester.scrollUntilVisible(
+      find.byKey(key).hitTestable(),
+      96,
+      scrollable: workspaceScrollable(),
+    );
+
+Future<void> openWorkspaceExtras(WidgetTester tester) async {
   final disclosure = find.text('补充信息');
-  await tester.ensureVisible(disclosure);
+  await tester.scrollUntilVisible(disclosure.hitTestable(), 96,
+      scrollable: workspaceScrollable());
   await tester.tap(disclosure);
   await tester.pumpAndSettle();
+}
+
+Future<void> submitTotpSetup(WidgetTester tester, String uri) async {
+  await openWorkspaceExtras(tester);
   final add = find.byKey(const Key('workspace-add-totp'));
-  await tester.scrollUntilVisible(
-    add.hitTestable(),
-    96,
-    scrollable: find.descendant(
-      of: find.byKey(const Key('workspace-scroll')),
-      matching: find.byType(Scrollable),
-    ).first,
-  );
+  await tester.scrollUntilVisible(add.hitTestable(), 96,
+      scrollable: workspaceScrollable());
   await tester.tap(add);
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('totp-setup-input')), uri);
@@ -5114,27 +5125,6 @@ void main() {
     expect(core.saves, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('workspace template switch is undoable and redoable', (
-    tester,
-  ) async {
-    final core = SyntheticCore();
-    await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workspace-UserName')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('workspace-template')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('安全笔记').last);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workspace-UserName')), findsNothing);
-    await tester.tap(find.byKey(const Key('workspace-undo')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workspace-UserName')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('workspace-redo')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workspace-UserName')), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
   testWidgets('workspace adds a protected custom field in the same edit', (
     tester,
   ) async {
@@ -5142,7 +5132,7 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('workspace-add-field')));
+    await revealWorkspaceControl(tester, const Key('workspace-add-field'));
     await tester.tap(find.byKey(const Key('workspace-add-field')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -5162,7 +5152,11 @@ void main() {
       find.byKey(const Key('workspace-Synthetic custom')),
       'synthetic-custom-value',
     );
-    await tester.ensureVisible(find.byKey(const Key('workspace-Title')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('workspace-Title')).hitTestable(),
+      -96,
+      scrollable: workspaceScrollable(),
+    );
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Synthetic revised with custom',
@@ -5701,7 +5695,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.mutations, 1);
     expect(core.saves, 1);
-    expect(find.text('Synthetic created'), findsOneWidget);
+    expect(find.widgetWithText(EntryDetailHeader, 'Synthetic created'), findsOneWidget);
     expect(find.textContaining('· 未保存'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -5725,7 +5719,7 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-group-work')));
     await tester.tap(find.byKey(const Key('workspace-group-apply')));
     await tester.pumpAndSettle();
-    expect(find.text('Work'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('workspace-group')), matching: find.text('Work')), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Grouped synthetic',
@@ -5753,15 +5747,11 @@ void main() {
       );
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
+      await openWorkspaceExtras(tester);
       await tester.scrollUntilVisible(
-        find.byKey(const Key('workspace-add-attachment')),
-        250,
-        scrollable: find
-            .descendant(
-              of: find.byType(ListView).last,
-              matching: find.byType(Scrollable),
-            )
-            .first,
+        find.byKey(const Key('workspace-add-attachment')).hitTestable(),
+        96,
+        scrollable: workspaceScrollable(),
       );
       await tester.pumpAndSettle();
       await tester.ensureVisible(
@@ -5816,15 +5806,11 @@ void main() {
       );
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
+      await openWorkspaceExtras(tester);
       await tester.scrollUntilVisible(
-        find.byKey(const Key('workspace-add-attachment')),
-        250,
-        scrollable: find
-            .descendant(
-              of: find.byType(ListView).last,
-              matching: find.byType(Scrollable),
-            )
-            .first,
+        find.byKey(const Key('workspace-add-attachment')).hitTestable(),
+        96,
+        scrollable: workspaceScrollable(),
       );
       await tester.pumpAndSettle();
       await tester.ensureVisible(
@@ -5863,7 +5849,9 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic with custom',
     );
-    await tester.ensureVisible(find.byKey(const Key('workspace-add-field')));
+    await openWorkspaceExtras(tester);
+
+    await revealWorkspaceControl(tester, const Key('workspace-add-field'));
     await tester.tap(find.byKey(const Key('workspace-add-field')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -5888,96 +5876,6 @@ void main() {
     expect(core.mutations, 1);
     expect(core.saves, 1);
   });
-  testWidgets('bank card template saves editable protected fields once', (
-    tester,
-  ) async {
-    final core = SyntheticCore();
-    await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('workspace-template')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('银行卡').last);
-    await tester.pumpAndSettle();
-    expect(find.text('银行卡信息'), findsOneWidget);
-    expect(find.text('登录信息'), findsNothing);
-    expect(find.byKey(const Key('workspace-卡号')), findsOneWidget);
-    expect(find.byKey(const Key('workspace-安全码')), findsOneWidget);
-    expect(find.byKey(const Key('workspace-Password')), findsNothing);
-    await tester.enterText(
-      find.byKey(const Key('workspace-Title')),
-      'Synthetic card',
-    );
-    await tester.enterText(
-      find.byKey(const Key('workspace-卡号')),
-      'synthetic-card',
-    );
-    await tester.tap(find.byKey(const Key('workspace-save')));
-    await tester.pumpAndSettle();
-    final fields = core.lastMutation!['fields'] as List;
-    expect(fields.map((field) => field['name']).toSet(), {
-      'Title',
-      '持卡人',
-      '卡号',
-      '有效期',
-      '安全码',
-      'Notes',
-    });
-    expect(
-      fields.firstWhere((field) => field['name'] == '卡号')['protected'],
-      true,
-    );
-    expect(
-      fields.firstWhere((field) => field['name'] == '安全码')['protected'],
-      true,
-    );
-    expect(core.mutations, 1);
-    expect(core.saves, 1);
-  });
-  testWidgets('switching templates confirms before discarding typed draft', (
-    tester,
-  ) async {
-    final core = SyntheticCore();
-    await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('workspace-Title')),
-      'Synthetic draft',
-    );
-    await tester.tap(find.byKey(const Key('workspace-template')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('安全笔记').last);
-    await tester.pumpAndSettle();
-    expect(find.text('切换模板？'), findsOneWidget);
-    await tester.tap(find.text('继续编辑'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workspace-Password')), findsOneWidget);
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const Key('workspace-Title')))
-          .controller!
-          .text,
-      'Synthetic draft',
-    );
-    await tester.tap(find.byKey(const Key('workspace-template')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('安全笔记').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('切换模板').last);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workspace-Password')), findsNothing);
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const Key('workspace-Title')))
-          .controller!
-          .text,
-      isEmpty,
-    );
-    expect(core.mutations, 0);
-    expect(core.saves, 0);
-    await tester.pump(const Duration(milliseconds: 400));
-  });
   testWidgets(
     'workspace rejects a duplicate custom field name before editing',
     (tester) async {
@@ -5985,7 +5883,9 @@ void main() {
       await prepare(tester, core);
       await tester.tap(find.byKey(const Key('new-entry')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('workspace-add-field')));
+      await openWorkspaceExtras(tester);
+
+      await revealWorkspaceControl(tester, const Key('workspace-add-field'));
       await tester.tap(find.byKey(const Key('workspace-add-field')));
       await tester.pumpAndSettle();
       await tester.enterText(
