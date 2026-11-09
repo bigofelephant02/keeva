@@ -39,11 +39,9 @@ DialogRoute<void> entryAttachmentsRoute(
       request: (offset, revision) => read(() => access.attachments(id, revision, offset)),
       preview: (name, revision) => read(() => access.previewAttachment(id, revision, name)),
       refreshRevision: () => read(() async => (await access.detail(id)).revision.toInt()),
-      export: access.canExportAttachment
-          ? (name, revision) => access.exportAttachment(
-              id, revision, name, isSelected: current,
-            )
-          : null,
+      export: (name, revision) => access.exportAttachment(
+        id, revision, name, isSelected: current,
+      ),
       add: add,
       remove: remove,
     );

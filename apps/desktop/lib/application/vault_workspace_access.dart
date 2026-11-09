@@ -49,7 +49,6 @@ abstract interface class VaultWorkspaceAccess {
   Future<EntryMetadata> entryMetadata({String? toggle});
   bool get canCopy;
   bool get canOpenWebsite;
-  bool get canExportAttachment;
   Future<bool> exportAttachment(
     String id, int revision, String name, {
     required bool Function() isSelected,
@@ -922,8 +921,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
           isCurrent: isCurrent,
         ),
       );
-  @override
-  bool get canExportAttachment => attachmentExportAccess != null;
 
   @override
   Future<bool> exportAttachment(

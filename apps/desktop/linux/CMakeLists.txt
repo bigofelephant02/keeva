@@ -51,7 +51,7 @@ set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
 # Cargo owns incremental compilation. The bundle needs the create-only
-# destination ABI for vault creation, attachment export and manual backup.
+# destination ABI for vault creation and attachment export.
 get_filename_component(KEELUNE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 set(KEELUNE_CARGO_TARGET "${KEELUNE_ROOT}/target/linux-product")
 add_custom_target(keelune_core

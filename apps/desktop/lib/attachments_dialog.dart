@@ -12,7 +12,7 @@ class AttachmentsDialog extends StatefulWidget {
     required this.refreshRevision,
     this.add,
     this.remove,
-    this.export,
+    required this.export,
     this.preview,
   });
   final Future<BridgeAttachmentPage?> Function(int, int) request;
@@ -21,7 +21,7 @@ class AttachmentsDialog extends StatefulWidget {
   final Future<bool> Function(int revision)? add;
   final Future<bool> Function(String name, int revision)? remove;
   final Future<String?> Function(String, int)? preview;
-  final Future<bool> Function(String, int)? export;
+  final Future<bool> Function(String, int) export;
   @override
   State<AttachmentsDialog> createState() => _AttachmentsDialogState();
 }
@@ -58,9 +58,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       rethrow;
     } catch (_) {
       if (current(id)) {
-        setState(() => error = widget.export == null
-            ? '无法预览此附件，请重试。'
-            : '无法预览此附件，请保存到文件后查看。');
+        setState(() => error = '无法预览此附件，请保存到文件后查看。');
       }
     } finally {
       if (mounted) setState(() => working = false);
@@ -213,21 +211,20 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                                   onPressed: working ? null : () => openPreview(item),
                                   icon: const Icon(Icons.preview_outlined),
                                 ),
-                              if (widget.export != null)
-                                KIconButton(
-                                  tooltip: '导出附件',
-                                  onPressed: working
-                                      ? null
-                                      : () => perform(
-                                          () => widget.export!(item.name, revision),
-                                          success: '已导出附件',
-                                          reload: false,
-                                        ),
-                                  icon: const Icon(
-                                    Icons.download_outlined,
-                                    semanticLabel: '导出附件',
-                                  ),
+                              KIconButton(
+                                tooltip: '导出附件',
+                                onPressed: working
+                                    ? null
+                                    : () => perform(
+                                        () => widget.export(item.name, revision),
+                                        success: '已导出附件',
+                                        reload: false,
+                                      ),
+                                icon: const Icon(
+                                  Icons.download_outlined,
+                                  semanticLabel: '导出附件',
                                 ),
+                              ),
                               if (widget.remove != null)
                                 KIconButton(
                                   tooltip: '删除附件',
