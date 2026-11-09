@@ -631,6 +631,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               ? null
               : () => saveAccess(writer),
           backupReadAccess: backupReadAccess?.call(source.toInt()),
+          canPrepareManualBackup: restored != null || requestEditable,
           onVaultRenamed: (name) {
             if (!sessionCurrent()) return;
             _windowSession.vaultTitle = name;
