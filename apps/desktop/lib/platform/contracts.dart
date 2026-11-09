@@ -177,6 +177,15 @@ class PlatformServices {
     return storage;
   }
 
+  VaultUnlockAccess requireVaultUnlockAccess() {
+    final access = vaultUnlockAccess;
+    if (access == null) {
+      // TODO: Supply scoped unlock access when bringing up each host.
+      throw UnimplementedError('VaultUnlockAccess is not configured for this host');
+    }
+    return access;
+  }
+
   Future<void> presentPreferencesWindow() async {
     final open = openPreferencesWindow;
     if (open == null) {

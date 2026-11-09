@@ -1765,7 +1765,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         error = null;
       });
       final services = ref.read(platformServicesProvider);
-      final unlockAccess = services.vaultUnlockAccess;
+      late final unlockAccess = services.requireVaultUnlockAccess();
       VaultUnlockReceipt? acceptedUnlock;
       bool Function()? restoredSessionIsCurrent;
       var keepRestoredSession = false, resumedSaved = false;
@@ -1786,10 +1786,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ),
           quick: quick,
           authenticate: (selection, restoring, isCurrent) async {
-            if (unlockAccess == null) {
-              // TODO: Supply scoped unlock access when bringing up each host.
-              throw UnimplementedError('VaultUnlockAccess is not configured for this host');
-            }
             final receipt = await unlockSelectedVault(
               access: unlockAccess,
               selection: selection,
@@ -1803,7 +1799,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
           createWorkspace: (receipt, isCurrent, _) =>
               createWorkspaceAccess(receipt.session, isCurrent),
-          onRejected: (receipt) => revokePlatformVaultUnlock(unlockAccess!, receipt),
+          onRejected: (receipt) => revokePlatformVaultUnlock(unlockAccess, receipt),
           onRecoverySaveStarted: (isCurrent) {
             restoredSessionIsCurrent = isCurrent;
             keepRestoredSession = true;
@@ -1818,7 +1814,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         final receipt = result.receipt;
         acceptedUnlock = receipt;
         if (!result.isCurrent()) {
-          await revokeVaultUnlockResult(unlockAccess!, receipt);
+          await revokeVaultUnlockResult(unlockAccess, receipt);
           return;
         }
         if (result.recoveredSave case final resume?) {
@@ -1857,7 +1853,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ));
           }
         } else {
-          if (acceptedUnlock != null && unlockAccess != null)
+          if (acceptedUnlock != null)
             await revokeVaultUnlockResult(unlockAccess, acceptedUnlock);
           if (current()) {
             setState(() {

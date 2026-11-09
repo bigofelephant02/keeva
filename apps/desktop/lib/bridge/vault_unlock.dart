@@ -166,6 +166,8 @@ Future<frb.BridgeVaultUnlock> authenticateVaultPassword({
       frb.BridgeReadError.notFound => _staleUnlock(),
       _ => _unlockFailure(),
     };
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {
