@@ -323,13 +323,23 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (identical(_creationAttempt, creation)) cancelCreation();
         return false;
       }
-      final adopted = await vaultOpenFlow.reloadAndAdopt(
+      return await vaultOpenFlow.reloadAndAdopt(
         location.selection,
         read: files.refresh,
         isCurrent: current,
         adopt: (selected) => _adopt(selected, generation),
+        afterAdoption: (retained) async {
+          if (identical(_creationAttempt, creation)) cancelCreation();
+          if (!retained()) return;
+          try {
+            await _unlock(password, generation);
+          } on UnimplementedError {
+            rethrow;
+          } catch (failure) {
+            if (retained()) error = _message(failure);
+          }
+        },
       );
-      if (!adopted) return false;
     } on UnimplementedError {
       if (identical(_creationAttempt, creation)) cancelCreation();
       rethrow;
@@ -337,30 +347,20 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (!creation.created) rethrow;
       throw vaultCreatedNotOpened();
     }
-    if (identical(_creationAttempt, creation)) cancelCreation();
-    if (!current()) return false;
-    try {
-      await _unlock(password, generation);
-    } on UnimplementedError {
-      rethrow;
-    } catch (failure) {
-      if (current()) error = _message(failure);
-    }
-    return current();
   }
 
   Future<bool> unlock(String password) =>
       _run((generation) async {
         final document = _document;
         if (document == null) return;
-        final adopted = await vaultOpenFlow.reloadAndAdopt(
+        await vaultOpenFlow.reloadAndAdopt(
           document.id,
           read: files.refresh,
           isCurrent: () => !_disposed && generation == _generation,
           adopt: (selected) => _adopt(selected, generation),
           remember: false,
+          afterAdoption: (_) => _unlock(password, generation),
         );
-        if (adopted) await _unlock(password, generation);
       });
 
   Future<void> _unlock(String password, int generation) async {

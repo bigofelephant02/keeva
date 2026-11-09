@@ -77,6 +77,7 @@ class VaultOpenFlow<T> {
     required bool Function() isCurrent,
     required FutureOr<void> Function(T) adopt,
     bool remember = true,
+    Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
     try {
       if (!isCurrent()) return false;
@@ -84,6 +85,12 @@ class VaultOpenFlow<T> {
       if (remember) await _rememberAdoptedSelection(selected, isCurrent);
     } finally {
       await releaseUnretained(selected);
+    }
+    final id = _selectionId(selected);
+    bool retained() => isCurrent() && _retainedSelection() == id;
+    if (afterAdoption != null) {
+      if (!retained()) return false;
+      await afterAdoption(retained);
     }
     return isCurrent();
   }
@@ -109,6 +116,7 @@ class VaultOpenFlow<T> {
     required bool Function() isCurrent,
     required FutureOr<void> Function(T) adopt,
     bool remember = true,
+    Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
     if (!isCurrent()) return false;
     if (selection == null || selection.isEmpty) {
@@ -120,7 +128,11 @@ class VaultOpenFlow<T> {
     }
     final selected = await _readExisting(() => read(selection));
     return adoptSelection(
-      selected, isCurrent: isCurrent, adopt: adopt, remember: remember,
+      selected,
+      isCurrent: isCurrent,
+      adopt: adopt,
+      remember: remember,
+      afterAdoption: afterAdoption,
     );
   }
 

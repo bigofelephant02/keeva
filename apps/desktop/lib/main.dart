@@ -3239,14 +3239,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final result = created;
     if (result == null) return;
     final selection = result.location.selection;
-    bool current() => currentIntent() && sourceSelection == selection;
-    final adopted = await openFlow.adoptSelection(
+    await openFlow.adoptSelection(
       result.location,
       isCurrent: () => currentIntent() &&
           (sourceSelection == originalSelection || sourceSelection == selection),
       adopt: adoptLocation,
+      afterAdoption: (_) => unlockWithRecovery(suppliedSecret: result.password),
     );
-    if (adopted && current()) await unlockWithRecovery(suppliedSecret: result.password);
   }
 
   Future<void> loadGroups({bool more = false}) async {
