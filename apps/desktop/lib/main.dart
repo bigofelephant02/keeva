@@ -1729,13 +1729,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     VaultLocation location,
     bool Function() isCurrent,
     void Function() committing,
-    bool _,
+    bool refreshing,
   ) {
     if (!isCurrent()) return;
     setState(() {
       committing();
       resetSessionView(() => sessionController.publishSelection(
         location,
+        refreshing: refreshing,
         revokeCapabilities: invalidateClipboardPresentation,
       ));
       error = null;

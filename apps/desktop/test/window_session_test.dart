@@ -24,10 +24,10 @@ void main() {
     ));
     controller.vaultTitle = 'Synthetic title';
 
-    controller.refreshSelection(const VaultLocation(
-      selection: 'synthetic-source',
-      name: 'Refreshed.kdbx',
-    ));
+    controller.publishSelection(
+      const VaultLocation(selection: 'synthetic-source', name: 'Refreshed.kdbx'),
+      refreshing: true,
+    );
 
     expect(controller.selectedFilename, 'Refreshed.kdbx');
     expect(controller.vaultTitle, 'Synthetic title');

@@ -130,6 +130,9 @@ class VaultOpenFlow<T extends VaultLocation> {
     void committing() => replaced = _retainedSelection();
     try {
       if (!isCurrent()) return false;
+      if (refreshing && _retainedSelection() != id) {
+        throw StateError('A source refresh must retain the current selection');
+      }
       if (selected case final PreparedVaultLocation prepared) {
         await prepared.adopt();
         if (!isCurrent()) return false;

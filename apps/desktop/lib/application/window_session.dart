@@ -528,25 +528,26 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     return true;
   }
 
-  /// Commit a checked file selection and discard the previous workspace.
-  void publishSelection(VaultLocation location, {VoidCallback? revokeCapabilities}) {
-    _connectionInterrupted = false;
-    _replaceSelection(
-      (id: location.selection, filename: location.name),
-      revokeCapabilities: revokeCapabilities,
-    );
-  }
-
-  /// Refreshing the same file retires the old source without losing its title.
-  void refreshSelection(VaultLocation location, {VoidCallback? revokeCapabilities}) {
-    if (selectedSource != location.selection) {
-      throw StateError('A source refresh must retain the current selection');
+  /// Publish a checked file selection. Refreshes retain the current title and navigation.
+  void publishSelection(
+    VaultLocation location, {
+    bool refreshing = false,
+    VoidCallback? revokeCapabilities,
+  }) {
+    final selection = (id: location.selection, filename: location.name);
+    if (refreshing) {
+      if (selectedSource != location.selection) {
+        throw StateError('A source refresh must retain the current selection');
+      }
+      clearSession(
+        selection: selection,
+        preserveVaultTitle: true,
+        revokeCapabilities: revokeCapabilities,
+      );
+      return;
     }
-    clearSession(
-      selection: (id: location.selection, filename: location.name),
-      preserveVaultTitle: true,
-      revokeCapabilities: revokeCapabilities,
-    );
+    _connectionInterrupted = false;
+    _replaceSelection(selection, revokeCapabilities: revokeCapabilities);
   }
 
   /// A source may change before its picker returns a checked selection.
