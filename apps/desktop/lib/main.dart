@@ -599,6 +599,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool Function() current,
   ) {
     final services = ref.read(platformServicesProvider);
+    final preferences = ref.read(appPreferencesProvider.notifier);
+    final makeWriteAccess = services.safeWriteAccess;
     return RustVaultWorkspaceAccess(
       session,
       current,
@@ -608,8 +610,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       vaultNavigationStore: services.vaultNavigationStore,
       websiteLauncher: services.websiteLauncher,
       attachmentExportAccess: services.attachmentExportAccess,
-      writeAccess: session.editable && services.safeWriteAccess != null
-          ? () => services.safeWriteAccess!
+      writeAccess: session.editable && makeWriteAccess != null
+          ? () => makeWriteAccess(preferences.readSavePolicy)
           : null,
       authorizeWrite: () async => current() && await authorizeSelectedEditing(token),
       onWriteAuthorizationChanged: (canSave) {

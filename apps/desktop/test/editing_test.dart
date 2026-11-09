@@ -879,8 +879,6 @@ class SyntheticCore {
           'handle': 1,
           'epoch': 1,
           'registration': 23,
-          'backupEnabled': true,
-          'backupLimit': 12,
         };
       case 'refreshSavedLocation':
         expectSync(args.keys.toSet(), {

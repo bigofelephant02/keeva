@@ -1124,13 +1124,11 @@ class CoreBridge {
                   local.acceptsSession(handle: handle, epoch: epoch) else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
-            let backupEnabled = preferences.backupEnabled, backupLimit = preferences.backupLimit
             work(result) {
                 let identity = try local.prepareSaveScopePort().scopeIdentity
                 return ["host": identity.host, "writer": identity.writer,
                         "handle": identity.handle, "epoch": identity.epoch,
-                        "registration": identity.registration,
-                        "backupEnabled": backupEnabled, "backupLimit": backupLimit] as [String: Any]
+                        "registration": identity.registration] as [String: Any]
             }
         case "refreshSavedLocation":
             guard Set(args.keys) == Set(["host", "writer", "handle", "epoch", "revision", "vaultName", "vaultNameVerified"]),

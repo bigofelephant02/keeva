@@ -46,10 +46,15 @@ abstract interface class AttachmentWriteAccess implements SafeWriteAccess {
   Future<void> releaseStaging(BridgeUnlockState session, Iterable<String> tokens);
 }
 
+typedef SessionSaveAccessFactory = SafeWriteAccess Function(
+  Future<BridgeSafeSavePolicy> Function() readPolicy,
+);
+
 class ChannelSafeWriteAccess implements SafeWriteAccess {
-  const ChannelSafeWriteAccess(this.channel);
+  const ChannelSafeWriteAccess(this.channel, this.readPolicy);
 
   final MethodChannel channel;
+  final Future<BridgeSafeSavePolicy> Function() readPolicy;
 
   @override
   Future<SafeWriteScope?> scope(BridgeUnlockState session) async {
@@ -61,9 +66,8 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
     final host = raw['host'], writer = raw['writer'];
     final handle = raw['handle'], epoch = raw['epoch'];
     final registration = raw['registration'];
-    final backupEnabled = raw['backupEnabled'], backupLimit = raw['backupLimit'];
     if (host is! int || writer is! int || handle is! int || epoch is! int ||
-        registration is! int || backupEnabled is! bool || backupLimit is! int) {
+        registration is! int) {
       throw invalidSafeWriteScope();
     }
     return SafeWriteScope(
@@ -74,10 +78,7 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
         epoch: BigInt.from(epoch),
         registration: BigInt.from(registration),
       ),
-      policy: BridgeSafeSavePolicy(
-        automaticEnabled: backupEnabled,
-        retentionLimit: backupLimit,
-      ),
+      policy: await readPolicy(),
     );
   }
 
@@ -108,7 +109,7 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
 
 class MacosSafeWriteAccess extends ChannelSafeWriteAccess
     implements AttachmentWriteAccess {
-  const MacosSafeWriteAccess(super.channel);
+  const MacosSafeWriteAccess(super.channel, super.readPolicy);
 
   @override
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async =>
@@ -120,7 +121,3 @@ class MacosSafeWriteAccess extends ChannelSafeWriteAccess
     await Future.wait(tokens.map(staging.discard));
   }
 }
-
-const macosSafeWriteAccess = MacosSafeWriteAccess(
-  MethodChannel('dev.keeplune/core'),
-);

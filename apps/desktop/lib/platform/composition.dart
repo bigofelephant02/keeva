@@ -125,7 +125,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         select: () => channel.invokeMethod<String>('selectTotpQrImage'),
         paste: () => channel.invokeMethod<String>('pasteTotpQrImage'),
       ),
-      safeWriteAccess: macosSafeWriteAccess,
+      safeWriteAccess: (readPolicy) => MacosSafeWriteAccess(channel, readPolicy),
       vaultCreationAccess: const ChannelVaultCreationAccess(channel),
       attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
       websiteLauncher: const MacosWebsiteLauncher(channel),

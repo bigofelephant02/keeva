@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../platform/composition.dart';
 import '../platform/preference_storage.dart';
 import '../preferences_dialog.dart';
+import '../src/rust/api.dart' show BridgeSafeSavePolicy;
 
 final appPreferencesProvider =
     NotifierProvider<AppPreferencesController, AppPreferences>(
@@ -57,6 +58,14 @@ class AppPreferencesController extends Notifier<AppPreferences> {
   Future<bool> restoreRecentOnStartup() async {
     await ensureLoaded();
     return !disposed && state.restoreRecentVault;
+  }
+
+  Future<BridgeSafeSavePolicy> readSavePolicy() async {
+    await ensureLoaded();
+    return BridgeSafeSavePolicy(
+      automaticEnabled: state.backupEnabled,
+      retentionLimit: state.backupLimit,
+    );
   }
 
   void acceptPlatformUpdate(AppPreferences value) {

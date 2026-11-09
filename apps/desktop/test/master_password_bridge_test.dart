@@ -8,6 +8,14 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
+final macosSafeWriteAccess = MacosSafeWriteAccess(
+  const MethodChannel('dev.keeplune/core'),
+  () async => const frb.BridgeSafeSavePolicy(
+    automaticEnabled: false,
+    retentionLimit: 6,
+  ),
+);
+
 frb.BridgeSaveState state({
   int epoch = 1,
   int revision = 7,
@@ -88,8 +96,6 @@ void main() {
             'handle': 1,
             'epoch': 1,
             'registration': 23,
-            'backupEnabled': false,
-            'backupLimit': 6,
           };
         });
   });

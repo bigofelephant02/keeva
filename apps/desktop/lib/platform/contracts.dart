@@ -144,7 +144,7 @@ class PlatformServices {
   final PreferenceStorage? preferences;
   final Future<void> Function()? openPreferencesWindow;
   final DocumentPublication? documentPublication;
-  final SafeWriteAccess? safeWriteAccess;
+  final SessionSaveAccessFactory? safeWriteAccess;
   final DocumentSaveAccessFactory? documentRecoverySaveAccess;
   final DocumentSaveAccessFactory? documentEditingSaveAccess;
   final AttachmentExportAccess? attachmentExportAccess;

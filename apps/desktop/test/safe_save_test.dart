@@ -14,6 +14,14 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
+final macosSafeWriteAccess = MacosSafeWriteAccess(
+  const MethodChannel('dev.keeplune/core'),
+  () async => const frb.BridgeSafeSavePolicy(
+    automaticEnabled: false,
+    retentionLimit: 6,
+  ),
+);
+
 class _FailingClose implements SafeWriteAccess {
   _FailingClose(this.access);
   final SafeWriteAccess access;
@@ -221,8 +229,6 @@ void main() {
       'handle': 1,
       'epoch': 1,
       'registration': 23,
-      'backupEnabled': false,
-      'backupLimit': 6,
     };
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -469,8 +475,6 @@ void main() {
     'handle',
     'epoch',
     'registration',
-    'backupEnabled',
-    'backupLimit',
   ]) {
     test('missing $key rejects before write', () async {
       scope.remove(key);
@@ -493,8 +497,6 @@ void main() {
     ('epoch', 2),
     ('writer', 0),
     ('registration', -1),
-    ('backupLimit', 0),
-    ('backupLimit', 0x100000000),
   ]) {
     test('invalid scope ${pair.$1} ${pair.$2} rejects', () async {
       scope[pair.$1] = pair.$2;

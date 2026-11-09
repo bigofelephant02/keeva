@@ -11,6 +11,14 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
+final macosSafeWriteAccess = MacosSafeWriteAccess(
+  const MethodChannel('dev.keeplune/core'),
+  () async => const frb.BridgeSafeSavePolicy(
+    automaticEnabled: true,
+    retentionLimit: 12,
+  ),
+);
+
 class WorkspaceApi extends SyntheticRustApi {
   frb.BridgeEntryWorkspace? payload;
   frb.BridgeSaveState? response;
@@ -149,8 +157,6 @@ void main() {
             'handle': 1,
             'epoch': 1,
             'registration': 23,
-            'backupEnabled': true,
-            'backupLimit': 12,
           };
         });
   });
