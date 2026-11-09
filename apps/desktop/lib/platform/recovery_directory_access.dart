@@ -91,14 +91,15 @@ class ChannelRecoveryDirectoryAccess {
     }
     Future<void> release() async {
       try {
-        await channel.invokeMethod<bool>(closeMethod, {
+        final reply = await channel.invokeMethod<Object>(closeMethod, {
           'registration': registration,
         });
+        if (reply is! bool) {
+          throw PlatformException(code: 'recovery_release_unconfirmed');
+        }
       } on MissingPluginException {
         // TODO: Register recovery directory release on the host.
         throw UnimplementedError('Recovery directory method $closeMethod is not registered');
-      } on PlatformException {
-        // The exact source may already have been retired.
       }
     }
 

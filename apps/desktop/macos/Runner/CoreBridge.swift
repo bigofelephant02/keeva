@@ -358,6 +358,14 @@ class CoreBridge {
         channel?.invokeMethod(status == KL_OK ? "locked" : "lockRevocationFailed", arguments: nil)
     }
 
+    private func respondScopeWithdrawal(_ status: UInt32, _ result: FlutterResult) {
+        if status == KL_OK || status == KL_INVALID_HANDLE {
+            result(status == KL_OK)
+        } else {
+            result(failure(NativeCoreFailure(status: status)))
+        }
+    }
+
     private func failure(_ error: Error) -> FlutterError {
         if let error = error as? NativeWebsiteFailure {
             let message: String
@@ -1175,9 +1183,9 @@ class CoreBridge {
             }
         case "closeRecoveryReadScope":
             guard let registration = args["registration"] as? UInt64,
-                  recoveryReadScope?.registration == registration else { result(false); return }
-            recoveryReadScope?.close(); recoveryReadScope = nil
-            result(true)
+                  let scope = recoveryReadScope, scope.registration == registration else { result(false); return }
+            recoveryReadScope = nil
+            respondScopeWithdrawal(scope.close(), result)
         case "entryMetadata", "compareAndSetEntryMetadata":
             guard args["host"] as? UInt64 == host,
                   args["selection"] as? String == selectionID,
@@ -1304,11 +1312,7 @@ class CoreBridge {
                   args["registration"] as? UInt64 == scope.registration else { result(false); return }
             let status = scope.close()
             attachmentExportScope = nil
-            if status == KL_OK || status == KL_INVALID_HANDLE {
-                result(status == KL_OK)
-            } else {
-                result(failure(NativeCoreFailure(status: status)))
-            }
+            respondScopeWithdrawal(status, result)
         case "selectVaultWriteScope": selectVaultWriteScope(args, result)
         case "adoptEditingAuthorization": adoptEditingAuthorization(args, result)
         case "closeEditingAuthorizationScope": closeEditingAuthorizationScope(args, result)
@@ -1389,11 +1393,12 @@ class CoreBridge {
                 } catch { writes.shutdown(); throw error }
             }
         case "closeCleanupRecoveryScope":
-            guard args["registration"] as? UInt64 == recoveryCleanupCapability?.scope.registration else {
+            guard let capability = recoveryCleanupCapability,
+                  args["registration"] as? UInt64 == capability.scope.registration else {
                 result(false); return
             }
             recoveryCleanupCapability = nil
-            result(true)
+            respondScopeWithdrawal(capability.scope.close(), result)
         case "requestQuit":
             result(true)
             DispatchQueue.main.async { NSApp.terminate(nil) }
@@ -1437,8 +1442,7 @@ class CoreBridge {
                 result(false); return
             }
             restoreUnlockSelection = nil
-            choice.scope.close()
-            result(true)
+            respondScopeWithdrawal(choice.scope.close(), result)
         case "prepareUnlock":
             guard Set(args.keys) == Set(["selection", "attempt"]),
                   args["selection"] as? String == selectionID, let selectionID, let source = binding,

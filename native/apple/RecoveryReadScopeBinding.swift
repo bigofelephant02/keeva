@@ -46,11 +46,12 @@ final class NativeRecoveryReadScopeRegistration: @unchecked Sendable {
         self.host = host; self.source = source; self.registration = registration; self.provider = provider
     }
     deinit { close() }
-    func close() {
+    @discardableResult
+    func close() -> UInt32 {
         mutex.lock()
-        guard !closed else { mutex.unlock(); return }
+        guard !closed else { mutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
         closed = true
         mutex.unlock()
-        _ = kl_recovery_read_scope_unregister(host, registration)
+        return kl_recovery_read_scope_unregister(host, registration)
     }
 }

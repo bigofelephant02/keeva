@@ -116,7 +116,8 @@ Future<VaultRecoveryStatus> readRecoveryState({
     try {
       await lease.release();
     } on Exception {
-      // A stale grant cannot alter the result of the current inspection.
+      if (!isCurrent()) throw _stale();
+      throw _unavailable();
     }
   }
   if (!isCurrent()) throw _stale();

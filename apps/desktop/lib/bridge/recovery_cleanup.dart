@@ -39,7 +39,7 @@ Future<void> cleanupSavedRecovery({
     try {
       await lease.release();
     } on Exception {
-      // The exact source may already have been retired.
+      throw _uncertain();
     }
   }
   if (!isCurrent()) throw _uncertain();

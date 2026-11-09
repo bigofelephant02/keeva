@@ -333,18 +333,24 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
       auto unregister = reinterpret_cast<decltype(&kl_restore_scope_unregister)>(
           dlsym(library, read_only ? "kl_recovery_read_scope_unregister"
                                    : "kl_restore_scope_unregister"));
+      if (unregister == nullptr) {
+        dlclose(library);
+        fl_method_call_respond_not_implemented(call, nullptr);
+        return;
+      }
       registration = output_argument(args, "registration");
-      if (unregister != nullptr && registration != 0) status = unregister(host, registration);
+      if (registration != 0) status = unregister(host, registration);
     }
     dlclose(library);
   }
-  if (status != KL_OK || (prepare && registration == 0)) {
+  const bool already_retired = !prepare && !save && status == KL_INVALID_HANDLE;
+  if ((!already_retired && status != KL_OK) || (prepare && registration == 0)) {
     fl_method_call_respond_error(call, "file_access", "无法取得密码库恢复目录授权。", nullptr, nullptr);
     return;
   }
   g_autoptr(FlValue) value = prepare
       ? fl_value_new_int(registration)
-      : fl_value_new_bool(true);
+      : fl_value_new_bool(!already_retired);
   fl_method_call_respond_success(call, value, nullptr);
 }
 

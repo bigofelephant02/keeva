@@ -152,16 +152,8 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<void> closeRecoveryRead(BigInt host, int registration) async {
-    try {
-      await _invokeScope<bool>('closeDocumentRecoveryReadScope', {
-        'host': host.toInt(),
-        'registration': registration,
-      });
-    } on PlatformException {
-      // Lock or host retirement may already have closed the registration.
-    }
-  }
+  Future<void> closeRecoveryRead(BigInt host, int registration) =>
+      _closeRecoveryScope('closeDocumentRecoveryReadScope', host, registration);
 
   @override
   Future<int> openRestoreScope(String selection, BigInt host, BigInt source) async {
@@ -177,14 +169,16 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<void> closeRestoreScope(BigInt host, int registration) async {
-    try {
-      await _invokeScope<bool>('closeDocumentRestoreScope', {
-        'host': host.toInt(),
-        'registration': registration,
-      });
-    } on PlatformException {
-      // Lock or host retirement may already have closed the registration.
+  Future<void> closeRestoreScope(BigInt host, int registration) =>
+      _closeRecoveryScope('closeDocumentRestoreScope', host, registration);
+
+  Future<void> _closeRecoveryScope(String method, BigInt host, int registration) async {
+    final reply = await _invokeScope<Object>(method, {
+      'host': host.toInt(),
+      'registration': registration,
+    });
+    if (reply is! bool) {
+      throw PlatformException(code: 'recovery_release_unconfirmed');
     }
   }
 
