@@ -129,7 +129,7 @@ class VaultOpenFlow<T extends VaultLocation> {
       } finally {
         final previous = replaced;
         if (previous != null && previous != id) {
-          await _releaseUnretainedId(previous);
+          await releaseUnretainedSelection(previous);
         }
       }
       if (remember) await _rememberAdoptedSelection(selected, isCurrent);
@@ -203,18 +203,25 @@ class VaultOpenFlow<T extends VaultLocation> {
     } finally {
       if (ownsSelection && selection != null && selection.isNotEmpty &&
           selected?.selection != selection) {
-        await _releaseUnretainedId(selection);
+        await releaseUnretainedSelection(selection);
       }
     }
   }
 
   /// A late result or failed adoption must never close the active selection.
   Future<void> releaseUnretained(T selected) =>
-      _releaseUnretainedId(selected.selection);
+      releaseUnretainedSelection(selected.selection);
 
-  Future<void> _releaseUnretainedId(String id) async {
+  Future<void> releaseUnretainedSelection(String id) async {
     if (_retainedSelection() == id) return;
-    if (await releaseRetiredVaultSelection(() => _files.release(id))) {
+    final bool released;
+    try {
+      released = await _files.release(id);
+    } on Exception {
+      // The platform may have already retired this grant.
+      return;
+    }
+    if (released) {
       _onReleased?.call(id);
     }
   }
@@ -315,16 +322,6 @@ class VaultOpenFlow<T extends VaultLocation> {
         if (active()) changed();
       }
     }
-  }
-}
-
-/// A retired selection may already have been released by its platform.
-Future<bool> releaseRetiredVaultSelection(Future<bool> Function() release) async {
-  try {
-    return await release();
-  } on Exception {
-    // An operational cleanup failure must not change the active selection.
-    return false;
   }
 }
 

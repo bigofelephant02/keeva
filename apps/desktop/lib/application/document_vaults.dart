@@ -566,7 +566,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
     } finally {
       if (selection != null) {
-        unawaited(releaseRetiredVaultSelection(() => files.release(selection)));
+        unawaited(vaultOpenFlow.releaseUnretainedSelection(selection));
       }
       if (_ownsWindowSession) _windowSession.dispose();
       super.dispose();
