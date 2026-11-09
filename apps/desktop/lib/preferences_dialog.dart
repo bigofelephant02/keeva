@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 
+import 'platform/backup_location_access.dart';
+
+export 'platform/backup_location_access.dart' show BackupLocationSnapshot;
+
 class AppPreferences {
   final String appearance, listDensity;
   final int idleMinutes, clipboardSeconds, backupLimit;
@@ -142,49 +146,6 @@ class AppPreferences {
     backupEnabled: backupEnabled ?? this.backupEnabled,
     backupLimit: backupLimit ?? this.backupLimit,
   );
-}
-
-/// Display-only location metadata. Bookmarks and write authority stay native.
-class BackupLocationSnapshot {
-  const BackupLocationSnapshot({
-    required this.isDefault,
-    required this.path,
-    required this.available,
-    required this.canChange,
-  });
-  final bool isDefault, available, canChange;
-  final String path;
-  static BackupLocationSnapshot? parse(Object? raw) {
-    if (raw is! Map ||
-        raw.length != 4 ||
-        !raw.keys.toSet().containsAll({
-          'isDefault',
-          'path',
-          'available',
-          'canChange',
-        }) ||
-        raw['isDefault'] is! bool ||
-        raw['available'] is! bool ||
-        raw['canChange'] is! bool ||
-        raw['path'] is! String)
-      return null;
-    final path = raw['path'] as String;
-    final unavailableUnknownExternal =
-        path.isEmpty && raw['isDefault'] == false && raw['available'] == false;
-    if (!unavailableUnknownExternal &&
-        (path.isEmpty ||
-            path.codeUnits.any((value) => value < 32 || value == 127) ||
-            !(path.startsWith('/') ||
-                RegExp(r'^[A-Za-z]:[\/]').hasMatch(path) ||
-                path.startsWith('\\'))))
-      return null;
-    return BackupLocationSnapshot(
-      isDefault: raw['isDefault'] as bool,
-      path: path,
-      available: raw['available'] as bool,
-      canChange: raw['canChange'] as bool,
-    );
-  }
 }
 
 /// Non-sensitive display projection supplied by the main Flutter host after a
@@ -523,6 +484,7 @@ Future<void> showPreferencesAutosaveDialog({
   required BuildContext context,
   required AppPreferences initial,
   required Future<AppPreferences> Function(AppPreferences) save,
+  BackupLocationAccess? backupLocationAccess,
   bool useRootNavigator = true,
   ValueChanged<BuildContext>? onDialogOpened,
 }) => showDialog<void>(
@@ -534,6 +496,7 @@ Future<void> showPreferencesAutosaveDialog({
     return PreferencesAutosaveDialog(
       initial: initial,
       save: save,
+      backupLocationAccess: backupLocationAccess,
     );
   },
 );
@@ -543,9 +506,11 @@ class PreferencesAutosaveDialog extends StatefulWidget {
     super.key,
     required this.initial,
     required this.save,
+    this.backupLocationAccess,
   });
 
   final AppPreferences initial;
+  final BackupLocationAccess? backupLocationAccess;
   final Future<AppPreferences> Function(AppPreferences) save;
 
   @override
@@ -555,11 +520,35 @@ class PreferencesAutosaveDialog extends StatefulWidget {
 
 class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
   late AppPreferences value = widget.initial;
-  bool saving = false;
-  String? error;
+  bool saving = false, changingLocation = false;
+  String? error, locationError;
+  BackupLocationSnapshot? backupLocation;
+
+  @override
+  void initState() {
+    super.initState();
+    final access = widget.backupLocationAccess;
+    if (access != null) updateLocation(access.read);
+  }
+
+  Future<void> updateLocation(Future<BackupLocationSnapshot?> Function() action) async {
+    if (saving || changingLocation) return;
+    setState(() {
+      changingLocation = true;
+      locationError = null;
+    });
+    try {
+      final location = await action();
+      if (mounted && location != null) setState(() => backupLocation = location);
+    } on Exception {
+      if (mounted) setState(() => locationError = '无法确认当前备份位置，请重试。');
+    } finally {
+      if (mounted) setState(() => changingLocation = false);
+    }
+  }
 
   Future<void> save(AppPreferences next) async {
-    if (saving) return;
+    if (saving || changingLocation) return;
     setState(() {
       value = next;
       saving = true;
@@ -581,7 +570,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !saving,
+    canPop: !saving && !changingLocation,
     child: KAlertDialog(
       title: const Text('设置'),
       content: SizedBox(
@@ -592,14 +581,32 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
             children: [
               PreferencesForm(
                 value: value,
-                enabled: !saving,
+                enabled: !saving && !changingLocation,
+                backupLocation: backupLocation,
+                onChooseBackupLocation: locationError != null || widget.backupLocationAccess == null
+                    ? null
+                    : () => updateLocation(widget.backupLocationAccess!.choose),
+                onUseDefaultBackupLocation: locationError != null || widget.backupLocationAccess == null
+                    ? null
+                    : () => updateLocation(widget.backupLocationAccess!.useDefault),
                 onChanged: save,
               ),
+              if (locationError case final message?)
+                KNotice(
+                  message,
+                  kind: KNoticeKind.error,
+                  action: KTextAction(
+                    onPressed: saving || changingLocation
+                        ? null
+                        : () => updateLocation(widget.backupLocationAccess!.read),
+                    child: const Text('重新读取'),
+                  ),
+                ),
               const SizedBox(height: KSpace.fieldGap),
               PreferencesSaveStatus(
                 status: saving ? '正在保存…' : '更改会自动保存',
                 error: error,
-                errorAction: saving ? null : () => save(value),
+                errorAction: saving || changingLocation ? null : () => save(value),
               ),
             ],
           ),
@@ -607,7 +614,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
       ),
       actions: [
         KTextAction(
-          onPressed: saving ? null : () => Navigator.pop(context),
+          onPressed: saving || changingLocation ? null : () => Navigator.pop(context),
           child: const Text('关闭'),
         ),
       ],

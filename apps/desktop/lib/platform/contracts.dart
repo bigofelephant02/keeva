@@ -8,6 +8,7 @@ import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
 import 'safe_write_access.dart';
 import 'preference_storage.dart';
+import 'backup_location_access.dart';
 import 'content_actions.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
@@ -144,6 +145,7 @@ class PlatformServices {
     this.totpQrImages,
     this.secureInput,
     this.preferences,
+    this.backupLocationAccess,
     this.settingsInSeparateWindow = false,
     this.openPreferencesWindow,
     this.safeWriteAccess,
@@ -174,6 +176,7 @@ class PlatformServices {
   final TotpQrImages? totpQrImages;
   final SecureInputAccess? secureInput;
   final PreferenceReader? preferences;
+  final BackupLocationAccess? backupLocationAccess;
   final bool settingsInSeparateWindow;
   final Future<void> Function()? openPreferencesWindow;
   final SessionSaveAccessFactory? safeWriteAccess;

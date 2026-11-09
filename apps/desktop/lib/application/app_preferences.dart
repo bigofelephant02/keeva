@@ -127,6 +127,7 @@ Future<void> runAppPreferences({
       context: context,
       initial: ref.read(appPreferencesProvider),
       save: preferences.save,
+      backupLocationAccess: services.backupLocationAccess,
       onDialogOpened: onDialogOpened,
     );
   } finally {
