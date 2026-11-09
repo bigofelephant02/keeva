@@ -252,15 +252,21 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
           dlsym(library, "kl_recovery_read_scope_register"));
       auto register_save = reinterpret_cast<decltype(&kl_local_save_port_register)>(
           dlsym(library, "kl_local_save_port_register"));
+      const bool registered = save ? register_save != nullptr
+          : (read_only ? register_read != nullptr : register_scope != nullptr);
+      if (!registered) {
+        dlclose(library);
+        fl_method_call_respond_not_implemented(call, nullptr);
+        return;
+      }
       const auto source = output_argument(args, "source");
       const auto* selection = string_argument(args, "selection");
       g_autofree gchar* resolved = read_only && selection != nullptr &&
           g_path_is_absolute(selection) ? realpath(selection, nullptr) : nullptr;
       const auto* path = read_only ? resolved : selection;
       struct stat selected {};
-      const bool available = save ? register_save != nullptr && writer != 0 &&
-          token.handle != 0 && token.epoch != 0
-          : source != 0 && (read_only ? register_read != nullptr : register_scope != nullptr);
+      const bool available = save ? writer != 0 && token.handle != 0 && token.epoch != 0
+          : source != 0;
       if (available && path != nullptr &&
           g_path_is_absolute(path) && lstat(path, &selected) == 0 &&
           S_ISREG(selected.st_mode)) {

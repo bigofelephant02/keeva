@@ -69,6 +69,9 @@ Future<VaultRecoveryStatus> readRecoveryState({
   final RecoveryDirectoryLease lease;
   try {
     lease = await access(selection);
+  } on MissingPluginException {
+    // TODO: Register private recovery reads when bringing up a new host.
+    throw UnimplementedError('Recovery read provider is not registered for this host');
   } on PlatformException catch (failure) {
     if (!isCurrent() || failure.code == 'core_4') throw _stale();
     throw _unavailable();
@@ -81,8 +84,11 @@ Future<VaultRecoveryStatus> readRecoveryState({
   final VaultRecoveryStatus status;
   try {
     if (!isCurrent()) throw _stale();
-    if (lease.registration <= BigInt.zero ||
-        lease.registration > BigInt.from(_maxInteger)) throw _unavailable();
+    final maximum = BigInt.from(_maxInteger);
+    if ([lease.host, lease.source, lease.registration]
+        .any((identity) => identity <= BigInt.zero || identity > maximum)) {
+      throw _unavailable();
+    }
     status = await _queryRecoveryDisposition(
       host: lease.host,
       source: lease.source,

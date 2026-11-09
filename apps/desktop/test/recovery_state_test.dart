@@ -135,6 +135,14 @@ void main() {
       },
     );
   }
+  test('unregistered recovery provider fails explicitly', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    await expectLater(read(), throwsA(isA<UnimplementedError>()));
+    expect(api.calls, 0);
+    expect(closed, isEmpty);
+  });
+
   test('missing private scope blocks inspection without dispatching a Rust query', () async {
     unavailable = true;
     await expectLater(read(), throwsA(isA<PlatformException>()));
