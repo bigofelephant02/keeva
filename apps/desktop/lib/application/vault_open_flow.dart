@@ -145,7 +145,7 @@ class VaultOpenFlow<T extends VaultLocation> {
       if (!retained()) return false;
       await afterAdoption(retained);
     }
-    return isCurrent();
+    return retained();
   }
 
   Future<void> _rememberAdoptedSelection(

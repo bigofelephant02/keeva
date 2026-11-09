@@ -475,16 +475,23 @@ void main() {
       onRememberFailure: fail,
     );
 
-    await flow.adoptSelection(_location('candidate'), isCurrent: () => true);
+    expect(
+      await flow.adoptSelection(_location('candidate'), isCurrent: () => true),
+      isFalse,
+    );
     expect(released, ['previous', 'candidate']);
   });
 
   test('opening a vault does not reload startup records', () async {
+    String? retained;
     final flow = _flow(
-      adopt: (selected, _) => expect(selected.selection, 'selected'),
+      adopt: (selected, _) {
+        expect(selected.selection, 'selected');
+        retained = selected.selection;
+      },
       remember: (_) async {},
       onRememberFailure: fail,
-      retainedSelection: () => null,
+      retainedSelection: () => retained,
       release: (_) async {},
       choose: () async => _location('selected'),
       reopen: (id) async => _location(id),
