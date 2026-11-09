@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../bridge_bootstrap.dart';
+import '../save_conflict_dialog.dart';
 import 'document_vaults.dart';
 import 'vault_entry_page.dart';
 import 'window_session.dart';
@@ -45,6 +46,20 @@ class AppEntry extends ConsumerWidget {
                   services: services,
                   runtime: runtime,
                   windowSession: windowRef.read(windowSessionProvider),
+                  onSaveConflict: (isCurrent) async {
+                    final confirmed = await confirmSaveConflictExit(
+                      context,
+                      isCurrent: isCurrent,
+                      sessionChanges: windowRef.read(windowSessionProvider),
+                    );
+                    if (!confirmed || !isCurrent()) return;
+                    final window = services.workspaceWindow;
+                    if (window == null) {
+                      // TODO: Supply application termination on document hosts.
+                      throw UnimplementedError('Application exit is not configured for this host');
+                    }
+                    await window.requestQuit();
+                  },
                   preferences: () => ref.read(appPreferencesProvider),
                   readSavePolicy: ref.read(appPreferencesProvider.notifier).readSavePolicy,
                   restoreRecentOnStartup: () => ref

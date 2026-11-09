@@ -62,6 +62,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.restoreRecentOnStartup,
     this.recoverySaveAccess,
     this.editingSaveAccess,
+    this.onSaveConflict,
     WindowSessionController? windowSession,
   }) : _windowSession = windowSession ?? WindowSessionController(),
        _ownsWindowSession = windowSession == null;
@@ -74,6 +75,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required AppPreferences Function() preferences,
     required ReadSavePolicy readSavePolicy,
     required Future<bool> Function() restoreRecentOnStartup,
+    Future<void> Function(bool Function() isCurrent)? onSaveConflict,
   }) {
     SafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
         factory == null ? null : (writer) => factory(writer, readSavePolicy);
@@ -91,12 +93,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       editingSaveAccess: bind(services.documentEditingSaveAccess),
       preferences: preferences,
       restoreRecentOnStartup: restoreRecentOnStartup,
+      onSaveConflict: onSaveConflict,
     );
   }
 
   final AppPreferences Function()? preferences;
   final SafeWriteAccess Function(int writer)? recoverySaveAccess;
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
+  final Future<void> Function(bool Function() isCurrent)? onSaveConflict;
   final Future<bool> Function()? restoreRecentOnStartup;
   final SensitiveClipboard? clipboard;
   final DocumentEntryMetadataAccess? documentEntryMetadata;
@@ -435,6 +439,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           access: recovery,
           isCurrent: current,
         );
+      } else if (disposition == VaultRecoveryStatus.conflict) {
+        await _reportSaveConflict(current);
+        return;
       } else if (disposition != VaultRecoveryStatus.none) {
         throw PlatformException(
           code: 'recovery_required',
@@ -530,8 +537,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           );
         } on PlatformException catch (issue) {
           if (!sameSession()) return;
-          if (issue.code == 'core_10') recoveredWorkspace.blockDocumentWrites();
           error = submittedSaveFailureMessage(issue);
+          if (issue.code == 'core_10') {
+            recoveredWorkspace.blockDocumentWrites();
+            await _reportSaveConflict(sameSession);
+          }
         }
       }
     } catch (_) {
@@ -543,6 +553,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }
       rethrow;
     }
+  }
+
+  Future<void> _reportSaveConflict(bool Function() isCurrent) async {
+    if (!isCurrent()) return;
+    final report = onSaveConflict;
+    if (report == null) {
+      throw StateError('The document window must handle save conflicts');
+    }
+    await report(isCurrent);
   }
 
   void _revokeOpening() {

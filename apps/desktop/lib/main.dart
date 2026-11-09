@@ -3015,16 +3015,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!mounted || started != operation) return;
     final session = sessionController.value;
     workspaceAccess?.blockDocumentWrites();
-    final shouldQuit = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialog) {
-        editorContext = dialog;
-        return const SaveConflictDialog();
-      },
+    final shouldQuit = await confirmSaveConflictExit(
+      context,
+      isCurrent: () => mounted && identical(session, sessionController.value),
+      onOpened: (dialog) => editorContext = dialog,
     );
     editorContext = null;
-    if (!mounted || !identical(session, sessionController.value) || shouldQuit != true) return;
+    if (!mounted || !identical(session, sessionController.value) || !shouldQuit) return;
     final window = workspaceWindow;
     if (window == null) {
       // TODO: Add application termination to the remaining desktop hosts.
