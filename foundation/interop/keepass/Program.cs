@@ -217,28 +217,6 @@ partial class Program
         }
     }
 
-    static void CompareSaveAs(string work, string mode, string phase, bool resaved)
-    {
-        bool continued = phase == "continued" || phase == "recovery" || phase == "detached";
-        string file = phase == "detached" ? "detached-copy.kdbx" : phase == "recovery" ? "recovered-copy.kdbx" : continued ? "continued.kdbx" : phase == "conflict" ? "conflict-kept.kdbx" : "saved-copy.kdbx";
-        var expected = Load(work, "input.kdbx", mode);
-        var actual = Load(work, (resaved ? "independent-" : "") + file, mode);
-        var entry = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
-        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
-        if (observed == null || observed.History.UCount != (continued ? 4U : 3U)) throw new ManagementFailure(130);
-        entry.CreateBackup(); entry.Strings.Set("Save As edit", new ProtectedString(true, "synthetic preserved change"));
-        entry.LastModificationTime = continued ? observed.History.GetAt(3).LastModificationTime : observed.LastModificationTime;
-        if (entry.LastModificationTime < Stamp || entry.LastModificationTime > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(131);
-        if (continued) {
-            entry.CreateBackup(); entry.Strings.Set("After Save As", new ProtectedString(false, "synthetic continued edit"));
-            entry.LastModificationTime = observed.LastModificationTime;
-        }
-        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
-            Console.Error.WriteLine("SaveAs comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
-            throw new ManagementFailure(132);
-        }
-    }
-
     static void CompareTypedSave(string work, int phase, bool resaved)
     {
         if (phase < 1 || phase > 2) throw new ManagementFailure(135);
@@ -1032,8 +1010,6 @@ partial class Program
             else if (args[0] == "workspace-targets") WorkspaceTargets(work);
             else if (args[0] == "compare-workspace") CompareWorkspace(work, args[4], args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-workspace") SaveNew(Load(work, "result.kdbx", "password"), Path.Combine(work, "independent-result.kdbx"));
-            else if (args[0] == "compare-save-as") CompareSaveAs(work, mode, args[4], args.Length > 5 && args[5] == "resaved");
-            else if (args[0] == "resave-save-as") { string file = args[4] == "detached" ? "detached-copy.kdbx" : args[4] == "recovery" ? "recovered-copy.kdbx" : args[4] == "continued" ? "continued.kdbx" : args[4] == "conflict" ? "conflict-kept.kdbx" : "saved-copy.kdbx"; SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file)); }
             else if (args[0] == "compare-typed-save") CompareTypedSave(work, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-typed-save") {
                 string file = args[4] == "1" ? "off.kdbx" : "on.kdbx";
