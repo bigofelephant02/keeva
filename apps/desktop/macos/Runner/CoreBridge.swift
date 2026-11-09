@@ -1384,6 +1384,7 @@ class CoreBridge {
                   let revision = args["revision"] as? UInt64,
                   let nameVerified = args["vaultNameVerified"] as? Bool,
                   args["vaultName"] is NSNull || args["vaultName"] is String,
+                  nameVerified || args["vaultName"] is NSNull,
                   ((args["vaultName"] as? String)?.utf8.count ?? 0) <= 32768,
                   activeSession?.handle == handle, activeSession?.epoch == epoch,
                   local.acceptsSession(handle: handle, epoch: epoch) else {

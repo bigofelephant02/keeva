@@ -67,11 +67,17 @@ class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
 
   @override
   Future<SafeWriteScope> scope(BridgeUnlockState session) async {
-    final raw = await channel.invokeMapMethod<String, dynamic>('saveScopeIdentity', {
-      'handle': session.handle,
-      'epoch': session.epoch,
-    });
-    if (raw == null) throw invalidSafeWriteScope();
+    final Object? raw;
+    try {
+      raw = await channel.invokeMethod<Object>('saveScopeIdentity', {
+        'handle': session.handle,
+        'epoch': session.epoch,
+      });
+    } on MissingPluginException {
+      // TODO: Register the save scope capability on writable hosts.
+      throw UnimplementedError('Save scope provider is not registered for this host');
+    }
+    if (raw is! Map) throw invalidSafeWriteScope();
     final host = raw['host'], writer = raw['writer'];
     final handle = raw['handle'], epoch = raw['epoch'];
     final registration = raw['registration'];
