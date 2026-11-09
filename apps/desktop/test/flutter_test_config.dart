@@ -1067,6 +1067,18 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt expectedRevision,
     required frb.BridgeEntryWorkspace workspace,
   }) async {
+    // Keep fixture events for the attachment dialog while exercising the shared FRB method.
+    if (workspace.id != null && workspace.group == null && workspace.tags == null &&
+        workspace.fields.isEmpty && workspace.removeAttachments.isEmpty &&
+        workspace.attachmentTokens.length == 1) {
+      final state = await _workspaceCall(
+        'syntheticAddEntryAttachment',
+        request,
+        expectedRevision,
+        {'id': workspace.id, 'token': workspace.attachmentTokens.single},
+      );
+      return frb.BridgeEntryWorkspaceResult(state: state, entryId: workspace.id!);
+    }
     final state = await _workspaceCall(
       'syntheticCommitEntryWorkspace',
       request,
@@ -1094,18 +1106,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
-  Future<frb.BridgeSaveState> crateApiAddEntryAttachment({
-    required frb.BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String id,
-    required String attachmentToken,
-  }) => _workspaceCall(
-    'syntheticAddEntryAttachment',
-    request,
-    expectedRevision,
-    {'id': id, 'token': attachmentToken},
-  );
   @override
   Future<void> crateApiDiscardStagedAttachments({
     required frb.BridgeSafeSaveRequest request,

@@ -61,19 +61,6 @@ class WorkspaceApi extends SyntheticRustApi {
   }
 
   @override
-  Future<frb.BridgeSaveState> crateApiAddEntryAttachment({
-    required frb.BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String id,
-    required String attachmentToken,
-  }) async {
-    check(request, expectedRevision);
-    expectSync(id, 'entry');
-    expectSync(attachmentToken, 'opaque-token');
-    return accepted;
-  }
-
-  @override
   Future<void> crateApiDiscardStagedAttachments({
     required frb.BridgeSafeSaveRequest request,
     required List<String> tokens,
@@ -285,6 +272,9 @@ void main() {
         ),
         8,
       );
+      expect(api.payload?.id, 'entry');
+      expect(api.payload?.fields, isEmpty);
+      expect(api.payload?.attachmentTokens, ['opaque-token']);
       expect(api.calls, 1);
     },
   );

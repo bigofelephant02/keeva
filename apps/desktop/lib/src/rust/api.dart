@@ -218,18 +218,6 @@ Future<BridgeEntryWorkspaceResult> commitEntryWorkspace({
   workspace: workspace,
 );
 
-Future<BridgeSaveState> addEntryAttachment({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required String id,
-  required String attachmentToken,
-}) => RustLib.instance.api.crateApiAddEntryAttachment(
-  request: request,
-  expectedRevision: expectedRevision,
-  id: id,
-  attachmentToken: attachmentToken,
-);
-
 Future<void> discardStagedAttachments({
   required BridgeSafeSaveRequest request,
   required List<String> tokens,

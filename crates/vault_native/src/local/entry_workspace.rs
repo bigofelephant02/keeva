@@ -198,26 +198,6 @@ pub(crate) fn commit_entry_workspace_typed(
     }
     Ok((state, id))
 }
-pub(crate) fn add_entry_attachment_typed(
-    request: &BridgeSafeSaveRequest,
-    expected: u64,
-    id: &str,
-    token: String,
-) -> Result<SaveStatus, Status> {
-    commit_entry_workspace_typed(
-        request,
-        expected,
-        zeroize::Zeroizing::new(BridgeEntryWorkspace {
-            id: Some(id.into()),
-            group: None,
-            tags: None,
-            fields: Vec::new(),
-            remove_attachments: Vec::new(),
-            attachment_tokens: vec![token],
-        }),
-    )
-    .map(|(state, _)| state)
-}
 pub(crate) fn discard_staged_attachments_typed(
     request: &BridgeSafeSaveRequest,
     tokens: &[String],

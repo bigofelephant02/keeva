@@ -46,7 +46,8 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
 }) async {
   Future<WorkspaceCommitReceipt> submit() async {
     final receipt = await _commitEntryWorkspace(
-      session, expectedRevision, submission, access: access, isCurrent: isCurrent,
+      session, expectedRevision, _workspacePayload(submission),
+      access: access, isCurrent: isCurrent,
     );
     if (isCurrent()) onCommitted?.call(receipt);
     return receipt;
@@ -58,23 +59,11 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   return receipt;
 }
 
-Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
-  BridgeUnlockState session,
-  int expectedRevision,
-  DraftSubmission submission, {
-  required SafeWriteAccess access,
-  required bool Function() isCurrent,
-}) async {
-  _current(isCurrent);
-  final scope = await prepareSafeWriteScope(
-    session,
-    isCurrent: isCurrent,
-    access: access,
-  );
+frb.BridgeEntryWorkspace _workspacePayload(DraftSubmission submission) {
   final source = submission.creating
       ? submission.draft.fields.where((field) => !field.removed)
       : submission.changed;
-  final workspace = frb.BridgeEntryWorkspace(
+  return frb.BridgeEntryWorkspace(
     id: submission.creating ? null : submission.id,
     group: submission.creating
         ? submission.draft.group
@@ -108,6 +97,21 @@ Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
     removeAttachments: submission.removedAttachments,
     attachmentTokens: submission.attachmentTokens,
   );
+}
+
+Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
+  BridgeUnlockState session,
+  int expectedRevision,
+  frb.BridgeEntryWorkspace workspace, {
+  required SafeWriteAccess access,
+  required bool Function() isCurrent,
+}) async {
+  _current(isCurrent);
+  final scope = await prepareSafeWriteScope(
+    session,
+    isCurrent: isCurrent,
+    access: access,
+  );
   _current(isCurrent);
   try {
     final result = await frb.commitEntryWorkspace(
@@ -119,7 +123,7 @@ Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
     final revision = _accepted(result.state, session, expectedRevision);
     if (result.entryId.isEmpty ||
         result.entryId.length > 128 ||
-        (!submission.creating && result.entryId != submission.id))
+        (workspace.id != null && result.entryId != workspace.id))
       throw _unconfirmed();
     return WorkspaceCommitReceipt(revision, result.entryId);
   } on frb.BridgeSaveError catch (error) {
@@ -141,30 +145,19 @@ Future<int> addEntryAttachment(
   required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
-  _current(isCurrent);
-  final scope = await prepareSafeWriteScope(
+  final receipt = await _commitEntryWorkspace(
     session,
-    isCurrent: isCurrent,
-    access: access,
-  );
-  try {
-    final state = await frb.addEntryAttachment(
-      request: scope.request,
-      expectedRevision: BigInt.from(expectedRevision),
+    expectedRevision,
+    frb.BridgeEntryWorkspace(
       id: id,
-      attachmentToken: attachmentToken,
-    );
-    _current(isCurrent);
-    return _accepted(state, session, expectedRevision);
-  } on frb.BridgeSaveError catch (error) {
-    throw saveError(error);
-  } on UnimplementedError {
-    rethrow;
-  } on PlatformException {
-    rethrow;
-  } catch (_) {
-    throw _unconfirmed();
-  }
+      fields: const [],
+      removeAttachments: const [],
+      attachmentTokens: [attachmentToken],
+    ),
+    access: access,
+    isCurrent: isCurrent,
+  );
+  return receipt.revision;
 }
 
 Future<void> discardWorkspaceAttachmentTokens(

@@ -590,26 +590,6 @@ class _WorkspaceSaveCore extends _EditingCore {
   }) async => throw BridgeSaveError.internal;
 
   @override
-  Future<BridgeSaveState> crateApiAddEntryAttachment({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String id,
-    required String attachmentToken,
-  }) async {
-    expect(expectedRevision, BigInt.zero);
-    expect(id, 'synthetic-entry');
-    expect(attachmentToken, 'synthetic-token');
-    writes.add(('attachment', request.registration.toInt()));
-    commits++;
-    return BridgeSaveState(
-      epoch: request.epoch,
-      revision: BigInt.one,
-      savedRevision: BigInt.zero,
-      phase: BridgeSavePhase.dirty,
-    );
-  }
-
-  @override
   Future<BridgeSaveState> crateApiSafeSave({
     required BridgeSafeSaveRequest request,
     required BridgeSafeSavePolicy policy,
@@ -656,9 +636,15 @@ class _WorkspaceSaveCore extends _EditingCore {
   }) async {
     expect(request.writer, BigInt.from(8));
     expect(expectedRevision, BigInt.zero);
-    expect(workspace.id, isNull);
-    expect(workspace.fields.singleWhere((field) => field.name == 'Title').value, 'Saved synthetic entry');
-    writes.add(('commit', request.registration.toInt()));
+    if (workspace.id == null) {
+      expect(workspace.fields.singleWhere((field) => field.name == 'Title').value, 'Saved synthetic entry');
+      writes.add(('commit', request.registration.toInt()));
+    } else {
+      expect(workspace.id, 'synthetic-entry');
+      expect(workspace.fields, isEmpty);
+      expect(workspace.attachmentTokens, ['synthetic-token']);
+      writes.add(('attachment', request.registration.toInt()));
+    }
     commits++;
     return BridgeEntryWorkspaceResult(
       state: BridgeSaveState(

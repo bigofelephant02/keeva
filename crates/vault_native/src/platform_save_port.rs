@@ -22,7 +22,7 @@ mod attachment_staging;
 #[path = "local/entry_workspace.rs"]
 mod entry_workspace;
 pub(crate) use entry_workspace::{
-    add_entry_attachment_typed, commit_entry_workspace_typed, discard_staged_attachments_typed,
+    commit_entry_workspace_typed, discard_staged_attachments_typed,
 };
 pub(crate) fn attachment_lifecycle<T>(action: impl FnOnce() -> T) -> T {
     attachment_staging::lifecycle(action)

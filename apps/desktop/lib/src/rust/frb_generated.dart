@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 590970114;
+  int get rustContentHash => 590970115;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -99,13 +99,6 @@ abstract class RustLibApi extends BaseApi {
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
-  });
-
-  Future<BridgeSaveState> crateApiAddEntryAttachment({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String id,
-    required String attachmentToken,
   });
 
   Future<BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({
@@ -583,44 +576,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiAbandonVaultUnlockConstMeta => const TaskConstMeta(
     debugName: "abandon_vault_unlock",
     argNames: ["hostHandle", "sessionHandle", "epoch"],
-  );
-
-  @override
-  Future<BridgeSaveState> crateApiAddEntryAttachment({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String id,
-    required String attachmentToken,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_String(id, serializer);
-          sse_encode_String(attachmentToken, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 4,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_bridge_save_state,
-          decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiAddEntryAttachmentConstMeta,
-        argValues: [request, expectedRevision, id, attachmentToken],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiAddEntryAttachmentConstMeta => const TaskConstMeta(
-    debugName: "add_entry_attachment",
-    argNames: ["request", "expectedRevision", "id", "attachmentToken"],
   );
 
   @override

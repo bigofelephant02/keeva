@@ -625,29 +625,6 @@ pub fn commit_entry_workspace(
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
-pub fn add_entry_attachment(
-    request: BridgeSafeSaveRequest,
-    expected_revision: u64,
-    id: String,
-    attachment_token: String,
-) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(all(unix, feature = "local-product"))]
-    {
-        run_save_state(request.epoch, || {
-            super::local::add_entry_attachment_typed(
-                &request,
-                expected_revision,
-                &id,
-                attachment_token,
-            )
-        })
-    }
-    #[cfg(not(all(unix, feature = "local-product")))]
-    {
-        let _ = (request, expected_revision, id, attachment_token);
-        Err(BridgeSaveError::UnsupportedFormat)
-    }
-}
 pub fn discard_staged_attachments(
     request: BridgeSafeSaveRequest,
     tokens: Vec<String>,
