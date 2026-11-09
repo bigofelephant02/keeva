@@ -363,6 +363,11 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
         ..._arguments(session),
         'registration': id,
       });
+    } on MissingPluginException {
+      // TODO: Register save scope withdrawal on Linux document hosts.
+      throw UnimplementedError('Linux document save scope withdrawal is not registered');
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       // Host retirement can release the scope before this exact close arrives.
     } finally {

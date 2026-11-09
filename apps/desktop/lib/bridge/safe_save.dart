@@ -219,6 +219,8 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
   } on frb.BridgeSaveError catch (error) {
     if (kDebugMode) debugPrint('[save] stage=write error=${error.name}');
     throw saveError(error);
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw _unconfirmed();
   }
@@ -287,6 +289,8 @@ Future<T> withWriteAccess<T>(
 Future<void> closeWriteAccess(BridgeUnlockState session, SafeWriteAccess access) async {
   try {
     await access.close(session);
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     // Scope cleanup cannot change the outcome of a Rust transaction.
   }
