@@ -4663,24 +4663,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final window = workspaceWindow;
       if (window != null && interfaceState != reportedInterfaceState) {
         reportedInterfaceState = interfaceState;
+        bool current() =>
+            mounted &&
+            reportedInterfaceState == interfaceState &&
+            identical(presentationToken, token) &&
+            presentation.selection == sourceSelection &&
+            presentationOperation == operation;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted ||
-              reportedInterfaceState != interfaceState ||
-              !identical(presentationToken, token) ||
-              presentation.selection != sourceSelection ||
-              presentationOperation != operation)
-            return;
-          unawaited(
-            window
-                .present(presentation)
-                .onError<PlatformException>((_, _) {
-                  if (mounted &&
-                      reportedInterfaceState == interfaceState &&
-                      kDebugMode) {
-                    debugPrint('[window] presentation rejected');
-                  }
-                }),
-          );
+          if (!current()) return;
+          unawaited(window.present(presentation).onError<PlatformException>((_, _) {
+            if (!current()) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const KToast(content: Text('暂时无法更新窗口菜单，请切回应用后重试。')),
+            );
+          }));
         });
       }
     }
@@ -4741,7 +4737,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onWindowEvent: dispatchWindowEvent,
       onResume: () {
         unawaited(synchronize());
-        if (ownsSession) unawaited(refreshQuickUnlock());
+        if (ownsSession) {
+          if (workspaceWindow != null) setState(() => reportedInterfaceState = null);
+          unawaited(refreshQuickUnlock());
+        }
       },
       useMetaForShortcuts: services.useMetaForShortcuts,
       workspaceSessionKey: unlocked ? ObjectKey(activitySession) : null,
