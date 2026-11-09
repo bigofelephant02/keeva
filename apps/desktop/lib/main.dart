@@ -1008,7 +1008,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool canChangeLocalVault() => mounted && !busy && !editing && !leaving;
 
   bool canChangeVaultFromWindow() =>
-      canChangeLocalVault() && (ownsSession || !workspaceOpen);
+      canChangeLocalVault() && !creatingVault && (ownsSession || !workspaceOpen);
 
   Map<AppCommand, CommandBinding> windowEntryBindings() {
     final supplied = widget.entryPresentation?.commands;
@@ -1025,7 +1025,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           (entry?.canChangeVault ?? true),
       open: entry?.open ?? open,
       hasOpenFeedback: () => (entry == null ? error : entry.model.error) != null,
-      canCreate: () => entry?.canCreate ?? !creatingVault,
+      canCreate: () => entry?.canCreate ?? true,
       create: entry?.createVault ?? newVault,
       canLock: () => mounted && (entry?.canLock ?? (token != null || busy)),
       lock: lock,
@@ -1304,6 +1304,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       context: context,
       password: password,
       creationDialog: creationDialog,
+      isCreating: () => creatingVault,
+      setCreating: (creating) => creatingVault = creating,
       canCreate: createEntry != null || services.vaultCreationAccess != null,
       changed: () {
         if (!mounted) return;
@@ -1679,7 +1681,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool canOpenInlinePreferences() =>
       mounted &&
       (documentEntry?.canOpenSettings ?? widget.entryPresentation?.canOpenSettings ?? true) &&
-      !busy && !editing && !leaving;
+      !busy && !editing && !leaving && !creatingVault;
 
   Future<void> showPreferences() async {
     final started = operation;
@@ -4721,7 +4723,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     final interaction = documentEntry;
     return PopScope(
-      canPop: interaction?.canPop ?? true,
+      canPop: interaction?.canPop ?? !creatingVault,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) interaction?.back();
       },

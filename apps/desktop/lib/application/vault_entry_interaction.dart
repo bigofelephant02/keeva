@@ -36,6 +36,8 @@ class VaultEntryInteraction {
     required this.context,
     required this.password,
     required this.creationDialog,
+    required this.isCreating,
+    required this.setCreating,
     required this.changed,
     required this.canCreate,
   });
@@ -46,11 +48,12 @@ class VaultEntryInteraction {
   final VoidCallback changed;
   final bool canCreate;
   final VaultCreationDialogFlow creationDialog;
-  bool creating = false;
+  final bool Function() isCreating;
+  final ValueChanged<bool> setCreating;
   Object? authentication;
   bool _disposed = false;
   bool get mounted => !_disposed && context.mounted;
-  bool get canPop => !creating && !model.busy;
+  bool get canPop => !isCreating() && !model.busy;
 
   void start() {
     model.addListener(changed);
@@ -61,7 +64,7 @@ class VaultEntryInteraction {
     if (!mounted) return;
     final shouldLock = model.unlocked ||
         authentication != null ||
-        (cancelFileWork && (model.busy || model.restoring || creating));
+        (cancelFileWork && (model.busy || model.restoring || isCreating()));
     authentication = null;
     try {
       if (shouldLock) model.lock();
@@ -96,7 +99,7 @@ class VaultEntryInteraction {
   }
 
   bool get canChangeVault =>
-      mounted && !model.busy && !creating;
+      mounted && !model.busy && !isCreating();
   bool get canOpenSettings => !model.restoring && canChangeVault;
   bool get canLock => mounted && (model.unlocked || model.busy);
 
@@ -107,7 +110,7 @@ class VaultEntryInteraction {
 
   Future<void> createVault() async {
     back();
-    creating = true;
+    setCreating(true);
     changed();
     try {
       await creationDialog.show<bool>(context, (dialog, title, password) async {
@@ -124,7 +127,7 @@ class VaultEntryInteraction {
       });
     } finally {
       model.cancelCreation();
-      creating = false;
+      setCreating(false);
       if (mounted) changed();
     }
   }
@@ -135,7 +138,7 @@ class VaultEntryInteraction {
     vaultTitle: model.vaultTitle,
     restoring: model.restoring,
     busy: model.busy,
-    error: creating ? null : model.error,
+    error: isCreating() ? null : model.error,
     canReselect: model.canReselect,
     password: password,
     unlock: submit,
