@@ -81,7 +81,6 @@ import 'src/rust/api.dart'
         BridgeEntryPage,
         BridgeEntrySummary;
 
-import 'bridge/host_state.dart';
 import 'application/app_entry.dart';
 import 'application/vault_access_page.dart';
 import 'application/vault_entry_page.dart' show VaultEntryPresentation;
@@ -583,7 +582,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   String? get workspaceError => draftForm.error;
   set workspaceError(String? value) =>
       draftFormController.update(error: () => value);
-  bool busy = false, syncing = false;
+  bool busy = false;
   bool get loadingDetail => inspector.loading;
   int selectionRequest = 0;
   final entryList = WorkspaceEntryListState();
@@ -1481,56 +1480,36 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     filter.clear();
   }
 
-  Future<void> synchronize() async {
-    final current = token;
-    if (syncing || current == null || busy || widget.entryPresentation?.busy == true) return;
-    syncing = true;
-    final started = operation;
-    bool stillCurrent() =>
-        mounted && started == operation && identical(current, token);
+  Future<void> synchronize() => sessionController.checkConnection(
+    isWindowActive: () => mounted && !busy && widget.entryPresentation?.busy != true,
+    onLoss: handleSessionConnectionLoss,
+  );
+
+  void handleSessionConnectionLoss(SessionConnectionLoss loss) {
     final entry = widget.entryPresentation;
-    final retire = entry == null
-        ? retireToAuthentication
-        : () => entry.onWindowEvent(VaultWindowEvent.systemLock);
-    try {
-      final snapshot = await hostStateTyped(
-        hostHandle: BigInt.from(current['host'] as int),
-      );
-      if (!stillCurrent()) return;
-      final valid = BridgeHostState.containsTyped(
-        snapshot,
-        handle: current['handle'] as int,
-        epoch: current['epoch'] as int,
-      );
-      if (!valid) retire();
-    } catch (failure) {
-      if (!stillCurrent()) return;
-      if (failure is BridgeReadError &&
-          const {
-            BridgeReadError.invalidHandle,
-            BridgeReadError.locked,
-            BridgeReadError.staleEpoch,
-          }.contains(failure)) {
-        retire();
-        return;
-      }
-      const message = '连接已中断，请重新打开密码库。';
-      if (widget.entryPresentation != null) {
-        final messenger = ScaffoldMessenger.maybeOf(context);
-        retire();
-        messenger?.showSnackBar(const KToast(content: Text(message)));
+    if (loss == SessionConnectionLoss.retired) {
+      if (entry == null) {
+        retireToAuthentication();
       } else {
-        dismissEditor();
-        setState(() {
-          clearView(
-            revokePending: true,
-            selection: (id: sourceSelection, filename: null),
-          );
-          error = message;
-        });
+        entry.onWindowEvent(VaultWindowEvent.systemLock);
       }
-    } finally {
-      syncing = false;
+      return;
+    }
+
+    const message = '连接已中断，请重新打开密码库。';
+    if (entry != null) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      entry.onWindowEvent(VaultWindowEvent.systemLock);
+      messenger?.showSnackBar(const KToast(content: Text(message)));
+    } else {
+      dismissEditor();
+      setState(() {
+        clearView(
+          revokePending: true,
+          selection: (id: sourceSelection, filename: null),
+        );
+        error = message;
+      });
     }
   }
 

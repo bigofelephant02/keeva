@@ -3,12 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../bridge/editing_state.dart';
+import '../bridge/host_state.dart';
 import '../bridge/recovery_state.dart';
 import '../bridge/session_write_state.dart';
 import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, abandonVaultUnlockReceipt;
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
-import '../src/rust/api.dart' show BridgeSessionWriteState;
+import '../src/rust/api.dart' show BridgeReadError, BridgeSessionWriteState, hostStateTyped;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
@@ -73,6 +74,8 @@ typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
   BridgeUnlockState,
   bool Function(),
 );
+
+enum SessionConnectionLoss { retired, interrupted }
 
 /// Owns the current reference and generation for one vault window.
 class WindowSessionController extends ValueNotifier<WindowSession> {
@@ -384,6 +387,37 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       if (conflict) access.blockDocumentWrites();
       return (failure: failure, conflict: conflict);
     }
+  }
+
+  WindowSession? _checkingConnection;
+
+  Future<void> checkConnection({
+    required bool Function() isWindowActive,
+    required void Function(SessionConnectionLoss) onLoss,
+  }) async {
+    final window = value;
+    final session = window.session;
+    if (session == null || identical(_checkingConnection, window) || !isWindowActive()) return;
+    _checkingConnection = window;
+    SessionConnectionLoss? loss;
+    try {
+      final snapshot = await hostStateTyped(hostHandle: BigInt.from(session.host));
+      if (!BridgeHostState.containsTyped(snapshot, handle: session.handle, epoch: session.epoch)) {
+        loss = SessionConnectionLoss.retired;
+      }
+    } on UnimplementedError {
+      rethrow;
+    } catch (failure) {
+      loss = switch (failure) {
+        BridgeReadError.invalidHandle ||
+        BridgeReadError.locked ||
+        BridgeReadError.staleEpoch => SessionConnectionLoss.retired,
+        _ => SessionConnectionLoss.interrupted,
+      };
+    } finally {
+      if (identical(_checkingConnection, window)) _checkingConnection = null;
+    }
+    if (loss != null && isWindowActive() && identical(value, window)) onLoss(loss);
   }
 
   Future<void> inspectLockedRecovery({
