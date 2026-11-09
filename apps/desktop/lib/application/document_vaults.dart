@@ -418,14 +418,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       bool current() => !_disposed && generation == _generation &&
           _host == owner && _source == source;
       final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
-      final disposition = await prepareRecoveryForUnlock(
+      final route = await prepareRecoveryForUnlock(
         selection: selection,
         isCurrent: current,
         readAccess: directories.borrowRead,
         cleanupAccess: directories.borrowCleanup,
       );
-      if (disposition == null || !current()) return;
-      final resumingSave = disposition == VaultRecoveryStatus.unsaved;
+      if (route == null || !current()) return;
+      if (route == VaultUnlockRoute.externalConflict) {
+        await _reportSaveConflict(current);
+        return;
+      }
+      final resumingSave = route == VaultUnlockRoute.resumeSubmittedSave;
       final saveAccess = resumingSave ? recoverySaveAccess : editingSaveAccess;
       if (resumingSave) {
         if (recovery is! DocumentRestoreAccess || saveAccess == null) {
@@ -441,14 +445,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           password: password,
           access: recovery,
           isCurrent: current,
-        );
-      } else if (disposition == VaultRecoveryStatus.conflict) {
-        await _reportSaveConflict(current);
-        return;
-      } else if (disposition != VaultRecoveryStatus.none) {
-        throw PlatformException(
-          code: 'recovery_required',
-          message: '此密码库有待处理的恢复记录。请保留原文件和恢复记录，当前无法继续解锁。',
         );
       }
       final editingAccess = switch (files) {

@@ -1714,15 +1714,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         error = null;
       });
       final services = ref.read(platformServicesProvider);
-      final disposition = await prepareRecoveryForUnlock(
+      final route = await prepareRecoveryForUnlock(
         selection: selection,
         readAccess: services.recoveryReadAccess,
         cleanupAccess: services.recoveryCleanupAccess,
         isCurrent: openedCurrent,
       );
-      if (disposition == null || !openedCurrent()) return;
-      setState(() => recovery = disposition);
-      final resumeSubmittedSave = disposition == VaultRecoveryStatus.unsaved;
+      if (route == null || !openedCurrent()) return;
+      setState(() => recovery = route.recoveryStatus);
+      final resumeSubmittedSave = route == VaultUnlockRoute.resumeSubmittedSave;
       if (quick && resumeSubmittedSave) {
         throw PlatformException(
           code: 'quick_unlock',
@@ -1736,7 +1736,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           'selection': selection,
         });
         if (!openedCurrent() || allowed != true) return;
-      } else if (disposition == VaultRecoveryStatus.conflict) {
+      } else if (route == VaultUnlockRoute.externalConflict) {
         await resolveSaveConflict(opened);
         return;
       }

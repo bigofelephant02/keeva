@@ -15,9 +15,18 @@ PlatformException _unavailable() => PlatformException(
 
 enum VaultRecoveryStatus { none, unsaved, alreadySaved, conflict }
 
+enum VaultUnlockRoute {
+  ordinary(VaultRecoveryStatus.none),
+  resumeSubmittedSave(VaultRecoveryStatus.unsaved),
+  externalConflict(VaultRecoveryStatus.conflict);
+
+  const VaultUnlockRoute(this.recoveryStatus);
+  final VaultRecoveryStatus recoveryStatus;
+}
+
 /// Inspect before authenticating. Only Rust's confirmed saved disposition can
 /// retire the old record and continue to ordinary unlock.
-Future<VaultRecoveryStatus?> prepareRecoveryForUnlock({
+Future<VaultUnlockRoute?> prepareRecoveryForUnlock({
   required String? selection,
   required RecoveryDirectoryAccess? readAccess,
   required RecoveryDirectoryAccess? cleanupAccess,
@@ -31,7 +40,16 @@ Future<VaultRecoveryStatus?> prepareRecoveryForUnlock({
       isCurrent: isCurrent,
     );
     if (!isCurrent()) return null;
-    if (status != VaultRecoveryStatus.alreadySaved) return status;
+    switch (status) {
+      case VaultRecoveryStatus.none:
+        return VaultUnlockRoute.ordinary;
+      case VaultRecoveryStatus.unsaved:
+        return VaultUnlockRoute.resumeSubmittedSave;
+      case VaultRecoveryStatus.conflict:
+        return VaultUnlockRoute.externalConflict;
+      case VaultRecoveryStatus.alreadySaved:
+        break;
+    }
     try {
       await cleanupSavedRecovery(
         selection: selection,
@@ -47,7 +65,7 @@ Future<VaultRecoveryStatus?> prepareRecoveryForUnlock({
         message: '暂时无法确认上次修改是否已保存，请重新打开密码库后重试。',
       );
     }
-    return isCurrent() ? VaultRecoveryStatus.none : null;
+    return isCurrent() ? VaultUnlockRoute.ordinary : null;
   } catch (_) {
     if (!isCurrent()) return null;
     rethrow;
