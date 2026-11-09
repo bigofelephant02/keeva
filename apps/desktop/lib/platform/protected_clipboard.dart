@@ -28,6 +28,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
   final MethodChannel? _channel;
   final SensitiveClipboard? platformTransport;
   String? _context;
+  bool _contextProviderMissing = false;
   int _revision = 0;
   @override
   VoidCallback? onFailure;
@@ -37,7 +38,9 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
   Future<String?> contextForInput() async {
     final started = _revision;
     if (_context == null) await refresh();
-    return started == _revision ? _context : null;
+    if (started != _revision) return null;
+    _requireContextProvider();
+    return _context;
   }
 
   @override
@@ -46,6 +49,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
   void invalidate() {
     _revision++;
     _context = null;
+    _contextProviderMissing = false;
   }
 
   @override
@@ -55,9 +59,24 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
       final context = platformTransport != null
           ? 'clipboard-generation-$revision'
           : await _channel?.invokeMethod<String>('clipboardContext');
-      if (revision == _revision) _context = context;
+      if (revision == _revision) {
+        _context = context == null || context.isEmpty ? null : context;
+        _contextProviderMissing = false;
+      }
+    } on MissingPluginException {
+      if (revision == _revision) {
+        _context = null;
+        _contextProviderMissing = true;
+      }
     } catch (_) {
-      /* Copy stays unavailable until a fresh context is obtained. */
+      if (revision == _revision) _context = null;
+    }
+  }
+
+  void _requireContextProvider() {
+    if (_contextProviderMissing) {
+      // TODO: Register a clipboard context provider on native clipboard hosts.
+      throw UnimplementedError('Protected clipboard context is not registered for this host');
     }
   }
 
@@ -96,6 +115,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
     int? notBeforeUnixSeconds,
     int? notAfterUnixSeconds,
   }) async {
+    _requireContextProvider();
     final revision = _revision, context = _context;
     bool copied = false;
     try {

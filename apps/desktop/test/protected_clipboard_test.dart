@@ -174,6 +174,26 @@ void main() {
     );
     expect(delegate.forwarded, ['flutter/platform', 'other/channel']);
   });
+  test('missing context provider revokes the previously borrowed context', () async {
+    const codec = StandardMethodCodec();
+    var registered = true;
+    final relay = ClipboardRelay(MethodChannel(
+      'owned',
+      codec,
+      Transport((_, data) async {
+        expect(codec.decodeMethodCall(data!).method, 'clipboardContext');
+        return registered ? codec.encodeSuccessEnvelope('old-context') : null;
+      }),
+    ));
+    await relay.refresh();
+    expect(relay.accepts('old-context'), isTrue);
+
+    registered = false;
+    await relay.refresh();
+    expect(relay.accepts('old-context'), isFalse);
+    await expectLater(relay.copy('synthetic'), throwsA(isA<UnimplementedError>()));
+  });
+
   test('late context reply after invalidation cannot enable copying', () async {
     const codec = StandardMethodCodec();
     final pending = Completer<ByteData?>();
