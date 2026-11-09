@@ -17,7 +17,7 @@ Future<RestoredDocument> restoreDocumentAndSave({
   required String selection,
   required String password,
   required DocumentRestoreAccess access,
-  required DocumentSafeWriteAccess Function(int writer) saveAccess,
+  required SafeWriteAccess Function(int writer) saveAccess,
   required bool Function() isCurrent,
 }) async {
   PlatformException stale() =>

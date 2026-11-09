@@ -81,7 +81,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
     }
 
-    DocumentSafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
+    SafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
         factory == null ? null : (writer) => factory(writer, readPolicy);
 
     return DocumentVaults(
@@ -101,8 +101,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   final AppPreferences Function()? preferences;
-  final DocumentSafeWriteAccess Function(int writer)? recoverySaveAccess;
-  final DocumentSafeWriteAccess Function(int writer)? editingSaveAccess;
+  final SafeWriteAccess Function(int writer)? recoverySaveAccess;
+  final SafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<bool> Function()? restoreRecentOnStartup;
   final SensitiveClipboard? clipboard;
   final DocumentEntryMetadataAccess? documentEntryMetadata;

@@ -179,17 +179,11 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   void _release() {
     final tokens = List<String>.of(_ownedTokens);
     final grant = _grant;
-    final staging = _staging;
     _ownedTokens.clear();
     _grant = null;
     _staging = null;
-    if (grant != null && grant.writer is DocumentSafeWriteAccess) {
-      final writer = grant.writer as DocumentSafeWriteAccess;
-      unawaited(writer.close(grant.session).catchError((Object _) {}));
-    } else if (staging != null) {
-      for (final token in tokens) {
-        unawaited(staging.discard(token).catchError((Object _) {}));
-      }
+    if (grant != null) {
+      unawaited(grant.writer.releaseStaging(grant.session, tokens).catchError((Object _) {}));
     } else if (tokens.isNotEmpty) {
       discard?.call(tokens);
     }

@@ -284,12 +284,14 @@ Future<T> withWriteAccess<T>(
   try {
     return await run();
   } finally {
-    if (access is DocumentSafeWriteAccess) {
-      try {
-        await access.close(session);
-      } catch (_) {
-        // Scope cleanup cannot change the outcome of a Rust transaction.
-      }
-    }
+    await closeWriteAccess(session, access);
+  }
+}
+
+Future<void> closeWriteAccess(BridgeUnlockState session, SafeWriteAccess access) async {
+  try {
+    await access.close(session);
+  } catch (_) {
+    // Scope cleanup cannot change the outcome of a Rust transaction.
   }
 }

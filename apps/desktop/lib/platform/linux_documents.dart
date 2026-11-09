@@ -232,7 +232,7 @@ class LinuxDocumentAttachmentStagingAccess implements AttachmentStagingAccess {
 }
 
 /// Linux keeps the original path after replacement, with no bookmark refresh.
-class LinuxDocumentSafeWriteAccess implements DocumentAttachmentWriteAccess {
+class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   LinuxDocumentSafeWriteAccess(
     this.writer,
     this.readPolicy, {
@@ -311,6 +311,10 @@ class LinuxDocumentSafeWriteAccess implements DocumentAttachmentWriteAccess {
       channel: channel,
     );
   }
+
+  @override
+  Future<void> releaseStaging(BridgeUnlockState session, Iterable<String> tokens) =>
+      close(session);
 
   @override
   Future<void> close(BridgeUnlockState session) {

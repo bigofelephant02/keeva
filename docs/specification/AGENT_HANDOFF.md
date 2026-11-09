@@ -1,3 +1,7 @@
+## 保存和附件统一授权释放接口
+
+共享保存及附件流程统一通过 SafeWriteAccess 和 AttachmentWriteAccess 释放临时授权及暂存附件，移除对文档宿主写入类型的判断。macOS 的会话级写入授权由原窗口负责撤销，Linux 在复用 writer 前释放本次注册；写入结果仍以 Rust 确认的事务回执为准。已实现，待用户验证。
+
 ## 删除旧的 Rust 暂存创建入口
 
 删除已无产品调用的 stageNewDocument、Rust 暂存写入实现和 Flutter 旧错误映射，并用 FRB 2.13.0 重新生成两端绑定。文档解锁用例改用合成文件，继续覆盖密码检查与宿主撤销。创建只保留已接入的 Rust create-only 事务路径。绑定生成完成，已实现，待用户验证。

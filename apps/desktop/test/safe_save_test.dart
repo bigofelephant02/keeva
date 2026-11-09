@@ -14,9 +14,9 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
-class _FailingClose implements DocumentSafeWriteAccess {
+class _FailingClose implements SafeWriteAccess {
   _FailingClose(this.access);
-  final DocumentSafeWriteAccess access;
+  final SafeWriteAccess access;
 
   @override
   Future<Map<String, dynamic>?> scope(BridgeUnlockState session) =>

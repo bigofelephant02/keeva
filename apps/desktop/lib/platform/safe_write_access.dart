@@ -9,6 +9,10 @@ import 'attachment_staging_access.dart';
 abstract interface class SafeWriteAccess {
   Future<Map<String, dynamic>?> scope(BridgeUnlockState session);
 
+  /// Releases temporary authority owned by this access object. Session-owned
+  /// grants stay live until the window retires the session.
+  Future<void> close(BridgeUnlockState session);
+
   Future<void> refresh(
     BridgeUnlockState session, {
     required int writer,
@@ -18,18 +22,16 @@ abstract interface class SafeWriteAccess {
   });
 }
 
-/// A file-provider grant that is retained only for a single save operation.
-abstract interface class DocumentSafeWriteAccess implements SafeWriteAccess {
-  Future<void> close(BridgeUnlockState session);
-}
-
-typedef DocumentSaveAccessFactory = DocumentSafeWriteAccess Function(
+typedef DocumentSaveAccessFactory = SafeWriteAccess Function(
   int writer,
   BridgeSafeSavePolicy Function() readPolicy,
 );
 
 abstract interface class AttachmentWriteAccess implements SafeWriteAccess {
   Future<AttachmentStagingAccess?> attachmentStaging(BridgeUnlockState session);
+
+  /// Retires the staged files and any temporary authority that owns them.
+  Future<void> releaseStaging(BridgeUnlockState session, Iterable<String> tokens);
 }
 
 class ChannelSafeWriteAccess implements SafeWriteAccess {
@@ -43,6 +45,11 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
         'handle': session.handle,
         'epoch': session.epoch,
       });
+
+  @override
+  Future<void> close(BridgeUnlockState session) async {
+    // This adapter borrows a writer already owned by the window session.
+  }
 
   @override
   Future<void> refresh(
@@ -64,9 +71,6 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
   }
 }
 
-abstract interface class DocumentAttachmentWriteAccess
-    implements DocumentSafeWriteAccess, AttachmentWriteAccess {}
-
 class MacosSafeWriteAccess extends ChannelSafeWriteAccess
     implements AttachmentWriteAccess {
   const MacosSafeWriteAccess(super.channel);
@@ -74,6 +78,12 @@ class MacosSafeWriteAccess extends ChannelSafeWriteAccess
   @override
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async =>
       ChannelAttachmentStagingAccess(channel);
+
+  @override
+  Future<void> releaseStaging(BridgeUnlockState session, Iterable<String> tokens) async {
+    final staging = ChannelAttachmentStagingAccess(channel);
+    await Future.wait(tokens.map(staging.discard));
+  }
 }
 
 const macosSafeWriteAccess = MacosSafeWriteAccess(
