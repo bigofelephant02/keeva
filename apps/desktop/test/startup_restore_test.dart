@@ -16,6 +16,7 @@ void main() {
     'empty',
     'failed',
     'unavailable',
+    'records-unavailable',
     'manual',
     'replacement-unavailable',
   ]) {
@@ -36,6 +37,9 @@ void main() {
                   throw PlatformException(code: 'preferences');
                 return {'restoreRecentVault': mode != 'disabled'};
               case 'recentVaults':
+                if (mode == 'records-unavailable') {
+                  throw PlatformException(code: 'file_access');
+                }
                 return mode == 'empty'
                     ? []
                     : [
@@ -142,6 +146,14 @@ void main() {
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pumpAndSettle();
         expect(unlocks, 1);
+      }
+      if (mode == 'records-unavailable') {
+        expect(find.text('打开密码库'), findsOneWidget);
+        expect(find.text('重试'), findsNothing);
+        await tester.tap(find.byKey(const Key('open')));
+        await tester.pumpAndSettle();
+        expect(find.text('manual'), findsOneWidget);
+        expect(find.byKey(const Key('password')), findsOneWidget);
       }
       if (mode == 'replacement-unavailable') {
         expect(find.text('synthetic'), findsOneWidget);

@@ -29,8 +29,6 @@ enum VaultCreationOutcome { opened, retry, retrySameDestination, selectAnother, 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
   bool get restoring;
-  List<RecentLocation> get recent;
-  String? get recentError;
   Future<void> loadRecent({bool restoreOnStartup = false});
   bool get busy;
   String? get error;

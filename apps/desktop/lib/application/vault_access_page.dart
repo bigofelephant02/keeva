@@ -13,21 +13,18 @@ import '../bridge/vault_unlock.dart' show invalidVaultPassword;
 const missingVaultPassword = '请输入主密码';
 
 /// Presentation projection of the host's entry state.
-enum VaultAccessPhase { loading, unavailable, welcome, unlock }
+enum VaultAccessPhase { loading, welcome, unlock }
 
 class VaultAccessState {
   const VaultAccessState({
     required this.hasSelection,
     this.loading = false,
-    this.recordsUnavailable = false,
   });
 
-  final bool hasSelection, loading, recordsUnavailable;
+  final bool hasSelection, loading;
 
   VaultAccessPhase get phase => loading
       ? VaultAccessPhase.loading
-      : recordsUnavailable && !hasSelection
-      ? VaultAccessPhase.unavailable
       : hasSelection
       ? VaultAccessPhase.unlock
       : VaultAccessPhase.welcome;
@@ -53,7 +50,6 @@ Widget? vaultAccessNotice({
 /// The data and actions needed to show the shared locked session page.
 class VaultAccessPresentation {
   const VaultAccessPresentation({
-    required this.recentError,
     required this.selection,
     required this.name,
     required this.vaultTitle,
@@ -63,7 +59,6 @@ class VaultAccessPresentation {
     required this.canReselect,
     required this.password,
     required this.unlock,
-    this.retry,
     this.information,
     this.showCreate = true,
     this.canSwitchSelection = true,
@@ -72,12 +67,12 @@ class VaultAccessPresentation {
     this.showQuickUnlock = false,
   });
 
-  final String? recentError, selection, name, vaultTitle, error, information;
+  final String? selection, name, vaultTitle, error, information;
   final bool restoring, busy, canReselect, showCreate, canSwitchSelection;
   final bool recovering, showQuickUnlock;
   final TextEditingController password;
   final ValueChanged<String>? unlock;
-  final VoidCallback? retry, quickUnlock;
+  final VoidCallback? quickUnlock;
 
   Widget buildPage(ActionRegistry commands) {
     final passwordError = name != null && error == invalidVaultPassword ? error : null;
@@ -85,7 +80,6 @@ class VaultAccessPresentation {
       state: VaultAccessState(
         hasSelection: name != null,
         loading: restoring,
-        recordsUnavailable: recentError != null,
       ),
       commands: commands,
       password: password,
@@ -96,7 +90,6 @@ class VaultAccessPresentation {
       showCreate: showCreate,
       busy: busy,
       canSwitchSelection: !busy && canSwitchSelection,
-      onRetry: busy ? null : retry,
       feedback: passwordError != null
           ? null
           : vaultAccessNotice(
@@ -135,7 +128,6 @@ class VaultAccessPage extends StatelessWidget {
     required this.onOpen,
     required this.onCreate,
     this.showCreate = true,
-    this.onRetry,
     this.feedback,
     this.title = '解锁密码库',
     this.focusKey,
@@ -152,7 +144,6 @@ class VaultAccessPage extends StatelessWidget {
     bool showCreate = true,
     bool busy = false,
     bool canSwitchSelection = true,
-    VoidCallback? onRetry,
     Widget? feedback,
     String? passwordError,
     Widget? alternative,
@@ -164,7 +155,6 @@ class VaultAccessPage extends StatelessWidget {
       showCreate: showCreate,
       onOpen: commands.callback(AppCommand.open),
       onCreate: commands.callback(AppCommand.newVault),
-      onRetry: onRetry,
       feedback: feedback,
       unlockControls: _VaultUnlockControls(
         password: password,
@@ -196,7 +186,7 @@ class VaultAccessPage extends StatelessWidget {
   final VaultAccessState state;
   final Widget selector;
   final Widget? feedback, unlockControls;
-  final VoidCallback? onOpen, onCreate, onRetry;
+  final VoidCallback? onOpen, onCreate;
   final bool showCreate;
   final String title;
   final Key? focusKey;
@@ -242,7 +232,7 @@ class VaultAccessPage extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: design.typography.pageTitle,
                     ),
-                    if (unlocking || phase == VaultAccessPhase.welcome) ...[
+                    if (phase != VaultAccessPhase.loading) ...[
                       const SizedBox(height: KSpace.sm),
                       Center(
                         child: unlocking
@@ -259,16 +249,6 @@ class VaultAccessPage extends StatelessWidget {
                     const SizedBox(height: KSpace.sectionGap),
                     if (phase == VaultAccessPhase.loading)
                       const Center(child: CircularProgressIndicator())
-                    else if (phase == VaultAccessPhase.unavailable)
-                      KNotice(
-                        '无法读取密码库记录，请重试。',
-                        kind: KNoticeKind.error,
-                        action: KButton(
-                          '重试',
-                          kind: KButtonKind.quiet,
-                          onPressed: onRetry,
-                        ),
-                      )
                     else ...[
                       if (feedback != null) ...[
                         feedback!,

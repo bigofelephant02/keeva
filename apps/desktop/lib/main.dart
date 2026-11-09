@@ -296,7 +296,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     reload: (selection) => vaultLocations.reload(selection),
     readRecent: () => vaultLocations.recent(),
   );
-  String? get recentError => vaultOpenFlow.error;
 
   List<TextEditingController> structureControllers = [];
   List<TextEditingController> historyControllers = [];
@@ -1710,13 +1709,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         details: e.details,
       );
     }
-  }
-
-  Future<void> loadRecentVaults() async {
-    await vaultOpenFlow.refresh(
-      active: () => mounted,
-      changed: () => setState(() {}),
-    );
   }
 
   void adoptLocation(VaultLocation location) {
@@ -5831,7 +5823,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : null,
       accessPage: (_) {
         final access = entry?.access ?? VaultAccessPresentation(
-          recentError: recentError,
           selection: sourceSelection,
           name: name,
           vaultTitle: vaultTitle,
@@ -5841,7 +5832,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           canReselect: vaultReselectionAvailable,
           password: password,
           unlock: editing ? null : unlock,
-          retry: loadRecentVaults,
           information: sourceNotice,
           canSwitchSelection: !leaving,
           recovering: recovery == VaultRecoveryStatus.detachedCopy,

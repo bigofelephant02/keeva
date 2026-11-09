@@ -167,7 +167,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   });
 
   VaultAccessPresentation get access => VaultAccessPresentation(
-    recentError: model.recentError,
     selection: model.selectedSource,
     name: model.name,
     vaultTitle: model.vaultTitle,
@@ -177,7 +176,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     canReselect: model.canReselect,
     password: password,
     unlock: submit,
-    retry: model.loadRecent,
     showCreate: widget.canCreate,
   );
 

@@ -19,10 +19,6 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override bool get restoring => false;
   @override VaultWorkspaceAccess? get workspace => null;
   @override
-  List<RecentLocation> recent = [];
-  @override
-  String? recentError;
-  @override
   Future<void> loadRecent({bool restoreOnStartup = false}) async {}
   @override
   bool busy = false;
@@ -96,7 +92,6 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 void main() {
   testWidgets('expired recent access offers the shared file selection command', (tester) async {
     final entry = Entry()
-      ..recent = [const RecentLocation(id: 'expired', name: 'Expired.kdbx')]
       ..error = '文件访问已失效，请重新选择密码库。'
       ..canReselect = true;
     await tester.pumpWidget(KeepluneApp(
