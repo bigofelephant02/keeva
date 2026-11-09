@@ -316,9 +316,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           read: files.refresh,
           isCurrent: current,
           ownsSelection: true,
-          afterAdoption: (retained) async {
+          finishTransfer: () async {
             if (identical(_creationAttempt, creation)) await _finishCreation();
-            if (!retained()) return;
+          },
+          afterAdoption: (retained) async {
             try {
               await _unlock(password, retained);
             } on UnimplementedError {

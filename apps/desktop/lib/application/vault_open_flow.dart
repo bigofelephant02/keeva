@@ -114,6 +114,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     T selected, {
     required bool Function() isCurrent,
     bool remember = true,
+    Future<void> Function()? finishTransfer,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
     final id = selected.selection;
@@ -136,6 +137,10 @@ class VaultOpenFlow<T extends VaultLocation> {
       await releaseUnretained(selected);
     }
     bool retained() => isCurrent() && _retainedSelection() == id;
+    if (finishTransfer != null) {
+      if (!retained()) return false;
+      await finishTransfer();
+    }
     if (afterAdoption != null) {
       if (!retained()) return false;
       await afterAdoption(retained);
@@ -164,6 +169,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     required bool Function() isCurrent,
     bool remember = true,
     bool ownsSelection = false,
+    Future<void> Function()? finishTransfer,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
     T? selected;
@@ -191,6 +197,7 @@ class VaultOpenFlow<T extends VaultLocation> {
         selected,
         isCurrent: isCurrent,
         remember: remember,
+        finishTransfer: finishTransfer,
         afterAdoption: afterAdoption,
       );
     } finally {

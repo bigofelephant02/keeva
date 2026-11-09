@@ -304,6 +304,38 @@ void main() {
     expect(released, ['different', 'created']);
   });
 
+  test('retirement during transfer cleanup prevents authentication', () async {
+    String? retained;
+    var current = true;
+    final finishing = Completer<void>();
+    final finishStarted = Completer<void>();
+    final flow = _flow(
+      adopt: (location, _) {
+        retained = location.selection;
+      },
+      choose: () async => null,
+      reopen: (_) async => fail('unexpected reopen'),
+      readLastOpened: () async => null,
+      remember: (_) async {},
+      retainedSelection: () => retained,
+      release: (_) async => fail('the retained selection must stay open'),
+      onRememberFailure: fail,
+    );
+    final result = flow.adoptSelection(
+      _location('created'),
+      isCurrent: () => current,
+      finishTransfer: () {
+        finishStarted.complete();
+        return finishing.future;
+      },
+      afterAdoption: (_) async => fail('retired selection must not authenticate'),
+    );
+    await finishStarted.future;
+    current = false;
+    finishing.complete();
+    expect(await result, isFalse);
+  });
+
   test('a late reload leaves the retained selection open', () async {
     final candidate = Completer<VaultLocation>();
     var current = true;
