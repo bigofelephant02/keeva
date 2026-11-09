@@ -64,6 +64,8 @@ Future<int> prepareWebsite(
       throw _stale();
     }
     throw PlatformException(code: 'website', message: '暂时无法打开网址，请重试');
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {
@@ -85,12 +87,22 @@ Future<void> openEntryWebsite(
     isCurrent: isCurrent,
   );
   if (!isCurrent()) throw _stale();
-  final opened = await launcher.open(
-    host: session.host,
-    handle: session.handle,
-    epoch: session.epoch,
-    ticket: ticket,
-  );
+  final bool opened;
+  try {
+    opened = await launcher.open(
+      host: session.host,
+      handle: session.handle,
+      epoch: session.epoch,
+      ticket: ticket,
+    );
+  } on PlatformException catch (error) {
+    if (!isCurrent() ||
+        const {'website_stale', 'core_2', 'core_3', 'core_4', 'core_10', 'core_11'}
+            .contains(error.code)) {
+      throw _stale();
+    }
+    rethrow;
+  }
   if (!isCurrent()) throw _stale();
   if (!opened) {
     throw PlatformException(code: 'website', message: '暂时无法打开网址，请重试');

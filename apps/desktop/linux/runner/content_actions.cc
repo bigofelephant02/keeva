@@ -110,7 +110,7 @@ uint32_t launch_uri(void* raw, const uint8_t* bytes, size_t length,
     if (status == KL_OK) {
       status = current != revision ? KL_CONFLICT
           : g_app_info_launch_default_for_uri(value, nullptr, nullptr)
-              ? KL_OK : KL_NOT_FOUND;
+              ? KL_OK : KL_STORAGE_UNAVAILABLE;
     }
   }
   erase_text(value);
@@ -124,12 +124,13 @@ uint64_t positive_integer(FlValue* args, const char* name) {
   return number > 0 ? static_cast<uint64_t>(number) : 0;
 }
 
-std::optional<bool> open_website(FlValue* args) {
+std::optional<uint32_t> open_website(FlValue* args) {
   const auto host = positive_integer(args, "host");
   const KlSessionToken token{positive_integer(args, "handle"),
                              positive_integer(args, "epoch")};
   const auto ticket = positive_integer(args, "ticket");
-  if (host == 0 || token.handle == 0 || token.epoch == 0 || ticket == 0) return false;
+  if (host == 0 || token.handle == 0 || token.epoch == 0 || ticket == 0)
+    return KL_INVALID_ARGUMENT;
   g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
   if (executable == nullptr) return std::nullopt;
   g_autofree gchar* directory = g_path_get_dirname(executable);
@@ -146,9 +147,9 @@ std::optional<bool> open_website(FlValue* args) {
     return std::nullopt;
   }
   WebsiteLaunch request{host, token, revision};
-  const bool opened = consume(host, token, ticket, launch_uri, &request) == KL_OK;
+  const auto status = consume(host, token, ticket, launch_uri, &request);
   dlclose(library);
-  return opened;
+  return status;
 }
 
 void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
@@ -170,15 +171,21 @@ void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
   }
   auto* args = fl_method_call_get_args(call);
   const bool valid = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP;
-  std::optional<bool> completed = false;
-  if (valid) {
-    completed = copy ? std::optional<bool>(copy_text(args)) : open_website(args);
+  bool completed = valid && copy && copy_text(args);
+  if (!copy) {
+    const auto status = valid ? open_website(args) : std::optional<uint32_t>(KL_INVALID_ARGUMENT);
+    if (!status.has_value()) {
+      fl_method_call_respond_not_implemented(call, nullptr);
+      return;
+    }
+    if (*status == KL_INVALID_HANDLE || *status == KL_LOCKED ||
+        *status == KL_STALE_EPOCH || *status == KL_CONFLICT || *status == KL_NOT_FOUND) {
+      fl_method_call_respond_error(call, "website_stale", nullptr, nullptr, nullptr);
+      return;
+    }
+    completed = *status == KL_OK;
   }
-  if (!completed.has_value()) {
-    fl_method_call_respond_not_implemented(call, nullptr);
-    return;
-  }
-  g_autoptr(FlValue) result = fl_value_new_bool(*completed);
+  g_autoptr(FlValue) result = fl_value_new_bool(completed);
   fl_method_call_respond_success(call, result, nullptr);
 }
 }  // namespace

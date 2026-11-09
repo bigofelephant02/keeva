@@ -43,7 +43,7 @@ static uint32_t launch(void *raw, const uint8_t *bytes, size_t length, uint64_t 
   if (url) env->DeleteLocalRef(url);
   if (strings) env->DeleteLocalRef(strings);
   if (adapterClass) env->DeleteLocalRef(adapterClass);
-  return opened ? 0 : 11;
+  return opened ? KL_OK : KL_STORAGE_UNAVAILABLE;
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_dev_keeplune_keeplune_ContentActions_consumeWebsite(JNIEnv *env, jobject adapter,

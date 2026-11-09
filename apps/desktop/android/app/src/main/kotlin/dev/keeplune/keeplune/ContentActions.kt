@@ -38,7 +38,11 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                     require(activity.hasWindowFocus())
                     if (!bridgeLoaded) { System.loadLibrary("keeplune_android_bridge"); bridgeLoaded = true }
                     val status = consumeWebsite(host, handle, epoch, ticket)
-                    if (status == -1) result.notImplemented() else result.success(status == 0)
+                    when (status) {
+                        -1 -> result.notImplemented()
+                        2, 3, 4, 10, 11 -> result.error("website_stale", null, null)
+                        else -> result.success(status == 0)
+                    }
                 } catch (_: LinkageError) { result.notImplemented() }
                 catch (_: Exception) { result.error("website", "无法打开网址，请重试。", null) }
                 "entryMetadataDirectory" -> result.success(
