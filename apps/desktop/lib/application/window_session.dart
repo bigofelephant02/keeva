@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../bridge/editing_state.dart';
+import '../bridge/recovery_state.dart';
 import '../bridge/session_write_state.dart';
 import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, abandonVaultUnlockReceipt;
+import '../platform/recovery_directory_access.dart';
 import 'vault_workspace_access.dart';
 
 /// A UI reference to the Rust-owned session, never a decrypted vault model.
@@ -102,6 +104,40 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _workspace = null;
     value = value.advance();
     return value.operation;
+  }
+
+  Future<VaultUnlockRoute?> prepareAuthentication({
+    required String? selection,
+    required int operation,
+    required bool Function() isCurrent,
+    required RecoveryDirectoryAccess? readAccess,
+    required RecoveryDirectoryAccess? cleanupAccess,
+    required Future<void> Function() onConflict,
+    void Function(VaultRecoveryStatus)? onRecoveryStatus,
+    bool quick = false,
+  }) async {
+    bool current() => isCurrent() &&
+        value.accepts(operation) && selectedSource == selection;
+    final route = await prepareRecoveryForUnlock(
+      selection: selection,
+      readAccess: readAccess,
+      cleanupAccess: cleanupAccess,
+      isCurrent: current,
+    );
+    if (route == null || !current()) return null;
+    onRecoveryStatus?.call(route.recoveryStatus);
+    if (!current()) return null;
+    if (route == VaultUnlockRoute.externalConflict) {
+      await onConflict();
+      return null;
+    }
+    if (quick && route == VaultUnlockRoute.resumeSubmittedSave) {
+      throw PlatformException(
+        code: 'quick_unlock',
+        message: '请使用主密码解锁，以完成上次修改。',
+      );
+    }
+    return route;
   }
 
   Future<VaultUnlockReceipt?> authenticateAndPublish({

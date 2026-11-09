@@ -415,17 +415,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       bool current() => !_disposed && generation == _generation &&
           _host == owner && _source == source;
       final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
-      final route = await prepareRecoveryForUnlock(
+      final route = await _windowSession.prepareAuthentication(
         selection: selection,
+        operation: generation,
         isCurrent: current,
         readAccess: directories.borrowRead,
         cleanupAccess: directories.borrowCleanup,
+        onConflict: () => _reportSaveConflict(current),
       );
       if (route == null || !current()) return;
-      if (route == VaultUnlockRoute.externalConflict) {
-        await _reportSaveConflict(current);
-        return;
-      }
       final resumingSave = route == VaultUnlockRoute.resumeSubmittedSave;
       final saveAccess = resumingSave ? recoverySaveAccess : editingSaveAccess;
       final receipt = await _windowSession.authenticateAndPublish(

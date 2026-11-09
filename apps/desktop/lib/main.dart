@@ -1714,21 +1714,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         error = null;
       });
       final services = ref.read(platformServicesProvider);
-      final route = await prepareRecoveryForUnlock(
+      final route = await sessionController.prepareAuthentication(
         selection: selection,
+        operation: opened,
         readAccess: services.recoveryReadAccess,
         cleanupAccess: services.recoveryCleanupAccess,
         isCurrent: openedCurrent,
+        onConflict: () => resolveSaveConflict(opened),
+        onRecoveryStatus: (status) => setState(() => recovery = status),
+        quick: quick,
       );
       if (route == null || !openedCurrent()) return;
-      setState(() => recovery = route.recoveryStatus);
       final resumeSubmittedSave = route == VaultUnlockRoute.resumeSubmittedSave;
-      if (quick && resumeSubmittedSave) {
-        throw PlatformException(
-          code: 'quick_unlock',
-          message: '请使用主密码解锁，以完成上次修改。',
-        );
-      }
       if (resumeSubmittedSave) {
         // The user already submitted these changes. Resume that save without
         // asking them to choose how to handle an internal recovery record.
@@ -1736,9 +1733,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           'selection': selection,
         });
         if (!openedCurrent() || allowed != true) return;
-      } else if (route == VaultUnlockRoute.externalConflict) {
-        await resolveSaveConflict(opened);
-        return;
       }
       final started = sessionController.advance(),
           secret = quick ? '' : suppliedSecret ?? '';
