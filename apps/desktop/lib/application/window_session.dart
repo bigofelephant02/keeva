@@ -153,7 +153,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     if (current != null) return current;
     final access = create(
       session,
-      () => isOwnerCurrent() && identical(value, window),
+      () => !_disposed && isOwnerCurrent() && identical(value, window),
     );
     _workspace = (window: window, access: access);
     return access;
@@ -166,7 +166,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         ? null
         : (
             window: next,
-            access: createWorkspace(session, () => identical(value, next)),
+            access: createWorkspace(session, () => !_disposed && identical(value, next)),
           );
     value = next;
     return next.operation;
@@ -366,10 +366,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required Future<void> Function(VaultUnlockReceipt) onRejected,
     bool restoringSubmittedSave = false,
   }) async {
-    if (!isCurrent() || connectionInterrupted || !value.accepts(operation)) return null;
+    if (_disposed || !isCurrent() || connectionInterrupted || !value.accepts(operation)) return null;
     final receipt = await authenticate();
     final session = receipt.session;
-    bool current() => isCurrent() &&
+    bool current() => !_disposed && isCurrent() &&
         !connectionInterrupted &&
         value.accepts(operation) && selectedSource == session.selection;
     var published = false;
@@ -386,7 +386,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         }
       }
       if (!current()) return null;
-      final next = value.withSession(session);
+      final next = value.publish(session, operation: operation);
+      if (next == null) return null;
       final access = createWorkspace(
         receipt,
         () => current() && identical(value, next),
@@ -520,6 +521,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
+  @visibleForTesting
   bool publish(BridgeUnlockState session, {required int operation}) {
     final next = value.publish(session, operation: operation);
     if (next == null) return false;
