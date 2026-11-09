@@ -370,9 +370,17 @@ void claim_document_scope(FlMethodCall* call, bool editing) {
         auto claim = reinterpret_cast<decltype(&kl_restore_scope_unlock_claim)>(
             dlsym(library, editing ? "kl_restore_scope_editing_claim"
                                    : "kl_restore_scope_unlock_claim"));
-        claimed = claim != nullptr &&
-            claim(host, source, registration, token, writer, authority) == KL_OK;
+        if (claim == nullptr) {
+          dlclose(library);
+          fl_method_call_respond_not_implemented(call, nullptr);
+          return;
+        }
+        claimed = claim(host, source, registration, token, writer, authority) == KL_OK;
         dlclose(library);
+      } else {
+        fl_method_call_respond_error(
+            call, "file_access", "无法确认密码库目录授权。", nullptr, nullptr);
+        return;
       }
     }
   }

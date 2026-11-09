@@ -314,7 +314,7 @@ void main() {
     });
   }
 
-  for (final outcome in ['claimed', 'rejected', 'password', 'late lock']) {
+  for (final outcome in ['claimed', 'rejected', 'password', 'late lock', 'close failure']) {
     test('document recovery hands off only a current claimed session: $outcome', () async {
       final recovery = RecoverySaveApi();
       RustLib.dispose();
@@ -324,7 +324,11 @@ void main() {
       }
       final access = RestoreAccess(
         outcome != 'rejected',
-        duringClose: outcome == 'late lock' ? () => current = false : null,
+        duringClose: switch (outcome) {
+          'late lock' => () => current = false,
+          'close failure' => () => throw PlatformException(code: 'file_access'),
+          _ => null,
+        },
       );
       final restore = unlockRecoveredDocument(
         host: BigInt.two,
@@ -341,6 +345,7 @@ void main() {
       } else {
         final code = switch (outcome) {
           'password' => 'core_5',
+          'close failure' => 'file_access',
           _ => 'core_4',
         };
         await expectLater(
@@ -349,7 +354,7 @@ void main() {
         );
       }
       expect(access.calls, ['open', if (outcome != 'password') 'claim', 'close']);
-      expect(recovery.abandoned, ['rejected', 'late lock'].contains(outcome) ? 1 : 0);
+      expect(recovery.abandoned, ['rejected', 'late lock', 'close failure'].contains(outcome) ? 1 : 0);
       expect(recovery.calls, 0);
     });
   }

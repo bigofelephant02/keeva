@@ -183,8 +183,8 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<bool> claimRecovery(BridgeRecoveryUnlock receipt) async =>
-      await _invokeScope<bool>('claimDocumentRecovery', {
+  Future<bool> claimRecovery(BridgeRecoveryUnlock receipt) =>
+      _claimRecoveryScope('claimDocumentRecovery', {
         'host': receipt.host.toInt(),
         'source': receipt.source.toInt(),
         'registration': receipt.registration.toInt(),
@@ -192,11 +192,11 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
         'authority': receipt.authority.toInt(),
         'handle': receipt.sessionHandle.toInt(),
         'epoch': receipt.epoch.toInt(),
-      }) == true;
+      });
 
   @override
-  Future<bool> claimEditing(BridgeEditingAuthorization receipt) async =>
-      await _invokeScope<bool>('claimDocumentEditing', {
+  Future<bool> claimEditing(BridgeEditingAuthorization receipt) =>
+      _claimRecoveryScope('claimDocumentEditing', {
         'host': receipt.host.toInt(),
         'source': receipt.source.toInt(),
         'registration': receipt.registration.toInt(),
@@ -204,7 +204,15 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
         'authority': receipt.authority.toInt(),
         'handle': receipt.sessionHandle.toInt(),
         'epoch': receipt.epoch.toInt(),
-      }) == true;
+      });
+
+  Future<bool> _claimRecoveryScope(String method, Map<String, Object?> arguments) async {
+    final reply = await _invokeScope<Object>(method, arguments);
+    if (reply is! bool) {
+      throw PlatformException(code: 'recovery_claim_unconfirmed');
+    }
+    return reply;
+  }
 }
 
 
