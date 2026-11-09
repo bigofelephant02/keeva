@@ -255,6 +255,7 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
   late double sidebarWidth = widget.sidebarWidth;
   late double listWidth = widget.preferredListWidth;
   int _resizeRevision = 0;
+  String? _widthStorageError;
 
   WorkspacePaneMode? get paneMode {
     final width = context.size?.width;
@@ -287,15 +288,23 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
             .toDouble();
       });
     } on Exception {
-      // Optional window preferences cannot block the workspace.
+      if (mounted && revision == _resizeRevision) {
+        setState(() => _widthStorageError = '无法读取上次的窗口布局。');
+      }
     }
   }
 
   Future<void> _persistWidths() async {
+    final revision = _resizeRevision;
     try {
       await widget.paneWidthStorage?.writePaneWidths((sidebar: sidebarWidth, entries: listWidth));
+      if (mounted && revision == _resizeRevision && _widthStorageError != null) {
+        setState(() => _widthStorageError = null);
+      }
     } on Exception {
-      // Keep the widths chosen for this window.
+      if (mounted && revision == _resizeRevision) {
+        setState(() => _widthStorageError = '无法保存窗口布局，请重新调整宽度后重试。');
+      }
     }
   }
 
@@ -365,6 +374,15 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
       final body = Column(
         children: [
           ...widget.notices,
+          if (_widthStorageError case final message?)
+            KNotice(
+              message,
+              kind: KNoticeKind.error,
+              action: KTextAction(
+                onPressed: () => setState(() => _widthStorageError = null),
+                child: const Text('关闭'),
+              ),
+            ),
           if (commands != null)
             VaultWorkspaceToolbar(
               title: widget.toolbarTitle ?? '密码库',
