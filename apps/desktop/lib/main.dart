@@ -1806,14 +1806,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           bool sameRestoredSession() =>
               current() && identical(token, restoredReference);
           try {
-            final state = await state_bridge.readSessionWriteState(
+            await state_bridge.resumeSubmittedVaultSave(
               session,
               isCurrent: sameRestoredSession,
-            );
-            if (!sameRestoredSession()) return;
-            await saveBoundSession(
-              restoredReference!,
-              expectedRevision: state.revision.toInt(),
+              requireWriter: false,
+              save: (revision) => saveBoundSession(
+                restoredReference!,
+                expectedRevision: revision,
+              ),
             );
             if (!sameRestoredSession()) return;
             resumedSaved = true;

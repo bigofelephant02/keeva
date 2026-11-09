@@ -52,15 +52,18 @@ Future<VaultUnlockReceipt> restoreDocumentAndSave({
       throw stale();
     }
 
-    final state = await readSessionWriteState(session, isCurrent: isCurrent);
-    if (!state.dirty || !state.canSave || state.needsRecovery) {
-      throw PlatformException(code: 'core_14', message: '恢复状态已改变，请重新打开密码库核对。');
-    }
-    await safeSaveVault(
+    await resumeSubmittedVaultSave(
       session,
-      expectedRevision: state.revision.toInt(),
       isCurrent: isCurrent,
-      access: saveAccess(writer),
+      requireWriter: true,
+      save: (revision) async {
+        await safeSaveVault(
+          session,
+          expectedRevision: revision,
+          isCurrent: isCurrent,
+          access: saveAccess(writer),
+        );
+      },
     );
   } catch (_) {
     if (accepted != null) await abandonVaultUnlockReceipt(accepted);
