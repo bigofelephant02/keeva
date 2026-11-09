@@ -50,6 +50,8 @@ class PreferencesBackend {
         if (pending != null) return pending!.future;
         preferences = value;
         return preferences;
+      case 'rememberOpenedSelection':
+        return true;
       case 'open':
         return vaultName == null
             ? null

@@ -139,7 +139,7 @@ class CoreBridge {
         deinit { close() }
     }
     private var creationSelection: CreationSelection?
-    private struct OpenPayload: Sendable {
+    private struct OpenPayload {
         let workspace: NativeRecoveryWorkspace
         let id: Data
     }
@@ -477,16 +477,6 @@ class CoreBridge {
             self.writeCapability = selectedWrites?.capability
             self.workspace = value.workspace; self.sourceID = value.id
             self.channel?.invokeMethod("sourceChanging", arguments: selection)
-            self.queue.async {
-                do {
-                    try value.workspace.rememberOpenedSource(value.id)
-                } catch {
-                    DispatchQueue.main.async {
-                        guard self.selectionID == selection else { return }
-                        self.channel?.invokeMethod("startupLocationWriteFailed", arguments: selection)
-                    }
-                }
-            }
             return ["name": url.lastPathComponent, "selection": selection]
         }) {
             _ = try source.publishInitialSnapshot(snapshot)
@@ -1081,6 +1071,15 @@ class CoreBridge {
             reset()
             channel?.invokeMethod("sessionRevoked", arguments: nil)
             result(true)
+        case "rememberOpenedSelection":
+            guard let selection = args["selection"] as? String, selection == selectionID,
+                  let workspace, let sourceID, binding != nil else {
+                result(false); return
+            }
+            work(result) {
+                try workspace.rememberOpenedSource(sourceID)
+                return true
+            }
         case "lastOpenedVault":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()

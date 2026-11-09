@@ -169,6 +169,8 @@ class UnsupportedLocations implements VaultLocations {
     required String? currentSelection,
   }) async => _unsupported();
   @override
+  Future<void> rememberOpened(String selection) async => _unsupported();
+  @override
   Future<bool> close(String selection) async => _unsupported();
   @override
   Future<RecentLocation?> lastOpened() async => _unsupported();

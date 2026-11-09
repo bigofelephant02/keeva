@@ -48,6 +48,7 @@ void main() {
     'lastOpenedVault' => null,
     'preferences' => {'restoreRecentVault': false},
     'clipboardContext' => 'synthetic-context',
+    'rememberOpenedSelection' => true,
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},
     'prepareUnlock' => {
       'host': 2,

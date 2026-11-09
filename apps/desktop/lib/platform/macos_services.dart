@@ -55,6 +55,14 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   @override
+  Future<void> rememberOpened(String selection) async {
+    final saved = await call<bool>('rememberOpenedSelection', {'selection': selection});
+    if (saved != true) {
+      throw const PlatformFailure('stale', '未能记住本次打开的密码库。');
+    }
+  }
+
+  @override
   Future<bool> close(String selection) async {
     final closed = await call<bool>('closeSelection', {'selection': selection});
     if (closed == null) throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');

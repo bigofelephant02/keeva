@@ -1304,12 +1304,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         });
         return null;
       }
-      if (method == 'startupLocationWriteFailed' && mounted) {
-        if (arguments is String && arguments == sourceSelection) {
-          setState(() => error = '未能记住本次打开的密码库。');
-        }
-        return null;
-      }
       if (method == 'sessionRevoked' && mounted && token != null) {
         dismissEditor();
         setState(() {
@@ -1651,8 +1645,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  void adoptLocation(VaultLocation location) {
-    clearView(selection: (id: location.selection, filename: location.name));
+  Future<void> adoptLocation(VaultLocation location) async {
+    final started = operation;
+    setState(() {
+      clearView(selection: (id: location.selection, filename: location.name));
+      error = null;
+    });
+    try {
+      await vaultLocations.rememberOpened(location.selection);
+    } on PlatformFailure {
+      if (mounted && started == operation && sourceSelection == location.selection) {
+        setState(() => error = '未能记住本次打开的密码库。');
+      }
+    }
   }
 
   Future<void> Function(String) bindLocationRelease(VaultLocations locations) =>
@@ -1686,7 +1691,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             vaultReselectionAvailable = false;
           });
         },
-        adopt: (opened) => setState(() => adoptLocation(opened)),
+        adopt: adoptLocation,
       ));
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
@@ -3225,10 +3230,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!mounted || started != operation || result == null) return;
     final selection = result.location.selection;
     bool current() => mounted && started == operation && sourceSelection == selection;
-    setState(() {
-      adoptLocation(result.location);
-      error = null;
-    });
+    await adoptLocation(result.location);
     if (current()) await unlockWithRecovery(suppliedSecret: result.password);
   }
 

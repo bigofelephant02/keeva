@@ -65,6 +65,7 @@ abstract interface class VaultLocations {
   /// Null means user cancellation, never a successful empty selection.
   Future<VaultLocation?> choose({required String? currentSelection});
   Future<VaultLocation> reopen(String id, {required String? currentSelection});
+  Future<void> rememberOpened(String selection);
 
   /// Must compare the exact selection. False means it was already replaced.
   /// Release access only: never delete a vault, recovery record or key.

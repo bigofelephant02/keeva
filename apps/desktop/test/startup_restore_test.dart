@@ -57,6 +57,8 @@ void main() {
                   'selection': 'synthetic-selection',
                   'recovery': 0,
                 };
+              case 'rememberOpenedSelection':
+                return true;
               case 'open':
                 if (mode == 'replacement-unavailable') {
                   expect((call.arguments as Map)['selection'], 'synthetic-selection');

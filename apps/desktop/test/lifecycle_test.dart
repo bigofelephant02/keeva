@@ -27,6 +27,8 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(coreChannel, (call) async {
       switch (call.method) {
+        case 'rememberOpenedSelection':
+          return true;
         case 'open':
           return pending.future;
         case 'lastOpenedVault':
@@ -67,6 +69,8 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(coreChannel, (call) async {
       switch (call.method) {
+        case 'rememberOpenedSelection':
+          return true;
         case 'open':
           selections.add((call.arguments as Map)['selection']);
           return switch (selections.length) {
@@ -115,6 +119,8 @@ void main() {
           switch (call.method) {
             case 'lastOpenedVault':
               return null;
+            case 'rememberOpenedSelection':
+              return true;
             case 'open':
               return {
                 'name': 'synthetic',
@@ -190,6 +196,8 @@ void main() {
           switch (call.method) {
             case 'lastOpenedVault':
               return null;
+            case 'rememberOpenedSelection':
+              return true;
             case 'open':
               return {
                 'name': 'synthetic',
