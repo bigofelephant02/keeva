@@ -209,7 +209,7 @@ impl RecoveryBlob {
     pub fn encoded(&self) -> &[u8] {
         &self.bytes
     }
-    /// Exact encrypted envelope observation for an explicit discard decision.
+    /// Exact encrypted envelope identity for retiring a verified saved record.
     /// This is neither a credential nor authentication of untrusted metadata.
     pub fn fingerprint(&self) -> [u8; 32] {
         Sha256::digest(&self.bytes).into()

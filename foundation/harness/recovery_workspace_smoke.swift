@@ -104,22 +104,27 @@ struct RecoveryWorkspaceSmoke {
             try check(store.location(sourceID: identity)?.location == refreshed)
             // The last location survives reopening without a browseable list.
             for index in 1...12 {
-                _ = try store.rememberSelection(.init(sourceID: Data(repeating: UInt8(index), count: 32),
+                let sourceID = Data(repeating: UInt8(index), count: 32)
+                _ = try store.rememberSelection(.init(sourceID: sourceID,
                     filename: "合成最近-\(index).kdbx", readBookmark: Data("synthetic-recent".utf8),
                     writeDirectoryBookmark: nil, lastOpened: Date()), replacing: nil)
+                try store.rememberOpenedSource(sourceID)
             }
             let lastOpened = try store.lastOpenedLocation()
             try check(lastOpened?.sourceID == Data(repeating: 12, count: 32))
             try check(try workspace(root).lastOpenedLocation() == lastOpened)
             updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            try store.rememberOpenedSource(identity)
             try check(store.lastOpenedLocation() == refreshed)
             updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            try store.rememberOpenedSource(identity)
             let recentPath = root.appendingPathComponent(appID + "/Sources/recent.index")
             let validRecent = try Data(contentsOf: recentPath)
             var damagedRecent = validRecent; damagedRecent[8] ^= 1; try damagedRecent.write(to: recentPath)
             try refuses { _ = try store.lastOpenedLocation() }
             // A broken optional index must not block required bookmark updates.
             updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            try store.rememberOpenedSource(identity)
             try check(Data(contentsOf: recentPath) == validRecent)
             try check(store.lastOpenedLocation() == refreshed)
             try check(chmod(recentPath.path, 0o644) == 0)
@@ -129,12 +134,14 @@ struct RecoveryWorkspaceSmoke {
             try check(recentOversize >= 0 && ftruncate(recentOversize, 361) == 0); Darwin.close(recentOversize)
             try refuses { _ = try store.lastOpenedLocation() }
             updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            try store.rememberOpenedSource(identity)
             let outsideRecent = root.appendingPathComponent("outside-recent")
             try validRecent.write(to: outsideRecent)
             try FileManager.default.removeItem(at: recentPath)
             try FileManager.default.createSymbolicLink(at: recentPath, withDestinationURL: outsideRecent)
             try refuses { _ = try store.lastOpenedLocation() }
             updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            try store.rememberOpenedSource(identity)
             try check(Data(contentsOf: outsideRecent) == validRecent)
             try check(store.lastOpenedLocation() == refreshed)
             let locationPath = root.appendingPathComponent(appID + "/Sources/" + identity.map { String(format: "%02x", $0) }.joined() + ".location")

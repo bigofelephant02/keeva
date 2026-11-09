@@ -345,7 +345,6 @@ class CoreBridge {
             try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
                 readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
                 lastOpened: previous.location.lastOpened), replacing: previous.version,
-                updateStartupLocation: false,
                 publication: { action in try local.publishSavedLocation(revision: revision, action: action) })
             try lease.withDescriptor { _ in () }
             return bookmark
@@ -658,7 +657,7 @@ class CoreBridge {
             let previous = try workspace.location(sourceID: id)
             try workspace.rememberSelection(.init(sourceID: id, filename: candidate.url.lastPathComponent, readBookmark: candidate.bookmark,
                 writeDirectoryBookmark: candidate.selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark,
-                lastOpened: Date()), replacing: previous?.version, updateStartupLocation: false,
+                lastOpened: Date()), replacing: previous?.version,
                 publication: intent.publish)
             try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
             return true
@@ -855,7 +854,7 @@ class CoreBridge {
                     let saved = try workspace.location(sourceID: sourceID)
                     try workspace.rememberSelection(.init(sourceID: sourceID, filename: url.lastPathComponent,
                         readBookmark: readBookmark, writeDirectoryBookmark: bookmark.storedData(),
-                        lastOpened: saved?.location.lastOpened ?? Date()), replacing: saved?.version, updateStartupLocation: false)
+                        lastOpened: saved?.location.lastOpened ?? Date()), replacing: saved?.version)
                     let scope = try token.map { _ in
                         try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
                             name: url.lastPathComponent, vaultAccess: writes, vault: capability,

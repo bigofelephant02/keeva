@@ -190,13 +190,6 @@ defers submission while a replacement is in flight. Initialization failure
 disables input rather than falling back to the generic Flutter semantics proxy.
 See ADR087 for native accessibility evidence and remaining GUI limitations.
 
-The explicit discard path also synchronously revokes native inputs before its
-UI notification. Conflict reload may derive a fresh read-only file bookmark
-while borrowing an existing selected directory lease; it never derives write
-authority from the old file reader. The existing generation publication gate
-remains mandatory before opening the refreshed location (ADR092).
-
-
 Secure input focus requests are consumed once. A weak UI-only owner prevents
 reattached inactive fields from stealing the active editor. Actual AppKit
 become-first-responder events announce focus before typing. A transient

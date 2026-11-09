@@ -231,7 +231,7 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         }
         try rememberSelection(.init(sourceID: sourceID, filename: location.filename, readBookmark: current.bookmark,
             writeDirectoryBookmark: stored, lastOpened: location.lastOpened), replacing: snapshot.version,
-            updateStartupLocation: false, publication: publication)
+            publication: publication)
         return RecentReadSelection(url: current.url, bookmark: current.bookmark)
     }
 
@@ -241,7 +241,6 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
 
     @discardableResult
     func rememberSelection(_ location: VaultLocation, replacing version: Data?,
-                           updateStartupLocation: Bool = true,
                            publication: LocationPublication? = nil) throws -> LocationSnapshot {
         try Self.validate(location)
         guard version == nil || version?.count == 32 else { throw FileAccessFailure.invalidGrant }
@@ -288,10 +287,6 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
             guard let saved = try Self.readLocation(directory: directory, name: name, sourceID: location.sourceID), saved.location == location else {
                 throw FileAccessFailure.conflict
-            }
-            // Startup bookkeeping must never block a required bookmark update.
-            if updateStartupLocation {
-                try? Self.writeLastOpenedID(location.sourceID, lease: lease, directory: directory)
             }
             return saved
         }
