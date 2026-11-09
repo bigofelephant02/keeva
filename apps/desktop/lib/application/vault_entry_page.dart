@@ -15,10 +15,10 @@ import 'window_navigation.dart';
 
 typedef VaultEntryWindowBuilder = Widget Function(VaultEntryPresentation entry);
 
-/// Selection and lifecycle inputs supplied by a document session to the window.
+/// Selection and lifecycle inputs supplied to the shared vault window.
 class VaultEntryPresentation {
   const VaultEntryPresentation({
-    required this.surfaceKey,
+    this.surfaceKey,
     required this.commands,
     required this.access,
     required this.workspaceKey,
@@ -27,17 +27,19 @@ class VaultEntryPresentation {
     required this.canOpenSettings,
     required this.notices,
     required this.onLock,
-    required this.onBackground,
+    this.onBackground,
+    required this.onDetach,
   });
 
-  final GlobalKey<VaultSessionSurfaceState> surfaceKey;
+  final GlobalKey<VaultSessionSurfaceState>? surfaceKey;
   final ActionRegistry commands;
   final VaultAccessPresentation access;
   final Key workspaceKey;
   final String title;
   final bool busy, canOpenSettings;
   final List<Widget> notices;
-  final VoidCallback onLock, onBackground;
+  final VoidCallback onLock, onDetach;
+  final VoidCallback? onBackground;
 }
 
 /// Shared entry presentation. The injected use case owns all work and state.
@@ -210,6 +212,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         ],
         onLock: () => revokeSession(cancelFileWork: true),
         onBackground: revokeSession,
+        onDetach: () => revokeSession(cancelFileWork: true),
         access: access,
       )),
     );

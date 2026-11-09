@@ -4703,11 +4703,41 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         });
       }
     }
-    final unlocked = entry == null ? token != null : workspaceAccess != null;
-    final useMeta = services.useMetaForShortcuts;
+    final unlocked = workspaceAccess != null;
+    final presentation = entry ?? VaultEntryPresentation(
+      commands: commands,
+      access: VaultAccessPresentation(
+        selection: sourceSelection,
+        name: name,
+        vaultTitle: vaultTitle,
+        restoring: vaultOpenFlow.restoring,
+        busy: busy,
+        error: error,
+        canReselect: vaultReselectionAvailable,
+        password: password,
+        unlock: editing ? null : unlock,
+        canSwitchSelection: !leaving,
+        quickUnlock: services.readQuickUnlockContext == null ? null : unlockWithTouchId,
+        showQuickUnlock: showQuickUnlock,
+      ),
+      workspaceKey: ValueKey((token?['handle'], token?['epoch'])),
+      title: vaultTitle ?? name ?? '密码库',
+      busy: unlocked && (busy || leaving),
+      canOpenSettings: !busy && !editing && !leaving,
+      notices: const [],
+      onLock: () {
+        retireToAuthentication();
+        unawaited(refreshLockedRecovery());
+      },
+      // A system picker may temporarily hide this window without ending file work.
+      onDetach: () {
+        retireToAuthentication();
+        unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
+      },
+    );
     final activitySession = sessionController.value.session;
     return VaultSessionSurface(
-      key: entry?.surfaceKey,
+      key: presentation.surfaceKey,
       appBar: unlocked || services.hasSystemAppMenu
           ? null
           : PreferredSize(
@@ -4727,8 +4757,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               ),
             ),
       commands: commands,
-      workspaceBusy: entry?.busy ?? (unlocked && (busy || leaving)),
-      workspaceNotices: entry?.notices ?? const [],
+      workspaceBusy: presentation.busy,
+      workspaceNotices: presentation.notices,
       systemLockEvents: services.systemLockEvents,
       inputActivity: workspaceWindow?.inputActivity,
       activitySession: activitySession == null
@@ -4739,46 +4769,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               epoch: activitySession.epoch,
             ),
       idleLockAfter: Duration(minutes: ref.watch(appPreferencesProvider).idleMinutes),
-      onSystemLock: entry?.onLock ?? () {
-        retireToAuthentication();
-        unawaited(refreshLockedRecovery());
-      },
-      // The picker can temporarily hide the window without ending file work.
-      onBackground: entry?.onBackground,
+      onSystemLock: presentation.onLock,
+      onBackground: presentation.onBackground,
       onResume: () {
         unawaited(synchronize());
         if (ownsSession) unawaited(refreshQuickUnlock());
       },
-      onDetach: entry?.onLock ?? () {
-        retireToAuthentication();
-        unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
-      },
-      useMetaForShortcuts: useMeta,
-      workspaceSessionKey: entry == null
-          ? ValueKey((token?['handle'], token?['epoch']))
-          : unlocked ? entry.workspaceKey : null,
+      onDetach: presentation.onDetach,
+      useMetaForShortcuts: services.useMetaForShortcuts,
+      workspaceSessionKey: unlocked ? presentation.workspaceKey : null,
       workspace: unlocked
           ? unlockedWorkspace(navigation, services)
           : null,
-      accessPage: (_) {
-        final access = entry?.access ?? VaultAccessPresentation(
-          selection: sourceSelection,
-          name: name,
-          vaultTitle: vaultTitle,
-          restoring: vaultOpenFlow.restoring,
-          busy: busy,
-          error: error,
-          canReselect: vaultReselectionAvailable,
-          password: password,
-          unlock: editing ? null : unlock,
-          canSwitchSelection: !leaving,
-          quickUnlock: services.readQuickUnlockContext == null
-              ? null
-              : unlockWithTouchId,
-          showQuickUnlock: showQuickUnlock,
-        );
-        return access.buildPage(commands);
-      },
+      accessPage: (_) => presentation.access.buildPage(commands),
     );
   }
 }
