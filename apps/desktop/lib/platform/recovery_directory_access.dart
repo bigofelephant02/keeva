@@ -94,7 +94,10 @@ class ChannelRecoveryDirectoryAccess {
         await channel.invokeMethod<bool>(closeMethod, {
           'registration': registration,
         });
-      } catch (_) {
+      } on MissingPluginException {
+        // TODO: Register recovery directory release on the host.
+        throw UnimplementedError('Recovery directory method $closeMethod is not registered');
+      } on PlatformException {
         // The exact source may already have been retired.
       }
     }

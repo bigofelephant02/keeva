@@ -48,12 +48,18 @@ Future<VaultUnlockReceipt> unlockRecoveredDocument({
       throw stale();
     }
   } catch (_) {
-    if (accepted != null) await abandonVaultUnlockReceipt(accepted);
+    final rejected = accepted;
+    accepted = null;
+    if (rejected != null) await abandonVaultUnlockReceipt(rejected);
     rethrow;
   } finally {
     try {
       await access.closeRestoreScope(host, registration);
-    } catch (_) {
+    } on UnimplementedError {
+      final rejected = accepted;
+      if (rejected != null) await abandonVaultUnlockReceipt(rejected);
+      rethrow;
+    } on Exception {
       // A lost close acknowledgement does not undo an accepted claim.
     }
   }

@@ -66,6 +66,8 @@ Future<VaultUnlockRoute?> prepareRecoveryForUnlock({
       );
     }
     return isCurrent() ? VaultUnlockRoute.ordinary : null;
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     if (!isCurrent()) return null;
     rethrow;
@@ -113,7 +115,7 @@ Future<VaultRecoveryStatus> readRecoveryState({
   } finally {
     try {
       await lease.release();
-    } catch (_) {
+    } on Exception {
       // A stale grant cannot alter the result of the current inspection.
     }
   }
