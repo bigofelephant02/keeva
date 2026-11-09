@@ -61,6 +61,29 @@ VaultOpenFlow<VaultLocation> _flow({
 );
 
 void main() {
+  test('selection retries keep the original intent until another request begins', () async {
+    final flow = _flow(
+      choose: () async => null,
+      reopen: (_) async => fail('unexpected reopen'),
+      readLastOpened: () async => null,
+      remember: (_) async {},
+      retainedSelection: () => null,
+      release: (_) async {},
+      onRememberFailure: fail,
+    );
+    final original = (await flow.prepareSelectionChange(isCurrent: () => true))!;
+    final retry = (await flow.prepareSelectionChange(
+      isCurrent: () => true,
+      resume: original,
+    ))!;
+    expect(original(), isTrue);
+    expect(retry(), isTrue);
+
+    await flow.prepareSelectionChange(isCurrent: () => true);
+    expect(original(), isFalse);
+    expect(retry(), isFalse);
+  });
+
   test('opening reserves the window while replacement is prepared', () async {
     final firstPreparation = Completer<bool>();
     final secondPreparation = Completer<bool>();

@@ -262,19 +262,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     await _run((generation) async {
       bool active() => !_disposed && generation == _generation;
       final attempt = _creationAttempt;
-      final bool Function()? current;
-      if (attempt != null && attempt.isCurrent()) {
-        // Retrying the same destination must preserve the intent captured
-        // by the existing Rust request and its file authorization.
-        bool retryCurrent() => active() && attempt.isCurrent();
-        if (!await _windowSession.finishSubmittedChanges(isCurrent: retryCurrent)) {
-          return;
-        }
-        current = retryCurrent;
-      } else {
-        if (attempt != null) cancelCreation();
-        current = await vaultOpenFlow.prepareSelectionChange(isCurrent: active);
-      }
+      final resume = attempt?.isCurrent;
+      final canResume = resume?.call() == true;
+      if (attempt != null && !canResume) cancelCreation();
+      final current = await vaultOpenFlow.prepareSelectionChange(
+        isCurrent: active,
+        resume: canResume ? resume : null,
+      );
       if (current == null || !current()) return;
       try {
         if (await _createWithDestination(access, title, password, generation, current)) {

@@ -59,13 +59,21 @@ class VaultOpenFlow<T extends VaultLocation> {
   bool Function()? _openingIsCurrent;
   bool get opening => _openingIsCurrent?.call() ?? false;
 
-  /// A manual replacement supersedes pending startup restoration immediately.
+  /// A new manual replacement supersedes startup restoration. A retry keeps
+  /// the original intent so its Rust request can keep using the same grant.
   Future<bool Function()?> prepareSelectionChange({
     required bool Function() isCurrent,
+    bool Function()? resume,
   }) async {
     if (!isCurrent()) return null;
-    final intent = ++_selectionIntent;
-    bool current() => intent == _selectionIntent && isCurrent();
+    final intent = resume == null ? ++_selectionIntent : _selectionIntent;
+    bool current() =>
+        intent == _selectionIntent && isCurrent() && (resume?.call() ?? true);
+    return _prepareCurrentSelection(current);
+  }
+
+  Future<bool Function()?> _prepareCurrentSelection(bool Function() current) async {
+    if (!current()) return null;
     if (!await _prepareReplacement(current)) return null;
     return current() ? current : null;
   }
@@ -81,8 +89,7 @@ class VaultOpenFlow<T extends VaultLocation> {
       current = await prepareSelectionChange(isCurrent: isCurrent);
     } else {
       bool startupCurrent() => startupIsCurrent() && isCurrent();
-      if (!startupCurrent() || !await _prepareReplacement(startupCurrent)) return false;
-      current = startupCurrent;
+      current = await _prepareCurrentSelection(startupCurrent);
     }
     if (current == null || !current()) return false;
     try {
