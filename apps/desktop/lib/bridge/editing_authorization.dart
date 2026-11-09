@@ -202,8 +202,8 @@ Future<frb.BridgeEditingAuthorization> authorizeUnlockVaultEditing({
   );
 }
 
-/// A missing file grant leaves the authenticated session available for browsing.
-/// Once Rust authorization begins, an uncertain result must be reconciled.
+/// Claims the writer for an authenticated document session configured for edits.
+/// An uncertain result must be reconciled before publishing the session.
 Future<frb.BridgeEditingAuthorization> authorizeDocumentEditing({
   required DocumentEditingAccess access,
   required BridgeUnlockState session,

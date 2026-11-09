@@ -90,9 +90,14 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
         ticket.length > 256 ||
         ticket != attempt ||
         (restoring
-            ? !_positive(registration)
+            ? !_positive(registration) ||
+                editable != true ||
+                unlockAttempt != null ||
+                existingGrant != null
             : !_positive(unlockAttempt) ||
-                (existingGrant != null && !_positive(existingGrant)))) {
+                registration != null ||
+                (existingGrant != null &&
+                    (editable != true || !_positive(existingGrant))))) {
       throw PlatformException(code: 'invalid', message: '无法确认密码库文件，请重新打开');
     }
     return (
