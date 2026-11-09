@@ -1192,14 +1192,6 @@ class CoreBridge {
             result(preferences.transport)
         case "showSettingsWindow":
             result((NSApp.delegate as? AppDelegate)?.presentPreferences(nil) == true)
-        case "setPreferences":
-            guard let value = NativeAppPreferences(transport: args) else {
-                result(FlutterError(code: "preferences", message: "设置无效，请重新选择", details: nil)); return
-            }
-            do {
-                try updatePreferences(value)
-                result(value.transport)
-            } catch { result(FlutterError(code: "preferences", message: "无法保存设置，请重试", details: nil)) }
         case "open": select(args, result)
         case "prepareRecoveryReadScope":
             guard args["selection"] as? String == selectionID, let selectionID,

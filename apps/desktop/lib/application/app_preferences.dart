@@ -32,7 +32,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     if (disposed) return null;
     final started = revision;
     try {
-      final value = AppPreferences.decodeStored(await _storage.read());
+      final value = AppPreferences.decodeStored(await ref.read(platformServicesProvider).requirePreferenceReader().read());
       if (!disposed && started == revision) state = value;
       return null;
     } on Exception {
@@ -99,7 +99,7 @@ enum AppPreferencesPlacement { window, inline, unavailable }
 
 AppPreferencesPlacement appPreferencesPlacement(PlatformServices services) {
   if (services.openPreferencesWindow != null) return AppPreferencesPlacement.window;
-  if (services.preferences != null) return AppPreferencesPlacement.inline;
+  if (services.preferences is PreferenceStorage) return AppPreferencesPlacement.inline;
   return AppPreferencesPlacement.unavailable;
 }
 

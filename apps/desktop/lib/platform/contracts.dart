@@ -153,7 +153,7 @@ class PlatformServices {
   final EntryWebsiteLauncher? websiteLauncher;
   final TotpQrImages? totpQrImages;
   final SecureInputAccess? secureInput;
-  final PreferenceStorage? preferences;
+  final PreferenceReader? preferences;
   final Future<void> Function()? openPreferencesWindow;
   final SessionSaveAccessFactory? safeWriteAccess;
   final DocumentSaveAccessFactory? documentRecoverySaveAccess;
@@ -170,9 +170,16 @@ class PlatformServices {
   final WorkspacePaneWidthStorage? paneWidthStorage;
   final bool useMetaForShortcuts;
 
+  PreferenceReader requirePreferenceReader() {
+    final reader = preferences;
+    if (reader != null) return reader;
+    // TODO: Supply persistent preference reads when bringing up each host.
+    throw UnimplementedError('PreferenceReader is not configured for this host');
+  }
+
   PreferenceStorage requirePreferenceStorage() {
     final storage = preferences;
-    if (storage == null) {
+    if (storage is! PreferenceStorage) {
       // TODO: Supply persistent preference storage when bringing up each host.
       throw UnimplementedError('PreferenceStorage is not configured for this host');
     }

@@ -8,6 +8,7 @@ import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/preferences_dialog.dart';
+import 'package:keeplune/platform/preference_storage.dart';
 
 import 'editing_test.dart' show SyntheticCore;
 import 'synthetic_macos_host.dart';
@@ -75,7 +76,7 @@ Widget preferencesFixtureApp() {
         runtime: host.runtime,
         vaultUnlockAccess: host.vaultUnlockAccess,
         entryMetadataStore: host.entryMetadataStore,
-        preferences: host.preferences,
+        preferences: const ChannelPreferenceStorage(coreChannel),
         safeWriteAccess: host.safeWriteAccess,
         workspaceWindow: host.workspaceWindow,
       )),

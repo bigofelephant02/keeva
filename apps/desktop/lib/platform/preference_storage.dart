@@ -2,8 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-abstract interface class PreferenceStorage {
+abstract interface class PreferenceReader {
   Future<Map<String, dynamic>> read();
+}
+
+abstract interface class PreferenceStorage implements PreferenceReader {
   Future<Map<String, dynamic>> write(Map<String, dynamic> value);
 }
 
@@ -19,8 +22,8 @@ Future<T> _requirePreferenceStorage<T>(
   }
 }
 
-class ChannelPreferenceStorage implements PreferenceStorage {
-  const ChannelPreferenceStorage(this.channel);
+class ChannelPreferenceReader implements PreferenceReader {
+  const ChannelPreferenceReader(this.channel);
   final MethodChannel channel;
 
   Future<Map<String, dynamic>> _snapshot(
@@ -41,6 +44,11 @@ class ChannelPreferenceStorage implements PreferenceStorage {
   @override
   Future<Map<String, dynamic>> read() =>
       _snapshot('preferences', '无法读取应用设置。');
+}
+
+class ChannelPreferenceStorage extends ChannelPreferenceReader
+    implements PreferenceStorage {
+  const ChannelPreferenceStorage(super.channel);
 
   @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) =>
