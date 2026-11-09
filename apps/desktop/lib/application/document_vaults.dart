@@ -374,7 +374,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     bool current() => isCurrent() && _adoptedSource == adopted;
     try {
       final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
-      var authenticationStarted = false;
       final result = await _windowSession.unlockAndPublish(
         selection: selection,
         operation: generation,
@@ -383,7 +382,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         cleanupAccess: directories.borrowCleanup,
         onConflict: () => _reportSaveConflict(current),
         authenticate: (restoring, isCurrent) {
-          authenticationStarted = true;
           if (restoring) {
             if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
               // TODO: Implement recovery writer grants on remaining hosts.
@@ -449,12 +447,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           );
         },
       );
-      if (result == null) {
-        if (authenticationStarted && !_disposed && generation == _generation) {
-          throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
-        }
-        return;
-      }
+      if (result == null) return;
       if (result.resumesSubmittedSave) {
         final resume = await _windowSession.resumePublishedSave(result);
         if (resume == null || !result.isCurrent()) return;

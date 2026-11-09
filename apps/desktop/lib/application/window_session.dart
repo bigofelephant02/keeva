@@ -201,15 +201,24 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
     if (!current()) return null;
     final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
+    var authenticationStarted = false;
     final receipt = await authenticateAndPublish(
-      authenticate: () => authenticate(restoring, current),
+      authenticate: () {
+        authenticationStarted = true;
+        return authenticate(restoring, current);
+      },
       operation: operation,
       isCurrent: current,
       createWorkspace: (receipt, current) => createWorkspace(receipt, current, restoring),
       onRejected: onRejected,
       restoringSubmittedSave: restoring,
     );
-    if (receipt == null) return null;
+    if (receipt == null) {
+      if (authenticationStarted && value.accepts(operation)) {
+        throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
+      }
+      return null;
+    }
     final published = value;
     final access = workspace;
     return (
