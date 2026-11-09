@@ -85,6 +85,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     super.dispose();
   }
 
+  ({Object identity, int operation})? _authentication;
+  bool get authenticating => _authentication?.operation == value.operation;
+
   /// Opaque selection identity and its file label, retained while locked.
   ({String id, String? filename})? _selection;
   String? get selectedSource => _selection?.id;
@@ -361,41 +364,47 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     bool restoringSubmittedSave = false,
   }) async {
     if (_disposed || !isCurrent() || connectionInterrupted || !value.accepts(operation)) return null;
-    final receipt = await authenticate();
-    final session = receipt.session;
-    bool current() => !_disposed && isCurrent() &&
-        !connectionInterrupted &&
-        value.accepts(operation) && selectedSource == session.selection;
-    var published = false;
+    final attempt = Object();
+    _authentication = (identity: attempt, operation: operation);
     try {
-      if (!current()) return null;
-      // An accepted recovery must finish its pending save before the regular
-      // session readback. Its caller still checks the recovery revision.
-      if (!restoringSubmittedSave) {
-        try {
-          await readSessionWriteState(session, isCurrent: current);
-        } on PlatformException {
-          if (!current()) return null;
-          rethrow;
+      final receipt = await authenticate();
+      final session = receipt.session;
+      bool current() => !_disposed && isCurrent() &&
+          !connectionInterrupted &&
+          value.accepts(operation) && selectedSource == session.selection;
+      var published = false;
+      try {
+        if (!current()) return null;
+        // An accepted recovery must finish its pending save before the regular
+        // session readback. Its caller still checks the recovery revision.
+        if (!restoringSubmittedSave) {
+          try {
+            await readSessionWriteState(session, isCurrent: current);
+          } on PlatformException {
+            if (!current()) return null;
+            rethrow;
+          }
         }
+        if (!current()) return null;
+        final next = value.publish(session, operation: operation);
+        if (next == null) return null;
+        final access = createWorkspace(
+          receipt,
+          () => current() && identical(value, next),
+        );
+        if (!current()) return null;
+        vaultTitle = receipt.vaultName;
+        _workspace = (window: next, access: access);
+        value = next;
+        if (!identical(value, next)) return null;
+        published = current();
+        if (!published) clearSession();
+        return published ? receipt : null;
+      } finally {
+        if (!published) await rejectUnlock(receipt, onRejected);
       }
-      if (!current()) return null;
-      final next = value.publish(session, operation: operation);
-      if (next == null) return null;
-      final access = createWorkspace(
-        receipt,
-        () => current() && identical(value, next),
-      );
-      if (!current()) return null;
-      vaultTitle = receipt.vaultName;
-      _workspace = (window: next, access: access);
-      value = next;
-      if (!identical(value, next)) return null;
-      published = current();
-      if (!published) clearSession();
-      return published ? receipt : null;
     } finally {
-      if (!published) await rejectUnlock(receipt, onRejected);
+      if (identical(_authentication?.identity, attempt)) _authentication = null;
     }
   }
 
