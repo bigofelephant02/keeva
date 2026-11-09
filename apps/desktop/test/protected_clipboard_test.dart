@@ -103,6 +103,27 @@ void main() {
     }
   });
 
+  test('the document clipboard distinguishes refusal from invalid or missing replies', () async {
+    const codec = StandardMethodCodec();
+    ByteData? reply = codec.encodeSuccessEnvelope(false);
+    final access = ChannelSensitiveClipboard(
+      MethodChannel('document-clipboard', codec, Transport((_, __) async => reply)),
+    );
+
+    expect(await access.copy('synthetic'), isFalse);
+    reply = codec.encodeSuccessEnvelope(null);
+    await expectLater(
+      access.copy('synthetic'),
+      throwsA(isA<PlatformException>().having(
+        (error) => error.code,
+        'code',
+        'clipboard_invalid_reply',
+      )),
+    );
+    reply = null;
+    await expectLater(access.copy('synthetic'), throwsA(isA<UnimplementedError>()));
+  });
+
   test('time-bounded copy forwards one window and refuses expired or incomplete bounds', () async {
     const codec = StandardMethodCodec();
     final writes = <Map>[];

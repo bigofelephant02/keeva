@@ -21,8 +21,20 @@ abstract interface class GuardedSensitiveClipboard implements SensitiveClipboard
 class ChannelSensitiveClipboard implements SensitiveClipboard {
   const ChannelSensitiveClipboard(this.channel);
   final MethodChannel channel;
+
+  Future<T?> _invoke<T>(String method, [Map<String, Object?>? arguments]) async {
+    try {
+      return await channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      // TODO: Register protected clipboard methods on newly supported hosts.
+      throw UnimplementedError('Protected clipboard method $method is not registered');
+    }
+  }
+
   @override
-  Future<void> clearOwned() => channel.invokeMethod<void>('clearSensitiveClipboard');
+  Future<void> clearOwned() async {
+    await _invoke<void>('clearSensitiveClipboard');
+  }
 
   @override
   Future<bool> copy(
@@ -30,14 +42,16 @@ class ChannelSensitiveClipboard implements SensitiveClipboard {
     int? lifetimeSeconds,
     int? notBeforeUnixSeconds,
     int? notAfterUnixSeconds,
-  }) async =>
-      await channel.invokeMethod<bool>('copySensitiveText', {
-        'text': value,
-        if (lifetimeSeconds != null) 'seconds': lifetimeSeconds,
-        if (notBeforeUnixSeconds != null) 'notBeforeUnixSeconds': notBeforeUnixSeconds,
-        if (notAfterUnixSeconds != null) 'notAfterUnixSeconds': notAfterUnixSeconds,
-      }) ==
-      true;
+  }) async {
+    final copied = await _invoke<Object>('copySensitiveText', {
+      'text': value,
+      if (lifetimeSeconds != null) 'seconds': lifetimeSeconds,
+      if (notBeforeUnixSeconds != null) 'notBeforeUnixSeconds': notBeforeUnixSeconds,
+      if (notAfterUnixSeconds != null) 'notAfterUnixSeconds': notAfterUnixSeconds,
+    });
+    if (copied is! bool) throw PlatformException(code: 'clipboard_invalid_reply');
+    return copied;
+  }
 }
 
 /// The platform consumes a one-use Rust authority. The opening handoff carries no URL through Dart.
