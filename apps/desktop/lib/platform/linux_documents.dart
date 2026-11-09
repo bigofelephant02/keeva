@@ -254,12 +254,13 @@ class LinuxDocumentAttachmentStagingAccess implements AttachmentStagingAccess {
   };
 
   @override
-  Future<Map<String, dynamic>?> select() async {
+  Future<Map<Object?, Object?>?> select() async {
     try {
-      return await channel.invokeMapMethod<String, dynamic>(
+      final reply = await channel.invokeMethod<Object>(
         'stageDocumentAttachment',
         _identity,
       );
+      return decodeAttachmentSelection(reply);
     } on MissingPluginException {
       // TODO: Register attachment selection on Linux document hosts.
       throw UnimplementedError('Linux attachment staging picker is not registered');

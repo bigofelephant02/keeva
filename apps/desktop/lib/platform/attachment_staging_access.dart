@@ -4,7 +4,8 @@ import '../bridge/editing_state.dart';
 
 /// The platform picks and reads the file. Dart receives only opaque metadata.
 abstract interface class AttachmentStagingAccess {
-  Future<Map<String, dynamic>?> select();
+  Future<Map<Object?, Object?>?> select();
+  /// False from the host means the exact owner has already been retired.
   Future<void> discard(String token);
 }
 
@@ -14,12 +15,13 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   final BridgeUnlockState owner;
 
   @override
-  Future<Map<String, dynamic>?> select() async {
+  Future<Map<Object?, Object?>?> select() async {
     try {
-      return await channel.invokeMapMethod<String, dynamic>('stageAttachment', {
+      final reply = await channel.invokeMethod<Object>('stageAttachment', {
         'handle': owner.handle,
         'epoch': owner.epoch,
       });
+      return decodeAttachmentSelection(reply);
     } on MissingPluginException {
       // TODO: Register attachment selection on hosts with native attachment input.
       throw UnimplementedError('Attachment staging picker is not registered for this host');
@@ -40,4 +42,14 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
       throw UnimplementedError('Attachment staging withdrawal is not registered for this host');
     }
   }
+}
+
+
+Map<Object?, Object?>? decodeAttachmentSelection(Object? reply) {
+  if (reply == null) return null;
+  if (reply is Map<Object?, Object?>) return reply;
+  throw PlatformException(
+    code: 'attachment_unavailable',
+    message: '无法读取附件信息，请重新选择文件',
+  );
 }

@@ -18,7 +18,7 @@ class DraftAttachment {
   final String? token;
 
   static DraftAttachment? parse(
-    Map<String, dynamic> value, {
+    Map<Object?, Object?> value, {
     bool staged = false,
   }) {
     final name = value['name'], bytes = value['bytes'], token = value['token'];
