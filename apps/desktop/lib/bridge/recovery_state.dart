@@ -144,6 +144,8 @@ Future<VaultRecoveryStatus> _queryRecoveryDisposition({
       frb.BridgeRecoveryStateError.staleEpoch => _stale(),
       _ => _unavailable(),
     };
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw _unavailable();
   }

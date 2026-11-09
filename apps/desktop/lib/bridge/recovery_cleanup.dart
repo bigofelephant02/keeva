@@ -100,6 +100,8 @@ Future<void> _cleanupWithScope(
       ),
       _ => _uncertain(),
     };
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw _uncertain();
   }
