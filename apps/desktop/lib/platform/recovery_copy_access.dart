@@ -1,15 +1,18 @@
 import 'package:flutter/services.dart';
 
+import 'contracts.dart' show VaultLocation;
+import 'session_copy_access.dart' show CopyOutputScope;
+
 /// Borrows system file grants and observes opaque Rust recovery-copy receipts.
 abstract interface class RecoveryCopyAccess {
   Future<Map<String, dynamic>?> authenticate(Map<String, Object> arguments);
   Future<bool?> adopt(Map<String, Object> receipt);
   Future<void> endAuthentication(String ticket, int? abandonedRequest);
-  Future<Map<String, dynamic>?> choose(Map<String, Object> arguments);
-  Future<Map<String, dynamic>?> check(String ticket, int request);
-  Future<Map<String, dynamic>?> completion(String ticket, int request);
+  Future<CopyOutputScope?> choose(Map<String, Object> arguments);
+  Future<CopyOutputScope?> check(String ticket, int request);
+  Future<CopyOutputScope?> completion(String ticket, int request);
   Future<bool?> hideOriginal(String ticket, int request);
-  Future<Map<String, dynamic>?> open(String ticket, int request);
+  Future<VaultLocation?> open(String ticket, int request);
   Future<void> close(int request, String? ticket);
 }
 
@@ -43,25 +46,25 @@ class ChannelRecoveryCopyAccess implements RecoveryCopyAccess {
   }
 
   @override
-  Future<Map<String, dynamic>?> choose(Map<String, Object> arguments) =>
-      channel.invokeMapMethod<String, dynamic>(
+  Future<CopyOutputScope?> choose(Map<String, Object> arguments) async =>
+      CopyOutputScope.decode(await channel.invokeMapMethod<String, dynamic>(
         'prepareRecoveryCopyOutputScope',
         arguments,
-      );
+      ));
 
   @override
-  Future<Map<String, dynamic>?> check(String ticket, int request) =>
-      channel.invokeMapMethod<String, dynamic>(
+  Future<CopyOutputScope?> check(String ticket, int request) async =>
+      CopyOutputScope.decode(await channel.invokeMapMethod<String, dynamic>(
         'prepareRecoveryCopyCheckScope',
         _request(ticket, request),
-      );
+      ));
 
   @override
-  Future<Map<String, dynamic>?> completion(String ticket, int request) =>
-      channel.invokeMapMethod<String, dynamic>(
+  Future<CopyOutputScope?> completion(String ticket, int request) async =>
+      CopyOutputScope.decode(await channel.invokeMapMethod<String, dynamic>(
         'prepareRecoveryCopyCompletion',
         _request(ticket, request),
-      );
+      ));
 
   @override
   Future<bool?> hideOriginal(String ticket, int request) =>
@@ -71,11 +74,11 @@ class ChannelRecoveryCopyAccess implements RecoveryCopyAccess {
       );
 
   @override
-  Future<Map<String, dynamic>?> open(String ticket, int request) =>
-      channel.invokeMapMethod<String, dynamic>(
+  Future<VaultLocation?> open(String ticket, int request) async =>
+      VaultLocation.parse(await channel.invokeMapMethod<String, dynamic>(
         'openRecoveryCopy',
         _request(ticket, request),
-      );
+      ));
 
   @override
   Future<void> close(int request, String? ticket) async {

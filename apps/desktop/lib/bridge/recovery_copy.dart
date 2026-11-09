@@ -4,6 +4,7 @@ import '../src/rust/api.dart' as frb;
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_copy_access.dart';
 import 'session_copy.dart' show verifiedCopyLocation;
+import '../platform/session_copy_access.dart' show CopyOutputScope;
 
 const _maximum = 0x7fffffffffffffff;
 int _attempt = 0;
@@ -63,14 +64,6 @@ PlatformException _pending() => PlatformException(
   message: '另存结果尚未确认，请检查同一位置的文件；原文件不会被覆盖。',
 );
 
-class _OutputScope {
-  const _OutputScope(this.registration, this.ticket);
-  final int registration;
-  final String ticket;
-}
-
-/// Resource owner and presentation receipt only. Rust owns the authenticated
-/// draft, destination identity, write/reconcile rules and completion state.
 class RecoveryCopyRequest {
   RecoveryCopyRequest._(
     this._access,
@@ -86,41 +79,42 @@ class RecoveryCopyRequest {
   final BigInt revision;
   final String selection;
   final bool Function() _isCurrent;
-  _OutputScope? _scope;
+  CopyOutputScope? _scope;
   bool _closed = false, _copyAvailable = false;
   bool get copyAvailable => _copyAvailable;
   void _current() {
     if (_closed || !_isCurrent()) throw _stale();
   }
 
-  _OutputScope _parseOutput(Map<String, dynamic> raw, {String? ticket}) {
-    final key = raw['ticket'], registration = raw['registration'];
-    if (raw['host'] != host ||
-        raw['source'] != source ||
-        raw['request'] != request ||
-        raw['selection'] != selection ||
-        raw['handle'] != 0 ||
-        raw['epoch'] != 0 ||
-        !_positive(registration) ||
-        key is! String ||
-        key.isEmpty ||
-        key.length > 128 ||
-        (ticket != null && key != ticket))
+  CopyOutputScope _verifiedOutput(CopyOutputScope scope, {String? ticket}) {
+    if (scope.host != host ||
+        scope.source != source ||
+        scope.request != request ||
+        scope.selection != selection ||
+        scope.handle != 0 ||
+        scope.epoch != 0 ||
+        (ticket != null && scope.ticket != ticket)) {
       throw _stale();
-    return _OutputScope(registration as int, key);
+    }
+    return scope;
   }
 
   Future<bool> selectDestination() async {
     _current();
     if (_scope != null) throw _invalid();
-    final raw = await _access.choose({
-      'host': host,
-      'selection': selection,
-      'request': request,
-    });
+    final CopyOutputScope? raw;
+    try {
+      raw = await _access.choose({
+        'host': host,
+        'selection': selection,
+        'request': request,
+      });
+    } on FormatException {
+      throw _stale();
+    }
     _current();
     if (raw == null) return false;
-    _scope = _parseOutput(raw);
+    _scope = _verifiedOutput(raw);
     return true;
   }
 
@@ -128,15 +122,19 @@ class RecoveryCopyRequest {
     _current();
     final scope = _scope;
     if (scope == null) throw _invalid();
-    Map<String, dynamic>? raw;
+    CopyOutputScope? raw;
     try {
       raw = await _access.check(scope.ticket, request);
+    } on FormatException {
+      throw _stale();
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       throw _pending();
     }
     _current();
     if (raw == null) return false;
-    _scope = _parseOutput(raw, ticket: scope.ticket);
+    _scope = _verifiedOutput(raw, ticket: scope.ticket);
     return true;
   }
 
@@ -184,7 +182,7 @@ class RecoveryCopyRequest {
       final raw = await _access.completion(scope.ticket, request);
       _current();
       if (raw == null) throw _pending();
-      final completion = _parseOutput(raw, ticket: scope.ticket);
+      final completion = _verifiedOutput(raw, ticket: scope.ticket);
       _copyAvailable = true;
       final hidden = await _access.hideOriginal(scope.ticket, request);
       if (hidden != true) throw _stale();
@@ -212,6 +210,10 @@ class RecoveryCopyRequest {
       }.contains(error))
         throw _stale();
       throw _pending();
+    } on FormatException {
+      throw _stale();
+    } on UnimplementedError {
+      rethrow;
     } on PlatformException catch (error) {
       if ({
         'stale',

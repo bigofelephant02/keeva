@@ -7,8 +7,6 @@ import '../platform/session_copy_access.dart';
 import '../platform/contracts.dart' show VaultLocation;
 
 const _maxInteger = 0x7fffffffffffffff;
-bool _positive(Object? value) =>
-    value is int && value > 0 && value <= _maxInteger;
 PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '另存操作已失效，请核对所选文件后重试');
 PlatformException _pending() => PlatformException(
@@ -19,10 +17,9 @@ PlatformException _prepareFailed() =>
     PlatformException(code: 'save_as', message: '无法准备另存，请检查所选位置或重新打开密码库后重试');
 
 VaultLocation verifiedCopyLocation(
-  Map<String, dynamic>? receipt, {
+  VaultLocation? location, {
   required String? originalSelection,
 }) {
-  final location = VaultLocation.parse(receipt);
   if (location == null || location.selection == originalSelection) {
     throw PlatformException(
       code: 'saved_not_opened',
@@ -32,29 +29,19 @@ VaultLocation verifiedCopyLocation(
   return location;
 }
 
-class _Scope {
-  const _Scope(this.registration, this.ticket);
-  final int registration;
-  final String ticket;
-}
-
-_Scope _parseScope(
-  Map<String, dynamic> raw,
-  BridgeUnlockState session,
+CopyOutputScope _verifiedScope(
+  CopyOutputScope scope,
+  BridgeUnlockState session, {
   String? ticket,
-) {
-  final registration = raw['registration'], key = raw['ticket'];
-  if (!_positive(registration) ||
-      key is! String ||
-      key.isEmpty ||
-      key.length > 128 ||
-      raw['host'] != session.host ||
-      raw['handle'] != session.handle ||
-      raw['epoch'] != session.epoch ||
-      raw['selection'] != session.selection ||
-      (ticket != null && key != ticket))
+}) {
+  if (scope.host != session.host ||
+      scope.handle != session.handle ||
+      scope.epoch != session.epoch ||
+      scope.selection != session.selection ||
+      (ticket != null && scope.ticket != ticket)) {
     throw _stale();
-  return _Scope(registration as int, key);
+  }
+  return scope;
 }
 
 /// Holds only an opaque Rust plan and its exact UI receipt, never a copy model.
@@ -70,7 +57,7 @@ class SessionCopyRequest {
   final BridgeUnlockState session;
   final BigInt revision;
   final int request;
-  _Scope _scope;
+  CopyOutputScope _scope;
   final bool Function() _isCurrent;
   final SessionCopyAccess _access;
   bool _closed = false;
@@ -113,15 +100,19 @@ class SessionCopyRequest {
   /// and the original basename before reconciling the retained candidate.
   Future<bool> selectCheckScope() async {
     if (_closed || !_isCurrent()) throw _stale();
-    Map<String, dynamic>? value;
+    CopyOutputScope? value;
     try {
       value = await _access.check(_scope.ticket, request);
+    } on FormatException {
+      throw _stale();
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       throw _pending();
     }
     if (!_isCurrent()) throw _stale();
     if (value == null) return false;
-    _scope = _parseScope(value, session, _scope.ticket);
+    _scope = _verifiedScope(value, session, ticket: _scope.ticket);
     return true;
   }
 
@@ -136,7 +127,7 @@ class SessionCopyRequest {
       final raw = await _access.completion(_scope.ticket, request);
       if (!_isCurrent()) throw _stale();
       if (raw == null) throw _pending();
-      final completion = _parseScope(raw, session, _scope.ticket);
+      final completion = _verifiedScope(raw, session, ticket: _scope.ticket);
       _copyAvailable = true;
       final hidden = await _access.hideOriginal(_scope.ticket, request);
       if (hidden != true || !_isCurrent()) throw _stale();
@@ -163,6 +154,10 @@ class SessionCopyRequest {
           error == frb.BridgeSessionCopyError.staleEpoch)
         throw _stale();
       throw _pending();
+    } on FormatException {
+      throw _stale();
+    } on UnimplementedError {
+      rethrow;
     } on PlatformException catch (error) {
       if ({
         'stale',
@@ -220,9 +215,13 @@ Future<SessionCopyRequest?> prepareSessionCopy({
       expectedRevision < BigInt.zero ||
       expectedRevision > BigInt.from(_maxInteger))
     throw _stale();
-  Map<String, dynamic>? raw;
+  final CopyOutputScope? raw;
   try {
     raw = await access.choose(session);
+  } on FormatException {
+    throw _stale();
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw _prepareFailed();
   }
@@ -230,16 +229,11 @@ Future<SessionCopyRequest?> prepareSessionCopy({
     if (!isCurrent()) throw _stale();
     return null;
   }
-  final rawTicket = raw['ticket'];
-  String? ticket =
-      rawTicket is String && rawTicket.isNotEmpty && rawTicket.length <= 128
-      ? rawTicket
-      : null;
+  final ticket = raw.ticket;
   int? request;
   bool adopted = false;
   try {
-    final scope = _parseScope(raw, session, null);
-    ticket = scope.ticket;
+    final scope = _verifiedScope(raw, session);
     if (!isCurrent()) throw _stale();
     frb.BridgeSessionCopyReceipt result;
     try {
@@ -322,7 +316,7 @@ Future<SessionCopyRequest?> prepareSessionCopy({
           );
         } catch (_) {}
       }
-      if (ticket != null) await _end(access, ticket);
+      await _end(access, ticket);
     }
   }
 }
