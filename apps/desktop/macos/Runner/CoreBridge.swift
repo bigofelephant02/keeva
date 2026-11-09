@@ -1087,9 +1087,10 @@ class CoreBridge {
             clearClipboard()
             result(nil)
         case "openPreparedWebsite":
-            guard Set(args.keys) == Set(["handle", "epoch", "launchToken"]),
+            guard Set(args.keys) == Set(["host", "handle", "epoch", "ticket"]),
+                  args["host"] as? UInt64 == host,
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let launchToken = args["launchToken"] as? UInt64, launchToken != 0 else {
+                  let launchToken = args["ticket"] as? UInt64, launchToken != 0 else {
                 result(failure(NativeWebsiteFailure.stale)); return
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)

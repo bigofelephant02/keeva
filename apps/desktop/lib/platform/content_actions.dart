@@ -59,32 +59,20 @@ class ChannelWebsiteLauncher implements EntryWebsiteLauncher {
     required int handle,
     required int epoch,
     required int ticket,
-  }) async =>
-      await channel.invokeMethod<bool>('openPreparedWebsite', {
+  }) async {
+    final bool? opened;
+    try {
+      opened = await channel.invokeMethod<bool>('openPreparedWebsite', {
         'host': host,
         'handle': handle,
         'epoch': epoch,
         'ticket': ticket,
-      }) ==
-      true;
-}
-
-/// The macOS engine already owns its host handle and checks the window generation.
-class MacosWebsiteLauncher implements EntryWebsiteLauncher {
-  const MacosWebsiteLauncher(this.channel);
-  final MethodChannel channel;
-
-  @override
-  Future<bool> open({
-    required int host,
-    required int handle,
-    required int epoch,
-    required int ticket,
-  }) async =>
-      await channel.invokeMethod<bool>('openPreparedWebsite', {
-        'handle': handle,
-        'epoch': epoch,
-        'launchToken': ticket,
-      }) ==
-      true;
+      });
+    } on MissingPluginException {
+      // TODO: Register the one-use website launcher on newly supported hosts.
+      throw UnimplementedError('Website launcher is not registered for this host');
+    }
+    if (opened == null) throw PlatformException(code: 'website_invalid_reply');
+    return opened;
+  }
 }

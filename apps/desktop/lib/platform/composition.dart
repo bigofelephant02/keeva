@@ -134,7 +134,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       safeWriteAccess: (readPolicy) => MacosSafeWriteAccess(channel, readPolicy),
       vaultCreationAccess: const ChannelVaultCreationAccess(channel),
       attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
-      websiteLauncher: const MacosWebsiteLauncher(channel),
+      websiteLauncher: const ChannelWebsiteLauncher(channel),
       clipboard: clipboard,
       vaultNavigationStore: const ChannelVaultNavigationStore(channel),
       entryMetadataStore: const PlatformEntryMetadataStore(channel),

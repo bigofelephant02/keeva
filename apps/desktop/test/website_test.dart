@@ -275,12 +275,14 @@ void main() {
     expect(core.launchArguments?['handle'], 1);
     expect(core.launchArguments?['epoch'], 1);
     expect(core.prepareArguments?['revision'], core.historyRevision);
-    expect(core.launchArguments?['launchToken'], 99);
+    expect(core.launchArguments?['ticket'], 99);
     expect(core.prepareArguments?['id'], isNotEmpty);
+    expect(core.launchArguments?['host'], 2);
     expect(core.launchArguments!.keys.toSet(), {
+      'host',
       'handle',
       'epoch',
-      'launchToken',
+      'ticket',
     });
     for (final key in ['url', 'value', 'field']) {
       expect(core.launchArguments!.containsKey(key), isFalse);
