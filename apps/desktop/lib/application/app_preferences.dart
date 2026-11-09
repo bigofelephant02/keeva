@@ -86,16 +86,10 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     await ensureLoaded();
     final port = _storage;
     final started = ++revision;
-    final saved = AppPreferences.parseSnapshot(
+    final saved = AppPreferences.requireSaveReceipt(
       await port.write(value.toMap()),
-      expected: value,
+      value,
     );
-    if (saved == null) {
-      throw PlatformException(
-        code: 'preferences',
-        message: '无法确认设置是否已保存，更改已保留，请重试。',
-      );
-    }
     if (!disposed && started == revision) state = saved;
     return saved;
   }

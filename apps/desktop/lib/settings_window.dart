@@ -1,7 +1,6 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -227,9 +226,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         operation: operation,
       );
       if (!current()) return;
-      final saved = AppPreferences.parseSnapshot(raw?['preferences'], expected: next);
-      if (saved == null || !_preferenceReceipt(raw, origin, operation))
+      if (!_preferenceReceipt(raw, origin, operation)) {
         throw const FormatException('invalid preferences acknowledgment');
+      }
+      final saved = AppPreferences.requireSaveReceipt(raw?['preferences'], next);
       setState(() => value = saved);
     } on Exception {
       if (!current()) return;
@@ -241,22 +241,22 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         final read = _settingsSnapshot(raw);
         final snapshot = events == snapshotEvents ? read : latestSnapshot;
         if (snapshot != null && snapshot['presentation'] == origin) {
-          final actual = AppPreferences.parseSnapshot(snapshot['preferences'])!;
+          final actual = AppPreferences.parseSnapshot(snapshot['preferences'], expected: next);
           confirmed =
               _preferenceReceipt(
                 snapshot['preferenceWrite'],
                 origin,
                 operation,
               ) &&
-              mapEquals(actual.toMap(), next.toMap());
+              actual != null;
           accept(snapshot, updatePreferences: false);
-          if (confirmed && current()) setState(() => value = actual);
+          if (confirmed && actual != null && current()) setState(() => value = actual);
         }
       } on Exception {
         // Exactly one read, never a second write or an automatic overwrite.
       }
       if (current() && !confirmed)
-        setState(() => saveError = '无法确认设置是否已保存，更改已保留，请重试。');
+        setState(() => saveError = AppPreferences.saveUnconfirmedMessage);
     } finally {
       if (current()) {
         final beforeEnable = FocusManager.instance.primaryFocus;

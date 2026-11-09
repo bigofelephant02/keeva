@@ -52,6 +52,16 @@ class AppPreferences {
     return parsed;
   }
 
+  static const saveUnconfirmedMessage = '无法确认设置是否已保存，更改已保留，请重试。';
+
+  static AppPreferences requireSaveReceipt(Object? raw, AppPreferences expected) {
+    final saved = parseSnapshot(raw, expected: expected);
+    if (saved == null) {
+      throw PlatformException(code: 'preferences', message: saveUnconfirmedMessage);
+    }
+    return saved;
+  }
+
   factory AppPreferences.fromMap(Map<String, dynamic>? map) => AppPreferences(
     appearance: ['system', 'light', 'dark'].contains(map?['appearance'])
         ? map!['appearance'] as String
