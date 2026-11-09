@@ -128,6 +128,8 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
     } on MissingPluginException {
       // TODO: Register last-opened location storage on the Linux host.
       throw UnimplementedError('Linux startup location writer is not registered');
+    } on PlatformException catch (failure) {
+      throw PlatformFailure(failure.code, '未能记住本次打开的密码库。');
     }
   }
 

@@ -195,11 +195,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     try {
       await _files.remember(id);
     } on PlatformFailure catch (failure) {
-      if (current()) {
-        _onRememberFailure(failure.code == 'startup_grant_cleanup'
-            ? failure.message
-            : '未能记住本次打开的密码库。');
-      }
+      if (current()) _onRememberFailure(failure.message);
     } on Exception {
       if (current()) _onRememberFailure('未能记住本次打开的密码库。');
     }
