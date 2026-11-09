@@ -1,8 +1,7 @@
 import Foundation
 import KeepluneNative
 
-// A borrowed private-directory capability only. Rust owns the exact copied
-// recovery identity, publication rules and completion outcome.
+// Lends a private directory for a Rust-owned discard confirmation.
 final class NativeRecoveryMutationScopeProvider: @unchecked Sendable {
     private let access: NativeWriteDirectoryAccess
     private let capability: WriteDirectoryCapability
@@ -38,34 +37,6 @@ final class NativeRecoveryMutationScopeProvider: @unchecked Sendable {
                     return UInt32(KL_OK)
                 } catch { return UInt32(KL_STALE_EPOCH) }
             })
-    }
-}
-
-final class NativeRecoveryMutationScopeRegistration: @unchecked Sendable {
-    let host: UInt64
-    let request: UInt64
-    let registration: UInt64
-    private let mutex = NSLock()
-    private var provider: NativeRecoveryMutationScopeProvider?
-    init(host: UInt64, request: UInt64, access: NativeWriteDirectoryAccess,
-         capability: WriteDirectoryCapability) throws {
-        let provider = NativeRecoveryMutationScopeProvider(access: access, capability: capability)
-        var registration: UInt64 = 0
-        let code = kl_recovery_mutation_scope_register(host, request, provider.descriptor(), &registration)
-        guard code == KL_OK, registration != 0 else {
-            throw NativeCoreFailure(status: code == KL_OK ? UInt32(KL_INTERNAL) : code)
-        }
-        self.host = host; self.request = request; self.registration = registration; self.provider = provider
-    }
-    deinit { close() }
-    func close() {
-        mutex.lock()
-        guard let provider else { mutex.unlock(); return }
-        self.provider = nil
-        mutex.unlock()
-        // Never hold the ownership mutex while Rust releases or invokes a port.
-        provider.revoke()
-        _ = kl_recovery_mutation_scope_unregister(host, registration)
     }
 }
 

@@ -762,57 +762,6 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  * No plaintext output. Acceptance already durably preserves encrypted recovery;
  * lock/revoke/shutdown and concurrent revision changes reject late publication.
  */
-/* Ordinary4.1 Save As from the current qualified session; exact revision.
- * No credentials or encrypted bytes cross the bridge; existing targets never
- * replaced. Cancel/close this request preserves the current library session.
- * state0=prepared,1=creating,2=reconciling,3=needs-check,4=created. An accessor
- * failure, even after inner success, must call scope_failed; explicitly reconcile
- * the same destination before retry. Lock/close/source or revision changes revoke
- * all namespace publication. out handle/phase are zeroed on error.
- */
-uint32_t kl_save_as_prepare(uint64_t host, KlSessionToken token, uint64_t revision,
-    KlLocalScope destination, const uint8_t *name, size_t name_len, uint64_t *out);
-/* Explicit manual backup, same output/scope contract and lifecycle as Save As.
- * Core requires the observed session to remain clean through encoding, every
- * publication fence and finish (including same-revision uncertainty/recovery).
- * Ordinary save_as_prepare retains its dirty-copy behavior. A finished manual
- * backup leaves the current session open and does not archive recovery state. */
-uint32_t kl_manual_backup_prepare(uint64_t host, KlSessionToken token, uint64_t revision,
-    KlLocalScope destination, const uint8_t *name, size_t name_len, uint64_t *out);
-/* Fresh-authenticated encrypted recovery copy, even if original has changed.
- * No editing token or original write authority is created. Source epoch/global
- * generation revoke authentication and creation. Exact private fingerprint is
- * required; output handle is zeroed on failure. No destination/file IO yet. */
-uint32_t kl_save_as_prepare_recovery(uint64_t host, uint64_t source, KlLocalScope recovery,
-    const uint8_t *source_id32, const uint8_t *fingerprint32,
-    const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
-    uint32_t flags, uint64_t *out);
-/* Bind one new destination after authentication, before create. No file
- * mutation. Cancel request on complete accessor failure; do not reuse it. */
-/* Fresh-authenticated private recovery when the original cannot be opened.
- * Requires no live source/session in this host. Reads no original and grants
- * no overwrite/session authority. Exact draft fingerprint, empty-on-failure,
- * bounded authentication and lock/shutdown/cancel contracts remain unchanged. */
-uint32_t kl_save_as_prepare_detached_recovery(uint64_t host, KlLocalScope recovery,
-    const uint8_t *source_id32, const uint8_t *expected_fingerprint32,
-    const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
-    uint32_t credential_flags, uint64_t *out_request);
-uint32_t kl_save_as_set_destination(uint64_t host, uint64_t request, KlLocalScope destination,
-    const uint8_t *name, size_t name_len);
-uint32_t kl_save_as_create(uint64_t host, uint64_t request, KlLocalScope destination);
-uint32_t kl_save_as_reconcile(uint64_t host, uint64_t request, KlLocalScope destination);
-/* Progress remains observable after lock; this does not authorize candidate
- * access or namespace publication. Invalid requests clear out. */
-uint32_t kl_save_as_state(uint64_t host, uint64_t request, uint32_t *out);
-uint32_t kl_save_as_scope_failed(uint64_t host, uint64_t request);
-/* After verified creation only: atomically close old editing session, then
- * archive only its exact accepted draft. Does not save/change the original.
- * Retry same request/private recovery scope on uncertain accessor completion;
- * newer/different drafts are retained and refused. No output or credentials. */
-uint32_t kl_save_as_finish(uint64_t host, uint64_t request, KlLocalScope recovery);
-/* Closing an ordinary session-copy releases its exact native request even
- * after lock revoked the Core plan. A different owner cannot close it. */
-uint32_t kl_save_as_close(uint64_t host, uint64_t request);
 /* Change credentials as a recoverable unsaved modification, exact revision.
  * flags1=password (including explicit empty),2=keyfile,3=both; zero refused.
  * Accepted draft and further saves use NEW credentials; original remains OLD
@@ -875,23 +824,15 @@ uint32_t kl_creation_scope_unregister(uint64_t host, uint64_t registration);
 uint32_t kl_creation_scope_created(uint64_t host, uint64_t request,
  uint64_t registration, uint8_t *out_created);
 uint32_t kl_output_scope_unregister(uint64_t host, uint64_t registration);
-/* Owned private recovery-directory mutation capability. ABI1/reserved0, same
- * synchronous same-thread exactly-once action and retain/release contract as
- * OutputScopePort. Binds one exact ordinary session-copy request, not manual or
- * recovery-origin plans. No original-file writer needed. May survive successful
- * old-session closure for exact idempotent archival retry; host/source changes,
- * lock/shutdown, request close, unregister or replacement revoke it. One per host.
- * Rust alone checks completion proof/fingerprint and fences short namespace IO;
- * no plaintext/ciphertext crosses this provider. Outer failure after invoking
- * completion is uncertain. Provider release occurs outside global registries. */
+/* Owned private recovery-directory capability for explicit discard.
+ * ABI1/reserved0, synchronous same-thread action and retain/release contract.
+ * Lock, shutdown, or unregister revokes the grant and pending confirmations. */
 typedef uint32_t (*KlRecoveryMutationScopeAction)(void *, KlLocalScope);
 typedef struct {
  uint32_t abi_version; uint32_t reserved; void *context;
  void (*retain)(void *); void (*release)(void *);
  uint32_t (*with_scope)(void *, KlRecoveryMutationScopeAction, void *);
 } KlRecoveryMutationScopePort;
-uint32_t kl_recovery_mutation_scope_register(uint64_t host, uint64_t request,
- KlRecoveryMutationScopePort port, uint64_t *out_registration);
 /* Explicit discard: source=0 only for a detached host. ID32 is platform locator
  * metadata; observation fingerprint and confirmation authority remain Rust-owned.
  * Unregister cancels all pending confirmations. Scope is synchronous ABI1. */
@@ -900,7 +841,6 @@ uint32_t kl_recovery_discard_scope_register(uint64_t host, uint64_t source,
 uint32_t kl_recovery_discard_scope_unregister(uint64_t host, uint64_t registration);
 uint32_t kl_recovery_discard_execution_revoked(uint64_t host, uint64_t ticket,
  uint64_t registration, uint8_t *out_revoked);
-uint32_t kl_recovery_mutation_scope_unregister(uint64_t host, uint64_t registration);
 /* Private recovery-copy authentication/transaction capability, ABI1/reserved0.
  * Same owned synchronous, same-thread exactly-once lease contract as above.
  * source0 explicitly means detached recovery and requires an empty host; otherwise

@@ -53,8 +53,7 @@ fn save_as_phase(phase: SaveAsPhase) -> u32 {
 /// # Safety
 /// Borrowed destination scope and exact session/revision follow local contracts. Output is
 /// nonaliasing writable u64 and is cleared on every failure after validation.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_save_as_prepare(
+pub(super) unsafe fn kl_save_as_prepare(
     owner: u64,
     token: KlSessionToken,
     revision: u64,
@@ -79,8 +78,7 @@ pub unsafe extern "C" fn kl_save_as_prepare(
 /// # Safety
 /// Same borrowed destination and output contracts as kl_save_as_prepare. Core
 /// requires clean at preparation and every later publication/finish check.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_manual_backup_prepare(
+pub(super) unsafe fn kl_manual_backup_prepare(
     owner: u64,
     token: KlSessionToken,
     revision: u64,
@@ -184,8 +182,7 @@ fn register_request(
 /// Borrowed private scope, ID32/fingerprint32 and fresh credential slices follow
 /// local contracts. Output is cleared first. No original write scope/session or
 /// ciphertext output; only an opaque create-only candidate request is returned.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_save_as_prepare_recovery(
+pub(super) unsafe fn kl_save_as_prepare_recovery(
     owner: u64,
     source: u64,
     recovery: KlLocalScope,
@@ -222,8 +219,7 @@ pub unsafe extern "C" fn kl_save_as_prepare_recovery(
 /// source-bound recovery entry. Requires an empty host, reads no original file,
 /// and creates only an opaque candidate for a new destination. Lock/shutdown,
 /// cancellation or host reuse invalidates pending work before publication.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_save_as_prepare_detached_recovery(
+pub(super) unsafe fn kl_save_as_prepare_detached_recovery(
     owner: u64,
     recovery: KlLocalScope,
     id: *const u8,
@@ -311,8 +307,7 @@ unsafe fn prepare_recovery_request(
 /// # Safety
 /// Live borrowed destination scope/name, set once before any creation. No file
 /// namespace mutation occurs. Failed outer accessor must cancel this request.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_save_as_set_destination(
+pub(super) unsafe fn kl_save_as_set_destination(
     owner: u64,
     handle: u64,
     destination: KlLocalScope,
@@ -341,8 +336,7 @@ pub unsafe extern "C" fn kl_save_as_set_destination(
 /// Complete borrowed private recovery scope. After verified creation, close the
 /// old session and archive only its exact accepted draft. Retry is idempotent;
 /// a different/newer draft is retained. No original vault IO or plaintext output.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_save_as_finish(owner: u64, handle: u64, recovery: KlLocalScope) -> u32 {
+pub(super) unsafe fn kl_save_as_finish(owner: u64, handle: u64, recovery: KlLocalScope) -> u32 {
     guard(|| {
         let c = get(owner, handle)?;
         let _io = c.io.try_lock().map_err(|_| Status::Conflict)?;
@@ -381,8 +375,7 @@ pub unsafe extern "C" fn kl_save_as_finish(owner: u64, handle: u64, recovery: Kl
 
 /// # Safety
 /// Synchronous complete destination lease, no callback retention/reentry.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_save_as_create(
+pub(super) unsafe fn kl_save_as_create(
     owner: u64,
     handle: u64,
     destination: KlLocalScope,
@@ -391,8 +384,7 @@ pub unsafe extern "C" fn kl_save_as_create(
 }
 /// # Safety
 /// Explicit user-directed same-destination reconciliation under a fresh scope.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_save_as_reconcile(
+pub(super) unsafe fn kl_save_as_reconcile(
     owner: u64,
     handle: u64,
     destination: KlLocalScope,
@@ -415,8 +407,7 @@ fn operate(owner: u64, handle: u64, scope_value: KlLocalScope, reconcile: bool) 
 }
 /// # Safety
 /// Output is writable, nonaliasing u32; zeroed even when context is invalid.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_save_as_state(owner: u64, handle: u64, out: *mut u32) -> u32 {
+pub(super) unsafe fn kl_save_as_state(owner: u64, handle: u64, out: *mut u32) -> u32 {
     guard(|| {
         if out.is_null() {
             return Err(Status::InvalidArgument);
@@ -434,8 +425,7 @@ pub unsafe extern "C" fn kl_save_as_state(owner: u64, handle: u64, out: *mut u32
 }
 /// Called after an accessor failure or capability revocation, including after
 /// inner success. No IO gate/Core session is needed to preserve uncertainty.
-#[unsafe(no_mangle)]
-pub extern "C" fn kl_save_as_scope_failed(owner: u64, handle: u64) -> u32 {
+pub(super) fn kl_save_as_scope_failed(owner: u64, handle: u64) -> u32 {
     guard(|| {
         let c = get(owner, handle)?;
         c.destination
@@ -445,8 +435,7 @@ pub extern "C" fn kl_save_as_scope_failed(owner: u64, handle: u64) -> u32 {
             .map_err(failure)
     })
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn kl_save_as_close(owner: u64, handle: u64) -> u32 {
+pub(super) fn kl_save_as_close(owner: u64, handle: u64) -> u32 {
     guard(|| {
         let c = get(owner, handle)?;
         if c.plan.session_copy_identity().is_some() {

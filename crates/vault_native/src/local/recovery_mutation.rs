@@ -70,8 +70,8 @@ fn validate(r: &Registration) -> Result<(), Status> {
 }
 /// # Safety
 /// Complete synchronous owned provider and aligned writable nonaliasing output.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_recovery_mutation_scope_register(
+#[cfg(test)]
+pub(super) unsafe fn kl_recovery_mutation_scope_register(
     owner: u64,
     request: u64,
     port: KlRecoveryMutationScopePort,
@@ -125,8 +125,8 @@ pub unsafe extern "C" fn kl_recovery_mutation_scope_register(
         Ok(())
     })
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn kl_recovery_mutation_scope_unregister(owner: u64, registration: u64) -> u32 {
+#[cfg(test)]
+pub(super) fn kl_recovery_mutation_scope_unregister(owner: u64, registration: u64) -> u32 {
     guard(|| {
         let r = {
             let mut ports = PORTS.lock().map_err(|_| Status::Internal)?;

@@ -58,16 +58,6 @@ def main():
         ownership_report = json.loads(checked(['python3','scripts/verify_editing_ownership.py','--archive',str(archive),paths[0]]).stdout)
         if ownership_report.get('reused_writer_shared_owner') != 'passed' or ownership_report.get('provisional_observer_failure') != 'passed':
             raise RuntimeError('Editing ownership verification report missing')
-        with tempfile.TemporaryDirectory(prefix='recovery-mutation-fixtures-',dir=target) as mutation_work:
-            mutation_paths=[]
-            for i,path in enumerate(paths):
-                folder=Path(mutation_work)/str(i);folder.mkdir()
-                fixture=folder/'input.kdbx';fixture.write_bytes(Path(path).read_bytes())
-                (folder/'.keeplune-interop-fixture').write_bytes(b'synthetic-only-v1\n')
-                mutation_paths.append(str(fixture))
-            mutation_report=json.loads(checked(['python3','scripts/verify_recovery_mutation_scope.py','--archive',str(archive),*mutation_paths]).stdout)
-            if mutation_report.get('main_abi') != 27 or mutation_report.get('typed_finish_or_recovery_archival_invoked') is not False:
-                raise RuntimeError('Recovery mutation capability verification report missing')
         recovery_read_report = json.loads(checked(['python3','scripts/verify_recovery_read_scope.py','--archive',str(archive),*paths]).stdout)
         if recovery_read_report.get('main_abi') != 27 or recovery_read_report.get('four_encrypted_source_registrations') != 'passed':
             raise RuntimeError('Recovery scope verification report missing')
