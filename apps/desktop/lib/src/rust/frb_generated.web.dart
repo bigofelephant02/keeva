@@ -251,22 +251,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeHostState dco_decode_bridge_host_state(dynamic raw);
 
   @protected
-  BridgeManualBackupError dco_decode_bridge_manual_backup_error(dynamic raw);
-
-  @protected
-  BridgeManualBackupOutcome dco_decode_bridge_manual_backup_outcome(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeManualBackupReceipt dco_decode_bridge_manual_backup_receipt(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeManualBackupResult dco_decode_bridge_manual_backup_result(dynamic raw);
-
-  @protected
   BridgePasswordOptions dco_decode_bridge_password_options(dynamic raw);
 
   @protected
@@ -812,26 +796,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeHostState sse_decode_bridge_host_state(SseDeserializer deserializer);
-
-  @protected
-  BridgeManualBackupError sse_decode_bridge_manual_backup_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeManualBackupOutcome sse_decode_bridge_manual_backup_outcome(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeManualBackupReceipt sse_decode_bridge_manual_backup_receipt(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeManualBackupResult sse_decode_bridge_manual_backup_result(
-    SseDeserializer deserializer,
-  );
 
   @protected
   BridgePasswordOptions sse_decode_bridge_password_options(
@@ -1515,30 +1479,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_host_state(
     BridgeHostState self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_manual_backup_error(
-    BridgeManualBackupError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_manual_backup_outcome(
-    BridgeManualBackupOutcome self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_manual_backup_receipt(
-    BridgeManualBackupReceipt self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_manual_backup_result(
-    BridgeManualBackupResult self,
     SseSerializer serializer,
   );
 

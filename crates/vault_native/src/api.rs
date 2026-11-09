@@ -2404,7 +2404,7 @@ pub fn query_recovery_state(
 }
 
 /// Exact create-only manual backup plan. No file content or path is exposed.
-pub struct BridgeManualBackupReceipt {
+pub(crate) struct BridgeManualBackupReceipt {
     pub host: u64,
     pub session_handle: u64,
     pub epoch: u64,
@@ -2413,11 +2413,11 @@ pub struct BridgeManualBackupReceipt {
     pub revision: u64,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeManualBackupOutcome {
+pub(crate) enum BridgeManualBackupOutcome {
     Created,
     ReadyToCreate,
 }
-pub struct BridgeManualBackupResult {
+pub(crate) struct BridgeManualBackupResult {
     pub host: u64,
     pub session_handle: u64,
     pub epoch: u64,
@@ -2427,7 +2427,7 @@ pub struct BridgeManualBackupResult {
     pub outcome: BridgeManualBackupOutcome,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeManualBackupError {
+pub(crate) enum BridgeManualBackupError {
     InvalidArgument,
     InvalidHandle,
     Locked,
@@ -2441,7 +2441,8 @@ pub enum BridgeManualBackupError {
     CommitUncertain,
     Internal,
 }
-pub fn prepare_manual_backup(
+#[cfg(test)]
+pub(crate) fn prepare_manual_backup(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -2471,7 +2472,8 @@ pub fn prepare_manual_backup(
     }
 }
 /// Transfer exact pending-plan ownership only after the platform observer adopts it.
-pub fn confirm_manual_backup(
+#[cfg(test)]
+pub(crate) fn confirm_manual_backup(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -2504,7 +2506,8 @@ pub fn confirm_manual_backup(
     }
 }
 /// Reconciliation is explicit and restricted to the original pinned destination.
-pub fn run_manual_backup(
+#[cfg(test)]
+pub(crate) fn run_manual_backup(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -2540,7 +2543,8 @@ pub fn run_manual_backup(
     }
 }
 /// Idempotent resource release, including after lock/shutdown or lost confirm ACK.
-pub fn cancel_manual_backup(host_handle: u64, request: u64) -> Result<(), BridgeManualBackupError> {
+#[cfg(test)]
+pub(crate) fn cancel_manual_backup(host_handle: u64, request: u64) -> Result<(), BridgeManualBackupError> {
     #[cfg(all(unix, feature = "local-product"))]
     {
         super::local::manual_backup::cancel(host_handle, request)
