@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../bridge/vault_creation.dart' show VaultCreationAttempt, nextVaultCreationOutcome;
+import '../bridge/vault_creation.dart' show VaultCreationAttempt;
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/vault_creation_access.dart' show VaultCreationAccess;
 import '../vault_creation_fields.dart';
@@ -197,43 +197,36 @@ Future<void> runVaultCreationDialog({
     isCurrent: () => isCurrent() && currentSelection() == originalSelection,
   );
 
-  VaultCreationNeedsInput<({VaultLocation location, String password})> retry([
-    PlatformException? failure,
-  ]) {
-    return VaultCreationNeedsInput(VaultCreationFormResult.fromOutcome(
-      nextVaultCreationOutcome(creation, failure: failure),
-      error: failure == null || failure.code == 'cancelled'
-          ? null
-          : failure.message ?? '无法创建密码库，请重试',
-    ));
-  }
-
   VaultLocation? untransferred;
   try {
     final result = await dialogFlow.show<({VaultLocation location, String password})>(
       context,
       (title, password, formCurrent) async {
-        try {
-          final location = await creation.run(
-            title: title,
-            password: password,
-            canOpen: formCurrent,
-          );
-          if (location == null) {
-            return creation.isCurrent() && formCurrent() ? retry() : null;
-          }
-          if (!isCurrent() ||
-              !formCurrent() ||
-              (currentSelection() != originalSelection &&
-                  currentSelection() != location.selection)) {
-            await openFlow.releaseUnretained(location);
-            return null;
-          }
-          untransferred = location;
-          return VaultCreationCompleted((location: location, password: password));
-        } on PlatformException catch (failure) {
-          return isCurrent() && formCurrent() ? retry(failure) : null;
+        final submission = await creation.submit(
+          title: title,
+          password: password,
+          canOpen: formCurrent,
+        );
+        final location = submission.location;
+        if (location == null) {
+          if (!isCurrent() || !formCurrent()) return null;
+          final failure = submission.failure;
+          return VaultCreationNeedsInput(VaultCreationFormResult.fromOutcome(
+            submission.outcome,
+            error: failure == null || failure.code == 'cancelled'
+                ? null
+                : failure.message ?? '无法创建密码库，请重试',
+          ));
         }
+        if (!isCurrent() ||
+            !formCurrent() ||
+            (currentSelection() != originalSelection &&
+                currentSelection() != location.selection)) {
+          await openFlow.releaseUnretained(location);
+          return null;
+        }
+        untransferred = location;
+        return VaultCreationCompleted((location: location, password: password));
       },
     );
     if (result == null || !isCurrent()) return;

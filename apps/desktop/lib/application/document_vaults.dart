@@ -320,23 +320,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (current == null || !current()) return;
       try {
-        if (await _createWithDestination(access, title, password, current)) {
-          outcome = VaultCreationOutcome.opened;
-        }
+        outcome = await _createWithDestination(access, title, password, current);
       } on PlatformException catch (failure) {
         if (!active()) return;
         outcome = nextVaultCreationOutcome(_creationAttempt, failure: failure);
-        if (outcome != VaultCreationOutcome.retrySameDestination &&
-            outcome != VaultCreationOutcome.openCreated) {
-          cancelCreation();
-        }
+        if (!outcome.keepsDestination) cancelCreation();
         rethrow;
       }
     });
     return outcome;
   }
 
-  Future<bool> _createWithDestination(
+  Future<VaultCreationOutcome> _createWithDestination(
     VaultCreationAccess access,
     String title,
     String password,
@@ -351,17 +346,25 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       isCurrent: current,
     );
     try {
-      final location = await creation.run(
+      final submission = await creation.submit(
         title: title.trim(),
         password: password,
         canOpen: current,
       );
+      final location = submission.location;
       if (location == null) {
-        if (identical(_creationAttempt, creation)) cancelCreation();
-        return false;
+        final outcome = submission.outcome;
+        if (identical(_creationAttempt, creation) &&
+            (!current() || !outcome.keepsDestination)) {
+          cancelCreation();
+        }
+        if (submission.failure case final failure? when current()) {
+          _reportOperationFailure(failure);
+        }
+        return outcome;
       }
       try {
-        return await vaultOpenFlow.adoptCreated(
+        final adopted = await vaultOpenFlow.adoptCreated(
           location,
           resolve: (created) => files.refresh(created.selection),
           isCurrent: current,
@@ -378,6 +381,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             }
           },
         );
+        return adopted ? VaultCreationOutcome.opened : VaultCreationOutcome.retry;
       } finally {
         if (!current() && identical(_creationAttempt, creation)) cancelCreation();
       }

@@ -15,7 +15,9 @@ enum VaultCreationOutcome {
   retrySameDestination,
   selectAnother,
   openCreated,
-  checkDestination,
+  checkDestination;
+
+  bool get keepsDestination => this == retrySameDestination || this == openCreated;
 }
 
 VaultCreationOutcome nextVaultCreationOutcome(
@@ -255,6 +257,37 @@ class VaultCreationAttempt {
   bool get hasRequest => _request != null;
   bool get created => _request?.created == true;
   bool get selectAnother => _selectAnother;
+
+  Future<({
+    VaultLocation? location,
+    VaultCreationOutcome outcome,
+    PlatformException? failure,
+  })> submit({
+    required String title,
+    required String password,
+    required bool Function() canOpen,
+  }) async {
+    try {
+      final location = await run(
+        title: title,
+        password: password,
+        canOpen: canOpen,
+      );
+      return (
+        location: location,
+        outcome: location == null
+            ? nextVaultCreationOutcome(this)
+            : VaultCreationOutcome.opened,
+        failure: null,
+      );
+    } on PlatformException catch (failure) {
+      return (
+        location: null,
+        outcome: nextVaultCreationOutcome(this, failure: failure),
+        failure: failure,
+      );
+    }
+  }
 
   Future<VaultLocation?> run({
     required String title,
