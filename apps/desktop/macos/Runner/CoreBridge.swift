@@ -143,6 +143,25 @@ class CoreBridge {
         let workspace: NativeRecoveryWorkspace
         let id: Data
     }
+    // The main thread owns the active intent. A worker may only use its
+    // captured intent to publish an already prepared namespace operation.
+    private final class LocationIntent: @unchecked Sendable {
+        private let mutex = NSLock()
+        private var revoked = false
+
+        func revoke() {
+            mutex.lock()
+            defer { mutex.unlock() }
+            revoked = true
+        }
+
+        func publish(_ action: () throws -> Void) throws {
+            mutex.lock()
+            defer { mutex.unlock() }
+            guard !revoked else { throw FileAccessFailure.revoked }
+            try action()
+        }
+    }
     private struct UnlockPayload { let token: KlSessionToken; let local: NativeLocalWriteBinding?; let vaultName: String? }
     // A restored token is claimed on the worker before MainActor publication.
     // If the work result is revoked or discarded, release that exact token;
@@ -160,7 +179,7 @@ class CoreBridge {
     private struct SavedLocationPresentation { let bookmark: Data?; let vaultName: String?; let vaultNameVerified: Bool }
     private var generation: UInt64 = 0
     // A new file request can supersede a candidate before the session changes.
-    private var locationIntent = UUID()
+    private var locationIntent = LocationIntent()
     private var displayVaultName: String?
     private var screenLockObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
@@ -197,6 +216,7 @@ class CoreBridge {
         }
     }
     deinit {
+        locationIntent.revoke()
         revokeInputs()
         sessionStatusTimer?.invalidate()
         if let activityMonitor { NSEvent.removeMonitor(activityMonitor) }
@@ -321,7 +341,16 @@ class CoreBridge {
         return FlutterError(code: "unavailable", message: "无法完成操作", details: nil)
     }
 
-    private func reset() {
+    @discardableResult
+    private func replaceLocationIntent() -> LocationIntent {
+        locationIntent.revoke()
+        let intent = LocationIntent()
+        locationIntent = intent
+        return intent
+    }
+
+    private func reset(preservingLocationIntent: Bool = false) {
+        if !preservingLocationIntent { replaceLocationIntent() }
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
@@ -358,6 +387,7 @@ class CoreBridge {
         recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         if invalidatePending {
+            replaceLocationIntent()
             generation += 1
             unlockPublication = nil
             restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
@@ -417,8 +447,7 @@ class CoreBridge {
 
     private func select(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "操作已失效，请重试", details: nil)); return }
-        let intent = UUID()
-        locationIntent = intent
+        let intent = replaceLocationIntent()
         do {
             let started = generation
             let panel = NSOpenPanel()
@@ -426,7 +455,7 @@ class CoreBridge {
             panel.message = "选择 KDBX 密码库。"
             panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
             guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-            guard started == generation, locationIntent == intent else { throw FileAccessFailure.revoked }
+            guard started == generation, locationIntent === intent else { throw FileAccessFailure.revoked }
             let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
             openLocation(url: url, bookmark: bookmark, intent: intent, result: result)
         } catch { result(failure(error)) }
@@ -434,7 +463,7 @@ class CoreBridge {
 
     private func openLocation(url: URL, bookmark: Data, expectedSource: Data? = nil,
                               selectedWrites: NewLocation? = nil,
-                              intent: UUID,
+                              intent: LocationIntent,
                               result: @escaping FlutterResult) {
         let fileAccess = NativeFileAccess(backend: SecurityScopedBookmarks())
         do {
@@ -449,7 +478,7 @@ class CoreBridge {
                 result(value)
             }
             work(finish, publish: { payload in
-                guard self.locationIntent == intent else { throw FileAccessFailure.revoked }
+                guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
                 guard let candidate = payload as? (EncryptedFileRead, OpenPayload) else { throw FileAccessFailure.unavailable }
                 try self.adoptLocation(url: url, bookmark: bookmark,
                     selectedWrites: selectedWrites,
@@ -460,7 +489,7 @@ class CoreBridge {
                 let snapshot = try fileAccess.read(capability)
                 // Verify the bookmark still names the recent record before replacing any selection.
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                let id = try workspace.sourceIdentity(forVaultAt: url)
+                let id = try workspace.sourceIdentity(forVaultAt: url, publication: intent.publish)
                 if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
                 return (snapshot, OpenPayload(workspace: workspace, id: id))
             }
@@ -473,13 +502,13 @@ class CoreBridge {
 
     private func adoptLocation(url: URL, bookmark: Data, selectedWrites: NewLocation?,
                                fileAccess: NativeFileAccess, capability: FileCapability,
-                               snapshot: EncryptedFileRead, metadata: OpenPayload, intent: UUID,
+                               snapshot: EncryptedFileRead, metadata: OpenPayload, intent: LocationIntent,
                                result: @escaping FlutterResult) throws {
-        reset()
+        reset(preservingLocationIntent: true)
         channel?.invokeMethod("sourceChanging", arguments: nil)
         let source = try NativeReadSourceBinding(host: host, access: fileAccess, capability: capability)
         work(result, publish: { payload in
-            guard self.locationIntent == intent else { throw FileAccessFailure.revoked }
+            guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
             guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
             let selection = UUID().uuidString
             self.selectionID = selection
@@ -496,7 +525,8 @@ class CoreBridge {
             let previous = try workspace.location(sourceID: id)
             try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
                 writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark,
-                lastOpened: Date()), replacing: previous?.version, updateStartupLocation: false)
+                lastOpened: Date()), replacing: previous?.version, updateStartupLocation: false,
+                publication: intent.publish)
             try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
             return metadata
         }
@@ -813,11 +843,10 @@ class CoreBridge {
               choice.selection == selectionID, choice.generation == generation else {
             result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
         }
-        let intent = UUID()
-        locationIntent = intent
+        let intent = replaceLocationIntent()
         work(result, publish: { payload in
             guard let bookmark = payload as? Data, self.creationSelection === choice,
-                  self.locationIntent == intent,
+                  self.locationIntent === intent,
                   choice.selection == self.selectionID, choice.generation == self.generation,
                   choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
             choice.transferred = true; self.creationSelection = nil; choice.scope.close()
@@ -1090,8 +1119,9 @@ class CoreBridge {
                   let workspace, let sourceID, binding != nil else {
                 result(false); return
             }
+            let intent = locationIntent
             work(result) {
-                try workspace.rememberOpenedSource(sourceID)
+                try workspace.rememberOpenedSource(sourceID, publication: intent.publish)
                 return true
             }
         case "lastOpenedVault":
@@ -1105,10 +1135,9 @@ class CoreBridge {
                   value.utf8.count <= 64, let identity = Data(base64Encoded: value), identity.count == 32 else {
                 result(FlutterError(code: "stale", message: "最近记录已失效，请重新选择密码库", details: nil)); return
             }
-            let intent = UUID()
-            locationIntent = intent
+            let intent = replaceLocationIntent()
             work(result, publish: { payload in
-                guard self.locationIntent == intent else { throw FileAccessFailure.revoked }
+                guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
                 guard let read = payload as? NativeRecoveryWorkspace.RecentReadSelection else { throw FileAccessFailure.invalidGrant }
                 self.openLocation(url: read.url, bookmark: read.bookmark, expectedSource: identity,
                     intent: intent, result: result)
@@ -1116,7 +1145,7 @@ class CoreBridge {
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                 guard try workspace.lastOpenedLocation()?.sourceID == identity else { throw FileAccessFailure.notFound }
-                return try workspace.recentReadSelection(sourceID: identity)
+                return try workspace.recentReadSelection(sourceID: identity, publication: intent.publish)
             }
 
         case "prepareCreationScope": prepareCreationScope(args, result)

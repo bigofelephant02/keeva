@@ -102,13 +102,13 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     // atomic replacements. No inode is used as a permanent source identifier.
     // A moved/renamed file requires a later explicit relocation flow; old records
     // and encrypted drafts are retained. Never infer a match from vault contents.
-    func sourceIdentity(forVaultAt url: URL) throws -> Data {
+    func sourceIdentity(forVaultAt url: URL, publication: LocationPublication? = nil) throws -> Data {
         guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost" else { throw FileAccessFailure.invalidGrant }
         let locator = Data(url.standardizedFileURL.absoluteString.utf8)
         guard !locator.isEmpty, locator.count <= 16 * 1024 else { throw FileAccessFailure.resourceLimit }
         let digest = Data(SHA256.hash(data: locator))
         let name = digest.map { String(format: "%02x", $0) }.joined() + ".source"
-        return try withSources { lease, directory in
+        return try withSourcesForPublication { lease, directory in
             if let existing = try Self.readIdentity(directory: directory, name: name, digest: digest) {
                 // Also settles a previous rename whose directory fsync failed.
                 guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
@@ -134,12 +134,14 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                 }
             }
             guard fsync(fd) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-            // Scope revocation is serialized with this sole namespace publish.
-            try lease.publish { directory in
-                guard renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL)) == 0 else {
-                    throw NativeWriteDirectoryAccess.ioFailure(errno)
+            let publish: () throws -> Void = {
+                try lease.publish { directory in
+                    guard renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL)) == 0 else {
+                        throw NativeWriteDirectoryAccess.ioFailure(errno)
+                    }
                 }
             }
+            if let publication { try publication(publish) } else { try publish() }
             guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
             guard let verified = try Self.readIdentity(directory: directory, name: name, digest: digest), verified == identity else {
                 throw FileAccessFailure.conflict
@@ -206,13 +208,15 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     struct RecentReadSelection: Sendable { let url: URL; let bookmark: Data }
 
     // Read-only reopening. Pending save journals remain for explicit recovery.
-    func recentReadSelection(sourceID: Data) throws -> RecentReadSelection {
+    func recentReadSelection(sourceID: Data, publication: LocationPublication? = nil) throws -> RecentReadSelection {
         guard let snapshot = try location(sourceID: sourceID) else { throw FileAccessFailure.notFound }
         let location = snapshot.location
         do {
             let read = try SecurityScopedBookmarks().resolve(location.readBookmark)
             guard !read.stale, read.url.lastPathComponent == location.filename else { throw FileAccessFailure.staleBookmark }
-            guard try sourceIdentity(forVaultAt: read.url) == sourceID else { throw FileAccessFailure.conflict }
+            guard try sourceIdentity(forVaultAt: read.url, publication: publication) == sourceID else {
+                throw FileAccessFailure.conflict
+            }
             return RecentReadSelection(url: read.url, bookmark: location.readBookmark)
         } catch let failure as FileAccessFailure {
             switch failure {
@@ -222,10 +226,12 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         }
         guard let stored = location.writeDirectoryBookmark else { throw FileAccessFailure.staleBookmark }
         let current = try DirectoryWriteBookmark.restore(stored).currentReadSelection(filename: location.filename)
-        guard try sourceIdentity(forVaultAt: current.url) == sourceID else { throw FileAccessFailure.conflict }
+        guard try sourceIdentity(forVaultAt: current.url, publication: publication) == sourceID else {
+            throw FileAccessFailure.conflict
+        }
         try rememberSelection(.init(sourceID: sourceID, filename: location.filename, readBookmark: current.bookmark,
             writeDirectoryBookmark: stored, lastOpened: location.lastOpened), replacing: snapshot.version,
-            updateStartupLocation: false)
+            updateStartupLocation: false, publication: publication)
         return RecentReadSelection(url: current.url, bookmark: current.bookmark)
     }
 
@@ -290,13 +296,13 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             return saved
         }
     }
-    func rememberOpenedSource(_ sourceID: Data) throws {
+    func rememberOpenedSource(_ sourceID: Data, publication: LocationPublication? = nil) throws {
         try withSourcesForPublication { lease, directory in
             let name = try Self.locationName(sourceID)
             guard try Self.readLocation(directory: directory, name: name, sourceID: sourceID) != nil else {
                 throw FileAccessFailure.notFound
             }
-            try Self.writeLastOpenedID(sourceID, lease: lease, directory: directory)
+            try Self.writeLastOpenedID(sourceID, lease: lease, directory: directory, publication: publication)
         }
     }
     func lastOpenedLocation() throws -> VaultLocation? {
@@ -333,7 +339,12 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         guard Set(identities).count == identities.count else { throw FileAccessFailure.invalidGrant }
         return identities.first
     }
-    private static func writeLastOpenedID(_ identity: Data, lease: NativeWriteDirectoryLease, directory: Int32) throws {
+    private static func writeLastOpenedID(
+        _ identity: Data,
+        lease: NativeWriteDirectoryLease,
+        directory: Int32,
+        publication: LocationPublication? = nil
+    ) throws {
         guard identity.count == 32 else {
             throw FileAccessFailure.invalidGrant
         }
@@ -355,9 +366,14 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             }
         }
         guard fsync(fd) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-        try lease.publish { directory in
-            guard renameat(directory, temporary, directory, "recent.index") == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        let publish: () throws -> Void = {
+            try lease.publish { directory in
+                guard renameat(directory, temporary, directory, "recent.index") == 0 else {
+                    throw NativeWriteDirectoryAccess.ioFailure(errno)
+                }
+            }
         }
+        if let publication { try publication(publish) } else { try publish() }
         guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
     }
 
