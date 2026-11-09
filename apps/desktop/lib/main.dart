@@ -265,10 +265,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     choose: () => vaultLocations.choose(currentSelection: sourceSelection),
     reopen: (id) => vaultLocations.reopen(id, currentSelection: sourceSelection),
-    readRecent: () async {
-      final lastOpened = await vaultLocations.lastOpened();
-      return [if (lastOpened != null) lastOpened];
-    },
+    readLastOpened: () => vaultLocations.lastOpened(),
     selectionId: (location) => location.selection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     release: bindLocationRelease(vaultLocations),

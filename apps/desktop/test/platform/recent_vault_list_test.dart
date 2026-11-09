@@ -50,7 +50,7 @@ void main() {
       release: (_) async {},
       choose: () async => throw expired,
       reopen: (_) async => throw expired,
-      readRecent: () async => [],
+      readLastOpened: () async => null,
     );
     Future<bool> open(String? id) => flow.open(
       recentId: id,
@@ -77,7 +77,7 @@ void main() {
       retainedSelection: () => null,
       choose: () => selection.future,
       reopen: (id) async => id,
-      readRecent: () async => [],
+      readLastOpened: () async => null,
       release: (value) async {
         released.add(value);
         throw const PlatformFailure('already_released', 'Synthetic retirement');
@@ -104,7 +104,7 @@ void main() {
         release: (_) async {},
         choose: () async => fail('the picker must stay closed'),
         reopen: (_) async => fail('recent file access must not be borrowed'),
-        readRecent: () async => [],
+        readLastOpened: () async => null,
       );
       final opening = flow.open(
         recentId: 'synthetic',
@@ -127,7 +127,7 @@ void main() {
       retainedSelection: () => null,
       choose: () async => null,
       reopen: (id) async => id,
-      readRecent: () async => [],
+      readLastOpened: () async => null,
       release: (value) async => released.add(value),
     );
     final reopening = flow.reloadCurrent(
@@ -150,7 +150,7 @@ void main() {
     final flow = VaultOpenFlow<String>(
       choose: () async => null,
       reopen: (id) async => id,
-      readRecent: () async => [],
+      readLastOpened: () async => null,
       selectionId: (id) => id,
       retainedSelection: () => 'retained',
       release: (_) async => fail('the retained selection must stay open'),
@@ -172,7 +172,7 @@ void main() {
       release: (_) async {},
       choose: () async => 'selected',
       reopen: (id) async => id,
-      readRecent: () async => fail('opening a vault must not read startup records'),
+      readLastOpened: () async => fail('opening a vault must not read startup records'),
     );
     expect(await flow.open(
       recentId: null,
@@ -181,7 +181,7 @@ void main() {
     ), isTrue);
   });
 
-  test('a newer recent refresh supersedes pending startup restoration', () async {
+  test('a newer startup request supersedes pending startup restoration', () async {
     const latest = RecentLocation(id: 'latest', name: 'Latest.kdbx');
     final preference = Completer<bool>();
     var reads = 0;
@@ -191,9 +191,9 @@ void main() {
       release: (_) async {},
       choose: () async => null,
       reopen: (id) async => id,
-      readRecent: () async {
+      readLastOpened: () async {
         reads++;
-        return [latest];
+        return latest;
       },
     );
     final restoration = flow.restore(
@@ -204,18 +204,22 @@ void main() {
       canReopen: () => true,
       open: (_) async => fail('a superseded restore cannot reopen a vault'),
     );
-    await flow.refresh(active: () => true, changed: () {});
-    expect(flow.restoring, isTrue);
+    await flow.restore(
+      readPreference: () async => true,
+      active: () => true,
+      isCurrent: () => true,
+      changed: () {},
+      canReopen: () => true,
+      open: (id) async => expect(id, latest.id),
+    );
     preference.complete(true);
     await restoration;
 
     expect(flow.restoring, isFalse);
     expect(reads, 1);
-    expect(flow.records, [latest]);
   });
 
-  test('a cancelled manual selection supersedes reopening but still loads recent records', () async {
-    const record = RecentLocation(id: 'old', name: 'Old.kdbx');
+  test('a cancelled manual selection supersedes startup lookup', () async {
     final preference = Completer<bool>();
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
@@ -223,7 +227,7 @@ void main() {
       release: (_) async {},
       choose: () async => null,
       reopen: (id) async => id,
-      readRecent: () async => [record],
+      readLastOpened: () async => fail('manual selection superseded startup'),
     );
     final restoring = flow.restore(
       readPreference: () => preference.future,
@@ -240,7 +244,6 @@ void main() {
     );
     preference.complete(true);
     await restoring;
-    expect(flow.records, [record]);
     expect(flow.restoring, isFalse);
   });
 

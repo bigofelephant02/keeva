@@ -123,13 +123,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     choose: files.choose,
     reopen: files.reopen,
-    readRecent: files.recent,
+    readLastOpened: () async => (await files.recent()).firstOrNull,
     selectionId: (selected) => selected.id,
     retainedSelection: () => _document?.id,
     release: files.release,
   );
   bool get restoring => vaultOpenFlow.restoring;
-  List<RecentLocation> get recent => vaultOpenFlow.records;
   String? get recentError => _recentWriteError ?? vaultOpenFlow.error;
   String? _recentWriteError;
   bool _disposed = false;

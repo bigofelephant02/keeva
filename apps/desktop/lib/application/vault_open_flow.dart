@@ -11,20 +11,20 @@ class VaultOpenFlow<T> {
   VaultOpenFlow({
     required Future<T?> Function() choose,
     required Future<T> Function(String) reopen,
-    required Future<List<RecentLocation>> Function() readRecent,
+    required Future<RecentLocation?> Function() readLastOpened,
     required String Function(T) selectionId,
     required String? Function() retainedSelection,
     required Future<void> Function(String) release,
   }) : _choose = choose,
        _reopen = reopen,
-       _readRecent = readRecent,
+       _readLastOpened = readLastOpened,
        _selectionId = selectionId,
        _retainedSelection = retainedSelection,
        _release = release;
 
   final Future<T?> Function() _choose;
   final Future<T> Function(String) _reopen;
-  final Future<List<RecentLocation>> Function() _readRecent;
+  final Future<RecentLocation?> Function() _readLastOpened;
 
   final String Function(T) _selectionId;
   final String? Function() _retainedSelection;
@@ -34,7 +34,6 @@ class VaultOpenFlow<T> {
   int _selectionIntent = 0;
   bool _restoring = true;
   bool get restoring => _restoring;
-  List<RecentLocation> records = const [];
   String? error;
 
   Future<bool> open({
@@ -106,26 +105,6 @@ class VaultOpenFlow<T> {
     }
   }
 
-  Future<bool> refresh({
-    required bool Function() active,
-    required void Function() changed,
-  }) async {
-    final revision = ++_revision;
-    List<RecentLocation> values;
-    String? failure;
-    try {
-      values = await _readRecent();
-    } catch (_) {
-      values = const [];
-      failure = '暂时无法读取最近记录。';
-    }
-    if (revision != _revision || !active()) return false;
-    records = values;
-    error = failure;
-    changed();
-    return true;
-  }
-
   Future<void> restore({
     required Future<bool> Function() readPreference,
     required bool Function() active,
@@ -137,32 +116,37 @@ class VaultOpenFlow<T> {
   }) async {
     bool current() => active() && isCurrent();
     final selectionIntent = _selectionIntent;
+    final revision = ++_revision;
+    bool canRestore() =>
+        revision == _revision &&
+        selectionIntent == _selectionIntent &&
+        current() &&
+        canReopen();
     try {
-      final revision = _revision;
       final bool restore;
       try {
         restore = await readPreference();
       } on PlatformException catch (failure) {
         if (onPreferenceReadFailure == null) rethrow;
-        if (current() && revision == _revision) onPreferenceReadFailure(failure);
+        if (canRestore()) onPreferenceReadFailure(failure);
         return;
       }
-      if (!current() || revision != _revision) return;
-      final refreshRevision = _revision + 1;
-      final refreshed = await refresh(active: current, changed: changed);
-      if (!refreshed ||
-          refreshRevision != _revision ||
-          !restore ||
-          selectionIntent != _selectionIntent ||
-          !current() ||
-          !canReopen()) {
+      if (!restore || !canRestore()) return;
+      final RecentLocation? location;
+      try {
+        location = await _readLastOpened();
+      } on PlatformFailure {
+        if (canRestore()) error = '暂时无法读取上次打开的密码库。';
         return;
       }
-      final id = records.firstOrNull?.id;
-      if (id != null && id.isNotEmpty) await open(id);
+      if (!canRestore()) return;
+      error = null;
+      if (location != null) await open(location.id);
     } finally {
-      _restoring = false;
-      if (active()) changed();
+      if (revision == _revision) {
+        _restoring = false;
+        if (active()) changed();
+      }
     }
   }
 }

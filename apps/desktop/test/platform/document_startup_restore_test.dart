@@ -698,7 +698,6 @@ void main() {
     expect(await model.open(), isTrue);
     expect(model.name, document.name);
     expect(model.error, isNull);
-    expect(model.recent, isEmpty);
     expect(model.recentError, '未能保存最近记录');
   });
 
@@ -754,7 +753,6 @@ void main() {
     await model.restoreStartup();
     expect(model.canReselect, isTrue);
     expect(model.name, isNull);
-    expect(model.recent, [location]);
 
     files.accessExpired = false;
     expect(await model.openRecent(location.id), isTrue);
