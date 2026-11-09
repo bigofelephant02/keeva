@@ -4603,7 +4603,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     final activitySession = sessionController.value.session;
     return VaultSessionSurface(
-      key: presentation.surfaceKey,
       appBar: unlocked || services.hasSystemAppMenu
           ? null
           : PreferredSize(

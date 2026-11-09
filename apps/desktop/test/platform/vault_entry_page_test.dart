@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 
-import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +17,6 @@ import 'package:keeplune/platform/preference_storage.dart';
 
 class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override bool get restoring => false;
-  @override VaultWorkspaceAccess? get workspace => null;
   @override
   Future<void> restoreStartup() async {}
   @override

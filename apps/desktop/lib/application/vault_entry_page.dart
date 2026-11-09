@@ -17,7 +17,6 @@ typedef VaultEntryWindowBuilder = Widget Function(VaultEntryPresentation entry);
 /// Selection and lifecycle inputs supplied to the shared vault window.
 class VaultEntryPresentation {
   const VaultEntryPresentation({
-    this.surfaceKey,
     required this.commands,
     required this.access,
     required this.busy,
@@ -26,7 +25,6 @@ class VaultEntryPresentation {
     required this.onWindowEvent,
   });
 
-  final GlobalKey<VaultSessionSurfaceState>? surfaceKey;
   final ActionRegistry commands;
   final VaultAccessPresentation access;
   String get title => access.vaultTitle ?? vaultFileLabel(access.name ?? '密码库');
@@ -52,7 +50,6 @@ class VaultEntryPage extends ConsumerStatefulWidget {
 
 class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   late final VaultEntryUseCase model = widget.createUseCase();
-  final surfaceKey = GlobalKey<VaultSessionSurfaceState>();
   final password = TextEditingController();
   final creationDialog = VaultCreationDialogFlow();
   bool creating = false;
@@ -167,7 +164,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         if (!didPop) back();
       },
       child: widget.buildWindow(VaultEntryPresentation(
-        surfaceKey: surfaceKey,
         commands: commands,
         busy: model.busy,
         canOpenSettings: !model.restoring && canChangeVault,
