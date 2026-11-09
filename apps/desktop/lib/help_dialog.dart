@@ -26,7 +26,7 @@ class HelpDialog extends StatelessWidget {
             Text('保存与恢复', style: TextStyle(fontWeight: FontWeight.bold)),
             SizedBox(height: 8),
             Text(
-              '应用修改后使用“保存”更新文件，或“另存为”保留副本。锁定前已应用的未保存修改会安全保留，重新打开时可恢复。原文件被其他应用改动时，可以重新载入、保留修改另存或取消，不会自动覆盖外部修改。',
+              '应用修改后使用“保存”更新文件。锁定前已应用的未保存修改会安全保留，重新打开时可恢复。原文件被其他应用改动时，可以重新载入、保留修改另存或取消，不会自动覆盖外部修改。',
             ),
             SizedBox(height: 12),
             Text(
@@ -39,7 +39,7 @@ class HelpDialog extends StatelessWidget {
               '默认空闲五分钟后锁定，复制内容三十秒后清理；可在设置中调整。锁屏、睡眠或手动锁定会隐藏内容。导出的附件不再受密码库加密保护，请自行保管。',
             ),
             SizedBox(height: 12),
-            Text('⌘N 新建　⌘O 打开　⌘S 保存\n⇧⌘S 另存为　⌘F 搜索　⌘L 锁定\n⌘, 设置　⌘W 关闭窗口'),
+            Text('⌘N 新建　⌘O 打开　⌘S 保存\n⌘F 搜索　⌘L 锁定\n⌘, 设置　⌘W 关闭窗口'),
           ],
         ),
       ),

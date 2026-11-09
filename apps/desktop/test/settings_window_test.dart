@@ -32,13 +32,12 @@ class SettingsBackend {
     'working': false,
     'error': null,
   };
-  bool? canManualBackup, canBrowseBackups;
+  bool? canBrowseBackups;
   Completer<Map<String, dynamic>>? initial, saving;
   final calls = <MethodCall>[];
   Map<String, dynamic> snapshot() => {
     'preferences': preferences,
     'canUseVaultActions': canUseVaultActions,
-    'canManualBackup': canManualBackup ?? canUseVaultActions,
     'canBrowseBackups': canBrowseBackups ?? canUseVaultActions,
     'quickUnlockAvailable': quickAvailable,
     'presentation': presentation,
@@ -193,7 +192,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PreferencesAutosaveDialog), findsOneWidget);
     expect(find.byKey(const Key('backup-enabled')), findsNothing);
-    expect(find.byKey(const Key('settings-manual-backup')), findsNothing);
+    expect(find.byKey(const Key('settings-browse-backups')), findsNothing);
     await tap(tester, find.byKey(const Key('settings-browse-backups')));
     await tester.pumpAndSettle();
     expect(find.byType(PreferencesAutosaveDialog), findsNothing);
@@ -760,30 +759,6 @@ void main() {
     },
   );
   testWidgets(
-    'separate backup command capabilities never fall back to combined legacy flag',
-    (tester) async {
-      final backend = SettingsBackend()
-        ..canUseVaultActions = true
-        ..canManualBackup = false
-        ..canBrowseBackups = true;
-      await mount(tester, backend);
-      TextButton button(String key) =>
-          tester.widget<TextButton>(find.byKey(Key(key)));
-      expect(button('settings-manual-backup').onPressed, isNull);
-      expect(button('settings-browse-backups').onPressed, isNotNull);
-      backend.canManualBackup = true;
-      backend.canBrowseBackups = false;
-      await pushed(tester, backend.snapshot());
-      expect(button('settings-manual-backup').onPressed, isNotNull);
-      expect(button('settings-browse-backups').onPressed, isNull);
-      final malformed = backend.snapshot()..remove('canManualBackup');
-      await pushed(tester, malformed);
-      expect(find.textContaining('无法读取备份位置状态'), findsOneWidget);
-      expect(button('settings-manual-backup').onPressed, isNull);
-      expect(button('settings-browse-backups').onPressed, isNull);
-    },
-  );
-  testWidgets(
     'standalone Flutter content has no vault host initialization or explicit save button',
     (tester) async {
       final backend = SettingsBackend();
@@ -869,11 +844,11 @@ void main() {
       final backend = SettingsBackend()..canUseVaultActions = true;
       await mount(tester, backend);
       await tester.ensureVisible(
-        find.byKey(const Key('settings-manual-backup')),
+        find.byKey(const Key('settings-browse-backups')),
       );
       expect(
         tester
-            .widget<TextButton>(find.byKey(const Key('settings-manual-backup')))
+            .widget<TextButton>(find.byKey(const Key('settings-browse-backups')))
             .onPressed,
         isNotNull,
       );
@@ -898,7 +873,7 @@ void main() {
       );
       expect(
         tester
-            .widget<TextButton>(find.byKey(const Key('settings-manual-backup')))
+            .widget<TextButton>(find.byKey(const Key('settings-browse-backups')))
             .onPressed,
         isNull,
       );
@@ -952,7 +927,7 @@ void main() {
         ..canUseVaultActions = true
         ..allowAction = false;
       await mount(tester, backend);
-      await tap(tester, find.byKey(const Key('settings-manual-backup')));
+      await tap(tester, find.byKey(const Key('settings-browse-backups')));
       expect(find.text('当前无法打开该操作，请先解锁密码库并完成正在进行的操作。'), findsOneWidget);
       expect(find.text('重试保存'), findsNothing);
       expect(backend.saves, 0);

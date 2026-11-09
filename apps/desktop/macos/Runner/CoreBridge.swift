@@ -170,7 +170,6 @@ class CoreBridge {
         }
         deinit { close() }
     }
-    private var manualBackupSelection: OutputSelection?
     private var sessionCopySelection: OutputSelection?
     private var recoveryCopySelection: OutputSelection?
     private var recoveryCopySource: UInt64 = 0
@@ -251,7 +250,6 @@ class CoreBridge {
         recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
-        manualBackupSelection?.close(); manualBackupSelection = nil
         sessionCopySelection?.close(); sessionCopySelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close()
@@ -363,7 +361,6 @@ class CoreBridge {
         recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
-        manualBackupSelection?.close(); manualBackupSelection = nil
         sessionCopySelection?.close(); sessionCopySelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close(); backupReadScope = nil
@@ -403,7 +400,6 @@ class CoreBridge {
         recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
-        manualBackupSelection?.close(); manualBackupSelection = nil
         sessionCopySelection?.close(); sessionCopySelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close(); backupReadScope = nil
@@ -900,12 +896,12 @@ class CoreBridge {
             }
         }
     }
-    private func chooseSaveAsLocation(backup: Bool = false) throws -> NewLocation? {
+    private func chooseSaveAsLocation() throws -> NewLocation? {
         guard let filename = vaultURL?.lastPathComponent ?? detachedRecoveryName else { throw FileAccessFailure.invalidGrant }
         let started = generation
-        let suggested = (filename as NSString).deletingPathExtension + (backup ? " 备份.kdbx" : " 副本.kdbx")
+        let suggested = (filename as NSString).deletingPathExtension + " 副本.kdbx"
         guard let selected = try NativeDestinationPanel.choose(suggestedFilename: suggested,
-            title: backup ? "手动备份密码库" : "密码库另存为",
+            title: "密码库另存为",
             message: "选择保存位置并填写文件名。原文件保持不变，现有文件不会被覆盖。",
             isCurrent: { self.generation == started }) else { return nil }
         return NewLocation(url: selected.url, access: selected.access, capability: selected.capability, bookmark: selected.bookmark)
@@ -959,7 +955,7 @@ class CoreBridge {
               args["selection"] as? String == selectionID, let selectionID,
               args["host"] as? UInt64 == host, let request = pendingRecoveryCopy,
               args["request"] as? UInt64 == request.opaqueContext,
-              recoveryCopySelection == nil, sessionCopySelection == nil, manualBackupSelection == nil else {
+              recoveryCopySelection == nil, sessionCopySelection == nil else {
             result(failure(FileAccessFailure.revoked)); return
         }
         let started = generation
@@ -1098,34 +1094,28 @@ class CoreBridge {
         ["host": host, "handle": choice.token.handle, "epoch": choice.token.epoch,
          "registration": choice.scope.registration, "selection": choice.selection, "ticket": choice.ticket]
     }
-    private func outputSelection(copy: Bool) -> OutputSelection? {
-        copy ? sessionCopySelection : manualBackupSelection
-    }
-    private func setOutputSelection(_ choice: OutputSelection?, copy: Bool) {
-        if copy { sessionCopySelection = choice } else { manualBackupSelection = choice }
-    }
-    private func prepareOutputScope(_ args: [String: Any], _ result: @escaping FlutterResult, copy: Bool) {
+    private func prepareOutputScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["selection"] as? String == selectionID, let selectionID,
               let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
               args["host"] as? UInt64 == host, attachmentSessionIsCurrent(handle, epoch),
-              recoveryCopySelection == nil, pendingRecoveryCopy == nil, outputSelection(copy: !copy) == nil, outputSelection(copy: copy)?.owner == nil else {
+              recoveryCopySelection == nil, pendingRecoveryCopy == nil, sessionCopySelection?.owner == nil else {
             result(FlutterError(code: "stale", message: "操作已失效，请重新打开密码库", details: nil)); return
         }
-        outputSelection(copy: copy)?.close(); setOutputSelection(nil, copy: copy)
+        sessionCopySelection?.close(); sessionCopySelection = nil
         do {
-            guard let location = try chooseSaveAsLocation(backup: !copy) else { result(nil); return }
+            guard let location = try chooseSaveAsLocation() else { result(nil); return }
             do {
                 let token = KlSessionToken(handle: handle, epoch: epoch)
                 let scope = try NativeOutputScopeRegistration(host: host, token: token, name: location.url.lastPathComponent,
                     access: location.access, capability: location.capability)
                 let choice = OutputSelection(selection: selectionID, token: token, location: location, scope: scope)
-                setOutputSelection(choice, copy: copy)
+                sessionCopySelection = choice
                 result(outputScopeTransport(choice))
             } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
     }
-    private func adoptOutputRequest(_ args: [String: Any], _ result: @escaping FlutterResult, copy: Bool) {
-        guard let choice = outputSelection(copy: copy), args["ticket"] as? String == choice.ticket,
+    private func adoptOutputRequest(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let choice = sessionCopySelection, args["ticket"] as? String == choice.ticket,
               choice.selection == selectionID, args["registration"] as? UInt64 == choice.scope.registration,
               args["host"] as? UInt64 == host, args["handle"] as? UInt64 == choice.token.handle,
               args["epoch"] as? UInt64 == choice.token.epoch, choice.owner == nil,
@@ -1139,8 +1129,8 @@ class CoreBridge {
             result(true)
         } catch { result(failure(error)) }
     }
-    private func prepareOutputCheckScope(_ args: [String: Any], _ result: @escaping FlutterResult, copy: Bool) {
-        guard let choice = outputSelection(copy: copy), args["ticket"] as? String == choice.ticket,
+    private func prepareOutputCheckScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let choice = sessionCopySelection, args["ticket"] as? String == choice.ticket,
               args["request"] as? UInt64 == choice.owner?.opaqueContext, let owner = choice.owner,
               choice.selection == selectionID, attachmentSessionIsCurrent(choice.token.handle, choice.token.epoch) else {
             result(FlutterError(code: "stale", message: "操作已失效，请检查已选择的文件", details: nil)); return
@@ -1151,7 +1141,7 @@ class CoreBridge {
         let started = generation
         do {
             guard let location = try restoreOutputLocation(choice, isCurrent: {
-                self.generation == started && self.outputSelection(copy: copy) === choice &&
+                self.generation == started && self.sessionCopySelection === choice &&
                 self.selectionID == choice.selection && choice.owner === owner &&
                 self.attachmentSessionIsCurrent(choice.token.handle, choice.token.epoch)
             }) else { result(nil); return }
@@ -1623,9 +1613,9 @@ class CoreBridge {
             }
             do { try local?.discardStagedAttachment(token); result(nil) }
             catch { result(failure(error)) }
-        case "prepareSessionCopyScope": prepareOutputScope(args, result, copy: true)
-        case "adoptSessionCopyRequest": adoptOutputRequest(args, result, copy: true)
-        case "prepareSessionCopyCheckScope": prepareOutputCheckScope(args, result, copy: true)
+        case "prepareSessionCopyScope": prepareOutputScope(args, result)
+        case "adoptSessionCopyRequest": adoptOutputRequest(args, result)
+        case "prepareSessionCopyCheckScope": prepareOutputCheckScope(args, result)
         case "prepareSessionCopyCompletion": prepareSessionCopyCompletion(args, result)
         case "hideSessionCopyPresentation": hideSessionCopyPresentation(args, result)
         case "openSessionCopy": openSessionCopy(args, result)
@@ -1633,13 +1623,6 @@ class CoreBridge {
             guard let choice = sessionCopySelection, args["ticket"] as? String == choice.ticket else { result(false); return }
             sessionCopySelection = nil; choice.close()
             if choice.presentationHidden && choice.selection == selectionID { sessionLock() }
-            result(true)
-        case "prepareManualBackupScope": prepareOutputScope(args, result, copy: false)
-        case "adoptManualBackupRequest": adoptOutputRequest(args, result, copy: false)
-        case "prepareManualBackupCheckScope": prepareOutputCheckScope(args, result, copy: false)
-        case "endManualBackupSelection":
-            guard let choice = manualBackupSelection, args["ticket"] as? String == choice.ticket else { result(false); return }
-            choice.close(); manualBackupSelection = nil
             result(true)
         case "prepareAttachmentExportScope": prepareAttachmentExportScope(args, result)
         case "closeAttachmentExportScope":

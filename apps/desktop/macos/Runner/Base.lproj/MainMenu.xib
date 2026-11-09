@@ -109,19 +109,9 @@
                                     <action selector="browseVaultBackups:" target="Voe-Tx-rLC" id="KFA-BBK-001" />
                                 </connections>
                             </menuItem>
-                            <menuItem title="手动备份…" id="KFI-MBK-001">
-                                <connections>
-                                    <action selector="manualBackup:" target="Voe-Tx-rLC" id="KFA-MBK-001" />
-                                </connections>
-                            </menuItem>
                             <menuItem title="当前密码库设置…" id="KFI-VST-001">
                                 <connections>
                                     <action selector="showVaultSettings:" target="Voe-Tx-rLC" id="KFA-VST-001" />
-                                </connections>
-                            </menuItem>
-                            <menuItem title="另存为…" keyEquivalent="S" id="KFI-00-007">
-                                <connections>
-                                    <action selector="saveAsVault:" target="Voe-Tx-rLC" id="KFA-00-007" />
                                 </connections>
                             </menuItem>
                             <menuItem title="锁定密码库" keyEquivalent="l" id="KFI-00-003">

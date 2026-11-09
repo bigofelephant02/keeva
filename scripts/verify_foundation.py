@@ -33,7 +33,6 @@ def run(*args: str, timeout: float | None = None) -> None:
 
 
 def main() -> None:
-    run("python3", "scripts/verify_manual_backup_channel_contract.py")
     if os.environ.get("CARGO_TARGET_DIR"):
         raise SystemExit("Unset CARGO_TARGET_DIR: harness expects this checkout's target/.")
     run("python3", "scripts/verify_vendor.py")

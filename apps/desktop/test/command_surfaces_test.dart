@@ -104,7 +104,6 @@ void main() {
       expect(availability()['saveRequested'], false);
       for (final key in [
         'newEntryRequested',
-        'saveAsRequested',
         'findRequested',
         'lockRequested',
       ])
@@ -124,7 +123,6 @@ void main() {
       for (final key in [
         'saveRequested',
         'newEntryRequested',
-        'saveAsRequested',
       ])
         expect(availability()[key], false);
       expect(availability()['lockRequested'], true);
@@ -146,7 +144,6 @@ void main() {
       for (final key in [
         'saveRequested',
         'newEntryRequested',
-        'saveAsRequested',
       ])
         expect(availability[key], false);
       expect(availability['findRequested'], true);
@@ -228,7 +225,6 @@ void main() {
       expect(availability['saveRequested'], true);
       for (final key in [
         'newEntryRequested',
-        'saveAsRequested',
         'findRequested',
         'helpRequested',
         'recoveryRequested',

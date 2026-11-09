@@ -68,8 +68,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         } catch { result(FlutterError(code: "preferences_io", message: nil, details: nil)) }
       case "vaultAction":
         guard !self.changingBackupLocation, let action = call.arguments as? String,
-              ["manualBackup", "browseBackups"].contains(action) else { result(false); return }
-        let command = action == "manualBackup" ? "manualBackupRequested" : "backupListRequested"
+              action == "browseBackups" else { result(false); return }
+        let command = "backupListRequested"
         guard main.commandIsEnabled(command) else { result(false); return }
         self.window.orderOut(nil)
         main.makeKeyAndOrderFront(nil)
@@ -190,8 +190,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     return ["presentation": quickPresentationID, "preferences": main.currentPreferences.transport,
       "preferenceWrite": preferenceWrite as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationWrite as Any? ?? NSNull(),
-      "canUseVaultActions": (main.commandIsEnabled("manualBackupRequested") || main.commandIsEnabled("backupListRequested")) && !changingBackupLocation,
-      "canManualBackup": main.commandIsEnabled("manualBackupRequested") && !changingBackupLocation,
+      "canUseVaultActions": main.commandIsEnabled("backupListRequested") && !changingBackupLocation,
       "canBrowseBackups": main.commandIsEnabled("backupListRequested") && !changingBackupLocation,
       "quickUnlock": main.quickUnlockSnapshot,
       "quickUnlockAvailable": quickUnlockAvailable, "accent": accent, "backupLocation": location]

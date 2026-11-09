@@ -440,7 +440,6 @@ void main() {
       );
       for (final key in [
         'choose-backup-location',
-        'settings-manual-backup',
         'settings-browse-backups',
       ]) {
         expect(

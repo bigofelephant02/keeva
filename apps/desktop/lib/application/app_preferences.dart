@@ -60,7 +60,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
 Future<AppCommand?> _openWorkspacePreferences({
   required BuildContext context,
   required WidgetRef ref,
-  required Set<AppCommand> backupActions,
+  required bool canBrowseBackups,
   required bool Function() isCurrent,
   required bool showRestoreNavigation,
   required bool showBackupOptions,
@@ -80,10 +80,7 @@ Future<AppCommand?> _openWorkspacePreferences({
     showBackupOptions: showBackupOptions,
     useRootNavigator: useRootNavigator,
     onDialogOpened: onDialogOpened,
-    onManualBackup: backupActions.contains(AppCommand.manualBackup)
-        ? () => requested = AppCommand.manualBackup
-        : null,
-    onBrowseBackups: backupActions.contains(AppCommand.backupList)
+    onBrowseBackups: canBrowseBackups
         ? () => requested = AppCommand.backupList
         : null,
   );
@@ -109,17 +106,13 @@ Future<void> runAppPreferences({
     return;
   }
 
-  final backupActions = {
-    for (final command in [AppCommand.manualBackup, AppCommand.backupList])
-      if (commands.isEnabled(command)) command,
-  };
   AppCommand? requested;
   onOpenChanged(true);
   try {
     requested = await _openWorkspacePreferences(
       context: context,
       ref: ref,
-      backupActions: backupActions,
+      canBrowseBackups: commands.isEnabled(AppCommand.backupList),
       isCurrent: () => isCurrent() && (canShowForm?.call() ?? true),
       showRestoreNavigation: services.entryMetadataDirectory != null ||
           services.entryMetadataStore != null ||

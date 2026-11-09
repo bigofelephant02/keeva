@@ -42,7 +42,6 @@ import 'bridge/session_copy.dart' as session_copy;
 import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'application/vault_copy_flow.dart';
 import 'application/action_registry.dart';
-import 'application/manual_backup_flow.dart';
 import 'application/backup_browser_flow.dart';
 import 'application/app_preferences.dart';
 import 'application/entry_shortcuts.dart';
@@ -1161,27 +1160,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   mounted && !busy && !editing && !leaving && !creatingVault,
               execute: newVault,
             ),
-            AppCommand.saveAs: CommandBinding(
-              enabled: () =>
-                  !mutationBlocked &&
-                  mounted &&
-                  canWriteVault &&
-                  ref.read(platformServicesProvider).sessionCopyAccess != null &&
-                  !busy &&
-                  !editing &&
-                  !leaving,
-              execute: () => saveAs(),
-            ),
             AppCommand.backupList: CommandBinding(
               enabled: () => mounted && !busy && !editing && !leaving &&
                   (workspaceAccess?.backupReadAccess != null ||
                       ref.read(platformServicesProvider).backupReadAccess != null),
               execute: showBackupList,
-            ),
-            AppCommand.manualBackup: CommandBinding(
-              enabled: () => mounted && token != null && !busy && !editing && !leaving &&
-                  ref.read(platformServicesProvider).manualBackupAccess != null,
-              execute: manualBackup,
             ),
             AppCommand.help: CommandBinding(
               enabled: () => mounted && !busy && !editing && !leaving,
@@ -4045,7 +4028,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() {
           busy = false;
         });
-        await saveAs(fromConflict: true);
+        await saveConflictCopy();
       } else if (choice == 'reload' && discardConfirmation != null) {
         try {
           await discardConfirmation.execute();
@@ -4065,65 +4048,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> manualBackup() async {
-    final transport = ref.read(platformServicesProvider).manualBackupAccess;
-    final access = workspaceAccess;
-    final current = token, started = operation, selection = sourceSelection;
-    if (busy || editing || leaving || current == null ||
-        access == null || transport == null) return;
-    bool isCurrent() =>
-        mounted &&
-        started == operation &&
-        identical(current, token) &&
-        selection == sourceSelection;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      requireConfirmedMutationState();
-      bool commandCurrent() => isCurrent() && !editing && !leaving;
-      await runManualBackupFlow(
-        context: context,
-        prepare: () => access.prepareBackup(
-          transport,
-          isCommandCurrent: commandCurrent,
-          save: (revision) async {
-            await saveBoundSession(current, expectedRevision: revision.toInt());
-            if (isCurrent()) setState(() => dirty = false);
-          },
-        ),
-        isCurrent: commandCurrent,
-        presentRetry: (builder) async {
-          try {
-            return await showSettingsSubdialog<bool>((prompt) {
-              editorContext = prompt;
-              return builder(prompt);
-            });
-          } finally {
-            editorContext = null;
-          }
-        },
-      );
-    } on PlatformException catch (e) {
-      if (isCurrent()) setState(() => failure(e));
-    } finally {
-      editorContext = null;
-      if (isCurrent()) {
-        setState(() => busy = false);
-        await synchronize();
-      }
-    }
-  }
-
-  Future<void> saveAs({bool fromConflict = false}) async {
+  Future<void> saveConflictCopy() async {
     if (mutationBlocked) {
       setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
       return;
     }
     if (busy ||
         editing ||
-        (leaving && !fromConflict) ||
         !canWriteVault)
       return;
     final arguments = {...token!, 'selection': sourceSelection};

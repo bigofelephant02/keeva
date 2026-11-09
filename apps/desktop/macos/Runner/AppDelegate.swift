@@ -46,8 +46,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func openVault(_ sender: Any?) { vaultWindow?.requestAction("openRequested") }
   @objc private func browseVaultBackups(_ sender: Any?) { vaultWindow?.requestAction("backupListRequested") }
   @objc private func showVaultSettings(_ sender: Any?) { vaultWindow?.requestAction("vaultSettingsRequested") }
-  @objc private func manualBackup(_ sender: Any?) { vaultWindow?.requestAction("manualBackupRequested") }
-  @objc private func saveAsVault(_ sender: Any?) { vaultWindow?.requestAction("saveAsRequested") }
   @objc private func saveVault(_ sender: Any?) { vaultWindow?.requestAction("saveRequested") }
   @objc private func lockVault(_ sender: Any?) { vaultWindow?.requestAction("lockRequested") }
   @objc private func closeCurrentVault(_ sender: Any?) { vaultWindow?.requestAction("closeVaultRequested") }
@@ -132,8 +130,8 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       #selector(newVault(_:)): "newRequested", #selector(newEntry(_:)): "newEntryRequested",
       #selector(recoverDrafts(_:)): "recoveryRequested", #selector(openRecentVault(_:)): "openRecentRequested",
       #selector(openVault(_:)): "openRequested", #selector(browseVaultBackups(_:)): "backupListRequested",
-      #selector(showVaultSettings(_:)): "vaultSettingsRequested", #selector(manualBackup(_:)): "manualBackupRequested",
-      #selector(saveAsVault(_:)): "saveAsRequested", #selector(saveVault(_:)): "saveRequested",
+      #selector(showVaultSettings(_:)): "vaultSettingsRequested",
+      #selector(saveVault(_:)): "saveRequested",
       #selector(lockVault(_:)): "lockRequested",
       #selector(closeCurrentVault(_:)): "closeVaultRequested"
     ]

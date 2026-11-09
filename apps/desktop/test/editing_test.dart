@@ -2321,7 +2321,6 @@ void main() {
       );
       await native('toggleSidebarRequested');
       await native('newRequested');
-      await native('saveAsRequested');
       expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
       expect(
         tester

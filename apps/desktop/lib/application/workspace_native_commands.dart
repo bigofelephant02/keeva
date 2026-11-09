@@ -18,13 +18,11 @@ class WorkspaceNativeCommands {
     'openRequested': AppCommand.open,
     'openRecentRequested': AppCommand.openRecent,
     'newRequested': AppCommand.newVault,
-    'saveAsRequested': AppCommand.saveAs,
     'settingsRequested': AppCommand.settings,
     'vaultSettingsRequested': AppCommand.vaultSettings,
     'toggleSidebarRequested': AppCommand.toggleSidebar,
     'lockRequested': AppCommand.lock,
     'closeVaultRequested': AppCommand.closeVault,
-    'manualBackupRequested': AppCommand.manualBackup,
     'backupListRequested': AppCommand.backupList,
   };
   Map<String, bool> availability() => {
@@ -53,11 +51,9 @@ class WorkspaceNativeCommands {
       AppCommand.find,
       AppCommand.newEntry,
       AppCommand.save,
-      AppCommand.saveAs,
       AppCommand.vaultSettings,
       AppCommand.toggleSidebar,
       AppCommand.closeVault,
-      AppCommand.manualBackup,
       AppCommand.backupList,
     };
     if (selectionAction || undoAction || scoped.contains(command)) {

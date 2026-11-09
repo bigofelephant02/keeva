@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
-import 'manual_backup_access.dart';
 import 'vault_creation_access.dart';
 import 'session_copy_access.dart';
 import 'attachment_export_access.dart';
@@ -130,7 +129,6 @@ class PlatformServices {
     this.documentEditingSaveAccess,
     this.backupReadAccess,
     this.documentBackupReadAccess,
-    this.manualBackupAccess,
     this.attachmentExportAccess,
     this.vaultCreationAccess,
     this.sessionCopyAccess,
@@ -164,7 +162,6 @@ class PlatformServices {
   final DocumentSaveAccessFactory? documentEditingSaveAccess;
   final BackupReadAccess? backupReadAccess;
   final BackupReadAccess Function(int source)? documentBackupReadAccess;
-  final ManualBackupAccess? manualBackupAccess;
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? vaultCreationAccess;
   final SessionCopyAccess? sessionCopyAccess;

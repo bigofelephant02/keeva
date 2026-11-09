@@ -46,7 +46,6 @@ Map<ShortcutActivator, VoidCallback> workspaceShortcutBindings(
     (LogicalKeyboardKey.keyN, false, AppCommand.newEntry),
     (LogicalKeyboardKey.keyN, true, AppCommand.newVault),
     (LogicalKeyboardKey.keyS, false, AppCommand.save),
-    (LogicalKeyboardKey.keyS, true, AppCommand.saveAs),
     (LogicalKeyboardKey.keyZ, false, AppCommand.undo),
     (LogicalKeyboardKey.keyZ, true, AppCommand.redo),
   ];

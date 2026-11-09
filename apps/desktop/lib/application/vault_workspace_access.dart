@@ -13,9 +13,7 @@ import '../bridge/structural_undo.dart';
 import '../bridge/master_password.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/backup_read_access.dart';
-import '../bridge/manual_backup.dart';
-import 'manual_backup_flow.dart';
-import '../platform/manual_backup_access.dart';
+import 'backup_session.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -105,10 +103,6 @@ abstract interface class VaultWorkspaceAccess {
     bool Function()? isSelected,
   });
   Future<VaultSettingsSnapshot> settings();
-  Future<ManualBackupRequest?> prepareBackup(
-    ManualBackupAccess access, {
-    required bool Function() isCommandCurrent,
-  });
   Future<core.BridgeHistoryPage> history(String id, int revision, int offset);
   Future<core.BridgeHistoryDetail> historyDetail(
     String id,
@@ -957,26 +951,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     authorize: authorizeWrite,
     save: save ?? (writeAccess == null ? null : saveDocument),
   );
-
-  @override
-  Future<ManualBackupRequest?> prepareBackup(
-    ManualBackupAccess access, {
-    required bool Function() isCommandCurrent,
-    Future<void> Function(BigInt revision)? save,
-  }) async {
-    bool current() => active && isCommandCurrent();
-    final revision = await prepareBackupRevision(
-      isCommandCurrent: current,
-      save: save,
-    );
-    if (revision == null || !current()) return null;
-    return prepareManualBackup(
-      access: access,
-      session: session,
-      expectedRevision: revision,
-      isCurrent: current,
-    );
-  }
 
   @override
   Future<VaultSettingsSnapshot> settings() =>

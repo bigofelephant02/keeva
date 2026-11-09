@@ -24,7 +24,7 @@ String credentialsErrorMessage(
   bool staged = false,
 }) => switch (error.code) {
   'core_10' || 'conflict' =>
-    staged ? '密码库文件已改变，无法覆盖。请关闭后使用“另存为”保留修改。' : '密码库已改变，请关闭后重新打开主密码设置',
+    staged ? '密码库文件已改变，无法覆盖。请关闭后处理保存冲突。' : '密码库已改变，请关闭后重新打开主密码设置',
   'core_1' || 'master_password_required' => '请输入有效的新主密码',
   'core_7' => '当前密码库不支持修改主密码',
   'unsupported_credentials' => '当前版本仅支持使用主密码，不支持密钥文件或复合凭据',

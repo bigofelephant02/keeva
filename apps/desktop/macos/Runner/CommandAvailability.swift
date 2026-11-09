@@ -7,8 +7,8 @@ struct NativeCommandAvailability {
     "helpRequested", "recoveryRequested",
     "undoRequested", "redoRequested", "findRequested", "newEntryRequested",
     "saveRequested", "openRequested", "openRecentRequested", "newRequested",
-    "saveAsRequested", "settingsRequested", "vaultSettingsRequested",
-    "toggleSidebarRequested", "lockRequested", "manualBackupRequested",
+    "settingsRequested", "vaultSettingsRequested",
+    "toggleSidebarRequested", "lockRequested",
     "backupListRequested", "closeVaultRequested"
   ]
   private var enabled: Set<String> = []

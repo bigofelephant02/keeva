@@ -1,7 +1,6 @@
 import '../protected_clipboard.dart';
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
-import 'manual_backup_access.dart';
 import 'vault_creation_access.dart';
 import 'session_copy_access.dart';
 import 'attachment_export_access.dart';
@@ -86,9 +85,6 @@ PlatformServices createPlatformServices(
       documentFiles: const LinuxDocumentFiles(),
       paneWidthStorage: const LinuxWorkspacePaneWidths(),
       documentBackupReadAccess: LinuxDocumentBackupReadAccess.new,
-      manualBackupAccess: const ChannelManualBackupAccess(
-        MethodChannel('dev.keeplune/linux-documents'),
-      ),
       vaultCreationAccess: const ChannelVaultCreationAccess(
         MethodChannel('dev.keeplune/linux-documents'),
       ),
@@ -156,9 +152,6 @@ PlatformServices createPlatformServices(
         ),
       ),
       safeWriteAccess: macosSafeWriteAccess,
-      manualBackupAccess: const ChannelManualBackupAccess(
-        MethodChannel('dev.keeplune/core'),
-      ),
       vaultCreationAccess: const ChannelVaultCreationAccess(
         MethodChannel('dev.keeplune/core'),
       ),

@@ -1486,7 +1486,6 @@ void main() {
         documentFiles: _RecoveryFiles(),
         clipboard: content.clipboard,
         websiteLauncher: content.websiteLauncher,
-        manualBackupAccess: content.manualBackupAccess,
       );
       const channel = MethodChannel('dev.keeplune/content');
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -1507,7 +1506,6 @@ void main() {
       await tester.tap(find.byKey(const Key('unlock')));
       await tester.pumpAndSettle();
       final toolbar = tester.widget<VaultWorkspaceToolbar>(find.byType(VaultWorkspaceToolbar));
-      expect(toolbar.commands.isEnabled(AppCommand.manualBackup), platform == TargetPlatform.linux);
       final row = find.byKey(const Key('entry-0'));
       expect(find.descendant(of: row, matching: find.byIcon(Icons.key_rounded)), findsOneWidget);
       expect(find.text('电子'), findsNothing);
