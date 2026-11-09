@@ -35,6 +35,7 @@ class VaultEntryInteraction {
     required this.model,
     required this.context,
     required this.password,
+    required this.creationDialog,
     required this.changed,
     required this.canCreate,
   });
@@ -44,7 +45,7 @@ class VaultEntryInteraction {
   final TextEditingController password;
   final VoidCallback changed;
   final bool canCreate;
-  final creationDialog = VaultCreationDialogFlow();
+  final VaultCreationDialogFlow creationDialog;
   bool creating = false;
   Object? authentication;
   bool _disposed = false;
@@ -74,7 +75,6 @@ class VaultEntryInteraction {
     _disposed = true;
     model.removeListener(changed);
     model.dispose();
-    creationDialog.close(afterFrame: true);
   }
 
   Future<void> submit(String secret) async {

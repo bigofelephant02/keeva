@@ -1303,6 +1303,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       model: model,
       context: context,
       password: password,
+      creationDialog: creationDialog,
       canCreate: createEntry != null || services.vaultCreationAccess != null,
       changed: () {
         if (!mounted) return;
@@ -1326,9 +1327,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         windowSessionProvider.select((controller) => controller.value.session),
         (previous, current) {
           if (identical(previous, current)) return;
-          dismissEditor();
+          dismissEditor(closeCreation: false);
           setState(() {
-            resetSessionView(() {});
+            resetSessionView(() {}, clearCreation: false);
             busy = false;
             leaving = false;
             error = null;
@@ -1509,7 +1510,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     unawaited(clipboardContext?.refresh());
   }
 
-  void resetSessionView(VoidCallback retireSession) {
+  void resetSessionView(VoidCallback retireSession, {bool clearCreation = true}) {
     vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
     groupReadFailed = false;
@@ -1535,7 +1536,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     pendingWorkspaceSession = null;
     structuralQuery++;
     retireWorkspace();
-    creationDialog.clear();
+    if (clearCreation) creationDialog.clear();
     for (final controller in structureControllers) {
       controller.clear();
     }
@@ -2244,8 +2245,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     onFailure: (issue) => setState(() => failure(issue)),
   );
 
-  void dismissEditor() {
-    creationDialog.close();
+  void dismissEditor({bool closeCreation = true}) {
+    if (closeCreation) creationDialog.close();
     dismissSettingsDialogs();
     releaseUndoTextFocus();
     retireWorkspace();
