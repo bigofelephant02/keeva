@@ -1978,7 +1978,7 @@ void main() {
 
   for (final failure in ['synthetic_page_transport', 'synthetic_page_locked']) {
     testWidgets(
-      'default FRB page $failure has no fallback and clears stale counts and batch selection',
+      'default FRB page $failure has no fallback and clears stale counts and the selected entry',
       (tester) async {
         final core = SyntheticCore()
           ..pagedEntries = [
@@ -1990,11 +1990,9 @@ void main() {
               },
           ];
         await prepare(tester, core, selectEntry: false);
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
         await tester.tap(find.byKey(const Key('entry-0')));
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
         await tester.pumpAndSettle();
-        expect(find.text('已选择 1 个条目'), findsWidgets);
+        expect(find.byKey(const Key('edit-entry-workspace')), findsWidgets);
         final reads = core.pageReads;
         core.pageFailure = failure;
         await tester.tap(find.byTooltip('下一页条目'));
@@ -2009,7 +2007,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('0 个条目'), findsWidgets);
-        expect(find.text('已选择 1 个条目'), findsNothing);
+        expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
         expect(find.byTooltip('下一页条目'), findsNothing);
         await tester.pumpWidget(const SizedBox.shrink());
       },
@@ -2090,7 +2088,7 @@ void main() {
     },
   );
 
-  testWidgets('native save command commits the active entry workspace', (
+  testWidgets('save shortcut commits the active entry workspace', (
     tester,
   ) async {
     final core = SyntheticCore();
@@ -2098,21 +2096,14 @@ void main() {
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
     expect(core.reportedInterface?['blocked'], isTrue);
-    expect((core.reportedInterface?['commandAvailability'] as Map?)?['saveRequested'], isTrue);
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Revised synthetic title',
     );
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          StandardMethodCodec().encodeMethodCall(
-            MethodCall('saveRequested', core.reportedInterface),
-          ),
-          (_) {},
-        );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
-    expect((core.reportedInterface?['commandAvailability'] as Map?)?['saveRequested'], isFalse);
     expect(core.fieldEdits, 1);
     expect(core.saves, 1);
     expect(find.byKey(const Key('workspace-save')), findsNothing);
@@ -3227,8 +3218,7 @@ void main() {
       'entries': 0,
     });
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('移动条目'));
-    await tester.pumpAndSettle();
+    await openEntryAction(tester, '移动到…');
     await tester.tap(find.byKey(const ValueKey('move-target-destination')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('apply-move')));
@@ -3247,8 +3237,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..failMutation = true;
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('移动条目'));
-    await tester.pumpAndSettle();
+    await openEntryAction(tester, '移动到…');
     await tester.tap(find.byKey(const ValueKey('move-target-root')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('apply-move')));
@@ -3265,8 +3254,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..mutationCompletion = Completer<Object?>();
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('移动条目'));
-    await tester.pumpAndSettle();
+    await openEntryAction(tester, '移动到…');
     await tester.tap(find.byKey(const ValueKey('move-target-root')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('apply-move')));
@@ -5314,14 +5302,9 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(find.text('放弃未保存的草稿？'), findsOneWidget);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            MethodCall('saveRequested', core.reportedInterface),
-          ),
-          (_) {},
-        );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(core.saves, 0);
     expect(find.text('放弃未保存的草稿？'), findsOneWidget);

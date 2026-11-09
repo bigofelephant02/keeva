@@ -36,13 +36,23 @@ void main() {
             id: 'synthetic-id',
             title: 'Synthetic title',
             username: 'synthetic-user',
-            iconIndex: null, entryType: null, createdAt: null, modifiedAt: null,
+            iconIndex: 1,
+            entryType: 'login',
+            createdAt: null,
+            modifiedAt: null,
           ),
         ],
       ),
     );
-    expect(page!.entries.single.keys, containsAll(['id', 'title', 'username']));
-    expect(page.entries.single.keys, hasLength(3));
+    expect(page!.entries.single, {
+      'id': 'synthetic-id',
+      'title': 'Synthetic title',
+      'username': 'synthetic-user',
+      'iconIndex': 1,
+      'entryType': 'login',
+      'createdAt': null,
+      'modifiedAt': null,
+    });
     expect(page.epoch, 1);
     expect(page.total, 1);
   });
