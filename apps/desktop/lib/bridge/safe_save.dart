@@ -236,6 +236,7 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
     throw _unconfirmed();
   }
   if (!isCurrent()) throw _revoked();
+  if (access is! SavedLocationRefresh) return saved;
   String? name;
   var nameVerified = false;
   try {
@@ -265,6 +266,8 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
       name: name,
       nameVerified: nameVerified,
     );
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     // Optional bookmark/title refresh cannot turn the confirmed write into a
     // save failure or cause the same transaction to be executed again.

@@ -39,20 +39,6 @@ class _FailingClose implements SafeWriteAccess {
     throw PlatformException(code: 'close_ack_lost');
   }
 
-  @override
-  Future<void> refresh(
-    BridgeUnlockState session, {
-    required int writer,
-    required int revision,
-    required String? name,
-    required bool nameVerified,
-  }) => access.refresh(
-    session,
-    writer: writer,
-    revision: revision,
-    name: name,
-    nameVerified: nameVerified,
-  );
 }
 
 class SaveApi extends SyntheticRustApi {

@@ -17,8 +17,7 @@ PlatformException invalidSafeWriteScope() => PlatformException(
   message: '保存状态已改变，修改仍保留，请重新打开密码库。',
 );
 
-/// The platform lends existing file authority and may refresh its location
-/// after a confirmed Rust transaction.
+/// The platform lends existing file authority to a Rust transaction.
 abstract interface class SafeWriteAccess {
   ReadSavePolicy get readPolicy;
 
@@ -27,7 +26,10 @@ abstract interface class SafeWriteAccess {
   /// Releases temporary authority owned by this access object. Session-owned
   /// grants stay live until the window retires the session.
   Future<void> close(BridgeUnlockState session);
+}
 
+/// Refreshes a persisted file locator after an atomic replacement.
+abstract interface class SavedLocationRefresh {
   Future<void> refresh(
     BridgeUnlockState session, {
     required int writer,
@@ -55,7 +57,7 @@ typedef SessionSaveAccessFactory = SafeWriteAccess Function(
   ReadSavePolicy readPolicy,
 );
 
-class ChannelSafeWriteAccess implements SafeWriteAccess {
+class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
   const ChannelSafeWriteAccess(this.channel, this.readPolicy);
 
   final MethodChannel channel;
@@ -100,15 +102,20 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
     required String? name,
     required bool nameVerified,
   }) async {
-    await channel.invokeMethod<bool>('refreshSavedLocation', {
-      'host': session.host,
-      'writer': writer,
-      'handle': session.handle,
-      'epoch': session.epoch,
-      'revision': revision,
-      'vaultName': name,
-      'vaultNameVerified': nameVerified,
-    });
+    try {
+      await channel.invokeMethod<bool>('refreshSavedLocation', {
+        'host': session.host,
+        'writer': writer,
+        'handle': session.handle,
+        'epoch': session.epoch,
+        'revision': revision,
+        'vaultName': name,
+        'vaultNameVerified': nameVerified,
+      });
+    } on MissingPluginException {
+      // TODO: Register bookmark refresh on hosts that persist scoped locators.
+      throw UnimplementedError('Saved location refresh is not registered for this host');
+    }
   }
 }
 

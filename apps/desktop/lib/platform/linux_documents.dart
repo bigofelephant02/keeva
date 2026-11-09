@@ -380,12 +380,4 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     }
   }
 
-  @override
-  Future<void> refresh(
-    BridgeUnlockState session, {
-    required int writer,
-    required int revision,
-    required String? name,
-    required bool nameVerified,
-  }) async {}
 }
