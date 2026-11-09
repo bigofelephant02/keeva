@@ -137,37 +137,20 @@ class KeepluneApp extends StatelessWidget {
 }
 
 class _PreferenceVaultWindow extends ConsumerWidget {
-  const _PreferenceVaultWindow({
-    super.key,
-    this.inheritSession = false,
-    this.unlockedTitle,
-    this.windowCommands,
-    this.entryPresentation,
-  });
+  const _PreferenceVaultWindow({super.key, required this.entryPresentation});
 
-  final bool inheritSession;
-  final String? unlockedTitle;
-  final ActionRegistry? windowCommands;
   final VaultEntryPresentation? entryPresentation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => VaultWindow(
     listDensity: ref.watch(appPreferencesProvider).listDensity,
-    inheritSession: inheritSession,
-    unlockedTitle: unlockedTitle,
-    windowCommands: windowCommands,
+    inheritSession: true,
     entryPresentation: entryPresentation,
   );
 }
 
 Widget buildVaultWindow(VaultEntryPresentation? entry) =>
-    _PreferenceVaultWindow(
-      key: entry?.workspaceKey,
-      inheritSession: true,
-      unlockedTitle: entry?.title,
-      windowCommands: entry?.commands,
-      entryPresentation: entry,
-    );
+    _PreferenceVaultWindow(key: entry?.workspaceKey, entryPresentation: entry);
 
 class VaultWindow extends StatelessWidget {
   final String listDensity;
@@ -194,8 +177,8 @@ class VaultWindow extends StatelessWidget {
       ],
       child: _VaultWindowBody(
         listDensity: listDensity,
-        unlockedTitle: unlockedTitle,
-        windowCommands: windowCommands,
+        unlockedTitle: entryPresentation?.title ?? unlockedTitle,
+        windowCommands: entryPresentation?.commands ?? windowCommands,
         entryPresentation: entryPresentation,
       ),
     );
@@ -1069,15 +1052,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               enabled: () => canActOnEntry,
               execute: showHistory,
             ),
-            AppCommand.open: CommandBinding(
-              enabled: () => mounted && !busy && !leaving,
-              execute: () => open(),
-            ),
-            AppCommand.newVault: CommandBinding(
-              enabled: () =>
-                  mounted && !busy && !editing && !leaving && !creatingVault,
-              execute: newVault,
-            ),
+            if (widget.windowCommands case final owner?)
+              ...vaultSelectionBindings(
+                owner,
+                canChangeSelection: () => mounted && !busy && !editing &&
+                    !leaving && !workspaceOpen,
+                canLock: () => mounted,
+              )
+            else ...{
+              AppCommand.open: CommandBinding(
+                enabled: () => mounted && !busy && !editing && !leaving,
+                execute: () => open(),
+              ),
+              AppCommand.newVault: CommandBinding(
+                enabled: () =>
+                    mounted && !busy && !editing && !leaving && !creatingVault,
+                execute: newVault,
+              ),
+              AppCommand.lock: CommandBinding(
+                enabled: () => mounted && (token != null || busy),
+                execute: lock,
+              ),
+            },
             AppCommand.settings: CommandBinding(
               enabled: () {
                 if (!mounted) return false;
@@ -1098,10 +1094,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   !editing &&
                   !leaving,
               execute: showVaultSettings,
-            ),
-            AppCommand.lock: CommandBinding(
-              enabled: () => mounted && (token != null || busy),
-              execute: lock,
             ),
             ...workspaceNavigationCommands.bindings(
               navigation: () => navigationController,
@@ -1147,11 +1139,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               setState(() => error = '无法完成此操作，请重试。');
             }
           },
-        )
-        ..bindVaultSelectionOwner(
-          widget.windowCommands,
-          canChangeSelection: () => mounted && !busy && !editing && !leaving && !workspaceOpen,
-          canLock: () => mounted,
         )
         ..registerArgument(
           groupEditorCommand,

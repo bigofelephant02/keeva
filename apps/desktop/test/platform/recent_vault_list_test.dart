@@ -18,16 +18,11 @@ void main() {
       ),
       AppCommand.lock: CommandBinding(enabled: () => true, execute: () => locks++),
     });
-    final content = ActionRegistry({
-      AppCommand.newVault: CommandBinding(
-        enabled: () => true,
-        execute: () => fail('the owner does not provide vault creation'),
-      ),
-    })..bindVaultSelectionOwner(
-        owner,
-        canChangeSelection: () => allowSelection,
-        canLock: () => true,
-      );
+    final content = ActionRegistry(vaultSelectionBindings(
+      owner,
+      canChangeSelection: () => allowSelection,
+      canLock: () => true,
+    ));
 
     expect((await content.invoke(AppCommand.open)).disposition, CommandDisposition.cancelled);
     expect(content.isEnabled(AppCommand.newVault), isFalse);

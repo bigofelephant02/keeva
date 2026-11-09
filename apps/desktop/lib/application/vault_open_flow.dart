@@ -198,28 +198,18 @@ Future<void> releaseRetiredVaultSelection(Future<void> Function() release) async
   }
 }
 
-extension VaultSelectionCommands on ActionRegistry {
-  /// The content workspace borrows its window's selection commands without
-  /// rebuilding their policy or falling back to another file provider.
-  void bindVaultSelectionOwner(
-    ActionRegistry? window, {
-    required bool Function() canChangeSelection,
-    required bool Function() canLock,
-  }) {
-    if (window == null) return;
-    for (final command in [
-      AppCommand.open,
-      AppCommand.newVault,
-      AppCommand.lock,
-    ]) {
-      bindings.remove(command);
-      if (!window.bindings.containsKey(command)) continue;
-      bindings[command] = CommandBinding.withResult(
+/// Borrow the window's selection commands without registering another owner.
+Map<AppCommand, CommandBinding> vaultSelectionBindings(
+  ActionRegistry window, {
+  required bool Function() canChangeSelection,
+  required bool Function() canLock,
+}) => {
+  for (final command in [AppCommand.open, AppCommand.newVault, AppCommand.lock])
+    if (window.bindings.containsKey(command))
+      command: CommandBinding.withResult(
         enabled: () =>
             (command == AppCommand.lock ? canLock() : canChangeSelection()) &&
             window.isEnabled(command),
         execute: () => window.invoke(command),
-      );
-    }
-  }
-}
+      ),
+};
