@@ -18,7 +18,6 @@ class CoreBridge {
     private var binding: NativeReadSourceBinding?
     private var workspace: NativeRecoveryWorkspace?
     private var recoveryReadScope: NativeRecoveryReadScopeRegistration?
-    private var backupReadScope: NativeBackupReadScopeRegistration?
     private var sourceID: Data?
     private var selectionID: String?
     private var vaultURL: URL?
@@ -244,7 +243,6 @@ class CoreBridge {
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
         sessionCopySelection?.close(); sessionCopySelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
-        backupReadScope?.close()
         attachmentRead?.shutdown(); attachmentExportScope?.close()
         pendingRecoveryCopy?.cancel()
         recoveryCopySelection?.close()
@@ -354,7 +352,6 @@ class CoreBridge {
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
         sessionCopySelection?.close(); sessionCopySelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
-        backupReadScope?.close(); backupReadScope = nil
         generation += 1
         unlockPublication = nil
         restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
@@ -391,7 +388,6 @@ class CoreBridge {
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
         sessionCopySelection?.close(); sessionCopySelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
-        backupReadScope?.close(); backupReadScope = nil
         if invalidatePending {
             generation += 1
             unlockPublication = nil
@@ -1447,24 +1443,6 @@ class CoreBridge {
             } catch NativeEntryMetadataFailure.conflict {
                 result(FlutterError(code: "metadata_conflict", message: "本地偏好已改变，请重试", details: nil))
             } catch { result(FlutterError(code: "metadata_unavailable", message: "无法更新本地条目偏好，请重试", details: nil)) }
-        case "backupReadScopeIdentity":
-            guard args["selection"] as? String == selectionID,
-                  args["handle"] as? UInt64 == activeSession?.handle,
-                  args["epoch"] as? UInt64 == activeSession?.epoch else {
-                result(FlutterError(code: "stale", message: "密码库已改变，请重新浏览备份", details: nil)); return
-            }
-            backupReadScope?.close(); backupReadScope = nil
-            guard let binding, let sourceID else { result(nil); return }
-            do {
-                let registration = try NativeBackupReadScopeRegistration(host: host, source: binding.source,
-                    session: activeSession, sourceID: sourceID)
-                backupReadScope = registration
-                result(registration.transport)
-            } catch { result(failure(error)) }
-        case "closeBackupReadScope":
-            guard let value = args["registration"] as? UInt64,
-                  backupReadScope?.registration == value else { result(false); return }
-            backupReadScope?.close(); backupReadScope = nil; result(true)
         case "closeSelection":
             guard args["selection"] as? String == selectionID else { result(false); return }
             reset()

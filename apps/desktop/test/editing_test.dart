@@ -67,11 +67,8 @@ class SyntheticCore {
   final List<Map<String, dynamic>> attachmentItems = [
     {'name': 'synthetic.bin', 'bytes': 3},
   ];
-  Map<String, dynamic>? manualBackupResult = {'backedUp': true};
   bool failEditingStateRead = false;
-  int manualBackups = 0;
-  bool manualBackupPending = false, backupNeedsRecovery = false;
-  bool automaticCheckSucceeds = false, invalidAutomaticCheck = false;
+  bool automaticCheckSucceeds = false;
   int automaticOutputChecks = 0;
   int saveAsCalls = 0, saveAsChecks = 0, saveAsCancels = 0, savedCopyOpens = 0;
   final List<int?> observedCopyRevisions = [];
@@ -266,59 +263,6 @@ class SyntheticCore {
         if (args.containsKey('abandonRequest'))
           expectSync(args['abandonRequest'], 81);
         return true;
-      case 'prepareManualBackupScope':
-        manualBackups++;
-        expectSync(args['selection'], expectedSource);
-        expectSync(args.containsKey('password'), isFalse);
-        if (manualBackupResult == null) return null;
-        return {
-          'host': 2,
-          'handle': 1,
-          'epoch': 1,
-          'registration': 69,
-          'ticket': 'synthetic-manual-backup',
-          'selection': expectedSource,
-        };
-      case 'adoptManualBackupRequest':
-        expectSync(args['request'], 71);
-        return true;
-      case 'prepareManualBackupCheckScope':
-        saveAsChecks++;
-        expectSync(args, {'request': 71, 'ticket': 'synthetic-manual-backup'});
-        return {
-          'host': 2,
-          'handle': 1,
-          'epoch': 1,
-          'registration': 70,
-          'ticket': 'synthetic-manual-backup',
-          'selection': expectedSource,
-        };
-      case 'endManualBackupSelection':
-        expectSync(args, {'ticket': 'synthetic-manual-backup'});
-        return true;
-      case 'syntheticPrepareManualBackup':
-        expectSync(args['revision'], historyRevision);
-        return null;
-      case 'syntheticConfirmManualBackup':
-      case 'syntheticCancelManualBackup':
-        expectSync(args['request'], 71);
-        return null;
-      case 'syntheticRunManualBackup':
-        expectSync(args['request'], 71);
-        expectSync(args['revision'], historyRevision);
-        if (args['reconcile'] == true) {
-          if (args['registration'] == 69) {
-            automaticOutputChecks++;
-            if (!automaticCheckSucceeds)
-              throw PlatformException(code: 'save_as_pending');
-          }
-          return invalidAutomaticCheck
-              ? {'unexpected': true}
-              : {'backedUp': true};
-        }
-        if (manualBackupPending)
-          throw PlatformException(code: 'save_as_pending', message: '备份结果尚未确认');
-        return manualBackupResult;
       case 'prepareSessionCopyScope':
         saveAsCalls++;
         expectSync(args.keys.toSet(), {'host', 'handle', 'epoch', 'selection'});
@@ -998,7 +942,7 @@ class SyntheticCore {
         return {
           'dirty': dirty,
           'authorized': authorized,
-          'needsRecovery': backupNeedsRecovery,
+          'needsRecovery': false,
           if (!missingCredentialRevision) 'revision': historyRevision,
         };
       case 'selectVaultWriteScope':
@@ -1941,97 +1885,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  for (final mode in [
-    'success',
-    'pending',
-    'dirty',
-    'cancel',
-    'invalid',
-    'state-error',
-  ]) {
-    testWidgets('manual backup keeps source session: $mode', (tester) async {
-      final core = SyntheticCore();
-      await prepare(tester, core);
-      core.historyRevision = 7;
-      core.manualBackupPending = mode == 'pending';
-      if (mode == 'cancel') core.manualBackupResult = null;
-      if (mode == 'invalid')
-        core.manualBackupResult = {'name': 'unexpected-copy'};
-      core.dirty = mode == 'dirty';
-      core.failEditingStateRead = mode == 'state-error';
-      unawaited(
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              coreChannel.name,
-              const StandardMethodCodec().encodeMethodCall(
-                MethodCall('manualBackupRequested', core.reportedInterface),
-              ),
-              (_) {},
-            ),
-      );
-      await tester.pumpAndSettle();
-      if (mode == 'pending') {
-        expect(find.text('保存未完成'), findsOneWidget);
-        await tester.tap(find.text('重试保存'));
-        await tester.pumpAndSettle();
-        expect(core.saveAsChecks, 1);
-      }
-      if (mode == 'invalid') {
-        expect(find.text('保存未完成'), findsOneWidget);
-        expect(find.text('备份已保存，当前密码库保持打开。'), findsNothing);
-        await tester.tap(find.text('稍后'));
-        await tester.pumpAndSettle();
-      }
-      expect(core.manualBackups, mode == 'state-error' ? 0 : 1);
-      expect(core.saves, mode == 'dirty' ? 1 : 0);
-      expect(core.saveAsCalls + core.savedCopyOpens, 0);
-      expect(
-        find.byKey(const Key('error')),
-        mode == 'state-error' ? findsOneWidget : findsNothing,
-      );
-      expect(find.text('Synthetic title'), findsWidgets);
-      expect(find.byKey(const Key('password')), findsNothing);
-      if (mode == 'dirty') {
-        expect(core.dirty, isFalse);
-        expect(find.text('备份已保存，当前密码库保持打开。'), findsOneWidget);
-      } else if (mode == 'success' || mode == 'pending') {
-        expect(find.text('备份已保存，当前密码库保持打开。'), findsOneWidget);
-      }
-    });
-  }
-
-  for (final invalid in [false, true]) {
-    testWidgets(
-      'backup create ACK reconciliation validates its exact result: invalid=$invalid',
-      (tester) async {
-        final core = SyntheticCore()
-          ..manualBackupPending = true
-          ..automaticCheckSucceeds = true
-          ..invalidAutomaticCheck = invalid;
-        await prepare(tester, core);
-        unawaited(
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-              .handlePlatformMessage(
-                coreChannel.name,
-                const StandardMethodCodec().encodeMethodCall(
-                  MethodCall('manualBackupRequested', core.reportedInterface),
-                ),
-                (_) {},
-              ),
-        );
-        await tester.pumpAndSettle();
-        expect(core.manualBackups, 1);
-        expect(core.automaticOutputChecks, 1);
-        expect(core.saveAsChecks, 0);
-        expect(find.text('保存未完成'), invalid ? findsOneWidget : findsNothing);
-        expect(
-          find.text('备份已保存，当前密码库保持打开。'),
-          invalid ? findsNothing : findsOneWidget,
-        );
-        expect(core.saves + core.savedCopyOpens, 0);
-      },
-    );
-  }
   testWidgets(
     'sidebar highlights only the active all favorites or tag view',
     (tester) async {
@@ -2296,75 +2149,6 @@ void main() {
     expect(core.saveAsChecks, 0);
     expect(find.byKey(const Key('password')), findsOneWidget);
   });
-  for (final conflict in [false, true]) {
-    testWidgets(
-      'backup preserves submitted modifications when save fails: conflict=$conflict',
-      (tester) async {
-        final core = SyntheticCore();
-        await prepare(tester, core);
-        core.dirty = true;
-        core.failSave = !conflict;
-        core.conflictSave = conflict;
-        unawaited(
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-              .handlePlatformMessage(
-                coreChannel.name,
-                const StandardMethodCodec().encodeMethodCall(
-                  MethodCall('manualBackupRequested', core.reportedInterface),
-                ),
-                (_) {},
-              ),
-        );
-        await tester.pumpAndSettle();
-        expect(core.saves, 1);
-        expect(core.manualBackups, 0);
-        expect(core.dirty, isTrue);
-        expect(find.text('Synthetic title'), findsWidgets);
-        expect(find.byKey(const Key('error')), findsOneWidget);
-      },
-    );
-  }
-  for (final mode in ['needs-recovery', 'authorization-cancel', 'lock']) {
-    testWidgets('backup automatic save stops safely: $mode', (tester) async {
-      final core = SyntheticCore();
-      await prepare(tester, core);
-      core.dirty = true;
-      core.backupNeedsRecovery = mode == 'needs-recovery';
-      core.cancelAuthorization = mode == 'authorization-cancel';
-      if (mode == 'lock') core.saveCompletion = Completer<Object?>();
-      unawaited(
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              coreChannel.name,
-              const StandardMethodCodec().encodeMethodCall(
-                MethodCall('manualBackupRequested', core.reportedInterface),
-              ),
-              (_) {},
-            ),
-      );
-      await tester.pumpAndSettle();
-      if (mode == 'lock') {
-        expect(core.saves, 1);
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              coreChannel.name,
-              const StandardMethodCodec().encodeMethodCall(
-                const MethodCall('sessionRevoked'),
-              ),
-              (_) {},
-            );
-        await tester.pumpAndSettle();
-        core.saveCompletion!.complete(null);
-        await tester.pumpAndSettle();
-        expect(find.text('Synthetic title'), findsNothing);
-      } else {
-        expect(core.saves, 0);
-        expect(core.dirty, isTrue);
-        expect(find.text('Synthetic title'), findsWidgets);
-      }
-      expect(core.manualBackups, 0);
-    });
-  }
   testWidgets(
     'lost create ACK automatically confirms and opens the same copy',
     (tester) async {
@@ -2546,7 +2330,6 @@ void main() {
   }
 
   for (final output in [
-    'syntheticRunManualBackup',
     'syntheticRunSessionCopy',
     'syntheticRunRecoveryCopy',
   ]) {
@@ -2569,21 +2352,7 @@ void main() {
           await tester.pumpAndSettle();
         } else {
           await prepare(tester, core);
-          if (output == 'syntheticRunSessionCopy') {
-            await chooseSaveAs(tester);
-          } else {
-            unawaited(
-              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-                  .handlePlatformMessage(
-                    coreChannel.name,
-                    const StandardMethodCodec().encodeMethodCall(
-                      MethodCall('manualBackupRequested', core.reportedInterface),
-                    ),
-                    (_) {},
-                  ),
-            );
-            await tester.pumpAndSettle();
-          }
+          await chooseSaveAs(tester);
         }
         expect(core.outputRuns, [false, true]);
         expect(find.text('检查保存结果'), findsNothing);
@@ -2599,13 +2368,12 @@ void main() {
               ? [false, true, true, false]
               : [false, true, true],
         );
-        expect(core.saveAsCalls + core.recoveryCopies + core.manualBackups, 1);
+        expect(core.saveAsCalls + core.recoveryCopies, 1);
         if (checked == 'missing' ||
             checked == 'created' ||
             checked == 'retry-ack') {
           expect(find.text('保存未完成'), findsNothing);
-          if (output != 'syntheticRunManualBackup')
-            expect(find.byKey(const Key('password')), findsOneWidget);
+          expect(find.byKey(const Key('password')), findsOneWidget);
         } else {
           expect(
             core.sessionCopyFinishCalls +
@@ -2615,7 +2383,7 @@ void main() {
           );
           if (checked != 'locked') {
             await tester.tap(
-              find.text(output == 'syntheticRunManualBackup' ? '稍后' : '取消另存'),
+              find.text('取消另存'),
             );
             await tester.pumpAndSettle();
           }
