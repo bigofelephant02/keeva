@@ -211,8 +211,12 @@ Future<void> runVaultCreationDialog({
           ));
         }
         final selection = location.selection;
-        bool current() => isCurrent() && formCurrent() &&
-            (currentSelection() == originalSelection || currentSelection() == selection);
+        bool current() {
+          if (!isCurrent() || !formCurrent()) return false;
+          final selected = currentSelection();
+          // The scoped host may retire the old selection before publishing the new one.
+          return selected == null || selected == originalSelection || selected == selection;
+        }
         var accepted = false;
         try {
           await openFlow.adoptCreated(
