@@ -250,7 +250,7 @@ class EntryWorkspace extends StatefulWidget {
   final void Function(String name, bool protected) onAddField;
   final Future<GeneratedPassword?> Function(Map<String, dynamic>)
   generatePassword;
-  final Future<bool> Function(String)? copyGeneratedPassword;
+  final Future<bool> Function(String, bool Function())? copyGeneratedPassword;
   final ValueChanged<bool>? onGeneratingChanged;
   final String groupName;
   final List<String> locationSegments;

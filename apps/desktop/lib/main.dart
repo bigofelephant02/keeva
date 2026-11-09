@@ -4392,10 +4392,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
           generatePassword: generatePassword,
           copyGeneratedPassword: access != null
-              ? (value) => access.copyGenerated(
+              ? (value, previewIsCurrent) => access.copyGenerated(
                   value,
                   isCurrent: () => mounted && workspaceOpen &&
-                      workspaceInstance == instance,
+                      workspaceInstance == instance && previewIsCurrent(),
                 )
               : null,
           onGeneratingChanged: (value) {

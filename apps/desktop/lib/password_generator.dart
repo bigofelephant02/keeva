@@ -28,7 +28,7 @@ class PasswordGenerator extends StatefulWidget {
   final ValueChanged<String> onGenerated;
   final ValueChanged<bool> onBusyChanged;
   final bool enabled, inline, showUseAction;
-  final Future<bool> Function(String)? copy;
+  final Future<bool> Function(String, bool Function())? copy;
 
   @override
   State<PasswordGenerator> createState() => _PasswordGeneratorState();
@@ -176,6 +176,23 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
         setState(() => busy = false);
         widget.onBusyChanged(false);
       }
+    }
+  }
+
+  Future<void> copyPreview() async {
+    final value = preview;
+    final write = widget.copy;
+    if (value == null || write == null) return;
+    bool current() => mounted &&
+        widget.enabled &&
+        (widget.inline || portal.isShowing) &&
+        identical(preview, value);
+    if (!current()) return;
+    try {
+      final copied = await write(value.value, current);
+      if (current()) setState(() => error = copied ? null : '未能复制候选密码，请重试。');
+    } on Exception {
+      if (current()) setState(() => error = '未能复制候选密码，请重试。');
     }
   }
 
@@ -464,13 +481,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                 KIconButton(
                   key: const Key('copy-generated-password'),
                   tooltip: '复制候选密码',
-                  onPressed: widget.enabled && !busy
-                      ? () {
-                          final value = preview?.value;
-                          final copy = widget.copy;
-                          if (value != null && copy != null) unawaited(copy(value));
-                        }
-                      : null,
+                  onPressed: widget.enabled && !busy ? copyPreview : null,
                   icon: const Icon(Icons.copy_outlined),
                 ),
               if (widget.showUseAction)

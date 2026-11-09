@@ -24,7 +24,7 @@ void main() {
             child: PasswordGenerator(
               generate: (_) async => const GeneratedPassword('synthetic', 120),
               onGenerated: (value) => used = value,
-              copy: (value) async {
+              copy: (value, isCurrent) async {
                 copied = value;
                 return true;
               },
