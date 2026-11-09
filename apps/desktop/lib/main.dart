@@ -3836,6 +3836,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   staged: staged,
                   error: e.message ?? '无法保存设置，请重试',
                 );
+              } on UnimplementedError {
+                rethrow;
               } catch (_) {
                 return VaultSettingsSaveResult(
                   saved: false,

@@ -179,7 +179,13 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
       error = null;
       discarding = false;
     });
-    final result = await widget.apply(pending!);
+    final VaultSettingsSaveResult result;
+    try {
+      result = await widget.apply(pending!);
+    } on UnimplementedError {
+      if (current) setState(() => working = false);
+      rethrow;
+    }
     if (!current) return;
     if (result.saved) {
       Navigator.pop(context, VaultSettingsExit.close);
