@@ -199,9 +199,15 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<core.BridgeSaveState> mutateGroup(
     core.BridgeGroupMutation mutation, {
     required bool Function() isCurrent,
-  }) => _mutate(null, isCurrent, (access, confirmed, current) => mutateVaultGroup(
-    session, mutation, access: access, expectedRevision: confirmed, isCurrent: current,
-  ));
+    void Function(core.BridgeSaveState)? onCommitted,
+  }) => _mutate(
+    null,
+    isCurrent,
+    (access, confirmed, current) => mutateVaultGroup(
+      session, mutation, access: access, expectedRevision: confirmed, isCurrent: current,
+    ),
+    onCommitted: onCommitted,
+  );
 
   Future<core.BridgeSaveState> _mutate(
     int? revision,

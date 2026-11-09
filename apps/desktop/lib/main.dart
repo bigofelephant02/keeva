@@ -2822,9 +2822,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<BridgeSaveState> submitGroupMutation(
     Map<String, dynamic> current,
-    BridgeGroupMutation mutation,
-  ) => submitVaultMutation(current, (workspace, isCurrent) =>
-      workspace.mutateGroup(mutation, isCurrent: isCurrent));
+    BridgeGroupMutation mutation, {
+    void Function(BridgeSaveState)? onCommitted,
+  }) => submitVaultMutation(current, (workspace, isCurrent) =>
+      workspace.mutateGroup(
+        mutation, isCurrent: isCurrent, onCommitted: onCommitted,
+      ));
 
   Future<BridgeSaveState> submitVaultMutation(
     Map<String, dynamic> current,
@@ -2837,8 +2840,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (workspace == null || !stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '修改操作已失效');
     }
+    final previousReceipt = pendingWorkspaceSave;
     final accepted = await submit(workspace, stillCurrent);
-    if (stillCurrent()) {
+    if (stillCurrent() && identical(previousReceipt, pendingWorkspaceSave)) {
       pendingStructuralUndo = null;
       pendingCredentialSave = null;
       pendingCredentialSession = null;
@@ -3292,6 +3296,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     structureControllers = [controller, tagsController];
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
+    void onStaged(bool candidateDirty) {
+      publishMutationReceipt(coordinator, current);
+      setState(() => dirty = candidateDirty);
+      staged = true;
+    }
     final confirmation = groupEditorMutation(
       id: group?['id'] as String?,
       parent: parentID,
@@ -3303,13 +3312,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       confirm: (mutation, isCurrent) => coordinator.run(
         staged: staged,
         isCurrent: isCurrent,
-        submit: () => submitGroupMutation(current!, mutation),
+        submit: () => submitGroupMutation(
+          current!,
+          mutation,
+          onCommitted: (result) {
+            if (isCurrent()) coordinator.recordAccepted(result, onStaged);
+          },
+        ),
         save: (revision) => saveBoundSession(current!, expectedRevision: revision),
-        onStaged: (candidateDirty) {
-          publishMutationReceipt(coordinator, current);
-          setState(() => dirty = candidateDirty);
-          staged = true;
-        },
+        onStaged: onStaged,
       ),
       onSaved: () {
         setState(() {

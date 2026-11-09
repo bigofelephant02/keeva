@@ -135,6 +135,8 @@ Future<frb.BridgeSaveState> _submitMutation(
           state.revision > BigInt.from(_maximum))
         throw _invalid();
       revision = state.revision;
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       throw PlatformException(
         code: 'mutation_unavailable',
@@ -159,6 +161,8 @@ Future<frb.BridgeSaveState> _submitMutation(
         _ => stable.message,
       },
     );
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {
