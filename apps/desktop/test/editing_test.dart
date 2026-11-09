@@ -109,6 +109,7 @@ class SyntheticCore {
       creationScopeCloses = 0;
   bool cancelCreationTarget = false, creationCheckReady = false;
   bool creationConflict = false, creationActivationFailure = false;
+  bool creationAdoptionFailure = false;
   int creationPreparations = 0;
   String? creationAttempt;
   bool uncertainCreation = false;
@@ -267,6 +268,21 @@ class SyntheticCore {
         opens++;
         return {'name': 'recent.kdbx', 'selection': expectedSource};
       case 'adoptSelection':
+        if (args['selection'] == 'created-source') {
+          if (creationAdoptionFailure) return false;
+          expectedSource = 'created-source';
+          authorized = true;
+          dirty = false;
+          await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .handlePlatformMessage(
+                coreChannel.name,
+                const StandardMethodCodec().encodeMethodCall(
+                  MethodCall('sourceChanging', expectedSource),
+                ),
+                (_) {},
+              );
+        }
+        return true;
       case 'rememberOpenedSelection':
         return true;
       case 'closeSelection':
@@ -468,18 +484,7 @@ class SyntheticCore {
             code: 'created_not_opened',
             message: '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
           );
-        expectedSource = 'created-source';
-        authorized = true;
-        dirty = false;
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              coreChannel.name,
-              const StandardMethodCodec().encodeMethodCall(
-                MethodCall('sourceChanging', expectedSource),
-              ),
-              (_) {},
-            );
-        return {'name': 'created.kdbx', 'selection': expectedSource};
+        return {'name': 'created.kdbx', 'selection': 'created-source'};
       case 'syntheticVaultSettings':
         return {
           'epoch': 1,
@@ -5389,6 +5394,18 @@ void main() {
       expect(core.unlocks, 1);
     },
   );
+
+  testWidgets('failed adoption releases a created file without authenticating', (tester) async {
+    final core = SyntheticCore()..creationAdoptionFailure = true;
+    await creationForm(tester, core);
+    await tester.tap(find.byKey(const Key('create-vault')));
+    await tester.pumpAndSettle();
+
+    expect(core.creates, 1);
+    expect(core.unlocks, 1);
+    expect(core.releasedSelections, contains('created-source'));
+    expect(find.text('密码库已创建，但未能打开。请使用“打开密码库”选择它。'), findsOneWidget);
+  });
 
   testWidgets(
     'V1 creation requires its existing password confirmation and emits no alternate credential parameters',

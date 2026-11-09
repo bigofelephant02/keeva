@@ -120,7 +120,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       secureInput: MacosSecureInputAccess(clipboard),
       totpQrImages: macosTotpQrImages(channel),
       safeWriteAccess: (readPolicy) => MacosSafeWriteAccess(channel, readPolicy),
-      vaultCreationAccess: const ChannelVaultCreationAccess(channel),
+      vaultCreationAccess: const MacosVaultCreationAccess(channel),
       attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
       websiteLauncher: const ChannelWebsiteLauncher(channel),
       clipboard: clipboard,

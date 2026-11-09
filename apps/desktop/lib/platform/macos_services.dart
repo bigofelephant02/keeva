@@ -5,6 +5,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'contracts.dart';
 import 'core_runtime.dart';
+import 'vault_creation_access.dart';
 
 /// Compatibility adapter around the existing macOS capability bridge. Business
 /// admission and recovery remain in Rust; this adapter validates transport only.
@@ -31,12 +32,15 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
     if (location == null) {
       throw const PlatformFailure('invalid', '打开结果无效，请重试');
     }
-    return _MacosPreparedVaultLocation(
-      selection: location.selection,
-      name: location.name,
-      adapter: this,
-    );
+    return _candidate(location);
   }
+
+  PreparedVaultLocation _candidate(VaultLocation location) =>
+      _MacosPreparedVaultLocation(
+        selection: location.selection,
+        name: location.name,
+        adapter: this,
+      );
 
   @override
   Future<VaultLocation?> choose({String? currentSelection}) async {
@@ -103,6 +107,26 @@ class _MacosPreparedVaultLocation extends PreparedVaultLocation {
     if (accepted != true) {
       throw const PlatformFailure('invalid', '无法确认密码库是否已打开。');
     }
+  }
+}
+
+class MacosVaultCreationAccess extends ChannelVaultCreationAccess {
+  const MacosVaultCreationAccess(super.channel);
+
+  @override
+  Future<PreparedVaultLocation?> activate({
+    required int host,
+    required int request,
+    required int registration,
+    required String attempt,
+  }) async {
+    final location = await super.activate(
+      host: host,
+      request: request,
+      registration: registration,
+      attempt: attempt,
+    );
+    return location == null ? null : MacosVaultLocations(channel)._candidate(location);
   }
 }
 

@@ -276,6 +276,36 @@ void main() {
     });
     expect(await adapter.release('old'), isFalse);
   });
+  test('macOS creation returns the same prepared location contract as opening', () async {
+    const creation = MacosVaultCreationAccess(channel);
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return switch (call.method) {
+        'activateCreatedVault' => {'name': 'Created.kdbx', 'selection': 'created'},
+        'adoptSelection' => true,
+        _ => fail('unexpected creation location call'),
+      };
+    });
+
+    final location = await creation.activate(
+      host: 2,
+      request: 101,
+      registration: 103,
+      attempt: 'creation-attempt',
+    );
+    expect(calls.single.method, 'activateCreatedVault');
+    expect(calls.single.arguments, {
+      'host': 2,
+      'request': 101,
+      'registration': 103,
+      'attempt': 'creation-attempt',
+    });
+    expect(location?.name, 'Created.kdbx');
+    await location!.adopt();
+    expect(calls.last.method, 'adoptSelection');
+    expect(calls.last.arguments, {'selection': 'created'});
+  });
   test('missing picker implementation is distinct from cancellation', () async {
     messenger.setMockMethodCallHandler(channel, null);
     await expectLater(

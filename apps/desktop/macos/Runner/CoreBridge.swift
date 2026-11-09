@@ -147,24 +147,27 @@ class CoreBridge {
         let bookmark: Data
         let readAccess: NativeFileAccess
         let readCapability: FileCapability
-        let selectedWrites: NewLocation?
+        let creation: (choice: CreationSelection, request: UInt64)?
+        var selectedWrites: NewLocation? { creation?.choice.location }
         var prepared: PreparedOpen?
         private var ownsGrants = true
 
-        init(url: URL, bookmark: Data, selectedWrites: NewLocation?) throws {
+        init(url: URL, bookmark: Data, creation: (choice: CreationSelection, request: UInt64)?) throws {
             let access = NativeFileAccess(backend: SecurityScopedBookmarks())
             do {
                 readCapability = try access.openBookmark(bookmark)
             } catch {
                 access.shutdown()
-                selectedWrites?.access.shutdown()
+                creation?.choice.location.access.shutdown()
                 throw error
             }
             self.url = url
             self.bookmark = bookmark
             self.readAccess = access
-            self.selectedWrites = selectedWrites
+            self.creation = creation
         }
+
+        var transport: [String: String] { ["name": url.lastPathComponent, "selection": selection] }
 
         func transferGrants() { ownsGrants = false }
 
@@ -391,7 +394,7 @@ class CoreBridge {
         let intent = LocationIntent()
         locationIntent = intent
         openCandidate = nil
-        discarded?.revoke()
+        if let discarded { discardOpenCandidate(discarded) }
         return intent
     }
 
@@ -509,14 +512,21 @@ class CoreBridge {
 
     private func discardOpenCandidate(_ candidate: OpenCandidate) {
         if openCandidate === candidate { openCandidate = nil }
+        if let choice = candidate.creation?.choice { endCreation(choice) }
         candidate.revoke()
     }
 
+    private func endCreation(_ choice: CreationSelection) {
+        if creationSelection === choice { creationSelection = nil }
+        choice.close()
+    }
+
     private func prepareLocation(url: URL, bookmark: Data, expectedSource: Data? = nil,
-                                 selectedWrites: NewLocation? = nil, intent: LocationIntent,
+                                 creation: (choice: CreationSelection, request: UInt64)? = nil,
+                                 intent: LocationIntent,
                                  result: @escaping FlutterResult) {
         do {
-            let candidate = try OpenCandidate(url: url, bookmark: bookmark, selectedWrites: selectedWrites)
+            let candidate = try OpenCandidate(url: url, bookmark: bookmark, creation: creation)
             guard locationIntent === intent, openCandidate == nil else { throw FileAccessFailure.revoked }
             openCandidate = candidate
             let finish: FlutterResult = { value in
@@ -529,7 +539,7 @@ class CoreBridge {
                 }
                 guard let prepared = payload as? PreparedOpen else { throw FileAccessFailure.unavailable }
                 candidate.prepared = prepared
-                return ["name": candidate.url.lastPathComponent, "selection": candidate.selection]
+                return candidate.transport
             }) {
                 let snapshot = try candidate.readAccess.read(candidate.readCapability)
                 // Verify the bookmark still names the recent record before replacing any selection.
@@ -546,6 +556,14 @@ class CoreBridge {
     private func commitSelection(_ selection: String, _ result: @escaping FlutterResult) {
         guard let candidate = openCandidate, candidate.selection == selection,
               let prepared = candidate.prepared else { result(false); return }
+        if let creation = candidate.creation {
+            guard creationSelection === creation.choice,
+                  creation.choice.scope.created(request: creation.request) else {
+                discardOpenCandidate(candidate)
+                result(false)
+                return
+            }
+        }
         guard pending < 4 else {
             discardOpenCandidate(candidate)
             result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
@@ -903,26 +921,30 @@ class CoreBridge {
               choice.selection == selectionID, choice.generation == generation else {
             result(FlutterError(code: "stale", message: nil, details: nil)); return
         }
+        if choice.transferred {
+            // A lost preparation reply may be retried for this exact request.
+            guard let candidate = openCandidate, candidate.creation?.choice === choice,
+                  candidate.creation?.request == request, candidate.prepared != nil,
+                  choice.scope.created(request: request) else {
+                result(FlutterError(code: "stale", message: nil, details: nil)); return
+            }
+            result(candidate.transport)
+            return
+        }
         let intent = replaceLocationIntent()
         work(result, publish: { payload in
             guard let bookmark = payload as? Data, self.creationSelection === choice,
                   self.locationIntent === intent,
                   choice.selection == self.selectionID, choice.generation == self.generation,
                   choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
-            choice.transferred = true; self.creationSelection = nil; choice.scope.close()
+            choice.transferred = true
             self.prepareLocation(url: choice.location.url, bookmark: bookmark,
-                selectedWrites: choice.location, intent: intent) { value in
-                guard let location = value as? [String: String],
-                      let selection = location["selection"] else {
+                creation: (choice: choice, request: request), intent: intent) { value in
+                if value is FlutterError {
+                    self.endCreation(choice)
                     result(FlutterError(code: "created_not_opened", message: nil, details: nil))
-                    return
-                }
-                self.commitSelection(selection) { committed in
-                    if committed as? Bool == true {
-                        result(location)
-                    } else {
-                        result(FlutterError(code: "created_not_opened", message: nil, details: nil))
-                    }
+                } else {
+                    result(value)
                 }
             }
             return DeferredResult.pending
@@ -1229,7 +1251,12 @@ class CoreBridge {
         case "endCreationScope":
             guard Set(args.keys) == Set(["attempt"]), let attempt = args["attempt"] as? String,
                   let choice = creationSelection, choice.attempt == attempt else { result(false); return }
-            creationSelection = nil; choice.close(); result(true)
+            if openCandidate?.creation?.choice === choice {
+                replaceLocationIntent()
+            } else {
+                endCreation(choice)
+            }
+            result(true)
         case "clearSensitiveClipboard":
             clearClipboard()
             result(nil)

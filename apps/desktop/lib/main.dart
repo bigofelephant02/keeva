@@ -3146,10 +3146,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ));
     }
 
-    ({VaultLocation location, String password})? created;
     VaultLocation? openedCandidate;
+    var transferring = false;
     try {
-      created = await creationDialog.show<({VaultLocation location, String password})>(
+      final result = await creationDialog.show<({VaultLocation location, String password})>(
         context,
         (dialog, title, entered) async {
           bool formCurrent() =>
@@ -3176,36 +3176,46 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }
         },
       );
+      if (result == null || !currentIntent()) return;
+      final selection = result.location.selection;
+      transferring = true;
+      openedCandidate = null; // The shared flow now owns this grant.
+      setState(() => busy = true);
+      try {
+        await openFlow.adoptSelection(
+          result.location,
+          isCurrent: () => currentIntent() &&
+              (sourceSelection == originalSelection || sourceSelection == selection),
+          finishTransfer: creation.close,
+          afterAdoption: (_) {
+            setState(() => editing = false);
+            return unlockWithRecovery(suppliedSecret: result.password);
+          },
+        );
+      } on PlatformFailure {
+        if (currentIntent()) setState(() => failure(vault_creation.vaultCreatedNotOpened()));
+      }
     } finally {
-      var closed = false;
       try {
         await creation.close();
-        closed = true;
       } finally {
         final abandoned = openedCandidate;
         try {
-          if ((!closed || created == null) && abandoned != null) {
+          if (abandoned != null) {
             await openFlow.releaseUnretained(abandoned);
           }
         } finally {
           creatingVault = false;
           if (mounted) {
-            setState(() => editing = false);
-          } else {
-            editing = false;
+            setState(() {
+              if (operation != started) return;
+              editing = false;
+              if (transferring) busy = false;
+            });
           }
         }
       }
     }
-    final result = created;
-    if (result == null) return;
-    final selection = result.location.selection;
-    await openFlow.adoptSelection(
-      result.location,
-      isCurrent: () => currentIntent() &&
-          (sourceSelection == originalSelection || sourceSelection == selection),
-      afterAdoption: (_) => unlockWithRecovery(suppliedSecret: result.password),
-    );
   }
 
   Future<void> loadGroups({bool more = false}) async {
