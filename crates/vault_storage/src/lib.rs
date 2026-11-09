@@ -20,8 +20,6 @@ mod fd_directory;
 pub mod quick_unlock;
 #[cfg(all(unix, feature = "recovery-store"))]
 pub mod recovery;
-#[cfg(all(unix, feature = "recovery-store"))]
-pub mod save_as;
 #[cfg(all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")))]
 mod transaction;
 
