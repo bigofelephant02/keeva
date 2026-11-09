@@ -17,9 +17,8 @@ struct WebsiteLinkSmoke {
             for value in ["https://example.com/a?q=1#part", "http://localhost:8080/",
                           "https://[::1]:8443/a", "https://例子.测试/路径",
                           "HTTPS://EXAMPLE.COM/login", " https://example.com "] {
-                let url = try NativeWebsiteLink.parse(value)
                 var calls = 0
-                try NativeWebsiteLink.open(url, isCurrent: { true }, launch: { opened in
+                try NativeWebsiteLink.open(value, isCurrent: { true }, launch: { opened in
                     calls += 1
                     return opened.scheme?.lowercased() == "http" || opened.scheme?.lowercased() == "https"
                 })
@@ -35,13 +34,13 @@ struct WebsiteLinkSmoke {
                 try refuses { _ = try NativeWebsiteLink.parse(value) }
             }
             var calls = 0
-            let url = try NativeWebsiteLink.parse("https://example.com")
+            let url = "https://example.com"
             try refuses {
                 try NativeWebsiteLink.open(url, isCurrent: { false }, launch: { _ in calls += 1; return true })
             }
             try check(calls == 0)
             try refuses {
-                try NativeWebsiteLink.open(URL(fileURLWithPath: "/tmp/example"), isCurrent: { true },
+                try NativeWebsiteLink.open("file:///tmp/example", isCurrent: { true },
                                            launch: { _ in calls += 1; return true })
             }
             try check(calls == 0)

@@ -16,7 +16,7 @@ struct Launch {
 };
 static uint32_t launch(void *raw, const uint8_t *bytes, size_t length, uint64_t revision) {
   auto *c = static_cast<Launch *>(raw);
-  if (!bytes || length == 0 || length > 8192) return 1;
+  if (!bytes || length == 0 || length > KL_FIELD_VALUE_MAX_UTF8_BYTES) return 1;
   uint64_t current = 0;
   const auto status = c->revision(c->host, c->session, &current);
   if (status != 0) return status;

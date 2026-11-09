@@ -87,7 +87,7 @@ fn read(
     current(owner, host, token, revision)?;
     let mut field = host.field_value(token, id, "URL")?;
     let value = zeroize::Zeroizing::new(std::mem::take(&mut field.value));
-    if value.len() > 8192 {
+    if value.len() > crate::typed_history_reads::MAX_FIELD_VALUE_BYTES {
         return Err(CoreError::ResourceLimit);
     }
     #[cfg(test)]

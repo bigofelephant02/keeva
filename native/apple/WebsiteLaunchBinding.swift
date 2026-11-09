@@ -21,12 +21,11 @@ enum NativeWebsiteLaunchBinding {
             guard let context else { return UInt32(KL_INVALID_ARGUMENT) }
             let request = Unmanaged<Request>.fromOpaque(context).takeUnretainedValue()
             do {
-                guard Thread.isMainThread, length <= 8192,
+                guard Thread.isMainThread, length <= Int(KL_FIELD_VALUE_MAX_UTF8_BYTES),
                       let bytes, let text = String(bytes: UnsafeBufferPointer(start: bytes, count: length), encoding: .utf8) else {
                     throw NativeWebsiteFailure.invalidAddress
                 }
-                let url = try NativeWebsiteLink.parse(text)
-                try NativeWebsiteLink.open(url, isCurrent: { try request.isCurrent(revision) }, launch: request.launch)
+                try NativeWebsiteLink.open(text, isCurrent: { try request.isCurrent(revision) }, launch: request.launch)
                 return UInt32(KL_OK)
             } catch {
                 request.failure = error

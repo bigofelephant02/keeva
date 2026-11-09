@@ -1,4 +1,5 @@
 import AppKit
+import KeepluneNative
 
 enum NativeWebsiteFailure: Error {
     case invalidAddress, unsupportedScheme, credentials, tooLong, stale, launchFailed
@@ -6,7 +7,7 @@ enum NativeWebsiteFailure: Error {
 
 enum NativeWebsiteLink {
     static func parse(_ value: String) throws -> URL {
-        guard value.utf8.count <= 8192 else { throw NativeWebsiteFailure.tooLong }
+        guard value.utf8.count <= Int(KL_FIELD_VALUE_MAX_UTF8_BYTES) else { throw NativeWebsiteFailure.tooLong }
         guard !value.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
             throw NativeWebsiteFailure.invalidAddress
         }
@@ -24,10 +25,10 @@ enum NativeWebsiteLink {
 
     // The caller revalidates the Rust session and exact read revision here, on
     // the UI thread, immediately before handing the explicit user action to OS.
-    static func open(_ url: URL, isCurrent: () throws -> Bool,
+    static func open(_ address: String, isCurrent: () throws -> Bool,
                      launch: (URL) -> Bool = { NSWorkspace.shared.open($0) }) throws {
         guard Thread.isMainThread else { throw NativeWebsiteFailure.stale }
-        let allowed = try parse(url.absoluteString)
+        let allowed = try parse(address)
         guard try isCurrent() else { throw NativeWebsiteFailure.stale }
         guard launch(allowed) else { throw NativeWebsiteFailure.launchFailed }
     }

@@ -63,6 +63,8 @@ impl Read {
         Ok(())
     }
 }
+pub(crate) const MAX_FIELD_VALUE_BYTES: usize = 8192;
+
 fn fields(input: Vec<vault_domain::EntryField>) -> Vec<BridgeEntryField> {
     input
         .into_iter()
@@ -95,7 +97,7 @@ pub(crate) fn entry_field(
         revision: value.revision,
         value: std::mem::take(&mut value.value),
     });
-    if guarded.value.len() > 8192 {
+    if guarded.value.len() > MAX_FIELD_VALUE_BYTES {
         return Err(BridgeReadError::ResourceLimit);
     }
     read.finish(guarded.revision)?;
@@ -181,7 +183,7 @@ pub(crate) fn history_field(
         revision: value.revision,
         value: std::mem::take(&mut value.value),
     });
-    if guarded.value.len() > 8192 {
+    if guarded.value.len() > MAX_FIELD_VALUE_BYTES {
         return Err(BridgeReadError::ResourceLimit);
     }
     read.finish(guarded.revision)?;

@@ -121,6 +121,7 @@ def main() -> None:
         run(str(work / "system-lock-events"), timeout=8)
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/WebsiteLink.swift"), str(ROOT / "foundation/harness/website_link_smoke.swift"),
+            "-I", str(ROOT / "crates/vault_native/include"),
             "-o", str(work / "website-link"))
         run(str(work / "website-link"), timeout=8)
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",

@@ -157,10 +157,12 @@ fn one_shot_replacement_and_host_identity_never_expose_urls_to_dart() {
 #[test]
 fn bounds_parameters_and_callback_failure_are_fail_closed_and_one_shot() {
     let _gate = gate();
-    for length in [8192, 8193] {
-        let f = Fixture::new(&"x".repeat(length));
+    let limit = crate::typed_history_reads::MAX_FIELD_VALUE_BYTES;
+    let prefix = "https://synthetic.invalid/";
+    for length in [limit, limit + 1] {
+        let f = Fixture::new(&format!("{prefix}{}", "x".repeat(length - prefix.len())));
         let mut probe = Probe::default();
-        if length == 8193 {
+        if length > limit {
             assert!(matches!(f.prepare(), Err(BridgeReadError::ResourceLimit)));
             assert_eq!(probe.calls, 0);
             continue;
@@ -168,7 +170,7 @@ fn bounds_parameters_and_callback_failure_are_fail_closed_and_one_shot() {
         let launch = f.prepare().unwrap();
         assert_eq!(f.consume(launch.launch_token, &mut probe), 0);
         assert!(probe.valid);
-        assert_eq!(probe.length, 8192);
+        assert_eq!(probe.length, limit);
     }
     let f = Fixture::new("https://synthetic.invalid/");
     for id in [String::new(), "x".repeat(257), "x\0y".into()] {
