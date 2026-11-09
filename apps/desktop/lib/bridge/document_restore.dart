@@ -3,10 +3,14 @@ import 'package:flutter/services.dart';
 import '../platform/document_files.dart';
 import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as core;
-import 'editing_state.dart';
 import 'safe_save.dart';
 import 'session_write_state.dart';
-import 'vault_unlock.dart' show recoveredVaultUnlock, recoveryUnlockError;
+import 'vault_unlock.dart'
+    show
+        recoveredVaultUnlock,
+        recoveryUnlockError,
+        verifyRecoveryWriter,
+        verifyVaultUnlockSession;
 
 typedef RestoredDocument = ({core.BridgeVaultUnlock unlock, int writer});
 
@@ -28,36 +32,27 @@ Future<RestoredDocument> restoreDocumentAndSave({
   late final RestoredDocument restored;
   try {
     if (!isCurrent()) throw stale();
+    final registrationHandle = BigInt.from(registration);
     final receipt = await core.restoreVault(
       hostHandle: host,
       sourceHandle: source,
-      registration: BigInt.from(registration),
+      registration: registrationHandle,
       password: password,
     );
-    final maximum = BigInt.from(0x7fffffffffffffff);
-    if (receipt.host != host ||
-        receipt.source != source ||
-        receipt.registration != BigInt.from(registration) ||
-        [
-          receipt.sessionHandle,
-          receipt.epoch,
-          receipt.writer,
-          receipt.authority,
-        ].any((id) => id <= BigInt.zero || id > maximum)) {
-      throw stale();
-    }
+    final unlock = recoveredVaultUnlock(receipt);
+    final session = verifyVaultUnlockSession(
+      unlock,
+      host: host,
+      source: source,
+      selection: selection,
+      requestEditable: true,
+    );
+    verifyRecoveryWriter(receipt, registration: registrationHandle);
     accepted = receipt;
     if (!isCurrent() || !await access.claimRecovery(receipt) || !isCurrent()) {
       throw stale();
     }
 
-    final session = BridgeUnlockState(
-      host: host.toInt(),
-      handle: receipt.sessionHandle.toInt(),
-      epoch: receipt.epoch.toInt(),
-      editable: true,
-      selection: selection,
-    );
     final state = await readSessionWriteState(session, isCurrent: isCurrent);
     if (!state.dirty || !state.canSave || state.needsRecovery) {
       throw PlatformException(code: 'core_14', message: '恢复状态已改变，请重新打开密码库核对。');
@@ -69,7 +64,7 @@ Future<RestoredDocument> restoreDocumentAndSave({
       access: saveAccess(receipt.writer.toInt()),
     );
     restored = (
-      unlock: recoveredVaultUnlock(receipt),
+      unlock: unlock,
       writer: receipt.writer.toInt(),
     );
   } on core.BridgeRecoveryUnlockError catch (error) {

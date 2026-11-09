@@ -58,6 +58,19 @@ frb.BridgeVaultUnlock recoveredVaultUnlock(frb.BridgeRecoveryUnlock receipt) =>
       vaultName: receipt.vaultName,
     );
 
+void verifyRecoveryWriter(
+  frb.BridgeRecoveryUnlock receipt, {
+  required BigInt registration,
+}) {
+  if (receipt.registration != registration ||
+      receipt.writer <= BigInt.zero ||
+      receipt.writer > _maximumHandle ||
+      receipt.authority <= BigInt.zero ||
+      receipt.authority > _maximumHandle) {
+    throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
+  }
+}
+
 BridgeUnlockState verifyVaultUnlockSession(
   frb.BridgeVaultUnlock receipt, {
   required BigInt host,
@@ -225,13 +238,8 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       selection: selection,
       requestEditable: scope.requestEditable,
     );
-    if (restored != null &&
-        (restored.registration != BigInt.from(scope.registration!) ||
-            restored.writer <= BigInt.zero ||
-            restored.writer > _maximumHandle ||
-            restored.authority <= BigInt.zero ||
-            restored.authority > _maximumHandle)) {
-      throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
+    if (restored != null) {
+      verifyRecoveryWriter(restored, registration: BigInt.from(scope.registration!));
     }
     if (!restore && unlocked.editable && ordinaryRegistration != null) {
       ordinaryWriter = await authorizeUnlockVaultEditing(
