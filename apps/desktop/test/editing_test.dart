@@ -128,7 +128,6 @@ class SyntheticCore {
   final List<Map<String, dynamic>> created = [];
   List<Map<String, dynamic>>? pagedEntries;
   final Set<String> favorites = {};
-  final List<String> recentEntries = [];
   Completer<Object?>? editCompletion, openCompletion;
   Completer<Object?>? fieldReadCompletion;
   String expectedSource = 'synthetic-source';
@@ -768,7 +767,6 @@ class SyntheticCore {
         return {
           'version': metadataVersion,
           'favorites': favorites.toList(),
-          'recent': recentEntries,
         };
       case 'compareAndSetEntryMetadata':
         if (args['version'] != metadataVersion) {
@@ -777,14 +775,11 @@ class SyntheticCore {
         favorites
           ..clear()
           ..addAll((args['favorites'] as List).cast<String>());
-        recentEntries
-          ..clear()
-          ..addAll((args['recent'] as List).cast<String>());
+        expectSync(args.containsKey('recent'), isFalse);
         metadataVersion++;
         return {
           'version': metadataVersion,
           'favorites': favorites.toList(),
-          'recent': recentEntries,
         };
       case 'syntheticQueryEntryTotp':
         totpReads++;
@@ -5579,7 +5574,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('legacy recent entry view opens all entries without recording use', (
+  testWidgets('legacy recent entry view opens all entries', (
     tester,
   ) async {
     final core = SyntheticCore()..navigationLocation = {'section': 'recent'};
@@ -5587,7 +5582,6 @@ void main() {
     final all = find.widgetWithText(VaultSidebarItem, '全部条目');
     expect(tester.widget<VaultSidebarItem>(all).selected, isTrue);
     expect(find.byKey(const Key('recent-filter')), findsNothing);
-    expect(core.recentEntries, isEmpty);
   });
 
   testWidgets('favorites include entries beyond the first core page', (

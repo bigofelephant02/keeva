@@ -14,13 +14,12 @@ const session = BridgeUnlockState(
 
 class Store implements EntryMetadataStore {
   int version = 0, writes = 0;
-  List<String> favorites = [], recent = [];
+  List<String> favorites = [];
   bool conflict = false, uncertain = false;
   void Function()? afterRead;
   Map<String, Object> value() => {
     'version': version,
     'favorites': favorites.toList(),
-    'recent': recent.toList(),
   };
   @override
   Future<Object?> read(BridgeUnlockState s) async {
@@ -41,7 +40,6 @@ class Store implements EntryMetadataStore {
     if (v.version != version)
       throw PlatformException(code: 'metadata_conflict');
     favorites = v.favorites.toList();
-    recent = v.recent.toList();
     version++;
     if (uncertain) throw PlatformException(code: 'unavailable');
     return value();
@@ -49,8 +47,8 @@ class Store implements EntryMetadataStore {
 }
 
 void main() {
-  test('workspace preserves legacy recency data when updating favorites', () async {
-    final store = Store()..recent = ['a'];
+  test('workspace updates favorites through the platform store', () async {
+    final store = Store();
     final access = RustVaultWorkspaceAccess(
       session,
       () => true,
@@ -61,7 +59,6 @@ void main() {
     await access.entryMetadata(toggle: 'a');
     final result = await access.entryMetadata(toggle: 'b');
     expect(result.favorites, ['a', 'b']);
-    expect(result.recent, ['a']);
     expect(store.writes, 2);
   });
 
@@ -69,7 +66,7 @@ void main() {
     final value = EntryMetadata.parse({
       'version': 0x7fffffffffffffff,
       'favorites': ['a'],
-      'recent': [],
+      'recent': 'ignored legacy field',
     });
     expect(value.version, 0x7fffffffffffffff);
   });
@@ -77,11 +74,9 @@ void main() {
     'legacy metadata is normalized without writing or changing order',
     () async {
       final s = Store()
-        ..favorites = ['a', 'a', '', 'b']
-        ..recent = ['b', 'b', 'a'];
+        ..favorites = ['a', 'a', '', 'b'];
       final v = await LocalEntryMetadataRepository(s).read(session, () => true);
       expect(v.favorites, ['a', 'b']);
-      expect(v.recent, ['b', 'a']);
       expect(s.writes, 0);
     },
   );

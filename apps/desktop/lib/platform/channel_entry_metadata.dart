@@ -21,6 +21,5 @@ class PlatformEntryMetadataStore implements EntryMetadataStore {
         ...identity(s),
         'version': value.version,
         'favorites': value.favorites,
-        'recent': value.recent,
       });
 }

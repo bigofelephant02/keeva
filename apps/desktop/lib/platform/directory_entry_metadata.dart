@@ -76,7 +76,7 @@ class DirectoryEntryMetadataStore implements DocumentEntryMetadataStore {
 
   Future<Object?> _read(File file) async {
     if (!await file.exists()) {
-      return {'version': 0, 'favorites': <String>[], 'recent': <String>[]};
+      return {'version': 0, 'favorites': <String>[]};
     }
     if (await file.length() > _maxBytes) {
       throw PlatformException(code: 'metadata_invalid');
@@ -104,7 +104,6 @@ class DirectoryEntryMetadataStore implements DocumentEntryMetadataStore {
         final next = {
           'version': value.version + 1,
           'favorites': value.favorites,
-          'recent': value.recent,
         };
         final payload = utf8.encode(jsonEncode(next));
         if (payload.length > _maxBytes) {

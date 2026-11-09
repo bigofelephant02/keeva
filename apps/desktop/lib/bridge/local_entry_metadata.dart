@@ -10,9 +10,9 @@ PlatformException _invalid() =>
     PlatformException(code: 'metadata_invalid', message: '无法读取本地条目偏好，请重试');
 
 class EntryMetadata {
-  EntryMetadata(this.version, this.favorites, this.recent);
+  EntryMetadata(this.version, this.favorites);
   final int version;
-  final List<String> favorites, recent;
+  final List<String> favorites;
   static bool validID(String id) =>
       id.isNotEmpty && !id.contains('\u0000') && utf8.encode(id).length <= 64;
   static EntryMetadata parse(Object? value) {
@@ -21,9 +21,7 @@ class EntryMetadata {
         (value['version'] as int) < 0 ||
         (value['version'] as int) > 0x7fffffffffffffff ||
         value['favorites'] is! List ||
-        value['recent'] is! List ||
-        !(value['favorites'] as List).every((e) => e is String) ||
-        !(value['recent'] as List).every((e) => e is String))
+        !(value['favorites'] as List).every((e) => e is String))
       throw _invalid();
     List<String> clean(String key, int limit) => List.unmodifiable(
       (value[key] as List).cast<String>().where(validID).toSet().take(limit),
@@ -31,7 +29,6 @@ class EntryMetadata {
     return EntryMetadata(
       value['version'] as int,
       clean('favorites', 4096),
-      clean('recent', 50),
     );
   }
 }
@@ -94,18 +91,13 @@ class LocalEntryMetadataRepository {
       }
       if (favorites.length > 4096)
         throw PlatformException(code: 'metadata_limit', message: '收藏条目已达当前上限');
-      final next = EntryMetadata(
-        current.version,
-        favorites,
-        current.recent,
-      );
+      final next = EntryMetadata(current.version, favorites);
       if (!isCurrent()) throw _stale();
       try {
         final saved = EntryMetadata.parse(await store.write(session, next));
         if (!isCurrent()) throw _stale();
         if (saved.version != current.version + 1 ||
-            jsonEncode(saved.favorites) != jsonEncode(next.favorites) ||
-            jsonEncode(saved.recent) != jsonEncode(next.recent))
+            jsonEncode(saved.favorites) != jsonEncode(next.favorites))
           throw _invalid();
         return saved;
       } on PlatformException catch (e) {

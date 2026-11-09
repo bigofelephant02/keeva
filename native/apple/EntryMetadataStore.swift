@@ -27,22 +27,23 @@ final class NativeEntryMetadataStore {
         }
         let raw = defaults.dictionary(forKey: key) ?? [
             "version": 0,
-            "favorites": defaults.object(forKey: "KeepluneFavorites.v1." + suffix) ?? [String](),
-            "recent": defaults.object(forKey: "KeepluneRecentEntries.v1." + suffix) ?? [String]()
+            "favorites": defaults.object(forKey: "KeepluneFavorites.v1." + suffix) ?? [String]()
         ]
-        _ = try Self.versionArgument(raw["version"])
-        guard raw["favorites"] is [String], raw["recent"] is [String],
-              JSONSerialization.isValidJSONObject(raw),
-              try JSONSerialization.data(withJSONObject: raw).count <= 512 * 1024 else {
+        let version = try Self.versionArgument(raw["version"])
+        guard let favorites = raw["favorites"] as? [String] else {
             throw NativeEntryMetadataFailure.invalid
         }
-        return raw
+        let snapshot: [String: Any] = ["version": version, "favorites": favorites]
+        guard try JSONSerialization.data(withJSONObject: snapshot).count <= 512 * 1024 else {
+            throw NativeEntryMetadataFailure.invalid
+        }
+        return snapshot
     }
     func read(source: Data, isCurrent: () -> Bool) throws -> [String: Any] {
         guard Thread.isMainThread, isCurrent() else { throw NativeEntryMetadataFailure.revoked }
         return try snapshot(source)
     }
-    func compareAndSet(source: Data, expected: Int64, favorites: [String], recent: [String],
+    func compareAndSet(source: Data, expected: Int64, favorites: [String],
                        isCurrent: () -> Bool) throws -> [String: Any] {
         guard Thread.isMainThread, isCurrent() else { throw NativeEntryMetadataFailure.revoked }
         guard expected >= 0, expected < Int64.max else { throw NativeEntryMetadataFailure.invalid }
@@ -50,7 +51,7 @@ final class NativeEntryMetadataStore {
         guard (current["version"] as? NSNumber)?.int64Value == expected else {
             throw NativeEntryMetadataFailure.conflict
         }
-        let next: [String: Any] = ["version": expected + 1, "favorites": favorites, "recent": recent]
+        let next: [String: Any] = ["version": expected + 1, "favorites": favorites]
         guard try JSONSerialization.data(withJSONObject: next).count <= 512 * 1024 else {
             throw NativeEntryMetadataFailure.invalid
         }

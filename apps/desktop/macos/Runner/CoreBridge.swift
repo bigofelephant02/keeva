@@ -1059,11 +1059,11 @@ class CoreBridge {
                 if call.method == "entryMetadata" { result(try store.read(source: sourceID, isCurrent: isCurrent)) }
                 else {
                     let version = try NativeEntryMetadataStore.versionArgument(args["version"])
-                    guard let favorites = args["favorites"] as? [String], let recent = args["recent"] as? [String] else {
+                    guard let favorites = args["favorites"] as? [String] else {
                         throw NativeEntryMetadataFailure.invalid
                     }
                     result(try store.compareAndSet(source: sourceID, expected: version,
-                        favorites: favorites, recent: recent, isCurrent: isCurrent))
+                        favorites: favorites, isCurrent: isCurrent))
                 }
             } catch NativeEntryMetadataFailure.conflict {
                 result(FlutterError(code: "metadata_conflict", message: "本地偏好已改变，请重试", details: nil))
