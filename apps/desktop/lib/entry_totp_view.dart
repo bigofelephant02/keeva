@@ -123,10 +123,8 @@ class _EntryTotpViewState extends State<EntryTotpView>
     try {
       result = await write(current);
     } on UnimplementedError {
-      if (current()) {
-        setState(() => copying = false);
-        rethrow;
-      }
+      if (mounted) setState(() => copying = false);
+      rethrow;
     } catch (_) {
       // The common panel offers the same retry for failed clipboard writes.
     }

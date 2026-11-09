@@ -18,7 +18,8 @@ Widget protectedTextField(
       if (!field.obscureText) return field;
       final access = SecureInputScope.watch(context);
       if (access == null) {
-        throw StateError('SecureInputAccess was not configured for this host');
+        // TODO: Bind concealed input in every host that presents this form.
+        throw UnimplementedError('SecureInputAccess is not configured for this host');
       }
       return access.concealedField(field, label: label);
     },

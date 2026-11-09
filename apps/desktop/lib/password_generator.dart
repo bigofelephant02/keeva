@@ -164,9 +164,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
         );
       }
     } on UnimplementedError {
-      if (mounted && current == request && (widget.inline || portal.isShowing)) {
-        rethrow;
-      }
+      rethrow;
     } catch (_) {
       if (mounted &&
           current == request &&

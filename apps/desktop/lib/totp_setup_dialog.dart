@@ -66,7 +66,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
         setup = details;
       });
     } on UnimplementedError {
-      if (mounted) rethrow;
+      rethrow;
     } on PlatformException catch (failure) {
       if (mounted && failure.code != 'core_4') {
         setState(() => error = failure.message ?? '无法读取验证码二维码，请选择清晰且只含一个二维码的图片。');
@@ -99,7 +99,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
         setState(() => error = '无法识别此密钥或地址，请检查后重试。');
       }
     } on UnimplementedError {
-      if (mounted) rethrow;
+      rethrow;
     } catch (_) {
       if (mounted) setState(() => error = '暂时无法检查验证码设置，请重试。');
     } finally {
