@@ -103,20 +103,46 @@ class VaultCreationFields extends StatelessWidget {
   }
 }
 
+enum VaultCreationFormStep { create, retry, chooseAnother, open, checkDestination }
+
 class VaultCreationFormResult {
   const VaultCreationFormResult({
     this.error,
-    this.submitLabel = '创建',
-    this.fieldsEditable = true,
-    this.destinationNeedsCheck = false,
+    this.step = VaultCreationFormStep.create,
   });
 
   final String? error;
-  final String submitLabel;
-  final bool fieldsEditable, destinationNeedsCheck;
+  final VaultCreationFormStep step;
+
+  String get submitLabel => switch (step) {
+    VaultCreationFormStep.create || VaultCreationFormStep.checkDestination => '创建',
+    VaultCreationFormStep.retry => '重试',
+    VaultCreationFormStep.chooseAnother => '选择其他位置',
+    VaultCreationFormStep.open => '打开密码库',
+  };
+
+  bool get fieldsEditable =>
+      step == VaultCreationFormStep.create || step == VaultCreationFormStep.chooseAnother;
+  bool get destinationNeedsCheck => step == VaultCreationFormStep.checkDestination;
 }
 
-typedef VaultCreationSubmit = Future<VaultCreationFormResult?> Function(
+sealed class VaultCreationSubmission<T> {
+  const VaultCreationSubmission();
+}
+
+class VaultCreationCompleted<T> extends VaultCreationSubmission<T> {
+  const VaultCreationCompleted(this.value);
+
+  final T value;
+}
+
+class VaultCreationNeedsInput<T> extends VaultCreationSubmission<T> {
+  const VaultCreationNeedsInput(this.form);
+
+  final VaultCreationFormResult form;
+}
+
+typedef VaultCreationSubmit<T> = Future<VaultCreationSubmission<T>?> Function(
   BuildContext dialog,
   String title,
   String password,
@@ -127,7 +153,7 @@ class VaultCreationDialogFlow {
   final _dialogs = DraftDialogs();
   List<TextEditingController> _controllers = const [];
 
-  Future<T?> show<T>(BuildContext context, VaultCreationSubmit submit) async {
+  Future<T?> show<T>(BuildContext context, VaultCreationSubmit<T> submit) async {
     if (_controllers.isNotEmpty) return null;
     final title = TextEditingController(text: '我的密码库');
     final password = TextEditingController();
@@ -136,7 +162,7 @@ class VaultCreationDialogFlow {
     try {
       return await _dialogs.show<T>(
         context,
-        (_) => VaultCreationForm(
+        (_) => VaultCreationForm<T>(
           title: title,
           password: password,
           confirmation: confirmation,
@@ -165,7 +191,7 @@ class VaultCreationDialogFlow {
 }
 
 /// Owns form interaction while the host performs the file transaction.
-class VaultCreationForm extends StatefulWidget {
+class VaultCreationForm<T> extends StatefulWidget {
   const VaultCreationForm({
     super.key,
     required this.title,
@@ -175,13 +201,13 @@ class VaultCreationForm extends StatefulWidget {
   });
 
   final TextEditingController title, password, confirmation;
-  final VaultCreationSubmit submit;
+  final VaultCreationSubmit<T> submit;
 
   @override
-  State<VaultCreationForm> createState() => _VaultCreationFormState();
+  State<VaultCreationForm<T>> createState() => _VaultCreationFormState<T>();
 }
 
-class _VaultCreationFormState extends State<VaultCreationForm> {
+class _VaultCreationFormState<T> extends State<VaultCreationForm<T>> {
   var _result = const VaultCreationFormResult();
   bool _saving = false, _hidden = true;
   String? _validation;
@@ -199,16 +225,28 @@ class _VaultCreationFormState extends State<VaultCreationForm> {
       _saving = true;
       _validation = null;
     });
-    final result = await widget.submit(context, title, password);
-    if (!mounted || result == null || ModalRoute.of(context)?.isActive != true) return;
-    if (result.destinationNeedsCheck) {
-      widget.password.clear();
-      widget.confirmation.clear();
+    final submission = await widget.submit(context, title, password);
+    if (!mounted) return;
+    final route = ModalRoute.of<T>(context);
+    if (route == null || !route.isActive) return;
+    switch (submission) {
+      case VaultCreationCompleted<T>(:final value):
+        widget.title.clear();
+        widget.password.clear();
+        widget.confirmation.clear();
+        route.navigator?.removeRoute(route, value);
+      case VaultCreationNeedsInput<T>(:final form):
+        if (form.destinationNeedsCheck) {
+          widget.password.clear();
+          widget.confirmation.clear();
+        }
+        setState(() {
+          _result = form;
+          _saving = false;
+        });
+      case null:
+        setState(() => _saving = false);
     }
-    setState(() {
-      _result = result;
-      _saving = false;
-    });
   }
 
   @override

@@ -122,25 +122,23 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     back();
     setState(() => creating = true);
     try {
-      await creationDialog.show<void>(context, (dialog, title, password) async {
+      await creationDialog.show<bool>(context, (dialog, title, password) async {
         final outcome = await model.create(title, password);
         if (!mounted || !dialog.mounted || ModalRoute.of(dialog)?.isActive != true) {
           return null;
         }
         if (outcome == VaultCreationOutcome.opened) {
-          creationDialog.close();
-          return null;
+          return const VaultCreationCompleted(true);
         }
-        return VaultCreationFormResult(
+        return VaultCreationNeedsInput(VaultCreationFormResult(
           error: model.error,
-          fieldsEditable: outcome != VaultCreationOutcome.retrySameDestination,
-          submitLabel: switch (outcome) {
-            VaultCreationOutcome.retrySameDestination => '重试',
-            VaultCreationOutcome.selectAnother => '选择其他位置',
-            _ => '创建',
+          step: switch (outcome) {
+            VaultCreationOutcome.retrySameDestination => VaultCreationFormStep.retry,
+            VaultCreationOutcome.selectAnother => VaultCreationFormStep.chooseAnother,
+            VaultCreationOutcome.checkDestination => VaultCreationFormStep.checkDestination,
+            _ => VaultCreationFormStep.create,
           },
-          destinationNeedsCheck: outcome == VaultCreationOutcome.checkDestination,
-        );
+        ));
       });
     } finally {
       model.cancelCreation();

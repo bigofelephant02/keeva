@@ -3512,23 +3512,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       selection: originalSelection,
       isCurrent: valid,
     );
-    VaultCreationFormResult retry({String? error, bool destinationNeedsCheck = false}) =>
-        VaultCreationFormResult(
-          error: error,
-          fieldsEditable: !creation.hasRequest,
-          destinationNeedsCheck: destinationNeedsCheck,
-          submitLabel: creation.created
-              ? '打开密码库'
-              : creation.hasRequest
-              ? '重试'
-              : creation.selectAnother
-              ? '选择其他位置'
-              : '创建',
-        );
+    VaultCreationNeedsInput<({VaultLocation location, String password})> retry({
+      String? error,
+      bool destinationNeedsCheck = false,
+    }) => VaultCreationNeedsInput(VaultCreationFormResult(
+      error: error,
+      step: destinationNeedsCheck
+          ? VaultCreationFormStep.checkDestination
+          : creation.created
+          ? VaultCreationFormStep.open
+          : creation.hasRequest
+          ? VaultCreationFormStep.retry
+          : creation.selectAnother
+          ? VaultCreationFormStep.chooseAnother
+          : VaultCreationFormStep.create,
+    ));
 
     ({VaultLocation location, String password})? created;
     try {
-      created = await creationDialog.show(
+      created = await creationDialog.show<({VaultLocation location, String password})>(
         context,
         (dialog, title, entered) async {
           try {
@@ -3545,12 +3547,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     sourceSelection != result.selection)) {
               return null;
             }
-            creationDialog.clear();
-            Navigator.pop(dialog, (
-              location: result,
-              password: entered,
-            ));
-            return null;
+            return VaultCreationCompleted((location: result, password: entered));
           } on PlatformException catch (e) {
             if (!mounted || started != operation || !dialog.mounted) return null;
             return retry(
