@@ -1668,27 +1668,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }) async {
     if (busy || editing || leaving) return;
     var started = operation;
-    var selecting = false;
     bool current() => mounted && started == operation;
     try {
       await platformCall(() => vaultOpenFlow.open(
         recentId: recentID,
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
-        onPrepared: () {
-          started = advanceKeepingWorkspace();
-          selecting = true;
+        onSelectingChanged: (selecting) {
+          if (selecting) started = advanceKeepingWorkspace();
           setState(() {
-            busy = true;
-            error = null;
-            vaultReselectionAvailable = false;
+            busy = selecting;
+            if (selecting) {
+              error = null;
+              vaultReselectionAvailable = false;
+            }
           });
         },
       ));
     } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-    } finally {
-      if (selecting && current()) setState(() => busy = false);
+      if (current()) setState(() => failure(e));
     }
   }
 

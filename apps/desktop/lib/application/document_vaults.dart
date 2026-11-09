@@ -213,7 +213,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         recentId: recentId,
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
-        onPrepared: cancelCreation,
+        onSelectingChanged: (selecting) {
+          if (selecting) cancelCreation();
+        },
       );
     });
     return ran && finished;

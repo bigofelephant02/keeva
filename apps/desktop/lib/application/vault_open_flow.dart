@@ -49,7 +49,7 @@ class VaultOpenFlow<T extends VaultLocation> {
   Future<bool> open({
     required String? recentId,
     required bool Function() isCurrent,
-    void Function()? onPrepared,
+    void Function(bool selecting)? onSelectingChanged,
     bool Function()? startupIsCurrent,
   }) async {
     final bool Function()? current;
@@ -61,16 +61,22 @@ class VaultOpenFlow<T extends VaultLocation> {
       current = startupCurrent;
     }
     if (current == null || !current()) return false;
-    onPrepared?.call();
-    if (!current()) return false;
-    final selection = _currentSelection();
-    final selected = recentId == null
-        ? await _files.choose(currentSelection: selection)
-        : await _readExisting(
-            () => _files.reopen(recentId, currentSelection: selection),
-          );
-    if (selected == null) return current();
-    return adoptSelection(selected, isCurrent: current);
+    try {
+      onSelectingChanged?.call(true);
+      if (!current()) return false;
+      final selection = _currentSelection();
+      final selected = recentId == null
+          ? await _files.choose(currentSelection: selection)
+          : await _readExisting(
+              () => _files.reopen(recentId, currentSelection: selection),
+            );
+      if (selected == null) return current();
+      return await adoptSelection(selected, isCurrent: current);
+    } finally {
+      // A superseded restore still ends selection for the same window operation.
+      // A retired window operation leaves cleanup to its replacement.
+      if (isCurrent()) onSelectingChanged?.call(false);
+    }
   }
 
   Future<bool> adoptSelection(
