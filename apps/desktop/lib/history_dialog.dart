@@ -174,6 +174,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
         total = data.total.toInt();
         offset = next;
       });
+    } on UnimplementedError {
+      rethrow;
     } catch (e) {
       if (current(request)) setState(() {
         readFailed = true;
@@ -222,11 +224,15 @@ class _HistoryDialogState extends State<HistoryDialog> {
             widget.controllers[position].text = value;
             setState(() => shown.add(position));
           }
+        } on UnimplementedError {
+          rethrow;
         } catch (e) {
           if (!current(request)) return;
           setState(() => error = message(e));
         }
       }
+    } on UnimplementedError {
+      rethrow;
     } catch (e) {
       if (current(request)) setState(() {
         readFailed = true;
@@ -260,6 +266,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
           setState(() => shown.remove(position));
         }
       });
+    } on UnimplementedError {
+      rethrow;
     } catch (e) {
       if (current(request)) setState(() => error = message(e));
     }
@@ -288,6 +296,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
         ScaffoldMessenger.of(context)
             .showSnackBar(const KToast(content: Text('已复制历史字段，将自动清除')));
       }
+    } on UnimplementedError {
+      rethrow;
     } catch (e) {
       if (isCurrent()) setState(() => error = message(e));
     }

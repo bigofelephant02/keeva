@@ -61,6 +61,8 @@ Future<frb.BridgeAttachmentPage> readEntryAttachments(
       },
       message: '无法读取附件列表，请刷新或重新打开条目',
     );
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {

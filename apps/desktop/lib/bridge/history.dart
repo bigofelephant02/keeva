@@ -63,6 +63,8 @@ Future<T> _read<T>(Future<T> Function() action, {bool field = false}) async {
     return await action();
   } on frb.BridgeReadError catch (e) {
     throw historyReadError(e, field: field);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {

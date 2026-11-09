@@ -54,6 +54,8 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       if (!current(id) || text == null) return;
       previewText.text = text;
       setState(() => previewName = item.name);
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       if (current(id)) {
         setState(() => error = widget.export == null
@@ -102,6 +104,8 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
         total = data.total.toInt();
         revision = data.revision.toInt();
       });
+    } on UnimplementedError {
+      rethrow;
     } catch (e) {
       if (current(id)) setState(() {
         readFailed = true;
