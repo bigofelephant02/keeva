@@ -863,7 +863,8 @@ class CoreBridge {
     }
 
     private func closeEditingAuthorizationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard let choice = editingAuthorizationSelection, let scope = choice.scope,
+        guard Set(args.keys) == Set(["registration", "complete"]),
+              let choice = editingAuthorizationSelection, let scope = choice.scope,
               args["registration"] as? UInt64 == scope.registration else { result(false); return }
         guard let complete = args["complete"] as? Bool else {
             result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return

@@ -81,7 +81,7 @@ Future<bool> authorizeVaultEditing({
   final grant = scope as EditingSessionScope;
   final registration = grant.registration;
   frb.BridgeEditingAuthorization? value;
-  bool validReceipt = false, completed = false;
+  bool validReceipt = false, completed = false, missingCapability = false;
   try {
     if (!isCurrent() || session == null) throw _stale();
     final previousWriter = grant.previousWriter;
@@ -125,6 +125,7 @@ Future<bool> authorizeVaultEditing({
     } on _AuthorizationCanceled {
       throw _stale();
     } on UnimplementedError {
+      missingCapability = true;
       rethrow;
     } catch (_) {
       throw _uncertain();
@@ -143,7 +144,11 @@ Future<bool> authorizeVaultEditing({
           );
         }
       } finally {
-        await access.close(registration, complete: false);
+        try {
+          await access.close(registration, complete: false);
+        } on Exception {
+          if (!missingCapability) rethrow;
+        }
       }
     }
   }
