@@ -103,8 +103,9 @@ class _SecureInputState extends State<_SecureInput> {
         'dev.keeplune/secure-input/$id',
       );
       if (!_current) {
-        await channel.invokeMethod<void>('dispose');
-        await view.dispose();
+        final retiredView = view;
+        view = null;
+        await _disposeNative(channel, retiredView);
         return;
       }
       _channel = channel;
@@ -127,9 +128,9 @@ class _SecureInputState extends State<_SecureInput> {
   }
 
   void _reportFailure(Object error, StackTrace stack) {
+    if (error is UnimplementedError) Error.throwWithStackTrace(error, stack);
     if (!_current) return;
     setState(() => _problem = '密码输入暂时不可用，请重新打开窗口');
-    if (error is UnimplementedError) Error.throwWithStackTrace(error, stack);
     if (error is MissingPluginException ||
         (error is PlatformException && error.code == 'unregistered_view_type')) {
       // TODO: Register the protected view and its commands in each Flutter engine.
@@ -309,19 +310,28 @@ class _SecureInputState extends State<_SecureInput> {
     if (_ownsFocus) _focus.dispose();
     final channel = _channel, view = _view;
     channel?.setMethodCallHandler(null);
-    unawaited(() async {
-      try {
-        await channel?.invokeMethod<void>('dispose');
-      } catch (_) {
-        /* Native teardown also clears. */
-      }
+    unawaited(_disposeNative(channel, view));
+    super.dispose();
+  }
+
+  Future<void> _disposeNative(
+    MethodChannel? channel,
+    AppKitViewController? view,
+  ) async {
+    try {
+      await channel?.invokeMethod<void>('dispose');
+    } on MissingPluginException {
+      // TODO: Register secure input disposal in each engine that creates a view.
+      throw UnimplementedError('Native secure input disposal is not registered for this engine');
+    } on PlatformException {
+      // Native retirement may have already cleared the field.
+    } finally {
       try {
         await view?.dispose();
-      } catch (_) {
-        /* Engine may already be shutting down. */
+      } on PlatformException {
+        // The engine may have already removed the view.
       }
-    }());
-    super.dispose();
+    }
   }
 
   @override
