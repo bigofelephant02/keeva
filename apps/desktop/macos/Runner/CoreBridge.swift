@@ -100,8 +100,8 @@ class CoreBridge {
     private var unlockEditingSelection: UnlockEditingSelection?
     private var unlockPublication: (ticket: String, selection: String, source: UInt64)?
     private var activeSession: KlSessionToken?
-    private var idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
-    private var idleTimer: Timer?
+    private var lastActivityReport: TimeInterval?
+    private var sessionStatusTimer: Timer?
     private var activityMonitor: Any?
     private var local: NativeLocalWriteBinding?
     private var closePending = false
@@ -185,10 +185,10 @@ class CoreBridge {
         terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in self?.reset() }
         inactiveObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.systemLock() }
         sleepObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.willSleepNotification) { [weak self] in self?.systemLock() }
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkIdleLock() }
-        RunLoop.main.add(timer, forMode: .common); idleTimer = timer
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkSessionStatus() }
+        RunLoop.main.add(timer, forMode: .common); sessionStatusTimer = timer
         activityMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .mouseMoved, .leftMouseDragged, .rightMouseDragged]) { [weak self] event in
-            self?.idlePolicy.activity(at: ProcessInfo.processInfo.systemUptime)
+            self?.reportWindowActivity()
             return event
         }
         channel?.setMethodCallHandler { [weak self] call, result in
@@ -198,7 +198,7 @@ class CoreBridge {
     }
     deinit {
         revokeInputs()
-        idleTimer?.invalidate()
+        sessionStatusTimer?.invalidate()
         if let activityMonitor { NSEvent.removeMonitor(activityMonitor) }
         if let screenLockObserver { DistributedNotificationCenter.default().removeObserver(screenLockObserver) }
         if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
@@ -220,13 +220,22 @@ class CoreBridge {
         case .dark: NSApp?.appearance = NSAppearance(named: .darkAqua)
         }
     }
-    private func checkIdleLock() {
+    private func reportWindowActivity() {
+        guard let token = activeSession, let selectionID else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let lastActivityReport, now - lastActivityReport < 0.25 { return }
+        lastActivityReport = now
+        channel?.invokeMethod("windowActivity", arguments: [
+            "selection": selectionID, "handle": token.handle, "epoch": token.epoch,
+        ])
+    }
+
+    private func checkSessionStatus() {
         guard let token = activeSession else { return }
         var status = KlSessionStatus()
         guard kl_session_status(host, token.handle, &status) == KL_OK, status.unlocked == 1, status.epoch == token.epoch else {
             systemLock(); return
         }
-        if idlePolicy.expired(at: ProcessInfo.processInfo.systemUptime, minutes: preferences.idleMinutes) { systemLock() }
     }
     private static func checkSavedLocation(_ local: NativeLocalWriteBinding, host: UInt64,
                                           handle: UInt64, epoch: UInt64, revision: UInt64) throws {
@@ -400,7 +409,7 @@ class CoreBridge {
         local = value.local
         activeSession = value.token
         displayVaultName = value.vaultName
-        idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
+        lastActivityReport = nil
     }
 
     private func select(_ args: [String: Any], _ result: @escaping FlutterResult) {

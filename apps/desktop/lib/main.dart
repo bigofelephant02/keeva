@@ -209,6 +209,7 @@ class _VaultWindowBody extends ConsumerStatefulWidget {
 }
 
 class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
+  final _sessionSurface = GlobalKey<VaultSessionSurfaceState>();
   final password = TextEditingController(), filter = TextEditingController();
   final searchFocus = FocusNode();
   final entryListFocus = FocusNode();
@@ -1292,6 +1293,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         clipboardContext?.invalidate();
         if (mounted) setState(() => reportedInterfaceState = null);
         unawaited(clipboardContext?.refresh());
+        return null;
+      }
+      if (method == 'windowActivity' && mounted && arguments is Map) {
+        final session = sessionController.value.session;
+        if (session != null &&
+            arguments['selection'] == session.selection &&
+            arguments['handle'] == session.handle &&
+            arguments['epoch'] == session.epoch) {
+          _sessionSurface.currentState?.recordPlatformActivity();
+        }
         return null;
       }
       if (method == 'sourceChanging' && mounted) {
@@ -4694,7 +4705,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final unlocked = entry == null ? token != null : workspaceAccess != null;
     final useMeta = services.useMetaForShortcuts;
     return VaultSessionSurface(
-      key: entry?.surfaceKey,
+      key: entry?.surfaceKey ?? _sessionSurface,
       appBar: unlocked || services.supports(PlatformCapability.systemAppMenu)
           ? null
           : PreferredSize(
@@ -4717,9 +4728,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       workspaceBusy: entry?.busy ?? (unlocked && (busy || leaving)),
       workspaceNotices: entry?.notices ?? const [],
       systemLockEvents: services.systemLockEvents,
-      idleLockAfter: entry == null
-          ? null
-          : Duration(minutes: ref.watch(appPreferencesProvider).idleMinutes),
+      idleLockAfter: Duration(minutes: ref.watch(appPreferencesProvider).idleMinutes),
       onSystemLock: entry?.onLock ?? () {
         retireToAuthentication();
         unawaited(refreshLockedRecovery());

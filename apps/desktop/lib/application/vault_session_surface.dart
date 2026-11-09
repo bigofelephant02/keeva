@@ -58,6 +58,10 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
 
   bool get _observesIdle => widget.idleLockAfter != null && widget.workspace != null;
 
+  void recordPlatformActivity() {
+    if (_observesIdle) _resetIdleTimer();
+  }
+
   void _resetIdleTimer() {
     _idleElapsed
       ..stop()

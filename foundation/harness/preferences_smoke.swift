@@ -86,13 +86,6 @@ private func check(_ value: @autoclosure () -> Bool, _ line: Int = #line) throws
         try store.save(chosen); defaults.synchronize()
         let child = Process(); child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]); child.arguments = ["--cold",suite]
         try child.run(); child.waitUntilExit(); try check(child.terminationStatus == 0)
-        var idle = NativeIdleLockPolicy(now: 100)
-        try check(!idle.expired(at:399,minutes:5)); try check(idle.expired(at:400,minutes:5))
-        idle.activity(at:399); try check(!idle.expired(at:698,minutes:5)); try check(idle.expired(at:699,minutes:5))
-        idle.activity(at:Double.nan); idle.activity(at:Double.infinity); idle.activity(at:1)
-        try check(idle.lastActivity == 399)
-        try check(!idle.expired(at:Double.nan,minutes:5)); try check(!idle.expired(at:700,minutes:0))
-        try check(idle.expired(at:459,minutes:1)); try check(!idle.expired(at:398,minutes:1))
-        print("PASS: bounded app preferences, defaults, cold process and monotonic idle policy")
+        print("PASS: bounded app preferences, defaults and cold process")
     }
 }

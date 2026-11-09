@@ -81,20 +81,6 @@ final class NativePreferencesStore {
 }
 enum PreferencesFailure: Error { case invalid }
 
-// Monotonic policy. Native observes only that an app event happened, never its
-// characters or field contents. The platform drives ticks independently of UI.
-struct NativeIdleLockPolicy {
-    private(set) var lastActivity: TimeInterval
-    init(now: TimeInterval) { lastActivity = now.isFinite && now >= 0 ? now : 0 }
-    mutating func activity(at now: TimeInterval) {
-        if now.isFinite && now >= lastActivity { lastActivity = now }
-    }
-    func expired(at now: TimeInterval, minutes: Int) -> Bool {
-        guard NativeAppPreferences.idleChoices.contains(minutes), now.isFinite, now >= lastActivity else { return false }
-        return now - lastActivity >= Double(minutes * 60)
-    }
-}
-
 // Opaque routing identifiers only; never persist names, queries or entry content.
 // This is presentation state, not permission to open or unlock a vault.
 struct NativeNavigationLocation: Codable, Equatable {
