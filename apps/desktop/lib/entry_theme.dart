@@ -5,7 +5,6 @@ KDesign entryDesign(BuildContext context) {
   final host = Theme.of(context);
   return KDesign(
     profile: KLayout.profileForWindow(context),
-    typographyPlatform: host.platform,
     brightness: host.brightness,
     colorway: host.extension<KDesign>()?.colorway ?? KColorway.slateDraft,
     highContrast: MediaQuery.maybeOf(context)?.highContrast ?? false,

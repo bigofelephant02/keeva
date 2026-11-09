@@ -1,6 +1,5 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
@@ -472,11 +471,6 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       sourceColor: sourceColor,
       brightness: brightness,
       highContrast: highContrast,
-      typographyPlatform: switch (profile) {
-        KProfile.desktop => defaultTargetPlatform,
-        KProfile.ios => TargetPlatform.iOS,
-        KProfile.android || KProfile.compact => TargetPlatform.android,
-      },
     );
     return MaterialApp(
       debugShowCheckedModeBanner: false,

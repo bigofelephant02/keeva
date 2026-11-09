@@ -14,7 +14,6 @@ class KDesign extends ThemeExtension<KDesign> {
     required this.profile,
     required this.brightness,
     this.highContrast = false,
-    this.typographyPlatform,
     this.colorway = KColorway.indigo,
     this.sourceColor,
   }) : _palette = null;
@@ -22,7 +21,6 @@ class KDesign extends ThemeExtension<KDesign> {
     required this.profile,
     required this.brightness,
     required this.highContrast,
-    this.typographyPlatform,
     this.colorway = KColorway.indigo,
     this.sourceColor,
     required KPalette palette,
@@ -32,11 +30,8 @@ class KDesign extends ThemeExtension<KDesign> {
       _palette ??
       KPalette.resolve(brightness, highContrast, colorway, sourceColor);
   KMetrics get metrics => KMetrics(profile);
-  KTypography get typography =>
-      KTypography(profile, platform: typographyPlatform);
+  KTypography get typography => KTypography(profile);
 
-  /// Selects host glyphs independently of layout and interaction profile.
-  final TargetPlatform? typographyPlatform;
   final KColorway colorway;
   final Color? sourceColor;
   final KProfile profile;
@@ -92,14 +87,12 @@ class KDesign extends ThemeExtension<KDesign> {
     Color? sourceColor,
     Brightness? brightness,
     bool? highContrast,
-    TargetPlatform? typographyPlatform,
   }) => KDesign(
     profile: profile ?? this.profile,
     colorway: colorway ?? this.colorway,
     sourceColor: sourceColor ?? this.sourceColor,
     brightness: brightness ?? this.brightness,
     highContrast: highContrast ?? this.highContrast,
-    typographyPlatform: typographyPlatform ?? this.typographyPlatform,
   );
   @override
   KDesign lerp(covariant KDesign? other, double t) {
@@ -111,7 +104,6 @@ class KDesign extends ThemeExtension<KDesign> {
       sourceColor: target.sourceColor,
       brightness: target.brightness,
       highContrast: target.highContrast,
-      typographyPlatform: target.typographyPlatform,
       palette: KPalette.lerp(palette, other.palette, t),
     );
   }

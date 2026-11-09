@@ -1,18 +1,13 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'metrics.dart';
 
 /// Semantic type roles; sizes and line boxes are deliberately independent.
 class KTypography {
-  KTypography(this.profile, {TargetPlatform? platform})
-    : platform = platform ?? defaultTargetPlatform;
+  const KTypography(this.profile);
+
   final KProfile profile;
-  final TargetPlatform platform;
-  bool get apple =>
-      platform == TargetPlatform.macOS || platform == TargetPlatform.iOS;
-  String get family =>
-      apple ? '.AppleSystemUIFont' : 'packages/keeplune_ui/HarmonyOSSansSC3500';
+  String get family => 'packages/keeplune_ui/HarmonyOSSansSC3500';
   FontWeight get headingWeight => FontWeight.w600;
   TextStyle role(
     double size,
@@ -50,7 +45,5 @@ class KTypography {
       role(profile.touch ? profile.bodySize : 14, profile.touch ? 22 : 20);
   TextStyle get caption => role(profile.captionSize, profile.touch ? 20 : 18);
   double get controlLine => profile.touch ? 22 : 20;
-  // HarmonyOS Sans remains the text face on non-Apple hosts, including secrets.
-  // It is proportional; do not claim fixed-width glyphs there.
-  TextStyle get code => body.copyWith(fontFamily: apple ? 'Menlo' : family);
+  TextStyle get code => body.copyWith(fontFamily: 'monospace');
 }

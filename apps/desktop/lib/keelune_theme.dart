@@ -77,7 +77,6 @@ abstract final class KeepluneTheme {
     final hostPlatform = platform ?? defaultTargetPlatform;
     final d = KDesign(
       profile: profile,
-      typographyPlatform: hostPlatform,
       brightness: brightness,
       highContrast: highContrast,
       colorway: colorway,

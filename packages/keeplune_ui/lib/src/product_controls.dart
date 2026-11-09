@@ -17,7 +17,6 @@ KDesign _design(BuildContext context) {
         profile: KLayout.profileForWindow(context),
         brightness: theme.brightness,
         highContrast: MediaQuery.maybeOf(context)?.highContrast ?? false,
-        typographyPlatform: theme.platform,
       );
 }
 
