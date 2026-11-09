@@ -139,17 +139,18 @@ Future<frb.BridgeVaultUnlock> authenticateVaultPassword({
   }
 }
 
-int _ordinaryAttempt = 0;
+int _unlockAttempt = 0;
 
-Future<void> _endOrdinaryUnlock(
+Future<void> _endUnlockScope(
   VaultUnlockAccess access, {
   required String selection,
   required String ticket,
   int? registration,
+  required bool restoring,
 }) async {
   try {
     await access.endScope(
-      selection: selection, ticket: ticket, restoring: false, registration: registration,
+      selection: selection, ticket: ticket, restoring: restoring, registration: registration,
     );
   } catch (_) {
     // A source/lock transition may already have closed this exact attempt.
@@ -168,23 +169,20 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   if (!isCurrent() ||
       selection == null ||
       (restore && quick) ||
-      (!restore && _ordinaryAttempt == _maximum))
+      _unlockAttempt == _maximum)
     throw _staleUnlock();
-  final attempt = restore ? null : 'vault-unlock-${++_ordinaryAttempt}';
+  final attempt = 'vault-unlock-${++_unlockAttempt}';
   final VaultUnlockScope scope;
   try {
-    scope = await access.prepare(selection, attempt);
+    scope = await access.prepare(selection, attempt, restoring: restore);
   } on UnimplementedError {
-    if (attempt != null)
-      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
+    await _endUnlockScope(access, selection: selection, ticket: attempt, restoring: restore);
     rethrow;
   } on PlatformException {
-    if (attempt != null)
-      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
+    await _endUnlockScope(access, selection: selection, ticket: attempt, restoring: restore);
     rethrow;
   } catch (_) {
-    if (attempt != null)
-      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
+    await _endUnlockScope(access, selection: selection, ticket: attempt, restoring: restore);
     throw PlatformException(code: 'unlock', message: '无法准备解锁，请重新打开密码库');
   }
   frb.BridgeVaultUnlock? unlocked;
@@ -245,7 +243,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
         session: session,
         source: unlocked.source.toInt(),
         registration: ordinaryRegistration,
-        ticket: attempt!,
+        ticket: attempt,
         isCurrent: isCurrent,
       );
       if (!isCurrent()) throw _staleUnlock();
@@ -289,26 +287,13 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
         authority: ordinaryWriter.authority,
       );
     }
-    if (attempt != null) {
-      await _endOrdinaryUnlock(
-        access,
-        selection: selection,
-        ticket: attempt,
-        registration: ordinaryRegistration ?? 0,
-      );
-    }
-    if (restore) {
-      try {
-        await access.endScope(
-          selection: selection,
-          ticket: scope.ticket,
-          restoring: true,
-          registration: scope.registration,
-        );
-      } catch (_) {
-        // A successful activation or later source already closed this scope.
-      }
-    }
+    await _endUnlockScope(
+      access,
+      selection: selection,
+      ticket: attempt,
+      restoring: restore,
+      registration: restore ? scope.registration : ordinaryRegistration ?? 0,
+    );
     if (!published &&
         unlocked != null &&
         unlocked.host == host &&

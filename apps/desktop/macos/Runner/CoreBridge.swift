@@ -1214,7 +1214,9 @@ class CoreBridge {
             revokeSessionPresentation(invalidatePending: false)
             result(true)
         case "prepareRestoreUnlock":
-            guard args["selection"] as? String == selectionID, let selectionID,
+            guard Set(args.keys) == Set(["selection", "attempt"]),
+                  args["selection"] as? String == selectionID, let selectionID,
+                  let ticket = args["attempt"] as? String, !ticket.isEmpty, ticket.utf8.count <= 128,
                   let source = binding, let recovery = workspace, let id = sourceID,
                   let url = vaultURL, let writes = writeAccess, let write = writeCapability else {
                 result(FlutterError(code: "stale", message: "请重新打开密码库并确认恢复权限", details: nil)); return
@@ -1226,7 +1228,6 @@ class CoreBridge {
                 let scope = try NativeRestoreScopeRegistration(host: host, source: source.source, sourceID: id,
                     name: url.lastPathComponent, vaultAccess: writes, vault: write,
                     recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
-                let ticket = UUID().uuidString
                 restoreUnlockScope = scope
                 restoreUnlockTicket = (ticket, selectionID, source.source)
                 unlockPublication = (ticket, selectionID, source.source)
@@ -1238,7 +1239,7 @@ class CoreBridge {
                   let scope = restoreUnlockScope, let choice = restoreUnlockTicket,
                   args["selection"] as? String == choice.selection,
                   args["ticket"] as? String == choice.ticket,
-                  args["registration"] as? UInt64 == scope.registration,
+                  args["registration"] is NSNull || args["registration"] as? UInt64 == scope.registration,
                   scope.source == choice.source,
                   unlockPublication == nil || (unlockPublication?.ticket == choice.ticket &&
                     unlockPublication?.selection == choice.selection && unlockPublication?.source == choice.source) else {

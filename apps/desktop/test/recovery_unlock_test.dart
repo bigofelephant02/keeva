@@ -24,6 +24,7 @@ void main() {
       'typed recovery $mode preserves scoped ownership without a password platform call',
       () async {
         var current = true, pendingRestore = false;
+        String? restoreTicket;
         var cancelledUnknown = 0;
         final calls = <MethodCall>[];
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -31,13 +32,15 @@ void main() {
               calls.add(call);
               switch (call.method) {
                 case 'prepareRestoreUnlock':
-                  expect(call.arguments, {'selection': 'synthetic'});
+                  final args = call.arguments as Map;
+                  expect(args['selection'], 'synthetic');
+                  restoreTicket = args['attempt'] as String;
                   return {
                     'host': 2,
                     'source': 1,
                     'selection': 'synthetic',
                     'requestEditable': true,
-                    'ticket': 'restore-ticket',
+                    'ticket': restoreTicket,
                     'registration': 55,
                   };
                 case 'testUnlockSelection':
@@ -96,7 +99,7 @@ void main() {
                 case 'endRestoreUnlockScope':
                   expect(call.arguments, {
                     'selection': 'synthetic',
-                    'ticket': 'restore-ticket',
+                    'ticket': restoreTicket,
                     'registration': 55,
                   });
                   if (pendingRestore) {
@@ -173,22 +176,60 @@ void main() {
       },
     );
   }
+  test('malformed recovery grant closes by the caller-owned attempt', () async {
+    String? attempt;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final arguments = call.arguments as Map;
+      switch (call.method) {
+        case 'prepareRestoreUnlock':
+          attempt = arguments['attempt'] as String;
+          return {'selection': 'synthetic', 'ticket': attempt, 'registration': 55};
+        case 'endRestoreUnlockScope':
+          expect(attempt, isNotNull);
+          expect(arguments, {
+            'selection': 'synthetic',
+            'ticket': attempt,
+            'registration': null,
+          });
+          return true;
+        default:
+          fail('Malformed scope must not reach authentication');
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await expectLater(
+      unlockSelectedVault(
+        access: ChannelVaultUnlockAccess(channel),
+        selection: 'synthetic',
+        password: 'synthetic-only',
+        isCurrent: () => true,
+        restore: true,
+      ),
+      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'invalid')),
+    );
+  });
+
   test(
     'ending a successful restore scope cannot close a later Native session',
     () async {
       var laterSession = false;
+      String? restoreTicket;
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             calls.add(call);
             switch (call.method) {
               case 'prepareRestoreUnlock':
+                restoreTicket = (call.arguments as Map)['attempt'] as String;
                 return {
                   'host': 2,
                   'source': 1,
                   'selection': 'synthetic',
                   'requestEditable': true,
-                  'ticket': 'restore-ticket',
+                  'ticket': restoreTicket,
                   'registration': 55,
                 };
               case 'testUnlockSelection':
@@ -207,7 +248,7 @@ void main() {
                 laterSession = true;
                 expect(call.arguments, {
                   'selection': 'synthetic',
-                  'ticket': 'restore-ticket',
+                  'ticket': restoreTicket,
                   'registration': 55,
                 });
                 return false;

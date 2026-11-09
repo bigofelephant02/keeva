@@ -40,7 +40,7 @@ class SyntheticCore {
   int abandonedUnlocks = 0, revokedUnlocks = 0;
   bool existingUnlockGrant = false, failUnlockObserver = false;
   int unlockWriterAdmissions = 0;
-  String? ordinaryUnlockTicket;
+  String? ordinaryUnlockTicket, restoreUnlockTicket;
   bool conflictSave = false;
   bool failRecentRead = false;
   int credentialChanges = 0;
@@ -278,12 +278,13 @@ class SyntheticCore {
         return {'selection': expectedSource};
       case 'prepareRestoreUnlock':
         expectSync(args['selection'], expectedSource);
+        restoreUnlockTicket = args['attempt'] as String;
         return {
           'host': 2,
           'source': 1,
           'selection': expectedSource,
           'requestEditable': true,
-          'ticket': 'synthetic-unlock-ticket',
+          'ticket': restoreUnlockTicket,
           'registration': 55,
         };
       case 'prepareUnlock':
@@ -329,7 +330,7 @@ class SyntheticCore {
         expectSync(
           [
             ordinaryUnlockTicket,
-            'synthetic-unlock-ticket',
+            restoreUnlockTicket,
           ].contains(args['ticket']),
           true,
         );

@@ -18,7 +18,7 @@ typedef VaultUnlockScope = ({
 
 /// Transports the native file scope and the Rust receipts for an unlock.
 abstract interface class VaultUnlockAccess {
-  Future<VaultUnlockScope> prepare(String selection, String? attempt);
+  Future<VaultUnlockScope> prepare(String selection, String attempt, {required bool restoring});
   Future<bool> adoptWriter(
     BridgeEditingAuthorization receipt, {
     required String selection,
@@ -48,11 +48,17 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
   final MethodChannel channel;
 
   @override
-  Future<VaultUnlockScope> prepare(String selection, String? attempt) async {
-    final raw = await channel.invokeMapMethod<String, dynamic>(
-      attempt == null ? 'prepareRestoreUnlock' : 'prepareUnlock',
-      {'selection': selection, if (attempt != null) 'attempt': attempt},
-    );
+  Future<VaultUnlockScope> prepare(String selection, String attempt, {required bool restoring}) async {
+    final Map<String, dynamic>? raw;
+    try {
+      raw = await channel.invokeMapMethod<String, dynamic>(
+        restoring ? 'prepareRestoreUnlock' : 'prepareUnlock',
+        {'selection': selection, 'attempt': attempt},
+      );
+    } on MissingPluginException {
+      // TODO: Register scoped unlock methods on new hosts.
+      throw UnimplementedError('Vault unlock scope provider is not registered for this host');
+    }
     final host = raw?['host'], source = raw?['source'];
     final ticket = raw?['ticket'], editable = raw?['requestEditable'];
     final unlockAttempt = raw?['unlockAttempt'];
@@ -65,10 +71,10 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
         ticket is! String ||
         ticket.isEmpty ||
         ticket.length > 256 ||
-        (attempt == null
+        ticket != attempt ||
+        (restoring
             ? !_positive(registration)
-            : ticket != attempt ||
-                !_positive(unlockAttempt) ||
+            : !_positive(unlockAttempt) ||
                 (existingGrant != null && !_positive(existingGrant)))) {
       throw PlatformException(code: 'invalid', message: '无法确认密码库文件，请重新打开');
     }
@@ -78,9 +84,9 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
       selection: selection,
       ticket: ticket,
       requestEditable: editable,
-      unlockAttempt: attempt == null ? null : unlockAttempt as int,
-      registration: attempt == null ? registration as int : null,
-      existingGrantRegistration: attempt == null ? null : existingGrant as int?,
+      unlockAttempt: restoring ? null : unlockAttempt as int,
+      registration: restoring ? registration as int : null,
+      existingGrantRegistration: restoring ? null : existingGrant as int?,
     );
   }
 
