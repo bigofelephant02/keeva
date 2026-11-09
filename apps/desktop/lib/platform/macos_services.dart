@@ -90,25 +90,37 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   @override
   Stream<Object?> get systemLockEvents => _systemLocks.stream;
 
+  Future<T?> _paneWidthCall<T>(String method, [Object? arguments]) async {
+    try {
+      return await channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      // TODO: Register window layout persistence on hosts that expose it.
+      throw UnimplementedError('Window layout method $method is not registered');
+    }
+  }
+
   @override
   Future<WorkspacePaneWidths?> readPaneWidths() async {
-    final values = await channel.invokeMapMethod<String, Object?>(
-      'windowPaneWidths',
-    );
-    final sidebar = values?['sidebar'], entries = values?['entries'];
+    final values = await _paneWidthCall<Object>('windowPaneWidths');
+    if (values == null) return null;
+    if (values is! Map) throw PlatformException(code: 'window_preferences');
+    final sidebar = values['sidebar'], entries = values['entries'];
     if (sidebar is! num ||
         entries is! num ||
         !sidebar.isFinite ||
-        !entries.isFinite) return null;
+        !entries.isFinite) {
+      throw PlatformException(code: 'window_preferences');
+    }
     return (sidebar: sidebar.toDouble(), entries: entries.toDouble());
   }
 
   @override
   Future<void> writePaneWidths(WorkspacePaneWidths widths) async {
-    await channel.invokeMethod<bool>('setWindowPaneWidths', {
+    final saved = await _paneWidthCall<bool>('setWindowPaneWidths', {
       'sidebar': widths.sidebar,
       'entries': widths.entries,
     });
+    if (saved != true) throw PlatformException(code: 'window_preferences');
   }
 
   @override

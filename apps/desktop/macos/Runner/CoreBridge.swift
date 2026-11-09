@@ -895,8 +895,14 @@ class CoreBridge {
         case "selectTotpQrImage": qrImages.selectQRCodeImage(imageResult(result))
         case "pasteTotpQrImage": qrImages.pasteQRCodeImage(imageResult(result))
         case "windowPaneWidths":
-            result(UserDefaults.standard.dictionary(forKey: "KeepluneWindowPaneWidths")
-                ?? ["sidebar": 236.0, "entries": 312.0])
+            let key = "KeepluneWindowPaneWidths"
+            if let widths = UserDefaults.standard.dictionary(forKey: key) {
+                result(widths)
+            } else if UserDefaults.standard.object(forKey: key) != nil {
+                result(FlutterError(code: "window_preferences", message: "无法读取窗口布局", details: nil))
+            } else {
+                result(nil)
+            }
         case "setWindowPaneWidths":
             guard Set(args.keys) == Set(["sidebar", "entries"]),
                   let sidebar = args["sidebar"] as? Double, let entries = args["entries"] as? Double,

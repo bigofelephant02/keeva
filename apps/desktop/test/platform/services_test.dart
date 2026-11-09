@@ -43,6 +43,22 @@ void main() {
     expect(createPlatformServices(TargetPlatform.android).openPreferencesWindow, isNull);
   });
 
+  test('macOS window layout distinguishes empty storage and failed writes', () async {
+    final window = MacosWorkspaceWindow(channel);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return switch (call.method) {
+        'windowPaneWidths' => null,
+        'setWindowPaneWidths' => false,
+        _ => fail('Unexpected window layout call'),
+      };
+    });
+    expect(await window.readPaneWidths(), isNull);
+    await expectLater(
+      window.writePaneWidths((sidebar: 236, entries: 312)),
+      throwsA(isA<PlatformException>()),
+    );
+  });
+
   test('Linux persists workspace pane widths through private app storage', () async {
     const documents = MethodChannel('dev.keeplune/linux-documents');
     String? stored;
