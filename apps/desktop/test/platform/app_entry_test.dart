@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/app_entry.dart';
@@ -8,6 +9,8 @@ import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/main.dart' show KeepluneApp, VaultWindow, buildVaultWindow;
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
+import 'package:keeplune/platform/macos_services.dart';
+import 'package:keeplune/platform/preference_storage.dart';
 
 class CountingRuntime implements CoreRuntime {
   CountingRuntime({this.pending});
@@ -29,6 +32,14 @@ class EmptyDocuments implements DocumentFiles {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _StartupPreferences implements PreferenceStorage {
+  @override
+  Future<Map<String, dynamic>> read() async => {'restoreRecentVault': false};
+
+  @override
+  Future<Map<String, dynamic>> write(Map<String, dynamic> value) async => value;
+}
+
 void main() {
   testWidgets('runtime startup and ready workspace share the same navigator', (
     tester,
@@ -37,7 +48,8 @@ void main() {
     final runtime = CountingRuntime(pending: pending.future);
     final services = PlatformServices(
       capabilities: {PlatformCapability.coreRuntime},
-      locations: UnsupportedLocations(),
+      locations: const MacosVaultLocations(MethodChannel('test/vault-locations')),
+      preferences: _StartupPreferences(),
       runtime: runtime,
     );
     await tester.pumpWidget(
@@ -73,9 +85,9 @@ void main() {
     final runtime = CountingRuntime(pending: pending.future);
     final services = PlatformServices(
       capabilities: {PlatformCapability.coreRuntime},
-      locations: UnsupportedLocations(),
       runtime: runtime,
       documentFiles: EmptyDocuments(),
+      preferences: _StartupPreferences(),
     );
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
@@ -94,27 +106,28 @@ void main() {
     expect(runtime.starts, 1);
   });
 
-  testWidgets('unsupported host fails before initializing runtime', (
-    tester,
-  ) async {
-    final runtime = CountingRuntime();
-    final services = PlatformServices(
-      capabilities: {},
-      locations: UnsupportedLocations(),
-      runtime: runtime,
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [platformServicesProvider.overrideWithValue(services)],
-        child: const KeepluneApp(
-          home: AppEntry(
-            buildWindow: buildVaultWindow,
+  for (final hasRuntime in [false, true]) {
+    testWidgets('incomplete host fails before initialization with runtime=$hasRuntime', (
+      tester,
+    ) async {
+      final runtime = CountingRuntime();
+      final services = PlatformServices(
+        capabilities: {if (hasRuntime) PlatformCapability.coreRuntime},
+        runtime: runtime,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [platformServicesProvider.overrideWithValue(services)],
+          child: const KeepluneApp(
+            home: AppEntry(
+              buildWindow: buildVaultWindow,
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isA<UnimplementedError>());
-    expect(runtime.starts, 0);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isA<UnimplementedError>());
+      expect(runtime.starts, 0);
+    });
+  }
 }

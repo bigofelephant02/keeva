@@ -153,7 +153,6 @@ void main() {
     final entry = Entry()..name = 'Synthetic.kdbx';
     final services = PlatformServices(
       capabilities: {},
-      locations: UnsupportedLocations(),
       runtime: UnsupportedRuntime(),
       preferences: const ChannelPreferenceStorage(channel),
       documentEntryMetadata: DirectoryEntryMetadataAccess(() async => '/synthetic/metadata'),
@@ -233,7 +232,6 @@ void main() {
       overrides: [
         platformServicesProvider.overrideWithValue(PlatformServices(
           capabilities: {},
-          locations: UnsupportedLocations(),
           runtime: UnsupportedRuntime(),
           systemLockEvents: locks.stream,
         )),
@@ -264,7 +262,6 @@ void main() {
       overrides: [
         platformServicesProvider.overrideWithValue(PlatformServices(
           capabilities: {},
-          locations: UnsupportedLocations(),
           runtime: UnsupportedRuntime(),
           systemLockEvents: locks.stream,
         )),
@@ -290,7 +287,6 @@ void main() {
       overrides: [
         platformServicesProvider.overrideWithValue(PlatformServices(
           capabilities: {},
-          locations: UnsupportedLocations(),
           runtime: UnsupportedRuntime(),
           systemLockEvents: locks.stream,
         )),

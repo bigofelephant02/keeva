@@ -256,10 +256,8 @@ void main() {
   test('unimplemented host never reports success or empty records', () async {
     final services = createPlatformServices(TargetPlatform.iOS);
     expect(services.capabilities, isEmpty);
-    await expectLater(
-      services.locations.lastOpened(),
-      throwsA(isA<UnimplementedError>()),
-    );
+    expect(services.locations, isNull);
+    expect(services.requireVaultLocations, throwsA(isA<UnimplementedError>()));
     await expectLater(
       services.runtime.initialize(),
       throwsA(isA<PlatformFailure>()),
@@ -270,7 +268,6 @@ void main() {
     () async {
       final injected = PlatformServices(
         capabilities: {},
-        locations: UnsupportedLocations(),
         runtime: UnsupportedRuntime(),
       );
       final container = ProviderContainer(

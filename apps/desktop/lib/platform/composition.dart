@@ -54,7 +54,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       capabilities: {
         PlatformCapability.coreRuntime,
       },
-      locations: UnsupportedLocations(),
       systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       runtime: AndroidDocumentRuntime(),
       secureInput: UnsupportedSecureInput(platform.name),
@@ -80,7 +79,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       capabilities: {
         PlatformCapability.coreRuntime,
       },
-      locations: UnsupportedLocations(),
       systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       runtime: LinuxDocumentRuntime(),
       secureInput: UnsupportedSecureInput(platform.name),
@@ -142,7 +140,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
   }
   return PlatformServices(
     capabilities: {},
-    locations: UnsupportedLocations(),
     runtime: UnsupportedRuntime(),
     secureInput: UnsupportedSecureInput(platform.name),
   );
@@ -154,26 +151,4 @@ Never unavailable() =>
 class UnsupportedRuntime implements CoreRuntime {
   @override
   Future<void> initialize() async => unavailable();
-}
-
-class UnsupportedLocations implements VaultLocations {
-  Never _unsupported() {
-    // TODO: Provide vault location access on hosts that use scoped selections.
-    throw UnimplementedError('VaultLocations is not configured for this host');
-  }
-
-  @override
-  Future<VaultLocation?> choose({required String? currentSelection}) async =>
-      _unsupported();
-  @override
-  Future<VaultLocation> reopen(
-    String id, {
-    required String? currentSelection,
-  }) async => _unsupported();
-  @override
-  Future<void> rememberOpened(String selection) async => _unsupported();
-  @override
-  Future<bool> close(String selection) async => _unsupported();
-  @override
-  Future<RecentLocation?> lastOpened() async => _unsupported();
 }

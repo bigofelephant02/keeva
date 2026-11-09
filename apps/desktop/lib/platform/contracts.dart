@@ -105,7 +105,7 @@ abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
 class PlatformServices {
   PlatformServices({
     required Set<PlatformCapability> capabilities,
-    required this.locations,
+    this.locations,
     required this.runtime,
     this.documentFiles,
     this.vaultUnlockAccess,
@@ -134,7 +134,7 @@ class PlatformServices {
     this.useMetaForShortcuts = false,
   }) : capabilities = Set.unmodifiable(capabilities);
   final Set<PlatformCapability> capabilities;
-  final VaultLocations locations;
+  final VaultLocations? locations;
   final CoreRuntime runtime;
   final DocumentFiles? documentFiles;
   final VaultUnlockAccess? vaultUnlockAccess;
@@ -161,6 +161,15 @@ class PlatformServices {
   final Future<void> Function()? applicationExit;
   final WorkspacePaneWidthStorage? paneWidthStorage;
   final bool useMetaForShortcuts;
+  VaultLocations requireVaultLocations() {
+    final access = locations;
+    if (access == null) {
+      // TODO: Supply scoped vault file selection when bringing up this host.
+      throw UnimplementedError('VaultLocations is not configured for this host');
+    }
+    return access;
+  }
+
   Future<void> requestApplicationExit() async {
     final exit = applicationExit;
     if (exit == null) {

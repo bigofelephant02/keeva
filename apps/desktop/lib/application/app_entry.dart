@@ -30,6 +30,7 @@ class AppEntry extends ConsumerWidget {
         'Keelune core runtime is not implemented for this host',
       );
     }
+    if (files == null) services.requireVaultLocations();
     final runtime = ref.watch(sharedCoreRuntimeProvider);
     return BridgeBootstrap(
       key: ObjectKey(runtime),

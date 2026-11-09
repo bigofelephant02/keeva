@@ -271,7 +271,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Map<String, Map<String, dynamic>> get groupIndex => groupList.pickerIndex;
   GroupLocationNode? groupLocationNode(String id) => groupList.locationNode(id);
 
-  VaultLocations get vaultLocations => ref.read(platformServicesProvider).locations;
+  VaultLocations get vaultLocations =>
+      ref.read(platformServicesProvider).requireVaultLocations();
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     choose: () => vaultLocations.choose(currentSelection: sourceSelection),
     reopen: (id) => vaultLocations.reopen(id, currentSelection: sourceSelection),
