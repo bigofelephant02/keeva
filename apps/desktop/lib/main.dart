@@ -6017,6 +6017,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unlock: editing ? null : unlock,
         retry: loadRecentVaults,
         information: sourceNotice,
+        showSettings: !services.supports(PlatformCapability.systemAppMenu),
         canSwitchSelection: !leaving,
         recovering: recovery == VaultRecoveryStatus.detachedCopy,
         alternative: services.readQuickUnlockContext == null ||
