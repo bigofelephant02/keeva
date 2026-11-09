@@ -2805,12 +2805,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<BridgeSaveState> submitEntryMutation(
     BridgeUnlockState current,
     BridgeEntryMutation mutation, {
+    int? expectedRevision,
     bool Function()? isCommandCurrent,
     void Function(BridgeSaveState)? onCommitted,
   }) => submitVaultMutation(
     current,
     (workspace, isCurrent) => workspace.mutateEntry(
       mutation,
+      expectedRevision: expectedRevision,
       isCurrent: isCurrent,
       isCommandCurrent: isCommandCurrent,
       onCommitted: onCommitted,
@@ -2821,12 +2823,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<BridgeSaveState> submitGroupMutation(
     BridgeUnlockState current,
     BridgeGroupMutation mutation, {
+    int? expectedRevision,
     bool Function()? isCommandCurrent,
     void Function(BridgeSaveState)? onCommitted,
   }) => submitVaultMutation(
     current,
     (workspace, isCurrent) => workspace.mutateGroup(
       mutation,
+      expectedRevision: expectedRevision,
       isCurrent: isCurrent,
       isCommandCurrent: isCommandCurrent,
       onCommitted: onCommitted,
@@ -3557,15 +3561,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() => editing = true);
     try {
       bool disabled = false;
+      int? confirmedRevision;
       if (requestedTrash) {
-        final state = await readRecycleBinDisabled(
+        final state = await readRecycleBinPolicy(
           session: current,
           read: access.settings,
           isCurrent: () => valid() && matchesSelection(),
           trashOnly: trashOnly,
         );
         if (state == null) return;
-        disabled = state;
+        disabled = state.disabled;
+        confirmedRevision = state.revision;
         if (disabled) kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
       }
       if (!authorized) {
@@ -3605,17 +3611,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onConflict: () => conflict = true,
         confirm: (isCurrent) async {
           if (requestedTrash && !staged) {
-            final state = await readRecycleBinDisabled(
+            final state = await readRecycleBinPolicy(
               session: current,
               read: access.settings,
               isCurrent: isCurrent,
               trashOnly: trashOnly,
             );
             if (state == null) return MutationSaveResult.revoked;
-            if (state != disabled) {
+            if (state.disabled != disabled || state.revision != confirmedRevision) {
               throw PlatformException(
                 code: 'recycle_policy_changed',
-                message: '回收站设置已改变，请关闭后重新选择操作。',
+                message: '密码库已改变，请关闭后重新确认操作。',
               );
             }
           }
@@ -3648,7 +3654,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     },
                     id: id!,
                     tags: const [],
-                  ), isCommandCurrent: isCurrent, onCommitted: onCommitted)
+                  ), expectedRevision: confirmedRevision,
+                    isCommandCurrent: isCurrent, onCommitted: onCommitted)
                 : submitGroupMutation(current!, BridgeGroupMutation(
                     kind: switch (kind) {
                       'trash_group' => BridgeGroupMutationKind.trash,
@@ -3657,7 +3664,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       _ => throw StateError('Unsupported group operation: $kind'),
                     },
                     id: id,
-                  ), isCommandCurrent: isCurrent, onCommitted: onCommitted),
+                  ), expectedRevision: confirmedRevision,
+                    isCommandCurrent: isCurrent, onCommitted: onCommitted),
             save: (revision) => saveBoundSession(
               current!,
               expectedRevision: revision,

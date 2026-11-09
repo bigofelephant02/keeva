@@ -8,7 +8,7 @@ import 'mutation_save.dart';
 
 /// Keyboard recycle is a trash-only intent. Recheck it before the first
 /// mutation because vault settings can change while confirmation is visible.
-Future<bool?> readRecycleBinDisabled({
+Future<({bool disabled, int revision})?> readRecycleBinPolicy({
   required BridgeUnlockState session,
   required Future<VaultSettingsSnapshot> Function() read,
   required bool Function() isCurrent,
@@ -24,7 +24,7 @@ Future<bool?> readRecycleBinDisabled({
       message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
     );
   }
-  return disabled;
+  return (disabled: disabled, revision: settings.revision);
 }
 
 Widget recycleMutationDialog({

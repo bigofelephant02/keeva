@@ -174,11 +174,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   Future<core.BridgeSaveState> mutateEntry(
     core.BridgeEntryMutation mutation, {
+    int? expectedRevision,
     required bool Function() isCurrent,
     bool Function()? isCommandCurrent,
     void Function(core.BridgeSaveState)? onCommitted,
   }) => _mutate(
-    null,
+    expectedRevision,
     isCurrent,
     (access, confirmed, current) => mutateVaultEntries(
       session,
@@ -234,11 +235,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   Future<core.BridgeSaveState> mutateGroup(
     core.BridgeGroupMutation mutation, {
+    int? expectedRevision,
     required bool Function() isCurrent,
     bool Function()? isCommandCurrent,
     void Function(core.BridgeSaveState)? onCommitted,
   }) => _mutate(
-    null,
+    expectedRevision,
     isCurrent,
     (access, confirmed, current) => mutateVaultGroup(
       session,
