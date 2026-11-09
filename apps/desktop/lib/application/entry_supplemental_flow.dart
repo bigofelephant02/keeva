@@ -16,31 +16,18 @@ DialogRoute<void> entryAttachmentsRoute(
   barrierDismissible: false,
   builder: (dialog) {
     onOpen?.call(dialog);
-    return entryAttachmentsDialog(
-      access: access, id: id, revision: revision, action: action,
+    return AttachmentsDialog(
+      editable: action != null,
+      initialRevision: revision,
+      request: (offset, revision) => access.attachments(id, revision, offset),
+      preview: (name, revision) => access.previewAttachment(id, revision, name),
+      refreshRevision: () async => (await access.detail(id)).revision.toInt(),
+      export: access.canExportAttachment
+          ? (name, revision) => access.exportAttachment(id, revision, name)
+          : null,
+      action: action,
     );
   },
-);
-
-AttachmentsDialog entryAttachmentsDialog({
-  required VaultWorkspaceAccess access,
-  required String id,
-  required int revision,
-  Future<bool> Function(String, Map<String, dynamic>)? action,
-  bool allowAdd = true,
-  bool Function()? isSavePending,
-}) => AttachmentsDialog(
-  editable: action != null,
-  initialRevision: revision,
-  request: (offset, revision) => access.attachments(id, revision, offset),
-  preview: (name, revision) => access.previewAttachment(id, revision, name),
-  refreshRevision: () async => (await access.detail(id)).revision.toInt(),
-  export: access.canExportAttachment
-      ? (name, revision) => access.exportAttachment(id, revision, name)
-      : null,
-  action: action,
-  allowAdd: allowAdd,
-  isSavePending: isSavePending,
 );
 
 HistoryDialog entryHistoryDialog({
@@ -48,7 +35,6 @@ HistoryDialog entryHistoryDialog({
   required String id,
   required int revision,
   required List<TextEditingController> controllers,
-  bool allowCloseWhileStaged = true,
   Future<HistoryRestoreSaveResult> Function(int, int)? restore,
   Future<HistoryRestoreSaveResult> Function(int, int)? remove,
 }) => HistoryDialog(
@@ -65,7 +51,6 @@ HistoryDialog entryHistoryDialog({
           const HistoryRestoreSaveResult(saved: false, staged: false),
   remove: remove,
   editable: restore != null,
-  allowCloseWhileStaged: allowCloseWhileStaged,
   copyField: access.canCopy
       ? (index, revision, name, isCurrent) => access.copyHistoryField(
           id,

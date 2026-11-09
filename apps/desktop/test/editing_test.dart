@@ -1170,11 +1170,14 @@ class SyntheticCore {
         if (args['revision'] != historyRevision)
           throw PlatformException(code: 'core_10');
         historyReads++;
-        if (historyCompletion != null) return historyCompletion!.future;
+        final protected = args['field'] == 'Password';
+        if (protected && historyCompletion != null) {
+          return historyCompletion!.future;
+        }
         return jsonEncode({
           'epoch': 1,
           'revision': historyRevision,
-          'value': 'synthetic old protected value',
+          'value': protected ? 'synthetic old protected value' : 'Historical title',
         });
       case 'detail':
         return jsonEncode({
@@ -4040,8 +4043,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('附件'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '附件…');
       expect(find.text('synthetic.bin'), findsOneWidget);
       expect(core.attachmentExports, 0);
       await tester.tap(find.byTooltip('导出附件'));
@@ -4056,8 +4058,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('附件'));
-    await tester.pumpAndSettle();
+    await openEntryAction(tester, '附件…');
     await tester.tap(find.byKey(const Key('add-attachment')));
     await tester.pumpAndSettle();
     expect(find.text('added.bin'), findsOneWidget);
@@ -4100,10 +4101,9 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..cancelAttachment = true;
       await prepare(tester, core);
-      tester.view.physicalSize = const Size(900, 640);
+      tester.view.physicalSize = const Size(360, 640);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('附件'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '附件…');
       await tester.tap(find.byKey(const Key('add-attachment')));
       await tester.pumpAndSettle();
       expect(core.dirty, isFalse);
@@ -4179,8 +4179,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..readOnly = true;
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('附件'));
-    await tester.pumpAndSettle();
+    await openEntryAction(tester, '附件…');
     expect(find.byKey(const Key('add-attachment')), findsNothing);
     expect(find.byTooltip('删除附件'), findsNothing);
     await tester.tap(find.byTooltip('导出附件'));
@@ -4192,8 +4191,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..attachmentCompletion = Completer<Object?>();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('附件'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '附件…');
       await tester.tap(find.byKey(const Key('add-attachment')));
       await tester.pump();
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -4473,21 +4471,20 @@ void main() {
     },
   );
   testWidgets(
-    'history metadata never reads values until requested and close clears fields',
+    'history keeps protected values masked until requested and close clears fields',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('历史记录'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '历史记录…');
       expect(core.historyReads, 0);
       await tester.tap(find.byKey(const ValueKey('history-0')));
       await tester.pumpAndSettle();
-      expect(core.historyReads, 0);
+      expect(core.historyReads, 1);
       await tester.tap(find.byKey(const ValueKey('history-field-1')));
       await tester.pumpAndSettle();
       final field = tester.widget<TextField>(find.byType(TextField).last);
       expect(field.controller!.text.isNotEmpty, isTrue);
-      expect(field.canRequestFocus, isFalse);
+      expect(field.readOnly, isTrue);
       await tester.tap(find.text('关闭'));
       await tester.pumpAndSettle();
       expect(core.mutations, 0);
@@ -4556,10 +4553,9 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    tester.view.physicalSize = const Size(900, 640);
+    tester.view.physicalSize = const Size(360, 640);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('历史记录'));
-    await tester.pumpAndSettle();
+    await openEntryAction(tester, '历史记录…');
     await tester.tap(find.byKey(const ValueKey('history-0')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore-history')));
@@ -4572,8 +4568,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..historyCompletion = Completer<Object?>();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('历史记录'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '历史记录…');
       await tester.tap(find.byKey(const ValueKey('history-0')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('history-field-1')));
@@ -4588,7 +4583,8 @@ void main() {
         }),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsOneWidget); // Background search only.
+      expect(find.text('synthetic late protected value'), findsNothing);
+      expect(find.text('Historical title'), findsOneWidget);
       expect(core.mutations, 0);
       expect(tester.takeException(), isNull);
     },
@@ -4598,8 +4594,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('历史记录'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '历史记录…');
       await tester.tap(find.byKey(const ValueKey('history-0')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('history-field-1')));
@@ -4628,8 +4623,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..historyTotal = 0;
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('历史记录'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '历史记录…');
       expect(find.text('此条目还没有历史记录'), findsOneWidget);
       expect(
         tester

@@ -116,7 +116,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('刷新历史记录'), findsWidgets);
       expect(core.requests.last['revision'], 0);
-      await tester.tap(find.text('刷新历史记录'));
+      await tester.tap(find.text('重试加载'));
       await tester.pumpAndSettle();
       expect(core.requests.last['revision'], 1);
       expect(core.requests.last['offset'], 0);
@@ -278,7 +278,7 @@ void main() {
         expect(core.mutations, 1);
         expect(core.saves, 2);
         expect(core.dirty, true);
-        expect(find.text('密码库文件已改变'), findsOneWidget);
+        expect(find.text('修改尚未保存'), findsOneWidget);
         await tester.tap(find.text('取消'));
         await tester.pumpAndSettle();
       },
@@ -319,10 +319,10 @@ void main() {
       final core = ReadFlowCore();
       await prepare(tester, core);
       await openHistory(tester);
-      expect(core.historyReads, 0);
+      final reads = core.historyReads;
       await tester.tap(find.byKey(const Key('copy-history-field-1')));
       await tester.pumpAndSettle();
-      expect(core.historyReads, 1);
+      expect(core.historyReads, reads + 1);
       expect(find.text('synthetic old protected value'), findsNothing);
       expect(find.text('已复制历史字段，将自动清除'), findsOneWidget);
     },
