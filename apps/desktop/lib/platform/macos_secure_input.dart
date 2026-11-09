@@ -149,11 +149,20 @@ class _SecureInputState extends State<_SecureInput> {
       if (mounted) setState(() {});
       return null;
     }
-    if (call.method == 'changed' && call.arguments is Map) {
-      final edit = call.arguments as Map;
+    if (_problem != null) return null;
+    if (call.method == 'changed') {
+      final edit = call.arguments;
+      final revision = edit is Map ? edit['revision'] : null;
+      if (edit is! Map || revision is! int || edit['value'] is! String) {
+        _reportFailure(
+          PlatformException(code: 'secure_input_invalid_edit'),
+          StackTrace.current,
+        );
+        return null;
+      }
       if (_syncing) {
         final previous = _pendingEdit?['revision'] as int? ?? -1;
-        if ((edit['revision'] as int? ?? -1) > previous) _pendingEdit = edit;
+        if (revision > previous) _pendingEdit = edit;
       } else {
         _applyEdit(edit);
       }
@@ -188,6 +197,7 @@ class _SecureInputState extends State<_SecureInput> {
   void _applyEdit(Map<dynamic, dynamic> edit) {
     final revision = edit['revision'], value = edit['value'];
     if (!_current ||
+        _problem != null ||
         revision is! int ||
         value is! String ||
         revision <= _nativeRevision)
@@ -216,10 +226,10 @@ class _SecureInputState extends State<_SecureInput> {
 
   Future<void> _synchronize() async {
     final channel = _channel;
-    if (_syncing || channel == null || !_current) return;
+    if (_syncing || channel == null || !_current || _problem != null) return;
     _syncing = true;
     try {
-      while (_desiredText != null && _current) {
+      while (_desiredText != null && _current && _problem == null) {
         final text = _desiredText!;
         _desiredText = null;
         final result = await channel.invokeMapMethod<String, dynamic>(
@@ -240,10 +250,9 @@ class _SecureInputState extends State<_SecureInput> {
       final pending = _pendingEdit;
       _pendingEdit = null;
       if (pending != null && _current) _applyEdit(pending);
-      if (_pendingSubmit && _current) {
-        _pendingSubmit = false;
-        _submit();
-      }
+      final submit = _pendingSubmit;
+      _pendingSubmit = false;
+      if (submit) _submit();
     }
   }
 
@@ -283,8 +292,8 @@ class _SecureInputState extends State<_SecureInput> {
       await _channel?.invokeMethod<void>(method);
     } on MissingPluginException catch (error, stack) {
       _reportFailure(error, stack);
-    } on PlatformException {
-      /* Revoked controls stay empty. */
+    } on PlatformException catch (error, stack) {
+      _reportFailure(error, stack);
     }
   }
 
