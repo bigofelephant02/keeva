@@ -792,7 +792,7 @@ void main() {
     final model = DocumentVaults(files, _Runtime());
     addTearDown(model.dispose);
 
-    await model.loadRecent(restoreOnStartup: true);
+    await model.restoreStartup();
     expect(model.canReselect, isTrue);
     expect(model.name, isNull);
     expect(model.recent, [location]);
@@ -1160,7 +1160,7 @@ void main() {
     final model = DocumentVaults(_Files(), _Runtime());
     addTearDown(model.dispose);
 
-    final loading = model.loadRecent(restoreOnStartup: true);
+    final loading = model.restoreStartup();
     await Future<void>.delayed(Duration.zero);
     expect(core.opened, 1);
     model.lock();

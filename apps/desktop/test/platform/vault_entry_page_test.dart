@@ -20,7 +20,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override bool get restoring => false;
   @override VaultWorkspaceAccess? get workspace => null;
   @override
-  Future<void> loadRecent({bool restoreOnStartup = false}) async {}
+  Future<void> restoreStartup() async {}
   @override
   bool busy = false;
   @override

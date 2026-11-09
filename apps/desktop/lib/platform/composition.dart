@@ -48,7 +48,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     return PlatformServices(
       capabilities: {
         PlatformCapability.coreRuntime,
-        PlatformCapability.documentEntry,
         PlatformCapability.documentCreation,
       },
       locations: UnsupportedLocations(),
@@ -73,7 +72,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     return PlatformServices(
       capabilities: {
         PlatformCapability.coreRuntime,
-        PlatformCapability.documentEntry,
         PlatformCapability.documentCreation,
       },
       locations: UnsupportedLocations(),
@@ -108,8 +106,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     return PlatformServices(
       capabilities: {
         PlatformCapability.systemAppMenu,
-        PlatformCapability.vaultLocations,
-        PlatformCapability.recentLocations,
         PlatformCapability.coreRuntime,
       },
       locations: const MacosVaultLocations(channel),

@@ -30,7 +30,7 @@ enum VaultCreationOutcome { opened, retry, retrySameDestination, selectAnother, 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
   bool get restoring;
-  Future<void> loadRecent({bool restoreOnStartup = false});
+  Future<void> restoreStartup();
   bool get busy;
   String? get error;
   bool get canReselect;
@@ -133,13 +133,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   String? _recentWriteError;
   bool _disposed = false;
 
-  Future<void> loadRecent({bool restoreOnStartup = false}) async {
+  Future<void> restoreStartup() async {
     _recentWriteError = null;
     final generation = _generation;
-    if (!restoreOnStartup) {
-      await vaultOpenFlow.refresh(active: () => !_disposed, changed: notifyListeners);
-      return;
-    }
     await vaultOpenFlow.restore(
       readPreference: () async => await restoreRecentOnStartup?.call() ?? true,
       active: () => !_disposed,
@@ -232,7 +228,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           return true;
         },
         adopt: (selected) => _adopt(selected, generation, recentId: recentId),
-        recentChanged: notifyListeners,
         release: (selected) async {
           if (_document?.id != selected.id) await files.release(selected.id);
         },
@@ -369,12 +364,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         outcome = VaultCreationOutcome.checkDestination;
         try {
-          await vaultOpenFlow.adoptSelection(
-            published,
-            isCurrent: () => !_disposed && generation == _generation,
-            adopt: (selected) => _adopt(selected, generation),
-            recentChanged: notifyListeners,
-          );
+          await _adopt(published, generation);
         } catch (_) {
           throw vaultCreatedNotOpened();
         }
@@ -422,12 +412,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         return false;
       }
       final selected = await vaultOpenFlow.reload(location.selection);
-      await vaultOpenFlow.adoptSelection(
-        selected,
-        isCurrent: current,
-        adopt: (selected) => _adopt(selected, generation),
-        recentChanged: notifyListeners,
-      );
+      await _adopt(selected, generation);
     } catch (_) {
       if (!creation.created) rethrow;
       throw vaultCreatedNotOpened();

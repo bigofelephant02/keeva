@@ -135,31 +135,19 @@ void main() {
     expect(released, ['reloaded']);
   });
 
-  test('a retired selection cannot publish its recent refresh', () async {
-    final started = Completer<void>();
-    final recent = Completer<List<RecentLocation>>();
-    var current = true;
+  test('opening a vault does not reload startup records', () async {
     final flow = VaultOpenFlow<String>(
       choose: () async => 'selected',
       reopen: (id) async => id,
       reload: (id) async => id,
-      readRecent: () {
-        started.complete();
-        return recent.future;
-      },
+      readRecent: () async => fail('opening a vault must not read startup records'),
     );
-    final opening = flow.open(
+    expect(await flow.open(
       recentId: null,
-      isCurrent: () => current,
+      isCurrent: () => true,
       adopt: (selected) => expect(selected, 'selected'),
       release: (_) async {},
-      recentChanged: () => fail('the old selection must not publish records'),
-    );
-    await started.future;
-    current = false;
-    recent.complete([const RecentLocation(id: 'selected', name: 'Selected.kdbx')]);
-    expect(await opening, isFalse);
-    expect(flow.records, isEmpty);
+    ), isTrue);
   });
 
   test('a newer recent refresh supersedes pending startup restoration', () async {

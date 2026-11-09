@@ -1704,7 +1704,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return true;
         },
         adopt: (opened) => setState(() => adoptLocation(opened)),
-        recentChanged: () => setState(() {}),
         release: (opened) => releaseLateLocation(locations, opened),
       ));
     } on PlatformException catch (e) {
@@ -3354,15 +3353,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         message: '无法确认副本位置，请重新打开密码库核对',
       );
     }
-    await vaultOpenFlow.adoptSelection(
-      result,
-      isCurrent: () => mounted && started == operation && sourceSelection == selection,
-      adopt: (opened) {
-        setState(() => adoptLocation(opened));
-        onCopied?.call(selection);
-      },
-      recentChanged: () => setState(() {}),
-    );
+    setState(() => adoptLocation(result));
+    onCopied?.call(selection);
     if (!mounted || started != operation || sourceSelection != selection) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));
@@ -3576,15 +3568,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!mounted || started != operation || result == null) return;
     final selection = result.location.selection;
     bool current() => mounted && started == operation && sourceSelection == selection;
-    await vaultOpenFlow.adoptSelection(
-      result.location,
-      isCurrent: current,
-      adopt: (opened) => setState(() {
-        adoptLocation(opened);
-        error = null;
-      }),
-      recentChanged: () => setState(() {}),
-    );
+    setState(() {
+      adoptLocation(result.location);
+      error = null;
+    });
     if (current()) await unlockWithRecovery(suppliedSecret: result.password);
   }
 

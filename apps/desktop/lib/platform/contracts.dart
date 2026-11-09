@@ -19,10 +19,7 @@ import 'recovery_copy_access.dart';
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
 enum PlatformCapability {
-  vaultLocations,
-  recentLocations,
   coreRuntime,
-  documentEntry,
   documentCreation,
   systemAppMenu,
 }

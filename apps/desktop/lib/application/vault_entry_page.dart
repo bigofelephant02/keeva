@@ -67,7 +67,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   void initState() {
     super.initState();
     model.addListener(changed);
-    unawaited(model.loadRecent(restoreOnStartup: true));
+    unawaited(model.restoreStartup());
   }
 
   void changed() {
