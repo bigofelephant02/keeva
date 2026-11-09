@@ -22,7 +22,8 @@ VaultCreationOutcome nextVaultCreationOutcome(
   VaultCreationAttempt? attempt, {
   PlatformException? failure,
 }) {
-  if (failure?.code == vaultCreatedNotOpenedCode) {
+  if (failure?.code == vaultCreatedNotOpenedCode ||
+      failure?.code == _creationRetirementUnconfirmed) {
     return VaultCreationOutcome.checkDestination;
   }
   if (attempt?.created == true) return VaultCreationOutcome.openCreated;
@@ -32,6 +33,7 @@ VaultCreationOutcome nextVaultCreationOutcome(
   return VaultCreationOutcome.retry;
 }
 
+const _creationRetirementUnconfirmed = 'creation_retirement_unconfirmed';
 const vaultCreationUnconfirmedMessage = '无法确认密码库是否已创建，请先检查保存位置。';
 
 PlatformException vaultCreatedNotOpened() => PlatformException(
@@ -315,6 +317,11 @@ class VaultCreationAttempt {
   }
 }
 
+PlatformException _retirementUnconfirmed() => PlatformException(
+  code: _creationRetirementUnconfirmed,
+  message: '无法确认创建操作已取消，请先检查保存位置。',
+);
+
 Future<void> _retireCreation(
   VaultCreationAccess access,
   String attempt, {
@@ -328,13 +335,20 @@ Future<void> _retireCreation(
         request: BigInt.from(request),
       );
     }
-  } on frb.BridgeVaultCreationError {
-    // Revoking the file grant still retires the candidate's scope.
+  } on frb.BridgeVaultCreationError catch (failure) {
+    // The matching platform scope may already have withdrawn the request.
+    if (failure != frb.BridgeVaultCreationError.invalidHandle) {
+      throw _retirementUnconfirmed();
+    }
   } on Exception {
-    // Transport failures must not prevent platform cleanup.
+    throw _retirementUnconfirmed();
   } finally {
     // The caller knows the attempt even when the grant reply was lost.
-    await access.close(attempt);
+    try {
+      await access.close(attempt);
+    } on Exception {
+      throw _retirementUnconfirmed();
+    }
   }
 }
 
