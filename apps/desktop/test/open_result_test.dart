@@ -12,13 +12,5 @@ void main() {
     expect(value!.name, 'synthetic.kdbx');
     expect(value.selection, 'source');
     expect(VaultLocation.parse({'name': 'x', 'selection': ''}), isNull);
-    expect(
-      VaultLocation.parse({
-        'name': 'x',
-        'selection': 's',
-        'readOnlyNotice': 7,
-      }),
-      isNull,
-    );
   });
 }

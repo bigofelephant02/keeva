@@ -1256,6 +1256,10 @@ class CoreBridge {
                   activeSession == nil, local == nil else {
                 result(FlutterError(code: "stale", message: "密码库已切换，请重新打开", details: nil)); return
             }
+            guard let recovery = workspace, let id = sourceID, let url = vaultURL else {
+                result(FlutterError(code: "recovery_unavailable", message: "无法检查此前保留的修改，请重新打开密码库", details: nil))
+                return
+            }
             restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
             unlockEditingSelection?.close(); unlockEditingSelection = nil
             unlockPublication = nil
@@ -1264,8 +1268,7 @@ class CoreBridge {
                 // and read-only unlocks need the same lost-response cleanup.
                 let ownership = try NativeUnlockAttemptRegistration(host: host, source: source.source)
                 let scope: NativeRestoreScopeRegistration?
-                if let recovery = workspace, let id = sourceID, let url = vaultURL,
-                   let writes = writeAccess, let write = writeCapability, writes.isCurrent(write) {
+                if let writes = writeAccess, let write = writeCapability, writes.isCurrent(write) {
                     scope = try NativeRestoreScopeRegistration(host: host, source: source.source, sourceID: id,
                         name: url.lastPathComponent, vaultAccess: writes, vault: write,
                         recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
@@ -1275,7 +1278,7 @@ class CoreBridge {
                 unlockEditingSelection = choice
                 unlockPublication = (attempt, selectionID, source.source)
                 var transport: [String: Any] = ["host": host, "source": source.source, "selection": selectionID,
-                    "requestEditable": workspace != nil && sourceID != nil, "ticket": attempt,
+                    "requestEditable": true, "ticket": attempt,
                     "unlockAttempt": ownership.registration]
                 if let scope { transport["existingGrantRegistration"] = scope.registration }
                 result(transport)

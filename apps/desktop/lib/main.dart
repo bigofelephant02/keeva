@@ -214,7 +214,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final entryListFocus = FocusNode();
   final inspectorActionFocus = FocusNode();
   Timer? timer;
-  String? error, sourceNotice;
+  String? error;
   final entrySelection = WorkspaceEntrySelection();
   String? get selected => entrySelection.id;
   String? get name => mounted ? sessionController.selectedFilename : null;
@@ -1446,7 +1446,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     dirty = false;
     authorized = false;
     recovery = VaultRecoveryStatus.none;
-    sourceNotice = null;
     entryList.reset();
     clearSelection();
     password.clear();
@@ -1639,7 +1638,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void adoptLocation(VaultLocation location) {
     clearView(selection: (id: location.selection, filename: location.name));
-    sourceNotice = location.readOnlyNotice;
   }
 
   Future<void> Function(String) bindLocationRelease(VaultLocations locations) =>
@@ -4477,7 +4475,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       editable: canWriteVault,
       editTooltip: canWriteVault
           ? '编辑条目'
-          : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
+          : '当前密码库为只读，无法编辑条目',
       inspector: inspector,
       access: access,
       entryId: id,
@@ -4600,12 +4598,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     title: vaultTitle ?? widget.unlockedTitle ?? '密码库',
     commands: commands,
     notices: [
-      if (sourceNotice != null)
-        VaultWorkspaceNotice(
-          sourceNotice!,
-          key: const Key('read-only-notice'),
-          actions: [(label: '重新打开', run: commandHandler(AppCommand.open))],
-        ),
       if (error != null && !showPasswordError)
         VaultWorkspaceNotice(
           error!,
@@ -4798,7 +4790,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           canReselect: vaultReselectionAvailable,
           password: password,
           unlock: editing ? null : unlock,
-          information: sourceNotice,
           canSwitchSelection: !leaving,
           quickUnlock: services.readQuickUnlockContext == null
               ? null

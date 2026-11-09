@@ -279,10 +279,8 @@ void main() {
   test('creation sends secrets only to Rust and chooses one target', () async {
     final request = (await prepare())!;
     expect(await request.createOrCheck(), true);
-    opened!['readOnlyNotice'] = 'Synthetic read-only notice';
     final location = await request.openCreated();
     expect(location.selection, 'created-source');
-    expect(location.readOnlyNotice, 'Synthetic read-only notice');
     await request.close();
     await request.close();
     expect(api.events, ['prepare', 'create', 'cancel']);

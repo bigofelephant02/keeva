@@ -38,25 +38,20 @@ class VaultLocation {
   const VaultLocation({
     required this.selection,
     required this.name,
-    this.readOnlyNotice,
   });
   final String selection, name;
-  final String? readOnlyNotice;
 
   static VaultLocation? parse(Object? raw) {
     if (raw is! Map) return null;
     final selection = raw['selection'];
     final name = raw['name'];
-    final notice = raw['readOnlyNotice'];
     if (selection is! String || selection.isEmpty ||
-        name is! String || name.isEmpty ||
-        (notice != null && notice is! String)) {
+        name is! String || name.isEmpty) {
       return null;
     }
     return VaultLocation(
       selection: selection,
       name: name,
-      readOnlyNotice: notice as String?,
     );
   }
 }

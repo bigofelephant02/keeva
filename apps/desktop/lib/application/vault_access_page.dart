@@ -32,15 +32,13 @@ class VaultAccessState {
 
 Widget? vaultAccessNotice({
   required String? error,
-  String? information,
   VoidCallback? reselect,
 }) {
-  final message = error ?? information;
-  if (message == null) return null;
+  if (error == null) return null;
   return KNotice(
-    message,
+    error,
     key: const Key('entry-feedback'),
-    kind: error == null ? KNoticeKind.info : KNoticeKind.error,
+    kind: KNoticeKind.error,
     action: reselect == null
         ? null
         : KButton('重新选择', kind: KButtonKind.quiet, onPressed: reselect),
@@ -59,14 +57,13 @@ class VaultAccessPresentation {
     required this.canReselect,
     required this.password,
     required this.unlock,
-    this.information,
     this.showCreate = true,
     this.canSwitchSelection = true,
     this.quickUnlock,
     this.showQuickUnlock = false,
   });
 
-  final String? selection, name, vaultTitle, error, information;
+  final String? selection, name, vaultTitle, error;
   final bool restoring, busy, canReselect, showCreate, canSwitchSelection;
   final bool showQuickUnlock;
   final TextEditingController password;
@@ -93,7 +90,6 @@ class VaultAccessPresentation {
           ? null
           : vaultAccessNotice(
               error: error,
-              information: information,
               reselect: canReselect ? commands.callback(AppCommand.open) : null,
             ),
       passwordError: passwordError,
