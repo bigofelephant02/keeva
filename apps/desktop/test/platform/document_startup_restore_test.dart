@@ -25,6 +25,7 @@ import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
+import 'package:keeplune/platform/preference_storage.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/android_documents.dart';
@@ -39,6 +40,16 @@ final document = SelectedDocument(
   location.name,
   '/synthetic/vault.kdbx',
 );
+
+class _Preferences implements PreferenceStorage {
+  const _Preferences();
+
+  @override
+  Future<Map<String, dynamic>> read() async => {};
+
+  @override
+  Future<Map<String, dynamic>> write(Map<String, dynamic> value) async => value;
+}
 
 class _Files implements DocumentFiles {
   int reopened = 0;
@@ -1163,6 +1174,7 @@ void main() {
       runtime: _Runtime(),
       documentFiles: _EditingFiles(),
       systemLockEvents: locks.stream,
+      preferences: const _Preferences(),
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
     );
     await tester.pumpWidget(ProviderScope(
@@ -1388,6 +1400,7 @@ void main() {
         runtime: _Runtime(),
         documentFiles: files,
         systemLockEvents: locks.stream,
+        preferences: const _Preferences(),
         documentEditingSaveAccess: (writer, policy) =>
             LinuxDocumentSafeWriteAccess(writer, policy, channel: channel),
       );

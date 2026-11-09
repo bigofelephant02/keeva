@@ -46,6 +46,7 @@ class AppEntry extends ConsumerWidget {
                   runtime: runtime,
                   windowSession: windowRef.read(windowSessionProvider),
                   preferences: () => ref.read(appPreferencesProvider),
+                  readSavePolicy: ref.read(appPreferencesProvider.notifier).readSavePolicy,
                   restoreRecentOnStartup: () => ref
                       .read(appPreferencesProvider.notifier)
                       .restoreRecentOnStartup(),

@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'last_opened_file.dart';
 import '../bridge/editing_state.dart';
-import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSavePolicy, BridgeSafeSaveRequest;
+import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSaveRequest;
 import 'attachment_staging_access.dart';
 import 'contracts.dart';
 import 'core_runtime.dart';
@@ -247,7 +247,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
 
   final MethodChannel channel;
   final int writer;
-  final BridgeSafeSavePolicy Function() readPolicy;
+  final ReadSavePolicy readPolicy;
   ({int host, int handle, int epoch, String selection})? _owner;
   Future<int?>? _registration;
   Future<void>? _closing;
@@ -293,6 +293,8 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     final owner = _identity(session);
     if (_closing != null || (_owner != null && _owner != owner)) return null;
     _owner = owner;
+    final policy = await readPolicy();
+    if (_closing != null) return null;
     final request = _registration ??= _register(session);
     final id = await request;
     if (_closing != null || id == null || id <= 0) return null;
@@ -304,7 +306,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
         epoch: BigInt.from(session.epoch),
         registration: BigInt.from(id),
       ),
-      policy: readPolicy(),
+      policy: policy,
     );
   }
 

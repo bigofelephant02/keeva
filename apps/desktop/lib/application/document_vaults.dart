@@ -71,18 +71,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required CoreRuntime runtime,
     required WindowSessionController windowSession,
     required AppPreferences Function() preferences,
+    required ReadSavePolicy readSavePolicy,
     required Future<bool> Function() restoreRecentOnStartup,
   }) {
-    core.BridgeSafeSavePolicy readPolicy() {
-      final current = preferences();
-      return core.BridgeSafeSavePolicy(
-        automaticEnabled: current.backupEnabled,
-        retentionLimit: current.backupLimit,
-      );
-    }
-
     SafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
-        factory == null ? null : (writer) => factory(writer, readPolicy);
+        factory == null ? null : (writer) => factory(writer, readSavePolicy);
 
     return DocumentVaults(
       files,

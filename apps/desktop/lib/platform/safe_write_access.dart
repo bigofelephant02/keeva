@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
@@ -34,9 +36,11 @@ abstract interface class SafeWriteAccess {
   });
 }
 
+typedef ReadSavePolicy = FutureOr<BridgeSafeSavePolicy> Function();
+
 typedef DocumentSaveAccessFactory = SafeWriteAccess Function(
   int writer,
-  BridgeSafeSavePolicy Function() readPolicy,
+  ReadSavePolicy readPolicy,
 );
 
 abstract interface class AttachmentWriteAccess implements SafeWriteAccess {
@@ -47,14 +51,14 @@ abstract interface class AttachmentWriteAccess implements SafeWriteAccess {
 }
 
 typedef SessionSaveAccessFactory = SafeWriteAccess Function(
-  Future<BridgeSafeSavePolicy> Function() readPolicy,
+  ReadSavePolicy readPolicy,
 );
 
 class ChannelSafeWriteAccess implements SafeWriteAccess {
   const ChannelSafeWriteAccess(this.channel, this.readPolicy);
 
   final MethodChannel channel;
-  final Future<BridgeSafeSavePolicy> Function() readPolicy;
+  final ReadSavePolicy readPolicy;
 
   @override
   Future<SafeWriteScope?> scope(BridgeUnlockState session) async {
