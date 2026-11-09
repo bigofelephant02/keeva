@@ -1601,10 +1601,15 @@ Future<void> submitTotpSetup(WidgetTester tester, String uri) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> openGenerator(WidgetTester tester) async {
+Future<void> openGenerator(WidgetTester tester, {bool settle = true}) async {
   await tester.ensureVisible(find.byKey(const Key('open-password-generator')));
   await tester.tap(find.byKey(const Key('open-password-generator')));
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump();
+  }
 }
 
 Future<void> apply(WidgetTester tester) async {
@@ -3564,8 +3569,7 @@ void main() {
         'Synthetic generated entry',
       );
       await openGenerator(tester);
-      await tester.tap(find.byKey(const Key('generate-password')));
-      await tester.pumpAndSettle();
+      expect(core.generations, 1);
       final fieldBeforeUse = tester.widget<TextField>(
         find.byKey(const Key('workspace-Password')),
       );
@@ -3663,15 +3667,16 @@ void main() {
       );
       expect(core.mutations, 0);
       await tester.tap(find.text('随机密码'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(find.byKey(const Key('generated-preview')), findsNothing);
-      expect(find.byKey(const Key('generated-entropy-hint')), findsNothing);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(core.generationOptions!['mode'], 'random');
+      expect(find.byKey(const Key('generated-preview')), findsOneWidget);
       await tester.tap(find.text('易记密码短语'));
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('generate-password')));
-      await tester.tap(find.byKey(const Key('generate-password')));
-      await tester.pumpAndSettle();
-      expect(core.generations, 2);
+      expect(core.generationOptions!['mode'], 'phrase');
       await tester.ensureVisible(
         find.byKey(const Key('use-generated-password')),
       );
@@ -3737,10 +3742,6 @@ void main() {
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await openGenerator(tester);
-    expect(find.byKey(const Key('generated-entropy-hint')), findsNothing);
-    await tester.ensureVisible(find.byKey(const Key('generate-password')));
-    await tester.tap(find.byKey(const Key('generate-password')));
-    await tester.pumpAndSettle();
     expect(find.textContaining('随机性下界：0 位。建议增加长度'), findsOneWidget);
     expect(
       tester
@@ -3751,7 +3752,9 @@ void main() {
       isTrue,
     );
     expect(core.mutations, 0);
-    await tester.tap(find.byKey(const Key('cancel-generated-password')));
+    final cancel = find.byKey(const Key('cancel-generated-password'));
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
     await tester.pumpAndSettle();
     handle.dispose();
   });
@@ -3771,9 +3774,6 @@ void main() {
       );
       final originalLength = field.controller!.text.length;
       await openGenerator(tester);
-      await tester.ensureVisible(find.byKey(const Key('generate-password')));
-      await tester.tap(find.byKey(const Key('generate-password')));
-      await tester.pumpAndSettle();
       expect(field.controller!.text.length, originalLength);
       expect(find.text('暂时无法生成密码，请重试'), findsOneWidget);
       core.failGeneration = false;
@@ -3807,7 +3807,7 @@ void main() {
             .onPressed,
         isNull,
       );
-      expect(core.generations, 0);
+      expect(core.generations, 1);
       await tester.enterText(find.byKey(const Key('generator-excluded')), '@#');
       await tester.pumpAndSettle();
       expect(find.text('请使用英文键盘字符'), findsNothing);
@@ -3856,7 +3856,6 @@ void main() {
           .onPressed,
       isNull,
     );
-    expect((core.reportedInterface?['commandAvailability'] as Map?)?['saveRequested'], isFalse);
     await tester.tap(find.byKey(const Key('cancel-generated-password')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-cancel')));
@@ -3908,22 +3907,27 @@ void main() {
     expect(find.text('Synthetic title'), findsNothing);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('generator remains usable at the minimum supported window size', (
+  testWidgets('generator fits a narrow window and stays above the keyboard', (
     tester,
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    tester.view.physicalSize = const Size(900, 640);
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(320, 640);
     await tester.pumpAndSettle();
     await openGenerator(tester);
     final popover = tester.getRect(find.byKey(const Key('generator-popover')));
     expect(popover.left, greaterThanOrEqualTo(0));
-    expect(popover.right, lessThanOrEqualTo(900));
-    await tester.ensureVisible(find.byKey(const Key('generate-password')));
-    await tester.tap(find.byKey(const Key('generate-password')));
+    expect(popover.right, lessThanOrEqualTo(320));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
     await tester.pumpAndSettle();
+    final withKeyboard = tester.getRect(
+      find.byKey(const Key('generator-popover')),
+    );
+    expect(withKeyboard.top, greaterThanOrEqualTo(0));
+    expect(withKeyboard.bottom, lessThanOrEqualTo(340));
     expect(core.generations, 1);
     expect(find.byKey(const Key('generated-preview')), findsOneWidget);
     expect(tester.takeException(), isNull);

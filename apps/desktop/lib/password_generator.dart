@@ -1,6 +1,7 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,8 +36,6 @@ class PasswordGenerator extends StatefulWidget {
 
 class _PasswordGeneratorState extends State<PasswordGenerator> {
   final OverlayPortalController portal = OverlayPortalController();
-  final LayerLink anchor = LayerLink();
-  final GlobalKey anchorKey = GlobalKey();
   final FocusNode popoverFocus = FocusNode(debugLabel: 'password generator');
   final FocusNode triggerFocus = FocusNode(
     debugLabel: 'password generator trigger',
@@ -181,23 +180,39 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   @override
   Widget build(BuildContext context) => widget.inline
       ? SingleChildScrollView(primary: false, child: _panel(context))
-      : OverlayPortal(
+      : OverlayPortal.overlayChildLayoutBuilder(
           controller: portal,
-          overlayChildBuilder: (overlayContext) {
-            final box =
-                anchorKey.currentContext?.findRenderObject() as RenderBox?;
-            final screen = MediaQuery.sizeOf(context);
-            final position = box?.localToGlobal(Offset.zero) ?? Offset.zero;
-            final size = box?.size ?? const Size(48, 48);
-            const width = 340.0;
-            final below = screen.height - position.dy - size.height;
-            final above = position.dy;
-            final showAbove = below < 330 && above > below;
-            final available = (showAbove ? above : below) - 16;
-            final panelHeight = available.clamp(180.0, 440.0);
-            final dx = (screen.width - position.dx < width + 12)
-                ? -width + size.width
-                : 0.0;
+          overlayChildBuilder: (overlayContext, layout) {
+            // The surrounding Scaffold already consumed the keyboard inset.
+            // The overlay still occupies the full Flutter view.
+            final media = MediaQueryData.fromView(View.of(overlayContext));
+            final anchor = MatrixUtils.transformRect(
+              layout.childPaintTransform,
+              Offset.zero & layout.childSize,
+            );
+            const margin = 8.0;
+            final left = media.padding.left + margin;
+            final right = layout.overlaySize.width - media.padding.right - margin;
+            final top = media.padding.top + margin;
+            final bottom = layout.overlaySize.height -
+                math.max(media.padding.bottom, media.viewInsets.bottom) -
+                margin;
+            final width = math.min(340.0, right - left);
+            final viewportHeight = bottom - top;
+            if (width <= 0 || viewportHeight <= 0) {
+              return const SizedBox.shrink();
+            }
+            final aboveEdge = (anchor.top - margin).clamp(top, bottom);
+            final belowEdge = (anchor.bottom + margin).clamp(top, bottom);
+            final below = bottom - belowEdge;
+            final above = aboveEdge - top;
+            final detached = math.max(above, below) < 180;
+            final showAbove = !detached && below < 330 && above > below;
+            final height = math.min(
+              440.0,
+              detached ? viewportHeight : (showAbove ? above : below),
+            );
+            final panelLeft = anchor.left.clamp(left, right - width);
             return Focus(
               focusNode: popoverFocus,
               onKeyEvent: (node, event) {
@@ -217,13 +232,16 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                       onTap: closePreview,
                     ),
                   ),
-                  CompositedTransformFollower(
-                    link: anchor,
-                    showWhenUnlinked: false,
-                    offset: Offset(
-                      dx,
-                      showAbove ? -panelHeight - 8 : size.height + 8,
-                    ),
+                  Positioned(
+                    left: panelLeft,
+                    top: detached
+                        ? top
+                        : showAbove
+                        ? null
+                        : belowEdge,
+                    bottom: showAbove
+                        ? layout.overlaySize.height - aboveEdge
+                        : null,
                     child: Material(
                       key: const Key('generator-popover'),
                       elevation: 8,
@@ -232,9 +250,12 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
                           maxWidth: width,
-                          maxHeight: panelHeight,
+                          maxHeight: height,
                         ),
-                        child: SingleChildScrollView(primary: false, child: _panel(context)),
+                        child: SingleChildScrollView(
+                          primary: false,
+                          child: _panel(context),
+                        ),
                       ),
                     ),
                   ),
@@ -242,19 +263,15 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               ),
             );
           },
-          child: CompositedTransformTarget(
-            key: anchorKey,
-            link: anchor,
-            child: Semantics(
-              container: true,
-              explicitChildNodes: true,
-              child: KIconButton(
-                key: const Key('open-password-generator'),
-                focusNode: triggerFocus,
-                tooltip: '生成密码',
-                onPressed: widget.enabled ? openPreview : null,
-                icon: const Icon(Icons.casino_outlined, semanticLabel: '生成密码'),
-              ),
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            child: KIconButton(
+              key: const Key('open-password-generator'),
+              focusNode: triggerFocus,
+              tooltip: '生成密码',
+              onPressed: widget.enabled ? openPreview : null,
+              icon: const Icon(Icons.casino_outlined, semanticLabel: '生成密码'),
             ),
           ),
         );

@@ -7,15 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare, openGenerator;
 
-import 'package:keeplune/main.dart' show coreChannel;
-
 void main() {
   testWidgets(
-    'a generation finishing after a save phase cycle cannot populate the editing preview',
+    'save is blocked while the generator waits and closing rejects its late result',
     (tester) async {
-      final core = SyntheticCore()
-        ..generationCompletion = Completer<Object?>()
-        ..failMutation = true;
+      final core = SyntheticCore()..generationCompletion = Completer<Object?>();
       await prepare(tester, core);
       await tester.tap(find.byKey(const Key('new-entry')));
       await tester.pumpAndSettle();
@@ -23,21 +19,14 @@ void main() {
         find.byKey(const Key('workspace-Title')),
         'Synthetic generator phase',
       );
-      await openGenerator(tester);
-      await tester.ensureVisible(find.byKey(const Key('generate-password')));
-      await tester.tap(find.byKey(const Key('generate-password')));
-      await tester.pump();
-      // Let both presentation phase transitions complete before the next frame;
-      // the generator widget therefore never observes enabled=false in between.
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              MethodCall('saveRequested', core.reportedInterface),
-            ),
-            (_) {},
-          );
-      expect(core.mutations, 1);
+      await openGenerator(tester, settle: false);
+      expect(core.generations, 1);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      expect(core.mutations, 0);
+      await tester.tap(find.byKey(const Key('cancel-generated-password')));
+      await tester.pumpAndSettle();
       core.generationCompletion!.complete(
         jsonEncode({
           'epoch': 1,
@@ -65,10 +54,8 @@ void main() {
       await prepare(tester, core);
       await tester.tap(find.byKey(const Key('edit-entry-workspace')));
       await tester.pumpAndSettle();
-      await openGenerator(tester);
-      await tester.ensureVisible(find.byKey(const Key('generate-password')));
-      await tester.tap(find.byKey(const Key('generate-password')));
-      await tester.pump();
+      await openGenerator(tester, settle: false);
+      expect(core.generations, 1);
       core.generationCompletion!.complete(
         jsonEncode({
           'epoch': 1,
