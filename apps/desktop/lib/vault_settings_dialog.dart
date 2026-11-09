@@ -1,6 +1,8 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:convert';
 
+import 'src/rust/api.dart' show BridgeVaultMetadataMutation;
+
 import 'package:flutter/material.dart';
 
 import 'bridge/vault_settings.dart';
@@ -78,7 +80,7 @@ class VaultSettingsDialog extends StatefulWidget {
   final ValueChanged<VaultSettingsDraft>? onDraftCaptured;
   final VaultSettingsInputs inputs;
   final bool readOnly, canChangeCredentials;
-  final Future<VaultSettingsSaveResult> Function(Map<String, dynamic>) apply;
+  final Future<VaultSettingsSaveResult> Function(BridgeVaultMetadataMutation) apply;
 
   @override
   State<VaultSettingsDialog> createState() => _VaultSettingsDialogState();
@@ -91,7 +93,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   bool working = false, staged = false, confirmed = false, discarding = false;
   String? error;
   bool retryBlocked = false;
-  Map<String, dynamic>? pending;
+  BridgeVaultMetadataMutation? pending;
   bool get current => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
   bool get editable => !widget.readOnly && !working && !staged && !retryBlocked;
 
@@ -195,18 +197,19 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
         return;
       }
       if (!changed) return;
-      pending = {
-        'kind': 'edit_metadata',
-        'revision': widget.snapshot.revision,
-        if (name != (widget.snapshot.name ?? '')) 'name': name,
-        if (items != widget.snapshot.historyMaxItems)
-          'history_max_items': items!.toInt(),
-        if (size != widget.snapshot.historyMaxSize)
-          'history_max_size': size!.toInt(),
-        if (historyChanged) 'confirm_history_pruning': true,
-        if (recycleEnabled != widget.snapshot.recycleBinEnabled)
-          'recycle_bin_enabled': recycleEnabled,
-      };
+      pending = BridgeVaultMetadataMutation(
+        name: name != (widget.snapshot.name ?? '') ? name : null,
+        historyMaxItems: items != widget.snapshot.historyMaxItems
+            ? items!.toInt()
+            : null,
+        historyMaxSize: size != widget.snapshot.historyMaxSize
+            ? size!.toInt()
+            : null,
+        confirmHistoryPruning: historyChanged,
+        recycleBinEnabled: recycleEnabled != widget.snapshot.recycleBinEnabled
+            ? recycleEnabled
+            : null,
+      );
     }
     if (!staged)
       widget.onDraftCaptured?.call(

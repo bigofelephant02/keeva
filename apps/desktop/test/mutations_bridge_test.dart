@@ -203,15 +203,19 @@ void main() {
   test(
     'metadata preserves observed revision and signed unlimited values',
     () async {
-      await mutate({
-        'kind': 'edit_metadata',
-        'revision': 4,
-        'name': 'Name',
-        'history_max_items': -1,
-        'history_max_size': 9223372036854775807,
-        'confirm_history_pruning': true,
-        'recycle_bin_enabled': false,
-      });
+      await mutateVaultMetadata(
+        session,
+        const frb.BridgeVaultMetadataMutation(
+          name: 'Name',
+          historyMaxItems: -1,
+          historyMaxSize: 9223372036854775807,
+          confirmHistoryPruning: true,
+          recycleBinEnabled: false,
+        ),
+        access: macosSafeWriteAccess,
+        expectedRevision: 4,
+        isCurrent: () => current,
+      );
       expect(api.reads, 0);
       expect(api.expected, BigInt.from(4));
       final value = api.payload as frb.BridgeVaultMetadataMutation;
@@ -271,7 +275,6 @@ void main() {
     {'kind': 'trash_entry', 'id': 'one', 'unexpected': true},
     {'kind': 'create_entry', 'id': 'one'},
     {'kind': 'restore_history', 'id': 'one', 'index': 1},
-    {'kind': 'edit_metadata', 'name': 'missing revision'},
   ]) {
     test(
       'invalid command is rejected before a mutation ${invalidIndex++}',

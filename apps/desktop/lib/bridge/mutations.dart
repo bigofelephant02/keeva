@@ -17,12 +17,6 @@ String _text(Map input, String key) {
   return value;
 }
 
-String? _optionalText(Map input, String key) {
-  final value = input[key];
-  if (value != null && value is! String) throw _invalid();
-  return value as String?;
-}
-
 List<String> _tags(Map input) {
   final value = input['tags'];
   if (value is! List || value.any((tag) => tag is! String)) throw _invalid();
@@ -108,33 +102,6 @@ Future<frb.BridgeSaveState> mutateVault(
           operations: entries,
           policy: scope.policy,
         );
-      } else if (kind == 'edit_metadata') {
-        if (supplied == null) throw _invalid();
-        _keys(input, {
-          'kind',
-          'revision',
-          'name',
-          'history_max_items',
-          'history_max_size',
-          'recycle_bin_enabled',
-          'confirm_history_pruning',
-        });
-        for (final key in ['recycle_bin_enabled', 'confirm_history_pruning']) {
-          if (input.containsKey(key) && input[key] is! bool) throw _invalid();
-        }
-        final mutation = frb.BridgeVaultMetadataMutation(
-          name: _optionalText(input, 'name'),
-          historyMaxItems: _integer(input, 'history_max_items'),
-          historyMaxSize: _integer(input, 'history_max_size'),
-          recycleBinEnabled: input['recycle_bin_enabled'] as bool?,
-          confirmHistoryPruning: input['confirm_history_pruning'] == true,
-        );
-        return frb.mutateMetadata(
-          request: scope.request,
-          expectedRevision: revision,
-          mutation: mutation,
-          policy: scope.policy,
-        );
       } else if ([
         'restore_history',
         'delete_history',
@@ -202,6 +169,25 @@ Future<frb.BridgeSaveState> mutateVaultGroup(
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
   run: (scope, revision) => frb.mutateGroup(
+    request: scope.request,
+    expectedRevision: revision,
+    mutation: mutation,
+    policy: scope.policy,
+  ),
+);
+
+Future<frb.BridgeSaveState> mutateVaultMetadata(
+  BridgeUnlockState session,
+  frb.BridgeVaultMetadataMutation mutation, {
+  required SafeWriteAccess access,
+  required int expectedRevision,
+  required bool Function() isCurrent,
+}) => _submitMutation(
+  session,
+  access: access,
+  expectedRevision: expectedRevision,
+  isCurrent: isCurrent,
+  run: (scope, revision) => frb.mutateMetadata(
     request: scope.request,
     expectedRevision: revision,
     mutation: mutation,

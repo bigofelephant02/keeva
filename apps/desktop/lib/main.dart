@@ -4065,8 +4065,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       staged = true;
                       setState(() {
                         dirty = candidateDirty;
-                        if (mutation['name'] is String)
-                          sessionController.vaultTitle = mutation['name'] as String;
+                        if (mutation.name case final name?)
+                          sessionController.vaultTitle = name;
                       });
                     },
                   );

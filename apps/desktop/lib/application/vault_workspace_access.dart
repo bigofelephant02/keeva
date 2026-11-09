@@ -264,7 +264,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   Future<MutationSaveResult> saveVaultSettings({
     required VaultSettingsSnapshot snapshot,
-    required Map<String, dynamic> mutation,
+    required core.BridgeVaultMetadataMutation mutation,
     required MutationSaveCoordinator coordinator,
     required bool staged,
     required bool Function() isCommandCurrent,
@@ -279,7 +279,15 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         if (await documentCleanRevision() != BigInt.from(snapshot.revision)) {
           throw PlatformException(code: 'core_10');
         }
-        return mutateStructure(mutation, snapshot.revision, isCurrent: current);
+        return _mutate(snapshot.revision, current, (access, _, stillCurrent) =>
+          mutateVaultMetadata(
+            session,
+            mutation,
+            access: access,
+            expectedRevision: snapshot.revision,
+            isCurrent: stillCurrent,
+          ),
+        );
       },
       save: saveRevision ??
           (revision) => saveDocument(BigInt.from(revision), isCommandCurrent: current),
