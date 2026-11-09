@@ -290,13 +290,16 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   };
 
   @override
-  Future<SafeWriteScope?> scope(BridgeUnlockState session) async {
+  Future<SafeWriteScope> scope(BridgeUnlockState session) async {
     final owner = _identity(session);
-    if (_closing != null || (_owner != null && _owner != owner)) return null;
+    if (_closing != null || (_owner != null && _owner != owner)) {
+      throw PlatformException(code: 'stale');
+    }
     _owner = owner;
     final request = _registration ??= _register(session);
     final id = await request;
-    if (_closing != null || id == null || id <= 0) return null;
+    if (_closing != null) throw PlatformException(code: 'stale');
+    if (id == null || id <= 0) throw invalidSafeWriteScope();
     return SafeWriteScope(
       request: BridgeSafeSaveRequest(
         hostHandle: BigInt.from(session.host),
@@ -311,7 +314,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   @override
   Future<AttachmentStagingAccess?> attachmentStaging(BridgeUnlockState session) async {
     final grant = await scope(session);
-    if (grant == null || _closing != null) return null;
+    if (_closing != null) throw PlatformException(code: 'stale');
     return LinuxDocumentAttachmentStagingAccess(
       session: session,
       writer: writer,

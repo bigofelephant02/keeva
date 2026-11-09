@@ -22,7 +22,7 @@ PlatformException invalidSafeWriteScope() => PlatformException(
 abstract interface class SafeWriteAccess {
   ReadSavePolicy get readPolicy;
 
-  Future<SafeWriteScope?> scope(BridgeUnlockState session);
+  Future<SafeWriteScope> scope(BridgeUnlockState session);
 
   /// Releases temporary authority owned by this access object. Session-owned
   /// grants stay live until the window retires the session.
@@ -63,12 +63,12 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
   final ReadSavePolicy readPolicy;
 
   @override
-  Future<SafeWriteScope?> scope(BridgeUnlockState session) async {
+  Future<SafeWriteScope> scope(BridgeUnlockState session) async {
     final raw = await channel.invokeMapMethod<String, dynamic>('saveScopeIdentity', {
       'handle': session.handle,
       'epoch': session.epoch,
     });
-    if (raw == null) return null;
+    if (raw == null) throw invalidSafeWriteScope();
     final host = raw['host'], writer = raw['writer'];
     final handle = raw['handle'], epoch = raw['epoch'];
     final registration = raw['registration'];

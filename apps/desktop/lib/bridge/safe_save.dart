@@ -85,11 +85,14 @@ Future<SafeWriteScope> prepareSafeWriteScope(
     throw PlatformException(code: 'core_1', message: '保存会话无效，请重新打开密码库');
   }
   if (!session.editable) throw saveError(frb.BridgeSaveError.unsupportedFormat);
-  final SafeWriteScope? scope;
+  final SafeWriteScope scope;
   try {
     scope = await access.scope(session);
   } on UnimplementedError {
     rethrow;
+  } on MissingPluginException {
+    // TODO: Register a save scope provider on hosts with writable sessions.
+    throw UnimplementedError('Save scope provider is not registered for this host');
   } on PlatformException catch (error) {
     if (error.code == 'save_scope_invalid') rethrow;
     if (['stale', 'closed', 'core_2', 'core_3', 'core_4'].contains(error.code))
@@ -105,7 +108,6 @@ Future<SafeWriteScope> prepareSafeWriteScope(
     );
   }
   if (!isCurrent()) throw _revoked();
-  if (scope == null) throw invalidSafeWriteScope();
   final request = scope.request;
   final maximum = BigInt.from(_maxTransportInteger);
   if (request.hostHandle != BigInt.from(session.host) ||

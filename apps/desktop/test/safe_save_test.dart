@@ -30,7 +30,7 @@ class _FailingClose implements SafeWriteAccess {
   ReadSavePolicy get readPolicy => access.readPolicy;
 
   @override
-  Future<SafeWriteScope?> scope(BridgeUnlockState session) =>
+  Future<SafeWriteScope> scope(BridgeUnlockState session) =>
       access.scope(session);
 
   @override
@@ -386,15 +386,16 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
     final access = LinuxDocumentSafeWriteAccess(17, () => const frb.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12), channel: linux);
-    final first = access.scope(session);
-    final second = access.scope(session);
+    final stale = throwsA(
+      isA<PlatformException>().having((error) => error.code, 'code', 'stale'),
+    );
+    final first = expectLater(access.scope(session), stale);
+    final second = expectLater(access.scope(session), stale);
     final close = access.close(session);
     pending.complete(23);
-    expect(await first, isNull);
-    expect(await second, isNull);
-    await close;
+    await Future.wait([first, second, close]);
     await access.close(session);
-    expect(await access.scope(session), isNull);
+    await expectLater(access.scope(session), stale);
     expect(calls, ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
   });
 
