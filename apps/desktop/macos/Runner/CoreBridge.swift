@@ -260,7 +260,7 @@ class CoreBridge {
         applyAppearance()
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
         screenLockObserver = NativeSystemLockEvents.observe(center: DistributedNotificationCenter.default(), name: NSNotification.Name("com.apple.screenIsLocked")) { [weak self] in self?.systemLock() }
-        terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in self?.reset() }
+        terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in _ = self?.reset() }
         inactiveObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.systemLock() }
         sleepObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.willSleepNotification) { [weak self] in self?.systemLock() }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkSessionStatus() }
@@ -421,7 +421,8 @@ class CoreBridge {
         return intent
     }
 
-    private func reset(preservingLocationIntent: Bool = false) {
+    @discardableResult
+    private func reset(preservingLocationIntent: Bool = false) -> UInt32 {
         if !preservingLocationIntent { replaceLocationIntent() }
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
@@ -446,7 +447,7 @@ class CoreBridge {
         writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
         workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
         vaultURL = nil; readCapability = nil; readBookmark = nil; local = nil; selectionID = nil
-        _ = kl_host_lock_all(host)
+        return host == 0 ? UInt32(KL_OK) : kl_host_lock_all(host)
     }
 
     // Locking hides the session but keeps the selected source, read bookmark,
@@ -597,8 +598,12 @@ class CoreBridge {
             self.discardOpenCandidate(candidate)
             result(value)
         }
-        reset(preservingLocationIntent: true)
+        let status = reset(preservingLocationIntent: true)
         channel?.invokeMethod("sourceChanging", arguments: nil)
+        guard status == KL_OK else {
+            finish(failure(NativeCoreFailure(status: status)))
+            return
+        }
         let source: NativeReadSourceBinding
         do {
             source = try NativeReadSourceBinding(host: host, access: candidate.readAccess, capability: candidate.readCapability)
@@ -707,8 +712,13 @@ class CoreBridge {
             let allowed = value as? Bool == true &&
                 self.generation == started && self.locationIntent === intent &&
                 self.activeSession?.handle == handle && self.activeSession?.epoch == epoch
-            if allowed { self.reset() }
-            completion(allowed)
+            guard allowed else { completion(false); return }
+            let status = self.reset()
+            if status != KL_OK {
+                channel.invokeMethod("sourceChanging", arguments: nil)
+                channel.invokeMethod("lockRevocationFailed", arguments: nil)
+            }
+            completion(status == KL_OK)
         }
     }
     private func selectVaultWriteScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
@@ -1239,9 +1249,10 @@ class CoreBridge {
             guard selection == selectionID else {
                 result(false); return
             }
-            reset()
+            let status = reset()
             channel?.invokeMethod("selectionReleased", arguments: selection)
-            result(true)
+            if status == KL_OK { result(true) }
+            else { result(failure(NativeCoreFailure(status: status))) }
         case "rememberOpenedSelection":
             guard let selection = args["selection"] as? String, selection == selectionID,
                   let workspace, let sourceID, binding != nil else {
