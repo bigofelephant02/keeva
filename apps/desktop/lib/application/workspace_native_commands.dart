@@ -18,6 +18,15 @@ class WorkspaceNativeCommands {
     required int entryStamp,
     required bool textUndoFocused,
   }) {
+    if (command == AppCommand.lock) {
+      if (context == null || context.selection != selection) return null;
+      // The host can receive an authentication result before Flutter publishes it.
+      if (session != null &&
+          (context.handle != session.handle || context.epoch != session.epoch)) {
+        return null;
+      }
+      return command;
+    }
     final selectionAction = command == AppCommand.entryEditSelection ||
         command == AppCommand.recycleSelection;
     final undoAction = command == AppCommand.undo || command == AppCommand.redo;

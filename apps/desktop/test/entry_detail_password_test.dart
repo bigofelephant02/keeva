@@ -358,7 +358,8 @@ void main() {
   testWidgets('retiring a draft removes its TOTP route beneath another dialog', (
     tester,
   ) async {
-    await prepare(tester, SyntheticCore());
+    final core = SyntheticCore();
+    await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
     final editor = tester.widget<EntryWorkspace>(find.byType(EntryWorkspace));
@@ -375,7 +376,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await nativeEvent(tester, const MethodCall('lockRequested'));
+    await nativeEvent(tester, MethodCall('lockRequested', core.reportedInterface));
     await tester.pumpAndSettle();
     expect(find.byType(TotpSetupDialog, skipOffstage: false), findsNothing);
     expect(find.text('Separate dialog'), findsOneWidget);
