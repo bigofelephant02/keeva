@@ -30,7 +30,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/editing_authorization.dart' as editing_authorization;
-import 'bridge/vault_creation.dart' as vault_creation;
 import 'bridge/recovery_state.dart';
 import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'application/action_registry.dart';
@@ -3142,96 +3141,33 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     started = advanceKeepingWorkspace();
     creatingVault = true;
     editing = true;
-    final originalSelection = sourceSelection;
-    bool valid() => currentIntent() && sourceSelection == originalSelection;
-    final creation = vault_creation.VaultCreationAttempt(
-      access: access,
-      selection: originalSelection,
-      isCurrent: valid,
-    );
-    VaultCreationNeedsInput<({VaultLocation location, String password})> retry([
-      PlatformException? failure,
-    ]) {
-      final outcome = vault_creation.nextVaultCreationOutcome(creation, failure: failure);
-      return VaultCreationNeedsInput(VaultCreationFormResult.fromOutcome(
-        outcome,
-        error: failure == null || failure.code == 'cancelled'
-            ? null
-            : failure.message ?? '无法创建密码库，请重试',
-      ));
-    }
-
-    VaultLocation? openedCandidate;
     var transferring = false;
     try {
-      final result = await creationDialog.show<({VaultLocation location, String password})>(
-        context,
-        (dialog, title, entered) async {
-          bool formCurrent() =>
-              dialog.mounted && ModalRoute.of(dialog)?.isActive == true;
-          try {
-            final result = await creation.run(
-              title: title,
-              password: entered,
-              canOpen: formCurrent,
-            );
-            if (result == null) return valid() && formCurrent() ? retry() : null;
-            if (!currentIntent() ||
-                !formCurrent() ||
-                (sourceSelection != originalSelection &&
-                    sourceSelection != result.selection)) {
-              await openFlow.releaseUnretained(result);
-              return null;
-            }
-            openedCandidate = result;
-            return VaultCreationCompleted((location: result, password: entered));
-          } on PlatformException catch (e) {
-            if (!currentIntent() || !formCurrent()) return null;
-            return retry(e);
-          }
+      await runVaultCreationDialog(
+        context: context,
+        dialogFlow: creationDialog,
+        access: access,
+        openFlow: openFlow,
+        currentSelection: () => sourceSelection,
+        isCurrent: currentIntent,
+        onTransfer: () {
+          transferring = true;
+          setState(() => busy = true);
         },
+        onAdopted: (password) {
+          setState(() => editing = false);
+          return unlockWithRecovery(suppliedSecret: password);
+        },
+        onFailure: (error) => setState(() => failure(error)),
       );
-      if (result == null || !currentIntent()) return;
-      final selection = result.location.selection;
-      transferring = true;
-      openedCandidate = null; // The shared flow now owns this grant.
-      setState(() => busy = true);
-      try {
-        await openFlow.adoptCreated(
-          selection,
-          read: (_) async => result.location,
-          isCurrent: () => currentIntent() &&
-              (sourceSelection == originalSelection || sourceSelection == selection),
-          finishTransfer: creation.close,
-          afterAdoption: (_) {
-            setState(() => editing = false);
-            return unlockWithRecovery(suppliedSecret: result.password);
-          },
-        );
-      } on PlatformException catch (error) {
-        if (currentIntent()) setState(() => failure(error));
-      }
     } finally {
-      try {
-        await creation.close();
-      } on PlatformException catch (error) {
-        if (currentIntent()) setState(() => failure(error));
-      } finally {
-        final abandoned = openedCandidate;
-        try {
-          if (abandoned != null) {
-            await openFlow.releaseUnretained(abandoned);
-          }
-        } finally {
-          creatingVault = false;
-          if (mounted) {
-            setState(() {
-              if (operation != started) return;
-              editing = false;
-              if (transferring) busy = false;
-            });
-          }
-        }
+      creatingVault = false;
+      if (mounted) {
+        setState(() {
+          if (operation != started) return;
+          editing = false;
+          if (transferring) busy = false;
+        });
       }
     }
   }

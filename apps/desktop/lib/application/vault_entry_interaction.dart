@@ -1,14 +1,19 @@
 import 'dart:async';
 
+import '../bridge/vault_creation.dart' show VaultCreationAttempt, nextVaultCreationOutcome;
+import '../platform/contracts.dart' show VaultLocation;
+import '../platform/vault_creation_access.dart' show VaultCreationAccess;
 import '../vault_creation_fields.dart';
 import '../vault_name_label.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'vault_session_surface.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
+import 'vault_open_flow.dart';
 
 /// Selection and lifecycle inputs supplied to the shared vault window.
 class VaultEntryPresentation {
@@ -166,4 +171,94 @@ class VaultEntryInteraction {
     ],
     access: access,
   );
+}
+
+
+/// Runs creation for a window whose existing host owns the selected source.
+Future<void> runVaultCreationDialog({
+  required BuildContext context,
+  required VaultCreationDialogFlow dialogFlow,
+  required VaultCreationAccess access,
+  required VaultOpenFlow<VaultLocation> openFlow,
+  required String? Function() currentSelection,
+  required bool Function() isCurrent,
+  required VoidCallback onTransfer,
+  required Future<void> Function(String password) onAdopted,
+  required ValueChanged<PlatformException> onFailure,
+}) async {
+  final originalSelection = currentSelection();
+  final creation = VaultCreationAttempt(
+    access: access,
+    selection: originalSelection,
+    isCurrent: () => isCurrent() && currentSelection() == originalSelection,
+  );
+
+  VaultCreationNeedsInput<({VaultLocation location, String password})> retry([
+    PlatformException? failure,
+  ]) {
+    return VaultCreationNeedsInput(VaultCreationFormResult.fromOutcome(
+      nextVaultCreationOutcome(creation, failure: failure),
+      error: failure == null || failure.code == 'cancelled'
+          ? null
+          : failure.message ?? '无法创建密码库，请重试',
+    ));
+  }
+
+  VaultLocation? untransferred;
+  try {
+    final result = await dialogFlow.show<({VaultLocation location, String password})>(
+      context,
+      (dialog, title, password) async {
+        bool formCurrent() =>
+            dialog.mounted && ModalRoute.of(dialog)?.isActive == true;
+        try {
+          final location = await creation.run(
+            title: title,
+            password: password,
+            canOpen: formCurrent,
+          );
+          if (location == null) {
+            return creation.isCurrent() && formCurrent() ? retry() : null;
+          }
+          if (!isCurrent() ||
+              !formCurrent() ||
+              (currentSelection() != originalSelection &&
+                  currentSelection() != location.selection)) {
+            await openFlow.releaseUnretained(location);
+            return null;
+          }
+          untransferred = location;
+          return VaultCreationCompleted((location: location, password: password));
+        } on PlatformException catch (failure) {
+          return isCurrent() && formCurrent() ? retry(failure) : null;
+        }
+      },
+    );
+    if (result == null || !isCurrent()) return;
+    final selection = result.location.selection;
+    onTransfer();
+    untransferred = null;
+    try {
+      await openFlow.adoptCreated(
+        selection,
+        read: (_) async => result.location,
+        isCurrent: () => isCurrent() &&
+            (currentSelection() == originalSelection || currentSelection() == selection),
+        finishTransfer: creation.close,
+        afterAdoption: (_) => onAdopted(result.password),
+      );
+    } on PlatformException catch (failure) {
+      if (isCurrent()) onFailure(failure);
+    }
+  } finally {
+    try {
+      await creation.close();
+    } on PlatformException catch (failure) {
+      if (isCurrent()) onFailure(failure);
+    } finally {
+      if (untransferred case final location?) {
+        await openFlow.releaseUnretained(location);
+      }
+    }
+  }
 }
