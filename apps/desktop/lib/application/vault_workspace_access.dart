@@ -1,6 +1,4 @@
 import '../platform/vault_navigation_store.dart';
-import '../bridge/backup_browser.dart';
-import '../bridge/backup_restore.dart';
 import '../bridge/session_write_state.dart';
 import 'accepted_mutation_save.dart';
 import 'draft_save.dart';
@@ -515,36 +513,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     if (state == null) throw _documentWriteUnavailable();
     onWriteAuthorizationChanged?.call(state.canSave);
     return state.revision.toInt();
-  }
-
-  Future<bool> restoreBackup(
-    BackupReadScope read,
-    core.BridgeBackupVerification verification,
-    String password,
-    BigInt revision, {
-    required bool Function() isCommandCurrent,
-  }) async {
-    final factory = writeAccess;
-    if (factory == null) throw _documentWriteUnavailable();
-    bool current() => active && isCommandCurrent();
-    final state = await authorizeCleanSessionWrite(
-      session,
-      isCurrent: current,
-      expectedRevision: revision,
-      renewAuthorization: authorizeWrite,
-      conflictMessage: '密码库状态已改变，请重新确认恢复。',
-    );
-    if (state == null || !current()) return false;
-    await restoreVerifiedBackup(
-      session: session,
-      read: read,
-      verification: verification,
-      expectedRevision: revision,
-      password: password,
-      access: factory(),
-      isCurrent: current,
-    );
-    return true;
   }
 
   /// A file-changing command can leave only after an already submitted revision
