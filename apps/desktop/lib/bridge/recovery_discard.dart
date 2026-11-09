@@ -144,7 +144,10 @@ Future<RecoveryDiscardRequest> prepareRecoveryDiscard({
       _attempt == _maximum) {
     throw _stale();
   }
-  if (access == null) throw _uncertain();
+  if (access == null) {
+    // TODO: Supply recovery discard authorization when bringing up each host.
+    throw UnimplementedError('RecoveryDiscardAccess is not configured for this host');
+  }
   final attempt = 'recovery-discard-${++_attempt}';
   int? host, ticket;
   var transferred = false;

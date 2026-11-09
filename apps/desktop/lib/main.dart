@@ -1743,14 +1743,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       } else if (recovery == VaultRecoveryStatus.conflict) {
         // Only a real external-file conflict needs a content decision. Bind a
         // discard witness before the explicit reload choice, never for case 1.
-        try {
-          discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
-            access: ref.read(platformServicesProvider).recoveryDiscardAccess,
-            selection: selection,
-            isCurrent: openedCurrent,
-          );
-        } on PlatformException {
-          // Preserving a copy and canceling do not require a discard witness.
+        final discardAccess = ref.read(platformServicesProvider).recoveryDiscardAccess;
+        if (discardAccess != null) {
+          try {
+            discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
+              access: discardAccess,
+              selection: selection,
+              isCurrent: openedCurrent,
+            );
+          } on PlatformException {
+            // Preserving a copy and canceling do not require a discard witness.
+          }
         }
         if (!openedCurrent()) return;
         final choice = await showDialog<VaultConflictChoice>(
@@ -1798,6 +1801,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
       int? copyTicket;
       if (preserveCopy) {
+        if (copyAccess == null) {
+          // TODO: Supply recovery-copy destination authorization on remaining hosts.
+          throw UnimplementedError('RecoveryCopyAccess is not configured for this host');
+        }
         discardConfirmation ??= await recovery_discard.prepareRecoveryDiscard(
           access: ref.read(platformServicesProvider).recoveryDiscardAccess,
           selection: selection,
@@ -3134,15 +3141,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     recovery_discard.RecoveryDiscardRequest? discardConfirmation;
     try {
       final selection = sourceSelection;
-      try {
-        discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
-          access: discardAccess,
-          selection: selection,
-          isCurrent: () =>
-              mounted && started == operation && sourceSelection == selection,
-        );
-      } on PlatformException {
-        // Copying current accepted contents does not require a retirement confirmation.
+      if (discardAccess != null) {
+        try {
+          discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
+            access: discardAccess,
+            selection: selection,
+            isCurrent: () =>
+                mounted && started == operation && sourceSelection == selection,
+          );
+        } on PlatformException {
+          // Copying current accepted contents does not require a retirement confirmation.
+        }
       }
       if (!mounted ||
           started != operation ||
@@ -3206,7 +3215,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }) async {
     final session = BridgeUnlockState.parse(arguments), started = operation;
     final access = ref.read(platformServicesProvider).sessionCopyAccess;
-    if (session == null || access == null) return;
+    if (session == null) return;
+    if (access == null) {
+      // TODO: Supply copy destination authorization when bringing up each host.
+      throw UnimplementedError('SessionCopyAccess is not configured for this host');
+    }
     bool isCurrent() =>
         mounted && started == operation && sourceSelection == session.selection;
     session_copy.SessionCopyRequest? request;
@@ -3384,7 +3397,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   token?['handle'] == session.handle &&
                   token?['epoch'] == session.epoch);
     final access = ref.read(platformServicesProvider).editingAuthorizationAccess;
-    if (access == null) return false;
+    if (access == null) {
+      // TODO: Supply editing authorization when bringing up each host.
+      throw UnimplementedError(
+        'EditingAuthorizationAccess is not configured for this host',
+      );
+    }
     return editing_authorization.authorizeVaultEditing(
       access: access,
       selection: selection,

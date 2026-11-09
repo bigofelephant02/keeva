@@ -39,6 +39,8 @@ Future<VaultRecoveryStatus?> prepareRecoveryForUnlock({
         access: cleanupAccess,
         isCurrent: isCurrent,
       );
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       if (!isCurrent()) return null;
       throw PlatformException(
@@ -61,13 +63,18 @@ Future<VaultRecoveryStatus> readRecoveryState({
   required bool Function() isCurrent,
 }) async {
   if (selection == null || !isCurrent()) throw _stale();
-  if (access == null) throw _unavailable();
+  if (access == null) {
+    // TODO: Supply scoped recovery reads when bringing up each host.
+    throw UnimplementedError('Recovery read access is not configured for this host');
+  }
   RecoveryDirectoryLease? lease;
   try {
     lease = await access(selection);
   } on PlatformException catch (failure) {
     if (!isCurrent() || failure.code == 'core_4') throw _stale();
     throw _unavailable();
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     if (!isCurrent()) throw _stale();
     throw _unavailable();
