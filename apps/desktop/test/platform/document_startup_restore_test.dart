@@ -1286,7 +1286,7 @@ void main() {
     final access = contentScope.read(windowSessionProvider).workspace!;
     access.onVaultRenamed?.call('Renamed synthetic');
     await tester.pumpAndSettle();
-    expect(tester.widget<VaultWindow>(workspace).unlockedTitle, 'Renamed synthetic');
+    expect(tester.widget<VaultWindow>(workspace).entryPresentation?.title, 'Renamed synthetic');
     expect(find.text('Renamed synthetic'), findsWidgets);
 
     navigation.toggleSidebar(WorkspacePaneMode.wide, hasSelection: false);

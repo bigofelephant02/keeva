@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/application/vault_access_page.dart';
+import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/main.dart' show VaultWindow;
 import 'package:keeplune/bridge/entry_page.dart' as page;
@@ -168,27 +170,47 @@ class _PagedGroupAccess extends _UsernameOnlyAccess {
   }
 }
 
-Widget productionWorkspace(RustVaultWorkspaceAccess access) => ProviderScope(
-  overrides: [
-    windowSessionProvider.overrideWith((_) {
-      final controller = WindowSessionController();
-      controller.clearSession(selection: (id: access.session.selection, filename: 'Synthetic.kdbx'));
-      controller.publish(access.session, operation: controller.value.operation);
-      controller.bindWorkspace((_, _) => access, isOwnerCurrent: () => true);
-      return controller;
-    }),
-  ],
-  child: Theme(
-    data: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
-    child: Scaffold(
-      body: VaultWindow(
+Widget productionWorkspace(RustVaultWorkspaceAccess access) {
+  final password = TextEditingController();
+  addTearDown(password.dispose);
+  return ProviderScope(
+    overrides: [
+      windowSessionProvider.overrideWith((_) {
+        final controller = WindowSessionController();
+        controller.clearSession(selection: (id: access.session.selection, filename: 'Synthetic.kdbx'));
+        controller.publish(access.session, operation: controller.value.operation);
+        controller.bindWorkspace((_, _) => access, isOwnerCurrent: () => true);
+        return controller;
+      }),
+    ],
+    child: Theme(
+      data: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
+      child: VaultWindow(
         inheritSession: true,
-        unlockedTitle: 'Synthetic',
-        windowCommands: ActionRegistry({}),
+        entryPresentation: VaultEntryPresentation(
+          commands: ActionRegistry({}),
+          access: VaultAccessPresentation(
+            selection: access.session.selection,
+            name: 'Synthetic.kdbx',
+            vaultTitle: 'Synthetic',
+            restoring: false,
+            busy: false,
+            error: null,
+            canReselect: false,
+            password: password,
+            unlock: null,
+          ),
+          workspaceKey: ObjectKey(access),
+          title: 'Synthetic',
+          busy: false,
+          canOpenSettings: false,
+          notices: const [],
+          onWindowEvent: (_) {},
+        ),
       ),
     ),
-  ),
-);
+  );
+}
 
 void main() {
   testWidgets('selected entry retains its summary and rejects an older icon for the same ID', (tester) async {

@@ -158,15 +158,11 @@ Widget buildVaultWindow(VaultEntryPresentation? entry) =>
 class VaultWindow extends StatelessWidget {
   final String listDensity;
   final bool inheritSession;
-  final String? unlockedTitle;
-  final ActionRegistry? windowCommands;
   final VaultEntryPresentation? entryPresentation;
   const VaultWindow({
     super.key,
     this.listDensity = 'standard',
     this.inheritSession = false,
-    this.unlockedTitle,
-    this.windowCommands,
     this.entryPresentation,
   });
   @override
@@ -180,8 +176,6 @@ class VaultWindow extends StatelessWidget {
       ],
       child: _VaultWindowBody(
         listDensity: listDensity,
-        unlockedTitle: entryPresentation?.title ?? unlockedTitle,
-        windowCommands: entryPresentation?.commands ?? windowCommands,
         entryPresentation: entryPresentation,
       ),
     );
@@ -192,13 +186,9 @@ class VaultWindow extends StatelessWidget {
 class _VaultWindowBody extends ConsumerStatefulWidget {
   const _VaultWindowBody({
     required this.listDensity,
-    this.unlockedTitle,
-    this.windowCommands,
     this.entryPresentation,
   });
   final String listDensity;
-  final String? unlockedTitle;
-  final ActionRegistry? windowCommands;
   final VaultEntryPresentation? entryPresentation;
   @override
   ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
@@ -624,7 +614,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  bool get ownsSession => widget.windowCommands == null;
+  bool get ownsSession => widget.entryPresentation == null;
   bool navigationChosen = false;
   bool groupReadFailed = false;
 
@@ -1055,7 +1045,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               enabled: () => canActOnEntry,
               execute: showHistory,
             ),
-            if (widget.windowCommands case final owner?)
+            if (widget.entryPresentation?.commands case final owner?)
               ...vaultSelectionBindings(
                 owner,
                 canChangeSelection: () => mounted && !busy && !editing &&
@@ -1235,11 +1225,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (published case final access?) {
       unawaited(initializePublishedWorkspace(access));
     }
-    if (ownsSession || widget.entryPresentation != null) {
-      timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        unawaited(synchronize());
-      });
-    }
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      unawaited(synchronize());
+    });
     if (!ownsSession) return;
     clipboardContext?.invalidate();
     unawaited(clipboardContext?.refresh());
@@ -4602,7 +4590,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     navigationController: navigationController,
     hasSelection: selected != null,
     editorOpen: workspaceOpen,
-    title: vaultTitle ?? widget.unlockedTitle ?? '密码库',
+    title: vaultTitle ?? widget.entryPresentation?.title ?? '密码库',
     commands: commands,
     notices: [
       if (error != null && !showPasswordError)
@@ -4668,9 +4656,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
     final entry = widget.entryPresentation;
-    if (!ownsSession && entry == null) {
-      return unlockedWorkspace(navigation, services);
-    }
     final showQuickUnlock =
         ownsSession && quickStatusCurrent &&
         quickStatus?.available == true &&
