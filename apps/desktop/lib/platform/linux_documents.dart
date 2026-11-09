@@ -133,8 +133,8 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
 
   @override
   Future<bool> release(String id) async {
-    // A Linux selection is a path. File scopes are opened and closed separately.
-    return true;
+    // The selection owns no persistent grant. Borrowed file scopes close independently.
+    return false;
   }
 
   @override

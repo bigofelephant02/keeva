@@ -1273,7 +1273,10 @@ class CoreBridge {
                   let selection = args["selection"] as? String else { result(false); return }
             commitSelection(selection, result)
         case "closeSelection":
-            guard let selection = args["selection"] as? String else { result(false); return }
+            guard Set(args.keys) == Set(["selection"]),
+                  let selection = args["selection"] as? String, !selection.isEmpty else {
+                result(FlutterError(code: "invalid", message: "文件选择无效", details: nil)); return
+            }
             if openCandidate?.selection == selection {
                 replaceLocationIntent()
                 result(true); return
@@ -1286,7 +1289,8 @@ class CoreBridge {
             if status == KL_OK { result(true) }
             else { result(failure(NativeCoreFailure(status: status))) }
         case "rememberOpenedSelection":
-            guard let selection = args["selection"] as? String, selection == selectionID,
+            guard Set(args.keys) == Set(["selection"]),
+                  let selection = args["selection"] as? String, selection == selectionID,
                   let workspace, let sourceID, binding != nil else {
                 result(false); return
             }
