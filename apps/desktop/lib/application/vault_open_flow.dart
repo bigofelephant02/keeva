@@ -226,11 +226,27 @@ Future<bool> releaseRetiredVaultSelection(Future<bool> Function() release) async
   }
 }
 
-CommandResult vaultOpenCommandResult(bool opened, {required bool hasFeedback}) {
-  if (opened) return const CommandResult.completed();
-  if (hasFeedback) return const CommandResult.handled();
-  return const CommandResult.cancelled();
-}
+Map<AppCommand, CommandBinding> vaultEntryCommands({
+  required bool Function() canOpen,
+  required Future<bool> Function() open,
+  required bool Function() hasOpenFeedback,
+  required bool Function() canCreate,
+  required FutureOr<void> Function() create,
+  required bool Function() canLock,
+  required FutureOr<void> Function() lock,
+}) => {
+  AppCommand.open: CommandBinding.withResult(
+    enabled: canOpen,
+    execute: () async {
+      if (await open()) return const CommandResult.completed();
+      return hasOpenFeedback()
+          ? const CommandResult.handled()
+          : const CommandResult.cancelled();
+    },
+  ),
+  AppCommand.newVault: CommandBinding(enabled: canCreate, execute: create),
+  AppCommand.lock: CommandBinding(enabled: canLock, execute: lock),
+};
 
 /// Borrow the window's selection commands without registering another owner.
 Map<AppCommand, CommandBinding> vaultSelectionBindings(

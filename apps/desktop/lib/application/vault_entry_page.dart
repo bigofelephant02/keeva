@@ -139,23 +139,18 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     }
   }
 
-  late final commands = ActionRegistry({
-    AppCommand.open: CommandBinding.withResult(
-      enabled: () => canChangeVault,
-      execute: () async {
-        back();
-        return vaultOpenCommandResult(await model.open(), hasFeedback: model.error != null);
-      },
-    ),
-    AppCommand.newVault: CommandBinding(
-      enabled: () => canChangeVault && widget.canCreate,
-      execute: createVault,
-    ),
-    AppCommand.lock: CommandBinding(
-      enabled: () => mounted && (model.unlocked || model.busy),
-      execute: () => revokeSession(cancelFileWork: true),
-    ),
-  });
+  late final commands = ActionRegistry(vaultEntryCommands(
+    canOpen: () => canChangeVault,
+    open: () {
+      back();
+      return model.open();
+    },
+    hasOpenFeedback: () => model.error != null,
+    canCreate: () => canChangeVault && widget.canCreate,
+    create: createVault,
+    canLock: () => mounted && (model.unlocked || model.busy),
+    lock: () => revokeSession(cancelFileWork: true),
+  ));
 
   VaultAccessPresentation get access => VaultAccessPresentation(
     selection: model.selectedSource,

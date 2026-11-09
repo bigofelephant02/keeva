@@ -1055,22 +1055,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     !leaving && !workspaceOpen,
                 canLock: () => mounted,
               )
-            else ...{
-              AppCommand.open: CommandBinding.withResult(
-                enabled: () => mounted && !busy && !editing && !leaving,
-                execute: () async =>
-                    vaultOpenCommandResult(await open(), hasFeedback: error != null),
-              ),
-              AppCommand.newVault: CommandBinding(
-                enabled: () =>
+            else
+              ...vaultEntryCommands(
+                canOpen: () => mounted && !busy && !editing && !leaving,
+                open: open,
+                hasOpenFeedback: () => error != null,
+                canCreate: () =>
                     mounted && !busy && !editing && !leaving && !creatingVault,
-                execute: newVault,
+                create: newVault,
+                canLock: () => mounted && (token != null || busy),
+                lock: lock,
               ),
-              AppCommand.lock: CommandBinding(
-                enabled: () => mounted && (token != null || busy),
-                execute: lock,
-              ),
-            },
             AppCommand.settings: CommandBinding(
               enabled: () {
                 if (!mounted) return false;
