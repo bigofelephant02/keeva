@@ -52,6 +52,7 @@ class VaultSessionSurface extends StatefulWidget {
 class VaultSessionSurfaceState extends State<VaultSessionSurface>
     with WidgetsBindingObserver {
   StreamSubscription<Object?>? _systemLocks;
+  int _systemLockSubscription = 0;
   Timer? _idleTimer;
   final _idleElapsed = clock.stopwatch();
 
@@ -130,9 +131,18 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   }
 
   void _subscribe() {
+    final subscription = ++_systemLockSubscription;
+    bool current() => mounted && subscription == _systemLockSubscription;
+    void lostLockEvents() {
+      if (current()) (widget.onDetach ?? widget.onSystemLock)?.call();
+    }
+
     _systemLocks = widget.systemLockEvents?.listen(
-      (_) => widget.onSystemLock?.call(),
-      onError: (Object _) {},
+      (_) {
+        if (current()) widget.onSystemLock?.call();
+      },
+      onError: (Object _) => lostLockEvents(),
+      onDone: lostLockEvents,
     );
   }
 
@@ -186,6 +196,7 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     WidgetsBinding.instance.removeObserver(this);
     if (_observesIdle) _observeIdle(false);
     _idleTimer?.cancel();
+    _systemLockSubscription++;
     unawaited(_systemLocks?.cancel());
     _shortcutFocus.dispose();
     super.dispose();

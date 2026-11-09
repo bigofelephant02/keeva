@@ -256,6 +256,32 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
+  testWidgets('losing the system lock stream revokes the active document', (tester) async {
+    final locks = StreamController<Object?>();
+    addTearDown(locks.close);
+    final entry = Entry()..busy = true;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        platformServicesProvider.overrideWithValue(PlatformServices(
+          capabilities: {},
+          locations: UnsupportedLocations(),
+          runtime: UnsupportedRuntime(),
+          systemLockEvents: locks.stream,
+        )),
+      ],
+      child: KeepluneApp(home: VaultEntryPage(
+        buildWindow: buildVaultWindow,
+        createUseCase: () => entry,
+      )),
+    ));
+    await tester.pump();
+
+    locks.addError(PlatformException(code: 'session_lock_unavailable'));
+    await tester.pump();
+    expect(entry.locks, 1);
+    expect(entry.busy, isFalse);
+  });
+
   testWidgets('system lock closes an unfinished creation dialog', (tester) async {
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
