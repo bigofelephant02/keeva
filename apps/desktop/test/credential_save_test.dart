@@ -6,12 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:keeplune/save_conflict_dialog.dart';
 import 'package:keeplune/credentials_dialog.dart';
-import 'package:keeplune/main.dart' show coreChannel;
 
 import 'flutter_test_config.dart' show syntheticRustApi;
 
 import 'structural_undo_ui_test.dart' show UndoCore, undoMenu;
 import 'editing_test.dart' show SyntheticCore, prepare, openCredentials;
+import 'synthetic_macos_host.dart';
 
 class CredentialCore extends SyntheticCore {
   String? credentialError, saveError;

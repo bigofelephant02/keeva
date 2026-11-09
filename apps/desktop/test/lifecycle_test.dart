@@ -8,15 +8,12 @@ import 'package:keeplune/main.dart';
 import 'package:keeplune/platform/composition.dart';
 
 import 'history_restore_save_test.dart' show nativeEvent;
+import 'synthetic_macos_host.dart';
 
 Widget macosVault() => ProviderScope(
   overrides: [
     platformServicesProvider.overrideWithValue(
-      createPlatformServices(
-        TargetPlatform.macOS,
-        nativeWindowChrome: false,
-        useMacosSecureInput: false,
-      ),
+      syntheticMacosHost(),
     ),
   ],
   child: const KeepluneApp(),

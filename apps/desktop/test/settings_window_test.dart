@@ -6,11 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/app_preferences.dart';
 import 'package:keeplune/keelune_theme.dart';
-import 'package:keeplune/main.dart' show coreChannel;
 import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/settings_window_access.dart';
 import 'package:keeplune/settings_window.dart';
+import 'synthetic_macos_host.dart';
 
 class SettingsBackend {
   Map<String, dynamic> preferences = const AppPreferences().toMap();

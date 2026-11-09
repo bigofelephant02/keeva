@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/main.dart' show coreChannel;
 
 import 'editing_test.dart' show SyntheticCore;
 import 'lifecycle_test.dart' show macosVault;
+import 'synthetic_macos_host.dart';
 
 class InspectionFailureCore extends SyntheticCore {
   bool failInspection = true;

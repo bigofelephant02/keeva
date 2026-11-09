@@ -4,9 +4,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/main.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
+import 'synthetic_macos_host.dart';
 
 Future<void> removeCustom(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('edit-entry-workspace')));

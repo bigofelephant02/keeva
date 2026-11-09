@@ -43,11 +43,7 @@ Future<String> _entryMetadataDirectory(MethodChannel channel) async {
   return path;
 }
 
-PlatformServices createPlatformServices(
-  TargetPlatform platform, {
-  bool nativeWindowChrome = true,
-  bool useMacosSecureInput = true,
-}) {
+PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.android) {
     return PlatformServices(
       capabilities: {
@@ -111,73 +107,41 @@ PlatformServices createPlatformServices(
     final clipboard = ClipboardRelay(channel);
     return PlatformServices(
       capabilities: {
-        if (nativeWindowChrome) ...{
-          PlatformCapability.nativeWindowChrome,
-          PlatformCapability.systemAppMenu,
-        },
+        PlatformCapability.systemAppMenu,
         PlatformCapability.vaultLocations,
         PlatformCapability.recentLocations,
         PlatformCapability.coreRuntime,
       },
-      locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
+      locations: const MacosVaultLocations(channel),
       runtime: MacosCoreRuntime(),
-      vaultUnlockAccess: const ChannelVaultUnlockAccess(
-        MethodChannel('dev.keeplune/core'),
-      ),
-      editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(
-        MethodChannel('dev.keeplune/core'),
-      ),
-      recoveryReadAccess: const ChannelRecoveryDirectoryAccess(
-        MethodChannel('dev.keeplune/core'),
-      ).borrowRead,
-      recoveryCleanupAccess: const ChannelRecoveryDirectoryAccess(
-        MethodChannel('dev.keeplune/core'),
-      ).borrowCleanup,
-      recoveryDiscardAccess: const RecoveryDiscardAccess(
-        MethodChannel('dev.keeplune/core'),
-      ),
-      recoveryCopyAccess: const ChannelRecoveryCopyAccess(
-        MethodChannel('dev.keeplune/core'),
-      ),
+      vaultUnlockAccess: const ChannelVaultUnlockAccess(channel),
+      editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(channel),
+      recoveryReadAccess: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
+      recoveryCleanupAccess: const ChannelRecoveryDirectoryAccess(channel).borrowCleanup,
+      recoveryDiscardAccess: const RecoveryDiscardAccess(channel),
+      recoveryCopyAccess: const ChannelRecoveryCopyAccess(channel),
       readQuickUnlockContext: (selection) =>
-          const MethodChannel('dev.keeplune/core').invokeMapMethod<String, dynamic>(
+          channel.invokeMapMethod<String, dynamic>(
             'quickUnlockContext', {'selection': selection},
           ),
       useMetaForShortcuts: true,
       workspaceWindow: window,
       systemLockEvents: window.systemLockEvents,
-      secureInput: useMacosSecureInput ? MacosSecureInputAccess(clipboard) : null,
+      secureInput: MacosSecureInputAccess(clipboard),
       totpQrImages: (
-        select: () => const MethodChannel('dev.keeplune/core')
-            .invokeMethod<String>('selectTotpQrImage'),
-        paste: () => const MethodChannel('dev.keeplune/core')
-            .invokeMethod<String>('pasteTotpQrImage'),
+        select: () => channel.invokeMethod<String>('selectTotpQrImage'),
+        paste: () => channel.invokeMethod<String>('pasteTotpQrImage'),
       ),
       safeWriteAccess: macosSafeWriteAccess,
-      vaultCreationAccess: const ChannelVaultCreationAccess(
-        MethodChannel('dev.keeplune/core'),
-      ),
-      sessionCopyAccess: const ChannelSessionCopyAccess(
-        MethodChannel('dev.keeplune/core'),
-      ),
-      attachmentExportAccess: const ChannelAttachmentExportAccess(
-        MethodChannel('dev.keeplune/core'),
-      ),
-      websiteLauncher: const MacosWebsiteLauncher(
-        MethodChannel('dev.keeplune/core'),
-      ),
+      vaultCreationAccess: const ChannelVaultCreationAccess(channel),
+      sessionCopyAccess: const ChannelSessionCopyAccess(channel),
+      attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
+      websiteLauncher: const MacosWebsiteLauncher(channel),
       clipboard: clipboard,
-      vaultNavigationStore: const ChannelVaultNavigationStore(
-        MethodChannel('dev.keeplune/core'),
-      ),
-      entryMetadataStore: const PlatformEntryMetadataStore(
-        MethodChannel('dev.keeplune/core'),
-      ),
-      openPreferencesWindow: () => const MethodChannel('dev.keeplune/core')
-          .invokeMethod<void>('showSettingsWindow'),
-      preferences: const ChannelPreferenceStorage(
-        MethodChannel('dev.keeplune/core'),
-      ),
+      vaultNavigationStore: const ChannelVaultNavigationStore(channel),
+      entryMetadataStore: const PlatformEntryMetadataStore(channel),
+      openPreferencesWindow: () => channel.invokeMethod<void>('showSettingsWindow'),
+      preferences: const ChannelPreferenceStorage(channel),
     );
   }
   return PlatformServices(

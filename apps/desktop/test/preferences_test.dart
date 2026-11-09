@@ -10,6 +10,7 @@ import 'package:keeplune/main.dart';
 import 'package:keeplune/preferences_dialog.dart';
 
 import 'editing_test.dart' show SyntheticCore;
+import 'synthetic_macos_host.dart';
 
 class PreferencesBackend {
   Map<String, dynamic> preferences = {
@@ -62,7 +63,7 @@ class PreferencesBackend {
 }
 
 Widget preferencesFixtureApp() {
-  final host = createPlatformServices(TargetPlatform.macOS, nativeWindowChrome: false);
+  final host = syntheticMacosHost();
   return ProviderScope(
     overrides: [
       platformServicesProvider.overrideWithValue(PlatformServices(

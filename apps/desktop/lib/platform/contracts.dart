@@ -24,7 +24,6 @@ enum PlatformCapability {
   coreRuntime,
   documentEntry,
   documentCreation,
-  nativeWindowChrome,
   systemAppMenu,
 }
 

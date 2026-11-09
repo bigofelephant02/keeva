@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/main.dart' show KeepluneApp, coreChannel;
+import 'package:keeplune/main.dart' show KeepluneApp;
 
 import 'editing_test.dart' show SyntheticCore;
 import 'secure_input_test.dart' show InputHost;
 import 'history_restore_save_test.dart' show nativeEvent;
+import 'synthetic_macos_host.dart';
 
 List<SemanticsNode> allNodes(SemanticsNode anchor) {
   final result = <SemanticsNode>[];

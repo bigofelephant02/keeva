@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/history_dialog.dart';
-import 'package:keeplune/main.dart' show coreChannel;
 
 import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
+import 'synthetic_macos_host.dart';
 
 class HistoryCore extends SyntheticCore {
   String? restoreError, saveError;

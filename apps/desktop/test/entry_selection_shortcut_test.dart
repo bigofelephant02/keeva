@@ -4,13 +4,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/main.dart' show coreChannel, KeepluneApp;
+import 'package:keeplune/main.dart' show KeepluneApp;
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/entry_shortcuts.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 import 'history_restore_save_test.dart' show nativeEvent;
 import 'secure_input_test.dart' show InputHost;
+import 'synthetic_macos_host.dart';
 
 Map<String, dynamic> stamp(SyntheticCore core) => {
   for (final key in ['selection', 'handle', 'epoch', 'entryActionStamp'])

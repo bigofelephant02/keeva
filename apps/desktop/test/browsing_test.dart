@@ -7,6 +7,7 @@ import 'package:keeplune/platform/composition.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/entry_detail_layout.dart' show EntryDetailHeader;
+import 'synthetic_macos_host.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,11 +31,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(
-          createPlatformServices(
-            TargetPlatform.macOS,
-            nativeWindowChrome: false,
-            useMacosSecureInput: false,
-          ),
+          syntheticMacosHost(),
         ),
       ],
       child: const KeepluneApp(),

@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/main.dart';
 import 'package:keeplune/vault_settings_dialog.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
+import 'synthetic_macos_host.dart';
 
 import 'editing_test.dart'
     show SyntheticCore, openEntryAction, prepare, stageGroup;

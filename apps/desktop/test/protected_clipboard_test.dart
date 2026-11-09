@@ -8,8 +8,8 @@ import 'package:keeplune/platform/protected_clipboard.dart';
 import 'package:keeplune/platform/content_actions.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare, startEdit;
+import 'synthetic_macos_host.dart';
 
-import 'package:keeplune/main.dart' show coreChannel;
 
 class Transport implements BinaryMessenger {
   final Future<ByteData?> Function(String, ByteData?) reply;

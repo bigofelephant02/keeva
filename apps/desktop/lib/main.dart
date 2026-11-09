@@ -92,7 +92,6 @@ import 'application/vault_entry_page.dart' show VaultEntryPresentation;
 import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
 
-const coreChannel = MethodChannel('dev.keeplune/core');
 void main() {
   late final PlatformServices services;
   ProtectedClipboardBinding(() => services.clipboard);

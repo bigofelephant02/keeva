@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/main.dart';
 
 import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
+import 'synthetic_macos_host.dart';
 
 Future<void> invokeCommand(WidgetTester tester, String task) async {
   await openEntryAction(tester, task == 'move' ? '移动到…' : '移入回收站');

@@ -1,0 +1,40 @@
+import 'package:flutter/services.dart';
+import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/contracts.dart';
+
+const coreChannel = MethodChannel('dev.keeplune/core');
+
+/// Exercises macOS channel adapters in widget tests without native views or menus.
+PlatformServices syntheticMacosHost() {
+  final host = createPlatformServices(TargetPlatform.macOS);
+  return PlatformServices(
+    capabilities: {
+      ...host.capabilities.where(
+        (value) => value != PlatformCapability.systemAppMenu,
+      ),
+    },
+    locations: host.locations,
+    runtime: host.runtime,
+    vaultUnlockAccess: host.vaultUnlockAccess,
+    editingAuthorizationAccess: host.editingAuthorizationAccess,
+    recoveryReadAccess: host.recoveryReadAccess,
+    recoveryCleanupAccess: host.recoveryCleanupAccess,
+    recoveryDiscardAccess: host.recoveryDiscardAccess,
+    recoveryCopyAccess: host.recoveryCopyAccess,
+    readQuickUnlockContext: host.readQuickUnlockContext,
+    clipboard: host.clipboard,
+    websiteLauncher: host.websiteLauncher,
+    totpQrImages: host.totpQrImages,
+    preferences: host.preferences,
+    openPreferencesWindow: host.openPreferencesWindow,
+    safeWriteAccess: host.safeWriteAccess,
+    attachmentExportAccess: host.attachmentExportAccess,
+    vaultCreationAccess: host.vaultCreationAccess,
+    sessionCopyAccess: host.sessionCopyAccess,
+    entryMetadataStore: host.entryMetadataStore,
+    vaultNavigationStore: host.vaultNavigationStore,
+    systemLockEvents: host.systemLockEvents,
+    workspaceWindow: host.workspaceWindow,
+    useMetaForShortcuts: host.useMetaForShortcuts,
+  );
+}

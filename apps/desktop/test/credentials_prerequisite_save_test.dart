@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/main.dart' show coreChannel;
 import 'package:keeplune_ui/keeplune_ui.dart' show KTextAction;
 
 import 'editing_test.dart' show SyntheticCore, prepare;
+import 'synthetic_macos_host.dart';
 
 class PostSaveStateCore extends SyntheticCore {
   PostSaveStateCore(this.unavailable);

@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/entry_detail.dart';
-import 'package:keeplune/main.dart' show coreChannel;
 import 'package:keeplune/src/rust/api.dart' as frb;
+import 'synthetic_macos_host.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -18,6 +18,7 @@ import 'package:keeplune/entry_avatar.dart';
 import 'package:keeplune/vault_sidebar.dart';
 
 import 'flutter_test_config.dart' show syntheticRustApi;
+import 'synthetic_macos_host.dart';
 
 class SyntheticCore {
   String unlockVaultName = 'Synthetic Vault',
@@ -1515,11 +1516,7 @@ Future<void> prepare(
     ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(
-          createPlatformServices(
-            TargetPlatform.macOS,
-            nativeWindowChrome: false,
-            useMacosSecureInput: false,
-          ),
+          syntheticMacosHost(),
         ),
       ],
       child: const KeepluneApp(),
@@ -2167,11 +2164,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(
-          createPlatformServices(
-            TargetPlatform.macOS,
-            nativeWindowChrome: false,
-            useMacosSecureInput: false,
-          ),
+          syntheticMacosHost(),
         ),
       ],
       child: const KeepluneApp(),

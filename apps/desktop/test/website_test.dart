@@ -12,6 +12,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 import 'secure_input_test.dart' show InputHost;
+import 'synthetic_macos_host.dart';
 
 class WebsiteCore extends SyntheticCore {
   int launches = 0, fieldReads = 0;
