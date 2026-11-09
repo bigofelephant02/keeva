@@ -156,6 +156,29 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
+  WindowSession? _conflictExitApproval;
+
+  /// A confirmed conflict exit may bypass saving only for this exact session.
+  Future<void> requestConflictExit(
+    WindowSession session,
+    Future<void> Function() requestExit,
+  ) async {
+    if (!identical(value, session)) return;
+    _conflictExitApproval = session;
+    try {
+      await requestExit();
+    } catch (_) {
+      if (identical(_conflictExitApproval, session)) _conflictExitApproval = null;
+      rethrow;
+    }
+  }
+
+  bool consumeConflictExitApproval() {
+    final approved = _conflictExitApproval;
+    _conflictExitApproval = null;
+    return identical(approved, value);
+  }
+
   Future<bool> finishSubmittedChanges({
     required bool Function() isCurrent,
     void Function(BridgeSessionWriteState)? onObserved,
@@ -518,6 +541,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     VaultSelection? selection,
     VoidCallback? revokeCapabilities,
   }) {
+    _conflictExitApproval = null;
     if (selection != null) {
       final id = selection.id;
       _selection = id == null ? null : (id: id, filename: selection.filename);

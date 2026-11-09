@@ -1381,9 +1381,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<bool> requestWindowClose() async {
     if (!mounted) return false;
-    final approved = conflictQuitSession;
-    conflictQuitSession = null;
-    if (approved != null && identical(approved, sessionController.value)) {
+    if (sessionController.consumeConflictExitApproval()) {
       return true;
     }
     final started = operation;
@@ -1434,7 +1432,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     inspector.reset();
   }
 
-  WindowSession? conflictQuitSession;
   final settingsDialogs = DraftDialogs(allowNested: true);
 
   void dismissSettingsDialogs() {
@@ -1466,7 +1463,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     quickActionPresentation = null;
     quickDesiredState = null;
     quickError = null;
-    conflictQuitSession = null;
     mutationBlockedSession = null;
     releaseUndoTextFocus();
     structuralHistory = null;
@@ -2896,15 +2892,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             }
           }
         },
-        exit: (session) async {
-          conflictQuitSession = session;
-          try {
-            await ref.read(platformServicesProvider).requestApplicationExit();
-          } catch (_) {
-            if (identical(conflictQuitSession, session)) conflictQuitSession = null;
-            rethrow;
-          }
-        },
+        exit: (session) => sessionController.requestConflictExit(
+          session,
+          ref.read(platformServicesProvider).requestApplicationExit,
+        ),
       );
 
   Future<bool> mayLeave({bool Function()? selectionIsCurrent}) async {
