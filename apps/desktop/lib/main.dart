@@ -1210,10 +1210,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 execute: showRecoveries,
               ),
             AppCommand.settings: CommandBinding(
-              enabled: () =>
-                  mounted &&
-                  (ref.read(platformServicesProvider).openPreferencesWindow != null ||
-                      (!busy && !editing && !leaving)),
+              enabled: () {
+                if (!mounted) return false;
+                final services = ref.read(platformServicesProvider);
+                return services.openPreferencesWindow != null ||
+                    (services.preferences != null &&
+                        (widget.entryPresentation?.canOpenSettings ?? true) &&
+                        !busy && !editing && !leaving);
+              },
               execute: showPreferences,
             ),
             AppCommand.vaultSettings: CommandBinding(
@@ -6282,7 +6286,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final useMeta = services.useMetaForShortcuts;
     return VaultSessionSurface(
       key: entry?.surfaceKey,
-      commands: entry?.commands ?? commands,
+      commands: commands,
       workspaceBusy: entry?.busy ?? (unlocked && (busy || leaving)),
       workspaceNotices: entry?.notices ?? const [],
       systemLockEvents: services.systemLockEvents ?? workspaceWindow?.systemLockEvents,
@@ -6471,7 +6475,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       workspace: unlocked
           ? unlockedWorkspace(navigation, services, nativeWindow: nativeWindow)
           : null,
-      accessPage: entry?.accessPage ?? (_) => lockedVaultPage(
+      accessPage: entry != null ? (_) => entry.accessPage(commands) : (_) => lockedVaultPage(
         commands: commands,
         recent: recentVaults,
         recentError: recentError,

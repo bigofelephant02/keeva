@@ -8,8 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'vault_session_surface.dart';
 import '../recent_vault_picker.dart';
-import '../platform/composition.dart';
-import 'app_preferences.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
@@ -28,6 +26,7 @@ class VaultEntryPresentation {
     required this.workspace,
     required this.title,
     required this.busy,
+    required this.canOpenSettings,
     required this.notices,
     required this.onLock,
     required this.onBackground,
@@ -35,10 +34,10 @@ class VaultEntryPresentation {
 
   final GlobalKey<VaultSessionSurfaceState> surfaceKey;
   final ActionRegistry commands;
-  final WidgetBuilder accessPage;
+  final Widget Function(ActionRegistry) accessPage;
   final VaultWorkspaceAccess? workspace;
   final String title;
-  final bool busy;
+  final bool busy, canOpenSettings;
   final List<Widget> notices;
   final VoidCallback onLock, onBackground;
 }
@@ -67,7 +66,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   final recentPicker = RecentVaultPickerFlow();
   bool creating = false;
   Object? authentication;
-  bool preferencesOpen = false;
   @override
   void initState() {
     super.initState();
@@ -153,25 +151,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     }
   }
 
-  Future<void> openPreferences() {
-    return runAppPreferences(
-      context: context,
-      ref: ref,
-      commands: commands,
-      isCurrent: () => mounted && !model.unlocked,
-      onOpenChanged: (open) {
-        if (mounted) setState(() => preferencesOpen = open);
-      },
-    );
-  }
-
   late final commands = ActionRegistry({
-    AppCommand.settings: CommandBinding(
-      enabled: () => mounted && !model.restoring && !model.unlocked &&
-          !preferencesOpen && canChangeVault &&
-          ref.read(platformServicesProvider).preferences != null,
-      execute: openPreferences,
-    ),
     AppCommand.open: CommandBinding(
       enabled: () => canChangeVault,
       execute: () async {
@@ -224,8 +204,8 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     );
   }
 
-  Widget accessPage() => lockedVaultPage(
-    commands: commands,
+  Widget accessPage(ActionRegistry windowCommands) => lockedVaultPage(
+    commands: windowCommands,
     recent: model.recent,
     recentError: model.recentError,
     selection: model.selectedSource,
@@ -254,6 +234,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         surfaceKey: surfaceKey,
         commands: commands,
         busy: model.busy,
+        canOpenSettings: !model.restoring && canChangeVault,
         title: name,
         workspace: workspace,
         notices: [
@@ -273,7 +254,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         ],
         onLock: () => revokeSession(cancelFileWork: true),
         onBackground: revokeSession,
-        accessPage: (_) => accessPage(),
+        accessPage: accessPage,
       )),
     );
   }
