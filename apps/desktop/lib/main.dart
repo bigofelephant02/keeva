@@ -70,7 +70,6 @@ import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/entry_workspace.dart' as workspace_bridge;
-import 'bridge/password_generation.dart' as generator_bridge;
 import 'bridge/session_write_state.dart' as state_bridge;
 import 'bridge/local_entry_metadata.dart';
 import 'src/rust/api.dart'
@@ -3117,8 +3116,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         started = operation,
         lifecycle = draftLifecycle,
         revision = workspaceBaseRevision;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null ||
+    final access = workspaceAccess;
+    if (access == null ||
         revision == null ||
         lifecycle.phase != DraftPhase.editing ||
         workspaceSubmissionBlocked)
@@ -3127,17 +3126,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         mounted &&
         started == operation &&
         identical(current, token) &&
+        identical(access, workspaceAccess) &&
         draftLifecycleController.accepts(lifecycle.instance) &&
         identical(lifecycle, draftLifecycle) &&
         workspaceBaseRevision == revision &&
         !workspaceSubmissionBlocked;
     try {
-      return await generator_bridge.generateDraftPassword(
-        session,
-        revision,
-        options,
-        isCurrent: valid,
-      );
+      if (!valid()) return null;
+      final generated = await access.generate(revision, options);
+      return valid() ? generated : null;
     } on PlatformException {
       if (!valid()) return null;
       rethrow;

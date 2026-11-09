@@ -100,6 +100,8 @@ Future<GeneratedPassword> generateDraftPassword(
       ),
       _ => PlatformException(code: 'unavailable', message: '暂时无法生成密码，请重试'),
     };
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {

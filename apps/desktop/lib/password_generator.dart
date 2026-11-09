@@ -163,6 +163,10 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               : '暂时无法生成密码，请重试',
         );
       }
+    } on UnimplementedError {
+      if (mounted && current == request && (widget.inline || portal.isShowing)) {
+        rethrow;
+      }
     } catch (_) {
       if (mounted &&
           current == request &&
