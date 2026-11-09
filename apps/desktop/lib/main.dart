@@ -1304,6 +1304,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         });
         return null;
       }
+      if (method == 'startupLocationWriteFailed' && mounted) {
+        if (arguments is String && arguments == sourceSelection) {
+          setState(() => error = '未能记住本次打开的密码库。');
+        }
+        return null;
+      }
       if (method == 'sessionRevoked' && mounted && token != null) {
         dismissEditor();
         setState(() {

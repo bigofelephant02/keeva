@@ -139,7 +139,7 @@ class CoreBridge {
         deinit { close() }
     }
     private var creationSelection: CreationSelection?
-    private struct OpenPayload {
+    private struct OpenPayload: Sendable {
         let workspace: NativeRecoveryWorkspace
         let id: Data
     }
@@ -258,6 +258,7 @@ class CoreBridge {
             try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
                 readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
                 lastOpened: previous.location.lastOpened), replacing: previous.version,
+                updateStartupLocation: false,
                 publication: { action in try local.publishSavedLocation(revision: revision, action: action) })
             try lease.withDescriptor { _ in () }
             return bookmark
@@ -476,13 +477,24 @@ class CoreBridge {
             self.writeCapability = selectedWrites?.capability
             self.workspace = value.workspace; self.sourceID = value.id
             self.channel?.invokeMethod("sourceChanging", arguments: selection)
+            self.queue.async {
+                do {
+                    try value.workspace.rememberOpenedSource(value.id)
+                } catch {
+                    DispatchQueue.main.async {
+                        guard self.selectionID == selection else { return }
+                        self.channel?.invokeMethod("startupLocationWriteFailed", arguments: selection)
+                    }
+                }
+            }
             return ["name": url.lastPathComponent, "selection": selection]
         }) {
             _ = try source.publishInitialSnapshot(snapshot)
             let workspace = metadata.workspace, id = metadata.id
             let previous = try workspace.location(sourceID: id)
             try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
-                writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
+                writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark,
+                lastOpened: Date()), replacing: previous?.version, updateStartupLocation: false)
             try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
             return metadata
         }
@@ -665,7 +677,8 @@ class CoreBridge {
                 do {
                     let saved = try workspace.location(sourceID: sourceID)
                     try workspace.rememberSelection(.init(sourceID: sourceID, filename: url.lastPathComponent,
-                        readBookmark: readBookmark, writeDirectoryBookmark: bookmark.storedData(), lastOpened: Date()), replacing: saved?.version)
+                        readBookmark: readBookmark, writeDirectoryBookmark: bookmark.storedData(),
+                        lastOpened: saved?.location.lastOpened ?? Date()), replacing: saved?.version, updateStartupLocation: false)
                     let scope = try token.map { _ in
                         try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
                             name: url.lastPathComponent, vaultAccess: writes, vault: capability,

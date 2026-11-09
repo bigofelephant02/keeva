@@ -224,7 +224,8 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         let current = try DirectoryWriteBookmark.restore(stored).currentReadSelection(filename: location.filename)
         guard try sourceIdentity(forVaultAt: current.url) == sourceID else { throw FileAccessFailure.conflict }
         try rememberSelection(.init(sourceID: sourceID, filename: location.filename, readBookmark: current.bookmark,
-            writeDirectoryBookmark: stored, lastOpened: location.lastOpened), replacing: snapshot.version)
+            writeDirectoryBookmark: stored, lastOpened: location.lastOpened), replacing: snapshot.version,
+            updateStartupLocation: false)
         return RecentReadSelection(url: current.url, bookmark: current.bookmark)
     }
 
@@ -234,6 +235,7 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
 
     @discardableResult
     func rememberSelection(_ location: VaultLocation, replacing version: Data?,
+                           updateStartupLocation: Bool = true,
                            publication: LocationPublication? = nil) throws -> LocationSnapshot {
         try Self.validate(location)
         guard version == nil || version?.count == 32 else { throw FileAccessFailure.invalidGrant }
@@ -282,8 +284,19 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                 throw FileAccessFailure.conflict
             }
             // Startup bookkeeping must never block a required bookmark update.
-            try? Self.writeLastOpenedID(location.sourceID, lease: lease, directory: directory)
+            if updateStartupLocation {
+                try? Self.writeLastOpenedID(location.sourceID, lease: lease, directory: directory)
+            }
             return saved
+        }
+    }
+    func rememberOpenedSource(_ sourceID: Data) throws {
+        try withSourcesForPublication { lease, directory in
+            let name = try Self.locationName(sourceID)
+            guard try Self.readLocation(directory: directory, name: name, sourceID: sourceID) != nil else {
+                throw FileAccessFailure.notFound
+            }
+            try Self.writeLastOpenedID(sourceID, lease: lease, directory: directory)
         }
     }
     func lastOpenedLocation() throws -> VaultLocation? {
