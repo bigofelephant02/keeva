@@ -23,6 +23,40 @@ PlatformException _uncertain() => PlatformException(
   message: '无法确认本次授权结果，请重新打开密码库核对；保留的修改不会被清空',
 );
 
+bool _matchesAuthorization(
+  frb.BridgeEditingAuthorization receipt, {
+  required BridgeUnlockState session,
+  required int source,
+  required int registration,
+  required BigInt revision,
+  int? previousWriter,
+}) =>
+    receipt.host == BigInt.from(session.host) &&
+    receipt.source == BigInt.from(source) &&
+    receipt.sessionHandle == BigInt.from(session.handle) &&
+    receipt.epoch == BigInt.from(session.epoch) &&
+    receipt.registration == BigInt.from(registration) &&
+    _opaque(receipt.writer) &&
+    _opaque(receipt.authority) &&
+    receipt.revision == revision &&
+    receipt.savedRevision >= BigInt.zero &&
+    receipt.savedRevision <= receipt.revision &&
+    receipt.sourceEpoch > BigInt.zero &&
+    receipt.sourceEpoch <= ((BigInt.one << 64) - BigInt.one) &&
+    receipt.reusedWriter == (previousWriter != null) &&
+    (previousWriter == null || receipt.writer == BigInt.from(previousWriter));
+
+Future<void> _confirmAuthorization(frb.BridgeEditingAuthorization receipt) =>
+    frb.confirmEditingAuthorization(
+      hostHandle: receipt.host,
+      sourceHandle: receipt.source,
+      registration: receipt.registration,
+      sessionHandle: receipt.sessionHandle,
+      epoch: receipt.epoch,
+      writer: receipt.writer,
+      authority: receipt.authority,
+    );
+
 /// Directory selection and observer ownership stay on macOS. The Rust operation
 /// exclusively binds/reconciles the writer, preserving the original revision.
 Future<bool> authorizeVaultEditing({
@@ -80,35 +114,19 @@ Future<bool> authorizeVaultEditing({
             ? null
             : BigInt.from(previousAuthority as int),
       );
-      validReceipt =
-          value.host == BigInt.from(session.host) &&
-          value.source == BigInt.from(scope['source'] as int) &&
-          value.sessionHandle == BigInt.from(session.handle) &&
-          value.epoch == BigInt.from(session.epoch) &&
-          value.registration == BigInt.from(registration) &&
-          _opaque(value.writer) &&
-          _opaque(value.authority) &&
-          value.revision == before.revision &&
-          value.savedRevision >= BigInt.zero &&
-          value.savedRevision <= value.revision &&
-          value.sourceEpoch > BigInt.zero &&
-          value.sourceEpoch <= ((BigInt.one << 64) - BigInt.one) &&
-          value.reusedWriter == (previousWriter != null) &&
-          (previousWriter == null ||
-              value.writer == BigInt.from(previousWriter as int));
+      validReceipt = _matchesAuthorization(
+        value,
+        session: session,
+        source: scope['source'] as int,
+        registration: registration,
+        revision: before.revision,
+        previousWriter: previousWriter as int?,
+      );
       if (!validReceipt) throw _uncertain();
       if (!isCurrent()) throw const _AuthorizationCanceled();
       final adopted = await access.adopt(selection, scope['ticket'] as String, value);
       if (!adopted || !isCurrent()) throw const _AuthorizationCanceled();
-      await frb.confirmEditingAuthorization(
-        hostHandle: BigInt.from(session.host),
-        sourceHandle: value.source,
-        registration: BigInt.from(registration),
-        sessionHandle: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-        writer: value.writer,
-        authority: value.authority,
-      );
+      await _confirmAuthorization(value);
       if (!isCurrent()) throw const _AuthorizationCanceled();
       final accepted = await access.close(registration, complete: true);
       if (!accepted || !isCurrent())
@@ -125,18 +143,14 @@ Future<bool> authorizeVaultEditing({
   } finally {
     if (!completed) {
       if (validReceipt && value != null) {
-        try {
-          await frb.abandonEditingAuthorization(
-            hostHandle: BigInt.from(session.host),
-            sessionHandle: BigInt.from(session.handle),
-            epoch: BigInt.from(session.epoch),
-            writer: value.writer,
-            authority: value.authority,
-            reusedWriter: value.reusedWriter,
-          );
-        } catch (_) {
-          /* Scope-owned pending result also performs exact cleanup. */
-        }
+        await _abandonAuthorization(
+          host: value.host,
+          handle: value.sessionHandle,
+          epoch: value.epoch,
+          writer: value.writer,
+          authority: value.authority,
+          reusedWriter: value.reusedWriter,
+        );
       }
       try {
         await access.close(registration, complete: false);
@@ -282,33 +296,18 @@ Future<frb.BridgeEditingAuthorization> _authorizeFreshEditing({
     } catch (_) {
       throw _uncertain();
     }
-    validReceipt =
-        value.host == BigInt.from(session.host) &&
-        value.source == BigInt.from(source) &&
-        value.sessionHandle == BigInt.from(session.handle) &&
-        value.epoch == BigInt.from(session.epoch) &&
-        value.registration == BigInt.from(registration) &&
-        _opaque(value.writer) &&
-        _opaque(value.authority) &&
-        value.revision == before.revision &&
-        value.savedRevision >= BigInt.zero &&
-        value.savedRevision <= value.revision &&
-        value.sourceEpoch > BigInt.zero &&
-        value.sourceEpoch <= ((BigInt.one << 64) - BigInt.one) &&
-        !value.reusedWriter;
+    validReceipt = _matchesAuthorization(
+      value,
+      session: session,
+      source: source,
+      registration: registration,
+      revision: before.revision,
+    );
     if (!validReceipt) throw _uncertain();
     if (!isCurrent()) throw _stale();
     if (adopt != null && (!await adopt(value) || !isCurrent())) throw _stale();
     try {
-      await frb.confirmEditingAuthorization(
-        hostHandle: BigInt.from(session.host),
-        sourceHandle: BigInt.from(source),
-        registration: BigInt.from(registration),
-        sessionHandle: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-        writer: value.writer,
-        authority: value.authority,
-      );
+      await _confirmAuthorization(value);
     } on frb.BridgeEditingAuthorizationError {
       rethrow;
     } catch (_) {
@@ -343,6 +342,22 @@ Future<void> abandonUnlockVaultEditing({
   required BigInt epoch,
   required BigInt writer,
   required BigInt authority,
+}) => _abandonAuthorization(
+  host: host,
+  handle: handle,
+  epoch: epoch,
+  writer: writer,
+  authority: authority,
+  reusedWriter: false,
+);
+
+Future<void> _abandonAuthorization({
+  required BigInt host,
+  required BigInt handle,
+  required BigInt epoch,
+  required BigInt writer,
+  required BigInt authority,
+  required bool reusedWriter,
 }) async {
   try {
     await frb.abandonEditingAuthorization(
@@ -351,7 +366,7 @@ Future<void> abandonUnlockVaultEditing({
       epoch: epoch,
       writer: writer,
       authority: authority,
-      reusedWriter: false,
+      reusedWriter: reusedWriter,
     );
   } catch (_) {
     // Scope withdrawal also cleans its exact unclaimed result after lost ACK.
