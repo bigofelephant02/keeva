@@ -79,7 +79,7 @@ Widget preferencesFixtureApp() {
         workspaceWindow: host.workspaceWindow,
       )),
     ],
-    child: const KeepluneApp(),
+    child: KeepluneApp(home: buildVaultWindow(null)),
   );
 }
 

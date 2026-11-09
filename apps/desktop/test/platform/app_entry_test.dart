@@ -54,11 +54,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [platformServicesProvider.overrideWithValue(services)],
-        child: const KeepluneApp(
-          home: AppEntry(
-            buildWindow: buildVaultWindow,
-          ),
-        ),
+        child: const KeepluneApp(),
       ),
     );
     expect(find.text('正在启动…'), findsOneWidget);

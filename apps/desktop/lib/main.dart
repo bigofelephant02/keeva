@@ -106,9 +106,7 @@ void main() {
   runApp(
     ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
-      child: const KeepluneApp(
-        home: AppEntry(buildWindow: buildVaultWindow),
-      ),
+      child: const KeepluneApp(),
     ),
   );
 }
@@ -122,7 +120,7 @@ void settingsMain() {
 class KeepluneApp extends StatelessWidget {
   const KeepluneApp({
     super.key,
-    this.home = const _PreferenceVaultWindow(entryPresentation: null),
+    this.home = const AppEntry(buildWindow: buildVaultWindow),
   });
 
   final Widget home;

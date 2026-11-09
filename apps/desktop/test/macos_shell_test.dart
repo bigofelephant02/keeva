@@ -23,7 +23,7 @@ void main() {
             createPlatformServices(TargetPlatform.macOS),
           ),
         ],
-        child: const KeepluneApp(),
+        child: KeepluneApp(home: buildVaultWindow(null)),
       ),
     );
     await tester.pumpAndSettle();

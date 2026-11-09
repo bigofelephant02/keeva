@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/main.dart' show KeepluneApp;
+import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/entry_shortcuts.dart';
 
@@ -387,7 +387,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(coreChannel, core.handle);
-      await tester.pumpWidget(const KeepluneApp());
+      await tester.pumpWidget(KeepluneApp(home: buildVaultWindow(null)));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('open')));
       await tester.pumpAndSettle();

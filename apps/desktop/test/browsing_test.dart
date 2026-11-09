@@ -34,7 +34,7 @@ void main() {
           syntheticMacosHost(),
         ),
       ],
-      child: const KeepluneApp(),
+      child: KeepluneApp(home: buildVaultWindow(null)),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open')));

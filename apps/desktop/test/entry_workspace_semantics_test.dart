@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/main.dart' show KeepluneApp;
+import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 
 import 'editing_test.dart' show SyntheticCore;
 import 'secure_input_test.dart' show InputHost;
@@ -63,7 +63,7 @@ Future<void> workspace(
   try {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, core.handle);
-    await tester.pumpWidget(const KeepluneApp());
+    await tester.pumpWidget(KeepluneApp(home: buildVaultWindow(null)));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();

@@ -98,7 +98,7 @@ void main() {
             syntheticMacosHost(),
           ),
         ],
-        child: const KeepluneApp(),
+        child: KeepluneApp(home: buildVaultWindow(null)),
       ));
       if (mode != 'manual') await tester.pumpAndSettle();
       if (mode == 'manual') {

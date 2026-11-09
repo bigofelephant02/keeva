@@ -24,9 +24,8 @@ class AppEntry extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ref.watch(platformServicesProvider);
     final files = services.documentFiles;
-    if (services.runtime == null) services.requireCoreRuntime();
-    if (files == null) services.requireVaultLocations();
     final runtime = ref.watch(sharedCoreRuntimeProvider);
+    if (files == null) services.requireVaultLocations();
     return BridgeBootstrap(
       key: ObjectKey(runtime),
       initialize: runtime.initialize,
