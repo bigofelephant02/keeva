@@ -1221,16 +1221,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
+  RustVaultWorkspaceAccess? initializedEntryWorkspace;
+
+  void initializeEntryWorkspace() {
+    if (widget.entryPresentation?.busy == true) return;
+    final access = workspaceAccess;
+    if (access == null || identical(access, initializedEntryWorkspace)) return;
+    initializedEntryWorkspace = access;
+    unawaited(initializePublishedWorkspace(
+      access,
+      onEditingReadFailure: (issue) => setState(() => failure(issue)),
+    ));
+  }
+
+  @override
+  void didUpdateWidget(_VaultWindowBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entryPresentation?.busy == true) initializeEntryWorkspace();
+  }
+
   @override
   void initState() {
     super.initState();
     FocusManager.instance.addListener(undoFocusChanged);
-    if (workspaceAccess case final access?) {
-      unawaited(initializePublishedWorkspace(
-        access,
-        onEditingReadFailure: (issue) => setState(() => failure(issue)),
-      ));
-    }
+    initializeEntryWorkspace();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
     });
