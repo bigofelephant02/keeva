@@ -60,7 +60,7 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
     private let currentContext: () -> String?
     private let channel: FlutterMethodChannel
     private let focusOwner: SecureInputFocusOwner
-    private var enabled = true
+    private var enabled = false
     private var wantsFocus = false
     private var detaching = false
     private var focusSerial: UInt64 = 0
@@ -100,7 +100,7 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
                 return
             }
             guard self.isCurrent else {
-                self.revoke(notify: false)
+                self.revoke(notify: true)
                 result(FlutterError(code: "cancelled", message: nil, details: nil)); return
             }
             let args = call.arguments as? [String: Any] ?? [:]
@@ -117,22 +117,22 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
                 }
                 result(["revision": self.lifecycle.revision])
             case "settings":
-                if let size = args["fontSize"] as? Double {
-                    guard size.isFinite, size >= 8, size <= 128 else {
-                        result(FlutterError(code: "invalid", message: nil, details: nil)); return
-                    }
-                    self.field.font = NSFont.systemFont(ofSize: size)
-                    if let lineHeight = args["lineHeight"] as? Double,
-                       lineHeight.isFinite, lineHeight >= size, lineHeight <= 256 {
-                        self.inputHeight?.constant = lineHeight
-                    }
+                guard let size = args["fontSize"] as? Double,
+                      size.isFinite, size >= 8, size <= 128,
+                      let lineHeight = args["lineHeight"] as? Double,
+                      lineHeight.isFinite, lineHeight >= size, lineHeight <= 256,
+                      let enabled = args["enabled"] as? Bool,
+                      let autofocus = args["autofocus"] as? Bool else {
+                    result(FlutterError(code: "invalid", message: nil, details: nil)); return
                 }
-                self.enabled = args["enabled"] as? Bool ?? true
+                self.field.font = NSFont.systemFont(ofSize: size)
+                self.inputHeight?.constant = lineHeight
+                self.enabled = enabled
                 self.field.isEnabled = self.enabled
                 if !self.enabled, self.field.currentEditor() === self.window?.firstResponder {
                     self.window?.makeFirstResponder(nil)
                 }
-                self.wantsFocus = args["autofocus"] as? Bool ?? false
+                self.wantsFocus = autofocus
                 if self.wantsFocus { self.focus() }
                 result(nil)
             case "focus": self.focus(); result(nil)
