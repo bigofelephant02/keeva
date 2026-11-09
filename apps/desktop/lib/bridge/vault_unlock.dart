@@ -467,36 +467,42 @@ Future<void> _abandonRustUnlock({
   BigInt? writer,
   BigInt? authority,
 }) async {
-  if (writer != null && authority != null) {
-    await abandonUnlockVaultEditing(
-      host: host,
-      handle: handle,
-      epoch: epoch,
-      writer: writer,
-      authority: authority,
-    );
-  } else if (writer != null) {
+  try {
+    if (writer != null && authority != null) {
+      await abandonUnlockVaultEditing(
+        host: host,
+        handle: handle,
+        epoch: epoch,
+        writer: writer,
+        authority: authority,
+      );
+    } else if (writer != null) {
+      try {
+        await frb.abandonRecoveryUnlock(
+          hostHandle: host,
+          sessionHandle: handle,
+          epoch: epoch,
+          writer: writer,
+        );
+      } on UnimplementedError {
+        rethrow;
+      } catch (_) {
+        /* Native adoption may already have released the writer. */
+      }
+    }
+  } finally {
+    // Retire the exact session even if writer cleanup fails.
     try {
-      await frb.abandonRecoveryUnlock(
+      await frb.abandonVaultUnlock(
         hostHandle: host,
         sessionHandle: handle,
         epoch: epoch,
-        writer: writer,
       );
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
-      /* Native adoption may already have released the writer. */
+      /* Already closed or a newer epoch; neither is touched. */
     }
-  }
-  // Always revoke the exact token too: a failed Native observer registration
-  // can release its writer before Dart receives the failure.
-  try {
-    await frb.abandonVaultUnlock(
-      hostHandle: host,
-      sessionHandle: handle,
-      epoch: epoch,
-    );
-  } catch (_) {
-    /* Already closed or a newer epoch; neither is touched. */
   }
 }
 

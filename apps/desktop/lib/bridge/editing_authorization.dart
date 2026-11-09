@@ -375,6 +375,8 @@ Future<void> _abandonAuthorization({
       authority: authority,
       reusedWriter: reusedWriter,
     );
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     // Scope withdrawal also cleans its exact unclaimed result after lost ACK.
   }
