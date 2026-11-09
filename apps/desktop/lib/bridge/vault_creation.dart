@@ -16,7 +16,6 @@ PlatformException vaultCreatedNotOpened() => PlatformException(
 
 const _maximum = 0x7fffffffffffffff;
 int _attempt = 0;
-bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
 PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '创建操作已失效，请重新选择保存位置');
 PlatformException _uncertain() =>
@@ -49,13 +48,6 @@ PlatformException _failure(frb.BridgeVaultCreationError error) =>
       ),
       _ => _uncertain(),
     };
-bool _basename(Object? value) =>
-    value is String &&
-    value.isNotEmpty &&
-    value != '.' &&
-    value != '..' &&
-    utf8.encode(value).length <= 255 &&
-    !value.contains(RegExp(r'[/\\\x00-\x1f]'));
 
 String _suggestedFilename(String title) {
   final buffer = StringBuffer();
@@ -168,20 +160,18 @@ class VaultCreationRequest {
 
   Future<void> renewScope() async {
     _current();
-    final raw = await _access.renew(
-      host: host,
-      request: request,
-      attempt: _attempt,
-    );
-    _current();
-    if (raw == null) throw PlatformException(code: 'cancelled');
-    if (raw['host'] != host ||
-        !_positive(raw['registration']) ||
-        !_basename(raw['basename']) ||
-        raw['selection'] != selection ||
-        raw['ticket'] != _attempt)
+    final VaultCreationScope? scope;
+    try {
+      scope = await _access.renew(host: host, request: request, attempt: _attempt);
+    } on FormatException {
       throw _stale();
-    _registration = raw['registration'] as int;
+    }
+    _current();
+    if (scope == null) throw PlatformException(code: 'cancelled');
+    if (scope.host != host || scope.selection != selection || scope.ticket != _attempt) {
+      throw _stale();
+    }
+    _registration = scope.registration;
     // A renewed scope must obtain its own full same-candidate Created proof.
     _phase = frb.BridgeVaultCreationPhase.needsReconciliation;
   }
@@ -189,7 +179,7 @@ class VaultCreationRequest {
   Future<VaultLocation> openCreated() async {
     _current();
     if (!created) throw _uncertain();
-    final raw = await _access.activate(
+    final location = await _access.activate(
       host: host,
       request: request,
       registration: _registration,
@@ -197,7 +187,6 @@ class VaultCreationRequest {
     );
     // This action deliberately changes the platform source. Main separately
     // checks its operation and permits only this returned selection.
-    final location = VaultLocation.parse(raw);
     if (location == null || location.selection == selection) {
       throw vaultCreatedNotOpened();
     }
@@ -314,23 +303,21 @@ Future<VaultCreationRequest?> prepareVaultCreation({
   int? host, request;
   var transferred = false;
   try {
-    final raw = await access.open(
+    final scope = await access.open(
       selection: selection,
       filename: _suggestedFilename(title),
       host: destinationHost,
       attempt: attempt,
     );
     if (!isCurrent()) throw _stale();
-    if (raw == null) return null;
-    if (!_positive(raw['host']) ||
-        (destinationHost != null && raw['host'] != destinationHost) ||
-        !_positive(raw['registration']) ||
-        !_basename(raw['basename']) ||
-        raw['selection'] != selection ||
-        raw['ticket'] != attempt)
+    if (scope == null) return null;
+    if ((destinationHost != null && scope.host != destinationHost) ||
+        scope.selection != selection ||
+        scope.ticket != attempt) {
       throw _uncertain();
-    host = raw['host'] as int;
-    final registration = raw['registration'] as int;
+    }
+    host = scope.host;
+    final registration = scope.registration;
     frb.BridgeVaultCreationReceipt value;
     try {
       value = await frb.prepareVaultCreation(
@@ -376,6 +363,8 @@ Future<VaultCreationRequest?> prepareVaultCreation({
       isCurrent,
       access,
     );
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {

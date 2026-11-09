@@ -1,21 +1,62 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
+
+import 'contracts.dart' show VaultLocation;
+
+typedef VaultCreationScope = ({
+  int host,
+  int registration,
+  String? selection,
+  String ticket,
+});
+
+bool _positive(Object? value) =>
+    value is int && value > 0 && value <= 0x7fffffffffffffff;
+
+bool _basename(Object? value) =>
+    value is String &&
+    value.isNotEmpty &&
+    value != '.' &&
+    value != '..' &&
+    utf8.encode(value).length <= 255 &&
+    !value.contains(RegExp(r'[/\\\x00-\x1f]'));
+
+VaultCreationScope? _decodeScope(Map<String, dynamic>? raw) {
+  if (raw == null) return null;
+  final host = raw['host'], registration = raw['registration'];
+  final selection = raw['selection'], ticket = raw['ticket'];
+  if (!_positive(host) ||
+      !_positive(registration) ||
+      !_basename(raw['basename']) ||
+      (selection != null && selection is! String) ||
+      ticket is! String) {
+    throw const FormatException('Invalid vault creation scope');
+  }
+  return (
+    host: host as int,
+    registration: registration as int,
+    selection: selection as String?,
+    ticket: ticket,
+  );
+}
 
 /// Lends a destination to a Rust-owned create-only transaction.
 abstract interface class VaultCreationAccess {
-  Future<Map<String, dynamic>?> open({
+  Future<VaultCreationScope?> open({
     required String? selection,
     required String filename,
     int? host,
     required String attempt,
   });
 
-  Future<Map<String, dynamic>?> renew({
+  Future<VaultCreationScope?> renew({
     required int host,
     required int request,
     required String attempt,
   });
 
-  Future<Map<String, dynamic>?> activate({
+  Future<VaultLocation?> activate({
     required int host,
     required int request,
     required int registration,
@@ -31,41 +72,47 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
   final MethodChannel channel;
 
   @override
-  Future<Map<String, dynamic>?> open({
+  Future<VaultCreationScope?> open({
     required String? selection,
     required String filename,
     int? host,
     required String attempt,
-  }) => channel.invokeMapMethod<String, dynamic>('prepareCreationScope', {
-    'selection': selection,
-    'filename': filename,
-    if (host != null) 'host': host,
-    'attempt': attempt,
-  });
+  }) async => _decodeScope(
+    await channel.invokeMapMethod<String, dynamic>('prepareCreationScope', {
+      'selection': selection,
+      'filename': filename,
+      if (host != null) 'host': host,
+      'attempt': attempt,
+    }),
+  );
 
   @override
-  Future<Map<String, dynamic>?> renew({
+  Future<VaultCreationScope?> renew({
     required int host,
     required int request,
     required String attempt,
-  }) => channel.invokeMapMethod<String, dynamic>('renewCreationScope', {
-    'host': host,
-    'request': request,
-    'attempt': attempt,
-  });
+  }) async => _decodeScope(
+    await channel.invokeMapMethod<String, dynamic>('renewCreationScope', {
+      'host': host,
+      'request': request,
+      'attempt': attempt,
+    }),
+  );
 
   @override
-  Future<Map<String, dynamic>?> activate({
+  Future<VaultLocation?> activate({
     required int host,
     required int request,
     required int registration,
     required String attempt,
-  }) => channel.invokeMapMethod<String, dynamic>('activateCreatedVault', {
-    'host': host,
-    'request': request,
-    'registration': registration,
-    'attempt': attempt,
-  });
+  }) async => VaultLocation.parse(
+    await channel.invokeMapMethod<String, dynamic>('activateCreatedVault', {
+      'host': host,
+      'request': request,
+      'registration': registration,
+      'attempt': attempt,
+    }),
+  );
 
   @override
   Future<void> close(String attempt) async {
