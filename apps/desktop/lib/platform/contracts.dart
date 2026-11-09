@@ -111,7 +111,7 @@ typedef WorkspaceWindowPresentation = ({
 });
 
 /// Native window integration. The workspace owns command decisions and state.
-abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
+abstract interface class WorkspaceWindow {
   Stream<Object?> get systemLockEvents;
   Stream<WindowActivity> get inputActivity;
   Future<void> present(WorkspaceWindowPresentation state);

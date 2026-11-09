@@ -216,7 +216,7 @@ Future<void> requestMacosApplicationExit(MethodChannel channel) async {
 }
 
 /// Adapts the AppKit title bar, menus and pointer state to the Flutter window.
-class MacosWorkspaceWindow implements WorkspaceWindow {
+class MacosWorkspaceWindow implements WorkspaceWindow, WorkspacePaneWidthStorage {
   MacosWorkspaceWindow(this.channel);
 
   final MethodChannel channel;
