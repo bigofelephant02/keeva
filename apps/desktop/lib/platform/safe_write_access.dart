@@ -35,8 +35,6 @@ abstract interface class SavedLocationRefresh {
     BridgeUnlockState session, {
     required int writer,
     required int revision,
-    required String? name,
-    required bool nameVerified,
   });
 }
 
@@ -106,8 +104,6 @@ class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
     BridgeUnlockState session, {
     required int writer,
     required int revision,
-    required String? name,
-    required bool nameVerified,
   }) async {
     try {
       final reply = await channel.invokeMethod<Object>('refreshSavedLocation', {
@@ -116,8 +112,6 @@ class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
         'handle': session.handle,
         'epoch': session.epoch,
         'revision': revision,
-        'vaultName': name,
-        'vaultNameVerified': nameVerified,
       });
       if (reply is! bool) {
         throw PlatformException(code: 'saved_location_refresh_unconfirmed');

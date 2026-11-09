@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
@@ -246,38 +245,12 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
   }
   if (!isCurrent()) throw _revoked();
   if (access is! SavedLocationRefresh) return saved;
-  String? name;
-  var nameVerified = false;
-  (UnimplementedError, StackTrace)? missingMetadata;
-  try {
-    final metadata = await frb.queryVaultSettings(
-      hostHandle: BigInt.from(session.host),
-      sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch),
-    );
-    if (metadata.epoch == saved.epoch &&
-        metadata.revision == saved.revision &&
-        (metadata.name == null ||
-            utf8.encode(metadata.name!).length <= 32768)) {
-      name = metadata.name;
-      nameVerified = true;
-    }
-  } on UnimplementedError catch (error, stack) {
-    missingMetadata = (error, stack);
-  } catch (_) {
-    // A title projection failure cannot undo the already verified write.
-  }
-  if (!isCurrent()) throw _revoked();
-  // Atomic replacement may invalidate the old file bookmark even when the
-  // title cannot be read. Native separately proves this exact saved revision.
   bool refreshed;
   try {
     refreshed = await access.refresh(
       session,
       writer: scope.request.writer.toInt(),
       revision: saved.revision.toInt(),
-      name: name,
-      nameVerified: nameVerified,
     );
   } on Exception {
     refreshed = false;
@@ -285,9 +258,6 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
   if (!refreshed && kDebugMode) {
     // The write is confirmed. Only future access to its location is affected.
     debugPrint('[save] stage=location_refresh unavailable');
-  }
-  if (missingMetadata case (final error, final stack)) {
-    Error.throwWithStackTrace(error, stack);
   }
   if (!isCurrent()) throw _revoked();
   return saved;

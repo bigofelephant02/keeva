@@ -235,7 +235,6 @@ class CoreBridge {
             if !transferred { _ = kl_session_close_token(host, payload.token) }
         }
     }
-    private struct SavedLocationPresentation { let bookmark: Data?; let vaultName: String?; let vaultNameVerified: Bool }
     private var generation: UInt64 = 0
     // A new file request can supersede a candidate before the session changes.
     private var locationIntent = LocationIntent()
@@ -1133,6 +1132,11 @@ class CoreBridge {
                     result(false); return
                 }
                 quickUnlockPresentation = value
+                if let name = args["vaultName"] as? String, name.utf8.count <= 32768 {
+                    displayVaultName = name
+                } else {
+                    displayVaultName = nil
+                }
             }
             interfaceBlocked = blocked
             clearHistoryPresentation()
@@ -1377,39 +1381,30 @@ class CoreBridge {
                         "registration": identity.registration] as [String: Any]
             }
         case "refreshSavedLocation":
-            guard Set(args.keys) == Set(["host", "writer", "handle", "epoch", "revision", "vaultName", "vaultNameVerified"]),
+            guard Set(args.keys) == Set(["host", "writer", "handle", "epoch", "revision"]),
                   let local, args["host"] as? UInt64 == host,
                   args["writer"] as? UInt64 == local.writerHandle,
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   let revision = args["revision"] as? UInt64,
-                  let nameVerified = args["vaultNameVerified"] as? Bool,
-                  args["vaultName"] is NSNull || args["vaultName"] is String,
-                  nameVerified || args["vaultName"] is NSNull,
-                  ((args["vaultName"] as? String)?.utf8.count ?? 0) <= 32768,
                   activeSession?.handle == handle, activeSession?.epoch == epoch,
                   local.acceptsSession(handle: handle, epoch: epoch) else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
             let workspace = self.workspace, identity = sourceID, url = vaultURL
             let writes = writeAccess, grant = writeCapability, host = self.host
-            // Flutter supplies only the already revalidated typed title projection.
-            // Native does not query or interpret password-vault business state.
-            let name = args["vaultName"] as? String
             work(result, publish: { payload in
-                guard self.local === local, let presentation = payload as? SavedLocationPresentation else {
-                    throw FileAccessFailure.revoked
-                }
+                guard self.local === local else { throw FileAccessFailure.revoked }
                 try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
-                if presentation.vaultNameVerified { self.displayVaultName = presentation.vaultName }
-                if let bookmark = presentation.bookmark { self.readBookmark = bookmark }
-                return presentation.bookmark != nil
+                guard let bookmark = payload as? Data else { return false }
+                self.readBookmark = bookmark
+                return true
             }) {
                 try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
                 // Optional bookmark IO must not turn an accepted save into failure.
                 let bookmark = try? Self.refreshSavedBookmark(local, host: host, handle: handle, epoch: epoch,
                     revision: revision, workspace: workspace, identity: identity, url: url, writes: writes, grant: grant)
                 try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
-                return SavedLocationPresentation(bookmark: bookmark, vaultName: name, vaultNameVerified: nameVerified)
+                return bookmark as Any? ?? NSNull()
             }
         case "prepareCleanupRecoveryScope":
             guard args["selection"] as? String == selectionID, let selectionID,

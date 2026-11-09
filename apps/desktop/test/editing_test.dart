@@ -894,12 +894,9 @@ class SyntheticCore {
           'handle',
           'epoch',
           'revision',
-          'vaultName',
-          'vaultNameVerified',
         });
         expectSync(args['host'], 2);
         expectSync(args['writer'], 17);
-        expectSync(args['vaultNameVerified'] is bool, true);
         expectSync(args['handle'], 1);
         expectSync(args['epoch'], 1);
         return true;

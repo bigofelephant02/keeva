@@ -4709,8 +4709,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final presentationToken = token, presentationSelection = sourceSelection;
       final presentationOperation = operation;
       final documentEdited = token != null && (dirty || hasWorkspaceEdits);
+      final windowVaultName = presentationToken == null ? null : vaultTitle;
       final interfaceState =
-          '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/${token == null}/${undoTitle(false)}/${undoTitle(true)}/$selectionRequest/$commandAvailability/${quickPresentation.toMap()}';
+          '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/${token == null}/${undoTitle(false)}/${undoTitle(true)}/$selectionRequest/$commandAvailability/${quickPresentation.toMap()}/$windowVaultName';
       final window = workspaceWindow;
       if (window != null && interfaceState != reportedInterfaceState) {
         reportedInterfaceState = interfaceState;
@@ -4727,6 +4728,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   'selection': presentationSelection,
                   'quickUnlock': quickPresentation.toMap(),
                   'documentEdited': documentEdited,
+                  'vaultName': windowVaultName,
                   'commandAvailability': commandAvailability,
                   'blocked': busy || editing || leaving,
                   'handle': presentationToken?['handle'],
