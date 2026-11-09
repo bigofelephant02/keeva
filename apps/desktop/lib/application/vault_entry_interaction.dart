@@ -116,19 +116,14 @@ class VaultEntryInteraction {
     setCreating(true);
     changed();
     try {
-      await creationDialog.show<bool>(context, (title, password, formCurrent) async {
+      await creationDialog.show(context, (title, password, formCurrent) async {
         final outcome = await model.create(
           title,
           password,
           formIsCurrent: () => mounted && formCurrent(),
         );
         if (!mounted || !formCurrent()) return null;
-        if (outcome == VaultCreationOutcome.opened) {
-          return const VaultCreationCompleted(true);
-        }
-        return VaultCreationNeedsInput(
-          VaultCreationFormResult.fromOutcome(outcome, error: model.error),
-        );
+        return (outcome: outcome, error: model.error);
       });
     } finally {
       try {
@@ -194,7 +189,7 @@ Future<void> runVaultCreationDialog({
   );
 
   try {
-    await dialogFlow.show<bool>(
+    await dialogFlow.show(
       context,
       (title, password, formCurrent) async {
         final submission = await creation.submit(
@@ -205,10 +200,7 @@ Future<void> runVaultCreationDialog({
         final location = submission.location;
         if (location == null) {
           if (!isCurrent() || !formCurrent()) return null;
-          return VaultCreationNeedsInput(VaultCreationFormResult.fromOutcome(
-            submission.outcome,
-            error: submission.message,
-          ));
+          return (outcome: submission.outcome, error: submission.message);
         }
         final selection = location.selection;
         bool current() {
@@ -231,12 +223,14 @@ Future<void> runVaultCreationDialog({
           );
         } on PlatformException catch (failure) {
           if (!current()) return null;
-          return VaultCreationNeedsInput(VaultCreationFormResult.fromOutcome(
-            nextVaultCreationOutcome(creation, failure: failure),
+          return (
+            outcome: nextVaultCreationOutcome(creation, failure: failure),
             error: failure.message ?? '无法打开新建的密码库。',
-          ));
+          );
         }
-        return accepted && formCurrent() ? const VaultCreationCompleted(true) : null;
+        return accepted && formCurrent()
+            ? (outcome: VaultCreationOutcome.opened, error: null)
+            : null;
       },
     );
   } finally {
