@@ -21,6 +21,23 @@ Widget macosVault() => ProviderScope(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('a failed system lock requests explicit session revocation', (tester) async {
+    var revocations = 0;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(coreChannel, (call) async {
+      if (call.method == 'lock') revocations++;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
+    await tester.pumpWidget(macosVault());
+    await tester.pumpAndSettle();
+
+    await nativeEvent(tester, const MethodCall('lockRevocationFailed'));
+    await tester.pumpAndSettle();
+
+    expect(revocations, 1);
+  });
+
   testWidgets('lock releases a late native file selection', (tester) async {
     final pending = Completer<Map<String, Object>>();
     final closed = <Object?>[];

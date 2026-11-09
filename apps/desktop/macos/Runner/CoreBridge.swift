@@ -276,7 +276,10 @@ class CoreBridge {
         return bookmark
     }
 
-    private func systemLock() { _ = sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
+    private func systemLock() {
+        let status = sessionLock()
+        channel?.invokeMethod(status == KL_OK ? "locked" : "lockRevocationFailed", arguments: nil)
+    }
 
     private func failure(_ error: Error) -> FlutterError {
         if let error = error as? NativeWebsiteFailure {

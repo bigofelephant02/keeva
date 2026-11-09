@@ -228,6 +228,10 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
           _systemLocks.add(null);
           return null;
         }
+        if (call.method == 'lockRevocationFailed') {
+          _systemLocks.addError(PlatformException(code: 'vault_revocation_unconfirmed'));
+          return null;
+        }
         if (call.method == 'windowActivity') {
           final raw = call.arguments;
           if (raw is Map) {
