@@ -105,7 +105,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     return PlatformServices(
       hasSystemAppMenu: true,
       vaultFiles: const MacosVaultLocations(channel),
-      runtime: MacosCoreRuntime(),
+      runtime: const MacosCoreRuntime(channel),
       vaultUnlockAccess: const ChannelVaultUnlockAccess(channel),
       editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(channel),
       recoveryReadAccess: const ChannelRecoveryDirectoryAccess(channel).borrowRead,

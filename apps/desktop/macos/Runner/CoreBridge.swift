@@ -8,7 +8,7 @@ import LocalAuthentication
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
 
 class CoreBridge {
-    private let host: UInt64
+    private var host: UInt64 = 0
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
     private let qrImages = NativeQRCodeImageReader()
     private var channel: FlutterMethodChannel?
@@ -252,9 +252,6 @@ class CoreBridge {
 
     init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
         self.revokeInputs = revokeInputs
-        var created: UInt64 = 0
-        _ = kl_host_create(&created)
-        host = created
         preferences = try? preferencesStore.load()
         applyAppearance()
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
@@ -479,7 +476,7 @@ class CoreBridge {
     }
     private func sessionLock() -> UInt32 {
         revokeSessionPresentation()
-        return kl_host_lock_sessions(host)
+        return host == 0 ? UInt32(KL_OK) : kl_host_lock_sessions(host)
     }
 
     private enum DeferredResult { case pending }
@@ -1095,7 +1092,28 @@ class CoreBridge {
         }
     }
 
+    private func initializeVaultHost(_ result: @escaping FlutterResult) {
+        guard kl_abi_version() == 27 else {
+            result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil))
+            return
+        }
+        if host == 0 {
+            var created: UInt64 = 0
+            let status = kl_host_create(&created)
+            guard status == KL_OK, created != 0 else {
+                result(failure(NativeCoreFailure(status: status == KL_OK ? UInt32(KL_INTERNAL) : status)))
+                return
+            }
+            host = created
+        }
+        result(true)
+    }
+
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+        if call.method == "initializeVaultHost" {
+            initializeVaultHost(result)
+            return
+        }
         guard host != 0, kl_abi_version() == 27 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {

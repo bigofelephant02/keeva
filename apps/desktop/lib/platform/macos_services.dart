@@ -179,10 +179,22 @@ TotpQrImages macosTotpQrImages(MethodChannel channel) {
 }
 
 class MacosCoreRuntime implements CoreRuntime {
+  const MacosCoreRuntime(this.channel);
+
+  final MethodChannel channel;
+
   @override
-  Future<void> initialize() => initializeRustRuntime(
-    ExternalLibrary.process(iKnowHowToUseIt: true),
-  );
+  Future<void> initialize() async {
+    final Object? ready;
+    try {
+      ready = await channel.invokeMethod<Object>('initializeVaultHost');
+    } on MissingPluginException {
+      // TODO: Register the scoped Rust host initialization endpoint.
+      throw UnimplementedError('macOS vault host initialization is not registered');
+    }
+    if (ready != true) throw PlatformException(code: 'unavailable');
+    await initializeRustRuntime(ExternalLibrary.process(iKnowHowToUseIt: true));
+  }
 }
 
 Future<void> openMacosPreferencesWindow(MethodChannel channel) async {
