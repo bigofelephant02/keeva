@@ -18,7 +18,7 @@ class VaultEntryPresentation {
     required this.busy,
     required this.canOpenSettings,
     required this.notices,
-    required this.onWindowEvent,
+    this.onWindowEvent,
   });
 
   final ActionRegistry commands;
@@ -26,7 +26,7 @@ class VaultEntryPresentation {
   String get title => access.vaultTitle ?? vaultFileLabel(access.name ?? '密码库');
   final bool busy, canOpenSettings;
   final List<Widget> notices;
-  final ValueChanged<VaultWindowEvent> onWindowEvent;
+  final ValueChanged<VaultWindowEvent>? onWindowEvent;
 }
 
 /// Owns document entry interaction for the lifetime of the shared window.
@@ -56,19 +56,18 @@ class VaultEntryInteraction {
     unawaited(model.restoreStartup());
   }
 
-  void revokeSession({bool cancelFileWork = false}) {
+  void revokeSession({required bool cancelFileWork}) {
     if (!mounted) return;
     final shouldLock = model.unlocked ||
         authentication != null ||
         (cancelFileWork && (model.busy || model.restoring || creating));
     authentication = null;
-    if (shouldLock) model.lock();
-    password.clear();
-    if (shouldLock) creationDialog.close();
-  }
-
-  void handleWindowEvent(VaultWindowEvent event) {
-    revokeSession(cancelFileWork: event != VaultWindowEvent.background);
+    try {
+      if (shouldLock) model.lock();
+    } finally {
+      password.clear();
+      if (shouldLock) creationDialog.close();
+    }
   }
 
   void dispose() {
@@ -105,8 +104,6 @@ class VaultEntryInteraction {
     back();
     return model.open();
   }
-
-  void lock() => revokeSession(cancelFileWork: true);
 
   Future<void> createVault() async {
     back();
@@ -164,7 +161,6 @@ class VaultEntryInteraction {
           ],
         ),
     ],
-    onWindowEvent: handleWindowEvent,
     access: access,
   );
 }

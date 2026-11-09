@@ -1029,13 +1029,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       canCreate: () => entry?.canCreate ?? !creatingVault,
       create: entry?.createVault ?? newVault,
       canLock: () => mounted && (entry?.canLock ?? (token != null || busy)),
-      lock: () async {
-        if (entry != null) {
-          entry.lock();
-        } else {
-          await lock();
-        }
-      },
+      lock: lock,
     );
   }
 
@@ -1582,19 +1576,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   );
 
   void dispatchWindowEvent(VaultWindowEvent event) {
+    if (!mounted) return;
     if (event == VaultWindowEvent.connectionInterrupted) {
       sessionController.requireReopeningAfterConnectionLoss();
     }
-    (documentEntry?.handleWindowEvent ??
-        widget.entryPresentation?.onWindowEvent ??
-        handleLocalWindowEvent)(event);
-  }
-
-  void handleLocalWindowEvent(VaultWindowEvent event) {
+    final supplied = widget.entryPresentation?.onWindowEvent;
+    if (supplied != null) {
+      supplied(event);
+      return;
+    }
     switch (event) {
       case VaultWindowEvent.systemLock:
         retireToAuthentication();
-        unawaited(refreshLockedRecovery());
+        if (ownsSession) unawaited(refreshLockedRecovery());
       case VaultWindowEvent.sessionRetired:
       case VaultWindowEvent.connectionInterrupted:
         retireToAuthentication();
@@ -1604,7 +1598,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:
         // A system picker can hide the window while a file operation runs.
-        break;
+        retireToAuthentication(cancelFileWork: false);
     }
   }
 
@@ -2227,7 +2221,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  void retireToAuthentication({bool retainSelection = true}) {
+  void retireToAuthentication({
+    bool retainSelection = true,
+    bool cancelFileWork = true,
+  }) {
+    final entry = documentEntry;
+    if (entry != null) {
+      entry.revokeSession(cancelFileWork: cancelFileWork);
+      return;
+    }
+    if (!cancelFileWork) return;
     dismissEditor();
     setState(() {
       resetSessionView(() => sessionController.retireSession(
@@ -2242,6 +2245,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> lock({bool inspectRecovery = true}) async {
     retireToAuthentication();
+    if (documentEntry != null) return;
     final started = operation;
     try {
       await ref.read(platformServicesProvider).revokeScopedVaultSessions();
@@ -4674,7 +4678,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       busy: unlocked && (busy || leaving),
       canOpenSettings: !busy && !editing && !leaving,
       notices: const [],
-      onWindowEvent: handleLocalWindowEvent,
     );
     final activitySession = sessionController.value.session;
     final surface = VaultSessionSurface(
