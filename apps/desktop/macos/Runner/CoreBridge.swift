@@ -1079,9 +1079,11 @@ class CoreBridge {
                 result(FlutterError(code: "metadata_conflict", message: "本地偏好已改变，请重试", details: nil))
             } catch { result(FlutterError(code: "metadata_unavailable", message: "无法更新本地条目偏好，请重试", details: nil)) }
         case "closeSelection":
-            guard args["selection"] as? String == selectionID else { result(false); return }
+            guard let selection = args["selection"] as? String, selection == selectionID else {
+                result(false); return
+            }
             reset()
-            channel?.invokeMethod("sessionRevoked", arguments: nil)
+            channel?.invokeMethod("selectionReleased", arguments: selection)
             result(true)
         case "rememberOpenedSelection":
             guard let selection = args["selection"] as? String, selection == selectionID,

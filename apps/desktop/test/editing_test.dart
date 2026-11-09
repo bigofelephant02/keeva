@@ -1410,14 +1410,20 @@ void main() {
   ) async {
     final core = SyntheticCore()..navigationCompletion = Completer<Object?>();
     await prepare(tester, core, selectEntry: false);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('sessionRevoked'),
-          ),
-          (_) {},
-        );
+    Future<void> releaseSelection(String selection) async {
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              MethodCall('selectionReleased', selection),
+            ),
+            (_) {},
+          );
+    }
+    await releaseSelection('stale-source');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('filter')), findsOneWidget);
+    await releaseSelection(core.expectedSource);
     await tester.pumpAndSettle();
     core.navigationCompletion!.complete({'section': 'favorites'});
     await tester.pumpAndSettle();

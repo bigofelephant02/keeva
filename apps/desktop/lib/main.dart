@@ -1362,10 +1362,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (!mounted) return;
       if (!creatingVault) dismissEditor();
       setState(() => clearView(selection: (id: selection, filename: null)));
-    }, onSessionRevoked: () {
-      if (!mounted || token == null) return;
-      dismissEditor();
-      setState(() => clearView(selection: (id: sourceSelection, filename: null)));
+    }, onSelectionReleased: (selection) {
+      if (!mounted || token == null || selection != sourceSelection) return;
+      dispatchWindowEvent(VaultWindowEvent.selectionReleased);
     }, onCloseRequested: requestWindowClose, onPreferencesChanged: (snapshot) {
       if (mounted) {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
@@ -1522,6 +1521,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(refreshLockedRecovery());
       case VaultWindowEvent.sessionRetired:
         retireToAuthentication();
+      case VaultWindowEvent.selectionReleased:
+        retireToAuthentication(retainSelection: false);
       case VaultWindowEvent.detach:
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:
@@ -2162,13 +2163,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  void retireToAuthentication() {
+  void retireToAuthentication({bool retainSelection = true}) {
     dismissEditor();
     setState(() {
       resetSessionView(() => sessionController.retireSession(
-        retainSelection: true,
+        retainSelection: retainSelection,
         revokeCapabilities: invalidateClipboardPresentation,
       ));
+      if (!retainSelection) navigationController.resetSession();
       busy = false;
       error = null;
     });

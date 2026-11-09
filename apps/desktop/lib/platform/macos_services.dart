@@ -224,7 +224,7 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   void handleEvents(
     Future<Object?> Function(String, Object?)? handler, {
     void Function(String?)? onSourceChanging,
-    void Function()? onSessionRevoked,
+    void Function(String)? onSelectionReleased,
     Future<bool> Function()? onCloseRequested,
     void Function(Object?)? onPreferencesChanged,
   }) {
@@ -246,8 +246,12 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
           onSourceChanging?.call(selection as String?);
           return null;
         }
-        if (call.method == 'sessionRevoked') {
-          onSessionRevoked?.call();
+        if (call.method == 'selectionReleased') {
+          final selection = call.arguments;
+          if (selection is! String || selection.isEmpty) {
+            throw PlatformException(code: 'invalid_vault_selection');
+          }
+          onSelectionReleased?.call(selection);
           return null;
         }
         if (call.method == 'requestClose') {

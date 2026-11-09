@@ -13,7 +13,14 @@ import '../platform/contracts.dart' show WindowActivity;
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 
-enum VaultWindowEvent { systemLock, background, detach, sessionRetired, connectionInterrupted }
+enum VaultWindowEvent {
+  systemLock,
+  background,
+  detach,
+  sessionRetired,
+  selectionReleased,
+  connectionInterrupted,
+}
 
 /// Shared window surface for the access and unlocked workspace phases.
 class VaultSessionSurface extends StatefulWidget {
