@@ -50,11 +50,20 @@ final class Messenger: NSObject, FlutterBinaryMessenger {
         guard ordinary.currentEditor() === window.firstResponder else { print("FAIL: detached secure editor stole ordinary editor focus"); exit(1) }
         guard a.stringValue == "synthetic-first", b.stringValue == "synthetic-second" else { exit(1) }
         factory.revokeAll()
+        let retired = factory.create(withViewIdentifier: 3, arguments: ["context":"retired-context", "label":"Retired"])
+        root.addSubview(retired)
+        guard let retiredField = retired.subviews.first as? NSSecureTextField else { exit(2) }
+        messenger.call(1,"replace",["command":2,"value":"synthetic-late"])
+        messenger.call(3,"replace",["command":1,"value":"synthetic-stale"])
         messenger.call(1,"focus")
         messenger.call(2,"focus")
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02))
-        guard a.stringValue.isEmpty, b.stringValue.isEmpty, ordinary.currentEditor() === window.firstResponder else { exit(1) }
-        print("PASS: active reattachment, ordinary editor ownership and revoked focus refusal")
+        guard a.stringValue.isEmpty, b.stringValue.isEmpty, retiredField.stringValue.isEmpty,
+              ordinary.currentEditor() === window.firstResponder else {
+            print("FAIL: retired input accepted a value or focus")
+            exit(1)
+        }
+        print("PASS: active reattachment, ordinary editor ownership and revoked value and focus refusal")
         exit(preserved ? 0 : 1)
     }
 }

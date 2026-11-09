@@ -163,7 +163,8 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(trigger.hasFocus, true);
-        expect(core.generations, 0);
+        expect(find.byKey(const Key('generator-popover')), findsNothing);
+        expect(core.generations, 1);
       });
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
