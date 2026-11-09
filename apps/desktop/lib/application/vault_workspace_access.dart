@@ -196,10 +196,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<core.BridgeSaveState> emptyRecycleBin({
     int? expectedRevision,
     required bool Function() isCurrent,
+    void Function(core.BridgeSaveState)? onCommitted,
   }) => _mutate(expectedRevision, isCurrent, (access, confirmed, current) =>
     emptyVaultRecycleBin(
       session, access: access, expectedRevision: confirmed, isCurrent: current,
     ),
+    onCommitted: onCommitted,
   );
 
   Future<core.BridgeSaveState> mutateGroup(

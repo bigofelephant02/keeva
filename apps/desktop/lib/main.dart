@@ -3592,12 +3592,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             );
             if (state == null) return MutationSaveResult.revoked;
           }
+          void onStaged(bool candidateDirty) {
+            publishMutationReceipt(coordinator, current);
+            staged = true;
+            setState(() => dirty = candidateDirty);
+          }
+          void onCommitted(BridgeSaveState result) {
+            if (isCurrent()) coordinator.recordAccepted(result, onStaged);
+          }
           return coordinator.run(
             staged: staged,
             isCurrent: isCurrent,
             submit: () => kind == 'empty_recycle_bin'
                 ? submitVaultMutation(current!, (workspace, isCurrent) =>
-                    workspace.emptyRecycleBin(isCurrent: isCurrent))
+                    workspace.emptyRecycleBin(
+                      isCurrent: isCurrent, onCommitted: onCommitted,
+                    ))
                 : group == null
                 ? submitEntryMutation(current!, BridgeEntryMutation(
                     kind: switch (kind) {
@@ -3608,7 +3618,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     },
                     id: id!,
                     tags: const [],
-                  ))
+                  ), onCommitted: onCommitted)
                 : submitGroupMutation(current!, BridgeGroupMutation(
                     kind: switch (kind) {
                       'trash_group' => BridgeGroupMutationKind.trash,
@@ -3617,13 +3627,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       _ => throw StateError('Unsupported group operation: $kind'),
                     },
                     id: id,
-                  )),
+                  ), onCommitted: onCommitted),
             save: (revision) => saveBoundSession(current!, expectedRevision: revision),
-            onStaged: (candidateDirty) {
-              publishMutationReceipt(coordinator, current);
-              staged = true;
-              setState(() => dirty = candidateDirty);
-            },
+            onStaged: onStaged,
           );
         },
       );
