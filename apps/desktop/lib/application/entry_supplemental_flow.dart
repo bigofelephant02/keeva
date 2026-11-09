@@ -5,11 +5,23 @@ import '../attachments_dialog.dart';
 import '../history_dialog.dart';
 import 'vault_workspace_access.dart';
 
+Future<T> _readWhileCurrent<T>(
+  bool Function() isCurrent,
+  Future<T> Function() read,
+) async {
+  PlatformException stale() => PlatformException(code: 'core_4');
+  if (!isCurrent()) throw stale();
+  final result = await read();
+  if (!isCurrent()) throw stale();
+  return result;
+}
+
 DialogRoute<void> entryAttachmentsRoute(
   BuildContext context, {
   required VaultWorkspaceAccess access,
   required String id,
   required int revision,
+  required bool Function() isCurrent,
   void Function(BuildContext)? onOpen,
   Future<bool> Function(int revision)? add,
   Future<bool> Function(String name, int revision)? remove,
@@ -18,13 +30,19 @@ DialogRoute<void> entryAttachmentsRoute(
   barrierDismissible: false,
   builder: (dialog) {
     onOpen?.call(dialog);
+    bool current() => isCurrent() && dialog.mounted &&
+        ModalRoute.of(dialog)?.isActive == true;
+    Future<T> read<T>(Future<T> Function() action) =>
+        _readWhileCurrent(current, action);
     return AttachmentsDialog(
       initialRevision: revision,
-      request: (offset, revision) => access.attachments(id, revision, offset),
-      preview: (name, revision) => access.previewAttachment(id, revision, name),
-      refreshRevision: () async => (await access.detail(id)).revision.toInt(),
+      request: (offset, revision) => read(() => access.attachments(id, revision, offset)),
+      preview: (name, revision) => read(() => access.previewAttachment(id, revision, name)),
+      refreshRevision: () => read(() async => (await access.detail(id)).revision.toInt()),
       export: access.canExportAttachment
-          ? (name, revision) => access.exportAttachment(id, revision, name)
+          ? (name, revision) => access.exportAttachment(
+              id, revision, name, isSelected: current,
+            )
           : null,
       add: add,
       remove: remove,
@@ -41,13 +59,8 @@ HistoryDialog entryHistoryDialog({
   Future<HistoryRestoreSaveResult> Function(int, int)? restore,
   Future<HistoryRestoreSaveResult> Function(int, int)? remove,
 }) {
-  Future<T> read<T>(Future<T> Function() action) async {
-    PlatformException stale() => PlatformException(code: 'core_4');
-    if (!isCurrent()) throw stale();
-    final result = await action();
-    if (!isCurrent()) throw stale();
-    return result;
-  }
+  Future<T> read<T>(Future<T> Function() action) =>
+      _readWhileCurrent(isCurrent, action);
 
   return HistoryDialog(
     controllers: controllers,

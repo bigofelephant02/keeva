@@ -4148,43 +4148,39 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing ||
         leaving)
       return;
-    final session = BridgeUnlockState.parse(current)!;
+    final access = workspaceAccess;
+    if (access == null) return;
     final initialRevision = detailRevision!;
-    bool valid() =>
-        mounted &&
-        started == operation &&
-        selected == id &&
-        selectionRequest == selection;
-    final access = RustVaultWorkspaceAccess(
-      session,
-      valid,
-      attachmentExportAccess:
-          ref.read(platformServicesProvider).attachmentExportAccess,
-    );
+    bool sameSession() => mounted && started == operation && identical(token, current);
+    bool valid() => sameSession() && selected == id && selectionRequest == selection;
+    var attachmentsOpen = true;
+    BuildContext? attachmentsContext;
+    bool currentDialog() => attachmentsOpen && valid() &&
+        attachmentsContext?.mounted == true;
     bool changed = false;
     editing = true;
     Future<bool> mutateAttachment(
       int revision,
       Future<bool?> Function() submit,
     ) async {
-      if (!valid()) return false;
-      await saveSubmittedChangesForTask(current, revision, valid);
-      if (!valid()) return false;
+      if (!currentDialog()) return false;
+      await saveSubmittedChangesForTask(current, revision, currentDialog);
+      if (!currentDialog()) return false;
       if (!authorized) {
         final granted = await authorizeWorkspaceEditing(current);
-        if (!valid() || granted != true) return false;
+        if (!currentDialog() || granted != true) return false;
         await refreshEditingState();
-        if (!valid() || !authorized) return false;
+        if (!currentDialog() || !authorized) return false;
       }
       final result = await submit();
-      if (!valid() || result != true) return false;
+      if (!currentDialog() || result != true) return false;
       changed = true;
       return true;
     }
 
     Future<bool> add(int revision) => mutateAttachment(
       revision,
-      () => addAttachmentAndSave(current, id, revision, valid),
+      () => addAttachmentAndSave(current, id, revision, currentDialog),
     );
 
     Future<bool> remove(String name, int revision) => mutateAttachment(
@@ -4203,7 +4199,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             isCurrent: isCurrent,
           ),
         ),
-        isCurrent: valid,
+        isCurrent: currentDialog,
       ),
     );
 
@@ -4213,22 +4209,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       access: access,
       id: id,
       revision: initialRevision,
-      onOpen: (dialog) => editorContext = dialog,
+      isCurrent: currentDialog,
+      onOpen: (dialog) {
+        attachmentsContext = dialog;
+        editorContext = dialog;
+      },
       add: editable ? add : null,
       remove: editable ? remove : null,
     );
     try {
       await Navigator.of(context).push(route);
+      attachmentsOpen = false;
       await route.completed;
       if (changed && valid()) {
         await page(0);
         if (mounted && started == operation) await selectRefreshedEntry(id);
       }
     } finally {
-      editorContext = null;
-      if (mounted)
+      if (identical(editorContext, attachmentsContext)) editorContext = null;
+      if (sameSession())
         setState(() => editing = false);
-      else
+      else if (!mounted)
         editing = false;
     }
   }

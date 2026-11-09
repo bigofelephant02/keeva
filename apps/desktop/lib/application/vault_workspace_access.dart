@@ -50,7 +50,10 @@ abstract interface class VaultWorkspaceAccess {
   bool get canCopy;
   bool get canOpenWebsite;
   bool get canExportAttachment;
-  Future<bool> exportAttachment(String id, int revision, String name);
+  Future<bool> exportAttachment(
+    String id, int revision, String name, {
+    required bool Function() isSelected,
+  });
   Future<bool> openWebsite(
     String id,
     int revision, {
@@ -818,7 +821,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   bool get canExportAttachment => attachmentExportAccess != null;
 
   @override
-  Future<bool> exportAttachment(String id, int revision, String name) async {
+  Future<bool> exportAttachment(
+    String id, int revision, String name, {
+    required bool Function() isSelected,
+  }) async {
     final access = attachmentExportAccess;
     if (access == null) _missingPlatformCapability('AttachmentExportAccess');
     return exportEntryAttachment(
@@ -827,7 +833,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       entryId: id,
       attachmentName: name,
       expectedRevision: BigInt.from(revision),
-      isCurrent: isCurrent,
+      isCurrent: () => active && isSelected(),
     );
   }
 
