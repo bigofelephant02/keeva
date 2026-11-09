@@ -82,7 +82,6 @@ class WorkspaceEntryListState {
   WorkspaceEntryListState({this.loading = false});
 
   List<Map<String, dynamic>> entries = const [];
-  List<String> displayedRecent = const [];
   int total = 0, offset = 0, request = 0;
   bool loading;
   String? error;
@@ -100,7 +99,6 @@ class WorkspaceEntryListState {
     required WindowNavigationController navigation,
     required String query,
     required Iterable<String> favorites,
-    required List<String> recent,
     required int offset,
     required bool Function() sessionIsCurrent,
     required void Function(void Function()) update,
@@ -128,7 +126,6 @@ class WorkspaceEntryListState {
       favorites: favorites,
       order: selection.entrySort.order,
       descending: selection.entrySort.descending,
-      recent: List.of(recent),
       offset: offset,
       expectedEpoch: access is RustVaultWorkspaceAccess ? access.session.epoch : null,
       sessionIsCurrent: current,
@@ -161,7 +158,6 @@ class WorkspaceEntryListState {
     Iterable<String> favorites = const [],
     required EntryOrder order,
     required bool descending,
-    required List<String> recent,
     required int offset,
     int? expectedEpoch,
     required bool Function() sessionIsCurrent,
@@ -191,7 +187,6 @@ class WorkspaceEntryListState {
         isCurrent: isCurrent,
         order: order,
         descending: descending,
-        recent: recent,
         offset: offset,
         expectedEpoch: expectedEpoch,
       );
@@ -209,7 +204,7 @@ class WorkspaceEntryListState {
     update(() {
       loading = false;
       if (result == null) return;
-      publish(result, recent);
+      publish(result);
       onPublished?.call();
     });
   }
@@ -225,11 +220,10 @@ class WorkspaceEntryListState {
     });
   }
 
-  void publish(WorkspaceEntryPage page, List<String> recent) {
+  void publish(WorkspaceEntryPage page) {
     entries = page.entries;
     total = page.total;
     offset = page.offset;
-    displayedRecent = recent;
   }
 
   void fail(Object failure) {
@@ -250,7 +244,6 @@ class WorkspaceEntryListState {
     _searchTimer = null;
     request++;
     _clearPage();
-    displayedRecent = const [];
     error = null;
     loading = false;
   }
@@ -273,24 +266,18 @@ Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
   required bool Function() isCurrent,
   required EntryOrder order,
   required bool descending,
-  required List<String> recent,
   required int offset,
   int? expectedEpoch,
 }) async {
-  final metadataFilter = location.favorites || location.recent;
-  final wanted = location.recent
-      ? recent.toSet()
-      : location.favorites
-      ? favorites.toSet()
-      : null;
+  final wanted = location.favorites ? favorites.toSet() : null;
   for (var attempt = 0; attempt < 2 && isCurrent(); attempt++) {
     try {
       final matches = await _collectWorkspaceEntries(
         read: (offset) => read(
           offset,
           query: query,
-          group: metadataFilter ? null : location.group,
-          tag: metadataFilter ? null : tag,
+          group: location.favorites ? null : location.group,
+          tag: location.favorites ? null : tag,
         ),
         isCurrent: isCurrent,
         expectedEpoch: expectedEpoch,
@@ -301,7 +288,6 @@ Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
         matches,
         order: order,
         descending: descending,
-        recent: recent,
         offset: attempt == 0 ? offset : 0,
       );
     } on PlatformException catch (failure) {
@@ -318,10 +304,9 @@ WorkspaceEntryPage _sortWorkspaceEntryPage(
   List<Map<String, dynamic>> matches, {
   required EntryOrder order,
   required bool descending,
-  required List<String> recent,
   required int offset,
 }) {
-  orderEntries(matches, order, descending, recent);
+  orderEntries(matches, order, descending);
   final last = matches.isEmpty ? 0
       : (matches.length - 1) ~/ workspaceEntryPageSize * workspaceEntryPageSize;
   final start = offset.clamp(0, last);

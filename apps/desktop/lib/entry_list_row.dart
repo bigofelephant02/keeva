@@ -29,7 +29,6 @@ class EntryListPane extends StatelessWidget {
     required EntryListSort sort,
     required bool loading,
     required List<Map<String, dynamic>> entries,
-    required List<String> recent,
     required int total,
     required int offset,
     required bool compact,
@@ -54,7 +53,6 @@ class EntryListPane extends StatelessWidget {
       onRetry: onRetry,
       entries: entries,
       order: sort.order,
-      recent: recent,
       buildRow: (index, entry) {
         final isSelected = selected == entry['id'];
         final row = EntryListRow(
@@ -172,7 +170,6 @@ class EntryListContent extends StatelessWidget {
     this.onRetry,
     required this.entries,
     required this.order,
-    required this.recent,
     required this.buildRow,
   });
 
@@ -182,7 +179,6 @@ class EntryListContent extends StatelessWidget {
   final VoidCallback? onRetry;
   final List<Map<String, dynamic>> entries;
   final EntryOrder order;
-  final List<String> recent;
   final Widget Function(int, Map<String, dynamic>) buildRow;
 
   @override
@@ -206,7 +202,6 @@ class EntryListContent extends StatelessWidget {
     if (entries.isEmpty) {
       return Center(
         child: Text(switch (section) {
-          VaultNavigationSection.recent => '没有最近使用的条目',
           VaultNavigationSection.favorites => '没有收藏条目',
           _ => '没有匹配的条目',
         }),
@@ -219,9 +214,9 @@ class EntryListContent extends StatelessWidget {
       itemCount: entries.length,
       itemBuilder: (_, index) {
         final entry = entries[index];
-        final section = entryOrderGroup(entry, order, recent);
+        final section = entryOrderGroup(entry, order);
         final startsSection = index == 0 ||
-            section != entryOrderGroup(entries[index - 1], order, recent);
+            section != entryOrderGroup(entries[index - 1], order);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -673,10 +673,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final Set<String> favoriteIDs = {};
   bool get favoritesOnly => sidebarLocation.favorites;
   String? get tagFilter => navigation.tagFilter;
-  List<String> recentEntryIDs = [];
-  bool get recentOnly => sidebarLocation.recent;
   EntryListSort get entrySort => ref.read(windowNavigationProvider).entrySort;
-  List<String> get displayedRecentOrder => entryList.displayedRecent;
   bool get loadingFilteredEntries => entryList.loading;
   String? get entryListError => entryList.error;
   bool batchSelecting = false;
@@ -1516,7 +1513,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     groupList.reset();
     favoriteIDs.clear();
-    recentEntryIDs = [];
 
     batchSelecting = false;
     batchIDs.clear();
@@ -2676,24 +2672,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         favoriteIDs
           ..clear()
           ..addAll(value.favorites);
-        recentEntryIDs = value.recent;
       });
     } on PlatformException {
       /* Optional local metadata must not block browsing. */
-    }
-  }
-
-  Future<void> recordRecentEntry(String id) async {
-    final current = token, started = operation;
-    final access = workspaceAccess;
-    if (access == null || !access.canManageEntryMetadata) return;
-    bool isCurrent() =>
-        mounted && started == operation && identical(current, token);
-    try {
-      final value = await access.entryMetadata(record: id);
-      if (isCurrent()) setState(() => recentEntryIDs = value.recent);
-    } on PlatformException {
-      /* Optional recent metadata. */
     }
   }
 
@@ -2771,7 +2752,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       navigation: navigationController,
       query: filter.text,
       favorites: favoriteIDs,
-      recent: recentEntryIDs,
       offset: next,
       sessionIsCurrent: () => mounted && generation == operation,
       rememberNavigation: () => ref.read(appPreferencesProvider).restoreNavigation,
@@ -2838,7 +2818,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onLoaded: (result) {
         final stamp = entrySelection.stamp;
         setState(() => entrySelection.updateIcon(stamp, result.icon));
-        unawaited(recordRecentEntry(id));
       },
     );
   }
@@ -5506,14 +5485,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       location: sidebarLocation,
       tag: tagFilter,
       favoriteCount: favoriteIDs.length,
-      recentCount: recentEntryIDs.length,
       onEntries: onEntries,
       onFavorites: busy || editing
           ? null
           : () => selectSidebarSection(VaultNavigationSection.favorites),
-      onRecent: busy || editing
-          ? null
-          : () => selectSidebarSection(VaultNavigationSection.recent),
       onTags: busy || editing ? null : filterByTag,
       groups: groupList.groups,
       width: layout.sidebarPaneWidth,
@@ -5573,7 +5548,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       error: entryListError,
       onRetry: busy || editing || leaving ? null : () => unawaited(page(0)),
       entries: shown,
-      recent: displayedRecentOrder,
       selected: selected,
       selectedIcon: selectedIconBytes,
       compact: widget.listDensity == 'compact',

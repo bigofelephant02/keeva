@@ -51,7 +51,7 @@ abstract interface class VaultWorkspaceAccess {
   bool get canManageEntryMetadata;
   Future<VaultNavigationLocation?> navigationLocation();
   Future<void> rememberNavigation(VaultNavigationLocation location);
-  Future<EntryMetadata> entryMetadata({String? record, String? toggle});
+  Future<EntryMetadata> entryMetadata({String? toggle});
   bool get canCopy;
   bool get canOpenWebsite;
   bool get canExportAttachment;
@@ -178,12 +178,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   @override
-  Future<EntryMetadata> entryMetadata({String? record, String? toggle}) async {
+  Future<EntryMetadata> entryMetadata({String? toggle}) async {
     _current();
     final repository = await (_metadataRepository ??= _metadata());
-    return record == null && toggle == null
+    return toggle == null
         ? repository.read(session, isCurrent)
-        : repository.change(session, isCurrent, record: record, toggle: toggle);
+        : repository.change(session, isCurrent, toggle: toggle);
   }
 
   Future<EntryMetadata> setFavorites(List<String> ids, bool favorited) async {

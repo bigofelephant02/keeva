@@ -1,25 +1,12 @@
 /// Only persistent navigation destinations, without search or entry details.
-enum VaultNavigationSection { all, favorites, recent, group }
+enum VaultNavigationSection { all, favorites, group }
 
 class VaultNavigationLocation {
   const VaultNavigationLocation(this.section, {this.group});
   final VaultNavigationSection section;
   final String? group;
 
-  factory VaultNavigationLocation.fromView({
-    String? group,
-    required bool favorites,
-    required bool recent,
-  }) => VaultNavigationLocation(
-    group != null ? VaultNavigationSection.group
-        : favorites ? VaultNavigationSection.favorites
-        : recent ? VaultNavigationSection.recent
-        : VaultNavigationSection.all,
-    group: group,
-  );
-
   bool get favorites => section == VaultNavigationSection.favorites;
-  bool get recent => section == VaultNavigationSection.recent;
 
   VaultNavigationLocation selectSection(VaultNavigationSection next) =>
       VaultNavigationLocation(
@@ -34,6 +21,9 @@ class VaultNavigationLocation {
 
   static VaultNavigationLocation? parse(Object? raw) {
     if (raw is! Map) return null;
+    if (raw['section'] == 'recent') {
+      return const VaultNavigationLocation(VaultNavigationSection.all);
+    }
     final section = VaultNavigationSection.values
         .where((section) => section.name == raw['section'])
         .firstOrNull;

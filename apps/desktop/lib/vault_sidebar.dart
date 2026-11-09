@@ -28,10 +28,8 @@ class VaultSidebarPane extends StatelessWidget {
     required ValueChanged<String?> onSelect,
     required ValueChanged<String> onToggle,
     required int? favoriteCount,
-    required int recentCount,
     String? tag,
     VoidCallback? onFavorites,
-    VoidCallback? onRecent,
     VoidCallback? onTags,
     VoidCallback? onEntries,
     VoidCallback? onLoadMore,
@@ -44,10 +42,8 @@ class VaultSidebarPane extends StatelessWidget {
       section: location.section,
       tag: tag,
       favoriteCount: favoriteCount,
-      recentCount: recentCount,
       onAll: () => onSelect(null),
       onFavorites: onFavorites,
-      onRecent: onRecent,
       onTags: onTags,
     ),
     groups: [
@@ -168,18 +164,15 @@ class VaultSidebarSections extends StatelessWidget {
     required this.section,
     required this.tag,
     required this.favoriteCount,
-    required this.recentCount,
     required this.onAll,
     required this.onFavorites,
-    required this.onRecent,
     required this.onTags,
   });
 
   final VaultNavigationSection section;
   final String? tag;
   final int? favoriteCount;
-  final int recentCount;
-  final VoidCallback? onAll, onFavorites, onRecent, onTags;
+  final VoidCallback? onAll, onFavorites, onTags;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -197,11 +190,6 @@ class VaultSidebarSections extends StatelessWidget {
           count: count,
           onTap: onFavorites,
         ),
-      VaultRecentEntriesItem(
-        selected: section == VaultNavigationSection.recent,
-        count: recentCount,
-        onTap: onRecent,
-      ),
       VaultTagFilterItem(tag: tag, onTap: onTags),
       const SizedBox(height: 8),
       const Divider(height: 1),
@@ -228,29 +216,6 @@ class VaultFavoriteEntriesItem extends StatelessWidget {
     selected: selected,
     leading: const Icon(Icons.star_outline),
     title: const Text('收藏'),
-    trailing: count == 0 ? null : Text('$count'),
-    onTap: onTap,
-  );
-}
-
-class VaultRecentEntriesItem extends StatelessWidget {
-  const VaultRecentEntriesItem({
-    super.key,
-    required this.selected,
-    required this.count,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final int count;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => VaultSidebarItem(
-    key: const Key('recent-filter'),
-    selected: selected,
-    leading: const Icon(Icons.history),
-    title: const Text('最近使用'),
     trailing: count == 0 ? null : Text('$count'),
     onTap: onTap,
   );

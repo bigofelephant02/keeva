@@ -1,7 +1,7 @@
 import 'package:lpinyin/lpinyin.dart';
 
 enum EntryOrder {
-  title('标题'), created('创建日期'), modified('修改日期'), recent('最近使用');
+  title('标题'), created('创建日期'), modified('修改日期');
   const EntryOrder(this.label);
   final String label;
   bool get defaultDescending => this != EntryOrder.title;
@@ -24,8 +24,7 @@ String titleOrderKey(String title) => PinyinHelper.getPinyinE(
 ).toUpperCase();
 
 void orderEntries(List<Map<String, dynamic>> entries, EntryOrder order,
-    bool descending, List<String> recent) {
-  final positions = {for (var i = 0; i < recent.length; i++) recent[i]: i};
+    bool descending) {
   final keys = {for (final entry in entries) entry['id']: titleOrderKey(entry['title'] as String? ?? '')};
   entries.sort((a, b) {
     int result;
@@ -33,14 +32,6 @@ void orderEntries(List<Map<String, dynamic>> entries, EntryOrder order,
       final ak = keys[a['id']]!, bk = keys[b['id']]!;
       final ag = _letterGroup(ak), bg = _letterGroup(bk);
       result = ag == bg ? ak.compareTo(bk) : (ag == '#' ? 1 : bg == '#' ? -1 : ag.compareTo(bg));
-    } else if (order == EntryOrder.recent) {
-      final ap = positions[a['id']], bp = positions[b['id']];
-      if (ap == null || bp == null) {
-        result = ap == bp ? 0 : ap == null ? 1 : -1;
-        if (result != 0) return result; // Unused entries always remain last.
-      } else {
-        result = bp.compareTo(ap); // Ascending: least recent first.
-      }
     } else {
       final key = order == EntryOrder.created ? 'createdAt' : 'modifiedAt';
       final at = a[key] as int?, bt = b[key] as int?;
@@ -58,9 +49,8 @@ void orderEntries(List<Map<String, dynamic>> entries, EntryOrder order,
 }
 
 String _letterGroup(String key) => key.isNotEmpty && RegExp(r'^[A-Z]').hasMatch(key) ? key[0] : '#';
-String entryOrderGroup(Map<String, dynamic> entry, EntryOrder order, List<String> recent) {
+String entryOrderGroup(Map<String, dynamic> entry, EntryOrder order) {
   if (order == EntryOrder.title) return _letterGroup(titleOrderKey(entry['title'] as String? ?? ''));
-  if (order == EntryOrder.recent) return recent.contains(entry['id']) ? '最近使用' : '暂无使用记录';
   final value = entry[order == EntryOrder.created ? 'createdAt' : 'modifiedAt'] as int?;
   if (value == null || value.abs() > 8640000000000) return '日期未知';
   final date = DateTime.fromMillisecondsSinceEpoch(value * 1000, isUtc: true).toLocal();

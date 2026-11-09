@@ -25,7 +25,7 @@ void main() {
   test('new search clears the old page and advances the request', () {
     final list = WorkspaceEntryListState();
     final request = list.begin();
-    list.publish((entries: [{'id': 'old'}], total: 101, offset: 100), ['old']);
+    list.publish((entries: [{'id': 'old'}], total: 101, offset: 100));
     list.beginSearch(() async {});
     expect(list.request, request + 1);
     expect(list.entries, isEmpty);
@@ -34,7 +34,6 @@ void main() {
     expect(list.loading, isTrue);
     list.reset();
     expect(list.request, request + 2);
-    expect(list.displayedRecent, isEmpty);
     expect(list.loading, isFalse);
   });
 
@@ -48,7 +47,6 @@ void main() {
       query: '',
       order: EntryOrder.title,
       descending: false,
-      recent: const [],
       offset: 0,
       sessionIsCurrent: () => true,
       update: (change) => change(),
@@ -108,7 +106,6 @@ void main() {
       isCurrent: () => true,
       order: EntryOrder.title,
       descending: false,
-      recent: const [],
       offset: 0,
     );
     expect(result?.entries.single['id'], 'favorite');
@@ -141,7 +138,6 @@ void main() {
       expectedEpoch: 1,
       order: EntryOrder.title,
       descending: false,
-      recent: const [],
       offset: 100,
     );
 

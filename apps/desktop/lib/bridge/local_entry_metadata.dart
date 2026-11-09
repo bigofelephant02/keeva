@@ -88,7 +88,6 @@ class LocalEntryMetadataRepository {
     List<String>? favoriteIDs,
     bool? favorited,
     String? toggle,
-    String? record,
   }) => _serial(() async {
     final ids = List<String>.unmodifiable(
       favoriteIDs ?? (toggle == null ? [] : [toggle]),
@@ -97,8 +96,7 @@ class LocalEntryMetadataRepository {
             (ids.length > 100 ||
                 ids.toSet().length != ids.length ||
                 ids.any((e) => !EntryMetadata.validID(e)))) ||
-        (favoriteIDs != null && ids.isEmpty) ||
-        (record != null && !EntryMetadata.validID(record)))
+        (favoriteIDs != null && ids.isEmpty))
       throw _invalid();
     bool? desired = favorited;
     for (var attempt = 0; attempt < 3; attempt++) {
@@ -106,8 +104,7 @@ class LocalEntryMetadataRepository {
       final current = EntryMetadata.parse(await store.read(session));
       if (!isCurrent()) throw _stale();
       if (toggle != null) desired ??= !current.favorites.contains(toggle);
-      final favorites = current.favorites.toList(),
-          recent = current.recent.toList();
+      final favorites = current.favorites.toList();
       if (desired != null) {
         if (desired) {
           for (final id in ids) {
@@ -119,14 +116,10 @@ class LocalEntryMetadataRepository {
       }
       if (favorites.length > 4096)
         throw PlatformException(code: 'metadata_limit', message: '收藏条目已达当前上限');
-      if (record != null) {
-        recent.remove(record);
-        recent.insert(0, record);
-      }
       final next = EntryMetadata(
         current.version,
         favorites,
-        recent.take(50).toList(),
+        current.recent,
       );
       if (!isCurrent()) throw _stale();
       try {

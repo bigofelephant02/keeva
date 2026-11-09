@@ -49,8 +49,8 @@ class Store implements EntryMetadataStore {
 }
 
 void main() {
-  test('workspace reuses the local metadata store for recent and favorites', () async {
-    final store = Store();
+  test('workspace preserves legacy recency data when updating favorites', () async {
+    final store = Store()..recent = ['a'];
     final access = RustVaultWorkspaceAccess(
       session,
       () => true,
@@ -58,12 +58,11 @@ void main() {
     );
 
     expect(access.canManageEntryMetadata, isTrue);
-    await access.entryMetadata(record: 'a');
     await access.entryMetadata(toggle: 'a');
     final result = await access.setFavorites(['a', 'b'], true);
     expect(result.favorites, ['a', 'b']);
     expect(result.recent, ['a']);
-    expect(store.writes, 3);
+    expect(store.writes, 2);
   });
 
   test('maximum stored version remains readable', () {
@@ -127,20 +126,6 @@ void main() {
         throwsA(isA<PlatformException>()),
       );
       expect(s.writes, 0);
-    },
-  );
-  test(
-    'recent move-to-front is bounded and does not change favorites',
-    () async {
-      final s = Store()
-        ..favorites = ['fav']
-        ..recent = List.generate(50, (i) => 'entry-$i');
-      await LocalEntryMetadataRepository(s)
-          .change(session, () => true, record: 'entry-40');
-      expect(s.recent.first, 'entry-40');
-      expect(s.recent.length, 50);
-      expect(s.recent.toSet().length, 50);
-      expect(s.favorites, ['fav']);
     },
   );
   test('batch limits, malformed metadata and favorite capacity reject without writes', () async {

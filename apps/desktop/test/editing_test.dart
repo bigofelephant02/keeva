@@ -1909,9 +1909,9 @@ void main() {
       ),
       isTrue,
     );
-    await tester.tap(find.byKey(const Key('recent-filter')));
+    await tester.tap(find.widgetWithText(VaultSidebarItem, '全部条目'));
     await tester.pumpAndSettle();
-    expect(core.navigationWrites.last, {'section': 'recent'});
+    expect(core.navigationWrites.last, {'section': 'all'});
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('late remembered navigation cannot repopulate a locked session', (
@@ -2029,7 +2029,7 @@ void main() {
     );
   }
   testWidgets(
-    'sidebar highlights only the active all favorites recent or tag view',
+    'sidebar highlights only the active all favorites or tag view',
     (tester) async {
       final core = SyntheticCore();
       core.favorites.add('synthetic-id');
@@ -2040,14 +2040,9 @@ void main() {
       bool selected(String key) =>
           tester.widget<VaultSidebarItem>(find.byKey(Key(key))).selected;
       expect(allSelected(), isTrue);
-      await tester.tap(find.byKey(const Key('recent-filter')));
-      await tester.pumpAndSettle();
-      expect(selected('recent-filter'), isTrue);
-      expect(allSelected(), isFalse);
       await tester.tap(find.byKey(const Key('favorites-filter')));
       await tester.pumpAndSettle();
       expect(selected('favorites-filter'), isTrue);
-      expect(selected('recent-filter'), isFalse);
       expect(allSelected(), isFalse);
       await tester.tap(find.byKey(const Key('tag-filter')));
       await tester.pumpAndSettle();
@@ -2059,13 +2054,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(selected('tag-filter'), isTrue);
       expect(selected('favorites-filter'), isFalse);
-      expect(selected('recent-filter'), isFalse);
       expect(allSelected(), isFalse);
       await tester.tap(find.widgetWithText(VaultSidebarItem, '全部条目'));
       await tester.pumpAndSettle();
       expect(allSelected(), isTrue);
       expect(selected('tag-filter'), isFalse);
-      expect(selected('recent-filter'), isFalse);
       expect(selected('favorites-filter'), isFalse);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -7227,20 +7220,15 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('recent entries record selection and filter locally', (
+  testWidgets('legacy recent entry view opens all entries without recording use', (
     tester,
   ) async {
-    final core = SyntheticCore();
+    final core = SyntheticCore()..navigationLocation = {'section': 'recent'};
     await prepare(tester, core);
-    expect(core.recentEntries, ['synthetic-id']);
-    await tester.tap(find.byKey(const Key('recent-filter')));
-    await tester.pumpAndSettle();
-    expect(find.text('Synthetic title'), findsOneWidget);
-    expect(find.text('没有最近使用的条目'), findsNothing);
-    await tester.tap(find.text('Synthetic title'));
-    await tester.pumpAndSettle();
-    expect(core.recentEntries, ['synthetic-id']);
-    await tester.pumpWidget(const SizedBox.shrink());
+    final all = find.widgetWithText(VaultSidebarItem, '全部条目');
+    expect(tester.widget<VaultSidebarItem>(all).selected, isTrue);
+    expect(find.byKey(const Key('recent-filter')), findsNothing);
+    expect(core.recentEntries, isEmpty);
   });
 
   testWidgets('favorites include entries beyond the first core page', (
@@ -7263,38 +7251,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Far favorite'), findsOneWidget);
     expect(find.text('没有收藏条目'), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('recent entries include later pages in local recency order', (
-    tester,
-  ) async {
-    final core = SyntheticCore()
-      ..pagedEntries = [
-        {
-          'id': 'synthetic-id',
-          'title': 'Synthetic title',
-          'username': 'Synthetic user',
-        },
-        for (var i = 0; i < 99; i++)
-          {'id': 'entry-$i', 'title': 'Entry $i', 'username': ''},
-        {'id': 'far-recent', 'title': 'Far recent', 'username': ''},
-      ]
-      ..recentEntries.add('far-recent');
-    await prepare(tester, core, selectEntry: false);
-    await tester.tap(find.byKey(const Key('recent-filter')));
-    await tester.pumpAndSettle();
-    expect(find.text('Far recent'), findsOneWidget);
-    final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
-    final recentIndex = tiles.indexWhere(
-      (tile) =>
-          tile.title is Text && (tile.title! as Text).data == 'Synthetic title',
-    );
-    final farIndex = tiles.indexWhere(
-      (tile) =>
-          tile.title is Text && (tile.title! as Text).data == 'Far recent',
-    );
-    expect(recentIndex, lessThan(farIndex));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

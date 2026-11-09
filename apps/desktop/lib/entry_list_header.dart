@@ -36,7 +36,6 @@ class EntryListHeader extends StatelessWidget {
         ? '标签条目'
         : switch (section) {
             VaultNavigationSection.favorites => '收藏',
-            VaultNavigationSection.recent => '最近使用',
             VaultNavigationSection.group => '分组条目',
             VaultNavigationSection.all => '全部条目',
           };
