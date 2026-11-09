@@ -41,6 +41,9 @@ Future<VaultUnlockReceipt> unlockRecoveredDocument({
       selection: selection,
       requestEditable: true,
     );
+    // Once the session identity is verified, retire it even if the writer
+    // receipt fails validation. Never pass an unverified writer to cleanup.
+    accepted = VaultUnlockReceipt(session, vaultName: unlock.vaultName);
     verifyRecoveryWriter(receipt, registration: registrationHandle);
     final writer = receipt.writer.toInt();
     accepted = VaultUnlockReceipt(session, vaultName: unlock.vaultName, writer: writer);
