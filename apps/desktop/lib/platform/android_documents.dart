@@ -35,16 +35,13 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   SelectedDocument _decode(Map<Object?, Object?> raw) {
-    if (raw['id'] is! String ||
-        raw['name'] is! String ||
-        raw['path'] is! String) {
+    final id = raw['id'], name = raw['name'], path = raw['path'];
+    if (id is! String || id.isEmpty ||
+        name is! String || name.trim().isEmpty ||
+        path is! String || path.isEmpty) {
       throw const PlatformFailure('invalid', '无法读取所选文件，请重试');
     }
-    return SelectedDocument(
-      raw['id'] as String,
-      raw['name'] as String,
-      raw['path'] as String,
-    );
+    return SelectedDocument(id, name, path);
   }
 
   @override
@@ -67,7 +64,7 @@ class AndroidDocumentFiles implements DocumentFiles {
     final raw = await _call('lastOpened');
     if (raw == null) return null;
     final id = raw['id'], name = raw['name'];
-    if (id is! String || id.isEmpty || name is! String) {
+    if (id is! String || id.isEmpty || name is! String || name.trim().isEmpty) {
       throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
     }
     return RecentLocation(id: id, name: name);

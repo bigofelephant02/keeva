@@ -29,7 +29,13 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         require(array.length() <= 10)
         return (0 until array.length()).map { i ->
             val item = array.getJSONObject(i)
-            Recent(item.getString("id"), item.getString("name"), Uri.parse(item.getString("uri")))
+            val id = item.get("id") as? String ?: throw IllegalArgumentException()
+            val name = item.get("name") as? String ?: throw IllegalArgumentException()
+            val locator = item.get("uri") as? String ?: throw IllegalArgumentException()
+            val uri = Uri.parse(locator)
+            require(id.isNotBlank() && name.isNotBlank() &&
+                uri.scheme == "content" && !uri.authority.isNullOrBlank())
+            Recent(id, name, uri)
         }
     }
     private fun store(item: Recent) {
@@ -140,7 +146,10 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         pending = null
         val uri = data?.data
         if (code == Activity.RESULT_CANCELED) { result.success(null); return true }
-        if (code != Activity.RESULT_OK || uri == null) { fail(result); return true }
+        if (code != Activity.RESULT_OK || uri == null ||
+            uri.scheme != "content" || uri.authority.isNullOrBlank()) {
+            fail(result); return true
+        }
         try {
             val flags = data?.flags ?: 0
             val required = Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -161,7 +170,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 val resolver = activity.contentResolver
                 val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
-                } ?: "密码库.kdbx"
+                }?.takeIf { it.isNotBlank() } ?: "密码库.kdbx"
                 val stagingId = UUID.randomUUID().toString()
                 val dir = File(root, stagingId).apply { check(mkdir()) }; temporary = dir
                 val file = File(dir, "vault.kdbx")
