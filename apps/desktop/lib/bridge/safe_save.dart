@@ -177,6 +177,8 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
           current.revision > BigInt.from(_maxTransportInteger))
         throw _unconfirmed();
       expectedRevision = current.revision.toInt();
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       throw _unconfirmed();
     }
@@ -239,6 +241,7 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
   if (access is! SavedLocationRefresh) return saved;
   String? name;
   var nameVerified = false;
+  (UnimplementedError, StackTrace)? missingMetadata;
   try {
     final metadata = await frb.queryVaultSettings(
       hostHandle: BigInt.from(session.host),
@@ -252,6 +255,8 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
       name = metadata.name;
       nameVerified = true;
     }
+  } on UnimplementedError catch (error, stack) {
+    missingMetadata = (error, stack);
   } catch (_) {
     // A title projection failure cannot undo the already verified write.
   }
@@ -271,6 +276,9 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
   } catch (_) {
     // Optional bookmark/title refresh cannot turn the confirmed write into a
     // save failure or cause the same transaction to be executed again.
+  }
+  if (missingMetadata case (final error, final stack)) {
+    Error.throwWithStackTrace(error, stack);
   }
   if (!isCurrent()) throw _revoked();
   return saved;

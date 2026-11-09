@@ -46,6 +46,7 @@ class SaveApi extends SyntheticRustApi {
   BigInt? expected;
   frb.BridgeVaultSettings? afterSaveMetadata;
   Object? afterSaveReadError;
+  Object? beforeSaveReadError;
   Future<void> Function()? duringAfterSaveRead;
   String? vaultName = 'Synthetic Vault';
   frb.BridgeSaveError? failure;
@@ -62,6 +63,7 @@ class SaveApi extends SyntheticRustApi {
     expect(hostHandle, BigInt.from(2));
     expect(sessionHandle, BigInt.one);
     expect(epoch, BigInt.one);
+    if (calls == 0 && beforeSaveReadError != null) throw beforeSaveReadError!;
     if (calls > 0) {
       await duringAfterSaveRead?.call();
       if (afterSaveReadError != null) throw afterSaveReadError!;
@@ -261,6 +263,19 @@ void main() {
   );
   Future<frb.BridgeSaveState> save() =>
       safeSaveVault(session, access: macosSafeWriteAccess, isCurrent: () => current);
+  test('missing revision query fails before writing', () async {
+    api.beforeSaveReadError = UnimplementedError('Synthetic missing query');
+    await expectLater(save(), throwsA(isA<UnimplementedError>()));
+    expect(api.calls, 0);
+  });
+
+  test('missing saved metadata still refreshes the locator without a second write', () async {
+    api.afterSaveReadError = UnimplementedError('Synthetic missing query');
+    await expectLater(save(), throwsA(isA<UnimplementedError>()));
+    expect(api.calls, 1);
+    expect(refreshed, 1);
+    expect(refreshArguments.single['vaultNameVerified'], false);
+  });
   for (final revisionChanged in [false, true]) {
     test('workspace rechecks the revision after renewing write access: changed=$revisionChanged', () async {
       final rust = RecoverySaveApi();
