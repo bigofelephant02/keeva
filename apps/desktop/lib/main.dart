@@ -608,7 +608,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       writeAccess: session.editable && makeWriteAccess != null
           ? () => makeWriteAccess(preferences.readSavePolicy)
           : null,
-      authorizeWrite: () async => current() && await authorizeSelectedEditing(token),
+      authorizeWrite: () => authorizeSelectedEditing(
+        selection: session.selection,
+        session: session,
+        isCommandCurrent: current,
+      ),
       onWriteAuthorizationChanged: (canSave) {
         if (mounted) setState(() => authorized = canSave);
       },
@@ -1739,7 +1743,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onConflict: () => resolveSaveConflict(started),
           onRecoveryStatus: (status) => setState(() => recovery = status),
           authorizeRecovery: (isCurrent) => authorizeSelectedEditing(
-            {'selection': selection},
+            selection: selection,
+            session: null,
             isCommandCurrent: isCurrent,
           ),
           quick: quick,
@@ -2983,29 +2988,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return authorizeWrite();
   }
 
-  Future<bool> authorizeSelectedEditing(
-    Map<String, dynamic>? args, {
-    bool Function()? isCommandCurrent,
+  Future<bool> authorizeSelectedEditing({
+    required String? selection,
+    required BridgeUnlockState? session,
+    required bool Function() isCommandCurrent,
   }) async {
-    if (args == null || args['selection'] != sourceSelection) return false;
-    final started = operation, selection = sourceSelection;
-    final hasSession =
-        args.containsKey('handle') ||
-        args.containsKey('epoch') ||
-        args.containsKey('host');
-    final session = BridgeUnlockState.parse(args);
-    if (hasSession && session == null)
-      throw PlatformException(code: 'core_4', message: '操作已失效，请重新解锁密码库');
+    final window = sessionController.value;
     bool current() =>
         mounted &&
-        (isCommandCurrent?.call() ?? true) &&
-        started == operation &&
+        isCommandCurrent() &&
+        identical(sessionController.value, window) &&
         selection == sourceSelection &&
-        (session == null
-            ? token == null
-            : token?['host'] == session.host &&
-                  token?['handle'] == session.handle &&
-                  token?['epoch'] == session.epoch);
+        identical(window.session, session);
+    if (!current()) return false;
     final access = ref.read(platformServicesProvider).editingAuthorizationAccess;
     if (access == null) {
       // TODO: Supply editing authorization when bringing up each host.
