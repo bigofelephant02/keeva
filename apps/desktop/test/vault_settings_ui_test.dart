@@ -7,7 +7,7 @@ import 'package:keeplune/main.dart';
 import 'package:keeplune/vault_settings_dialog.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-import 'editing_test.dart' show SyntheticCore, prepare;
+import 'editing_test.dart' show SyntheticCore, prepare, stageGroup;
 
 class SettingsCore extends SyntheticCore {
   int settingsReads = 0;
@@ -179,7 +179,7 @@ void main() {
     await click(tester, find.byKey(const Key('vault-recycle-policy')));
     await click(tester, find.text('停用').last);
     expect(find.textContaining('已有回收站内容会保留'), findsOneWidget);
-    await click(tester, find.widgetWithText(FilledButton, '保存'));
+    await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
     expect(core.lastMutation, {
       'kind': 'edit_metadata',
       'revision': 0,
@@ -202,7 +202,7 @@ void main() {
       find.byKey(const Key('vault-settings-name')),
       'Synthetic policy preserved',
     );
-    await click(tester, find.widgetWithText(FilledButton, '保存'));
+    await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
     expect(core.lastMutation!.containsKey('recycle_bin_enabled'), isFalse);
     await finish(tester);
   });
@@ -289,11 +289,10 @@ void main() {
       await prepare(tester, core);
       await nativeSettings(tester, core);
       await tester.enterText(find.byKey(const Key('history-size')), '2');
-      await click(tester, find.widgetWithText(FilledButton, '保存'));
+      await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
       expect(core.mutations, 0);
-      expect(find.text('请先确认历史版本可能被永久删除'), findsOneWidget);
-      await click(tester, find.byType(CheckboxListTile));
-      await click(tester, find.widgetWithText(FilledButton, '保存'));
+      expect(find.textContaining('可能永久删除较早的历史版本'), findsOneWidget);
+      await click(tester, find.widgetWithText(KPrimaryAction, '确认更改并保存'));
       expect(core.lastMutation, {
         'kind': 'edit_metadata',
         'revision': 0,
@@ -312,8 +311,8 @@ void main() {
       await prepare(tester, core);
       await nativeSettings(tester, core);
       await tester.enterText(find.byKey(const Key('history-items')), '0');
-      await click(tester, find.byType(CheckboxListTile));
-      await click(tester, find.widgetWithText(FilledButton, '保存'));
+      await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
+      await click(tester, find.widgetWithText(KPrimaryAction, '确认更改并保存'));
       expect(core.mutations, 1);
       expect(
         tester
@@ -322,7 +321,7 @@ void main() {
         isFalse,
       );
       core.failSave = false;
-      await click(tester, find.widgetWithText(FilledButton, '重试保存'));
+      await click(tester, find.widgetWithText(KPrimaryAction, '重试保存'));
       expect(core.mutations, 1);
       expect(core.saves, 2);
       expect(find.byType(VaultSettingsDialog), findsNothing);
@@ -341,7 +340,7 @@ void main() {
           find.byKey(const Key('vault-settings-name')),
           'Preserved settings',
         );
-        await click(tester, find.widgetWithText(FilledButton, '保存'));
+        await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
         expect(core.mutations, 1);
         expect(core.saves, 1);
         final acceptedRevision = core.historyRevision;
@@ -350,14 +349,14 @@ void main() {
           ..authorized = false
           ..failSave = false
           ..cancelAuthorization = cancel;
-        await click(tester, find.widgetWithText(FilledButton, '重试保存'));
+        await click(tester, find.widgetWithText(KPrimaryAction, '重试保存'));
         expect(core.authorizations, priorAuthorizations + 1);
         expect(core.mutations, 1);
         expect(core.historyRevision, acceptedRevision);
         expect(core.saves, cancel ? 1 : 2);
         if (cancel) {
           expect(find.byType(VaultSettingsDialog), findsOneWidget);
-          expect(find.text('Preserved settings'), findsOneWidget);
+          expect(tester.widget<TextField>(find.byKey(const Key('vault-settings-name'))).controller!.text, 'Preserved settings');
           expect(find.text('尚未授权保存，设置更改已保留'), findsOneWidget);
         } else {
           expect(find.byType(VaultSettingsDialog), findsNothing);
@@ -386,7 +385,7 @@ void main() {
         find.byKey(const Key('vault-settings-name')),
         'Exact limits',
       );
-      await click(tester, find.widgetWithText(FilledButton, '保存'));
+      await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
       expect((core.lastMutation as Map).keys.toSet(), {
         'kind',
         'revision',
@@ -401,9 +400,10 @@ void main() {
     await prepare(tester, core);
     await nativeSettings(tester, core);
     await tester.enterText(find.byKey(const Key('history-items')), '3');
-    await click(tester, find.byType(CheckboxListTile));
+    await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
+    await click(tester, find.text('继续编辑'));
     await tester.enterText(find.byKey(const Key('history-items')), '2');
-    await click(tester, find.widgetWithText(FilledButton, '保存'));
+    await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
     expect(core.mutations, 0);
     await finish(tester);
   });
@@ -418,11 +418,11 @@ void main() {
       find.byKey(const Key('vault-settings-name')),
       'Unsaved settings',
     );
-    await click(tester, find.widgetWithText(TextButton, '取消'));
+    await click(tester, find.widgetWithText(KTextAction, '取消'));
     expect(find.byType(VaultSettingsDialog), findsOneWidget);
     await click(tester, find.text('继续编辑'));
     expect(find.text('Unsaved settings'), findsOneWidget);
-    await click(tester, find.widgetWithText(TextButton, '取消'));
+    await click(tester, find.widgetWithText(KTextAction, '取消'));
     await click(tester, find.text('放弃更改'));
     expect(core.mutations, 0);
     expect(find.byType(VaultSettingsDialog), findsNothing);
@@ -449,7 +449,7 @@ void main() {
       find.byKey(const Key('vault-settings-name')),
       'Kept after cancel',
     );
-    await click(tester, find.widgetWithText(FilledButton, '保存'));
+    await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
     expect(find.text('Kept after cancel'), findsOneWidget);
     expect(core.mutations, 0);
     expect(core.saves, 0);
@@ -469,7 +469,7 @@ void main() {
       find.byKey(const Key('vault-settings-name')),
       'Retired settings',
     );
-    await click(tester, find.widgetWithText(FilledButton, '保存'));
+    await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           coreChannel.name,
@@ -589,14 +589,13 @@ void main() {
     (tester) async {
       final core = SettingsCore();
       await prepare(tester, core);
-      core
-        ..dirty = true
-        ..conflictSave = true;
+      await stageGroup(tester, core);
+      core.conflictSave = true;
       await nativeSettings(tester, core);
-      expect(find.text('密码库文件已改变'), findsOneWidget);
+      expect(find.text('修改尚未保存'), findsOneWidget);
       expect(find.byType(VaultSettingsDialog), findsNothing);
-      expect(core.mutations, 0);
-      await click(tester, find.widgetWithText(TextButton, '取消'));
+      expect(core.mutations, 1);
+      await click(tester, find.text('取消'));
       expect(core.dirty, isTrue);
       expect(core.saves, 1);
       expect(find.byType(VaultSettingsDialog), findsNothing);

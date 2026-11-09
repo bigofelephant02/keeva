@@ -434,23 +434,32 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
               ),
               const SizedBox(height: 16),
               const Divider(),
-              DropdownButtonFormField<bool>(
-                key: const Key('vault-recycle-policy'),
-                initialValue: recycleEnabled,
-                isExpanded: true,
-                itemHeight: null,
-                decoration: const InputDecoration(labelText: '回收站'),
-                hint: const Text('库内未设置（按默认启用）'),
-                items: const [
-                  DropdownMenuItem(value: true, child: Text('启用')),
-                  DropdownMenuItem(value: false, child: Text('停用')),
-                ],
-                onChanged: !editable
-                    ? null
-                    : (value) {
-                        setState(() => recycleEnabled = value);
-                        changedInput();
-                      },
+              InputDecorator(
+                decoration: InputDecoration(
+                  labelText: '回收站',
+                  enabled: editable,
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                ),
+                child: Semantics(
+                  label: '回收站',
+                  child: KChoice<bool>(
+                    key: const Key('vault-recycle-policy'),
+                    value: recycleEnabled,
+                    isDense: true,
+                    isExpanded: true,
+                    hint: const Text('库内未设置（按默认启用）'),
+                    items: const [
+                      DropdownMenuItem(value: true, child: Text('启用')),
+                      DropdownMenuItem(value: false, child: Text('停用')),
+                    ],
+                    onChanged: !editable
+                        ? null
+                        : (value) {
+                            setState(() => recycleEnabled = value);
+                            changedInput();
+                          },
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               Text(
