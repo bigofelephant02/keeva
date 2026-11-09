@@ -9,8 +9,6 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
-import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,9 +16,7 @@ import org.json.JSONObject
 class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     private val worker = Executors.newSingleThreadExecutor()
     private val root = File(activity.cacheDir, "vault-entry").apply { mkdirs() }
-    private data class Selection(val file: File, val name: String, val uri: Uri?) {
-        val revoked = AtomicBoolean()
-    }
+    private data class Selection(val file: File, val name: String, val uri: Uri)
     private val selections = mutableMapOf<String, Selection>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
     private data class Recent(val id: String, val name: String, val uri: Uri)
@@ -44,8 +40,6 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         try { if (selections.values.none { it.uri == uri } && history().none { it.uri == uri }) releaseGrant(uri) } catch (_: Exception) { }
     }
     private var pending: MethodChannel.Result? = null
-    private var exporting: Selection? = null
-    private var exportingId: String? = null
     init {
         // Only encrypted process-local staging; never document-provider files.
         root.listFiles()?.forEach { it.deleteRecursively() }
@@ -68,35 +62,12 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     }, 4701)
                 } catch (_: Exception) { pending = null; fail(result) }
             }
-            "stage" -> {
-                val id = UUID.randomUUID().toString()
-                val dir = File(root, id)
-                if (!dir.mkdir()) { fail(result); return }
-                val s = Selection(File(dir, "vault.kdbx"), "", null)
-                selections[id] = s
-                result.success(mapOf("id" to id, "directory" to dir.path))
-            }
-            "publish" -> {
-                val id = call.argument<String>("id")
-                val s = selections[id]
-                val name = call.argument<String>("name")
-                if (pending != null || s == null || s.uri != null || !s.file.isFile || name.isNullOrBlank()) { fail(result); return }
-                pending = result; exporting = s; exportingId = id
-                try {
-                    activity.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/octet-stream"
-                        putExtra(Intent.EXTRA_TITLE, name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").take(160).let { if (it.endsWith(".kdbx", true)) it else "$it.kdbx" })
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                    }, 4702)
-                } catch (_: Exception) { pending = null; exporting = null; exportingId = null; fail(result) }
-            }
             "recent" -> try {
                 result.success(history().map { mapOf("id" to it.id, "name" to it.name) })
             } catch (_: Exception) { result.error("recent", "暂时无法读取最近记录", null) }
             "remember" -> try {
                 val selected = selections[call.argument<String>("id")] ?: throw IllegalArgumentException()
-                val uri = selected.uri ?: throw IllegalArgumentException()
+                val uri = selected.uri
                 check(activity.contentResolver.persistedUriPermissions.any {
                     it.uri == uri && it.isReadPermission
                 })
@@ -117,7 +88,6 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             }
             "release" -> {
                 val selected = selections.remove(call.argument<String>("id"))
-                selected?.revoked?.set(true)
                 selected?.file?.parentFile?.deleteRecursively()
                 selected?.uri?.let { releaseUnrecordedGrant(it) }
                 result.success(null)
@@ -126,15 +96,11 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         }
     }
     fun onResult(request: Int, code: Int, data: Intent?): Boolean {
-        if (request != 4701 && request != 4702) return false
+        if (request != 4701) return false
         val result = pending ?: return true
         pending = null
-        val staged = exporting; val stagedId = exportingId
-        exporting = null; exportingId = null
         val uri = data?.data
-        if (code != Activity.RESULT_OK || uri == null ||
-            (request == 4702 && (staged == null || staged.revoked.get()))
-        ) { result.success(null); return true }
+        if (code != Activity.RESULT_OK || uri == null) { result.success(null); return true }
         try {
             val flags = data?.flags ?: 0
             val required = Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -144,47 +110,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         } catch (_: Exception) {
             // A temporary grant can still open the selected document now.
         }
-        if (request == 4701) {
-            readDocument(uri, result)
-            return true
-        }
-        worker.execute {
-            try {
-                val resolver = activity.contentResolver
-                val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    if (it.moveToFirst()) it.getString(0) else null
-                } ?: "密码库.kdbx"
-                require(staged != null && stagedId != null && !staged.revoked.get())
-                // ACTION_CREATE_DOCUMENT creates a new document; never expose an overwrite operation.
-                resolver.openInputStream(uri)?.use { require(it.read() == -1) }
-                    ?: throw IllegalStateException()
-                staged.file.inputStream().use { input ->
-                    require(!staged.revoked.get())
-                    resolver.openOutputStream(uri, "w")?.use { output ->
-                        input.copyTo(output)
-                        output.flush()
-                    } ?: throw IllegalStateException()
-                }
-                val expected = staged.file.inputStream().use { hash(it) }
-                val actual = resolver.openInputStream(uri)?.use { hash(it) } ?: throw IllegalStateException()
-                require(MessageDigest.isEqual(expected, actual))
-                val selected = Selection(staged.file, name, uri)
-                activity.runOnUiThread {
-                    if (staged.revoked.get() || selections[stagedId] !== staged) {
-                        releaseUnrecordedGrant(uri)
-                        result.success(null)
-                    } else {
-                        selections[stagedId] = selected
-                        result.success(transport(stagedId, selected))
-                    }
-                }
-            } catch (_: Exception) {
-                activity.runOnUiThread {
-                    releaseUnrecordedGrant(uri)
-                    result.error("publication_uncertain", "未能确认文件保存成功，请检查所选位置后再试", null)
-                }
-            }
-        }
+        readDocument(uri, result)
         return true
     }
     private fun readDocument(uri: Uri, result: MethodChannel.Result) {
@@ -210,11 +136,5 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 activity.runOnUiThread { releaseUnrecordedGrant(uri); result.error("file_access", "文件访问已失效，请重新选择密码库。", null) }
             }
         }
-    }
-    private fun hash(input: java.io.InputStream): ByteArray {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val buffer = ByteArray(65536); var total = 0
-        while (true) { val n = input.read(buffer); if (n < 0) break; total += n; require(total <= 32 * 1024 * 1024); digest.update(buffer, 0, n) }
-        return digest.digest()
     }
 }

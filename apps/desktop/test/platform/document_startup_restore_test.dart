@@ -131,24 +131,6 @@ class _Core extends SyntheticRustApi {
   }
 }
 
-class _CreationCore extends _Core {
-  int staged = 0;
-
-  @override
-  Future<void> crateApiStageNewDocument({
-    required BigInt hostHandle,
-    required String directory,
-    required String title,
-    required String password,
-  }) async {
-    expect(hostHandle, BigInt.one);
-    expect(directory, '/synthetic/staging');
-    expect(title, 'Synthetic');
-    expect(password, 'synthetic-only');
-    staged++;
-  }
-}
-
 class _RecoveryCore extends _Core {
   _RecoveryCore({this.disposition = BridgeRecoveryDisposition.unsaved});
 
@@ -720,39 +702,16 @@ void main() {
     expect(model.recentError, '未能保存最近记录');
   });
 
-  test('uncertain Android publication closes creation without offering a second write', () async {
-    RustLib.dispose();
-    final core = _CreationCore();
-    RustLib.initMock(api: core);
-    const channel = MethodChannel('dev.keeplune/documents');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final calls = <String>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call.method);
-      return switch (call.method) {
-        'stage' => {'id': 'staged', 'directory': '/synthetic/staging'},
-        'publish' => throw PlatformException(
-          code: documentPublicationUncertain,
-          message: '请检查所选位置',
-        ),
-        'release' => throw PlatformException(code: 'synthetic_cleanup_failure'),
-        _ => fail('Unexpected Android document command'),
-      };
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  test('Android creation requires a create-only destination adapter', () async {
     final model = DocumentVaults(const AndroidDocumentFiles(), _Runtime());
     addTearDown(model.dispose);
 
-    expect(
-      await model.create('Synthetic', 'synthetic-only'),
-      VaultCreationOutcome.checkDestination,
+    await expectLater(
+      model.create('Synthetic', 'synthetic-only'),
+      throwsA(isA<UnimplementedError>()),
     );
-    expect(model.error, '请检查所选位置');
     expect(model.name, isNull);
-    expect(core.staged, 1);
-    expect(core.closed, 1);
-    expect(core.opened, 0);
-    expect(calls, ['stage', 'publish', 'release']);
+    expect(model.busy, isFalse);
   });
 
   test('rejected document unlock closes its Rust host and can be retried', () async {

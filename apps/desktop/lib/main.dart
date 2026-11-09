@@ -3493,7 +3493,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> newVault() async {
     final access = ref.read(platformServicesProvider).vaultCreationAccess;
-    if (access == null) return;
+    if (access == null) {
+      // TODO: Implement the create-only destination contract on remaining hosts.
+      throw UnimplementedError('VaultCreationAccess is not configured for this host');
+    }
     if (busy || editing || creatingVault || !await mayLeave() || !mounted)
       return;
     final started = sessionController.advance();

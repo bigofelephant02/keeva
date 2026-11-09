@@ -183,16 +183,6 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
         'handle': receipt.sessionHandle.toInt(),
         'epoch': receipt.epoch.toInt(),
       }) == true;
-
-  @override
-  Future<StagedDocument> stage() async => _unavailable();
-
-  @override
-  Future<SelectedDocument?> publish(StagedDocument stage, String name) async =>
-      _unavailable();
-
-  Never _unavailable() =>
-      throw const PlatformFailure('unsupported', '此版本仅支持打开现有密码库。');
 }
 
 

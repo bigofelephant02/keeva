@@ -114,7 +114,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<void>? _initializing;
   BigInt? _host, _source;
   BigInt? _creationHost, _openingHost;
-  StagedDocument? _creationStage;
   VaultCreationAttempt? _creationAttempt;
   final WindowSessionController _windowSession;
   final bool _ownsWindowSession;
@@ -298,91 +297,38 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<VaultCreationOutcome> create(String title, String password) async {
+    final access = creationAccess;
+    if (access == null) {
+      // TODO: Implement the create-only destination contract on remaining hosts.
+      throw UnimplementedError('VaultCreationAccess is not configured for this host');
+    }
     var outcome = VaultCreationOutcome.retry;
     await _run((generation) async {
-      final access = creationAccess;
-      if (access != null) {
-        try {
-          if (await _createWithDestination(access, title, password, generation)) {
-            outcome = VaultCreationOutcome.opened;
-          }
-        } on PlatformException catch (failure) {
-          if (_disposed || generation != _generation) return;
-          final creation = _creationAttempt;
-          if (failure.code == vaultCreatedNotOpenedCode) {
-            outcome = VaultCreationOutcome.checkDestination;
-            cancelCreation();
-          } else if (creation != null && creation.hasRequest && !creation.created) {
-            outcome = VaultCreationOutcome.retrySameDestination;
-          } else {
-            final selectAnother = creation?.selectAnother == true;
-            cancelCreation();
-            if (failure.code == 'core_15') {
-              outcome = VaultCreationOutcome.checkDestination;
-              throw const PlatformFailure(
-                'creation_unconfirmed',
-                '无法确认密码库是否已创建，请先检查保存位置。',
-              );
-            }
-            if (selectAnother) outcome = VaultCreationOutcome.selectAnother;
-          }
-          rethrow;
-        }
-        return;
-      }
-      final staging = await files.stage();
-      if (generation != _generation) {
-        await files.release(staging.id);
-        return;
-      }
-      _creationStage = staging;
-      BigInt? owner;
       try {
-        owner = core.createDocumentHost();
-        _creationHost = owner;
-        await core.stageNewDocument(
-          hostHandle: owner,
-          directory: staging.directory,
-          title: title.trim(),
-          password: password,
-        );
-        if (generation != _generation) return;
-        final SelectedDocument? published;
-        try {
-          published = await files.publish(staging, title.trim());
-        } on PlatformFailure catch (failure) {
-          if (failure.code == documentPublicationUncertain) {
+        if (await _createWithDestination(access, title, password, generation)) {
+          outcome = VaultCreationOutcome.opened;
+        }
+      } on PlatformException catch (failure) {
+        if (_disposed || generation != _generation) return;
+        final creation = _creationAttempt;
+        if (failure.code == vaultCreatedNotOpenedCode) {
+          outcome = VaultCreationOutcome.checkDestination;
+          cancelCreation();
+        } else if (creation != null && creation.hasRequest && !creation.created) {
+          outcome = VaultCreationOutcome.retrySameDestination;
+        } else {
+          final selectAnother = creation?.selectAnother == true;
+          cancelCreation();
+          if (failure.code == 'core_15') {
             outcome = VaultCreationOutcome.checkDestination;
+            throw const PlatformFailure(
+              'creation_unconfirmed',
+              '无法确认密码库是否已创建，请先检查保存位置。',
+            );
           }
-          rethrow;
+          if (selectAnother) outcome = VaultCreationOutcome.selectAnother;
         }
-        if (published == null) return;
-        if (generation != _generation) {
-          if (published.id != staging.id && published.id != _document?.id) {
-            await files.release(published.id);
-          }
-          return;
-        }
-        outcome = VaultCreationOutcome.checkDestination;
-        try {
-          await _adopt(published, generation);
-        } catch (_) {
-          throw vaultCreatedNotOpened();
-        }
-        if (generation != _generation) return;
-        outcome = VaultCreationOutcome.opened;
-        await _unlock(password, generation);
-      } finally {
-        if (owner != null && _creationHost == owner) {
-          _creationHost = null;
-          core.closeDocumentHost(hostHandle: owner);
-        }
-        if (identical(_creationStage, staging)) {
-          _creationStage = null;
-          if (_document?.id != staging.id) {
-            await releaseRetiredVaultSelection(() => files.release(staging.id));
-          }
-        }
+        rethrow;
       }
     }, beforeReplacing: true);
     return outcome;
@@ -605,11 +551,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     final owner = _creationHost;
     _creationHost = null;
     if (owner != null) core.closeDocumentHost(hostHandle: owner);
-    final staging = _creationStage;
-    _creationStage = null;
-    if (staging != null && _document?.id != staging.id) {
-      unawaited(files.release(staging.id).catchError((Object _) {}));
-    }
   }
 
   void _revokeClipboard() {

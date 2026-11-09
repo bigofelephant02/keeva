@@ -42,20 +42,6 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<StagedDocument> stage() async {
-    final raw = await _call('stage');
-    if (raw?['id'] is! String || raw?['directory'] is! String)
-      throw const PlatformFailure('invalid', '无法准备新密码库');
-    return StagedDocument(raw!['id'] as String, raw['directory'] as String);
-  }
-
-  @override
-  Future<SelectedDocument?> publish(StagedDocument stage, String name) async {
-    final raw = await _call('publish', {'id': stage.id, 'name': name});
-    return raw == null ? null : _decode(raw);
-  }
-
-  @override
   Future<String> remember(String selectionId) async {
     final raw = await _call('remember', {'id': selectionId});
     final id = raw?['id'];

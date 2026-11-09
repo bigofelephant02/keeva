@@ -49,7 +49,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     return PlatformServices(
       capabilities: {
         PlatformCapability.coreRuntime,
-        PlatformCapability.documentCreation,
       },
       locations: UnsupportedLocations(),
       systemLockEvents: _sessionLockChannel.receiveBroadcastStream(),
@@ -74,7 +73,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     return PlatformServices(
       capabilities: {
         PlatformCapability.coreRuntime,
-        PlatformCapability.documentCreation,
       },
       locations: UnsupportedLocations(),
       systemLockEvents: _sessionLockChannel.receiveBroadcastStream(),

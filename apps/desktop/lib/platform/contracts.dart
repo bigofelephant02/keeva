@@ -20,7 +20,6 @@ import 'recovery_copy_access.dart';
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
 enum PlatformCapability {
   coreRuntime,
-  documentCreation,
   systemAppMenu,
 }
 
