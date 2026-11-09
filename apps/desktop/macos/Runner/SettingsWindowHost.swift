@@ -72,7 +72,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
               Set(payload.keys) == Set(["action", "presentation"]),
               let action = payload["action"] as? String, ["enable", "disable"].contains(action),
               payload["presentation"] as? String == self.quickPresentationID else { result(false); return }
-        result(main.requestQuickUnlockEvent("quickUnlockRequested", arguments: ["action": action, "presentation": self.quickPresentationID]))
+        main.requestQuickUnlockEvent("quickUnlockRequested",
+          arguments: ["action": action, "presentation": self.quickPresentationID], result: result)
       case "chooseBackupLocation":
         guard let operation = self.backupOperation(call.arguments) else {
           result(FlutterError(code: "stale", message: nil, details: nil)); return

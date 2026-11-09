@@ -1362,6 +1362,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     };
     _detachWindowEvents = workspaceWindow?.handleEvents((method, arguments) async {
       if (method == 'quickUnlockRequested' && mounted) {
+        if (quickWorking) return false;
         final args = arguments;
         if (args is Map &&
             args.length == 2 &&
@@ -1375,8 +1376,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               presentation: args['presentation'] as String,
             ),
           );
+          return quickWorking;
         }
-        return null;
+        return false;
       }
       if (method == 'quickUnlockRefreshRequested' && mounted) {
         unawaited(refreshQuickUnlock());
