@@ -116,8 +116,9 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<void> release(String id) async {
+  Future<bool> release(String id) async {
     // A Linux selection is a path. File scopes are opened and closed separately.
+    return true;
   }
 
   @override

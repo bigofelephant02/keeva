@@ -10,12 +10,12 @@ import 'package:keeplune/platform/contracts.dart';
 VaultLocation _location(String id) => VaultLocation(selection: id, name: id);
 
 class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
-  _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record);
+  _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record, this.retire);
 
   final Future<VaultLocation?> Function() pick;
   final Future<VaultLocation> Function(String) read;
   final Future<RecentLocation?> Function() readLastOpened;
-  final Future<void> Function(String) record;
+  final Future<void> Function(String) record, retire;
 
   @override
   Future<VaultLocation?> choose({String? currentSelection}) => pick();
@@ -28,6 +28,12 @@ class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
 
   @override
   Future<void> remember(String selection) => record(selection);
+
+  @override
+  Future<bool> release(String selection) async {
+    await retire(selection);
+    return true;
+  }
 }
 
 VaultOpenFlow<VaultLocation> _flow({
@@ -39,10 +45,9 @@ VaultOpenFlow<VaultLocation> _flow({
   required Future<void> Function(String) release,
   required void Function(String) onRememberFailure,
 }) => VaultOpenFlow<VaultLocation>(
-  files: _SelectionAccess(choose, reopen, readLastOpened, remember),
+  files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
   currentSelection: retainedSelection,
   retainedSelection: retainedSelection,
-  release: release,
   onRememberFailure: onRememberFailure,
 );
 

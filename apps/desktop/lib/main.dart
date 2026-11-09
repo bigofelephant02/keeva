@@ -247,13 +247,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Map<String, Map<String, dynamic>> get groupIndex => groupList.pickerIndex;
   GroupLocationNode? groupLocationNode(String id) => groupList.locationNode(id);
 
-  VaultLocations get vaultLocations =>
+  VaultSelectionAccess<VaultLocation> get vaultLocations =>
       ref.read(platformServicesProvider).requireVaultLocations();
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     files: vaultLocations,
     currentSelection: () => sourceSelection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
-    release: bindLocationRelease(vaultLocations),
+    onReleased: clearReleasedLocation,
     onRememberFailure: (message) => setState(() => error = message),
   );
 
@@ -1656,12 +1656,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     });
   }
 
-  Future<void> Function(String) bindLocationRelease(VaultLocations locations) =>
-      (selection) => releaseLateLocation(locations, selection);
-
-  Future<void> releaseLateLocation(VaultLocations locations, String selection) async {
-    final closed = await locations.close(selection);
-    if (closed && mounted && sourceSelection == selection && name == null) {
+  void clearReleasedLocation(String selection) {
+    if (mounted && sourceSelection == selection && name == null) {
       setState(() => sessionController.clearSession(
         selection: (id: null, filename: null),
       ));

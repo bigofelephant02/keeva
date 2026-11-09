@@ -248,7 +248,7 @@ void main() {
       expect(call.arguments, {'selection': 'old'});
       return false;
     });
-    expect(await adapter.close('old'), isFalse);
+    expect(await adapter.release('old'), isFalse);
   });
   test('missing picker implementation is distinct from cancellation', () async {
     messenger.setMockMethodCallHandler(channel, null);

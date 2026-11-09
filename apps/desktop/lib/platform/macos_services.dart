@@ -8,7 +8,7 @@ import 'core_runtime.dart';
 
 /// Compatibility adapter around the existing macOS capability bridge. Business
 /// admission and recovery remain in Rust; this adapter validates transport only.
-class MacosVaultLocations implements VaultLocations {
+class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
   const MacosVaultLocations(this.channel);
   final MethodChannel channel;
   Future<T?> call<T>(String method, [Object? arguments]) async {
@@ -63,7 +63,7 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   @override
-  Future<bool> close(String selection) async {
+  Future<bool> release(String selection) async {
     final closed = await call<bool>('closeSelection', {'selection': selection});
     if (closed == null) throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
     return closed;

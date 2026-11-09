@@ -73,7 +73,7 @@ class _Files implements DocumentFiles {
   Future<void> remember(String selectionId) async {}
 
   @override
-  Future<void> release(String id) async {}
+  Future<bool> release(String id) async => true;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -277,7 +277,10 @@ class _EditingFiles extends _RecoveryFiles implements DocumentEditingAccess {
   }
 
   @override
-  Future<void> release(String id) async => released.add(id);
+  Future<bool> release(String id) async {
+    released.add(id);
+    return true;
+  }
 
 
   @override

@@ -82,7 +82,8 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<void> release(String id) async {
+  Future<bool> release(String id) async {
     await _call('release', {'id': id});
+    return true;
   }
 }

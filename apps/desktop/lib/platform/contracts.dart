@@ -61,12 +61,10 @@ abstract interface class VaultSelectionAccess<T extends VaultLocation> {
   Future<T> reopen(String id, {String? currentSelection});
   Future<void> remember(String selection);
   Future<RecentLocation?> lastOpened();
-}
 
-abstract interface class VaultLocations implements VaultSelectionAccess<VaultLocation> {
-  /// Must compare the exact selection. False means it was already replaced.
-  /// Release access only: never delete a vault, recovery record or key.
-  Future<bool> close(String selection);
+  /// Release access to the exact selection without deleting user files.
+  /// False means the host could not confirm release for this selection.
+  Future<bool> release(String selection);
 }
 
 abstract interface class CoreRuntime {
@@ -131,7 +129,7 @@ class PlatformServices {
     this.useMetaForShortcuts = false,
   });
   final bool hasSystemAppMenu;
-  final VaultLocations? locations;
+  final VaultSelectionAccess<VaultLocation>? locations;
   final CoreRuntime? runtime;
   final DocumentFiles? documentFiles;
   final VaultUnlockAccess? vaultUnlockAccess;
@@ -159,7 +157,7 @@ class PlatformServices {
   final Future<void> Function()? revokeVaultSessions;
   final WorkspacePaneWidthStorage? paneWidthStorage;
   final bool useMetaForShortcuts;
-  VaultLocations requireVaultLocations() {
+  VaultSelectionAccess<VaultLocation> requireVaultLocations() {
     final access = locations;
     if (access == null) {
       // TODO: Supply scoped vault file selection when bringing up this host.

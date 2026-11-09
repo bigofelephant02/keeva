@@ -10,18 +10,18 @@ class VaultOpenFlow<T extends VaultLocation> {
     required VaultSelectionAccess<T> files,
     required String? Function() currentSelection,
     required String? Function() retainedSelection,
-    required Future<void> Function(String) release,
+    void Function(String)? onReleased,
     required void Function(String) onRememberFailure,
   }) : _files = files,
        _currentSelection = currentSelection,
        _retainedSelection = retainedSelection,
-       _release = release,
+       _onReleased = onReleased,
        _onRememberFailure = onRememberFailure;
 
   final VaultSelectionAccess<T> _files;
   final String? Function() _currentSelection;
   final String? Function() _retainedSelection;
-  final Future<void> Function(String) _release;
+  final void Function(String)? _onReleased;
   final void Function(String) _onRememberFailure;
 
   int _revision = 0;
@@ -138,7 +138,9 @@ class VaultOpenFlow<T extends VaultLocation> {
   Future<void> releaseUnretained(T selected) async {
     final id = selected.selection;
     if (_retainedSelection() == id) return;
-    await releaseRetiredVaultSelection(() => _release(id));
+    if (await releaseRetiredVaultSelection(() => _files.release(id))) {
+      _onReleased?.call(id);
+    }
   }
 
   Future<T> _readExisting(Future<T> Function() read) async {
@@ -208,11 +210,12 @@ class VaultOpenFlow<T extends VaultLocation> {
 }
 
 /// A retired selection may already have been released by its platform.
-Future<void> releaseRetiredVaultSelection(Future<void> Function() release) async {
+Future<bool> releaseRetiredVaultSelection(Future<bool> Function() release) async {
   try {
-    await release();
+    return await release();
   } on Exception {
     // An operational cleanup failure must not change the active selection.
+    return false;
   }
 }
 

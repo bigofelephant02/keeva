@@ -125,7 +125,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     files: files,
     currentSelection: () => sourceSelection,
     retainedSelection: () => _document?.id,
-    release: files.release,
     onRememberFailure: (message) {
       error = message;
       notifyListeners();
