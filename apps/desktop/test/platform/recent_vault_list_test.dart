@@ -46,10 +46,12 @@ VaultOpenFlow<VaultLocation> _flow({
   required void Function(String) onRememberFailure,
   FutureOr<void> Function(VaultLocation, bool Function())? adopt,
   Future<bool> Function(bool Function())? prepareReplacement,
+  int Function()? windowOperation,
 }) => VaultOpenFlow<VaultLocation>(
   files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
   prepareReplacement: prepareReplacement ?? (_) async => true,
   adopt: adopt ?? (_, _) => fail('unexpected candidate adoption'),
+  windowOperation: windowOperation ?? () => 0,
   currentSelection: retainedSelection,
   retainedSelection: retainedSelection,
   onRememberFailure: onRememberFailure,
@@ -340,7 +342,6 @@ void main() {
     await flow.restore(
       readPreference: () async => true,
       active: () => true,
-      isCurrent: () => true,
       changed: () {},
       canReopen: () => true,
       open: (_, __) async => fail('a failed lookup cannot reopen a vault'),
@@ -370,7 +371,6 @@ void main() {
     final restoration = flow.restore(
       readPreference: () => preference.future,
       active: () => true,
-      isCurrent: () => true,
       changed: () {},
       canReopen: () => true,
       open: (_, __) async => fail('a superseded restore cannot reopen a vault'),
@@ -379,7 +379,6 @@ void main() {
     await flow.restore(
       readPreference: () async => true,
       active: () => true,
-      isCurrent: () => true,
       changed: () {},
       canReopen: () => true,
       open: (id, current) async {
@@ -393,6 +392,33 @@ void main() {
 
     expect(flow.restoring, isFalse);
     expect(reads, 1);
+  });
+
+  test('startup skips file access when the window generation changes', () async {
+    final preference = Completer<bool>();
+    var operation = 0;
+    final flow = _flow(
+      remember: (_) async {},
+      onRememberFailure: fail,
+      retainedSelection: () => null,
+      release: (_) async {},
+      choose: () async => null,
+      reopen: (id) async => _location(id),
+      readLastOpened: () async => fail('a retired startup must not read file access'),
+      windowOperation: () => operation,
+    );
+    final restoration = flow.restore(
+      readPreference: () => preference.future,
+      active: () => true,
+      changed: () {},
+      canReopen: () => true,
+      open: (_, _) async => fail('a retired startup must not reopen'),
+      onFailure: (failure) => fail(failure.message),
+    );
+    operation++;
+    preference.complete(true);
+    await restoration;
+    expect(flow.restoring, isFalse);
   });
 
   test('a cancelled manual selection supersedes startup lookup', () async {
@@ -409,7 +435,6 @@ void main() {
     final restoring = flow.restore(
       readPreference: () => preference.future,
       active: () => true,
-      isCurrent: () => true,
       changed: () {},
       canReopen: () => true,
       open: (_, __) async => fail('the cancelled manual selection supersedes reopening'),

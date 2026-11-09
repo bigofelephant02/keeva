@@ -120,6 +120,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     prepareReplacement: (current) =>
         _windowSession.finishSubmittedChanges(isCurrent: current),
     adopt: _adopt,
+    windowOperation: () => _generation,
     currentSelection: () => sourceSelection,
     retainedSelection: () => selectedSource,
     onRememberFailure: (message) {
@@ -130,18 +131,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   bool get restoring => vaultOpenFlow.restoring;
   bool _disposed = false;
 
-  Future<void> restoreStartup() async {
-    final generation = _generation;
-    await vaultOpenFlow.restore(
+  Future<void> restoreStartup() => vaultOpenFlow.restore(
       readPreference: restoreRecentOnStartup,
       active: () => !_disposed,
-      isCurrent: () => generation == _generation,
       changed: notifyListeners,
       onFailure: (failure) => error = failure.message,
-      canReopen: () => selectedSource == null && !busy,
+      canReopen: () => !busy,
       open: (id, current) async { await _open(id, startupIsCurrent: current); },
     );
-  }
 
   Future<bool> openRecent(String id) => _open(id);
   bool busy = false;

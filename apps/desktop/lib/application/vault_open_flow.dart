@@ -10,6 +10,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     required VaultSelectionAccess<T> files,
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
     required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
+    required int Function() windowOperation,
     required String? Function() currentSelection,
     required String? Function() retainedSelection,
     void Function(String)? onReleased,
@@ -17,6 +18,7 @@ class VaultOpenFlow<T extends VaultLocation> {
   }) : _files = files,
        _prepareReplacement = prepareReplacement,
        _adopt = adopt,
+       _windowOperation = windowOperation,
        _currentSelection = currentSelection,
        _retainedSelection = retainedSelection,
        _onReleased = onReleased,
@@ -25,6 +27,7 @@ class VaultOpenFlow<T extends VaultLocation> {
   final VaultSelectionAccess<T> _files;
   final Future<bool> Function(bool Function()) _prepareReplacement;
   final FutureOr<void> Function(T, bool Function()) _adopt;
+  final int Function() _windowOperation;
   final String? Function() _currentSelection;
   final String? Function() _retainedSelection;
   final void Function(String)? _onReleased;
@@ -169,12 +172,12 @@ class VaultOpenFlow<T extends VaultLocation> {
   Future<void> restore({
     required Future<bool> Function() readPreference,
     required bool Function() active,
-    required bool Function() isCurrent,
     required void Function() changed,
     required bool Function() canReopen,
     required Future<void> Function(String, bool Function()) open,
     required void Function(PlatformFailure) onFailure,
   }) async {
+    final operation = _windowOperation();
     final selectionIntent = _selectionIntent;
     final revision = ++_revision;
     // Once opening starts, that operation owns its window generation. The
@@ -183,7 +186,11 @@ class VaultOpenFlow<T extends VaultLocation> {
         revision == _revision &&
         selectionIntent == _selectionIntent &&
         active();
-    bool canRestore() => startupIsCurrent() && isCurrent() && canReopen();
+    bool canRestore() =>
+        startupIsCurrent() &&
+        _windowOperation() == operation &&
+        _retainedSelection() == null &&
+        canReopen();
     try {
       final bool restore;
       try {

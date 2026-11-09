@@ -259,6 +259,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     files: vaultLocations,
     prepareReplacement: (current) => mayLeave(selectionIsCurrent: current),
     adopt: adoptLocation,
+    windowOperation: () => operation,
     currentSelection: () => sourceSelection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     onReleased: clearReleasedLocation,
@@ -1628,18 +1629,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> restoreStartupVault() async {
-    final started = operation;
-    await vaultOpenFlow.restore(
+  Future<void> restoreStartupVault() => vaultOpenFlow.restore(
       readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
       active: () => mounted,
-      isCurrent: () => started == operation,
       changed: () => setState(() {}),
       onFailure: (failure) => error = failure.message,
-      canReopen: () => name == null && !busy && !editing && !leaving,
+      canReopen: () => !busy && !editing && !leaving,
       open: (id, current) => open(recentID: id, startupIsCurrent: current),
     );
-  }
 
   // Temporary translation at the legacy application boundary. New pages use
   // PlatformFailure directly; transport types stay inside the adapter.
