@@ -262,21 +262,21 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   /// Keep recovery writes bound to the exact workspace that was published.
-  Future<bool> resumePublishedSave(
+  Future<({PlatformException? failure, bool conflict})?> resumePublishedSave(
     VaultUnlockReceipt receipt, {
     required bool Function() isCurrent,
   }) async {
     final published = value;
     final access = workspace;
-    if (access == null) return false;
+    if (access == null) return null;
     bool current() => isCurrent() &&
         identical(value, published) &&
         identical(published.session, receipt.session) &&
         identical(workspace, access);
-    if (!current()) return false;
+    if (!current()) return null;
     try {
       final state = await readSessionWriteState(receipt.session, isCurrent: current);
-      if (!current()) return false;
+      if (!current()) return null;
       if (!state.dirty ||
           state.needsRecovery ||
           (!state.canSave && access.authorizeWrite == null)) {
@@ -289,10 +289,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         expectedRevision: state.revision.toInt(),
         isCommandCurrent: current,
       );
-      return current();
-    } on PlatformException {
-      if (!current()) return false;
-      rethrow;
+      return current() ? (failure: null, conflict: false) : null;
+    } on PlatformException catch (failure) {
+      if (!current()) return null;
+      final conflict = failure.code == 'core_10';
+      if (conflict) access.blockDocumentWrites();
+      return (failure: failure, conflict: conflict);
     }
   }
 

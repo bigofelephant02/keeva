@@ -1778,21 +1778,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               current() && identical(token, restoredReference);
           try {
             requireConfirmedMutationState();
-            final saved = await sessionController.resumePublishedSave(
+            final resume = await sessionController.resumePublishedSave(
               receipt,
               isCurrent: sameRestoredSession,
             );
-            if (!saved || !sameRestoredSession()) return;
-            resumedSaved = true;
-            unawaited(refreshStructuralHistory());
-            setState(() {
-              dirty = false;
-              recovery = VaultRecoveryStatus.none;
-            });
+            if (resume == null || !sameRestoredSession()) return;
+            resumeIssue = resume.failure;
+            resumedSaveConflict = resume.conflict;
+            if (resumeIssue == null) {
+              resumedSaved = true;
+              unawaited(refreshStructuralHistory());
+              setState(() {
+                dirty = false;
+                recovery = VaultRecoveryStatus.none;
+              });
+            }
           } on PlatformException catch (issue) {
             if (!sameRestoredSession()) return;
             resumeIssue = issue;
-            resumedSaveConflict = issue.code == 'core_10';
           }
         }
         if (!current()) return;

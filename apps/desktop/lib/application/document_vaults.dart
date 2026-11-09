@@ -459,18 +459,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (result.resumesSubmittedSave && recoveredWorkspace != null) {
         bool sameSession() =>
             current() && identical(_windowSession.workspace, recoveredWorkspace);
-        try {
-          await _windowSession.resumePublishedSave(
-            result.receipt,
-            isCurrent: current,
-          );
-        } on PlatformException catch (issue) {
-          if (!sameSession()) return;
-          error = submittedSaveFailureMessage(issue);
-          if (issue.code == 'core_10') {
-            await _reportSaveConflict(sameSession);
-          }
-        }
+        final resume = await _windowSession.resumePublishedSave(
+          result.receipt,
+          isCurrent: sameSession,
+        );
+        if (resume == null || !sameSession()) return;
+        final failure = resume.failure;
+        if (failure != null) error = submittedSaveFailureMessage(failure);
+        if (resume.conflict) await _reportSaveConflict(sameSession);
       }
     } catch (_) {
       if (_adoptedSource == adopted) {
