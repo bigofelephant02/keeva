@@ -147,6 +147,7 @@ class PlatformServices {
     this.totpQrImages,
     this.secureInput,
     this.preferences,
+    this.settingsInSeparateWindow = false,
     this.openPreferencesWindow,
     this.safeWriteAccess,
     this.documentRecoverySaveAccess,
@@ -176,6 +177,7 @@ class PlatformServices {
   final TotpQrImages? totpQrImages;
   final SecureInputAccess? secureInput;
   final PreferenceReader? preferences;
+  final bool settingsInSeparateWindow;
   final Future<void> Function()? openPreferencesWindow;
   final SessionSaveAccessFactory? safeWriteAccess;
   final DocumentSaveAccessFactory? documentRecoverySaveAccess;

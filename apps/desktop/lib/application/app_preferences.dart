@@ -95,14 +95,6 @@ class AppPreferencesController extends Notifier<AppPreferences> {
   }
 }
 
-enum AppPreferencesPlacement { window, inline, unavailable }
-
-AppPreferencesPlacement appPreferencesPlacement(PlatformServices services) {
-  if (services.openPreferencesWindow != null) return AppPreferencesPlacement.window;
-  if (services.preferences is PreferenceStorage) return AppPreferencesPlacement.inline;
-  return AppPreferencesPlacement.unavailable;
-}
-
 Future<void> runAppPreferences({
   required BuildContext context,
   required WidgetRef ref,
@@ -113,15 +105,12 @@ Future<void> runAppPreferences({
 }) async {
   final services = ref.read(platformServicesProvider);
   if (!isCurrent()) return;
-  switch (appPreferencesPlacement(services)) {
-    case AppPreferencesPlacement.window:
-      await services.presentPreferencesWindow();
-      return;
-    case AppPreferencesPlacement.unavailable:
-    case AppPreferencesPlacement.inline:
-      services.requirePreferenceStorage();
-      if (!canOpenInline()) return;
+  if (services.settingsInSeparateWindow) {
+    await services.presentPreferencesWindow();
+    return;
   }
+  if (!canOpenInline()) return;
+  services.requirePreferenceStorage();
 
   onOpenChanged(true);
   try {

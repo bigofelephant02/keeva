@@ -126,6 +126,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       clipboard: clipboard,
       vaultNavigationStore: const ChannelVaultNavigationStore(channel),
       entryMetadataStore: const PlatformEntryMetadataStore(channel),
+      settingsInSeparateWindow: true,
       openPreferencesWindow: () => openMacosPreferencesWindow(channel),
       preferences: const ChannelPreferenceReader(channel),
     );

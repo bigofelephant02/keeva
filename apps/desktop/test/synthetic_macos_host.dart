@@ -21,6 +21,7 @@ PlatformServices syntheticMacosHost() {
     websiteLauncher: host.websiteLauncher,
     totpQrImages: host.totpQrImages,
     preferences: host.preferences,
+    settingsInSeparateWindow: host.settingsInSeparateWindow,
     openPreferencesWindow: host.openPreferencesWindow,
     safeWriteAccess: host.safeWriteAccess,
     attachmentExportAccess: host.attachmentExportAccess,
