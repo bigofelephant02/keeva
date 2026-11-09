@@ -559,22 +559,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
     },
   );
-  void publishMutationReceipt(
+  bool publishMutationReceipt(
     AcceptedMutationSaveCoordinator receipt,
     Map<String, dynamic>? current,
   ) {
-    pendingStructuralUndo = null;
-    pendingCredentialSave = null;
-    pendingCredentialSession = null;
+    final revision = receipt.pendingRevision;
+    if (!mounted || current == null || !identical(current, token) || revision == null) {
+      return false;
+    }
+    // Keep the version even after clearing a saved receipt. A late response
+    // from the same session cannot make an older mutation pending again.
+    final latest = latestKnownMutationRevision;
+    if (latest != null && revision <= latest) return false;
+    latestKnownMutationRevision = revision;
     pendingWorkspaceSave = receipt;
-    pendingWorkspaceSession = current;
+    return true;
+  }
+
+  void clearSavedMutation(AcceptedMutationSaveCoordinator? receipt) {
+    if (identical(receipt, pendingWorkspaceSave)) pendingWorkspaceSave = null;
   }
 
   bool workspaceSubmissionBlocked = false;
   AcceptedMutationSaveCoordinator workspaceReceipt =
       AcceptedMutationSaveCoordinator();
   AcceptedMutationSaveCoordinator? pendingWorkspaceSave;
-  Map<String, dynamic>? pendingWorkspaceSession;
+  int? latestKnownMutationRevision;
 
   bool get workspaceCreating => draftLifecycle.creating;
   DraftForm get draftForm => ref.read(draftFormProvider);
@@ -720,9 +730,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   BridgeStructuralHistory? structuralHistory;
   Map<String, dynamic>? structuralHistorySession;
-  StructuralUndoSaveCoordinator? pendingStructuralUndo;
-  AcceptedMutationSaveCoordinator? pendingCredentialSave;
-  Map<String, dynamic>? pendingCredentialSession;
   int structuralQuery = 0;
   TextEditingController? focusedUndoTextController;
 
@@ -750,7 +757,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         !editing &&
         !leaving &&
         !dirty &&
-        pendingStructuralUndo == null &&
+        pendingWorkspaceSave == null &&
         identical(structuralHistorySession, token) &&
         state != null &&
         !state.pending &&
@@ -891,7 +898,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool valid() =>
         mounted && started == operation && identical(current, token);
     final coordinator = StructuralUndoSaveCoordinator();
-    pendingStructuralUndo = coordinator;
     setState(() {
       busy = true;
       error = null;
@@ -916,17 +922,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               }
             },
             onAccepted: (_) => setState(() {
-              pendingWorkspaceSave = null;
-              pendingWorkspaceSession = null;
-              pendingCredentialSave = null;
-              pendingCredentialSession = null;
-              dirty = true;
+              if (publishMutationReceipt(coordinator, current)) dirty = true;
             }),
           );
           if (!valid() || !saved) return;
           committed = true;
-          pendingStructuralUndo = null;
-          setState(() => dirty = false);
+          clearSavedMutation(coordinator);
+          setState(() => dirty = pendingWorkspaceSave != null);
           final refreshGeneration = presentationFailureGeneration;
           Future<bool> refreshSucceeded() async {
             if (!valid()) return false;
@@ -959,7 +961,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             return;
           }
           if (coordinator.pendingRevision == null) {
-            pendingStructuralUndo = null;
             if (failure.code != 'undo_cancelled')
               setState(() => this.failure(failure));
             await refreshStructuralHistory();
@@ -999,7 +1000,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
     } finally {
       if (valid()) {
-        if (coordinator.pendingRevision == null) pendingStructuralUndo = null;
         setState(() => busy = false);
       }
     }
@@ -1531,11 +1531,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     releaseUndoTextFocus();
     structuralHistory = null;
     structuralHistorySession = null;
-    pendingStructuralUndo = null;
-    pendingCredentialSave = null;
-    pendingCredentialSession = null;
     pendingWorkspaceSave = null;
-    pendingWorkspaceSession = null;
+    latestKnownMutationRevision = null;
     structuralQuery++;
     retireWorkspace();
     if (clearCreation) creationDialog.clear();
@@ -1915,10 +1912,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }) async {
     final coordinator = mutationCoordinator(current, operation);
     var staged = false;
-    void onStaged(bool candidateDirty) {
-      publishMutationReceipt(coordinator.receipt, current);
+    void onStaged(bool _) {
       staged = true;
-      setState(() => dirty = candidateDirty);
+      if (publishMutationReceipt(coordinator.receipt, current)) {
+        setState(() => dirty = true);
+      }
     }
     while (isCurrent()) {
       String? problem;
@@ -1938,7 +1936,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
         if (!isCurrent() || result == MutationSaveResult.revoked) return null;
         if (result == MutationSaveResult.saved) {
-          setState(() => dirty = false);
+          setState(() => dirty = pendingWorkspaceSave != null);
           return true;
         }
         throw PlatformException(
@@ -2729,10 +2727,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         attachmentAccess: draftAttachmentsController.writer,
         onCommit: (accepted) => workspaceAcceptedEntryId = accepted.entryId,
         onAccepted: (_) => setState(() {
-          publishMutationReceipt(workspaceReceipt, current);
+          if (publishMutationReceipt(workspaceReceipt, current)) dirty = true;
           draftLifecycleController.markStaged(instance);
           draftAttachmentsController.accepted(instance);
-          dirty = true;
         }),
       );
       // Awaiting the coordinator itself yields once more to platform events.
@@ -2753,13 +2750,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           break;
       }
       final created = workspaceCreating, acceptedId = workspaceAcceptedEntryId;
-      pendingWorkspaceSave = null;
-      pendingWorkspaceSession = null;
+      clearSavedMutation(workspaceReceipt);
       setState(() {
         draftAttachmentsController.saved(instance);
         retireWorkspace();
         editing = false;
-        dirty = false;
+        dirty = pendingWorkspaceSave != null;
         clearSelection();
       });
       if (created) await loadGroups();
@@ -2861,16 +2857,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (workspace == null || !stillCurrent() || isCommandCurrent?.call() == false) {
       throw PlatformException(code: 'core_4', message: '修改操作已失效');
     }
-    final previousReceipt = pendingWorkspaceSave;
-    final accepted = await submit(workspace, stillCurrent);
-    if (stillCurrent() && identical(previousReceipt, pendingWorkspaceSave)) {
-      pendingStructuralUndo = null;
-      pendingCredentialSave = null;
-      pendingCredentialSession = null;
-      pendingWorkspaceSave = null;
-      pendingWorkspaceSession = null;
-    }
-    return accepted;
+    return submit(workspace, stillCurrent);
   }
 
   Future<void> saveBoundSession(
@@ -2886,37 +2873,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (access == null || !stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');
     }
-    final workspaceReceipt = identical(current, pendingWorkspaceSession)
-        ? pendingWorkspaceSave
-        : null;
-    final credentialReceipt = identical(current, pendingCredentialSession)
-        ? pendingCredentialSave
-        : null;
-    final structuralReceipt = pendingStructuralUndo;
-    await access.saveWorkspace(
+    final receipt = pendingWorkspaceSave;
+    final pendingRevision = receipt?.pendingRevision;
+    final latest = latestKnownMutationRevision;
+    if (expectedRevision != null &&
+        ((pendingRevision != null && pendingRevision != expectedRevision) ||
+            (latest != null && expectedRevision < latest))) {
+      throw PlatformException(
+        code: 'core_4',
+        message: '修改版本已更新，请刷新后重试',
+      );
+    }
+    final saved = await access.saveWorkspace(
       isCommandCurrent: stillCurrent,
-      // An accepted save receipt is pinned to its original Rust revision.
-      // A later observation must not widen what a retry is allowed to write.
-      expectedRevision:
-          workspaceReceipt?.pendingRevision ??
-          credentialReceipt?.pendingRevision ??
-          structuralReceipt?.pendingRevision ??
-          expectedRevision,
+      expectedRevision: expectedRevision ?? pendingRevision,
     );
     if (!stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');
     }
-    if (identical(structuralReceipt, pendingStructuralUndo)) pendingStructuralUndo = null;
-    if (identical(current, pendingWorkspaceSession) &&
-        identical(workspaceReceipt, pendingWorkspaceSave)) {
-      pendingWorkspaceSave = null;
-      pendingWorkspaceSession = null;
+    final savedRevision = saved.savedRevision.toInt();
+    final latestAfterSave = latestKnownMutationRevision;
+    if (latestAfterSave == null || savedRevision > latestAfterSave) {
+      latestKnownMutationRevision = savedRevision;
     }
-    if (identical(current, pendingCredentialSession) &&
-        identical(credentialReceipt, pendingCredentialSave)) {
-      pendingCredentialSave = null;
-      pendingCredentialSession = null;
-    }
+    clearSavedMutation(receipt);
     unawaited(refreshStructuralHistory());
   }
 
@@ -2946,7 +2926,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       isCommandCurrent: stillCurrent,
     );
     if (!stillCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
-    setState(() => dirty = false);
+    setState(() => dirty = pendingWorkspaceSave != null);
   }
 
   Future<bool> save({int? expectedRevision}) async {
@@ -2959,7 +2939,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       await saveBoundSession(token!, expectedRevision: expectedRevision);
       if (!mounted || started != operation) return false;
-      setState(() => dirty = false);
+      setState(() => dirty = pendingWorkspaceSave != null);
       return true;
     } on PlatformException catch (e) {
       if (mounted && started == operation) {
@@ -3328,10 +3308,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     structureControllers = [controller, tagsController];
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
-    void onStaged(bool candidateDirty) {
-      publishMutationReceipt(coordinator.receipt, current);
-      setState(() => dirty = candidateDirty);
+    void onStaged(bool _) {
       staged = true;
+      if (publishMutationReceipt(coordinator.receipt, current)) {
+        setState(() => dirty = true);
+      }
     }
     late final DialogRoute<bool> route;
     final confirmation = groupEditorMutation(
@@ -3362,7 +3343,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ),
       onSaved: () {
         setState(() {
-          dirty = false;
+          dirty = pendingWorkspaceSave != null;
           clearSelection();
         });
         controller.clear();
@@ -3443,7 +3424,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
         if (!valid() || result == null) return;
         setState(() {
-          dirty = false;
+          dirty = pendingWorkspaceSave != null;
           clearSelection();
           expandGroupAncestors(dropTarget);
         });
@@ -3478,14 +3459,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       retryBlocked: () => coordinator.retryBlocked,
       onSaved: (target) {
         destination = target;
-        setState(() => dirty = false);
+        setState(() => dirty = pendingWorkspaceSave != null);
       },
       onConflict: () => conflict = true,
       confirm: (target, isCurrent) {
-        void onStaged(bool candidateDirty) {
-          publishMutationReceipt(coordinator.receipt, current);
+        void onStaged(bool _) {
           staged = true;
-          setState(() => dirty = candidateDirty);
+          if (publishMutationReceipt(coordinator.receipt, current)) {
+            setState(() => dirty = true);
+          }
         }
         void onCommitted(BridgeSaveState result) {
           coordinator.recordAccepted(result, onStaged);
@@ -3623,7 +3605,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: () => valid() && matchesSelection() && route.isActive,
         isStaged: () => staged,
         retryBlocked: () => coordinator.retryBlocked,
-        onSaved: () => setState(() => dirty = false),
+        onSaved: () => setState(() => dirty = pendingWorkspaceSave != null),
         onConflict: () => conflict = true,
         confirm: (isCurrent) async {
           if (trashOnly && !staged) {
@@ -3635,10 +3617,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             );
             if (state == null) return MutationSaveResult.revoked;
           }
-          void onStaged(bool candidateDirty) {
-            publishMutationReceipt(coordinator.receipt, current);
+          void onStaged(bool _) {
             staged = true;
-            setState(() => dirty = candidateDirty);
+            if (publishMutationReceipt(coordinator.receipt, current)) {
+              setState(() => dirty = true);
+            }
           }
           void onCommitted(BridgeSaveState result) {
             coordinator.recordAccepted(result, onStaged);
@@ -3802,11 +3785,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       isCommandCurrent: currentDialog,
                     );
                   },
-                  onStaged: (candidateDirty) {
-                    publishMutationReceipt(coordinator.receipt, current);
+                  onStaged: (_) {
                     staged = true;
+                    if (!publishMutationReceipt(coordinator.receipt, current)) return;
                     setState(() {
-                      dirty = candidateDirty;
+                      dirty = true;
                       if (mutation.name case final name?)
                         sessionController.vaultTitle = name;
                     });
@@ -3818,7 +3801,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     staged: staged,
                   );
                 if (result == MutationSaveResult.saved) {
-                  setState(() => dirty = false);
+                  setState(() => dirty = pendingWorkspaceSave != null);
                   return const VaultSettingsSaveResult(
                     saved: true,
                     staged: true,
@@ -3944,15 +3927,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               password = '';
               void onAccepted(int _) {
                 staged = true;
-                pendingStructuralUndo = null;
-                pendingWorkspaceSave = null;
-                pendingWorkspaceSession = null;
-                pendingCredentialSave = coordinator;
-                pendingCredentialSession = current;
+                final published = publishMutationReceipt(coordinator, current);
                 proposed = '';
                 secret.clear();
                 confirmation.clear();
-                setState(() => dirty = true);
+                if (published) setState(() => dirty = true);
               }
               try {
                 final saved = await coordinator.run(
@@ -3975,9 +3954,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 }
                 if (saved) {
                   credentialsSaved = true;
-                  pendingCredentialSave = null;
-                  pendingCredentialSession = null;
-                  setState(() => dirty = false);
+                  clearSavedMutation(coordinator);
+                  setState(() => dirty = pendingWorkspaceSave != null);
                   unawaited(refreshStructuralHistory());
                   return const CredentialsSaveResult(saved: true, staged: true);
                 }
@@ -4078,8 +4056,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (state.revision != BigInt.from(revision))
       throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');
     void onAccepted(int _) {
-      publishMutationReceipt(receipt, current);
-      setState(() => dirty = true);
+      if (publishMutationReceipt(receipt, current)) {
+        setState(() => dirty = true);
+      }
     }
     return workspace.withStagedEntryAttachment<bool>(
       id,
@@ -4099,9 +4078,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               ),
             );
             if (!saved || !isCurrent()) return null;
-            pendingWorkspaceSave = null;
-            pendingWorkspaceSession = null;
-            setState(() => dirty = false);
+            clearSavedMutation(receipt);
+            setState(() => dirty = pendingWorkspaceSave != null);
             unawaited(refreshStructuralHistory());
             return true;
           } on PlatformException catch (error) {
@@ -4342,13 +4320,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             for (final controller in controllers) {
               controller.clear();
             }
-            publishMutationReceipt(history.receipt, current);
-            setState(() => dirty = true);
+            if (publishMutationReceipt(history.receipt, current)) {
+              setState(() => dirty = true);
+            }
           },
           onSaved: () {
-            pendingWorkspaceSave = null;
-            pendingWorkspaceSession = null;
-            setState(() => dirty = false);
+            clearSavedMutation(history.receipt);
+            setState(() => dirty = pendingWorkspaceSave != null);
           },
           onConflict: () {
             conflict = true;
