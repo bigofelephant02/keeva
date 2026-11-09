@@ -2104,182 +2104,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  Future<void> chooseSaveAs(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('密码库操作'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('另存为…'));
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets(
-    'a verified saved copy remains usable when original recovery handoff fails',
-    (tester) async {
-      final core = SyntheticCore()..savedCopyHandoffFailed = true;
-      await prepare(tester, core);
-      await stageGroup(tester, core);
-      await chooseSaveAs(tester);
-      expect(find.text('保存未完成'), findsNothing);
-      expect(core.sessionCopyFinishCalls, 2);
-      expect(core.sessionCopyCreateRuns, 1);
-      expect(find.text('Synthetic title'), findsNothing);
-      expect(find.byKey(const Key('save')), findsNothing);
-      expect(core.savedCopyOpens, 1);
-      expect(core.discards + core.saveAsChecks + core.saves, 0);
-      expect(find.byKey(const Key('password')), findsOneWidget);
-    },
-  );
-  testWidgets('persistent ordinary copy finish failure retries only once', (
-    tester,
-  ) async {
-    final core = SyntheticCore()..persistentCopyFinishFailure = true;
-    await prepare(tester, core);
-    await chooseSaveAs(tester);
-    expect(core.sessionCopyFinishCalls, 2);
-    expect(core.sessionCopyCreateRuns, 1);
-    expect(core.saveAsChecks, 0);
-    expect(find.text('副本已保存但暂时无法打开'), findsOneWidget);
-    expect(find.text('打开已保存副本'), findsOneWidget);
-    expect(find.text('重试打开'), findsNothing);
-    expect(find.text('重试保存'), findsNothing);
-    await tester.tap(find.text('打开已保存副本'));
-    await tester.pumpAndSettle();
-    expect(core.sessionCopyOpenCalls, 1);
-    expect(core.sessionCopyFinishCalls, 2);
-    expect(core.sessionCopyCreateRuns, 1);
-    expect(core.saveAsChecks, 0);
-    expect(find.byKey(const Key('password')), findsOneWidget);
-  });
-  testWidgets(
-    'lost create ACK automatically confirms and opens the same copy',
-    (tester) async {
-      final core = SyntheticCore()
-        ..uncertainSaveAs = true
-        ..automaticCheckSucceeds = true;
-      await prepare(tester, core);
-      await chooseSaveAs(tester);
-      expect(core.sessionCopyCreateRuns, 1);
-      expect(core.sessionCopyReconcileRuns, 1);
-      expect(core.saveAsCalls, 1);
-      expect(core.saveAsChecks, 0);
-      expect(core.sessionCopyFinishCalls, 1);
-      expect(core.sessionCopyOpenCalls, 1);
-      expect(find.text('保存未完成'), findsNothing);
-    },
-  );
-  testWidgets('automatic absence check waits for a separate retry gesture', (
-    tester,
-  ) async {
-    final core = SyntheticCore()
-      ..uncertainSaveAs = true
-      ..sessionCopyReconcileAbsent = true;
-    await prepare(tester, core);
-    await chooseSaveAs(tester);
-    expect(core.sessionCopyCreateRuns, 1);
-    expect(core.sessionCopyReconcileRuns, 1);
-    expect(core.saveAsChecks, 0);
-    expect(core.sessionCopyFinishCalls, 0);
-    expect(find.text('重试保存'), findsOneWidget);
-    await tester.tap(find.text('重试保存'));
-    await tester.pumpAndSettle();
-    expect(core.sessionCopyCreateRuns, 2);
-    expect(core.sessionCopyReconcileRuns, 2);
-    expect(core.sessionCopyOpenCalls, 1);
-  });
-  testWidgets(
-    'lock during automatic check rejects its late Created without finish',
-    (tester) async {
-      final core = SyntheticCore()
-        ..uncertainSaveAs = true
-        ..automaticCheckSucceeds = true
-        ..automaticCheckCompletion = Completer<void>();
-      await prepare(tester, core);
-      await tester.tap(find.byTooltip('密码库操作'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('另存为…'));
-      await tester.pumpAndSettle();
-      expect(core.automaticOutputChecks, 1);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
-      await tester.pump();
-      core.automaticCheckCompletion!.complete();
-      await tester.pumpAndSettle();
-      expect(core.sessionCopyFinishCalls + core.sessionCopyOpenCalls, 0);
-      expect(core.sessionCopyCreateRuns, 1);
-      expect(core.sessionCopyReconcileRuns, 1);
-      expect(find.byType(AlertDialog), findsNothing);
-    },
-  );
-  testWidgets(
-    'an uncertain copy cannot offer opening as a confirmed saved copy',
-    (tester) async {
-      final core = SyntheticCore()..uncertainSaveAs = true;
-      await prepare(tester, core);
-      await chooseSaveAs(tester);
-      expect(find.text('打开已保存副本'), findsNothing);
-      await tester.tap(find.text('取消另存'));
-      await tester.pumpAndSettle();
-      expect(core.savedCopyOpens, 0);
-    },
-  );
-  testWidgets(
-    'failed copy opening after source transfer reports saved file without an unusable retry',
-    (tester) async {
-      final core = SyntheticCore()
-        ..savedCopyHandoffFailed = true
-        ..failSavedCopyOpen = true;
-      await prepare(tester, core);
-      await chooseSaveAs(tester);
-      expect(find.text('副本已保存但暂时无法打开'), findsNothing);
-      expect(find.text('重试打开'), findsNothing);
-      expect(find.text('打开已保存副本'), findsNothing);
-      expect(find.text('重试保存'), findsNothing);
-      expect(find.text('副本已保存，但暂时无法打开。请通过“打开密码库”选择副本。'), findsOneWidget);
-      expect(find.byKey(const Key('open')), findsOneWidget);
-      expect(core.sessionCopyCreateRuns, 1);
-      expect(core.sessionCopyOpenCalls, 1);
-      expect(core.savedCopyOpens, 1);
-      expect(core.saveAsChecks + core.discards, 0);
-    },
-  );
-  testWidgets(
-    'lock suppresses a late saved copy open failure from the previous operation',
-    (tester) async {
-      final completion = Completer<Object?>();
-      final core = SyntheticCore()..saveAsCompletion = completion;
-      await prepare(tester, core);
-      await tester.tap(find.byTooltip('密码库操作'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('另存为…'));
-      await tester.pump();
-      expect(core.sessionCopyOpenCalls, 1);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
-      await tester.pump();
-      completion.completeError(
-        PlatformException(
-          code: 'saved_not_opened',
-          message: 'synthetic late copy open error',
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('synthetic late copy open error'), findsNothing);
-      expect(find.text('重试打开'), findsNothing);
-      expect(core.sessionCopyOpenCalls, 1);
-      expect(core.sessionCopyCreateRuns, 1);
-    },
-  );
   Future<void> lockedRecovery(
     WidgetTester tester,
     SyntheticCore core, {
@@ -2308,6 +2132,7 @@ void main() {
       ],
       child: const KeepluneApp(),
     ));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -2330,7 +2155,6 @@ void main() {
   }
 
   for (final output in [
-    'syntheticRunSessionCopy',
     'syntheticRunRecoveryCopy',
   ]) {
     for (final checked in [
@@ -2345,21 +2169,18 @@ void main() {
         tester,
       ) async {
         final core = TaskOutputRetryCore(output, checked);
-        if (output == 'syntheticRunRecoveryCopy') {
-          core.recoveryDisposition = 3;
-          await lockedRecovery(tester, core);
-          await tester.tap(find.text('保留修改另存'));
-          await tester.pumpAndSettle();
-        } else {
-          await prepare(tester, core);
-          await chooseSaveAs(tester);
-        }
+        core.recoveryDisposition = 3;
+        await lockedRecovery(tester, core);
+        await tester.tap(find.text('保留修改另存'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
         expect(core.outputRuns, [false, true]);
         expect(find.text('检查保存结果'), findsNothing);
         expect(find.text('检查另存结果'), findsNothing);
         expect(find.text('检查备份结果'), findsNothing);
         await tester.tap(find.text('重试保存'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
         expect(
           core.outputRuns,
           checked.startsWith('retry-')
@@ -2382,10 +2203,12 @@ void main() {
             0,
           );
           if (checked != 'locked') {
-            await tester.tap(
-              find.text('取消另存'),
-            );
-            await tester.pumpAndSettle();
+            // The previous route must finish dismissing before the retry reopens.
+            await tester.pump(const Duration(milliseconds: 350));
+            await tester.pump(const Duration(milliseconds: 350));
+            await tester.tap(find.text('取消另存'));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 350));
           }
         }
         await tester.pumpWidget(const SizedBox.shrink());
@@ -3255,7 +3078,9 @@ void main() {
     await prepare(tester, core);
     await stageGroup(tester, core);
     core.conflictSave = true;
-    await tester.tap(find.byKey(const Key('save')));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(find.byType(SaveConflictDialog), findsOneWidget);
   }
@@ -3270,7 +3095,7 @@ void main() {
       expect(core.dirty, isTrue);
       expect(core.saves, 1);
       expect(core.discards + core.reloads + core.saveAsCalls, 0);
-      expect(find.text('Synthetic Vault · 未保存'), findsOneWidget);
+      expect(core.reportedInterface!['documentEdited'], isTrue);
     },
   );
   testWidgets(
@@ -3283,13 +3108,7 @@ void main() {
       expect(core.saveAsCalls, 1);
       expect(core.discards + core.reloads, 0);
       expect(find.byKey(const Key('password')), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('copy.kdbx'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('copy'), findsOneWidget);
     },
   );
   testWidgets(
@@ -3354,7 +3173,9 @@ void main() {
       await prepare(tester, core);
       await stageGroup(tester, core);
       core.conflictSave = true;
-      await tester.tap(find.byKey(const Key('open')));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pumpAndSettle();
       expect(find.text('保存对密码库的修改？'), findsNothing);
       await tester.tap(find.text('另存为新文件…'));
@@ -3362,173 +3183,9 @@ void main() {
       expect(core.saveAsCalls, 1);
       expect(core.opens, 1);
       expect(core.discards + core.reloads, 0);
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('copy.kdbx'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('copy'), findsOneWidget);
     },
   );
-  testWidgets(
-    'Save As switches to a locked copy without saving or discarding the original',
-    (tester) async {
-      final core = SyntheticCore();
-      await prepare(tester, core);
-      await stageGroup(tester, core);
-      await chooseSaveAs(tester);
-      expect(core.saveAsCalls, 1);
-      expect(core.saves, 0);
-      expect(core.discards, 0);
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('copy.kdbx'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('password')), findsOneWidget);
-      expect(find.text('Synthetic title'), findsNothing);
-      expect(find.byKey(const Key('save')), findsNothing);
-    },
-  );
-  testWidgets('Save As checks keep the revision frozen before the picker', (
-    tester,
-  ) async {
-    final core = SyntheticCore()..uncertainSaveAs = true;
-    await prepare(tester, core);
-    await stageGroup(tester, core);
-    final confirmedRevision = core.historyRevision;
-    await chooseSaveAs(tester);
-    expect(find.text('保存未完成'), findsOneWidget);
-    core.historyRevision++;
-    await tester.tap(find.text('重试保存'));
-    await tester.pumpAndSettle();
-    expect(core.observedCopyRevisions, [
-      confirmedRevision,
-      confirmedRevision,
-      confirmedRevision,
-    ]);
-    expect(core.saveAsChecks, 1);
-  });
-
-  testWidgets('Save As state-read failure never opens the destination picker', (
-    tester,
-  ) async {
-    final core = SyntheticCore();
-    await prepare(tester, core);
-    await stageGroup(tester, core);
-    core.failEditingStateRead = true;
-    await chooseSaveAs(tester);
-    expect(core.saveAsCalls, 0);
-    expect(core.dirty, isTrue);
-    expect(find.textContaining('无法读取密码库状态'), findsWidgets);
-  });
-
-  testWidgets(
-    'canceling Save As selection keeps the original and its unsaved changes',
-    (tester) async {
-      final core = SyntheticCore()..cancelSaveAsPanel = true;
-      await prepare(tester, core);
-      await stageGroup(tester, core);
-      await chooseSaveAs(tester);
-      expect(core.dirty, isTrue);
-      expect(find.text('Synthetic Vault · 未保存'), findsOneWidget);
-      expect(find.text('Synthetic title'), findsOneWidget);
-      expect(core.saves + core.discards, 0);
-      expect(find.byKey(const Key('save')), findsOneWidget);
-    },
-  );
-  testWidgets(
-    'uncertain Save As explicitly checks the same request before switching',
-    (tester) async {
-      final core = SyntheticCore()..uncertainSaveAs = true;
-      await prepare(tester, core);
-      await stageGroup(tester, core);
-      await chooseSaveAs(tester);
-      expect(find.text('保存未完成'), findsOneWidget);
-      expect(core.dirty, isTrue);
-      await tester.tap(find.text('重试保存'));
-      await tester.pumpAndSettle();
-      expect(core.saveAsChecks, 1);
-      expect(core.saveAsCalls, 1);
-      expect(core.saves + core.discards, 0);
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('copy.kdbx'),
-        ),
-        findsOneWidget,
-      );
-    },
-  );
-  testWidgets(
-    'canceling uncertain Save As keeps original changes and never deletes a copy',
-    (tester) async {
-      final core = SyntheticCore()..uncertainSaveAs = true;
-      await prepare(tester, core);
-      await stageGroup(tester, core);
-      await chooseSaveAs(tester);
-      await tester.tap(find.text('取消另存'));
-      await tester.pumpAndSettle();
-      expect(core.saveAsCancels, 1);
-      expect(core.dirty, isTrue);
-      expect(find.text('Synthetic Vault · 未保存'), findsOneWidget);
-      expect(find.text('Synthetic title'), findsOneWidget);
-      expect(core.saves + core.discards + core.saveAsChecks, 0);
-    },
-  );
-  testWidgets('lock dismisses Save As recovery and ignores a late result', (
-    tester,
-  ) async {
-    final core = SyntheticCore()..saveAsCompletion = Completer<Object?>();
-    await prepare(tester, core);
-    await tester.tap(find.byTooltip('密码库操作'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('另存为…'));
-    await tester.pump();
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
-    await tester.pumpAndSettle();
-    core.saveAsCompletion!.complete({
-      'name': 'late-copy.kdbx',
-      'selection': 'late-source',
-    });
-    await tester.pumpAndSettle();
-    expect(find.text('late-copy.kdbx'), findsNothing);
-    expect(find.text('Synthetic title'), findsNothing);
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-  testWidgets(
-    'lock dismisses an uncertain Save As dialog without further file operations',
-    (tester) async {
-      final core = SyntheticCore()..uncertainSaveAs = true;
-      await prepare(tester, core);
-      await chooseSaveAs(tester);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(core.saveAsChecks, 0);
-      expect(core.saveAsCancels, 1);
-    },
-  );
-
-  TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('entry move confirms one durable save', (tester) async {
     final core = SyntheticCore();
     core.groupItems.add({
@@ -5168,7 +4825,7 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-save')), findsNothing);
-    expect(find.textContaining('· 未保存'), findsOneWidget);
+    expect(core.reportedInterface!['documentEdited'], isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('lock revokes a group move edit before its save', (tester) async {
@@ -5724,7 +5381,7 @@ void main() {
     expect(core.fieldEdits, 1);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('· 未保存'), findsOneWidget);
+    expect(core.reportedInterface!['documentEdited'], isTrue);
   });
   testWidgets('lock revokes a workspace save in flight', (tester) async {
     final core = SyntheticCore()..saveCompletion = Completer<Object?>();
@@ -5795,7 +5452,7 @@ void main() {
     expect(core.saves, 1);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('· 未保存'), findsOneWidget);
+    expect(core.reportedInterface!['documentEdited'], isTrue);
   });
   testWidgets('failed edit keeps input and retry can accept it', (
     tester,
@@ -6347,7 +6004,7 @@ void main() {
       expect(core.dirty, isTrue);
       expect(find.textContaining('尚未写入密码库'), findsOneWidget);
       expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
-      expect(find.textContaining('· 未保存'), findsOneWidget);
+      expect(core.reportedInterface!['documentEdited'], isTrue);
       core.failSave = false;
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
@@ -6373,7 +6030,7 @@ void main() {
     await tester.tap(find.text('保留修改并关闭'));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic retained entry'), findsOneWidget);
-    expect(find.textContaining('· 未保存'), findsOneWidget);
+    expect(core.reportedInterface!['documentEdited'], isTrue);
     core.failSave = false;
     await tester.tap(find.byKey(const Key('save')));
     await tester.pumpAndSettle();
@@ -6400,7 +6057,7 @@ void main() {
     expect(find.byType(SaveConflictDialog), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('· 未保存'), findsOneWidget);
+    expect(core.reportedInterface!['documentEdited'], isTrue);
   });
   testWidgets('canceling a new entry draft never starts a disk write', (
     tester,

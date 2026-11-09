@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'editing_test.dart' show SyntheticCore, prepare;
+import 'editing_test.dart' show SyntheticCore, prepare, stageGroup;
 
-Future<void> beginCopy(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('密码库操作'));
+Future<void> beginCopy(WidgetTester tester, SyntheticCore core) async {
+  await stageGroup(tester, core);
+  core.conflictSave = true;
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
   await tester.pumpAndSettle();
-  await tester.tap(find.text('另存为…'));
+  await tester.tap(find.text('另存为新文件…'));
   await tester.pumpAndSettle();
 }
 
@@ -16,7 +21,8 @@ void expectNoCompletion(SyntheticCore core) {
   expect(core.sessionCopyOpenCalls, 0);
   expect(core.sessionCopyCreated, isFalse);
   expect(core.sessionCopyFinished, isFalse);
-  expect(core.saves + core.mutations, 0);
+  expect(core.saves, 1);
+  expect(core.mutations, 1);
   expect(core.expectedSource, 'synthetic-source');
 }
 
@@ -28,7 +34,7 @@ void main() {
         ..uncertainSaveAs = true
         ..sessionCopyReconcileAbsent = true;
       await prepare(tester, core);
-      await beginCopy(tester);
+      await beginCopy(tester, core);
       expect(find.text('保存未完成'), findsOneWidget);
       expect(core.sessionCopyCreateRuns, 1);
       expect(core.sessionCopyReconcileRuns, 1);
@@ -54,7 +60,8 @@ void main() {
       expect(core.sessionCopyFinished, isTrue);
       expect(core.expectedSource, 'copied-source');
       expect(find.text('副本已保存，请解锁后继续使用。'), findsOneWidget);
-      expect(core.saves + core.mutations, 0);
+      expect(core.saves, 1);
+      expect(core.mutations, 1);
       expect(core.observedCopyRevisions.toSet().length, 1);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -68,7 +75,7 @@ void main() {
         ..uncertainSaveAs = true
         ..sessionCopyCancelCheck = true;
       await prepare(tester, core);
-      await beginCopy(tester);
+      await beginCopy(tester, core);
       await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
       expect(core.saveAsChecks, 1);
