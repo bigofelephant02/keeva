@@ -445,7 +445,8 @@ void main() {
           : key == 'selection' || key == 'ticket'
           ? 'wrong'
           : 0;
-      await expectLater(prepare(), throwsA(failure('core_15')));
+      final code = key == 'selection' || key == 'ticket' ? 'core_15' : 'core_1';
+      await expectLater(prepare(), throwsA(failure(code)));
       expect(api.events, isEmpty);
       expect(calls('endCreationScope'), 1);
     });

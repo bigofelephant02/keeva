@@ -160,12 +160,7 @@ class VaultCreationRequest {
 
   Future<void> renewScope() async {
     _current();
-    final VaultCreationScope? scope;
-    try {
-      scope = await _access.renew(host: host, request: request, attempt: _attempt);
-    } on FormatException {
-      throw _stale();
-    }
+    final scope = await _access.renew(host: host, request: request, attempt: _attempt);
     _current();
     if (scope == null) throw PlatformException(code: 'cancelled');
     if (scope.host != host || scope.selection != selection || scope.ticket != _attempt) {

@@ -30,8 +30,8 @@ VaultCreationScope? _decodeScope(Map<String, dynamic>? raw) {
       !_positive(registration) ||
       !_basename(raw['basename']) ||
       (selection != null && selection is! String) ||
-      ticket is! String) {
-    throw const FormatException('Invalid vault creation scope');
+      ticket is! String || ticket.isEmpty) {
+    throw PlatformException(code: 'core_1', message: '无法确认新建密码库的文件授权，请重新选择位置');
   }
   return (
     host: host as int,
@@ -71,6 +71,15 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
 
   final MethodChannel channel;
 
+  Future<Map<String, dynamic>?> _invoke(String method, Map<String, Object?> args) async {
+    try {
+      return await channel.invokeMapMethod<String, dynamic>(method, args);
+    } on MissingPluginException {
+      // TODO: Register create-only destination methods when bringing up a host.
+      throw UnimplementedError('Vault creation platform method $method is not registered');
+    }
+  }
+
   @override
   Future<VaultCreationScope?> open({
     required String? selection,
@@ -78,7 +87,7 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
     int? host,
     required String attempt,
   }) async => _decodeScope(
-    await channel.invokeMapMethod<String, dynamic>('prepareCreationScope', {
+    await _invoke('prepareCreationScope', {
       'selection': selection,
       'filename': filename,
       if (host != null) 'host': host,
@@ -92,7 +101,7 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
     required int request,
     required String attempt,
   }) async => _decodeScope(
-    await channel.invokeMapMethod<String, dynamic>('renewCreationScope', {
+    await _invoke('renewCreationScope', {
       'host': host,
       'request': request,
       'attempt': attempt,
@@ -106,7 +115,7 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
     required int registration,
     required String attempt,
   }) async => VaultLocation.parse(
-    await channel.invokeMapMethod<String, dynamic>('activateCreatedVault', {
+    await _invoke('activateCreatedVault', {
       'host': host,
       'request': request,
       'registration': registration,

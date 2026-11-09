@@ -349,6 +349,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final selected = await _reloadCurrent(location.selection, generation);
       if (selected == null) return false;
       await _adopt(selected, generation);
+    } on UnimplementedError {
+      if (identical(_creationAttempt, creation)) cancelCreation();
+      rethrow;
     } catch (_) {
       if (!creation.created) rethrow;
       throw vaultCreatedNotOpened();
@@ -357,6 +360,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (!current()) return false;
     try {
       await _unlock(password, generation);
+    } on UnimplementedError {
+      rethrow;
     } catch (failure) {
       if (current()) error = _message(failure);
     }

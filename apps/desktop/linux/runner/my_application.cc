@@ -487,10 +487,14 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
       dlsym(library, "kl_creation_scope_register"));
   auto unregister = reinterpret_cast<decltype(&kl_creation_scope_unregister)>(
       dlsym(library, "kl_creation_scope_unregister"));
+  if (register_scope == nullptr || unregister == nullptr) {
+    dlclose(library);
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
   const bool prepare = g_strcmp0(method, "prepareCreationScope") == 0;
   const auto* filename = string_argument(args, "filename");
   if (prepare && target == nullptr && attempt != nullptr && filename != nullptr &&
-      register_scope != nullptr && unregister != nullptr &&
       g_object_get_data(G_OBJECT(window), creation_picker_key) == nullptr) {
     g_object_set_data(G_OBJECT(window), creation_picker_key, GINT_TO_POINTER(1));
     g_autoptr(GtkFileChooserNative) chooser = gtk_file_chooser_native_new(
@@ -526,8 +530,7 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
       }
     }
   } else if (!prepare && matches && host == target->host && request != 0) {
-    if (g_strcmp0(method, "renewCreationScope") == 0 &&
-        register_scope != nullptr && unregister != nullptr) {
+    if (g_strcmp0(method, "renewCreationScope") == 0) {
       uint64_t registration = 0;
       if (register_scope(host, request,
           reinterpret_cast<const uint8_t*>(target->basename.data()), target->basename.size(),
@@ -543,8 +546,13 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
         output_argument(args, "registration") == target->registration) {
       auto created = reinterpret_cast<decltype(&kl_creation_scope_created)>(
           dlsym(library, "kl_creation_scope_created"));
+      if (created == nullptr) {
+        dlclose(library);
+        fl_method_call_respond_not_implemented(call, nullptr);
+        return;
+      }
       uint8_t verified = 0;
-      if (created != nullptr && created(host, request, target->registration, &verified) == KL_OK &&
+      if (created(host, request, target->registration, &verified) == KL_OK &&
           verified == 1) {
         g_autoptr(FlValue) value = fl_value_new_map();
         fl_value_set_string_take(value, "selection", fl_value_new_string(target->path.c_str()));
