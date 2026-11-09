@@ -350,6 +350,32 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
+  Future<void> inspectLockedRecovery({
+    required RecoveryDirectoryAccess? readAccess,
+    required bool Function() isWindowActive,
+    required void Function(VaultRecoveryStatus) onStatus,
+    required void Function(PlatformException) onFailure,
+  }) async {
+    final locked = value;
+    final selection = selectedSource;
+    if (selection == null || locked.session != null) return;
+    bool current() =>
+        isWindowActive() &&
+        identical(locked, value) &&
+        selectedSource == selection;
+    if (!current()) return;
+    try {
+      final status = await readRecoveryState(
+        selection: selection,
+        access: readAccess,
+        isCurrent: current,
+      );
+      if (current()) onStatus(status);
+    } on PlatformException catch (failure) {
+      if (current()) onFailure(failure);
+    }
+  }
+
   bool publish(BridgeUnlockState session, {required int operation}) {
     final next = value.publish(session, operation: operation);
     if (next == null) return false;

@@ -517,9 +517,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     final host = _adoptedSource?.host;
     _adoptedSource = null;
     try {
-      _revokeOpening();
-      cancelCreation();
-      if (host != null) core.closeDocumentHost(hostHandle: host);
+      try {
+        _revokeOpening();
+      } finally {
+        try {
+          cancelCreation();
+        } finally {
+          if (host != null) core.closeDocumentHost(hostHandle: host);
+        }
+      }
     } finally {
       _windowSession.clearSession(
         revokePending: true,

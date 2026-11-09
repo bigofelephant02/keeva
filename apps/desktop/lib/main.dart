@@ -2200,29 +2200,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> refreshLockedRecovery() async {
-    final selection = sourceSelection, started = operation;
-    if (selection == null || token != null) return;
-    bool isCurrent() =>
-        mounted &&
-        started == operation &&
-        sourceSelection == selection &&
-        token == null;
-    try {
-      final disposition = await readRecoveryState(
-        selection: selection,
-        access: ref.read(platformServicesProvider).recoveryReadAccess,
-        isCurrent: isCurrent,
-      );
-      if (isCurrent()) {
-        setState(() => recovery = disposition);
-      }
-    } on PlatformException catch (e) {
-      if (isCurrent()) {
-        setState(() => failure(e));
-      }
-    }
-  }
+  Future<void> refreshLockedRecovery() => sessionController.inspectLockedRecovery(
+    readAccess: ref.read(platformServicesProvider).recoveryReadAccess,
+    isWindowActive: () => mounted,
+    onStatus: (status) => setState(() => recovery = status),
+    onFailure: (issue) => setState(() => failure(issue)),
+  );
 
   void dismissEditor() {
     creationDialog.close();
