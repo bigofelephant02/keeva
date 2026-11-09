@@ -5,16 +5,37 @@ import '../src/rust/api.dart'
     show BridgeEditingAuthorization, BridgeVaultUnlock;
 
 /// Opaque Rust source and the platform lease for this unlock attempt.
-typedef VaultUnlockScope = ({
-  int host,
-  int source,
-  String selection,
-  String ticket,
-  bool requestEditable,
-  int? unlockAttempt,
-  int? registration,
-  int? existingGrantRegistration,
-});
+sealed class VaultUnlockScope {
+  const VaultUnlockScope(this.host, this.source, this.selection, this.ticket);
+  final int host, source;
+  final String selection, ticket;
+  bool get requestEditable;
+}
+
+final class OrdinaryUnlockScope extends VaultUnlockScope {
+  const OrdinaryUnlockScope(
+    super.host, super.source, super.selection, super.ticket, {
+    required this.requestEditable,
+    required this.unlockAttempt,
+    this.existingGrantRegistration,
+  });
+
+  @override
+  final bool requestEditable;
+  final int unlockAttempt;
+  final int? existingGrantRegistration;
+}
+
+final class RecoveryUnlockScope extends VaultUnlockScope {
+  const RecoveryUnlockScope(
+    super.host, super.source, super.selection, super.ticket,
+    this.registration,
+  );
+
+  final int registration;
+  @override
+  bool get requestEditable => true;
+}
 
 /// Transports the native file scope and the Rust receipts for an unlock.
 abstract interface class VaultUnlockAccess {
@@ -100,16 +121,14 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
                     (editable != true || !_positive(existingGrant))))) {
       throw PlatformException(code: 'invalid', message: '无法确认密码库文件，请重新打开');
     }
-    return (
-      host: host as int,
-      source: source as int,
-      selection: selection,
-      ticket: ticket,
-      requestEditable: editable,
-      unlockAttempt: restoring ? null : unlockAttempt as int,
-      registration: restoring ? registration as int : null,
-      existingGrantRegistration: restoring ? null : existingGrant as int?,
-    );
+    return restoring
+        ? RecoveryUnlockScope(host as int, source as int, selection, ticket, registration as int)
+        : OrdinaryUnlockScope(
+            host as int, source as int, selection, ticket,
+            requestEditable: editable,
+            unlockAttempt: unlockAttempt as int,
+            existingGrantRegistration: existingGrant as int?,
+          );
   }
 
   static bool _positive(Object? value) =>

@@ -258,7 +258,9 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   frb.BridgeRecoveryUnlock? restored;
   BigInt? verifiedRecoveryWriter;
   frb.BridgeEditingAuthorization? ordinaryWriter;
-  final ordinaryRegistration = scope.existingGrantRegistration;
+  final ordinary = scope is OrdinaryUnlockScope ? scope : null;
+  final recovery = scope is RecoveryUnlockScope ? scope : null;
+  final ordinaryRegistration = ordinary?.existingGrantRegistration;
   final host = BigInt.from(scope.host), source = BigInt.from(scope.source);
   var published = false, scopeEndRequested = false;
   Future<void> endScope() async {
@@ -267,38 +269,42 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       selection: selection,
       ticket: attempt,
       restoring: restore,
-      registration: restore ? scope.registration : ordinaryRegistration ?? 0,
+      registration: restore ? recovery?.registration : ordinaryRegistration ?? 0,
     );
   }
 
   try {
-    if (!isCurrent() || scope.selection != selection) throw _staleUnlock();
-    if (restore) {
+    if (!isCurrent() || scope.selection != selection || scope.ticket != attempt ||
+        restore != (recovery != null)) throw _staleUnlock();
+    if (recovery != null) {
+      final registration = BigInt.from(recovery.registration);
       restored = await authenticateSubmittedSave(
         host: host,
         source: source,
-        registration: BigInt.from(scope.registration!),
+        registration: registration,
         password: password,
         isCurrent: isCurrent,
       );
       unlocked = recoveredVaultUnlock(restored);
-      verifyRecoveryWriter(restored, registration: BigInt.from(scope.registration!));
+      verifyRecoveryWriter(restored, registration: registration);
       verifiedRecoveryWriter = restored.writer;
-    } else if (quick) {
-      unlocked = await frb.quickUnlockVault(
-        hostHandle: host,
-        sourceHandle: source,
-        unlockAttempt: BigInt.from(scope.unlockAttempt!),
-        requestEditable: scope.requestEditable,
-      );
+    } else if (ordinary != null) {
+      unlocked = quick
+          ? await frb.quickUnlockVault(
+              hostHandle: host,
+              sourceHandle: source,
+              unlockAttempt: BigInt.from(ordinary.unlockAttempt),
+              requestEditable: ordinary.requestEditable,
+            )
+          : await authenticateVaultPassword(
+              host: host,
+              source: source,
+              registeredAttempt: BigInt.from(ordinary.unlockAttempt),
+              password: password,
+              requestEditable: ordinary.requestEditable,
+            );
     } else {
-      unlocked = await authenticateVaultPassword(
-        host: host,
-        source: source,
-        registeredAttempt: BigInt.from(scope.unlockAttempt!),
-        password: password,
-        requestEditable: scope.requestEditable,
-      );
+      throw _staleUnlock();
     }
     if (!isCurrent()) throw _staleUnlock();
     final session = verifyVaultUnlockSession(
@@ -327,7 +333,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       unlocked,
       selection: selection,
       ticket: scope.ticket,
-      unlockAttempt: scope.unlockAttempt,
+      unlockAttempt: ordinary?.unlockAttempt,
       registration: restored?.registration.toInt() ??
           (ordinaryWriter == null ? null : ordinaryRegistration),
       writer: (restored?.writer ?? ordinaryWriter?.writer)?.toInt(),
