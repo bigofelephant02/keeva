@@ -206,14 +206,17 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<core.BridgeSaveState> _mutate(
     int? revision,
     bool Function() isCurrent,
-    Future<core.BridgeSaveState> Function(SafeWriteAccess, int?, bool Function()) run,
-  ) async {
+    Future<core.BridgeSaveState> Function(SafeWriteAccess, int?, bool Function()) run, {
+    void Function(core.BridgeSaveState)? onCommitted,
+  }) async {
     final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     bool current() => active && isCurrent();
     return withWriteAccess(session, access, () async {
       final confirmed = await _authorizeMutation(revision, current);
-      return run(access, confirmed, current);
+      final result = await run(access, confirmed, current);
+      if (current()) onCommitted?.call(result);
+      return result;
     });
   }
 
@@ -281,14 +284,17 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         if (await documentCleanRevision() != BigInt.from(snapshot.revision)) {
           throw PlatformException(code: 'core_10');
         }
-        return _mutate(snapshot.revision, current, (access, _, stillCurrent) =>
-          mutateVaultMetadata(
+        return _mutate(
+          snapshot.revision,
+          current,
+          (access, _, stillCurrent) => mutateVaultMetadata(
             session,
             mutation,
             access: access,
             expectedRevision: snapshot.revision,
             isCurrent: stillCurrent,
           ),
+          onCommitted: (result) => coordinator.recordAccepted(result, onStaged),
         );
       },
       save: saveRevision ??

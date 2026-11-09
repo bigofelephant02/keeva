@@ -81,6 +81,8 @@ Future<VaultSettingsSnapshot> readVaultSettings(
       code: error.name,
       message: vaultSettingsErrorMessage(error),
     );
+  } on UnimplementedError {
+    rethrow;
   } catch (_) {
     throw PlatformException(
       code: 'bridge_unavailable',

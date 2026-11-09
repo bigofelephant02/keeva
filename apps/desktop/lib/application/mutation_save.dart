@@ -15,6 +15,21 @@ class MutationSaveCoordinator {
   final receipt = AcceptedMutationSaveCoordinator();
   bool _retryBlocked = false;
   bool get retryBlocked => _retryBlocked;
+
+  int _acceptedRevision(BridgeSaveState? result) {
+    if (result == null ||
+        result.phase != BridgeSavePhase.dirty ||
+        result.revision <= BigInt.zero ||
+        result.revision > BigInt.from(0x7fffffffffffffff)) {
+      throw _UnconfirmedMutation();
+    }
+    return result.revision.toInt();
+  }
+
+  void recordAccepted(BridgeSaveState result, void Function(bool) onStaged) {
+    receipt.recordAccepted(_acceptedRevision(result), onAccepted: (_) => onStaged(true));
+  }
+
   void _block() {
     if (!_retryBlocked) {
       _retryBlocked = true;
@@ -37,16 +52,7 @@ class MutationSaveCoordinator {
     try {
       final saved = await receipt.run(
         isCurrent: isCurrent,
-        execute: () async {
-          final result = await submit();
-          if (result == null ||
-              result.phase != BridgeSavePhase.dirty ||
-              result.revision <= BigInt.zero ||
-              result.revision > BigInt.from(0x7fffffffffffffff)) {
-            throw _UnconfirmedMutation();
-          }
-          return result.revision.toInt();
-        },
+        execute: () async => _acceptedRevision(await submit()),
         onAccepted: (_) => onStaged(true),
         save: save,
       );
