@@ -37,25 +37,22 @@ void _current(bool Function() current) {
 Future<QuickVaultStatus> queryQuickUnlock({
   required ReadQuickUnlockContext readContext,
   required String selection,
-  required Map<String, dynamic>? session,
+  required BridgeUnlockState? session,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
   final context = await readContext(selection);
   _current(isCurrent);
   if (context.selection != selection) throw PlatformException(code: 'core_4');
-  final reference = BridgeUnlockState.parse(session);
   if (session != null &&
-      (reference == null ||
-          reference.host != context.host ||
-          reference.selection != selection))
+      (session.host != context.host || session.selection != selection))
     throw PlatformException(code: 'core_4');
   try {
     final state = await frb.queryVaultQuickUnlock(
       hostHandle: BigInt.from(context.host),
       sourceHandle: BigInt.from(context.source),
-      sessionHandle: reference == null ? null : BigInt.from(reference.handle),
-      epoch: reference == null ? null : BigInt.from(reference.epoch),
+      sessionHandle: session == null ? null : BigInt.from(session.handle),
+      epoch: session == null ? null : BigInt.from(session.epoch),
     );
     _current(isCurrent);
     if (state.host != BigInt.from(context.host) ||

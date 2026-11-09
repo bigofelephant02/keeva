@@ -329,6 +329,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (readContext == null) return;
     final selection = sourceSelection,
         current = token,
+        session = sessionController.value.session,
         started = operation,
         query = ++quickQuery;
     if (selection == null) return;
@@ -343,7 +344,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final status = await quick_bridge.queryQuickUnlock(
         readContext: readContext,
         selection: selection,
-        session: current,
+        session: session,
         isCurrent: valid,
       );
       if (!valid()) return;
@@ -383,7 +384,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final selection = sourceSelection,
         current = token,
-        session = BridgeUnlockState.parse(token),
+        session = sessionController.value.session,
         started = operation,
         intent = ++quickIntent;
     if (selection == null || session == null) return;
@@ -404,7 +405,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final status = await quick_bridge.queryQuickUnlock(
         readContext: readContext,
         selection: selection,
-        session: current,
+        session: session,
         isCurrent: valid,
       );
       if (!valid()) return;
@@ -2288,8 +2289,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     int started, {
     int? observed,
   }) async {
-    final session = BridgeUnlockState.parse(current);
-    if (session == null) return false;
     bool valid() =>
         mounted && started == operation && identical(current, token);
     try {
@@ -3537,7 +3536,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return;
     if (busy || editing || leaving || !canWriteVault) return;
     final started = operation, current = token;
-    final session = BridgeUnlockState.parse(current);
+    final session = sessionController.value.session;
     if (session == null) return;
     final id = group?['id'] as String? ?? selected;
     if (kind != 'empty_recycle_bin' && id == null) return;
@@ -3699,7 +3698,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return;
     }
     final current = token, started = operation;
-    final session = BridgeUnlockState.parse(current);
+    final session = sessionController.value.session;
     if (session == null || busy || editing || leaving) return;
     bool valid() => mounted && operation == started && token == current;
     // Finish previously submitted changes before taking the settings snapshot.
@@ -3716,7 +3715,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       await refreshEditingState();
       if (!valid()) return;
       final snapshot = await access.settings();
-      if (!valid() || !snapshot.matches(BridgeUnlockState.parse(token)!))
+      if (!valid() || !snapshot.matches(session))
         return;
       final form = inputs = VaultSettingsInputs(snapshot);
       structureControllers = form.controllers;
