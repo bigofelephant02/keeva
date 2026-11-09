@@ -3613,17 +3613,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onSaved: () => setState(() => dirty = pendingWorkspaceSave != null),
         onConflict: () => conflict = true,
         confirm: (isCurrent) async {
-          if (requestedTrash && !staged) {
+          if (trashOnly && !staged) {
             final state = await readRecycleBinPolicy(
               session: current,
               read: access.settings,
               isCurrent: isCurrent,
-              trashOnly: trashOnly,
+              trashOnly: true,
             );
             if (state == null) return MutationSaveResult.revoked;
             if (state.disabled != disabled || state.revision != confirmedRevision) {
               throw PlatformException(
-                code: 'recycle_policy_changed',
+                code: 'core_10',
                 message: '密码库已改变，请关闭后重新确认操作。',
               );
             }

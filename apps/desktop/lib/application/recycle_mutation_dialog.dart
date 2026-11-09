@@ -153,7 +153,7 @@ Widget recycleMutationDialog({
                             ? unconfirmed
                             : isStaged()
                             ? error.message ?? retrySave
-                            : error.code == 'core_1' || error.code == 'core_11'
+                            : const {'core_1', 'core_10', 'core_11'}.contains(error.code)
                             ? '内容或回收站配置已改变，请取消后重新选择。'
                             : error.message ?? '无法完成操作，请重试',
                       );
