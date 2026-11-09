@@ -296,10 +296,15 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     _queued[key] = released.future;
     if (previous != null) await previous;
     if (_closing != null) return null;
-    return channel.invokeMethod<int>(
-      'prepareDocumentSaveScope',
-      {..._arguments(session), 'selection': session.selection},
-    );
+    try {
+      return await channel.invokeMethod<int>(
+        'prepareDocumentSaveScope',
+        {..._arguments(session), 'selection': session.selection},
+      );
+    } on MissingPluginException {
+      // TODO: Register save scope preparation on Linux document hosts.
+      throw UnimplementedError('Linux document save scope preparation is not registered');
+    }
   }
 
   ({int host, int handle, int epoch, String selection}) _identity(
@@ -366,17 +371,19 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     try {
       final id = await _registration;
       if (id == null || id <= 0) return;
-      await channel.invokeMethod<bool>('closeDocumentSaveScope', {
+      final reply = await channel.invokeMethod<Object>('closeDocumentSaveScope', {
         ..._arguments(session),
         'registration': id,
       });
+      if (reply is! bool) {
+        throw PlatformException(
+          code: 'file_access',
+          message: '无法确认密码库写入授权已撤销，请重新打开密码库。',
+        );
+      }
     } on MissingPluginException {
       // TODO: Register save scope withdrawal on Linux document hosts.
       throw UnimplementedError('Linux document save scope withdrawal is not registered');
-    } on UnimplementedError {
-      rethrow;
-    } catch (_) {
-      // Host retirement can release the scope before this exact close arrives.
     } finally {
       final released = _released;
       if (released != null) {

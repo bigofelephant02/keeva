@@ -428,13 +428,16 @@ void main() {
         isCurrent: () => current,
         access: outcome.endsWith('close-error') ? _FailingClose(scope) : scope,
       );
-      if (!revoked && !uncertain) {
+      if (!revoked && !uncertain && outcome != 'close-error') {
         expect((await saving).savedRevision, BigInt.from(4));
       } else {
         await expectLater(
           saving,
           throwsA(isA<PlatformException>().having(
-            (error) => error.code, 'code', revoked ? 'core_4' : 'core_15',
+            (error) => error.code, 'code', switch (outcome) {
+              'close-error' => 'save_unconfirmed',
+              _ => revoked ? 'core_4' : 'core_15',
+            },
           )),
         );
       }

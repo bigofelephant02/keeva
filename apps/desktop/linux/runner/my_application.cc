@@ -325,8 +325,13 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
     } else if (save) {
       auto unregister = reinterpret_cast<decltype(&kl_local_save_port_unregister)>(
           dlsym(library, "kl_local_save_port_unregister"));
+      if (unregister == nullptr) {
+        dlclose(library);
+        fl_method_call_respond_not_implemented(call, nullptr);
+        return;
+      }
       registration = output_argument(args, "registration");
-      if (unregister != nullptr && registration != 0) {
+      if (registration != 0) {
         status = unregister(host, writer, token, registration);
       }
     } else {
@@ -343,9 +348,12 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
     }
     dlclose(library);
   }
-  const bool already_retired = !prepare && !save && status == KL_INVALID_HANDLE;
+  const bool already_retired = !prepare &&
+      (status == KL_INVALID_HANDLE || (save && status == KL_STALE_EPOCH));
   if ((!already_retired && status != KL_OK) || (prepare && registration == 0)) {
-    fl_method_call_respond_error(call, "file_access", "无法取得密码库恢复目录授权。", nullptr, nullptr);
+    fl_method_call_respond_error(call, "file_access",
+        prepare ? "无法取得密码库目录授权。" : "无法撤销密码库目录授权。",
+        nullptr, nullptr);
     return;
   }
   g_autoptr(FlValue) value = prepare

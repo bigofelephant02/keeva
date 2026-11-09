@@ -142,17 +142,24 @@ Future<frb.BridgeSaveState> safeSaveVault(
   int? expectedRevision,
   Future<bool> Function(int revision)? renewAuthorization,
 }) async {
-  final saved = await withWriteAccess(
-    session,
-    access,
-    () => _saveAuthorizedVault(
-      session,
-      isCurrent: isCurrent,
-      access: access,
-      expectedRevision: expectedRevision,
-      renewAuthorization: renewAuthorization,
-    ),
-  );
+  var accepted = false;
+  final frb.BridgeSaveState saved;
+  try {
+    saved = await withWriteAccess(session, access, () async {
+      final result = await _saveAuthorizedVault(
+        session,
+        isCurrent: isCurrent,
+        access: access,
+        expectedRevision: expectedRevision,
+        renewAuthorization: renewAuthorization,
+      );
+      accepted = true;
+      return result;
+    });
+  } on Exception {
+    if (accepted) throw _unconfirmed();
+    rethrow;
+  }
   if (!isCurrent()) throw _revoked();
   return saved;
 }
@@ -290,19 +297,20 @@ Future<T> withWriteAccess<T>(
   SafeWriteAccess access,
   Future<T> Function() run,
 ) async {
+  var completed = false;
   try {
-    return await run();
+    final result = await run();
+    completed = true;
+    return result;
   } finally {
-    await closeWriteAccess(session, access);
+    try {
+      await closeWriteAccess(session, access);
+    } on Exception {
+      // Preserve the operation's failure, especially an uncertain commit.
+      if (completed) rethrow;
+    }
   }
 }
 
-Future<void> closeWriteAccess(BridgeUnlockState session, SafeWriteAccess access) async {
-  try {
-    await access.close(session);
-  } on UnimplementedError {
-    rethrow;
-  } catch (_) {
-    // Scope cleanup cannot change the outcome of a Rust transaction.
-  }
-}
+Future<void> closeWriteAccess(BridgeUnlockState session, SafeWriteAccess access) =>
+    access.close(session);
