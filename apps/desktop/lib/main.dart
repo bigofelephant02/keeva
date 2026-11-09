@@ -57,7 +57,6 @@ import 'preferences_dialog.dart';
 import 'platform/settings_window_access.dart';
 import 'settings_window.dart';
 import 'vault_settings_dialog.dart';
-import 'bridge/vault_settings.dart';
 import 'bridge/vault_unlock.dart';
 import 'platform/protected_clipboard.dart';
 import 'secure_input.dart';
@@ -3536,8 +3535,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return;
     if (busy || editing || leaving || !canWriteVault) return;
     final started = operation, current = token;
-    final session = sessionController.value.session;
-    if (session == null) return;
+    final access = workspaceAccess;
+    if (current == null || access == null) return;
     final id = group?['id'] as String? ?? selected;
     if (kind != 'empty_recycle_bin' && id == null) return;
     final selectionStamp = selectionRequest;
@@ -3559,8 +3558,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       bool disabled = false;
       if (kind.startsWith('trash_')) {
         final state = await readRecycleBinDisabled(
-          session: session,
-          read: () => readVaultSettings(session),
+          session: current,
+          read: access.settings,
           isCurrent: () => valid() && matchesSelection(),
           trashOnly: trashOnly,
         );
@@ -3606,8 +3605,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         confirm: (isCurrent) async {
           if (trashOnly && !staged) {
             final state = await readRecycleBinDisabled(
-              session: session,
-              read: () => readVaultSettings(session),
+              session: current,
+              read: access.settings,
               isCurrent: isCurrent,
               trashOnly: true,
             );
