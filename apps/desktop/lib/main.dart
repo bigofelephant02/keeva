@@ -120,7 +120,10 @@ void settingsMain() {
 }
 
 class KeepluneApp extends StatelessWidget {
-  const KeepluneApp({super.key, this.home = const _PreferenceVaultWindow()});
+  const KeepluneApp({
+    super.key,
+    this.home = const _PreferenceVaultWindow(entryPresentation: null),
+  });
 
   final Widget home;
 
