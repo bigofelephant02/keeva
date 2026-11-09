@@ -52,8 +52,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
 
 class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   DocumentVaults(
-    this.files,
-    this.runtime, {
+    this.files, {
     this.clipboard,
     this.documentEntryMetadata,
     this.websiteLauncher,
@@ -72,7 +71,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   factory DocumentVaults.forWindow({
     required DocumentFiles files,
     required PlatformServices services,
-    required CoreRuntime runtime,
     required WindowSessionController windowSession,
     required AppPreferences Function() preferences,
     required ReadSavePolicy readSavePolicy,
@@ -84,7 +82,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
     return DocumentVaults(
       files,
-      runtime,
       windowSession: windowSession,
       clipboard: services.clipboard,
       documentEntryMetadata: services.documentEntryMetadata,
@@ -112,8 +109,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? creationAccess;
   final DocumentFiles files;
-  final CoreRuntime runtime;
-  Future<void>? _initializing;
   ({BigInt host, BigInt source, String selection})? _adoptedSource;
   BigInt? _creationHost, _openingHost;
   VaultCreationAttempt? _creationAttempt;
@@ -158,7 +153,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   bool get unlocked => _windowSession.value.session != null;
   VaultWorkspaceAccess? get workspace => _windowSession.workspace;
 
-  Future<void> _initialize() => _initializing ??= runtime.initialize();
   String _message(Object e) => switch (e) {
     PlatformFailure() => e.message,
     PlatformException() => e.message ?? '无法完成操作，请重试。',
@@ -175,14 +169,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<bool> _run(
     Future<void> Function(int generation) action,
   ) async {
-    if (busy) return false;
+    if (_disposed || busy) return false;
     final generation = _generation;
     busy = true;
     error = null;
     canReselect = false;
     notifyListeners();
     try {
-      await _initialize();
       if (generation != _generation) return false;
       await action(generation);
       return generation == _generation;

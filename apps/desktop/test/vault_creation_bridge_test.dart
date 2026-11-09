@@ -10,11 +10,6 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
-class _CreationRuntime implements CoreRuntime {
-  @override
-  Future<void> initialize() async {}
-}
-
 class _CreationFiles implements DocumentFiles {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -240,7 +235,6 @@ void main() {
     api.reconcilePhase = frb.BridgeVaultCreationPhase.readyToCreate;
     final model = DocumentVaults(
       _CreationFiles(),
-      _CreationRuntime(),
       restoreRecentOnStartup: () async => false,
       creationAccess: const ChannelVaultCreationAccess(channel),
     );

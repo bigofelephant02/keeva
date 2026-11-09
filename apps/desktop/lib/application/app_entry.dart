@@ -39,7 +39,6 @@ class AppEntry extends ConsumerWidget {
                 createUseCase: () => DocumentVaults.forWindow(
                   files: files,
                   services: services,
-                  runtime: runtime,
                   windowSession: windowRef.read(windowSessionProvider),
                   confirmConflictExit: (isCurrent) => confirmSaveConflictExit(
                     context,

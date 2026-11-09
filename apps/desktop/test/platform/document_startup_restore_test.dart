@@ -709,7 +709,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
@@ -737,7 +736,6 @@ void main() {
   test('Android creation requires a create-only destination adapter', () async {
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
@@ -759,7 +757,6 @@ void main() {
     final files = _EditingFiles();
     final model = DocumentVaults(
       files,
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
       windowSession: window,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
@@ -788,7 +785,6 @@ void main() {
     final files = _Files()..accessExpired = true;
     final model = DocumentVaults(
       files,
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
@@ -808,7 +804,6 @@ void main() {
     RustLib.initMock(api: _EditingCore());
     final model = DocumentVaults(
       _EditingFiles(),
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -837,7 +832,6 @@ void main() {
     addTearDown(controller.dispose);
     final model = DocumentVaults(
       _EditingFiles(),
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
       windowSession: controller,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
@@ -870,7 +864,6 @@ void main() {
     final files = _EditingFiles()..denyWriteScope = true;
     final model = DocumentVaults(
       files,
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
       editingSaveAccess: (_) => throw StateError('No writer was authorized'),
     );
@@ -905,7 +898,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       files,
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -947,7 +939,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       files,
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) =>
           LinuxDocumentSafeWriteAccess(writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
@@ -1015,7 +1006,6 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       _Files(),
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
@@ -1036,7 +1026,6 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       files,
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
@@ -1059,7 +1048,6 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       files,
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
@@ -1110,7 +1098,6 @@ void main() {
     late int closedAtConfirmation;
     final model = DocumentVaults(
       _RecoveryFiles(),
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
       confirmConflictExit: (isCurrent) async {
         expect(isCurrent(), isTrue);
@@ -1185,7 +1172,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       const LinuxDocumentFiles(),
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
       recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -1220,7 +1206,6 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       _Files(),
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
@@ -1338,7 +1323,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       _EditingFiles(),
-      _Runtime(),
       restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -1560,7 +1544,6 @@ void main() {
       final preferences = Completer<bool>();
       final model = DocumentVaults(
         files,
-        _Runtime(),
         restoreRecentOnStartup: () => preferences.future,
       );
       await tester.pumpWidget(KeepluneApp(
