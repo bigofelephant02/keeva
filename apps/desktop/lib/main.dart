@@ -1544,7 +1544,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void dispatchWindowEvent(VaultWindowEvent event) {
     if (!mounted) return;
-    if (event == VaultWindowEvent.connectionInterrupted) {
+    if (event == VaultWindowEvent.connectionInterrupted ||
+        event == VaultWindowEvent.lockUnconfirmed) {
       sessionController.requireReopeningAfterConnectionLoss();
     }
     final supplied = widget.entryPresentation?.onWindowEvent;
@@ -1559,6 +1560,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       case VaultWindowEvent.sessionRetired:
       case VaultWindowEvent.connectionInterrupted:
         retireToAuthentication();
+      case VaultWindowEvent.lockUnconfirmed:
+        retireToAuthentication();
+        setState(() => error = '无法确认密码库已锁定，请重新打开密码库。');
       case VaultWindowEvent.detach:
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:

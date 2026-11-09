@@ -15,6 +15,7 @@ import 'entry_shortcuts.dart';
 
 enum VaultWindowEvent {
   systemLock,
+  lockUnconfirmed,
   background,
   detach,
   sessionRetired,
@@ -165,6 +166,10 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
       },
       onError: (Object error, StackTrace stack) {
         if (!current()) return;
+        if (error is PlatformException && error.code == 'vault_revocation_unconfirmed') {
+          widget.onWindowEvent?.call(VaultWindowEvent.lockUnconfirmed);
+          return;
+        }
         try {
           lostLockEvents();
         } finally {
