@@ -70,6 +70,15 @@ void main() {
     });
     expect(value.version, 0x7fffffffffffffff);
   });
+  test('a write acknowledgement cannot normalize malformed favorites', () {
+    expect(
+      () => EntryMetadata.parse({
+        'version': 1,
+        'favorites': ['a', 'a', ''],
+      }, exact: true),
+      throwsA(isA<PlatformException>()),
+    );
+  });
   test(
     'legacy metadata is normalized without writing or changing order',
     () async {

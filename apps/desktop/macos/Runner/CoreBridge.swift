@@ -1247,6 +1247,10 @@ class CoreBridge {
                 }
             } catch NativeEntryMetadataFailure.conflict {
                 result(FlutterError(code: "metadata_conflict", message: "本地偏好已改变，请重试", details: nil))
+            } catch NativeEntryMetadataFailure.invalid {
+                result(FlutterError(code: "metadata_invalid", message: "无法读取本地条目偏好，请重试", details: nil))
+            } catch NativeEntryMetadataFailure.revoked {
+                result(FlutterError(code: "metadata_stale", message: "操作已失效，请重新选择密码库", details: nil))
             } catch { result(FlutterError(code: "metadata_unavailable", message: "无法更新本地条目偏好，请重试", details: nil)) }
         case "adoptSelection":
             guard Set(args.keys) == Set(["selection"]),

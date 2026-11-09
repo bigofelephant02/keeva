@@ -15,7 +15,7 @@ class EntryMetadata {
   final List<String> favorites;
   static bool validID(String id) =>
       id.isNotEmpty && !id.contains('\u0000') && utf8.encode(id).length <= 64;
-  static EntryMetadata parse(Object? value) {
+  static EntryMetadata parse(Object? value, {bool exact = false}) {
     if (value is! Map ||
         value['version'] is! int ||
         (value['version'] as int) < 0 ||
@@ -23,12 +23,14 @@ class EntryMetadata {
         value['favorites'] is! List ||
         !(value['favorites'] as List).every((e) => e is String))
       throw _invalid();
-    List<String> clean(String key, int limit) => List.unmodifiable(
-      (value[key] as List).cast<String>().where(validID).toSet().take(limit),
+    final raw = (value['favorites'] as List).cast<String>();
+    final favorites = List<String>.unmodifiable(
+      raw.where(validID).toSet().take(4096),
     );
+    if (exact && raw.length != favorites.length) throw _invalid();
     return EntryMetadata(
       value['version'] as int,
-      clean('favorites', 4096),
+      favorites,
     );
   }
 }
@@ -94,7 +96,7 @@ class LocalEntryMetadataRepository {
       final next = EntryMetadata(current.version, favorites);
       if (!isCurrent()) throw _stale();
       try {
-        final saved = EntryMetadata.parse(await store.write(session, next));
+        final saved = EntryMetadata.parse(await store.write(session, next), exact: true);
         if (!isCurrent()) throw _stale();
         if (saved.version != current.version + 1 ||
             jsonEncode(saved.favorites) != jsonEncode(next.favorites))

@@ -2120,8 +2120,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ..clear()
           ..addAll(value.favorites);
       });
-    } on PlatformException {
-      /* Optional local metadata must not block browsing. */
+    } on PlatformException catch (failure) {
+      if (isCurrent()) setState(() => error ??= failure.message ?? '无法读取收藏状态，请重试。');
     }
   }
 
