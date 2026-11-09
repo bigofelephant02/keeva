@@ -23,23 +23,22 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     // Accessed on the UI thread, like the published selections.
     private val pendingReads = mutableMapOf<Uri, Int>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
-    private data class Recent(val id: String, val name: String, val uri: Uri)
+    private data class Recent(val id: String, val uri: Uri)
     private fun history(): List<Recent> {
         val array = JSONArray(preferences.getString("recent", "[]"))
         require(array.length() <= 10)
         return (0 until array.length()).map { i ->
             val item = array.getJSONObject(i)
             val id = item.get("id") as? String ?: throw IllegalArgumentException()
-            val name = item.get("name") as? String ?: throw IllegalArgumentException()
             val locator = item.get("uri") as? String ?: throw IllegalArgumentException()
             val uri = Uri.parse(locator)
-            require(id.isNotBlank() && name.isNotBlank() &&
+            require(id.isNotBlank() &&
                 uri.scheme == "content" && !uri.authority.isNullOrBlank())
-            Recent(id, name, uri)
+            Recent(id, uri)
         }
     }
     private fun store(item: Recent) {
-        val array = JSONArray().put(JSONObject().put("id", item.id).put("name", item.name).put("uri", item.uri.toString()))
+        val array = JSONArray().put(JSONObject().put("id", item.id).put("uri", item.uri.toString()))
         check(preferences.edit().putString("recent", array.toString()).commit())
     }
     private fun releaseUnrecordedGrant(uri: Uri): Boolean = try {
@@ -101,7 +100,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 } catch (_: Exception) { pending = null; fail(result) }
             }
             "lastOpened" -> try {
-                result.success(history().firstOrNull()?.let { mapOf("id" to it.id, "name" to it.name) })
+                result.success(history().firstOrNull()?.id)
             } catch (_: Exception) { result.error("recent", "暂时无法读取最近记录", null) }
             "remember" -> try {
                 val selected = selections[call.argument<String>("id")] ?: throw IllegalArgumentException()
@@ -110,10 +109,10 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     it.uri == uri && it.isReadPermission
                 })
                 val old = history()
-                val record = Recent(old.firstOrNull { it.uri == uri }?.id ?: UUID.randomUUID().toString(), selected.name, uri)
+                val record = Recent(old.firstOrNull { it.uri == uri }?.id ?: UUID.randomUUID().toString(), uri)
                 store(record)
                 old.filter { it.uri != uri }.forEach { releaseUnrecordedGrant(it.uri) }
-                result.success(mapOf("id" to record.id))
+                result.success(true)
             } catch (_: Exception) { result.error("recent", "未能保存最近记录", null) }
             "reopen" -> try {
                 val item = history().firstOrNull()?.takeIf { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()

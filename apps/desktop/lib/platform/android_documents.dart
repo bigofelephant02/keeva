@@ -52,19 +52,23 @@ class AndroidDocumentFiles implements DocumentFiles {
 
   @override
   Future<void> remember(String selectionId) async {
-    final raw = await _call('remember', {'id': selectionId});
-    final id = raw?['id'];
-    if (id is! String || id.isEmpty) {
-      throw const PlatformFailure('invalid', '未能保存最近记录');
+    final saved = await _invoke(
+      'remember',
+      () => _channel.invokeMethod<Object>('remember', {'id': selectionId}),
+    );
+    if (saved != true) {
+      throw const PlatformFailure('invalid', '未能保存上次打开的密码库');
     }
   }
 
   @override
   Future<String?> lastOpened() async {
-    final raw = await _call('lastOpened');
-    if (raw == null) return null;
-    final id = raw['id'], name = raw['name'];
-    if (id is! String || id.isEmpty || name is! String || name.trim().isEmpty) {
+    final id = await _invoke(
+      'lastOpened',
+      () => _channel.invokeMethod<Object>('lastOpened'),
+    );
+    if (id == null) return null;
+    if (id is! String || id.trim().isEmpty) {
       throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
     }
     return id;
