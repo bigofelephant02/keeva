@@ -183,17 +183,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         : repository.change(session, isCurrent, toggle: toggle);
   }
 
-  Future<EntryMetadata> setFavorites(List<String> ids, bool favorited) async {
-    _current();
-    final repository = await (_metadataRepository ??= _metadata());
-    return repository.change(
-      session,
-      isCurrent,
-      favoriteIDs: ids,
-      favorited: favorited,
-    );
-  }
-
   final SafeWriteAccess Function()? _writeAccess;
   final Future<bool> Function()? authorizeWrite;
   final void Function(bool canSave)? onWriteAuthorizationChanged;

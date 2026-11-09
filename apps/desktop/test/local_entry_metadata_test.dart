@@ -59,7 +59,7 @@ void main() {
 
     expect(access.canManageEntryMetadata, isTrue);
     await access.entryMetadata(toggle: 'a');
-    final result = await access.setFavorites(['a', 'b'], true);
+    final result = await access.entryMetadata(toggle: 'b');
     expect(result.favorites, ['a', 'b']);
     expect(result.recent, ['a']);
     expect(store.writes, 2);

@@ -26,13 +26,6 @@ enum AppCommand {
   deleteEntry,
   attachments,
   history,
-  batchMove,
-  batchCopy,
-  batchTags,
-  batchFavorite,
-  batchUnfavorite,
-  batchTrash,
-  batchRestore,
 }
 
 /// `handled` means the existing handler owned presentation; it does not claim

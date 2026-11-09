@@ -7,7 +7,8 @@ import 'package:keeplune/main.dart';
 import 'package:keeplune/vault_settings_dialog.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-import 'editing_test.dart' show SyntheticCore, prepare, stageGroup;
+import 'editing_test.dart'
+    show SyntheticCore, openEntryAction, prepare, stageGroup;
 
 class SettingsCore extends SyntheticCore {
   int settingsReads = 0;
@@ -64,10 +65,9 @@ void main() {
       final core = SettingsCore();
       await prepare(tester, core);
       core.dirty = true;
-      await tester.tap(find.byTooltip('移入回收站'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '移入回收站');
       expect(find.byKey(const Key('confirm-recycle')), findsOneWidget);
-      expect(core.settingsReads, 3);
+      expect(core.settingsReads, 2);
       expect(core.mutations, 0);
       expect(core.saves, 1);
       await finish(tester);
@@ -99,47 +99,6 @@ void main() {
       expect(find.textContaining('此分组及其全部子分组'), findsOneWidget);
       await click(tester, find.byKey(const Key('confirm-recycle')));
       expect(core.lastMutation, {'kind': 'delete_group', 'id': 'target'});
-      expect(core.mutations, 1);
-      expect(core.saves, 1);
-      await finish(tester);
-    },
-  );
-
-  testWidgets(
-    'disabled recycle batch confirmation submits one atomic delete and save',
-    (tester) async {
-      final core = SettingsCore();
-      core.settings['recycle_bin_enabled'] = false;
-      core.created.addAll([
-        {'id': 'batch-one', 'title': 'Batch one', 'username': 'u1'},
-        {'id': 'batch-two', 'title': 'Batch two', 'username': 'u2'},
-      ]);
-      await prepare(tester, core);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.tap(find.byKey(const Key('entry-0')));
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-      await tester.pumpAndSettle();
-      await click(tester, find.byKey(const Key('batch-recycle')));
-      expect(find.text('永久删除 2 个条目？'), findsOneWidget);
-      expect(core.mutations, 0);
-      await click(
-        tester,
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(TextButton, '取消'),
-        ),
-      );
-      expect(core.mutations, 0);
-      await click(tester, find.byKey(const Key('batch-recycle')));
-      await click(tester, find.byKey(const Key('confirm-recycle')));
-      expect(core.lastMutation?['kind'], 'batch');
-      expect(core.batchOperations.length, 2);
-      expect(
-        core.batchOperations.every(
-          (operation) => operation['kind'] == 'delete_entry',
-        ),
-        isTrue,
-      );
       expect(core.mutations, 1);
       expect(core.saves, 1);
       await finish(tester);
@@ -213,14 +172,12 @@ void main() {
       final core = SettingsCore()..failSave = true;
       core.settings['recycle_bin_enabled'] = false;
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('移入回收站'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '移入回收站');
       expect(find.text('永久删除条目？'), findsOneWidget);
       expect(find.textContaining('此密码库已停用回收站'), findsOneWidget);
       await click(tester, find.text('取消'));
       expect(core.mutations, 0);
-      await tester.tap(find.byTooltip('移入回收站'));
-      await tester.pumpAndSettle();
+      await openEntryAction(tester, '移入回收站');
       await click(tester, find.byKey(const Key('confirm-recycle')));
       expect(core.lastMutation, {'kind': 'delete_entry', 'id': 'synthetic-id'});
       expect(core.mutations, 1);
@@ -242,8 +199,7 @@ void main() {
       final core = SettingsCore();
       core.settingsRead = Completer<Object?>();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('移入回收站'));
-      await tester.pump();
+      await openEntryAction(tester, '移入回收站');
       core.settingsRead!.completeError(
         PlatformException(code: 'storage', message: 'synthetic private error'),
       );
@@ -262,8 +218,7 @@ void main() {
     final core = SettingsCore()..settingsRead = Completer<Object?>();
     core.settings['recycle_bin_enabled'] = false;
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('移入回收站'));
-    await tester.pump();
+    await openEntryAction(tester, '移入回收站');
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           coreChannel.name,
@@ -497,9 +452,9 @@ void main() {
     await nativeSettings(tester, core);
     expect(core.saves, 1);
     expect(core.dirty, isFalse);
-    // Safe-save reads the expected revision and verified title, then settings
-    // takes its own snapshot only after that save has completed.
-    expect(core.settingsReads, 3);
+    // Safe-save reads the verified title, then settings takes its own
+    // snapshot after the write completes.
+    expect(core.settingsReads, 2);
     expect(find.byType(VaultSettingsDialog), findsOneWidget);
     expect(
       tester
@@ -522,13 +477,13 @@ void main() {
       await nativeSettings(tester, core);
       expect(core.saves, 1);
       expect(core.dirty, isTrue);
-      expect(core.settingsReads, 1);
+      expect(core.settingsReads, 0);
       expect(core.mutations, 0);
       expect(find.byType(VaultSettingsDialog), findsNothing);
       core.failSave = false;
       await nativeSettings(tester, core);
       expect(core.saves, 2);
-      expect(core.settingsReads, 4);
+      expect(core.settingsReads, 2);
       expect(find.byType(VaultSettingsDialog), findsOneWidget);
       await finish(tester);
     },
@@ -544,13 +499,13 @@ void main() {
         ..saveCompletion = Completer<Object?>();
       await nativeSettings(tester, core);
       expect(core.saves, 1);
-      expect(core.settingsReads, 1);
+      expect(core.settingsReads, 0);
       expect(find.byType(VaultSettingsDialog), findsNothing);
       await nativeSettings(tester, core);
       expect(core.saves, 1);
       core.saveCompletion!.complete(null);
       await tester.pumpAndSettle();
-      expect(core.settingsReads, 3);
+      expect(core.settingsReads, 2);
       expect(find.byType(VaultSettingsDialog), findsOneWidget);
       await finish(tester);
     },
@@ -577,7 +532,7 @@ void main() {
     await tester.pumpAndSettle();
     core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();
-    expect(core.settingsReads, 1);
+    expect(core.settingsReads, 0);
     expect(find.byType(VaultSettingsDialog), findsNothing);
     expect(find.byKey(const Key('unlock')), findsOneWidget);
     expect(tester.takeException(), isNull);

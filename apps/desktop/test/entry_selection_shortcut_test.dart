@@ -9,7 +9,6 @@ import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/entry_shortcuts.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
-import 'confirmed_mutation_save_test.dart' show selectBatch;
 import 'history_restore_save_test.dart' show nativeEvent;
 import 'secure_input_test.dart' show InputHost;
 
@@ -224,46 +223,18 @@ void main() {
     },
   );
   testWidgets(
-    'batch selection suppresses Return and recycles only the captured batch',
+    'disabled recycle bin never upgrades keyboard intent to permanent delete',
     (tester) async {
-      final core = SyntheticCore();
-      await selectBatch(tester, core);
-      expect(core.reportedInterface?['entryEditAvailable'], false);
-      expect(core.reportedInterface?['recycleSelectionAvailable'], true);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('workspace-save')), findsNothing);
+      final core = SyntheticCore()..recycleBinEnabled = false;
+      await prepare(tester, core);
       await recycleKey(tester);
-      await tester.tap(find.byKey(const Key('confirm-recycle')));
-      await tester.pumpAndSettle();
-      expect(core.batchOperations, isNotEmpty);
-      expect(
-        core.batchOperations.every((x) => x['kind'] == 'trash_entry'),
-        true,
-      );
-      expect(core.saves, 1);
-      expect(core.entryDeleted, false);
+      expect(find.textContaining('回收站已关闭'), findsOneWidget);
+      expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+      expect(find.textContaining('永久删除'), findsNothing);
+      expect(core.mutations, 0);
+      expect(core.saves, 0);
     },
   );
-  for (final batch in [false, true]) {
-    testWidgets(
-      'disabled recycle bin never upgrades ${batch ? 'batch' : 'single'} keyboard intent to permanent delete',
-      (tester) async {
-        final core = SyntheticCore()..recycleBinEnabled = false;
-        if (batch) {
-          await selectBatch(tester, core);
-        } else {
-          await prepare(tester, core);
-        }
-        await recycleKey(tester);
-        expect(find.textContaining('回收站已关闭'), findsOneWidget);
-        expect(find.byKey(const Key('confirm-recycle')), findsNothing);
-        expect(find.textContaining('永久删除'), findsNothing);
-        expect(core.mutations, 0);
-        expect(core.saves, 0);
-      },
-    );
-  }
   testWidgets(
     'disabling recycling while confirmation is open blocks the trash-only commit',
     (tester) async {
@@ -403,20 +374,6 @@ void main() {
     expect(core.mutations, 0);
     expect(find.byKey(const Key('confirm-recycle')), findsNothing);
   });
-  testWidgets(
-    'changing selected checkboxes invalidates a same-session old batch stamp',
-    (tester) async {
-      final core = SyntheticCore();
-      await selectBatch(tester, core);
-      final old = stamp(core);
-      await tester.tap(find.byKey(const Key('batch-check-batch-one')));
-      await tester.pumpAndSettle();
-      expect(stamp(core)['entryActionStamp'], isNot(old['entryActionStamp']));
-      await menu(tester, core, 'recycleSelectionRequested', captured: old);
-      expect(find.byKey(const Key('confirm-recycle')), findsNothing);
-      expect(core.mutations, 0);
-    },
-  );
   testWidgets(
     'Flutter search focus never falls through to entry actions',
     (tester) async {

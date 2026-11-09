@@ -35,7 +35,6 @@ Widget recycleMutationDialog({
   required bool restoring,
   required bool group,
   required bool recycleDisabled,
-  required int? batchCount,
   bool allowCloseWhileStaged = true,
   required bool Function() isCurrent,
   required bool Function() isStaged,
@@ -75,16 +74,12 @@ Widget recycleMutationDialog({
                 emptyBin
                     ? '将永久删除回收站中的全部分组和条目。此操作不能通过回收站撤销。'
                     : permanent
-                    ? '将删除${batchCount != null
-                          ? '这 ${batchCount} 个条目及其历史和附件'
-                          : !group
+                    ? '将删除${!group
                           ? '此条目及其历史和附件'
                           : '此分组及其全部子分组、条目、历史和附件'}。此操作不能通过回收站撤销。'
                     : restoring
                     ? '恢复到原分组；原分组不可用时，恢复到密码库根分组。'
-                    : '可在回收站中恢复${batchCount != null
-                          ? '这些条目'
-                          : !group
+                    : '可在回收站中恢复${!group
                           ? '此条目'
                           : '此分组及其内容'}。',
               ),

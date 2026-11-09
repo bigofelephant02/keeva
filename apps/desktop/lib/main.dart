@@ -2,7 +2,6 @@ import 'workspace_group_picker.dart';
 import 'vault_sidebar.dart';
 import 'entry_list_row.dart';
 import 'dart:async';
-import 'dart:convert' show utf8;
 
 import 'application/vault_session_surface.dart';
 import 'vault_creation_fields.dart';
@@ -51,7 +50,6 @@ import 'application/draft_save.dart';
 import 'application/mutation_save.dart';
 import 'application/move_mutation_dialog.dart';
 import 'application/recycle_mutation_dialog.dart';
-import 'application/batch_mutation.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
 import 'password_generator.dart';
@@ -72,7 +70,6 @@ import 'group_editor_dialog.dart';
 import 'group_labels.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
-import 'bridge/entry_detail.dart';
 import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
@@ -671,8 +668,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   EntryListSort get entrySort => ref.read(windowNavigationProvider).entrySort;
   bool get loadingFilteredEntries => entryList.loading;
   String? get entryListError => entryList.error;
-  bool batchSelecting = false;
-  final Set<String> batchIDs = {};
   DraftHistoryController get draftHistoryController =>
       ref.read(draftHistoryProvider.notifier);
   final workspaceReplay = EntryDraftReplay();
@@ -680,24 +675,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       mounted &&
       token != null &&
       selected != null &&
-      !batchSelecting &&
       !busy &&
       !editing &&
       !leaving;
   bool get canEditEntry =>
       !mutationBlocked && canActOnEntry && canWriteVault;
-  bool get canActOnBatch =>
-      mounted &&
-      token != null &&
-      batchSelecting &&
-      batchIDs.isNotEmpty &&
-      !busy &&
-      !editing &&
-      !leaving &&
-      batchIDs.every((id) => entries.any((entry) => entry['id'] == id));
-  bool get canMutateBatch =>
-      !mutationBlocked && canActOnBatch && canWriteVault;
-
   bool entrySelectionShortcutContext({bool activation = false}) {
     if (!mounted ||
         token == null ||
@@ -728,12 +710,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool get canRecycleEntrySelection =>
       entrySelectionShortcutContext() &&
       !recycledGroup &&
-      (batchSelecting
-          ? canMutateBatch
-          : canEditEntry &&
-                !loadingDetail &&
-                detailRevision != null &&
-                !selectedRecycled);
+      canEditEntry &&
+      !loadingDetail &&
+      detailRevision != null &&
+      !selectedRecycled;
 
   VoidCallback? commandHandler(AppCommand command) => commands.callback(command);
 
@@ -1061,9 +1041,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             AppCommand.recycleSelection: CommandBinding(
               enabled: () => canRecycleEntrySelection,
-              execute: () => batchSelecting
-                  ? batchRecycle('trash_entry', trashOnly: true)
-                  : changeRecycle('trash_entry', trashOnly: true),
+              execute: () => changeRecycle('trash_entry', trashOnly: true),
             ),
             AppCommand.editEntry: CommandBinding(
               enabled: () => canEditEntry && !selectedRecycled,
@@ -1096,34 +1074,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             AppCommand.history: CommandBinding(
               enabled: () => canActOnEntry,
               execute: showHistory,
-            ),
-            AppCommand.batchMove: CommandBinding(
-              enabled: () => canMutateBatch && !recycledGroup,
-              execute: batchMove,
-            ),
-            AppCommand.batchCopy: CommandBinding(
-              enabled: () => canMutateBatch && !recycledGroup,
-              execute: batchCopy,
-            ),
-            AppCommand.batchTags: CommandBinding(
-              enabled: () => canMutateBatch,
-              execute: batchAddTags,
-            ),
-            AppCommand.batchFavorite: CommandBinding(
-              enabled: () => canActOnBatch && !recycledGroup,
-              execute: () => setBatchFavorites(true),
-            ),
-            AppCommand.batchUnfavorite: CommandBinding(
-              enabled: () => canActOnBatch && !recycledGroup,
-              execute: () => setBatchFavorites(false),
-            ),
-            AppCommand.batchTrash: CommandBinding(
-              enabled: () => canMutateBatch && !recycledGroup,
-              execute: () => batchRecycle('trash_entry'),
-            ),
-            AppCommand.batchRestore: CommandBinding(
-              enabled: () => canMutateBatch && recycledGroup,
-              execute: () => batchRecycle('restore_entry'),
             ),
             AppCommand.open: CommandBinding(
               enabled: () => mounted && !busy && !leaving,
@@ -1515,8 +1465,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     groupList.reset();
     favoriteIDs.clear();
 
-    batchSelecting = false;
-    batchIDs.clear();
     navigationController.resetSession();
     dirty = false;
     authorized = false;
@@ -2093,22 +2041,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  void toggleBatchSelection(String id) {
-    setState(() {
-      selectionRequest++;
-      if (!batchIDs.remove(id)) batchIDs.add(id);
-    });
-  }
-
   void activateEntry(Map<String, dynamic> entry) {
     if (busy || editing || leaving || token == null) return;
     entryListFocus.requestFocus();
-    if (batchSelecting) {
-      setState(() {
-        batchSelecting = false;
-        batchIDs.clear();
-      });
-    }
     unawaited(selectEntry(entry));
   }
 
@@ -2120,50 +2055,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final started = operation;
     final id = entry['id'] as String;
     entryListFocus.requestFocus();
-    final retainedBatch = batchSelecting && batchIDs.contains(id);
-    if (!retainedBatch && (batchSelecting || selected != id)) {
-      if (batchSelecting) {
-        setState(() {
-          batchSelecting = false;
-          batchIDs.clear();
-        });
-      }
-      await selectEntry(entry);
+    if (selected != id) await selectEntry(entry);
+    if (!mounted ||
+        started != operation ||
+        token == null ||
+        busy ||
+        editing ||
+        selected != id) {
+      return;
     }
-    if (!mounted || started != operation || token == null || busy || editing ||
-        (retainedBatch ? !batchIDs.contains(id) : selected != id)) return;
     final stamp = selectionRequest;
     final action = await showEntryContextActions(
       context: context,
       position: globalPosition,
       commands: commands,
-      actions: retainedBatch
-          ? [
-              if (!recycledGroup) ...[
-                (AppCommand.batchMove, '移动所选条目…'),
-                (AppCommand.batchCopy, '复制所选条目'),
-              ],
-              (AppCommand.batchTags, '为所选条目添加标签…'),
-              if (!recycledGroup) ...[
-                (AppCommand.batchFavorite, '收藏所选条目'),
-                (AppCommand.batchUnfavorite, '取消收藏所选条目'),
-              ],
-              recycledGroup
-                  ? (AppCommand.batchRestore, '恢复所选条目')
-                  : (AppCommand.batchTrash, '移入回收站'),
-            ]
-          : entryContextActions(
-              writable: canWriteVault,
-              recycled: selectedRecycled,
-              favorite: favoriteIDs.contains(id),
-            ),
+      actions: entryContextActions(
+        writable: canWriteVault,
+        recycled: selectedRecycled,
+        favorite: favoriteIDs.contains(id),
+      ),
     );
     if (!mounted ||
         started != operation ||
         token == null ||
         stamp != selectionRequest ||
         action == null ||
-        (retainedBatch ? !batchIDs.contains(id) : selected != id))
+        selected != id)
       return;
     await commands.invoke(action);
   }
@@ -2255,307 +2172,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (!isCurrent() || retry != true) return null;
     }
     return null;
-  }
-
-  Future<void> batchMutate(
-    List<Map<String, dynamic>> operations,
-    String message,
-  ) async {
-    final started = operation, pageRequest = searchRequest;
-    final current = token;
-    if (busy || editing || leaving || !canWriteVault) return;
-    final submission = BatchMutation(operations);
-    bool isCurrent() =>
-        mounted &&
-        started == operation &&
-        identical(token, current) &&
-        pageRequest == searchRequest;
-    bool matchesSelection() => submission.matches(
-      selecting: batchSelecting,
-      selected: batchIDs,
-      visible: entries.map((entry) => entry['id'] as String),
-    );
-    try {
-      if (!await mayLeave() || !isCurrent() || !matchesSelection()) return;
-      final accepted = await const BatchMutationCoordinator().run(
-        isCurrent: isCurrent,
-        matchesSelection: matchesSelection,
-        isAuthorized: () => authorized,
-        authorize: authorize,
-        onStart: () => setState(() => busy = true),
-        mutate: () => saveConfirmedMutation(
-          current!,
-          submission.payload,
-          isCurrent: () => isCurrent() && matchesSelection(),
-        ),
-      );
-      if (!isCurrent() || !matchesSelection() || !accepted) return;
-      setState(() {
-        batchSelecting = false;
-        batchIDs.clear();
-      });
-      if (!isCurrent()) return;
-      await page(offset);
-      if (!mounted || started != operation) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(KToast(content: Text(message)));
-    } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-    } finally {
-      if (mounted && started == operation) setState(() => busy = false);
-    }
-  }
-
-  Future<void> batchRecycle(String kind, {bool trashOnly = false}) async {
-    if (batchIDs.isEmpty) return;
-    await changeRecycle(
-      kind,
-      batch: List<String>.unmodifiable(batchIDs),
-      trashOnly: trashOnly,
-    );
-  }
-
-  Future<void> batchCopy() async {
-    if (batchIDs.isEmpty || recycledGroup) return;
-    final ids = batchIDs.toList();
-    await batchMutate([
-      for (final id in ids) {'kind': 'copy_entry', 'id': id},
-    ], '已复制 ${ids.length} 个条目');
-  }
-
-  Future<void> batchMove() async {
-    if (batchIDs.isEmpty) return;
-    final candidates = groups
-        .where(
-          (group) => group['recycled'] != true && group['recycle_bin'] != true,
-        )
-        .toList();
-    String? destination;
-    final chosen = await showDialog<String>(
-      context: context,
-      builder: (dialog) => StatefulBuilder(
-        builder: (dialog, update) => KAlertDialog(
-          key: const Key('batch-move-dialog'),
-          title: Text('移动 ${batchIDs.length} 个条目'),
-          content: SizedBox(
-            width: 360,
-            child: DropdownButtonFormField<String>(
-              key: const Key('batch-move-target'),
-              initialValue: destination,
-              decoration: const InputDecoration(labelText: '目标分组'),
-              items: [
-                for (final group in candidates)
-                  DropdownMenuItem(
-                    value: group['id'] as String,
-                    child: Text(
-                      groupChoiceLabel(group, groups),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (value) => update(() => destination = value),
-            ),
-          ),
-          actions: [
-            KTextAction(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('取消'),
-            ),
-            KPrimaryAction(
-              key: const Key('batch-move-confirm'),
-              onPressed: destination == null
-                  ? null
-                  : () => Navigator.pop(dialog, destination),
-              child: const Text('移动'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || chosen == null) return;
-    final ids = batchIDs.toList();
-    await batchMutate([
-      for (final id in ids) {'kind': 'move_entry', 'id': id, 'group': chosen},
-    ], '已移动 ${ids.length} 个条目');
-  }
-
-  Future<void> batchAddTags() async {
-    final current = token;
-    final session = BridgeUnlockState.parse(current);
-    if (current == null ||
-        session == null ||
-        busy ||
-        batchIDs.isEmpty ||
-        !batchSelecting ||
-        recycledGroup)
-      return;
-    final ids = batchIDs.toList();
-    if (ids.any((id) => !entries.any((entry) => entry['id'] == id))) return;
-    final started = operation, pageRequest = searchRequest;
-    final counts = <String, int>{};
-    setState(() => busy = true);
-    try {
-      for (final id in ids) {
-        final detail = await readEntryDetail(session, id);
-        if (!mounted ||
-            started != operation ||
-            pageRequest != searchRequest ||
-            token != current)
-          return;
-        final direct = detail.tags.toSet();
-        for (final tag in direct) {
-          counts.update(tag, (count) => count + 1, ifAbsent: () => 1);
-        }
-      }
-    } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-      return;
-    } on Object catch (_) {
-      if (mounted && started == operation) {
-        setState(() => error = '无法读取所选条目的标签，请重新打开密码库');
-      }
-      return;
-    } finally {
-      if (mounted && started == operation) setState(() => busy = false);
-    }
-    if (!mounted ||
-        started != operation ||
-        pageRequest != searchRequest ||
-        !batchSelecting ||
-        ids.any((id) => !batchIDs.contains(id)))
-      return;
-    final controller = TextEditingController();
-    String? tagError;
-    final sortedTags = counts.keys.toList()..sort();
-    final choice = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (dialog) => StatefulBuilder(
-        builder: (dialog, update) => KAlertDialog(
-          key: const Key('batch-tags-dialog'),
-          title: Text('管理 ${ids.length} 个条目的标签'),
-          content: SizedBox(
-            width: 400,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final tag in sortedTags)
-                    KCheckRow(
-                      key: Key('batch-tag-$tag'),
-                      contentPadding: EdgeInsets.zero,
-                      tristate: true,
-                      value: counts[tag] == ids.length ? true : null,
-                      title: Text(tag),
-                      subtitle: Text(
-                        counts[tag] == ids.length
-                            ? '全部拥有'
-                            : '部分拥有（${counts[tag]}/${ids.length}）',
-                      ),
-                      onChanged: (_) => Navigator.pop(dialog, {
-                        'kind': counts[tag] == ids.length
-                            ? 'remove_tags'
-                            : 'add_tags',
-                        'tags': [tag],
-                      }),
-                      secondary: counts[tag] == ids.length
-                          ? null
-                          : KMenu<String>(
-                              tooltip: '更多标签操作',
-                              onSelected: (action) => Navigator.pop(dialog, {
-                                'kind': action,
-                                'tags': [tag],
-                              }),
-                              itemBuilder: (_) => const [
-                                KMenuItem(
-                                  value: 'remove_tags',
-                                  child: Text('从所选全部移除'),
-                                ),
-                              ],
-                            ),
-                    ),
-                  if (sortedTags.isNotEmpty) const Divider(height: 24),
-                  KTextInput(
-                    key: const Key('batch-tags'),
-                    controller: controller,
-                    autofocus: sortedTags.isEmpty,
-                    onChanged: (_) => update(() {}),
-                    enableIMEPersonalizedLearning: false,
-                    decoration: InputDecoration(
-                      labelText: '添加标签，用逗号分隔',
-                      helperText:
-                          controller.text.trim().isNotEmpty &&
-                              !counts.containsKey(controller.text.trim()) &&
-                              !controller.text.contains(RegExp(r'[,，]'))
-                          ? '全部未拥有'
-                          : null,
-                      errorText: tagError,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            KTextAction(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('取消'),
-            ),
-            KPrimaryAction(
-              key: const Key('batch-tags-confirm'),
-              onPressed: () {
-                final values = controller.text
-                    .split(RegExp(r'[,，]'))
-                    .map((value) => value.trim())
-                    .where((value) => value.isNotEmpty)
-                    .toList();
-                final unique = values.toSet();
-                if (unique.isEmpty ||
-                    unique.length > 64 ||
-                    unique.any(
-                      (value) =>
-                          utf8.encode(value).length > 128 ||
-                          value.contains(';') ||
-                          value.codeUnits.any(
-                            (unit) => unit < 32 || unit == 127,
-                          ),
-                    )) {
-                  update(() => tagError = '请输入 1–64 个有效标签，单个不超过 128 字节');
-                  return;
-                }
-                Navigator.pop(dialog, {
-                  'kind': 'add_tags',
-                  'tags': unique.toList(),
-                });
-              },
-              child: const Text('添加到全部'),
-            ),
-          ],
-        ),
-      ),
-    );
-    Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
-    if (!mounted ||
-        choice == null ||
-        started != operation ||
-        pageRequest != searchRequest ||
-        !batchSelecting ||
-        ids.any(
-          (id) =>
-              !batchIDs.contains(id) ||
-              !entries.any((entry) => entry['id'] == id),
-        ))
-      return;
-    final kind = choice['kind'] as String;
-    final tags = (choice['tags'] as List).cast<String>();
-    await batchMutate(
-      [
-        for (final id in ids) {'kind': kind, 'id': id, 'tags': tags},
-      ],
-      kind == 'add_tags'
-          ? '已为 ${ids.length} 个条目添加标签'
-          : '已从 ${ids.length} 个条目移除标签',
-    );
   }
 
   Future<void> stageWorkspaceAttachment() async {
@@ -2691,55 +2307,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> setBatchFavorites(bool favorited) async {
-    if (token == null ||
-        busy ||
-        !batchSelecting ||
-        recycledGroup ||
-        batchIDs.isEmpty)
-      return;
-    final ids = batchIDs.toList();
-    if (ids.any((id) => !entries.any((entry) => entry['id'] == id))) return;
-    final started = operation, current = token;
-    final access = workspaceAccess;
-    if (access == null || !access.canManageEntryMetadata) return;
-    bool isCurrent() =>
-        mounted && started == operation && identical(current, token);
-    setState(() => busy = true);
-    try {
-      final value = await access.setFavorites(ids, favorited);
-      if (!isCurrent()) return;
-      setState(() {
-        favoriteIDs
-          ..clear()
-          ..addAll(value.favorites);
-      });
-      if (favoritesOnly) await page(0);
-      if (!mounted || started != operation) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        KToast(
-          content: Text(
-            favorited ? '已收藏 ${ids.length} 个条目' : '已取消收藏 ${ids.length} 个条目',
-          ),
-        ),
-      );
-    } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-    } finally {
-      if (mounted && started == operation) setState(() => busy = false);
-    }
-  }
-
   Future<void> page(int next, {int? started}) async {
     if (!mounted) return;
     final generation = started ?? operation;
     final access = workspaceAccess;
     if (access == null || generation != operation) return;
     unawaited(refreshStructuralHistory());
-    void clearBatch() {
-      batchSelecting = false;
-      batchIDs.clear();
-    }
 
     await entryList.loadForSession(
       access: access,
@@ -2750,13 +2323,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       sessionIsCurrent: () => mounted && generation == operation,
       rememberNavigation: () => ref.read(appPreferencesProvider).restoreNavigation,
       update: setState,
-      onBegin: clearBatch,
-      onPublished: () {
-        clearBatch();
-        clearSelection();
-      },
+      onPublished: clearSelection,
       onFailure: () {
-        clearBatch();
         clearSelection();
         presentationFailureGeneration++;
         savedContentReloadAvailable = false;
@@ -2778,7 +2346,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   bool get canMoveEntrySelection =>
-      token != null && !busy && !editing && !batchSelecting && entries.isNotEmpty;
+      token != null && !busy && !editing && entries.isNotEmpty;
 
   void moveSelectionBy(int delta) {
     if (!canMoveEntrySelection) return;
@@ -4302,7 +3870,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> changeRecycle(
     String kind, {
     Map<String, dynamic>? group,
-    List<String>? batch,
     bool trashOnly = false,
   }) async {
     if (trashOnly &&
@@ -4316,7 +3883,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final session = BridgeUnlockState.parse(current);
     if (session == null) return;
     final id = group?['id'] as String? ?? selected;
-    if (batch == null && kind != 'empty_recycle_bin' && id == null) return;
+    if (kind != 'empty_recycle_bin' && id == null) return;
     final selectionStamp = selectionRequest;
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
@@ -4327,15 +3894,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         (!trashOnly || staged || selectionStamp == selectionRequest);
     bool matchesSelection() =>
         staged ||
-        (batch == null
-            ? group != null || kind == 'empty_recycle_bin' || selected == id
-            : BatchMutation([
-                for (final id in batch) {'id': id},
-              ]).matches(
-                selecting: batchSelecting,
-                selected: batchIDs,
-                visible: entries.map((entry) => entry['id'] as String),
-              ));
+        group != null ||
+        kind == 'empty_recycle_bin' ||
+        selected == id;
     if (!await mayLeave() || !valid() || !matchesSelection()) return;
     setState(() => editing = true);
     try {
@@ -4367,21 +3928,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : restoring
           ? '恢复'
           : '移入回收站';
-      final target = batch != null
-          ? ' ${batch.length} 个条目'
-          : kind == 'empty_recycle_bin'
+      final target = kind == 'empty_recycle_bin'
           ? ''
           : group == null
           ? '条目'
           : '分组';
-      final mutation = batch == null
-          ? {'kind': kind, if (kind != 'empty_recycle_bin') 'id': id}
-          : {
-              'kind': 'batch',
-              'operations': [
-                for (final id in batch) {'kind': kind, 'id': id},
-              ],
-            };
+      final mutation = {'kind': kind, if (kind != 'empty_recycle_bin') 'id': id};
       final confirmation = recycleMutationDialog(
         title: '$label$target？',
         label: label,
@@ -4390,7 +3942,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         restoring: restoring,
         group: group != null,
         recycleDisabled: disabled,
-        batchCount: batch?.length,
         isCurrent: () => valid() && matchesSelection(),
         isStaged: () => staged,
         retryBlocked: () => coordinator.retryBlocked,
@@ -4435,10 +3986,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() {
           clearSelection();
           navigationController.clearGroup();
-          if (batch != null) {
-            batchSelecting = false;
-            batchIDs.clear();
-          }
         });
         await loadGroups();
         if (valid()) await page(0);
@@ -5395,46 +4942,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
   }
 
-  Widget detailPanel() => batchSelecting
-      ? Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('已选择 ${batchIDs.length} 个条目'),
-              if (batchIDs.isNotEmpty && !recycledGroup) ...[
-                const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  children: [
-                    KTextAction.icon(
-                      key: const Key('batch-copy'),
-                      onPressed: commandHandler(AppCommand.batchCopy),
-                      icon: const Icon(Icons.copy_outlined),
-                      label: const Text('复制所选'),
-                    ),
-                    if (batchIDs.any((id) => !favoriteIDs.contains(id)))
-                      KTextAction.icon(
-                        key: const Key('batch-favorite'),
-                        onPressed: commandHandler(AppCommand.batchFavorite),
-                        icon: const Icon(Icons.star_border),
-                        label: const Text('收藏所选'),
-                      ),
-                    if (batchIDs.any(favoriteIDs.contains))
-                      KTextAction.icon(
-                        key: const Key('batch-unfavorite'),
-                        onPressed: commandHandler(AppCommand.batchUnfavorite),
-                        icon: const Icon(Icons.star_outline),
-                        label: const Text('取消收藏'),
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        )
-      : selectedReadingPane();
-
   Widget selectedReadingPane() {
     final current = token, id = selected, detail = selectedDetail;
     final request = selectionRequest, started = operation;
@@ -5540,7 +5047,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onSort: busy || editing || loadingFilteredEntries
           ? null
           : (value) => navigateEntries(order: value),
-      commands: batchSelecting ? entryListBatchCommands() : null,
       loading: loadingFilteredEntries,
       error: entryListError,
       onRetry: busy || editing || leaving ? null : () => unawaited(page(0)),
@@ -5549,17 +5055,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       selectedIcon: selectedIconBytes,
       compact: widget.listDensity == 'compact',
       onSelect: busy ? null : activateEntry,
-      rowLeading: batchSelecting
-          ? (entry) => KCheckbox(
-              key: Key("batch-check-${entry['id']}"),
-              value: batchIDs.contains(entry['id']),
-              onChanged: busy
-                  ? null
-                  : (_) {
-                      toggleBatchSelection(entry['id'] as String);
-                    },
-            )
-          : null,
       wrapRow: (entry, row) => GestureDetector(
         onSecondaryTapDown: (details) => unawaited(
           showEntryContextMenu(entry, details.globalPosition),
@@ -5574,53 +5069,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : (next) => navigateEntries(offset: next),
     );
   }
-
-  Widget entryListBatchCommands() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: Row(
-      children: [
-        Text(batchIDs.isEmpty ? '选择条目' : '已选 ${batchIDs.length}'),
-        const Spacer(),
-        if (batchIDs.isNotEmpty && !recycledGroup)
-          KIconButton(
-            key: const Key('batch-move'),
-            tooltip: '移动所选条目',
-            onPressed: commandHandler(AppCommand.batchMove),
-            icon: const Icon(Icons.drive_file_move_outlined, semanticLabel: '移动所选条目'),
-          ),
-        if (batchIDs.isNotEmpty) ...[
-          KIconButton(
-            key: const Key('batch-tags'),
-            tooltip: '添加标签',
-            onPressed: commandHandler(AppCommand.batchTags),
-            icon: const Icon(Icons.label_outline, semanticLabel: '为所选条目添加标签'),
-          ),
-          KIconButton(
-            key: const Key('batch-recycle'),
-            tooltip: recycledGroup ? '恢复所选条目' : '移入回收站',
-            onPressed: commandHandler(
-              recycledGroup ? AppCommand.batchRestore : AppCommand.batchTrash,
-            ),
-            icon: Icon(
-              recycledGroup ? Icons.restore_outlined : Icons.delete_outline,
-              semanticLabel: recycledGroup ? '恢复所选条目' : '移入回收站',
-            ),
-          ),
-        ],
-        KTextAction(
-          key: const Key('batch-cancel'),
-          onPressed: busy
-              ? null
-              : () => setState(() {
-                  batchSelecting = false;
-                  batchIDs.clear();
-                  selectionRequest++;
-                }),
-          child: const Text('取消'),
-        ),
-      ],
-    ),
-  );
 
   Widget unlockedWorkspace(
     WindowNavigation navigation,
@@ -5690,7 +5138,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ),
     entries: (_, _, onGroups) => entryListPane(onGroups),
     inspectorFocus: inspectorActionFocus,
-    inspector: (_) => workspaceOpen ? entryEditor() : detailPanel(),
+    inspector: (_) => workspaceOpen ? entryEditor() : selectedReadingPane(),
   );
 
   @override

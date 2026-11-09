@@ -16,7 +16,6 @@ class EntryListPane extends StatelessWidget {
     required this.header,
     required this.content,
     required this.footer,
-    this.commands,
     this.onGroups,
   });
 
@@ -36,13 +35,11 @@ class EntryListPane extends StatelessWidget {
     String? error,
     String? selected,
     Uint8List? selectedIcon,
-    Widget? commands,
     VoidCallback? onGroups,
     VoidCallback? onRetry,
     ValueChanged<EntryOrder>? onSort,
     ValueChanged<int>? onPage,
     ValueChanged<Map<String, dynamic>>? onSelect,
-    Widget? Function(Map<String, dynamic>)? rowLeading,
     Widget Function(Map<String, dynamic>, Widget)? wrapRow,
     Widget Function(Widget)? wrapContent,
   }) {
@@ -61,7 +58,6 @@ class EntryListPane extends StatelessWidget {
           selected: isSelected,
           compact: compact,
           iconBytes: isSelected ? selectedIcon : null,
-          leading: rowLeading?.call(entry),
           onTap: onSelect == null ? null : () => onSelect(entry),
         );
         return wrapRow?.call(entry, row) ?? row;
@@ -69,7 +65,6 @@ class EntryListPane extends StatelessWidget {
     );
     return EntryListPane(
       onGroups: onGroups,
-      commands: commands,
       header: EntryListHeader(
         section: section,
         tag: tag,
@@ -91,7 +86,6 @@ class EntryListPane extends StatelessWidget {
   }
 
   final Widget header, content, footer;
-  final Widget? commands;
   final VoidCallback? onGroups;
 
   @override
@@ -111,7 +105,6 @@ class EntryListPane extends StatelessWidget {
             ),
           ),
         header,
-        if (commands case final actions?) actions,
         Expanded(child: content),
         footer,
       ],
@@ -126,14 +119,12 @@ class EntryListRow extends StatelessWidget {
     required this.entry,
     this.selected = false,
     this.compact = false,
-    this.leading,
     this.iconBytes,
     this.onTap,
   });
 
   final Map<String, dynamic> entry;
   final bool selected, compact;
-  final Widget? leading;
   final Uint8List? iconBytes;
   final VoidCallback? onTap;
 
@@ -146,15 +137,14 @@ class EntryListRow extends StatelessWidget {
       subtitle: username,
       selected: selected,
       compact: compact,
-      leading: leading ??
-          EntryAvatar(
-            title: title ?? '',
-            username: username,
-            entryType: entry['entryType'] as String?,
-            iconIndex: entry['iconIndex'] as int?,
-            bytes: iconBytes,
-            size: KDesign.of(context).metrics.workspaceRowIcon,
-          ),
+      leading: EntryAvatar(
+        title: title ?? '',
+        username: username,
+        entryType: entry['entryType'] as String?,
+        iconIndex: entry['iconIndex'] as int?,
+        bytes: iconBytes,
+        size: KDesign.of(context).metrics.workspaceRowIcon,
+      ),
       onTap: onTap,
     );
   }

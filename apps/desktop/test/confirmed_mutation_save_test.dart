@@ -5,77 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'credential_save_test.dart' show nativeEvent;
 import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
 
-Future<void> selectBatch(WidgetTester tester, SyntheticCore core) async {
-  core.created.addAll([
-    {'id': 'batch-one', 'title': 'Batch one', 'username': 'one'},
-    {'id': 'batch-two', 'title': 'Batch two', 'username': 'two'},
-  ]);
-  await prepare(tester, core);
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-  await tester.tap(find.byKey(const Key('entry-0')));
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-  await tester.pumpAndSettle();
-}
-
 void main() {
-  testWidgets('batch copy confirms persistence before reporting completion', (
-    tester,
-  ) async {
-    final core = SyntheticCore();
-    await selectBatch(tester, core);
-    await tester.tap(find.byKey(const Key('batch-copy')));
-    await tester.pumpAndSettle();
-    expect(core.mutations, 1);
-    expect(core.saves, 1);
-    expect(core.dirty, false);
-    expect(find.textContaining('保存后生效'), findsNothing);
-  });
-  testWidgets(
-    'failed batch save retries only save and preserves frozen selection',
-    (tester) async {
-      final core = SyntheticCore()..failSave = true;
-      await selectBatch(tester, core);
-      await tester.tap(find.byKey(const Key('batch-copy')));
-      await tester.pumpAndSettle();
-      expect(core.mutations, 1);
-      expect(core.saves, 1);
-      expect(find.text('尚未保存'), findsOneWidget);
-      core.failSave = false;
-      await tester.tap(find.text('重试保存'));
-      await tester.pumpAndSettle();
-      expect(core.mutations, 1);
-      expect(core.saves, 2);
-      expect(core.dirty, false);
-    },
-  );
-  testWidgets('keeping failed batch does not claim saved or repeat copy', (
-    tester,
-  ) async {
-    final core = SyntheticCore()..failSave = true;
-    await selectBatch(tester, core);
-    await tester.tap(find.byKey(const Key('batch-copy')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('保留并关闭'));
-    await tester.pumpAndSettle();
-    expect(core.mutations, 1);
-    expect(core.saves, 1);
-    expect(core.dirty, true);
-    expect(find.text('已复制 2 个条目'), findsNothing);
-  });
-  testWidgets(
-    'batch copy automatically saves the previously submitted candidate',
-    (tester) async {
-      final core = SyntheticCore();
-      await selectBatch(tester, core);
-      core.dirty = true;
-      await tester.tap(find.byKey(const Key('batch-copy')));
-      await tester.pumpAndSettle();
-      expect(core.mutations, 1);
-      expect(core.saves, 2);
-      expect(core.dirty, isFalse);
-      expect(find.textContaining('请先保存或处理'), findsNothing);
-    },
-  );
   testWidgets(
     'move save failure freezes destination and retries without another move',
     (tester) async {
@@ -165,20 +95,6 @@ void main() {
       expect(core.historyTotal, history);
     },
   );
-  testWidgets('lock while failed batch retry is visible closes the retry UI', (
-    tester,
-  ) async {
-    final core = SyntheticCore()..failSave = true;
-    await selectBatch(tester, core);
-    await tester.tap(find.byKey(const Key('batch-copy')));
-    await tester.pumpAndSettle();
-    expect(find.text('尚未保存'), findsOneWidget);
-    await nativeEvent(tester, const MethodCall('locked'));
-    expect(find.text('尚未保存'), findsNothing);
-    expect(find.byKey(const Key('password')), findsOneWidget);
-    expect(core.mutations, 1);
-    expect(core.saves, 1);
-  });
   testWidgets('lock closes both attachment page and nested save retry', (
     tester,
   ) async {
