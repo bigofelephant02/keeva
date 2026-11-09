@@ -1114,6 +1114,15 @@ class CoreBridge {
             initializeVaultHost(result)
             return
         }
+        // The Flutter shell reads application preferences before the vault host is ready.
+        if call.method == "preferences" {
+            guard let preferences else {
+                result(FlutterError(code: "preferences", message: "无法读取应用设置，请重新打开应用。", details: nil))
+                return
+            }
+            result(preferences.transport)
+            return
+        }
         guard host != 0, kl_abi_version() == 27 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
@@ -1235,11 +1244,6 @@ class CoreBridge {
                 do { try navigationStore.save(location, source: sourceID); result(true) }
                 catch { result(FlutterError(code: "navigation_unavailable", message: "无法保存浏览位置", details: nil)) }
             }
-        case "preferences":
-            guard let preferences else {
-                result(FlutterError(code: "preferences", message: "无法读取应用设置，请重新打开应用。", details: nil)); return
-            }
-            result(preferences.transport)
         case "showSettingsWindow":
             result((NSApp.delegate as? AppDelegate)?.presentPreferences(nil) == true)
         case "open": select(args, result)
