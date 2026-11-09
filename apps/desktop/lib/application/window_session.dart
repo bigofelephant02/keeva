@@ -131,11 +131,15 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     return bound != null && identical(value, bound.window) ? bound.access : null;
   }
 
-  bool claimWorkspaceInitialization(RustVaultWorkspaceAccess access) {
-    if (_disposed || !identical(workspace, access) ||
-        identical(_initializedWorkspace, access)) return false;
+  bool Function()? beginWorkspaceInitialization(RustVaultWorkspaceAccess access) {
+    final window = value;
+    bool current() => !_disposed &&
+        identical(value, window) &&
+        identical(workspace, access) &&
+        access.active;
+    if (!current() || identical(_initializedWorkspace, access)) return null;
     _initializedWorkspace = access;
-    return true;
+    return current;
   }
 
   @visibleForTesting

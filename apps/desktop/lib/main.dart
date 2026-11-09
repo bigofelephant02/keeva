@@ -1235,10 +1235,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     RustVaultWorkspaceAccess access, {
     void Function(PlatformException)? onEditingReadFailure,
   }) async {
-    if (!sessionController.claimWorkspaceInitialization(access)) return;
+    final sessionIsCurrent = sessionController.beginWorkspaceInitialization(access);
+    if (sessionIsCurrent == null) return;
     final started = operation;
-    bool current() => mounted &&
-        started == operation && identical(workspaceAccess, access);
+    bool current() => mounted && sessionIsCurrent();
     await navigationController.initializeWorkspace(
       access: access,
       groups: groupList,
