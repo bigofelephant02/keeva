@@ -164,5 +164,5 @@ class UnsupportedLocations implements VaultLocations {
   @override
   Future<bool> close(String selection) async => unavailable();
   @override
-  Future<List<RecentLocation>> recent() async => unavailable();
+  Future<RecentLocation?> lastOpened() async => unavailable();
 }

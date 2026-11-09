@@ -74,7 +74,7 @@ abstract interface class VaultLocations {
   /// Must compare the exact selection. False means it was already replaced.
   /// Release access only: never delete a vault, recovery record or key.
   Future<bool> close(String selection);
-  Future<List<RecentLocation>> recent();
+  Future<RecentLocation?> lastOpened();
 }
 
 abstract interface class CoreRuntime {

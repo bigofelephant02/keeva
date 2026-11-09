@@ -37,15 +37,13 @@ void main() {
                 if (mode == 'unavailable')
                   throw PlatformException(code: 'preferences');
                 return {'restoreRecentVault': mode != 'disabled'};
-              case 'recentVaults':
+              case 'lastOpenedVault':
                 if (mode == 'records-unavailable') {
                   throw PlatformException(code: 'file_access');
                 }
                 return mode == 'empty'
-                    ? []
-                    : [
-                        {'id': 'synthetic-id', 'name': 'synthetic.kdbx'},
-                      ];
+                    ? null
+                    : {'id': 'synthetic-id', 'name': 'synthetic.kdbx'};
               case 'openRecent':
                 opened++;
                 expect((call.arguments as Map)['id'], 'synthetic-id');

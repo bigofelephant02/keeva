@@ -13,7 +13,6 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'recentVaults') return <Object>[];
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));

@@ -45,7 +45,7 @@ void main() {
   }
 
   Object? base(String method, Map args) => switch (method) {
-    'recentVaults' => [],
+    'lastOpenedVault' => null,
     'preferences' => {'restoreRecentVault': false},
     'clipboardContext' => 'synthetic-context',
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},

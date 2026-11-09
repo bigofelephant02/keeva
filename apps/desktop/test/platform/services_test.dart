@@ -164,7 +164,7 @@ void main() {
     });
     expect(await adapter.close('old'), isFalse);
   });
-  test('recent records reject duplicate identities', () async {
+  test('last opened vault rejects list payloads', () async {
     messenger.setMockMethodCallHandler(
       channel,
       (_) async => [
@@ -172,13 +172,13 @@ void main() {
         {'id': 'same', 'name': 'Synthetic B'},
       ],
     );
-    await expectLater(adapter.recent(), throwsA(isA<PlatformFailure>()));
+    await expectLater(adapter.lastOpened(), throwsA(isA<PlatformFailure>()));
   });
   test('unimplemented host never reports success or empty records', () async {
     final services = createPlatformServices(TargetPlatform.iOS);
     expect(services.capabilities, isEmpty);
     await expectLater(
-      services.locations.recent(),
+      services.locations.lastOpened(),
       throwsA(isA<PlatformFailure>()),
     );
     await expectLater(

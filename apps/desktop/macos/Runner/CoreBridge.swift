@@ -1073,10 +1073,11 @@ class CoreBridge {
             reset()
             channel?.invokeMethod("sessionRevoked", arguments: nil)
             result(true)
-        case "recentVaults":
+        case "lastOpenedVault":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                return try workspace.recentLocations().map { ["id": $0.sourceID.base64EncodedString(), "name": $0.filename] }
+                guard let location = try workspace.lastOpenedLocation() else { return NSNull() }
+                return ["id": location.sourceID.base64EncodedString(), "name": location.filename]
             }
         case "openRecent":
             guard args["selection"] as? String == selectionID, let value = args["id"] as? String,
@@ -1089,7 +1090,7 @@ class CoreBridge {
                 return DeferredResult.pending
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                guard try workspace.recentLocations().contains(where: { $0.sourceID == identity }) else { throw FileAccessFailure.notFound }
+                guard try workspace.lastOpenedLocation()?.sourceID == identity else { throw FileAccessFailure.notFound }
                 return try workspace.recentReadSelection(sourceID: identity)
             }
 

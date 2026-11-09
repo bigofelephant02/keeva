@@ -29,8 +29,8 @@ void main() {
       switch (call.method) {
         case 'open':
           return pending.future;
-        case 'recentVaults':
-          return [];
+        case 'lastOpenedVault':
+          return null;
         case 'closeSelection':
           closed.add((call.arguments as Map)['selection']);
           return true;
@@ -74,8 +74,8 @@ void main() {
             2 => pending.future,
             _ => null,
           };
-        case 'recentVaults':
-          return [];
+        case 'lastOpenedVault':
+          return null;
         default:
           return null;
       }
@@ -113,8 +113,8 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
-            case 'recentVaults':
-              return [];
+            case 'lastOpenedVault':
+              return null;
             case 'open':
               return {
                 'name': 'synthetic',
@@ -188,8 +188,8 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
-            case 'recentVaults':
-              return [];
+            case 'lastOpenedVault':
+              return null;
             case 'open':
               return {
                 'name': 'synthetic',

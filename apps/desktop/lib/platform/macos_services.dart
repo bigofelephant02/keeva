@@ -57,28 +57,14 @@ class MacosVaultLocations implements VaultLocations {
   Future<bool> close(String selection) async =>
       await call<bool>('closeSelection', {'selection': selection}) == true;
   @override
-  Future<List<RecentLocation>> recent() async {
-    final raw = await call<Object>('recentVaults');
-    if (raw is! List || raw.length > 10)
-      throw const PlatformFailure('invalid', '暂时无法读取最近记录');
-    final result = <RecentLocation>[];
-    final ids = <String>{};
-    for (final value in raw) {
-      if (value is! Map ||
-          value['id'] is! String ||
-          value['name'] is! String ||
-          (value['id'] as String).isEmpty ||
-          !ids.add(value['id'] as String)) {
-        throw const PlatformFailure('invalid', '暂时无法读取最近记录');
-      }
-      result.add(
-        RecentLocation(
-          id: value['id'] as String,
-          name: value['name'] as String,
-        ),
-      );
+  Future<RecentLocation?> lastOpened() async {
+    final raw = await call<Object>('lastOpenedVault');
+    if (raw == null) return null;
+    if (raw is! Map || raw['id'] is! String || raw['name'] is! String ||
+        (raw['id'] as String).isEmpty) {
+      throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
     }
-    return List.unmodifiable(result);
+    return RecentLocation(id: raw['id'] as String, name: raw['name'] as String);
   }
 }
 

@@ -42,7 +42,6 @@ class SyntheticCore {
   int unlockWriterAdmissions = 0;
   String? ordinaryUnlockTicket;
   bool conflictSave = false;
-  final List<Map<String, String>> recents = [];
   bool failRecentRead = false;
   int credentialChanges = 0;
   bool failCredentials = false,
@@ -260,10 +259,10 @@ class SyntheticCore {
         historyTotal++;
         dirty = true;
         return {'dirty': true, 'authorized': true};
-      case 'recentVaults':
+      case 'lastOpenedVault':
         if (failRecentRead)
           throw PlatformException(code: 'file_access', message: '无法读取最近记录');
-        return recents;
+        return null;
       case 'openRecent':
         opens++;
         return {'name': 'recent.kdbx', 'selection': expectedSource};

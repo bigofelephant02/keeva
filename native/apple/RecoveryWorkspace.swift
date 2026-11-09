@@ -281,24 +281,15 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             guard let saved = try Self.readLocation(directory: directory, name: name, sourceID: location.sourceID), saved.location == location else {
                 throw FileAccessFailure.conflict
             }
-            // Recents are optional platform metadata. A damaged/full index must
-            // never prevent authorization, saving or recovery of accepted edits.
-            // Its own list operation reports damage and offers explicit clearing.
-            if var recent = try? Self.readRecentIDs(directory: directory) {
-                recent.removeAll { $0 == location.sourceID }
-                recent.insert(location.sourceID, at: 0)
-                try? Self.writeRecentIDs(Array(recent.prefix(10)), lease: lease, directory: directory)
-            }
+            // Startup bookkeeping must never block a required bookmark update.
+            try? Self.writeLastOpenedID(location.sourceID, lease: lease, directory: directory)
             return saved
         }
     }
-    // Only random source identities live in the bounded recent index. Existing
-    // location records retain OS bookmarks; clearing recents never deletes drafts.
-    func recentLocations() throws -> [VaultLocation] {
+    func lastOpenedLocation() throws -> VaultLocation? {
         try withSources { _, directory in
-            try Self.readRecentIDs(directory: directory).compactMap { identity in
-                try Self.readLocation(directory: directory, name: Self.locationName(identity), sourceID: identity)?.location
-            }
+            guard let identity = try Self.readLastOpenedID(directory: directory) else { return nil }
+            return try Self.readLocation(directory: directory, name: Self.locationName(identity), sourceID: identity)?.location
         }
     }
     struct RecoveryCandidate: Sendable {
@@ -364,15 +355,10 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             names.append(name)
         }
     }
-    func clearRecentLocations() throws {
-        try withSources { lease, directory in
-            try Self.writeRecentIDs([], lease: lease, directory: directory)
-        }
-    }
     private static let recentMagic = Data("KLREC001".utf8)
-    private static func readRecentIDs(directory: Int32) throws -> [Data] {
+    private static func readLastOpenedID(directory: Int32) throws -> Data? {
         let fd = openat(directory, "recent.index", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-        if fd < 0 && errno == ENOENT { return [] }
+        if fd < 0 && errno == ENOENT { return nil }
         guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
         defer { Darwin.close(fd) }
         try requirePrivateFile(fd)
@@ -392,16 +378,17 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         guard bytes.prefix(8) == recentMagic, Data(SHA256.hash(data: bytes.dropLast(32))) == bytes.suffix(32) else {
             throw FileAccessFailure.invalidGrant
         }
+        // Older versions recorded up to ten identities, newest first.
         let identities = stride(from: 8, to: size - 32, by: 32).map { Data(bytes[$0..<$0+32]) }
         guard Set(identities).count == identities.count else { throw FileAccessFailure.invalidGrant }
-        return identities
+        return identities.first
     }
-    private static func writeRecentIDs(_ identities: [Data], lease: NativeWriteDirectoryLease, directory: Int32) throws {
-        guard identities.count <= 10, identities.allSatisfy({ $0.count == 32 }), Set(identities).count == identities.count else {
+    private static func writeLastOpenedID(_ identity: Data, lease: NativeWriteDirectoryLease, directory: Int32) throws {
+        guard identity.count == 32 else {
             throw FileAccessFailure.invalidGrant
         }
         var bytes = recentMagic
-        for identity in identities { bytes.append(identity) }
+        bytes.append(identity)
         bytes.append(contentsOf: SHA256.hash(data: bytes))
         let temporary = "recent-" + UUID().uuidString + ".pending"
         let fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)

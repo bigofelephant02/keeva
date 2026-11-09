@@ -54,8 +54,8 @@ class PreferencesBackend {
         return vaultName == null
             ? null
             : {'name': vaultName, 'selection': vaultCore.expectedSource};
-      case 'recentVaults':
-        return [];
+      case 'lastOpenedVault':
+        return null;
       default:
         return vaultCore.handle(call);
     }
