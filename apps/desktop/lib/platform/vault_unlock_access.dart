@@ -65,9 +65,9 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
 
   @override
   Future<VaultUnlockScope> prepare(String selection, String attempt, {required bool restoring}) async {
-    final Map<String, dynamic>? raw;
+    final Object? reply;
     try {
-      raw = await channel.invokeMapMethod<String, dynamic>(
+      reply = await channel.invokeMethod<Object>(
         restoring ? 'prepareRestoreUnlock' : 'prepareUnlock',
         {'selection': selection, 'attempt': attempt},
       );
@@ -75,6 +75,7 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
       // TODO: Register scoped unlock methods on new hosts.
       throw UnimplementedError('Vault unlock scope provider is not registered for this host');
     }
+    final raw = reply is Map ? reply : null;
     final host = raw?['host'], source = raw?['source'];
     final ticket = raw?['ticket'], editable = raw?['requestEditable'];
     final unlockAttempt = raw?['unlockAttempt'];
