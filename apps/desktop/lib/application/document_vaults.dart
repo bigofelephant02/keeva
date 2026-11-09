@@ -271,7 +271,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (current == null || !current()) return;
       try {
-        if (await _createWithDestination(access, title, password, generation, current)) {
+        if (await _createWithDestination(access, title, password, current)) {
           outcome = VaultCreationOutcome.opened;
         }
       } on PlatformException catch (failure) {
@@ -280,9 +280,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (outcome != VaultCreationOutcome.retrySameDestination &&
             outcome != VaultCreationOutcome.openCreated) {
           cancelCreation();
-        }
-        if (failure.code == 'core_15' && outcome == VaultCreationOutcome.checkDestination) {
-          throw const PlatformFailure('creation_unconfirmed', vaultCreationUnconfirmedMessage);
         }
         rethrow;
       }
@@ -294,7 +291,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     VaultCreationAccess access,
     String title,
     String password,
-    int generation,
     bool Function() current,
   ) async {
     final owner = _creationHost ??= core.createDocumentHost();

@@ -290,6 +290,15 @@ class VaultCreationAttempt {
       if (failure.code == 'core_13' || failure.code == 'file_access') {
         _renewScope = true;
       }
+      if (failure.code == 'core_15' &&
+          nextVaultCreationOutcome(this, failure: failure) ==
+              VaultCreationOutcome.checkDestination) {
+        throw PlatformException(
+          code: failure.code,
+          message: vaultCreationUnconfirmedMessage,
+          details: failure.details,
+        );
+      }
       rethrow;
     }
   }

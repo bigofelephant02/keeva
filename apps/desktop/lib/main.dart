@@ -3063,9 +3063,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         outcome,
         error: failure == null || failure.code == 'cancelled'
             ? null
-            : failure.code == 'core_15' &&
-                outcome == vault_creation.VaultCreationOutcome.checkDestination
-            ? vault_creation.vaultCreationUnconfirmedMessage
             : failure.message ?? '无法创建密码库，请重试',
       ));
     }
