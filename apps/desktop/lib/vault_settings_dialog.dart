@@ -72,13 +72,12 @@ class VaultSettingsDialog extends StatefulWidget {
     this.initialDraft,
     this.onDraftCaptured,
     this.canChangeCredentials = true,
-    this.allowCloseWhileStaged = true,
   });
   final VaultSettingsSnapshot snapshot;
   final VaultSettingsDraft? initialDraft;
   final ValueChanged<VaultSettingsDraft>? onDraftCaptured;
   final VaultSettingsInputs inputs;
-  final bool readOnly, canChangeCredentials, allowCloseWhileStaged;
+  final bool readOnly, canChangeCredentials;
   final Future<VaultSettingsSaveResult> Function(Map<String, dynamic>) apply;
 
   @override
@@ -95,7 +94,6 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   Map<String, dynamic>? pending;
   bool get current => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
   bool get editable => !widget.readOnly && !working && !staged && !retryBlocked;
-  bool get holdForSave => staged && !widget.allowCloseWhileStaged && !retryBlocked;
 
   @override
   void initState() {
@@ -363,9 +361,9 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !working && !holdForSave && (!changed || staged || retryBlocked),
+    canPop: !working && (!changed || staged || retryBlocked),
     onPopInvokedWithResult: (popped, _) {
-      if (!popped && !working && !holdForSave) setState(() => discarding = true);
+      if (!popped && !working) setState(() => discarding = true);
     },
     child: KAlertDialog(
       title: const Text('当前密码库设置'),
@@ -514,7 +512,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
             ]
           : [
               KTextAction(
-                onPressed: working || holdForSave
+                onPressed: working
                     ? null
                     : () {
                         if (changed && !staged && !retryBlocked) {

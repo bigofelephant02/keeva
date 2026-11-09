@@ -40,7 +40,6 @@ Widget moveMutationDialog({
   required Future<MutationSaveResult> Function(String, bool Function()) confirm,
   required ValueChanged<String> onSaved,
   required VoidCallback onConflict,
-  bool allowCloseWhileStaged = true,
   String? initialDestination,
   String? initialError,
   bool Function()? hasMore,
@@ -110,7 +109,7 @@ Widget moveMutationDialog({
         ),
         actions: [
           KTextAction(
-            onPressed: saving || (staged && !allowCloseWhileStaged)
+            onPressed: saving
                 ? null
                 : () => Navigator.pop(dialog, false),
             child: Text(staged ? '保留并关闭' : '取消'),

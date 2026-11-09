@@ -117,7 +117,6 @@ Widget groupEditorMutation({
   confirm,
   required VoidCallback onSaved,
   required VoidCallback onConflict,
-  bool allowCloseWhileStaged = true,
 }) {
   var saving = false;
   String? error;
@@ -133,9 +132,7 @@ Widget groupEditorMutation({
         saving: saving,
         staged: staged,
         error: error,
-        onCancel: staged && !allowCloseWhileStaged
-            ? null
-            : () => Navigator.pop(dialog, false),
+        onCancel: () => Navigator.pop(dialog, false),
         onSave: retryBlocked()
             ? null
             : () async {
