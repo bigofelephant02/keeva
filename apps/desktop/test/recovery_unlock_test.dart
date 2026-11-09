@@ -195,7 +195,6 @@ void main() {
           expect(arguments, {
             'selection': 'synthetic',
             'ticket': attempt,
-            'registration': null,
           });
           return true;
         default:

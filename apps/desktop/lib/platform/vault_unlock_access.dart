@@ -59,6 +59,7 @@ abstract interface class VaultUnlockAccess {
     required String ticket,
     required bool restoring,
     int? registration,
+    bool registrationKnown = false,
   });
   Future<void> revoke(BridgeUnlockState session);
 }
@@ -183,11 +184,12 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
     required String ticket,
     required bool restoring,
     int? registration,
+    bool registrationKnown = false,
   }) async {
     // False means this exact attempt is already absent.
     await _acknowledge(
       restoring ? 'endRestoreUnlockScope' : 'endUnlockEditingScope',
-      {'selection': selection, 'ticket': ticket, 'registration': registration},
+      {'selection': selection, 'ticket': ticket, if (registrationKnown) 'registration': registration},
     );
   }
 

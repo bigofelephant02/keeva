@@ -269,7 +269,8 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       selection: selection,
       ticket: attempt,
       restoring: restore,
-      registration: restore ? recovery?.registration : ordinaryRegistration ?? 0,
+      registration: restore ? recovery?.registration : ordinaryRegistration,
+      registrationKnown: true,
     );
   }
 

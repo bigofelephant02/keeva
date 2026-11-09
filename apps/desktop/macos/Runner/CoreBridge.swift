@@ -1468,11 +1468,12 @@ class CoreBridge {
             revokeSessionPresentation(invalidatePending: false)
             result(true)
         case "endRestoreUnlockScope":
-            guard Set(args.keys) == Set(["selection", "ticket", "registration"]),
+            let keys = Set(args.keys)
+            guard keys == Set(["selection", "ticket"]) || keys == Set(["selection", "ticket", "registration"]),
                   let choice = restoreUnlockSelection,
                   args["selection"] as? String == choice.selection,
                   args["ticket"] as? String == choice.ticket,
-                  args["registration"] is NSNull || args["registration"] as? UInt64 == choice.scope.registration else {
+                  args["registration"] == nil || args["registration"] as? UInt64 == choice.scope.registration else {
                 result(false); return
             }
             restoreUnlockSelection = nil
@@ -1545,11 +1546,14 @@ class CoreBridge {
                 try scope.adoptEditing(token: token, writer: writer, authority: authority, previous: nil)
             }
         case "endUnlockEditingScope":
-            guard Set(args.keys) == Set(["selection", "ticket", "registration"]),
+            let keys = Set(args.keys)
+            guard keys == Set(["selection", "ticket"]) || keys == Set(["selection", "ticket", "registration"]),
                   let choice = unlockEditingSelection,
                   args["selection"] as? String == choice.selection,
                   args["ticket"] as? String == choice.ticket,
-                  args["registration"] is NSNull || args["registration"] as? UInt64 == (choice.scope?.registration ?? 0) else {
+                  args["registration"] == nil ||
+                    (args["registration"] is NSNull && choice.scope == nil) ||
+                    (args["registration"] as? UInt64).map({ $0 == choice.scope?.registration }) == true else {
                 result(false); return
             }
             unlockEditingSelection = nil; choice.close()

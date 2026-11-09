@@ -293,11 +293,11 @@ void main() {
               expect(args.keys.toSet(), {
                 'selection',
                 'ticket',
-                'registration',
+                if (args.containsKey('registration')) 'registration',
               });
               expect(args['selection'], 'synthetic');
               expect(args['ticket'], attempt);
-              expect(args['registration'], anyOf(null, 0, 4));
+              expect(args['registration'], anyOf(null, 4));
               if (endError != null) throw endError!;
               if (api.attemptOwnsToken) {
                 api.cancelledUnclaimedTokens++;
@@ -456,7 +456,7 @@ void main() {
       'native:activate',
       'native:end',
     ]);
-    expect((native.last.arguments as Map)['registration'], 0);
+    expect((native.last.arguments as Map)['registration'], isNull);
   });
   test(
     'read-only unlock never creates a writer even when a grant exists',
