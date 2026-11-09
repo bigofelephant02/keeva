@@ -56,12 +56,17 @@ class VaultOpenFlow<T> {
     required bool Function() isCurrent,
     Future<bool> Function()? prepare,
     void Function()? onPrepared,
+    bool Function()? startupIsCurrent,
     required FutureOr<void> Function(T) adopt,
   }) async {
-    final current = await prepareSelectionChange(
-      isCurrent: isCurrent,
-      prepare: prepare,
-    );
+    final bool Function()? current;
+    if (startupIsCurrent == null) {
+      current = await prepareSelectionChange(isCurrent: isCurrent, prepare: prepare);
+    } else {
+      bool startupCurrent() => startupIsCurrent() && isCurrent();
+      if (!startupCurrent() || (prepare != null && !await prepare())) return false;
+      current = startupCurrent;
+    }
     if (current == null || !current()) return false;
     onPrepared?.call();
     if (!current()) return false;
@@ -166,17 +171,17 @@ class VaultOpenFlow<T> {
     required bool Function() isCurrent,
     required void Function() changed,
     required bool Function() canReopen,
-    required Future<void> Function(String) open,
+    required Future<void> Function(String, bool Function()) open,
     required void Function(PlatformFailure) onFailure,
   }) async {
     bool current() => active() && isCurrent();
     final selectionIntent = _selectionIntent;
     final revision = ++_revision;
-    bool canRestore() =>
+    bool startupIsCurrent() =>
         revision == _revision &&
         selectionIntent == _selectionIntent &&
-        current() &&
-        canReopen();
+        current();
+    bool canRestore() => startupIsCurrent() && canReopen();
     try {
       final bool restore;
       try {
@@ -199,7 +204,7 @@ class VaultOpenFlow<T> {
         return;
       }
       if (!canRestore()) return;
-      if (location != null) await open(location.id);
+      if (location != null) await open(location.id, startupIsCurrent);
     } finally {
       if (revision == _revision) {
         _restoring = false;

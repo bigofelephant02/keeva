@@ -1621,7 +1621,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> restoreStartupVault() async {
-    final started = operation;
+    var started = operation;
     await vaultOpenFlow.restore(
       readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
       active: () => mounted,
@@ -1629,7 +1629,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       changed: () => setState(() {}),
       onFailure: (failure) => error = failure.message,
       canReopen: () => name == null && !busy && !editing && !leaving,
-      open: (id) => open(recentID: id),
+      open: (id, current) => open(
+        recentID: id,
+        startupIsCurrent: current,
+        onSelectionStarted: (operation) => started = operation,
+      ),
     );
   }
 
@@ -1666,7 +1670,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> open({String? recentID}) async {
+  Future<void> open({
+    String? recentID,
+    bool Function()? startupIsCurrent,
+    ValueChanged<int>? onSelectionStarted,
+  }) async {
     if (busy || editing || leaving) return;
     var started = operation;
     var selecting = false;
@@ -1674,10 +1682,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       await platformCall(() => vaultOpenFlow.open(
         recentId: recentID,
+        startupIsCurrent: startupIsCurrent,
         isCurrent: current,
         prepare: mayLeave,
         onPrepared: () {
           started = advanceKeepingWorkspace();
+          onSelectionStarted?.call(started);
           selecting = true;
           setState(() {
             busy = true;

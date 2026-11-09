@@ -105,7 +105,7 @@ void main() {
         retainedSelection: () => null,
         release: (_) async {},
         choose: () async => fail('the picker must stay closed'),
-        reopen: (_) async => fail('recent file access must not be borrowed'),
+        reopen: (_, __) async => fail('recent file access must not be borrowed'),
         readLastOpened: () async => null,
       );
       final opening = flow.open(
@@ -265,7 +265,7 @@ void main() {
       isCurrent: () => true,
       changed: () {},
       canReopen: () => true,
-      open: (_) async => fail('a failed lookup cannot reopen a vault'),
+      open: (_, __) async => fail('a failed lookup cannot reopen a vault'),
       onFailure: (failure) => message = failure.message,
     );
 
@@ -296,7 +296,7 @@ void main() {
       isCurrent: () => true,
       changed: () {},
       canReopen: () => true,
-      open: (_) async => fail('a superseded restore cannot reopen a vault'),
+      open: (_, __) async => fail('a superseded restore cannot reopen a vault'),
       onFailure: (failure) => fail(failure.message),
     );
     await flow.restore(
@@ -305,7 +305,10 @@ void main() {
       isCurrent: () => true,
       changed: () {},
       canReopen: () => true,
-      open: (id) async => expect(id, latest.id),
+      open: (id, current) async {
+        expect(id, latest.id);
+        expect(current(), isTrue);
+      },
       onFailure: (failure) => fail(failure.message),
     );
     preference.complete(true);
@@ -333,7 +336,7 @@ void main() {
       isCurrent: () => true,
       changed: () {},
       canReopen: () => true,
-      open: (_) async => fail('the cancelled manual selection supersedes reopening'),
+      open: (_, __) async => fail('the cancelled manual selection supersedes reopening'),
       onFailure: (failure) => fail(failure.message),
     );
     await flow.open(

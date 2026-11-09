@@ -146,7 +146,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       changed: notifyListeners,
       onFailure: (failure) => error = failure.message,
       canReopen: () => _document == null && !busy,
-      open: (id) async { await openRecent(id); },
+      open: (id, current) async { await _open(id, startupIsCurrent: current); },
     );
   }
 
@@ -211,12 +211,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<bool> open() => _open(null);
 
-  Future<bool> _open(String? recentId) async {
+  Future<bool> _open(String? recentId, {bool Function()? startupIsCurrent}) async {
     var finished = false;
     final ran = await _run((generation) async {
       bool current() => !_disposed && generation == _generation;
       finished = await vaultOpenFlow.open(
         recentId: recentId,
+        startupIsCurrent: startupIsCurrent,
         isCurrent: current,
         prepare: () => _finishSubmittedChanges(generation),
         onPrepared: cancelCreation,
