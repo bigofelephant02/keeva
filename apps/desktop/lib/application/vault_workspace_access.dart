@@ -727,6 +727,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final access = _requireWriteAccess();
     bool current() => active && isSelected();
+    if (!current()) throw PlatformException(code: 'core_4', message: '编辑操作已失效');
+    if (submission.attachmentTokens.isNotEmpty && attachmentAccess == null) {
+      throw PlatformException(
+        code: 'attachment_unavailable',
+        message: '附件暂存授权已失效，请移除后重新添加附件。',
+      );
+    }
     await _authorizeMutation(revision, current);
     return commitEntryWorkspace(
       session,
