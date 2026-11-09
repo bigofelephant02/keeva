@@ -287,7 +287,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           onRejected: onRejected,
           restoringSubmittedSave: restoring,
         );
-      } on PlatformException {
+      } on PlatformException catch (failure) {
+        if (failure.code == 'vault_revocation_unconfirmed') {
+          if (current()) requireReopeningAfterConnectionLoss();
+          rethrow;
+        }
         if (!recoveryAuthenticationConflict || rechecked || !current()) rethrow;
         final status = await readRecoveryState(
           selection: selection,

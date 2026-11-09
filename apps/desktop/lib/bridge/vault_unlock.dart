@@ -438,7 +438,11 @@ Future<void> revokePlatformVaultUnlock(
   VaultUnlockAccess access,
   VaultUnlockReceipt result,
 ) async {
-  await access.revoke(result.session);
+  try {
+    await access.revoke(result.session);
+  } on Exception {
+    throw _revocationUnconfirmed();
+  }
 }
 
 PlatformException _revocationUnconfirmed() => PlatformException(
