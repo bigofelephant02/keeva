@@ -1298,23 +1298,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(clipboardContext?.refresh());
         return null;
       }
-      if (method == 'sourceChanging' && mounted) {
-        if (!creatingVault) dismissEditor();
-        setState(() {
-          clearView(selection: (
-            id: arguments is String ? arguments : null,
-            filename: null,
-          ));
-        });
-        return null;
-      }
-      if (method == 'sessionRevoked' && mounted && token != null) {
-        dismissEditor();
-        setState(() {
-          clearView(selection: (id: sourceSelection, filename: null));
-        });
-        return null;
-      }
       if (method == 'preferencesChanged' && mounted) {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(arguments);
         return null;
@@ -1349,6 +1332,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return await mayLeave();
       }
       return null;
+    }, onSourceChanging: (selection) {
+      if (!mounted) return;
+      if (!creatingVault) dismissEditor();
+      setState(() => clearView(selection: (id: selection, filename: null)));
+    }, onSessionRevoked: () {
+      if (!mounted || token == null) return;
+      dismissEditor();
+      setState(() => clearView(selection: (id: sourceSelection, filename: null)));
     });
     unawaited(restoreStartupVault());
   }

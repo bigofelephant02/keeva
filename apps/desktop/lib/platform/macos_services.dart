@@ -221,7 +221,11 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   }
 
   @override
-  void handleEvents(Future<Object?> Function(String, Object?)? handler) {
+  void handleEvents(
+    Future<Object?> Function(String, Object?)? handler, {
+    void Function(String?)? onSourceChanging,
+    void Function()? onSessionRevoked,
+  }) {
     channel.setMethodCallHandler(
       handler == null ? null : (call) async {
         if (call.method == 'locked') {
@@ -230,6 +234,18 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
         }
         if (call.method == 'lockRevocationFailed') {
           _systemLocks.addError(PlatformException(code: 'vault_revocation_unconfirmed'));
+          return null;
+        }
+        if (call.method == 'sourceChanging') {
+          final selection = call.arguments;
+          if (selection != null && (selection is! String || selection.isEmpty)) {
+            throw PlatformException(code: 'invalid_vault_selection');
+          }
+          onSourceChanging?.call(selection as String?);
+          return null;
+        }
+        if (call.method == 'sessionRevoked') {
+          onSessionRevoked?.call();
           return null;
         }
         if (call.method == 'windowActivity') {

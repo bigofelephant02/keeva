@@ -93,7 +93,11 @@ abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
   Stream<Object?> get systemLockEvents;
   Stream<WindowActivity> get inputActivity;
   Future<void> present(Map<String, Object?> state);
-  void handleEvents(Future<Object?> Function(String, Object?)? handler);
+  void handleEvents(
+    Future<Object?> Function(String, Object?)? handler, {
+    void Function(String?)? onSourceChanging,
+    void Function()? onSessionRevoked,
+  });
 }
 
 class PlatformServices {
