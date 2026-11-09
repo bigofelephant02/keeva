@@ -363,9 +363,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   final void Function(String name)? onVaultRenamed;
 
-  bool get canStageDocumentAttachment =>
-      writeAccess?.call() is AttachmentWriteAccess;
-
   Future<int?> addDocumentAttachment(
     String id,
     int revision, {

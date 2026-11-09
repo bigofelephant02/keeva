@@ -2108,7 +2108,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> toggleFavorite(String id) async {
     final current = token, started = operation;
     final access = workspaceAccess;
-    if (access == null || !access.canManageEntryMetadata || busy) return;
+    if (access == null || busy) return;
     bool isCurrent() =>
         mounted && started == operation && identical(current, token);
     try {
@@ -4416,7 +4416,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onLoadMoreAttachments: loadMoreWorkspaceAttachments,
           addedAttachments: workspaceAddedAttachments,
           onAddAttachment: !selectingWorkspaceAttachment &&
-                  workspaceAccess?.canStageDocumentAttachment == true
+                  access?.writeAccess != null
               ? stageWorkspaceAttachment
               : null,
           onRemoveAddedAttachment: removeWorkspaceAttachment,
