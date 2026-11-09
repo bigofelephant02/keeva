@@ -35,7 +35,7 @@ class KDesign extends ThemeExtension<KDesign> {
   KTypography get typography =>
       KTypography(profile, platform: typographyPlatform);
 
-  /// Optional host override for design previews; omitted by product themes.
+  /// Selects host glyphs independently of layout and interaction profile.
   final TargetPlatform? typographyPlatform;
   final KColorway colorway;
   final Color? sourceColor;
@@ -116,7 +116,7 @@ class KDesign extends ThemeExtension<KDesign> {
     );
   }
 
-  ThemeData theme() {
+  ThemeData theme({TargetPlatform? platform}) {
     final scheme = ColorScheme(
       brightness: brightness,
       secondary: accent,
@@ -169,11 +169,7 @@ class KDesign extends ThemeExtension<KDesign> {
       useMaterial3: false,
       brightness: brightness,
       colorScheme: scheme,
-      platform: switch (profile) {
-        KProfile.desktop => TargetPlatform.macOS,
-        KProfile.ios => TargetPlatform.iOS,
-        KProfile.android || KProfile.compact => TargetPlatform.android,
-      },
+      platform: platform,
       fontFamily: family,
       scaffoldBackgroundColor: background,
       canvasColor: surface,

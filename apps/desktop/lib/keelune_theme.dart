@@ -82,7 +82,7 @@ abstract final class KeepluneTheme {
       highContrast: highContrast,
       colorway: colorway,
     );
-    final base = d.theme();
+    final base = d.theme(platform: hostPlatform);
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(KRadius.controlFor(d.profile)),
     );
@@ -94,7 +94,6 @@ abstract final class KeepluneTheme {
       shape: WidgetStatePropertyAll(shape),
     );
     return base.copyWith(
-      platform: hostPlatform,
       colorScheme: base.colorScheme.copyWith(
         surfaceContainer: d.navigation,
         surfaceContainerLow: d.background,

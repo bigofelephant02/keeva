@@ -22,7 +22,7 @@ KDesign _design(BuildContext context) {
 }
 
 Widget _surface(BuildContext context, Widget child) => Theme(
-  data: _design(context).theme().copyWith(platform: Theme.of(context).platform),
+  data: _design(context).theme(platform: Theme.of(context).platform),
   child: child,
 );
 

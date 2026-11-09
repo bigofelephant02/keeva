@@ -13,7 +13,7 @@ KDesign entryDesign(BuildContext context) {
 }
 
 ThemeData entryTheme(BuildContext context, {KColorway? colorway}) =>
-    entryDesign(context).copyWith(colorway: colorway).theme().copyWith(
+    entryDesign(context).copyWith(colorway: colorway).theme(
       platform: Theme.of(context).platform,
     );
 

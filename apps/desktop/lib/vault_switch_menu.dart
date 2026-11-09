@@ -26,7 +26,7 @@ class VaultSwitchMenu extends StatelessWidget {
     final design = entryDesign(context);
     final menu = KMenuMetrics(design.profile);
     return Theme(
-      data: design.theme().copyWith(platform: Theme.of(context).platform),
+      data: design.theme(platform: Theme.of(context).platform),
       child: KMenu<VaultMenuAction>(
         tooltip: '切换密码库',
         enabled: enabled,

@@ -24,6 +24,18 @@ const entries = Key('test-entries');
 const detail = Key('test-detail');
 
 void main() {
+  test('layout profiles leave host interaction platform independent', () {
+    for (final platform in [TargetPlatform.macOS, TargetPlatform.linux]) {
+      for (final profile in KProfile.values) {
+        final design = KDesign(profile: profile, brightness: Brightness.light);
+        expect(design.theme().platform, ThemeData().platform);
+        final theme = design.theme(platform: platform);
+        expect(theme.platform, platform);
+        expect(theme.extension<KDesign>()?.profile, profile);
+      }
+    }
+  });
+
   testWidgets('idle lock is owned by the current workspace session', (tester) async {
     var locks = 0;
     final commands = ActionRegistry({
