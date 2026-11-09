@@ -66,7 +66,7 @@ Future<VaultRecoveryStatus> readRecoveryState({
     // TODO: Supply scoped recovery reads when bringing up each host.
     throw UnimplementedError('Recovery read access is not configured for this host');
   }
-  RecoveryDirectoryLease? lease;
+  final RecoveryDirectoryLease lease;
   try {
     lease = await access(selection);
   } on PlatformException catch (failure) {
@@ -77,10 +77,6 @@ Future<VaultRecoveryStatus> readRecoveryState({
   } catch (_) {
     if (!isCurrent()) throw _stale();
     throw _unavailable();
-  }
-  if (lease == null) {
-    if (!isCurrent()) throw _stale();
-    return VaultRecoveryStatus.none;
   }
   final VaultRecoveryStatus status;
   try {

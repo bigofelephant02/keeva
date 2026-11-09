@@ -74,7 +74,7 @@ class _RecoveryFiles extends _Files implements DocumentRecoveryAccess {
   Future<SelectedDocument> refresh(String selectionId) async => document;
 
   @override
-  Future<int?> openRecoveryRead(String selection, BigInt host, BigInt source) async {
+  Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) async {
     expect(selection, location.id);
     expect(host, BigInt.one);
     expect(source, BigInt.two);

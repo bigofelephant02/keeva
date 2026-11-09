@@ -45,14 +45,10 @@ DirectoryGrant* DirectoryGrant::OpenCanonical(const char* path) {
   return nullptr;
 }
 
-DirectoryGrant* DirectoryGrant::OpenPrivate(const char* path, bool* missing) {
-  if (missing != nullptr) *missing = false;
+DirectoryGrant* DirectoryGrant::OpenPrivate(const char* path) {
   if (path == nullptr) return nullptr;
   const int descriptor = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-  if (descriptor < 0) {
-    if (missing != nullptr) *missing = errno == ENOENT;
-    return nullptr;
-  }
+  if (descriptor < 0) return nullptr;
   struct stat info {};
   if (fstat(descriptor, &info) != 0 || !IsPrivate(info)) {
     close(descriptor);

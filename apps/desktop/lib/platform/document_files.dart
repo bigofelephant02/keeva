@@ -11,9 +11,9 @@ abstract interface class DocumentFiles {
   Future<SelectedDocument> refresh(String selectionId);
 }
 
-/// Optional file-system capability for inspecting private recovery records.
+/// Scoped file-system capability for inspecting private recovery records.
 abstract interface class DocumentRecoveryAccess {
-  Future<int?> openRecoveryRead(String selection, BigInt host, BigInt source);
+  Future<int> openRecoveryRead(String selection, BigInt host, BigInt source);
   Future<void> closeRecoveryRead(BigInt host, int registration);
   Future<int> openRestoreScope(String selection, BigInt host, BigInt source);
   Future<void> closeRestoreScope(BigInt host, int registration);

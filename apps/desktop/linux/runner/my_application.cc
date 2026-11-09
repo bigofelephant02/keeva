@@ -266,10 +266,8 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
         g_autofree gchar* recovery = g_build_filename(
             g_get_user_state_dir(), "keelune", "recovery", nullptr);
         if (g_strcmp0(parent, canonical) == 0 &&
-            (read_only || g_mkdir_with_parents(recovery, 0700) == 0)) {
-          bool missing = false;
-          auto* store = DirectoryGrant::OpenPrivate(recovery, &missing);
-          if (read_only && missing) status = KL_OK;
+            g_mkdir_with_parents(recovery, 0700) == 0) {
+          auto* store = DirectoryGrant::OpenPrivate(recovery);
           if (store != nullptr && save) {
             if (auto* vault = DirectoryGrant::OpenCanonical(canonical)) {
               auto* scopes = new DocumentDirectoryScopes{
@@ -318,12 +316,12 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
     }
     dlclose(library);
   }
-  if (status != KL_OK) {
+  if (status != KL_OK || (prepare && registration == 0)) {
     fl_method_call_respond_error(call, "file_access", "无法取得密码库恢复目录授权。", nullptr, nullptr);
     return;
   }
   g_autoptr(FlValue) value = prepare
-      ? (registration == 0 ? fl_value_new_null() : fl_value_new_int(registration))
+      ? fl_value_new_int(registration)
       : fl_value_new_bool(true);
   fl_method_call_respond_success(call, value, nullptr);
 }

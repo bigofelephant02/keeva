@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 
 import 'document_files.dart';
 
-typedef RecoveryDirectoryAccess = Future<RecoveryDirectoryLease?> Function(
+typedef RecoveryDirectoryAccess = Future<RecoveryDirectoryLease> Function(
   String selection,
 );
 
@@ -26,9 +26,8 @@ class DocumentRecoveryDirectoryAccess {
   final DocumentRecoveryAccess access;
   final BigInt host, source;
 
-  Future<RecoveryDirectoryLease?> borrowRead(String selection) async {
+  Future<RecoveryDirectoryLease> borrowRead(String selection) async {
     final registration = await access.openRecoveryRead(selection, host, source);
-    if (registration == null) return null;
     return RecoveryDirectoryLease(
       host: host,
       source: source,
@@ -53,17 +52,17 @@ class ChannelRecoveryDirectoryAccess {
 
   final MethodChannel channel;
 
-  Future<RecoveryDirectoryLease?> borrowRead(String selection) =>
+  Future<RecoveryDirectoryLease> borrowRead(String selection) =>
       _borrow(selection, 'prepareRecoveryReadScope', 'closeRecoveryReadScope');
 
-  Future<RecoveryDirectoryLease?> borrowCleanup(String selection) => _borrow(
+  Future<RecoveryDirectoryLease> borrowCleanup(String selection) => _borrow(
     selection,
     'prepareCleanupRecoveryScope',
     'closeCleanupRecoveryScope',
     forCleanup: true,
   );
 
-  Future<RecoveryDirectoryLease?> _borrow(
+  Future<RecoveryDirectoryLease> _borrow(
     String selection,
     String prepareMethod,
     String closeMethod, {

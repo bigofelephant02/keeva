@@ -13,7 +13,7 @@ class DirectoryGrant {
  public:
   static DirectoryGrant* Open(const char* path);
   static DirectoryGrant* OpenCanonical(const char* path);
-  static DirectoryGrant* OpenPrivate(const char* path, bool* missing = nullptr);
+  static DirectoryGrant* OpenPrivate(const char* path);
   static void Retain(void* context);
   static void Release(void* context);
 

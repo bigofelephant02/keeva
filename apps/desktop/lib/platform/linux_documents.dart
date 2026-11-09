@@ -118,12 +118,16 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<int?> openRecoveryRead(String selection, BigInt host, BigInt source) =>
-      _channel.invokeMethod<int>('prepareDocumentRecoveryReadScope', {
-        'selection': selection,
-        'host': host.toInt(),
-        'source': source.toInt(),
-      });
+  Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) async {
+    final registration = await _channel.invokeMethod<int>(
+      'prepareDocumentRecoveryReadScope',
+      {'selection': selection, 'host': host.toInt(), 'source': source.toInt()},
+    );
+    if (registration == null || registration <= 0) {
+      throw PlatformException(code: 'recovery_unavailable');
+    }
+    return registration;
+  }
 
   @override
   Future<void> closeRecoveryRead(BigInt host, int registration) async {
