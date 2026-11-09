@@ -313,12 +313,11 @@ void main() {
     });
   }
 
-  for (final outcome in ['saved', 'rejected', 'uncertain', 'password', 'late lock']) {
-    test('document recovery only publishes a confirmed save: $outcome', () async {
+  for (final outcome in ['claimed', 'rejected', 'password', 'late lock']) {
+    test('document recovery hands off only a current claimed session: $outcome', () async {
       final recovery = RecoverySaveApi();
       RustLib.dispose();
       RustLib.initMock(api: recovery);
-      if (outcome == 'uncertain') recovery.failure = frb.BridgeSaveError.commitUncertain;
       if (outcome == 'password') {
         recovery.restoreFailure = frb.BridgeRecoveryUnlockError.authenticationFailed;
       }
@@ -326,34 +325,21 @@ void main() {
         outcome != 'rejected',
         duringClose: outcome == 'late lock' ? () => current = false : null,
       );
-      const linux = MethodChannel('test/linux-recovery-save');
-      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      final saves = <String>[];
-      messenger.setMockMethodCallHandler(linux, (call) async {
-        saves.add(call.method);
-        return call.method == 'prepareDocumentSaveScope' ? 23 : true;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
-
-      final restore = restoreDocumentAndSave(
+      final restore = unlockRecoveredDocument(
         host: BigInt.two,
         source: BigInt.from(3),
         selection: 'synthetic',
         password: 'synthetic-only',
         access: access,
-        saveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-          writer, () => const frb.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12), channel: linux,
-        ),
         isCurrent: () => current,
       );
-      if (outcome == 'saved') {
+      if (outcome == 'claimed') {
         final restored = await restore;
         expect(restored.session.handle, 1);
         expect(restored.writer, 17);
       } else {
         final code = switch (outcome) {
           'password' => 'core_5',
-          'uncertain' => 'core_15',
           _ => 'core_4',
         };
         await expectLater(
@@ -361,13 +347,9 @@ void main() {
           throwsA(isA<PlatformException>().having((error) => error.code, 'code', code)),
         );
       }
-      final attemptedSave = outcome != 'rejected' && outcome != 'password';
       expect(access.calls, ['open', if (outcome != 'password') 'claim', 'close']);
-      expect(recovery.abandoned, ['rejected', 'uncertain'].contains(outcome) ? 1 : 0);
-      expect(recovery.calls, attemptedSave ? 1 : 0);
-      expect(saves, !attemptedSave
-          ? isEmpty
-          : ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
+      expect(recovery.abandoned, ['rejected', 'late lock'].contains(outcome) ? 1 : 0);
+      expect(recovery.calls, 0);
     });
   }
 

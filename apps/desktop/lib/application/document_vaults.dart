@@ -6,6 +6,7 @@ import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
 import '../platform/recovery_directory_access.dart';
 import '../bridge/document_restore.dart';
+import '../bridge/session_write_state.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/vault_creation_access.dart';
 import '../preferences_dialog.dart';
@@ -426,13 +427,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             'Document recovery save access is not configured for this host',
           );
         }
-        restored = await restoreDocumentAndSave(
+        restored = await unlockRecoveredDocument(
           host: owner,
           source: source,
           selection: selection,
           password: password,
           access: recovery,
-          saveAccess: saveAccess,
           isCurrent: current,
         );
       } else if (disposition != VaultRecoveryStatus.none) {
@@ -483,6 +483,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final writer = receipt.writer;
       final published = await _windowSession.confirmAndPublish(
         receipt,
+        restoringSubmittedSave: resumingSave,
         operation: generation,
         isCurrent: current,
         onRejected: () async {
@@ -511,6 +512,27 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (!published && !_disposed && generation == _generation) {
         throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
+      }
+      final recoveredWorkspace = workspace;
+      if (published && resumingSave && recoveredWorkspace is RustVaultWorkspaceAccess) {
+        bool sameSession() => current() && identical(workspace, recoveredWorkspace);
+        try {
+          await resumeSubmittedVaultSave(
+            receipt.session,
+            isCurrent: sameSession,
+            requireWriter: true,
+            save: (revision) async {
+              await recoveredWorkspace.saveWorkspace(
+                expectedRevision: revision,
+                isCommandCurrent: sameSession,
+              );
+            },
+          );
+        } on PlatformException catch (issue) {
+          if (!sameSession()) return;
+          if (issue.code == 'core_10') recoveredWorkspace.blockDocumentWrites();
+          error = submittedSaveFailureMessage(issue);
+        }
       }
     } catch (_) {
       if (_host == owner) {

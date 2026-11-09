@@ -1755,16 +1755,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       var keepRestoredSession = false, resumedSaved = false;
       var resumedSaveConflict = false;
       PlatformException? resumeIssue;
-      String resumedMessage(PlatformException issue) {
-        if (resumedSaved)
-          return '上次修改已保存，但暂时无法刷新界面。${issue.message ?? '请稍后重试。'}';
-        if (issue.code == 'core_10')
-          return '已找回上次修改，但文件随后被其他应用更新，未覆盖原文件。修改仍保留。';
-        if (issue.code == 'core_15' || issue.code == 'save_unconfirmed') {
-          return '已找回上次修改，但暂时无法确认保存结果。内容仍保留，请稍后重试。';
-        }
-        return '已找回上次修改，但暂时无法保存。${issue.message ?? '请稍后重试。'} 内容仍保留。';
-      }
 
       try {
         if (unlockAccess == null) {
@@ -1849,14 +1839,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
         );
         if (current() && resumeIssue != null) {
-          setState(() => error = resumedMessage(resumeIssue!));
+          setState(() => error = state_bridge.submittedSaveFailureMessage(
+            resumeIssue!,
+            saved: resumedSaved,
+          ));
         }
       } on PlatformException catch (issue) {
         if (keepRestoredSession) {
           // A submitted save has already been recovered. Keep its sole live
           // model on IO/view failure; lock/source changes revoke it separately.
           if (current() && identical(token, restoredReference)) {
-            setState(() => error = resumedMessage(issue));
+            setState(() => error = state_bridge.submittedSaveFailureMessage(
+              issue,
+              saved: resumedSaved,
+            ));
           }
         } else if (resumeSubmittedSave &&
             !authenticated &&

@@ -1,9 +1,6 @@
 import 'package:flutter/services.dart';
 
 import '../platform/document_files.dart';
-import '../platform/safe_write_access.dart';
-import 'safe_save.dart';
-import 'session_write_state.dart';
 import 'vault_unlock.dart'
     show
         VaultUnlockReceipt,
@@ -13,14 +10,13 @@ import 'vault_unlock.dart'
         verifyRecoveryWriter,
         verifyVaultUnlockSession;
 
-/// Resume a submitted save using the Rust recovery receipt and scoped writer.
-Future<VaultUnlockReceipt> restoreDocumentAndSave({
+/// Claim the recovered Rust session while its platform scope is live.
+Future<VaultUnlockReceipt> unlockRecoveredDocument({
   required BigInt host,
   required BigInt source,
   required String selection,
   required String password,
   required DocumentRestoreAccess access,
-  required SafeWriteAccess Function(int writer) saveAccess,
   required bool Function() isCurrent,
 }) async {
   PlatformException stale() =>
@@ -51,20 +47,6 @@ Future<VaultUnlockReceipt> restoreDocumentAndSave({
     if (!isCurrent() || !await access.claimRecovery(receipt) || !isCurrent()) {
       throw stale();
     }
-
-    await resumeSubmittedVaultSave(
-      session,
-      isCurrent: isCurrent,
-      requireWriter: true,
-      save: (revision) async {
-        await safeSaveVault(
-          session,
-          expectedRevision: revision,
-          isCurrent: isCurrent,
-          access: saveAccess(writer),
-        );
-      },
-    );
   } catch (_) {
     if (accepted != null) await abandonVaultUnlockReceipt(accepted);
     rethrow;
@@ -72,7 +54,7 @@ Future<VaultUnlockReceipt> restoreDocumentAndSave({
     try {
       await access.closeRestoreScope(host, registration);
     } catch (_) {
-      // A lost close acknowledgement does not change the Rust save outcome.
+      // A lost close acknowledgement does not undo an accepted claim.
     }
   }
   final restored = accepted!;

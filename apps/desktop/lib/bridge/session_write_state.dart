@@ -74,6 +74,19 @@ Future<void> resumeSubmittedVaultSave(
   await save(state.revision.toInt());
 }
 
+String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}) {
+  if (saved) {
+    return '上次修改已保存，但暂时无法刷新界面。${issue.message ?? '请稍后重试。'}';
+  }
+  if (issue.code == 'core_10') {
+    return '已找回上次修改，但文件随后被其他应用更新，未覆盖原文件。修改仍保留。';
+  }
+  if (issue.code == 'core_15' || issue.code == 'save_unconfirmed') {
+    return '已找回上次修改，但暂时无法确认保存结果。内容仍保留，请稍后重试。';
+  }
+  return '已找回上次修改，但暂时无法保存。${issue.message ?? '请稍后重试。'} 内容仍保留。';
+}
+
 /// Acquires write authority for the exact clean revision observed before the
 /// system prompt. A revoked command or a refused grant never reaches a write.
 Future<frb.BridgeSessionWriteState?> authorizeCleanSessionWrite(

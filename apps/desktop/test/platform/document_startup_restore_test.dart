@@ -1123,9 +1123,9 @@ void main() {
       'closeDocumentRecoveryReadScope',
       'prepareDocumentRestoreScope',
       'claimDocumentRecovery',
+      'closeDocumentRestoreScope',
       'prepareDocumentSaveScope',
       'closeDocumentSaveScope',
-      'closeDocumentRestoreScope',
     ]);
 
     final workspace = model.workspace as RustVaultWorkspaceAccess;
