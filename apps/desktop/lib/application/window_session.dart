@@ -84,6 +84,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       super(WindowSession(operation: 0));
 
   final VoidCallback? _resetNavigation;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   /// Opaque selection identity and its file label, retained while locked.
   ({String id, String? filename})? _selection;
@@ -304,14 +311,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           access != null &&
           identical(workspace, access);
       if (access == null || !publishedIsCurrent()) {
-        await _rejectUnlock(receipt, onRejected);
+        await rejectUnlock(receipt, onRejected);
         return null;
       }
       final recoveredSave = restoring
           ? await _resumePublishedSave(access, publishedIsCurrent, onRecoverySaveStarted)
           : null;
       if (!publishedIsCurrent()) {
-        await _rejectUnlock(receipt, onRejected);
+        await rejectUnlock(receipt, onRejected);
         return null;
       }
       return (
@@ -368,11 +375,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       if (!published) clearSession();
       return published ? receipt : null;
     } finally {
-      if (!published) await _rejectUnlock(receipt, onRejected);
+      if (!published) await rejectUnlock(receipt, onRejected);
     }
   }
 
-  Future<void> _rejectUnlock(
+  Future<void> rejectUnlock(
     VaultUnlockReceipt receipt,
     Future<void> Function(VaultUnlockReceipt) onRejected,
   ) async {
@@ -383,6 +390,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         await onRejected(receipt);
       } on Exception {
         // A revoked host may have already returned this exact grant.
+      } finally {
+        if (!_disposed && identical(value.session, receipt.session)) {
+          clearSession(preserveVaultTitle: true);
+        }
       }
     }
   }

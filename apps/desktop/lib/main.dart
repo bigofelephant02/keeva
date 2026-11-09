@@ -1767,6 +1767,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       });
       final services = ref.read(platformServicesProvider);
       late final unlockAccess = services.requireVaultUnlockAccess();
+      Future<void> revokePresentation(VaultUnlockReceipt receipt) =>
+          revokePlatformVaultUnlock(unlockAccess, receipt);
       VaultUnlockReceipt? acceptedUnlock;
       bool Function()? restoredSessionIsCurrent;
       var keepRestoredSession = false, resumedSaved = false;
@@ -1800,7 +1802,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
           createWorkspace: (receipt, isCurrent, _) =>
               createWorkspaceAccess(receipt.session, isCurrent),
-          onRejected: (receipt) => revokePlatformVaultUnlock(unlockAccess, receipt),
+          onRejected: revokePresentation,
           onRecoverySaveStarted: (isCurrent) {
             restoredSessionIsCurrent = isCurrent;
             keepRestoredSession = true;
@@ -1815,7 +1817,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         final receipt = result.receipt;
         acceptedUnlock = receipt;
         if (!result.isCurrent()) {
-          await revokeVaultUnlockResult(unlockAccess, receipt);
+          await sessionController.rejectUnlock(receipt, revokePresentation);
           return;
         }
         if (result.recoveredSave case final resume?) {
@@ -1854,15 +1856,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ));
           }
         } else {
-          if (acceptedUnlock != null)
-            await revokeVaultUnlockResult(unlockAccess, acceptedUnlock);
-          if (current()) {
-            setState(() {
-              if (acceptedUnlock != null) {
-                sessionController.clearSession(preserveVaultTitle: true);
-              }
-              if (issue.code != 'cancelled') failure(issue);
-            });
+          if (acceptedUnlock != null) {
+            await sessionController.rejectUnlock(acceptedUnlock, revokePresentation);
+          }
+          if (current() && issue.code != 'cancelled') {
+            setState(() => failure(issue));
           }
         }
       } finally {
