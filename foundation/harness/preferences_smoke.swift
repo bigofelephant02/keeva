@@ -64,20 +64,20 @@ private func check(_ value: @autoclosure () -> Bool, _ line: Int = #line) throws
         let groupID = UUID().uuidString
         guard let group = NativeNavigationLocation(transport: ["section": "group", "group": groupID]),
               let favorites = NativeNavigationLocation(transport: ["section": "favorites"]) else { throw Check.failed(#line) }
-        try check(navigation.load(source: source) == nil)
+        try check(try navigation.load(source: source) == nil)
         try navigation.save(group, source: source)
         try navigation.save(favorites, source: other)
-        try check(NativeNavigationStore(defaults: defaults).load(source: source) == group)
-        try check(navigation.load(source: other) == favorites)
+        try check(try NativeNavigationStore(defaults: defaults).load(source: source) == group)
+        try check(try navigation.load(source: other) == favorites)
         for bad: [String: Any] in [
             ["section": "group", "group": "not-a-uuid"],
             ["section": "all", "group": groupID],
             ["section": "favorites", "query": "synthetic-query"],
-            ["section": "entry"], ["section": "all", "group": 1]
+            ["section": "entry"], ["section": "recent"], ["section": "all", "group": 1]
         ] { try check(NativeNavigationLocation(transport: bad) == nil) }
         for value in 3...13 { try navigation.save(favorites, source: Data(repeating: UInt8(value), count: 32)) }
-        try check(navigation.load(source: source) == nil)
-        navigation.clear(); try check(navigation.load(source: other) == nil)
+        try check(try navigation.load(source: source) == nil)
+        navigation.clear(); try check(try navigation.load(source: other) == nil)
         var disabled = NativeAppPreferences(); disabled.restoreRecentVault = false
         try store.save(disabled); defaults.synchronize()
         let disabledChild = Process(); disabledChild.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]); disabledChild.arguments = ["--cold-disabled", suite]

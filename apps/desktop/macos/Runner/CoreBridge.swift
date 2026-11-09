@@ -975,7 +975,8 @@ class CoreBridge {
             }
             guard preferences.restoreNavigation else { result(call.method == "navigationLocation" ? nil : false); return }
             if call.method == "navigationLocation" {
-                result(navigationStore.load(source: sourceID)?.transport)
+                do { result(try navigationStore.load(source: sourceID)?.transport) }
+                catch { result(FlutterError(code: "navigation_unavailable", message: "无法读取浏览位置", details: nil)) }
             } else {
                 guard let raw = args["location"] as? [String: Any],
                       let location = NativeNavigationLocation(transport: raw) else {

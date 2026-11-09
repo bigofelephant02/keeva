@@ -98,7 +98,21 @@ struct NativeIdleLockPolicy {
 // Opaque routing identifiers only; never persist names, queries or entry content.
 // This is presentation state, not permission to open or unlock a vault.
 struct NativeNavigationLocation: Codable, Equatable {
-    enum Section: String, Codable { case all, favorites, recent, group }
+    enum Section: String, Codable {
+        case all, favorites, group
+
+        init(from decoder: Decoder) throws {
+            let value = try decoder.singleValueContainer()
+            let name = try value.decode(String.self)
+            if name == "recent" {
+                self = .all
+            } else if let section = Self(rawValue: name) {
+                self = section
+            } else {
+                throw DecodingError.dataCorruptedError(in: value, debugDescription: "Invalid navigation section")
+            }
+        }
+    }
     let section: Section
     let group: String?
     var valid: Bool {
@@ -122,21 +136,23 @@ final class NativeNavigationStore {
     private let defaults: UserDefaults
     private let key = "KeepluneNavigation.v1"
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
-    private func records() -> [Record] {
-        guard let data = defaults.data(forKey: key), data.count <= 8192,
-              let values = try? JSONDecoder().decode([Record].self, from: data), values.count <= 10,
-              values.allSatisfy({ $0.source.count == 32 && $0.location.valid }),
-              Set(values.map(\.source)).count == values.count else { return [] }
+    private func records() throws -> [Record] {
+        guard let stored = defaults.object(forKey: key) else { return [] }
+        guard let data = stored as? Data, data.count <= 8192 else { throw PreferencesFailure.invalid }
+        let values = try JSONDecoder().decode([Record].self, from: data)
+        guard values.count <= 10, values.allSatisfy({ $0.source.count == 32 && $0.location.valid }),
+              Set(values.map(\.source)).count == values.count else { throw PreferencesFailure.invalid }
         return values
     }
-    func load(source: Data) -> NativeNavigationLocation? {
-        guard source.count == 32 else { return nil }
-        return records().first { $0.source == source }?.location
+    func load(source: Data) throws -> NativeNavigationLocation? {
+        guard source.count == 32 else { throw PreferencesFailure.invalid }
+        return try records().first { $0.source == source }?.location
     }
     func save(_ location: NativeNavigationLocation, source: Data) throws {
         guard source.count == 32, location.valid else { throw PreferencesFailure.invalid }
-        if load(source: source) == location { return }
-        var values = records().filter { $0.source != source }
+        let stored = try records()
+        if stored.first(where: { $0.source == source })?.location == location { return }
+        var values = stored.filter { $0.source != source }
         values.insert(Record(source: source, location: location), at: 0)
         defaults.set(try JSONEncoder().encode(Array(values.prefix(10))), forKey: key)
     }
