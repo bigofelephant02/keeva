@@ -463,12 +463,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             result.receipt,
             isCurrent: current,
             requireWriter: true,
-            save: (revision, saveCurrent) async {
-              await recoveredWorkspace.saveWorkspace(
-                expectedRevision: revision,
-                isCommandCurrent: saveCurrent,
-              );
-            },
           );
         } on PlatformException catch (issue) {
           if (!sameSession()) return;

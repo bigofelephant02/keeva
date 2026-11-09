@@ -266,14 +266,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     VaultUnlockReceipt receipt, {
     required bool Function() isCurrent,
     required bool requireWriter,
-    required Future<void> Function(int revision, bool Function() isCurrent) save,
   }) async {
     final published = value;
     final access = workspace;
+    if (access == null) return false;
     bool current() => isCurrent() &&
         identical(value, published) &&
         identical(published.session, receipt.session) &&
-        access != null &&
         identical(workspace, access);
     if (!current()) return false;
     try {
@@ -285,7 +284,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           message: '恢复状态已改变，请重新打开密码库核对。',
         );
       }
-      await save(state.revision.toInt(), current);
+      await access.saveWorkspace(
+        expectedRevision: state.revision.toInt(),
+        isCommandCurrent: current,
+      );
       return current();
     } on PlatformException {
       if (!current()) return false;

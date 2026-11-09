@@ -1777,17 +1777,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           bool sameRestoredSession() =>
               current() && identical(token, restoredReference);
           try {
+            requireConfirmedMutationState();
             final saved = await sessionController.resumePublishedSave(
               receipt,
               isCurrent: sameRestoredSession,
               requireWriter: false,
-              save: (revision, _) => saveBoundSession(
-                restoredReference!,
-                expectedRevision: revision,
-              ),
             );
             if (!saved || !sameRestoredSession()) return;
             resumedSaved = true;
+            unawaited(refreshStructuralHistory());
             setState(() {
               dirty = false;
               recovery = VaultRecoveryStatus.none;
