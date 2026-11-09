@@ -398,6 +398,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
+  /// A failed document source may only clear the session owned by that host.
+  void clearFailedUnlockSource(int host) {
+    if (!_disposed && value.session?.host == host) {
+      clearSession(preserveVaultTitle: true);
+    }
+  }
+
   /// Keep recovery writes bound to the exact workspace that was published.
   Future<RecoveredSaveOutcome?> _resumePublishedSave(
     RustVaultWorkspaceAccess access,

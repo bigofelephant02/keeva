@@ -371,6 +371,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     ({BigInt host, BigInt source, String selection})? adopted;
     late final BigInt owner, source;
     late final DocumentRecoveryDirectoryAccess directories;
+    void closePreparedSource() {
+      if (adopted == null || _adoptedSource != adopted) return;
+      _adoptedSource = null;
+      try {
+        core.closeDocumentHost(hostHandle: owner);
+      } finally {
+        _windowSession.clearFailedUnlockSource(owner.toInt());
+      }
+    }
     try {
       final result = await _windowSession.unlockAndPublish(
         isCurrent: isCurrent,
@@ -428,9 +437,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           );
         },
         onRejected: (_) async {
-          if (!isCurrent() || _adoptedSource != adopted) return;
-          _adoptedSource = null;
-          core.closeDocumentHost(hostHandle: owner);
+          if (isCurrent()) closePreparedSource();
         },
         createWorkspace: (receipt, sessionCurrent, restoring) {
           final writer = receipt.writer;
@@ -471,14 +478,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (resume.conflict) await _reportSaveConflict(result.isCurrent);
       }
     } catch (_) {
-      if (adopted != null && _adoptedSource == adopted) {
-        _adoptedSource = null;
-        try {
-          core.closeDocumentHost(hostHandle: owner);
-        } finally {
-          _windowSession.clearSession(preserveVaultTitle: true);
-        }
-      }
+      closePreparedSource();
       rethrow;
     }
   }
