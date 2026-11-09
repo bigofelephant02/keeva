@@ -1659,6 +1659,22 @@ mod manual_backup_contract {
         assert!(host.save_as_candidate(&plan).is_err());
     }
     #[test]
+    fn manual_backup_rejects_snapshot_that_differs_from_the_session_identity() {
+        let host = CoreHost::default();
+        let source = host.source_create().unwrap();
+        let ticket = host.source_read_begin(source).unwrap();
+        host.source_read_publish(ticket, b"authenticated snapshot").unwrap();
+        let token = host.unlock_source(&Codec, source, credentials()).unwrap();
+
+        // A source epoch alone is not proof that these are the session's bytes.
+        host.state().unwrap().sessions.get_mut(&token.handle).unwrap().encrypted_identity =
+            EncryptedIdentity::of(b"other ciphertext");
+        assert_eq!(
+            host.prepare_manual_backup(token, 0).err(),
+            Some(CoreError::Conflict)
+        );
+    }
+    #[test]
     fn manual_backup_rejects_actual_dirty_but_ordinary_save_as_preserves_it() {
         let (host, token, binding) = fixture();
         host.edit_title(token, binding, "entry", "synthetic changed")
