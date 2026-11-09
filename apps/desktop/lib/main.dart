@@ -638,7 +638,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       session,
       current,
       clipboard: services.clipboard,
-      clipboardSeconds: () => ref.read(appPreferencesProvider).clipboardSeconds,
+      clipboardSeconds: preferences.readClipboardLifetime,
       platformEntryMetadata: entryMetadataRepository,
       vaultNavigationStore: services.vaultNavigationStore,
       websiteLauncher: services.websiteLauncher,

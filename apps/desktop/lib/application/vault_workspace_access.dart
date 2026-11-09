@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../platform/vault_navigation_store.dart';
 import '../bridge/session_write_state.dart';
 import 'accepted_mutation_save.dart';
@@ -779,8 +781,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       PlatformException(code: 'file_access', message: '当前密码库无法安全写入。');
 
 
-  final int Function()? clipboardSeconds;
-  int _clipboardLifetime() =>
+  final FutureOr<int> Function()? clipboardSeconds;
+  FutureOr<int> _clipboardLifetime() =>
       clipboardSeconds?.call() ?? _missingPlatformCapability('Clipboard lifetime preference');
   final GuardedSensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
@@ -798,15 +800,17 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final transport = clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
-    Future<bool> copy(bool Function() authorityIsCurrent) => copyEntryField(
-      session,
-      id,
-      name,
-      revision,
-      isCurrent: () => active && isSelected() && authorityIsCurrent(),
-      copy: (value) =>
-          transport.copy(value, lifetimeSeconds: _clipboardLifetime()),
-    );
+    Future<bool> copy(bool Function() authorityIsCurrent) async {
+      final lifetime = await _clipboardLifetime();
+      return copyEntryField(
+        session,
+        id,
+        name,
+        revision,
+        isCurrent: () => active && isSelected() && authorityIsCurrent(),
+        copy: (value) => transport.copy(value, lifetimeSeconds: lifetime),
+      );
+    }
     // The relay already reports a rejected write while its authority is live.
     return await transport.withCopyAuthority(copy) == true ? true : null;
   }
@@ -839,9 +843,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     if (!isCurrent()) return false;
     final transport = clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
-    return await transport.withCopyAuthority((current) async =>
-        current() && active && isCurrent() &&
-        await transport.copy(value, lifetimeSeconds: _clipboardLifetime())) == true;
+    return await transport.withCopyAuthority((current) async {
+      final lifetime = await _clipboardLifetime();
+      return current() && active && isCurrent() &&
+          await transport.copy(value, lifetimeSeconds: lifetime);
+    }) == true;
   }
 
   @override
@@ -856,12 +862,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       bool current() => active && isSelected() && authorityIsCurrent();
+      final lifetime = await _clipboardLifetime();
       if (!current()) return false;
       final value = await historyField(id, revision, index, name);
       if (!current()) return false;
       final copied = await transport.copy(
         value,
-        lifetimeSeconds: _clipboardLifetime(),
+        lifetimeSeconds: lifetime,
       );
       return current() && copied;
     }
@@ -876,19 +883,21 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final transport = clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
-    Future<TotpCopyResult> copy(bool Function() authorityIsCurrent) =>
-        copyEntryTotp(
-          session,
-          id,
-          revision,
-          isCurrent: () => active && isSelected() && authorityIsCurrent(),
-          copy: (value, _) => transport.copy(
-            value.code,
-            lifetimeSeconds: _clipboardLifetime(),
-            notBeforeUnixSeconds: value.periodStart,
-            notAfterUnixSeconds: value.validUntil,
-          ),
-        );
+    Future<TotpCopyResult> copy(bool Function() authorityIsCurrent) async {
+      final lifetime = await _clipboardLifetime();
+      return copyEntryTotp(
+        session,
+        id,
+        revision,
+        isCurrent: () => active && isSelected() && authorityIsCurrent(),
+        copy: (value, _) => transport.copy(
+          value.code,
+          lifetimeSeconds: lifetime,
+          notBeforeUnixSeconds: value.periodStart,
+          notAfterUnixSeconds: value.validUntil,
+        ),
+      );
+    }
     return await transport.withCopyAuthority(copy) ?? TotpCopyResult.revoked;
   }
 

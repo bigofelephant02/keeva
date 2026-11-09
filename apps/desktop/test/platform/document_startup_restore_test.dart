@@ -1111,7 +1111,7 @@ void main() {
       files: _RecoveryFiles(),
       services: PlatformServices(),
       windowSession: window,
-      preferences: () => const AppPreferences(),
+      clipboardSeconds: () => const AppPreferences().clipboardSeconds,
       readSavePolicy: () async => fail('unexpected save policy read'),
       restoreRecentOnStartup: () async => true,
       confirmConflictExit: (_) async => true,

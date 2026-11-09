@@ -64,6 +64,11 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     return !disposed && state.restoreRecentVault;
   }
 
+  Future<int> readClipboardLifetime() async {
+    await ensureLoaded();
+    return state.clipboardSeconds;
+  }
+
   Future<BridgeSafeSavePolicy> readSavePolicy() async {
     await ensureLoaded();
     return BridgeSafeSavePolicy(

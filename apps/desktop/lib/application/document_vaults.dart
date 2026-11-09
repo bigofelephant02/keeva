@@ -11,7 +11,6 @@ import '../platform/recovery_directory_access.dart';
 import '../bridge/document_restore.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/vault_creation_access.dart';
-import '../preferences_dialog.dart';
 import '../platform/content_actions.dart';
 import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
@@ -47,7 +46,7 @@ final documentVaultFactoryProvider = Provider<DocumentVaultFactory?>((ref) {
     services: services,
     windowSession: window,
     confirmConflictExit: confirmConflictExit,
-    preferences: () => ref.read(appPreferencesProvider),
+    clipboardSeconds: preferences.readClipboardLifetime,
     readSavePolicy: preferences.readSavePolicy,
     restoreRecentOnStartup: preferences.restoreRecentOnStartup,
   );
@@ -84,7 +83,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.websiteLauncher,
     this.attachmentExportAccess,
     this.creationAccess,
-    this.preferences,
+    this.clipboardSeconds,
     required this.restoreRecentOnStartup,
     this.recoverySaveAccess,
     this.editingSaveAccess,
@@ -98,7 +97,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required DocumentFiles files,
     required PlatformServices services,
     required WindowSessionController windowSession,
-    required AppPreferences Function() preferences,
+    required FutureOr<int> Function() clipboardSeconds,
     required ReadSavePolicy readSavePolicy,
     required Future<bool> Function() restoreRecentOnStartup,
     required Future<bool> Function(bool Function() isCurrent) confirmConflictExit,
@@ -116,7 +115,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       creationAccess: services.vaultCreationAccess,
       recoverySaveAccess: bind(services.documentRecoverySaveAccess),
       editingSaveAccess: bind(services.documentEditingSaveAccess),
-      preferences: preferences,
+      clipboardSeconds: clipboardSeconds,
       restoreRecentOnStartup: restoreRecentOnStartup,
       confirmConflictExit: confirmConflictExit,
       // Check that exit is available before locking the document window.
@@ -124,7 +123,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     );
   }
 
-  final AppPreferences Function()? preferences;
+  final FutureOr<int> Function()? clipboardSeconds;
   final SafeWriteAccess Function(int writer)? recoverySaveAccess;
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<bool> Function(bool Function() isCurrent)? confirmConflictExit;
@@ -494,7 +493,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
         createWorkspace: (receipt, sessionCurrent, restoring) {
           final writer = receipt.writer;
-          final readPreferences = preferences;
           final metadataAccess = documentEntryMetadata;
           final metadata = metadataAccess == null
               ? null
@@ -518,9 +516,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             vaultNavigationStore: metadata,
             websiteLauncher: websiteLauncher,
             attachmentExportAccess: attachmentExportAccess,
-            clipboardSeconds: readPreferences == null
-                ? null
-                : () => readPreferences().clipboardSeconds,
+            clipboardSeconds: clipboardSeconds,
           );
         },
       );
