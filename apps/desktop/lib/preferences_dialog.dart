@@ -1,6 +1,7 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 
 class AppPreferences {
   final String appearance, listDensity;
@@ -19,6 +20,21 @@ class AppPreferences {
   static const idleChoices = [1, 2, 5, 10, 15, 30];
   static const clipboardChoices = [15, 30, 60];
   static const backupChoices = [1, 3, 6, 12];
+
+  static AppPreferences? parseSnapshot(Object? raw, {AppPreferences? expected}) {
+    if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
+    final values = Map<String, dynamic>.from(raw);
+    final parsed = AppPreferences.fromMap(values);
+    final normalized = parsed.toMap();
+    if (normalized.entries.any((entry) =>
+            values[entry.key].runtimeType != entry.value.runtimeType) ||
+        !mapEquals(normalized, values) ||
+        (expected != null && !mapEquals(normalized, expected.toMap()))) {
+      return null;
+    }
+    return parsed;
+  }
+
   factory AppPreferences.fromMap(Map<String, dynamic>? map) => AppPreferences(
     appearance: ['system', 'light', 'dark'].contains(map?['appearance'])
         ? map!['appearance'] as String
@@ -520,7 +536,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
     try {
       final saved = await widget.save(next);
       if (mounted) setState(() => value = saved);
-    } catch (failure) {
+    } on Exception catch (failure) {
       if (mounted) {
         setState(() => error =
             (failure is PlatformException ? failure.message : null) ??

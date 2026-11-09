@@ -150,6 +150,20 @@ void main() {
       'backupLimit': 12,
     });
   });
+  test('settings acknowledgements require a complete matching snapshot', () {
+    const expected = AppPreferences();
+    expect(AppPreferences.parseSnapshot(expected.toMap(), expected: expected), isNotNull);
+    expect(AppPreferences.parseSnapshot({}, expected: expected), isNull);
+    expect(AppPreferences.parseSnapshot({
+      ...expected.toMap(),
+      'idleMinutes': 5.0,
+    }, expected: expected), isNull);
+    expect(AppPreferences.parseSnapshot(
+      expected.copyWith(listDensity: 'compact').toMap(),
+      expected: expected,
+    ), isNull);
+  });
+
   testWidgets('navigation restoration is an explicit saved preference', (
     tester,
   ) async {

@@ -10,13 +10,6 @@ import 'preferences_dialog.dart';
 
 import 'platform/settings_window_access.dart';
 
-AppPreferences? _preferences(Object? raw) {
-  if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
-  final values = Map<String, dynamic>.from(raw);
-  final result = AppPreferences.fromMap(values);
-  return mapEquals(result.toMap(), values) ? result : null;
-}
-
 // Decode without mutating presentation. A failed/foreign reconciliation must
 // never invalidate the current window or replace its pending form input.
 Map<String, dynamic>? _settingsSnapshot(Object? raw) {
@@ -27,7 +20,7 @@ Map<String, dynamic>? _settingsSnapshot(Object? raw) {
       (snapshot['presentation'] as String).isEmpty ||
       (snapshot['presentation'] as String).length > 128 ||
       snapshot['accent'] is! int ||
-      _preferences(snapshot['preferences']) == null ||
+      AppPreferences.parseSnapshot(snapshot['preferences']) == null ||
       BackupLocationSnapshot.parse(snapshot['backupLocation']) == null)
     return null;
   return snapshot;
@@ -137,7 +130,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
 
     final snapshot = _settingsSnapshot(raw);
     if (snapshot == null) return reject();
-    final preferences = _preferences(snapshot['preferences'])!;
+    final preferences = AppPreferences.parseSnapshot(snapshot['preferences'])!;
     final location = BackupLocationSnapshot.parse(snapshot['backupLocation'])!;
     final newPresentation = snapshot['presentation'] as String;
     final reopened = presentation != null && presentation != newPresentation;
@@ -240,10 +233,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         operation: operation,
       );
       if (!current()) return;
-      final saved = _preferences(raw?['preferences']);
-      if (saved == null ||
-          !_preferenceReceipt(raw, origin, operation) ||
-          !mapEquals(saved.toMap(), next.toMap()))
+      final saved = AppPreferences.parseSnapshot(raw?['preferences'], expected: next);
+      if (saved == null || !_preferenceReceipt(raw, origin, operation))
         throw const FormatException('invalid preferences acknowledgment');
       setState(() => value = saved);
     } on Exception {
@@ -256,7 +247,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         final read = _settingsSnapshot(raw);
         final snapshot = events == snapshotEvents ? read : latestSnapshot;
         if (snapshot != null && snapshot['presentation'] == origin) {
-          final actual = _preferences(snapshot['preferences'])!;
+          final actual = AppPreferences.parseSnapshot(snapshot['preferences'])!;
           confirmed =
               _preferenceReceipt(
                 snapshot['preferenceWrite'],
@@ -387,7 +378,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
           raw['presentation'] != origin ||
           raw['quickUnlockAvailable'] is! bool ||
           raw['accent'] is! int ||
-          _preferences(raw['preferences']) == null)
+          AppPreferences.parseSnapshot(raw['preferences']) == null)
         throw const FormatException('invalid settings snapshot');
       final response = BackupLocationSnapshot.parse(raw['backupLocation']);
       if (response == null)
