@@ -473,7 +473,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           }
           return confirm(current);
         },
-        exit: (_) async {
+        exit: () async {
           final exit = requestApplicationExit;
           if (exit == null) {
             // TODO: Supply application termination when composing a new document host.

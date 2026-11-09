@@ -142,31 +142,22 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     return next.operation;
   }
 
+  WindowSession? _conflictExitApproval;
+
   Future<void> resolveSaveConflict({
     required bool Function() isCurrent,
     required Future<bool> Function(bool Function() isCurrent) confirmExit,
-    required Future<void> Function(WindowSession session) exit,
+    required Future<void> Function() exit,
   }) async {
     final session = value;
     bool current() => isCurrent() && identical(session, value);
     if (!current()) return;
     workspace?.blockDocumentWrites();
-    if (await confirmExit(current) && current()) {
-      await exit(session);
-    }
-  }
-
-  WindowSession? _conflictExitApproval;
-
-  /// A confirmed conflict exit may bypass saving only for this exact session.
-  Future<void> requestConflictExit(
-    WindowSession session,
-    Future<void> Function() requestExit,
-  ) async {
-    if (!identical(value, session)) return;
+    if (!await confirmExit(current) || !current()) return;
+    // A confirmed conflict exit may bypass saving only for this exact session.
     _conflictExitApproval = session;
     try {
-      await requestExit();
+      await exit();
     } catch (_) {
       if (identical(_conflictExitApproval, session)) _conflictExitApproval = null;
       rethrow;

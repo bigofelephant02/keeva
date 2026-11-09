@@ -2892,10 +2892,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             }
           }
         },
-        exit: (session) => sessionController.requestConflictExit(
-          session,
-          ref.read(platformServicesProvider).requestApplicationExit,
-        ),
+        exit: () => ref.read(platformServicesProvider).requestApplicationExit(),
       );
 
   Future<bool> mayLeave({bool Function()? selectionIsCurrent}) async {
