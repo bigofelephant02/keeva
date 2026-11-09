@@ -3198,10 +3198,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
       } on PlatformFailure {
         if (currentIntent()) setState(() => failure(vault_creation.vaultCreatedNotOpened()));
+      } on PlatformException {
+        if (currentIntent()) setState(() => failure(vault_creation.vaultCreatedNotOpened()));
       }
     } finally {
       try {
         await creation.close();
+      } on PlatformException catch (error) {
+        if (currentIntent()) setState(() => failure(error));
       } finally {
         final abandoned = openedCandidate;
         try {

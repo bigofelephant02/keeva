@@ -364,8 +364,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       } on UnimplementedError {
         rethrow;
       } catch (_) {
-        // Activation succeeded, but the returned document could not be adopted.
-        if (!creation.created) rethrow;
+        // A returned location proves creation even after finishTransfer
+        // clears the request. Opening must never re-run the create operation.
         throw vaultCreatedNotOpened();
       } finally {
         if (!current() && identical(_creationAttempt, creation)) cancelCreation();
@@ -560,7 +560,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   void cancelCreation() {
     final creation = _takeCreation();
     final attempt = creation.attempt;
-    if (attempt != null) unawaited(attempt.close());
+    if (attempt != null) {
+      final generation = _generation;
+      unawaited(attempt.close().onError<PlatformException>((failure, _) {
+        if (_disposed || generation != _generation) return;
+        error ??= _message(failure);
+        notifyListeners();
+      }));
+    }
     final owner = creation.host;
     if (owner != null) core.closeDocumentHost(hostHandle: owner);
   }

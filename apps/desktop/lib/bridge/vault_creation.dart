@@ -286,8 +286,9 @@ class VaultCreationAttempt {
       return await request.createAndOpen(canOpen: () => current() && canOpen());
     } on PlatformException catch (failure) {
       if (failure.code == 'core_10' && !created) {
-        await _request?.close();
+        final rejected = _request;
         _request = null;
+        await rejected?.close();
         _selectAnother = true;
       }
       if (failure.code == 'core_13' || failure.code == 'file_access') {
