@@ -14,7 +14,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private var lastSnapshot: [String: Any]?
   private var preferenceWrite: [String: String]?
   private var backupLocationWrite: [String: Any]?
-  private var changingBackupLocation = false
   private var backupLocationPanel: NSOpenPanel?
 
   init?(vaultWindow: MainFlutterWindow) {
@@ -45,7 +44,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         NativeBackupDirectory.refreshLocationAvailability()
         self.respondSnapshot(result)
       case "savePreferences":
-        guard !self.changingBackupLocation else {
+        guard self.backupLocationPanel == nil else {
           result(FlutterError(code: "busy", message: "请先完成文件夹选择", details: nil)); return
         }
         guard let args = call.arguments as? [String: Any],
@@ -81,7 +80,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         self.chooseBackupLocation(main, operation: operation, result: result)
       case "useDefaultBackupLocation":
         guard let operation = self.backupOperation(call.arguments),
-              !self.changingBackupLocation, main.canUseCommands else {
+              self.backupLocationPanel == nil, main.canUseCommands else {
           result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
         }
         do {
@@ -132,10 +131,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   private func chooseBackupLocation(_ main: MainFlutterWindow, operation: String, result: @escaping FlutterResult) {
-    guard !changingBackupLocation, main.canUseCommands else {
+    guard backupLocationPanel == nil, main.canUseCommands else {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
     }
-    changingBackupLocation = true
     let presentation = quickPresentationID
     let panel = NSOpenPanel()
     backupLocationPanel = panel
@@ -153,15 +151,24 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       guard let self else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
-      self.backupLocationPanel = nil
-      self.changingBackupLocation = false
-      guard response == .OK, let url = panel.url else {
-        result(nil); self.publishSnapshot(); return
+      guard self.backupLocationPanel === panel else {
+        result(FlutterError(code: "stale", message: nil, details: nil)); return
       }
-      guard self.window.isVisible, self.quickPresentationID == presentation,
-            let main, main.canUseCommands else {
+      self.backupLocationPanel = nil
+      defer { self.publishSnapshot() }
+      guard self.window.isVisible, self.quickPresentationID == presentation else {
+        result(FlutterError(code: "stale", message: nil, details: nil)); return
+      }
+      guard response == .OK else { result(nil); return }
+      guard let url = panel.url else {
+        result(FlutterError(code: "backup_location_unavailable", message: "无法取得所选文件夹。", details: nil)); return
+      }
+      guard let main else {
+        result(FlutterError(code: "disconnected", message: nil, details: nil)); return
+      }
+      guard main.canUseCommands else {
         result(FlutterError(code: "busy", message: "请等待当前操作完成后重新选择", details: nil))
-        self.publishSnapshot(); return
+        return
       }
       do {
         try NativeBackupDirectory.chooseLocation(url)
@@ -170,7 +177,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       } catch {
         result(FlutterError(code: "backup_location_unavailable", message: "无法使用此备份位置，请重新选择文件夹。", details: nil))
       }
-      self.publishSnapshot()
     }
   }
 
@@ -180,7 +186,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     let accent = (255 << 24) | (Int((color.redComponent * 255).rounded()) << 16)
       | (Int((color.greenComponent * 255).rounded()) << 8) | Int((color.blueComponent * 255).rounded())
     var location = NativeBackupDirectory.locationSnapshot().transport
-    location["canChange"] = main.canUseCommands && !changingBackupLocation
+    location["canChange"] = main.canUseCommands && backupLocationPanel == nil
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceWrite as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationWrite as Any? ?? NSNull(),
