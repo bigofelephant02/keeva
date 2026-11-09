@@ -108,7 +108,10 @@ Future<bool> _completeManualBackup(
 
     final retry = await presentRetry((context) => KAlertDialog(
       title: const Text('保存未完成'),
-      content: Text('$message\n结束备份不会删除已经保存的文件。'),
+      content: Text(
+        '$message\n如果已有同名文件，点击“稍后”结束本次备份，再选择新的文件名。'
+        '\n结束备份不会删除已经保存的文件。',
+      ),
       actions: [
         KTextAction(
           onPressed: () => Navigator.pop(context, false),

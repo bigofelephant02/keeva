@@ -55,6 +55,7 @@ void main() {
       await prepare(tester, core);
       await begin(tester, core);
       expect(find.text('保存未完成'), findsOneWidget);
+      expect(find.textContaining('如果已有同名文件'), findsOneWidget);
       expect(core.attempts, ['create', 'check'], reason: core.calls.join(', '));
       expect(core.saveAsChecks, 0);
       expect(find.text('重试保存'), findsOneWidget);
