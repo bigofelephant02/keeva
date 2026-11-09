@@ -15,32 +15,14 @@ import 'window_navigation.dart';
 
 /// A UI reference to the Rust-owned session, never a decrypted vault model.
 class WindowSession {
-  WindowSession({required this.operation, this.session})
-    : arguments = session == null
-          ? null
-          : Map<String, dynamic>.unmodifiable({
-              'host': session.host,
-              'handle': session.handle,
-              'epoch': session.epoch,
-              'editable': session.editable,
-              'selection': session.selection,
-            });
-  WindowSession._({
-    required this.operation,
-    required this.session,
-    required this.arguments,
-  });
-  final int operation;
-  final BridgeUnlockState? session;
-  // Stable identity while the session is unchanged: callers may capture this
-  // reference to reject results after a session replacement.
-  final Map<String, dynamic>? arguments;
+  WindowSession({required this.operation, this.session});
 
-  WindowSession advance() => WindowSession._(
-    operation: operation + 1,
-    session: session,
-    arguments: arguments,
-  );
+  final int operation;
+  /// Stable identity across operations until a new Rust session is published.
+  final BridgeUnlockState? session;
+
+  WindowSession advance() =>
+      WindowSession(operation: operation + 1, session: session);
 
   WindowSession withSession(BridgeUnlockState? next) =>
       WindowSession(operation: operation, session: next);

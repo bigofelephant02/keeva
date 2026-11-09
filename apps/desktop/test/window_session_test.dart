@@ -106,22 +106,26 @@ void main() {
     expect(controller.publish(session, operation: started), isFalse);
   });
 
-  test('transport identity is stable during operations and immutable', () {
+  test('typed session identity is stable across window operations', () {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);
-    controller.publish(session, operation: controller.advance());
-    final captured = container.read(windowSessionProvider).value.arguments!;
+    controller.publish(
+      const BridgeUnlockState(
+        host: 1, handle: 1, epoch: 9, editable: true, selection: 'synthetic-source',
+      ),
+      operation: controller.advance(),
+    );
+    final captured = container.read(windowSessionProvider).value.session!;
     controller.advance();
     expect(
-      identical(captured, container.read(windowSessionProvider).value.arguments),
+      identical(captured, container.read(windowSessionProvider).value.session),
       isTrue,
     );
-    expect(() => captured['epoch'] = 9, throwsUnsupportedError);
     controller.clearSession();
-    expect(container.read(windowSessionProvider).value.arguments, isNull);
+    expect(container.read(windowSessionProvider).value.session, isNull);
     controller.publish(session, operation: controller.advance());
     expect(
-      identical(captured, container.read(windowSessionProvider).value.arguments),
+      identical(captured, container.read(windowSessionProvider).value.session),
       isFalse,
     );
   });

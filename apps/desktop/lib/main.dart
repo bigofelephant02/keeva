@@ -286,7 +286,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool creatingVault = false;
   String? reportedInterfaceState;
   quick_bridge.QuickVaultStatus? quickStatus, quickActionStatus;
-  Map<String, dynamic>? quickStatusSession;
+  BridgeUnlockState? quickStatusSession;
   String? quickStatusSelection,
       quickQueryStamp,
       quickError,
@@ -540,7 +540,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool loadingMoreWorkspaceAttachments = false;
   int? workspaceBaseRevision;
   String? workspaceAcceptedEntryId;
-  Map<String, dynamic>? mutationBlockedSession;
+  BridgeUnlockState? mutationBlockedSession;
   bool get mutationBlocked =>
       token != null && identical(token, mutationBlockedSession);
   void requireConfirmedMutationState() {
@@ -552,7 +552,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   MutationSaveCoordinator mutationCoordinator(
-    Map<String, dynamic>? current,
+    BridgeUnlockState? current,
     int started,
   ) => MutationSaveCoordinator(
     onUnconfirmed: () {
@@ -569,7 +569,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   );
   bool publishMutationReceipt(
     AcceptedMutationSaveCoordinator receipt,
-    Map<String, dynamic>? current,
+    BridgeUnlockState? current,
   ) {
     final revision = receipt.pendingRevision;
     if (!mounted || current == null || !identical(current, token) || revision == null) {
@@ -627,8 +627,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ref.read(windowSessionProvider);
   // Late callbacks may inspect these after unmount; never read a disposed ref.
   int get operation => mounted ? sessionController.value.operation : -1;
-  Map<String, dynamic>? get token =>
-      mounted ? sessionController.value.arguments : null;
+  BridgeUnlockState? get token =>
+      mounted ? sessionController.value.session : null;
   RustVaultWorkspaceAccess createWorkspaceAccess(
     BridgeUnlockState session,
     bool Function() current,
@@ -740,7 +740,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   late final nativeCommands = WorkspaceNativeCommands(commands);
 
   BridgeStructuralHistory? structuralHistory;
-  Map<String, dynamic>? structuralHistorySession;
+  BridgeUnlockState? structuralHistorySession;
   int structuralQuery = 0;
   TextEditingController? focusedUndoTextController;
 
@@ -1887,7 +1887,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<bool?> saveConfirmedMutation(
-    Map<String, dynamic> current,
+    BridgeUnlockState current,
     Future<BridgeSaveState> Function(void Function(BridgeSaveState)) submit, {
     required bool Function() isCurrent,
   }) async {
@@ -2285,7 +2285,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<bool> prepareWorkspaceRevision(
-    Map<String, dynamic> current,
+    BridgeUnlockState current,
     int started, {
     int? observed,
   }) async {
@@ -2804,7 +2804,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<BridgeSaveState> submitEntryMutation(
-    Map<String, dynamic> current,
+    BridgeUnlockState current,
     BridgeEntryMutation mutation, {
     bool Function()? isCommandCurrent,
     void Function(BridgeSaveState)? onCommitted,
@@ -2820,7 +2820,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   );
 
   Future<BridgeSaveState> submitGroupMutation(
-    Map<String, dynamic> current,
+    BridgeUnlockState current,
     BridgeGroupMutation mutation, {
     bool Function()? isCommandCurrent,
     void Function(BridgeSaveState)? onCommitted,
@@ -2836,7 +2836,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   );
 
   Future<BridgeSaveState> submitVaultMutation(
-    Map<String, dynamic> current,
+    BridgeUnlockState current,
     Future<BridgeSaveState> Function(RustVaultWorkspaceAccess, bool Function()) submit, {
     bool Function()? isCommandCurrent,
   }) async {
@@ -2851,7 +2851,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> saveBoundSession(
-    Map<String, dynamic> current, {
+    BridgeUnlockState current, {
     int? expectedRevision,
     bool Function()? isCommandCurrent,
   }) async {
@@ -2891,7 +2891,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> saveSubmittedChangesForTask(
-    Map<String, dynamic> current,
+    BridgeUnlockState current,
     int observedRevision,
     bool Function() isCurrent,
   ) async {
@@ -3007,7 +3007,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<bool> authorizeWorkspaceEditing(Map<String, dynamic>? expected) async {
+  Future<bool> authorizeWorkspaceEditing(BridgeUnlockState? expected) async {
     if (expected == null || !identical(token, expected)) return false;
     final authorizeWrite = workspaceAccess?.authorizeWrite;
     if (authorizeWrite == null) {
@@ -4032,7 +4032,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<bool?> addAttachmentAndSave(
-    Map<String, dynamic> current,
+    BridgeUnlockState current,
     String id,
     int revision,
     bool Function() isCurrent,
@@ -4661,7 +4661,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         (recovery == VaultRecoveryStatus.none || recovery == VaultRecoveryStatus.alreadySaved);
     if (ownsSession) {
       final quickStamp =
-          '$operation/$sourceSelection/${token?['handle']}/${token?['epoch']}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
+          '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
       if (quickQueryStamp != quickStamp) {
         quickQueryStamp = quickStamp;
         WidgetsBinding.instance.addPostFrameCallback((_) {
