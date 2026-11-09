@@ -264,8 +264,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     bool current() => active && isCurrent();
     bool canDispatch() => current() && (isCommandCurrent?.call() ?? true);
     if (!canDispatch()) throw PlatformException(code: 'core_4', message: '操作已失效');
-    final access = writeAccess?.call();
-    if (access == null) throw _documentWriteUnavailable();
+    final access = _requireWriteAccess()();
     return withWriteAccess(session, access, () async {
       final confirmed = await _authorizeMutation(revision, canDispatch);
       final result = await run(access, confirmed, current);
@@ -277,8 +276,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<core.BridgeStructuralHistory> structuralHistory({
     required bool Function() isCommandCurrent,
   }) {
-    final access = writeAccess?.call();
-    if (access == null) throw _documentWriteUnavailable();
+    final access = _requireWriteAccess()();
     return withWriteAccess(session, access, () => readStructuralHistory(
       session,
       access: access,
@@ -299,8 +297,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       isCurrent: current,
       execute: () async {
         if (beforeExecute != null) await beforeExecute();
-        final access = writeAccess?.call();
-        if (access == null) throw _documentWriteUnavailable();
+        final access = _requireWriteAccess()();
         return withWriteAccess(session, access, () async {
           final revision = await executeStructuralHistory(
             session,
@@ -392,7 +389,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     bool current() => active && isSelected();
     if (!current()) return null;
-    final access = writeAccess?.call();
+    final access = _requireWriteAccess()();
     if (access is! AttachmentWriteAccess) {
       // TODO: Supply attachment staging when enabling editing on a new host.
       throw UnimplementedError('Attachment staging access is not configured for this host');
@@ -445,8 +442,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
     required void Function(int) recordAccepted,
   }) async {
-    final access = writeAccess?.call();
-    if (access == null) throw _documentWriteUnavailable();
+    final access = _requireWriteAccess()();
     return withWriteAccess(session, access, () async {
       final accepted = await mutateHistoryVersion(
         session, id, revision, index,
@@ -496,8 +492,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<core.BridgeSaveState> credentialState({
     bool Function()? isCommandCurrent,
   }) async {
-    final access = writeAccess?.call();
-    if (access == null) throw _documentWriteUnavailable();
+    final access = _requireWriteAccess()();
     return withWriteAccess(session, access, () => readSaveState(
       session,
       access: access,
@@ -546,8 +541,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
     void Function(int revision)? onAccepted,
   }) async {
-    final access = writeAccess?.call();
-    if (access == null) throw _documentWriteUnavailable();
+    final access = _requireWriteAccess()();
     bool current() => active && isSelected();
     return withWriteAccess(session, access, () async {
       final revision = await changeMasterPasswordCandidate(
@@ -633,8 +627,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int? expectedRevision,
     bool Function()? isCommandCurrent,
   }) {
-    final access = writeAccess;
-    if (access == null) throw _documentWriteUnavailable();
+    final access = _requireWriteAccess();
     bool current() => active && (isCommandCurrent?.call() ?? true);
     final authorize = authorizeWrite;
     return safeSaveVault(
@@ -732,8 +725,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     AttachmentWriteAccess? attachmentAccess,
     void Function(WorkspaceCommitReceipt)? onCommitted,
   }) async {
-    final access = writeAccess;
-    if (access == null) throw _documentWriteUnavailable();
+    final access = _requireWriteAccess();
     bool current() => active && isSelected();
     await _authorizeMutation(revision, current);
     return commitEntryWorkspace(
@@ -783,6 +775,14 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       ),
       onAccepted: onAccepted,
     );
+  }
+
+  SafeWriteAccess Function() _requireWriteAccess() {
+    _current();
+    if (_documentWritesBlocked || !session.editable) {
+      throw _documentWriteUnavailable();
+    }
+    return _writeAccess ?? _missingPlatformCapability('SafeWriteAccess');
   }
 
   PlatformException _documentWriteUnavailable() =>
