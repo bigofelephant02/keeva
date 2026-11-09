@@ -342,11 +342,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         return false;
       }
       try {
-        return await vaultOpenFlow.reloadAndAdopt(
+        return await vaultOpenFlow.adoptCreated(
           location.selection,
           read: files.refresh,
           isCurrent: current,
-          ownsSelection: true,
           finishTransfer: () async {
             if (identical(_creationAttempt, creation)) await _finishCreation();
           },
@@ -360,12 +359,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             }
           },
         );
-      } on UnimplementedError {
-        rethrow;
-      } catch (_) {
-        // A returned location proves creation even after finishTransfer
-        // clears the request. Opening must never re-run the create operation.
-        throw vaultCreatedNotOpened();
       } finally {
         if (!current() && identical(_creationAttempt, creation)) cancelCreation();
       }

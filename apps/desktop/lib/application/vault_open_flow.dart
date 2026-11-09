@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../bridge/vault_creation.dart' show vaultCreatedNotOpened;
 import '../platform/contracts.dart';
 import 'action_registry.dart';
 
@@ -155,6 +156,30 @@ class VaultOpenFlow<T extends VaultLocation> {
       await afterAdoption(retained);
     }
     return retained();
+  }
+
+  /// Transfers an already created file without retrying its creation.
+  Future<bool> adoptCreated(
+    String selection, {
+    required bool Function() isCurrent,
+    required Future<T> Function(String) read,
+    required Future<void> Function() finishTransfer,
+    required Future<void> Function(bool Function() isCurrent) afterAdoption,
+  }) async {
+    try {
+      return await reloadAndAdopt(
+        selection,
+        read: read,
+        isCurrent: isCurrent,
+        ownsSelection: true,
+        finishTransfer: finishTransfer,
+        afterAdoption: afterAdoption,
+      );
+    } on UnimplementedError {
+      rethrow;
+    } catch (_) {
+      throw vaultCreatedNotOpened();
+    }
   }
 
   Future<void> _rememberAdoptedSelection(

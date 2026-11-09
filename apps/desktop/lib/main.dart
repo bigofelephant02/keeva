@@ -3209,8 +3209,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       openedCandidate = null; // The shared flow now owns this grant.
       setState(() => busy = true);
       try {
-        await openFlow.adoptSelection(
-          result.location,
+        await openFlow.adoptCreated(
+          selection,
+          read: (_) async => result.location,
           isCurrent: () => currentIntent() &&
               (sourceSelection == originalSelection || sourceSelection == selection),
           finishTransfer: creation.close,
@@ -3219,10 +3220,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             return unlockWithRecovery(suppliedSecret: result.password);
           },
         );
-      } on PlatformFailure {
-        if (currentIntent()) setState(() => failure(vault_creation.vaultCreatedNotOpened()));
-      } on PlatformException {
-        if (currentIntent()) setState(() => failure(vault_creation.vaultCreatedNotOpened()));
+      } on PlatformException catch (error) {
+        if (currentIntent()) setState(() => failure(error));
       }
     } finally {
       try {
