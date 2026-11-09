@@ -305,27 +305,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeRecoveryCopyCompletion dco_decode_bridge_recovery_copy_completion(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeRecoveryCopyError dco_decode_bridge_recovery_copy_error(dynamic raw);
-
-  @protected
-  BridgeRecoveryCopyOutcome dco_decode_bridge_recovery_copy_outcome(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeRecoveryCopyReceipt dco_decode_bridge_recovery_copy_receipt(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeRecoveryCopyResult dco_decode_bridge_recovery_copy_result(dynamic raw);
-
-  @protected
   BridgeRecoveryDiscardError dco_decode_bridge_recovery_discard_error(
     dynamic raw,
   );
@@ -371,23 +350,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState dco_decode_bridge_save_state(dynamic raw);
-
-  @protected
-  BridgeSessionCopyCompletion dco_decode_bridge_session_copy_completion(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeSessionCopyError dco_decode_bridge_session_copy_error(dynamic raw);
-
-  @protected
-  BridgeSessionCopyOutcome dco_decode_bridge_session_copy_outcome(dynamic raw);
-
-  @protected
-  BridgeSessionCopyReceipt dco_decode_bridge_session_copy_receipt(dynamic raw);
-
-  @protected
-  BridgeSessionCopyResult dco_decode_bridge_session_copy_result(dynamic raw);
 
   @protected
   BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw);
@@ -918,31 +880,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeRecoveryCopyCompletion sse_decode_bridge_recovery_copy_completion(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCopyError sse_decode_bridge_recovery_copy_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCopyOutcome sse_decode_bridge_recovery_copy_outcome(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCopyReceipt sse_decode_bridge_recovery_copy_receipt(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCopyResult sse_decode_bridge_recovery_copy_result(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeRecoveryDiscardError sse_decode_bridge_recovery_discard_error(
     SseDeserializer deserializer,
   );
@@ -1000,31 +937,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer);
-
-  @protected
-  BridgeSessionCopyCompletion sse_decode_bridge_session_copy_completion(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionCopyError sse_decode_bridge_session_copy_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionCopyOutcome sse_decode_bridge_session_copy_outcome(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionCopyReceipt sse_decode_bridge_session_copy_receipt(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionCopyResult sse_decode_bridge_session_copy_result(
-    SseDeserializer deserializer,
-  );
 
   @protected
   BridgeSessionWriteState sse_decode_bridge_session_write_state(
@@ -1689,36 +1601,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_bridge_recovery_copy_completion(
-    BridgeRecoveryCopyCompletion self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_copy_error(
-    BridgeRecoveryCopyError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_copy_outcome(
-    BridgeRecoveryCopyOutcome self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_copy_receipt(
-    BridgeRecoveryCopyReceipt self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_copy_result(
-    BridgeRecoveryCopyResult self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_bridge_recovery_discard_error(
     BridgeRecoveryDiscardError self,
     SseSerializer serializer,
@@ -1793,36 +1675,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_save_state(
     BridgeSaveState self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_completion(
-    BridgeSessionCopyCompletion self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_error(
-    BridgeSessionCopyError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_outcome(
-    BridgeSessionCopyOutcome self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_receipt(
-    BridgeSessionCopyReceipt self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_result(
-    BridgeSessionCopyResult self,
     SseSerializer serializer,
   );
 

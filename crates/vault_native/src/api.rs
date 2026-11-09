@@ -2553,7 +2553,7 @@ pub fn cancel_manual_backup(host_handle: u64, request: u64) -> Result<(), Bridge
 }
 
 /// Exact ordinary session copy; Created does not close its original session. No file content or path is exposed.
-pub struct BridgeSessionCopyReceipt {
+pub(crate) struct BridgeSessionCopyReceipt {
     pub host: u64,
     pub session_handle: u64,
     pub epoch: u64,
@@ -2562,11 +2562,11 @@ pub struct BridgeSessionCopyReceipt {
     pub revision: u64,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeSessionCopyOutcome {
+pub(crate) enum BridgeSessionCopyOutcome {
     Created,
     ReadyToCreate,
 }
-pub struct BridgeSessionCopyResult {
+pub(crate) struct BridgeSessionCopyResult {
     pub host: u64,
     pub session_handle: u64,
     pub epoch: u64,
@@ -2576,7 +2576,7 @@ pub struct BridgeSessionCopyResult {
     pub outcome: BridgeSessionCopyOutcome,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeSessionCopyError {
+pub(crate) enum BridgeSessionCopyError {
     InvalidArgument,
     InvalidHandle,
     Locked,
@@ -2590,7 +2590,8 @@ pub enum BridgeSessionCopyError {
     CommitUncertain,
     Internal,
 }
-pub fn prepare_session_copy(
+#[cfg(test)]
+pub(crate) fn prepare_session_copy(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -2620,7 +2621,8 @@ pub fn prepare_session_copy(
     }
 }
 /// Transfer exact pending-plan ownership only after the platform observer adopts it.
-pub fn confirm_session_copy(
+#[cfg(test)]
+pub(crate) fn confirm_session_copy(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -2653,7 +2655,8 @@ pub fn confirm_session_copy(
     }
 }
 /// Reconciliation is explicit and restricted to the original pinned destination.
-pub fn run_session_copy(
+#[cfg(test)]
+pub(crate) fn run_session_copy(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -2689,7 +2692,8 @@ pub fn run_session_copy(
     }
 }
 /// Idempotent resource release, including after lock/shutdown or lost confirm ACK.
-pub fn cancel_session_copy(host_handle: u64, request: u64) -> Result<(), BridgeSessionCopyError> {
+#[cfg(test)]
+pub(crate) fn cancel_session_copy(host_handle: u64, request: u64) -> Result<(), BridgeSessionCopyError> {
     #[cfg(all(unix, feature = "local-product"))]
     {
         super::local::manual_backup::session_cancel(host_handle, request)
@@ -2702,7 +2706,7 @@ pub fn cancel_session_copy(host_handle: u64, request: u64) -> Result<(), BridgeS
 }
 
 /// Receipt of exact ordinary-copy session closure and private draft archival.
-pub struct BridgeSessionCopyCompletion {
+pub(crate) struct BridgeSessionCopyCompletion {
     pub host: u64,
     pub session_handle: u64,
     pub epoch: u64,
@@ -2710,7 +2714,8 @@ pub struct BridgeSessionCopyCompletion {
     pub registration: u64,
     pub revision: u64,
 }
-pub fn finish_session_copy(
+#[cfg(test)]
+pub(crate) fn finish_session_copy(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -2744,7 +2749,7 @@ pub fn finish_session_copy(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeRecoveryCopyError {
+pub(crate) enum BridgeRecoveryCopyError {
     InvalidArgument,
     InvalidHandle,
     Locked,
@@ -2760,7 +2765,7 @@ pub enum BridgeRecoveryCopyError {
     CommitUncertain,
     Internal,
 }
-pub struct BridgeRecoveryCopyReceipt {
+pub(crate) struct BridgeRecoveryCopyReceipt {
     pub host: u64,
     pub source: u64,
     pub registration: u64,
@@ -2768,7 +2773,8 @@ pub struct BridgeRecoveryCopyReceipt {
     pub revision: u64,
 }
 /// Fresh main-password authentication; no credential reaches Native.
-pub fn prepare_recovery_copy(
+#[cfg(test)]
+pub(crate) fn prepare_recovery_copy(
     host_handle: u64,
     source_handle: u64,
     registration: u64,
@@ -2790,7 +2796,8 @@ pub fn prepare_recovery_copy(
         Err(BridgeRecoveryCopyError::InvalidHandle)
     }
 }
-pub fn confirm_recovery_copy(
+#[cfg(test)]
+pub(crate) fn confirm_recovery_copy(
     host_handle: u64,
     source_handle: u64,
     registration: u64,
@@ -2806,7 +2813,8 @@ pub fn confirm_recovery_copy(
         Err(BridgeRecoveryCopyError::InvalidHandle)
     }
 }
-pub fn cancel_recovery_copy(host_handle: u64, request: u64) -> Result<(), BridgeRecoveryCopyError> {
+#[cfg(test)]
+pub(crate) fn cancel_recovery_copy(host_handle: u64, request: u64) -> Result<(), BridgeRecoveryCopyError> {
     #[cfg(all(unix, feature = "local-product"))]
     {
         super::local::cancel_recovery_copy_typed(host_handle, request)
@@ -2819,11 +2827,11 @@ pub fn cancel_recovery_copy(host_handle: u64, request: u64) -> Result<(), Bridge
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeRecoveryCopyOutcome {
+pub(crate) enum BridgeRecoveryCopyOutcome {
     Created,
     ReadyToCreate,
 }
-pub struct BridgeRecoveryCopyResult {
+pub(crate) struct BridgeRecoveryCopyResult {
     pub host: u64,
     pub source: u64,
     pub request: u64,
@@ -2831,14 +2839,15 @@ pub struct BridgeRecoveryCopyResult {
     pub revision: u64,
     pub outcome: BridgeRecoveryCopyOutcome,
 }
-pub struct BridgeRecoveryCopyCompletion {
+pub(crate) struct BridgeRecoveryCopyCompletion {
     pub host: u64,
     pub source: u64,
     pub request: u64,
     pub registration: u64,
     pub revision: u64,
 }
-pub fn run_recovery_copy(
+#[cfg(test)]
+pub(crate) fn run_recovery_copy(
     host_handle: u64,
     source_handle: u64,
     request: u64,
@@ -2870,7 +2879,8 @@ pub fn run_recovery_copy(
         Err(BridgeRecoveryCopyError::InvalidHandle)
     }
 }
-pub fn finish_recovery_copy(
+#[cfg(test)]
+pub(crate) fn finish_recovery_copy(
     host_handle: u64,
     source_handle: u64,
     request: u64,

@@ -27,7 +27,6 @@
 		A071B2700000000000000011 /* BiometricKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A071B2700000000000000012 /* BiometricKeyStore.swift */; };
 		A061B1600000000000000001 /* RecoveryReadScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A061B1600000000000000002 /* RecoveryReadScopeBinding.swift */; };
 		A063B1700000000000000001 /* RecoveryMutationScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A063B1700000000000000002 /* RecoveryMutationScopeBinding.swift */; };
-		A065B1800000000000000001 /* RecoveryCopyScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A065B1800000000000000002 /* RecoveryCopyScopeBinding.swift */; };
 		A067B1900000000000000001 /* NativeDestinationPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A067B1900000000000000002 /* NativeDestinationPanel.swift */; };
         A058B1500000000000000001 /* OutputScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A058B1500000000000000002 /* OutputScopeBinding.swift */; };
 		A054B1400000000000000001 /* RestoreScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A054B1400000000000000002 /* RestoreScopeBinding.swift */; };
@@ -37,7 +36,6 @@
 		AD000000000000000000000A /* ProtectedClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000A /* ProtectedClipboard.swift */; };
 		AD000000000000000000000B /* SystemLockEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000B /* SystemLockEvents.swift */; };
 		AD000000000000000000000C /* WebsiteLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000C /* WebsiteLink.swift */; };
-		AD0000000000000000000008 /* SaveAsBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000008 /* SaveAsBinding.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
 		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
@@ -88,7 +86,6 @@
 		A071B2700000000000000012 /* BiometricKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BiometricKeyStore.swift; path = "../../../native/apple/BiometricKeyStore.swift"; sourceTree = SOURCE_ROOT; };
 		A061B1600000000000000002 /* RecoveryReadScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryReadScopeBinding.swift; path = "../../../native/apple/RecoveryReadScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A063B1700000000000000002 /* RecoveryMutationScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryMutationScopeBinding.swift; path = "../../../native/apple/RecoveryMutationScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
-		A065B1800000000000000002 /* RecoveryCopyScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryCopyScopeBinding.swift; path = "../../../native/apple/RecoveryCopyScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A067B1900000000000000002 /* NativeDestinationPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeDestinationPanel.swift; path = "../../../native/apple/NativeDestinationPanel.swift"; sourceTree = SOURCE_ROOT; };
         A058B1500000000000000002 /* OutputScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OutputScopeBinding.swift; path = "../../../native/apple/OutputScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A054B1400000000000000002 /* RestoreScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RestoreScopeBinding.swift; path = "../../../native/apple/RestoreScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
@@ -98,7 +95,6 @@
 		AC000000000000000000000A /* ProtectedClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedClipboard.swift; path = "../../../native/apple/ProtectedClipboard.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000B /* SystemLockEvents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SystemLockEvents.swift; path = "../../../native/apple/SystemLockEvents.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000C /* WebsiteLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WebsiteLink.swift; path = "../../../native/apple/WebsiteLink.swift"; sourceTree = SOURCE_ROOT; };
-		AC0000000000000000000008 /* SaveAsBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SaveAsBinding.swift; path = "../../../native/apple/SaveAsBinding.swift"; sourceTree = SOURCE_ROOT; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
 		335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratedPluginRegistrant.swift; sourceTree = "<group>"; };
 		33CC10ED2044A3C60003C045 /* Keelune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Keelune.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -361,11 +357,9 @@
 				A071B2700000000000000011 /* BiometricKeyStore.swift in Sources */,
 				AD0000000000000000000005 /* LocalWriteBinding.swift in Sources */,
 				AD0000000000000000000006 /* NewVaultBinding.swift in Sources */,
-				AD0000000000000000000008 /* SaveAsBinding.swift in Sources */,
 				A054B1400000000000000001 /* RestoreScopeBinding.swift in Sources */,
 				A061B1600000000000000001 /* RecoveryReadScopeBinding.swift in Sources */,
 				A063B1700000000000000001 /* RecoveryMutationScopeBinding.swift in Sources */,
-				A065B1800000000000000001 /* RecoveryCopyScopeBinding.swift in Sources */,
 				A067B1900000000000000001 /* NativeDestinationPanel.swift in Sources */,
                 A058B1500000000000000001 /* OutputScopeBinding.swift in Sources */,
 				AD0000000000000000000009 /* AppPreferences.swift in Sources */,
