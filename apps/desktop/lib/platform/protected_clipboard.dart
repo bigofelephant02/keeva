@@ -140,6 +140,11 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
                   true;
         if (revision != _revision) copied = false;
       }
+    } on MissingPluginException {
+      // TODO: Register protected clipboard writes when bringing up a new host.
+      throw UnimplementedError('Protected clipboard writes are not registered for this host');
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       /* Report a task-level failure without serializing the value. */
     }
@@ -156,8 +161,13 @@ class ProtectedClipboardBinding extends WidgetsFlutterBinding {
   @override
   BinaryMessenger createBinaryMessenger() => ClipboardPolicyMessenger(
     super.createBinaryMessenger(),
-    (text) async {
-      await clipboard()?.copy(text);
+    (text) {
+      final access = clipboard();
+      if (access == null) {
+        // TODO: Provide a protected clipboard adapter on remaining hosts.
+        throw UnimplementedError('Protected clipboard is not configured for this host');
+      }
+      return access.copy(text);
     },
   );
 }
@@ -165,7 +175,7 @@ class ProtectedClipboardBinding extends WidgetsFlutterBinding {
 class ClipboardPolicyMessenger implements BinaryMessenger {
   ClipboardPolicyMessenger(this.delegate, this.copy);
   final BinaryMessenger delegate;
-  final Future<void> Function(String) copy;
+  final Future<bool> Function(String) copy;
   static const _codec = JSONMethodCodec();
   @override
   Future<ByteData?> send(String channel, ByteData? message) async {
@@ -173,8 +183,15 @@ class ClipboardPolicyMessenger implements BinaryMessenger {
       final call = _codec.decodeMethodCall(message);
       if (call.method == 'Clipboard.setData') {
         final arguments = call.arguments;
-        if (arguments is Map && arguments['text'] is String)
-          await copy(arguments['text'] as String);
+        if (arguments is! Map || arguments['text'] is! String) {
+          return _codec.encodeErrorEnvelope(code: 'clipboard_invalid');
+        }
+        if (!await copy(arguments['text'] as String)) {
+          return _codec.encodeErrorEnvelope(
+            code: 'clipboard_unavailable',
+            message: '无法复制到剪贴板，请重试。',
+          );
+        }
         return _codec.encodeSuccessEnvelope(null);
       }
     }

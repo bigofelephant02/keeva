@@ -143,8 +143,10 @@ void main() {
     const codec = JSONMethodCodec();
     final copies = <String>[];
     final delegate = Transport((_, data) async => data);
+    var copied = true;
     final policy = ClipboardPolicyMessenger(delegate, (text) async {
       copies.add(text);
+      return copied;
     });
     final channel = MethodChannel('flutter/platform', codec, policy);
     await channel.invokeMethod<void>('Clipboard.setData', {
@@ -160,8 +162,16 @@ void main() {
     expect(await policy.send('other/channel', other), same(other));
     policy.setMessageHandler('incoming', null);
     expect(delegate.handlers.containsKey('incoming'), true);
-    await channel.invokeMethod<void>('Clipboard.setData', {'text': 7});
+    await expectLater(
+      channel.invokeMethod<void>('Clipboard.setData', {'text': 7}),
+      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'clipboard_invalid')),
+    );
     expect(copies.length, 1);
+    copied = false;
+    await expectLater(
+      channel.invokeMethod<void>('Clipboard.setData', {'text': 'synthetic rejected copy'}),
+      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'clipboard_unavailable')),
+    );
     expect(delegate.forwarded, ['flutter/platform', 'other/channel']);
   });
   test('late context reply after invalidation cannot enable copying', () async {
