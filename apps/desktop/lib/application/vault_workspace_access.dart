@@ -244,15 +244,19 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         if (beforeExecute != null) await beforeExecute();
         final access = writeAccess?.call();
         if (access == null) throw _documentWriteUnavailable();
-        return withWriteAccess(session, access, () => executeStructuralHistory(
-          session,
-          expected,
-          redo
-              ? core.BridgeStructuralHistoryDirection.redo
-              : core.BridgeStructuralHistoryDirection.undo,
-          access: access,
-          isCurrent: current,
-        ));
+        return withWriteAccess(session, access, () async {
+          final revision = await executeStructuralHistory(
+            session,
+            expected,
+            redo
+                ? core.BridgeStructuralHistoryDirection.redo
+                : core.BridgeStructuralHistoryDirection.undo,
+            access: access,
+            isCurrent: current,
+          );
+          if (current()) coordinator.recordAccepted(revision, onAccepted: onAccepted);
+          return revision;
+        });
       },
       onAccepted: onAccepted,
       save: (revision) =>
