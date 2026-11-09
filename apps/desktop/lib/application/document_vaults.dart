@@ -347,37 +347,53 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<bool> unlock(String password) =>
       _run((generation) async {
-        final selection = selectedSource;
-        if (selection == null || _windowSession.connectionInterrupted) return;
-        await vaultOpenFlow.reloadAndAdopt(
-          selection,
-          read: files.refresh,
-          isCurrent: () => !_disposed && generation == _generation,
-          remember: false,
-          afterAdoption: (retained) => _unlock(password, retained),
+        if (selectedSource == null || _windowSession.connectionInterrupted) return;
+        await _unlock(
+          password,
+          () => !_disposed && generation == _generation,
+          refreshSource: true,
         );
       });
 
-  Future<void> _unlock(String password, bool Function() isCurrent) async {
-    if (!isCurrent()) return;
-    final adopted = _adoptedSource;
-    if (adopted == null || selectedSource != adopted.selection) {
-      throw StateError('Document unlock requires an adopted Rust source');
-    }
+  Future<void> _unlock(
+    String password,
+    bool Function() isCurrent, {
+    bool refreshSource = false,
+  }) async {
     final recovery = files;
     if (recovery is! DocumentRecoveryAccess) {
       // TODO: Implement scoped recovery reads for document hosts without this capability.
       throw UnimplementedError('Document recovery read access is not configured for this host');
     }
-    final owner = adopted.host, source = adopted.source;
-    bool current() => isCurrent() && _adoptedSource == adopted;
+    ({BigInt host, BigInt source, String selection})? adopted;
+    late final BigInt owner, source;
+    late final DocumentRecoveryDirectoryAccess directories;
     try {
-      final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
       final result = await _windowSession.unlockAndPublish(
-        isCurrent: current,
-        readAccess: directories.borrowRead,
-        cleanupAccess: directories.borrowCleanup,
-        onConflict: () => _reportSaveConflict(current),
+        isCurrent: isCurrent,
+        prepareSource: (selection, current) async {
+          if (refreshSource && !await vaultOpenFlow.reloadAndAdopt(
+            selection,
+            read: files.refresh,
+            isCurrent: current,
+            remember: false,
+          )) return null;
+          if (!current()) return null;
+          final prepared = _adoptedSource;
+          if (prepared == null || prepared.selection != selection) {
+            throw StateError('Document unlock requires an adopted Rust source');
+          }
+          adopted = prepared;
+          owner = prepared.host;
+          source = prepared.source;
+          directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
+          return () => _adoptedSource == prepared;
+        },
+        readAccess: (selection) => directories.borrowRead(selection),
+        cleanupAccess: (selection) => directories.borrowCleanup(selection),
+        onConflict: () => _reportSaveConflict(
+          () => isCurrent() && adopted != null && _adoptedSource == adopted,
+        ),
         authenticate: (selection, restoring, isCurrent) {
           if (restoring) {
             if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
@@ -408,7 +424,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           );
         },
         onRejected: (_) async {
-          if (!current()) return;
+          if (!isCurrent() || _adoptedSource != adopted) return;
           _adoptedSource = null;
           core.closeDocumentHost(hostHandle: owner);
         },
@@ -451,7 +467,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (resume.conflict) await _reportSaveConflict(result.isCurrent);
       }
     } catch (_) {
-      if (_adoptedSource == adopted) {
+      if (adopted != null && _adoptedSource == adopted) {
         _adoptedSource = null;
         try {
           core.closeDocumentHost(hostHandle: owner);

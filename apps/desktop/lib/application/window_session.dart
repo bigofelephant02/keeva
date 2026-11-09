@@ -203,6 +203,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       bool restoring,
     ) createWorkspace,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
+    Future<bool Function()?> Function(
+      String selection,
+      bool Function() isCurrent,
+    )? prepareSource,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
     Future<bool> Function(String selection, bool Function() isCurrent)? authorizeRecovery,
     bool quick = false,
@@ -214,8 +218,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
     }
     final operation = value.operation;
+    bool Function()? sourceIsCurrent;
     bool current() => isCurrent() &&
-        value.accepts(operation) && selectedSource == selection;
+        value.accepts(operation) && selectedSource == selection &&
+        (sourceIsCurrent?.call() ?? true);
+    if (prepareSource != null) {
+      sourceIsCurrent = await prepareSource(selection, current);
+      if (sourceIsCurrent == null || !current()) return null;
+    }
     Future<PublishedVaultUnlock?> run({bool rechecked = false}) async {
       if (!current()) return null;
       final route = await prepareRecoveryForUnlock(
