@@ -165,6 +165,34 @@ void main() {
     expect(await reopening, isNull);
   });
 
+  test('a newer open intent prevents an older picker result from being adopted', () async {
+    final pending = Completer<String>();
+    final released = <String>[];
+    String? retained;
+    final flow = VaultOpenFlow<String>(
+      selectionId: (id) => id,
+      retainedSelection: () => retained,
+      release: (id) async => released.add(id),
+      choose: () => pending.future,
+      reopen: (id) async => id,
+      readLastOpened: () async => null,
+    );
+    final older = flow.open(
+      recentId: null,
+      isCurrent: () => true,
+      adopt: (_) => fail('superseded selection cannot be adopted'),
+    );
+    expect(await flow.open(
+      recentId: 'newer',
+      isCurrent: () => true,
+      adopt: (id) { retained = id; },
+    ), isTrue);
+
+    pending.complete('older');
+    expect(await older, isFalse);
+    expect(released, ['older']);
+  });
+
   test('failed adoption releases only the unretained selection', () async {
     final released = <String>[];
     final flow = VaultOpenFlow<String>(

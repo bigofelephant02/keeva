@@ -216,11 +216,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       finished = await vaultOpenFlow.open(
         recentId: recentId,
         isCurrent: current,
-        prepare: () async {
-          if (!await _finishSubmittedChanges(generation) || !current()) return false;
-          cancelCreation();
-          return true;
-        },
+        prepare: () => _finishSubmittedChanges(generation),
+        onPrepared: cancelCreation,
         adopt: (selected) => _adopt(selected, generation, recentId: recentId),
       );
     });

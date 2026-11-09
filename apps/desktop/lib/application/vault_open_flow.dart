@@ -40,16 +40,20 @@ class VaultOpenFlow<T> {
     required String? recentId,
     required bool Function() isCurrent,
     Future<bool> Function()? prepare,
+    void Function()? onPrepared,
     required FutureOr<void> Function(T) adopt,
   }) async {
     if (!isCurrent()) return false;
-    _selectionIntent++;
-    if (prepare != null && (!await prepare() || !isCurrent())) return false;
+    final intent = ++_selectionIntent;
+    bool current() => intent == _selectionIntent && isCurrent();
+    if (prepare != null && (!await prepare() || !current())) return false;
+    onPrepared?.call();
+    if (!current()) return false;
     final selected = recentId == null
         ? await _choose()
         : await _readExisting(() => _reopen(recentId));
-    if (selected == null) return isCurrent();
-    return adoptSelection(selected, isCurrent: isCurrent, adopt: adopt);
+    if (selected == null) return current();
+    return adoptSelection(selected, isCurrent: current, adopt: adopt);
   }
 
   Future<bool> adoptSelection(

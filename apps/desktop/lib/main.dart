@@ -1662,6 +1662,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> open({String? recentID}) async {
+    if (busy || editing || leaving) return;
     var started = operation;
     var selecting = false;
     bool current() => mounted && started == operation;
@@ -1669,8 +1670,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       await platformCall(() => vaultOpenFlow.open(
         recentId: recentID,
         isCurrent: current,
-        prepare: () async {
-          if (!await mayLeave() || !current()) return false;
+        prepare: mayLeave,
+        onPrepared: () {
           started = sessionController.advance();
           selecting = true;
           setState(() {
@@ -1678,7 +1679,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             error = null;
             vaultReselectionAvailable = false;
           });
-          return true;
         },
         adopt: (opened) => setState(() => adoptLocation(opened)),
       ));
