@@ -139,6 +139,44 @@ class CoreBridge {
         deinit { close() }
     }
     private var creationSelection: CreationSelection?
+    // Main owns the candidate until its read and optional write grants are
+    // transferred. Workers borrow only the immutable locator and grants.
+    private final class OpenCandidate {
+        let url: URL
+        let bookmark: Data
+        let readAccess: NativeFileAccess
+        let readCapability: FileCapability
+        let selectedWrites: NewLocation?
+        private var ownsGrants = true
+
+        init(url: URL, bookmark: Data, selectedWrites: NewLocation?) throws {
+            let access = NativeFileAccess(backend: SecurityScopedBookmarks())
+            do {
+                readCapability = try access.openBookmark(bookmark)
+            } catch {
+                access.shutdown()
+                selectedWrites?.access.shutdown()
+                throw error
+            }
+            self.url = url
+            self.bookmark = bookmark
+            self.readAccess = access
+            self.selectedWrites = selectedWrites
+        }
+
+        func transferGrants() { ownsGrants = false }
+
+        func revoke() {
+            guard ownsGrants else { return }
+            ownsGrants = false
+            readAccess.shutdown()
+            selectedWrites?.access.shutdown()
+        }
+
+        deinit { revoke() }
+    }
+    private var openCandidate: OpenCandidate?
+
     private struct OpenPayload {
         let workspace: NativeRecoveryWorkspace
         let id: Data
@@ -217,6 +255,7 @@ class CoreBridge {
     }
     deinit {
         locationIntent.revoke()
+        openCandidate?.revoke()
         revokeInputs()
         sessionStatusTimer?.invalidate()
         if let activityMonitor { NSEvent.removeMonitor(activityMonitor) }
@@ -344,8 +383,11 @@ class CoreBridge {
     @discardableResult
     private func replaceLocationIntent() -> LocationIntent {
         locationIntent.revoke()
+        let discarded = openCandidate
         let intent = LocationIntent()
         locationIntent = intent
+        openCandidate = nil
+        discarded?.revoke()
         return intent
     }
 
@@ -382,12 +424,12 @@ class CoreBridge {
     // and write authorization available for a same-file
     // unlock. Closing the library uses reset() instead.
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
+        if invalidatePending { replaceLocationIntent() }
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         if invalidatePending {
-            replaceLocationIntent()
             generation += 1
             unlockPublication = nil
             restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
@@ -465,28 +507,27 @@ class CoreBridge {
                               selectedWrites: NewLocation? = nil,
                               intent: LocationIntent,
                               result: @escaping FlutterResult) {
-        let fileAccess = NativeFileAccess(backend: SecurityScopedBookmarks())
         do {
-            let capability = try fileAccess.openBookmark(bookmark)
+            let candidate = try OpenCandidate(url: url, bookmark: bookmark, selectedWrites: selectedWrites)
+            guard locationIntent === intent, openCandidate == nil else { throw FileAccessFailure.revoked }
+            openCandidate = candidate
             // Keep the current selection until the candidate can be read.
             // work checks the current generation before handing off the bytes.
             let finish: FlutterResult = { value in
-                if self.access !== fileAccess {
-                    fileAccess.shutdown()
-                    selectedWrites?.access.shutdown()
-                }
+                if self.openCandidate === candidate { self.openCandidate = nil }
+                candidate.revoke()
                 result(value)
             }
             work(finish, publish: { payload in
-                guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
-                guard let candidate = payload as? (EncryptedFileRead, OpenPayload) else { throw FileAccessFailure.unavailable }
-                try self.adoptLocation(url: url, bookmark: bookmark,
-                    selectedWrites: selectedWrites,
-                    fileAccess: fileAccess, capability: capability,
-                    snapshot: candidate.0, metadata: candidate.1, intent: intent, result: finish)
+                guard self.locationIntent === intent, self.openCandidate === candidate else {
+                    throw FileAccessFailure.revoked
+                }
+                guard let prepared = payload as? (EncryptedFileRead, OpenPayload) else { throw FileAccessFailure.unavailable }
+                try self.adoptLocation(candidate, snapshot: prepared.0,
+                    metadata: prepared.1, intent: intent, result: finish)
                 return DeferredResult.pending
             }) {
-                let snapshot = try fileAccess.read(capability)
+                let snapshot = try candidate.readAccess.read(candidate.readCapability)
                 // Verify the bookmark still names the recent record before replacing any selection.
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                 let id = try workspace.sourceIdentity(forVaultAt: url, publication: intent.publish)
@@ -494,37 +535,37 @@ class CoreBridge {
                 return (snapshot, OpenPayload(workspace: workspace, id: id))
             }
         } catch {
-            fileAccess.shutdown()
-            selectedWrites?.access.shutdown()
             result(failure(error))
         }
     }
 
-    private func adoptLocation(url: URL, bookmark: Data, selectedWrites: NewLocation?,
-                               fileAccess: NativeFileAccess, capability: FileCapability,
+    private func adoptLocation(_ candidate: OpenCandidate,
                                snapshot: EncryptedFileRead, metadata: OpenPayload, intent: LocationIntent,
                                result: @escaping FlutterResult) throws {
         reset(preservingLocationIntent: true)
         channel?.invokeMethod("sourceChanging", arguments: nil)
-        let source = try NativeReadSourceBinding(host: host, access: fileAccess, capability: capability)
+        let source = try NativeReadSourceBinding(host: host, access: candidate.readAccess, capability: candidate.readCapability)
         work(result, publish: { payload in
-            guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
+            guard self.locationIntent === intent, self.openCandidate === candidate else {
+                throw FileAccessFailure.revoked
+            }
             guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
             let selection = UUID().uuidString
             self.selectionID = selection
-            self.access = fileAccess; self.binding = source; self.readCapability = capability
-            self.vaultURL = url; self.readBookmark = bookmark
-            self.writeAccess = selectedWrites?.access ?? NativeWriteDirectoryAccess()
-            self.writeCapability = selectedWrites?.capability
+            candidate.transferGrants()
+            self.access = candidate.readAccess; self.binding = source; self.readCapability = candidate.readCapability
+            self.vaultURL = candidate.url; self.readBookmark = candidate.bookmark
+            self.writeAccess = candidate.selectedWrites?.access ?? NativeWriteDirectoryAccess()
+            self.writeCapability = candidate.selectedWrites?.capability
             self.workspace = value.workspace; self.sourceID = value.id
             self.channel?.invokeMethod("sourceChanging", arguments: selection)
-            return ["name": url.lastPathComponent, "selection": selection]
+            return ["name": candidate.url.lastPathComponent, "selection": selection]
         }) {
             _ = try source.publishInitialSnapshot(snapshot)
             let workspace = metadata.workspace, id = metadata.id
             let previous = try workspace.location(sourceID: id)
-            try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
-                writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark,
+            try workspace.rememberSelection(.init(sourceID: id, filename: candidate.url.lastPathComponent, readBookmark: candidate.bookmark,
+                writeDirectoryBookmark: candidate.selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark,
                 lastOpened: Date()), replacing: previous?.version, updateStartupLocation: false,
                 publication: intent.publish)
             try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
