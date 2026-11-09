@@ -1666,20 +1666,3 @@ mod entry_workspace_tests;
 #[cfg(test)]
 #[path = "local/entry_workspace_export_tests.rs"]
 mod entry_workspace_export_tests;
-
-pub(super) fn backup_restore_context(
-    request: &crate::api::BridgeSafeSaveRequest,
-) -> Result<Arc<Context>, Status> {
-    let registration = exact_registration(request)?;
-    validate(&registration)
-}
-pub(super) fn invoke_backup_restore<F>(
-    request: &crate::api::BridgeSafeSaveRequest,
-    action: F,
-) -> Result<(), Status>
-where
-    F: FnOnce(KlLocalScope, KlLocalScope, KlLocalScope) -> Result<(), Status> + Send,
-{
-    let registration = exact_registration(request)?;
-    invoke(&registration, 7, true, action)
-}

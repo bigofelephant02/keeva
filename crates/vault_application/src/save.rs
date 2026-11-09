@@ -45,18 +45,6 @@ pub struct SaveTicket {
     source_epoch: Option<(u64, u64)>,
     revision: u64,
 }
-/// Process-local business fence for explicit backup replacement. It is neither
-/// filesystem authority nor an instruction to persist an unverified candidate.
-#[derive(Clone, Copy)]
-pub struct BackupRestoreTicket {
-    binding: u64,
-    token: SessionToken,
-    generation: u64,
-    authority: u64,
-    source_epoch: Option<(u64, u64)>,
-    revision: u64,
-    attempt: u64,
-}
 pub struct SavePlan {
     pub ticket: SaveTicket,
     pub expected: StorageVersion,
