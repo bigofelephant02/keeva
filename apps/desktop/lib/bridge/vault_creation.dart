@@ -218,13 +218,7 @@ class VaultCreationRequest {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    try {
-      await frb.cancelVaultCreation(
-        hostHandle: BigInt.from(host),
-        request: BigInt.from(request),
-      );
-    } catch (_) {}
-    await _end(_access, _attempt);
+    await _retireCreation(_access, _attempt, host: host, request: request);
   }
 }
 
@@ -311,11 +305,30 @@ class VaultCreationAttempt {
   }
 }
 
-Future<void> _end(VaultCreationAccess access, String attempt) async {
+Future<void> _retireCreation(
+  VaultCreationAccess access,
+  String attempt, {
+  required int? host,
+  required int? request,
+}) async {
   try {
-    await access.close(attempt);
+    if (host != null && request != null) {
+      await frb.cancelVaultCreation(
+        hostHandle: BigInt.from(host),
+        request: BigInt.from(request),
+      );
+    }
+  } on frb.BridgeVaultCreationError {
+    // Revoking the file grant still retires the candidate's scope.
   } on Exception {
-    // The platform may have already retired this exact attempt.
+    // Transport failures must not prevent platform cleanup.
+  } finally {
+    try {
+      // The caller knows the attempt even when the grant reply was lost.
+      await access.close(attempt);
+    } on Exception {
+      // The platform may have already retired this exact attempt.
+    }
   }
 }
 
@@ -408,16 +421,7 @@ Future<VaultCreationRequest?> prepareVaultCreation({
     throw _uncertain();
   } finally {
     if (!transferred) {
-      if (host != null && request != null) {
-        try {
-          await frb.cancelVaultCreation(
-            hostHandle: BigInt.from(host),
-            request: BigInt.from(request),
-          );
-        } catch (_) {}
-      }
-      // The caller knows the attempt even when the host's grant reply was lost.
-      await _end(access, attempt);
+      await _retireCreation(access, attempt, host: host, request: request);
     }
   }
 }

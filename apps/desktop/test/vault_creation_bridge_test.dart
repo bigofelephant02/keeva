@@ -566,4 +566,11 @@ void main() {
     await request.close();
     expect(calls('endCreationScope'), 1);
   });
+
+  test('missing Rust cancellation still ends the destination scope', () async {
+    final request = (await prepare())!;
+    api.cancelError = UnimplementedError('Synthetic missing cancellation');
+    await expectLater(request.close(), throwsA(isA<UnimplementedError>()));
+    expect(calls('endCreationScope'), 1);
+  });
 }
