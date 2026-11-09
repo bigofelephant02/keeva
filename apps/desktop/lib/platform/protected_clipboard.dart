@@ -31,7 +31,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
   final SensitiveClipboard? platformTransport;
   String? _context;
   bool _contextProviderMissing = false;
-  int _revision = 0;
+  int _revision = 0, _contextRequest = 0;
   @override
   VoidCallback? onFailure;
   @override
@@ -56,22 +56,26 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
 
   @override
   Future<void> refresh() async {
-    final revision = _revision;
+    final revision = _revision, request = ++_contextRequest;
+    bool current() => revision == _revision && request == _contextRequest;
     try {
       final context = platformTransport != null
           ? 'clipboard-generation-$revision'
-          : await _channel?.invokeMethod<String>('clipboardContext');
-      if (revision == _revision) {
-        _context = context == null || context.isEmpty ? null : context;
+          : await _channel!.invokeMethod<Object>('clipboardContext');
+      if (current()) {
+        _context = context is String && context.isNotEmpty ? context : null;
         _contextProviderMissing = false;
       }
     } on MissingPluginException {
-      if (revision == _revision) {
+      if (current()) {
         _context = null;
         _contextProviderMissing = true;
       }
-    } catch (_) {
-      if (revision == _revision) _context = null;
+    } on Exception {
+      if (current()) {
+        _context = null;
+        _contextProviderMissing = false;
+      }
     }
   }
 
@@ -158,7 +162,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
                 notBeforeUnixSeconds: notBeforeUnixSeconds,
                 notAfterUnixSeconds: notAfterUnixSeconds,
               )
-            : await _channel?.invokeMethod<bool>('copyText', {
+            : await _channel!.invokeMethod<Object>('copyText', {
                     'context': context,
                     'text': text,
                     if (lifetimeSeconds != null) 'seconds': lifetimeSeconds,
