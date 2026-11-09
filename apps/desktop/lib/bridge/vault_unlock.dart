@@ -271,6 +271,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   }
   frb.BridgeVaultUnlock? unlocked;
   frb.BridgeRecoveryUnlock? restored;
+  BigInt? verifiedRecoveryWriter;
   frb.BridgeEditingAuthorization? ordinaryWriter;
   final ordinaryRegistration = scope.existingGrantRegistration;
   final host = BigInt.from(scope.host), source = BigInt.from(scope.source);
@@ -297,6 +298,8 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
         isCurrent: isCurrent,
       );
       unlocked = recoveredVaultUnlock(restored);
+      verifyRecoveryWriter(restored, registration: BigInt.from(scope.registration!));
+      verifiedRecoveryWriter = restored.writer;
     } else if (quick) {
       unlocked = await frb.quickUnlockVault(
         hostHandle: host,
@@ -321,9 +324,6 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       selection: selection,
       requestEditable: scope.requestEditable,
     );
-    if (restored != null) {
-      verifyRecoveryWriter(restored, registration: BigInt.from(scope.registration!));
-    }
     if (!restore && unlocked.editable && ordinaryRegistration != null) {
       ordinaryWriter = await authorizeUnlockVaultEditing(
         adopt: (receipt) => access.adoptWriter(
@@ -400,11 +400,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
                     epoch: unlocked.epoch.toInt(),
                     editable: unlocked.editable,
                   ),
-                  writer: restored != null &&
-                          restored.writer > BigInt.zero &&
-                          restored.writer <= _maximumHandle
-                      ? restored.writer.toInt()
-                      : null,
+                  writer: verifiedRecoveryWriter?.toInt(),
                 ),
               );
             } else {
@@ -412,9 +408,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
                 host: unlocked.host,
                 handle: unlocked.sessionHandle,
                 epoch: unlocked.epoch,
-                writer: restored != null && restored.writer > BigInt.zero
-                    ? restored.writer
-                    : null,
+                writer: verifiedRecoveryWriter,
               );
             }
           }

@@ -152,12 +152,15 @@ void main() {
           }.contains(mode);
           expect(
             calls.where((c) => c.method == 'abandonRecoveryUnlock').length,
-            cleanup ? 1 : 0,
+            cleanup && mode != 'wrong-registration' ? 1 : 0,
           );
           expect(
             calls.where((c) => c.method == 'revokeUnlocked').length,
             cleanup ? 1 : 0,
           );
+          if (mode == 'wrong-registration') {
+            expect(calls.where((c) => c.method == 'abandonUnlock').length, 1);
+          }
         }
         expect(
           calls.where((c) => c.method == 'endRestoreUnlockScope').length,
