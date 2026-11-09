@@ -200,8 +200,6 @@ Widget productionWorkspace(RustVaultWorkspaceAccess access) {
             password: password,
             unlock: null,
           ),
-          workspaceKey: ObjectKey(access),
-          title: 'Synthetic',
           busy: false,
           canOpenSettings: false,
           notices: const [],

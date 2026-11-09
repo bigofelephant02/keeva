@@ -151,7 +151,7 @@ class _PreferenceVaultWindow extends ConsumerWidget {
 }
 
 Widget buildVaultWindow(VaultEntryPresentation? entry) =>
-    _PreferenceVaultWindow(key: entry?.workspaceKey, entryPresentation: entry);
+    _PreferenceVaultWindow(key: entry?.mountKey, entryPresentation: entry);
 
 class VaultWindow extends StatelessWidget {
   final String listDensity;
@@ -4496,13 +4496,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Widget unlockedWorkspace(
     WindowNavigation navigation,
     PlatformServices services,
+    String title,
   ) => VaultWorkspaceBody.session(
     key: workspaceNavigationCommands.bodyKey,
     navigation: navigation,
     navigationController: navigationController,
     hasSelection: selected != null,
     editorOpen: workspaceOpen,
-    title: vaultTitle ?? widget.entryPresentation?.title ?? '密码库',
+    title: title,
     commands: commands,
     notices: [
       if (error != null && !showPasswordError)
@@ -4635,8 +4636,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         quickUnlock: services.readQuickUnlockContext == null ? null : unlockWithTouchId,
         showQuickUnlock: showQuickUnlock,
       ),
-      workspaceKey: ValueKey((token?['handle'], token?['epoch'])),
-      title: vaultTitle ?? name ?? '密码库',
       busy: unlocked && (busy || leaving),
       canOpenSettings: !busy && !editing && !leaving,
       notices: const [],
@@ -4693,9 +4692,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (ownsSession) unawaited(refreshQuickUnlock());
       },
       useMetaForShortcuts: services.useMetaForShortcuts,
-      workspaceSessionKey: unlocked ? presentation.workspaceKey : null,
+      workspaceSessionKey: unlocked ? ObjectKey(activitySession) : null,
       workspace: unlocked
-          ? unlockedWorkspace(navigation, services)
+          ? unlockedWorkspace(navigation, services, presentation.title)
           : null,
       accessPage: (_) => presentation.access.buildPage(commands),
     );
