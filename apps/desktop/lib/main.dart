@@ -2161,7 +2161,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void retireToAuthentication() {
     dismissEditor();
     setState(() {
-      resetSessionView(() => sessionController.lockSession(
+      resetSessionView(() => sessionController.retireSession(
+        retainSelection: true,
         revokeCapabilities: invalidateClipboardPresentation,
       ));
       busy = false;

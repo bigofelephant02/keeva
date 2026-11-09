@@ -17,7 +17,7 @@ void main() {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);
     final unlocking = controller.advance();
-    controller.clearSession(revokePending: true);
+    controller.retireSession(retainSelection: true);
     expect(controller.publish(session, operation: unlocking), isFalse);
     expect(container.read(windowSessionProvider).value.session, isNull);
     final reopening = controller.advance();
@@ -25,7 +25,7 @@ void main() {
     expect(controller.publish(session, operation: unlocking), isFalse);
   });
 
-  test('retirement publishes a single state without the old session', () {
+  test('retirement publishes a single state even if source cleanup fails', () {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);
     final operation = controller.advance();
@@ -38,14 +38,18 @@ void main() {
     final updates = <WindowSession>[];
     container.listen(windowSessionProvider, (_, controller) => updates.add(controller.value));
 
-    controller.clearSession(
-      revokePending: true,
-      revokeCapabilities: () {
-        expect(access.active, isFalse);
-        expect(controller.workspace, isNull);
-        expect(controller.value.session, isNull);
-        revoked = true;
-      },
+    expect(
+      () => controller.retireSession(
+        retainSelection: true,
+        closeSource: () => throw StateError('Synthetic source cleanup failure'),
+        revokeCapabilities: () {
+          expect(access.active, isFalse);
+          expect(controller.workspace, isNull);
+          expect(controller.value.session, isNull);
+          revoked = true;
+        },
+      ),
+      throwsStateError,
     );
     expect(revoked, isTrue);
     expect(updates.single.operation, operation + 1);

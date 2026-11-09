@@ -463,14 +463,23 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _resetNavigation?.call();
   }
 
-  /// Retire pending work while preserving the file and title for the unlock page.
-  void lockSession({VoidCallback? revokeCapabilities}) {
-    clearSession(
-      revokePending: true,
-      preserveVaultTitle: true,
-      revokeCapabilities: revokeCapabilities,
-    );
-    _resetNavigation?.call();
+  /// Retire pending work even if closing the underlying source fails.
+  void retireSession({
+    required bool retainSelection,
+    VoidCallback? closeSource,
+    VoidCallback? revokeCapabilities,
+  }) {
+    try {
+      closeSource?.call();
+    } finally {
+      clearSession(
+        revokePending: true,
+        preserveVaultTitle: retainSelection,
+        selection: retainSelection ? null : (id: null, filename: null),
+        revokeCapabilities: revokeCapabilities,
+      );
+      if (retainSelection) _resetNavigation?.call();
+    }
   }
 
   void clearSession({
