@@ -65,7 +65,11 @@ abstract interface class VaultEntryUseCase implements Listenable {
   String? get selectedSource;
   bool get unlocked;
   Future<bool> open();
-  Future<VaultCreationOutcome> create(String title, String password);
+  Future<VaultCreationOutcome> create(
+    String title,
+    String password, {
+    bool Function()? formIsCurrent,
+  });
   void cancelCreation();
   Future<bool> unlock(String password);
   void lock();
@@ -292,7 +296,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  Future<VaultCreationOutcome> create(String title, String password) async {
+  Future<VaultCreationOutcome> create(
+    String title,
+    String password, {
+    bool Function()? formIsCurrent,
+  }) async {
     final access = creationAccess;
     if (access == null) {
       // TODO: Implement the create-only destination contract on remaining hosts.
@@ -300,7 +308,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
     var outcome = VaultCreationOutcome.retry;
     await _run((generation) async {
-      bool active() => !_disposed && generation == _generation;
+      bool active() =>
+          !_disposed && generation == _generation && (formIsCurrent?.call() ?? true);
       final attempt = _creationAttempt;
       final resume = attempt?.isCurrent;
       final canResume = resume?.call() == true;
@@ -315,7 +324,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           outcome = VaultCreationOutcome.opened;
         }
       } on PlatformException catch (failure) {
-        if (_disposed || generation != _generation) return;
+        if (!active()) return;
         outcome = nextVaultCreationOutcome(_creationAttempt, failure: failure);
         if (outcome != VaultCreationOutcome.retrySameDestination &&
             outcome != VaultCreationOutcome.openCreated) {

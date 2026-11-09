@@ -41,7 +41,11 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 
   var creationOutcome = VaultCreationOutcome.opened;
   @override
-  Future<VaultCreationOutcome> create(String title, String password) async {
+  Future<VaultCreationOutcome> create(
+    String title,
+    String password, {
+    bool Function()? formIsCurrent,
+  }) async {
     creates++;
     if (creationOutcome != VaultCreationOutcome.opened) {
       error = '请检查保存位置';

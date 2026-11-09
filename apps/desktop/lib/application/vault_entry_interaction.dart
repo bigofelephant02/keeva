@@ -119,7 +119,11 @@ class VaultEntryInteraction {
     changed();
     try {
       await creationDialog.show<bool>(context, (title, password, formCurrent) async {
-        final outcome = await model.create(title, password);
+        final outcome = await model.create(
+          title,
+          password,
+          formIsCurrent: () => mounted && formCurrent(),
+        );
         if (!mounted || !formCurrent()) return null;
         if (outcome == VaultCreationOutcome.opened) {
           return const VaultCreationCompleted(true);
