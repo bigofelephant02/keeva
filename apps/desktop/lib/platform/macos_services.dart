@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import '../application/action_registry.dart' show AppCommand;
 import 'contracts.dart';
 import 'core_runtime.dart';
 import 'vault_creation_access.dart';
@@ -271,6 +272,37 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
     if (saved != true) throw PlatformException(code: 'window_preferences');
   }
 
+  static const _commands = <String, AppCommand>{
+    'undoRequested': AppCommand.undo,
+    'redoRequested': AppCommand.redo,
+    'findRequested': AppCommand.find,
+    'newEntryRequested': AppCommand.newEntry,
+    'entryEditRequested': AppCommand.entryEditSelection,
+    'recycleSelectionRequested': AppCommand.recycleSelection,
+    'openRequested': AppCommand.open,
+    'newRequested': AppCommand.newVault,
+    'settingsRequested': AppCommand.settings,
+    'vaultSettingsRequested': AppCommand.vaultSettings,
+    'toggleSidebarRequested': AppCommand.toggleSidebar,
+    'lockRequested': AppCommand.lock,
+  };
+  static WindowCommandContext? _commandContext(Object? raw) {
+    if (raw is! Map) return null;
+    final selection = raw['selection'];
+    final handle = raw['handle'], epoch = raw['epoch'];
+    final stamp = raw['entryActionStamp'];
+    if ((selection != null && selection is! String) ||
+        (handle != null && handle is! int) ||
+        (epoch != null && epoch is! int) ||
+        (stamp != null && stamp is! int)) return null;
+    return (
+      selection: selection as String?,
+      handle: handle as int?,
+      epoch: epoch as int?,
+      entryActionStamp: stamp as int?,
+    );
+  }
+
   @override
   Future<void> present(WorkspaceWindowPresentation state) async {
     final accepted = await _invokeWindow<Object>('interfaceState', {
@@ -280,7 +312,10 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
       'blocked': state.blocked,
       'documentEdited': state.documentEdited,
       'vaultName': state.vaultName,
-      'commandAvailability': state.commandAvailability,
+      'commandAvailability': {
+        for (final entry in _commands.entries)
+          entry.key: state.commandAvailability.contains(entry.value),
+      },
       'quickUnlock': state.quickUnlock,
       'entryActionStamp': state.entryActionStamp,
       'undoTitle': state.undoTitle,
@@ -292,6 +327,7 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   @override
   void Function() handleEvents(
     Future<Object?> Function(String, Object?)? handler, {
+    Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,
     void Function(Object?)? onPreferencesChanged,
@@ -343,6 +379,11 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
               _inputActivity.add((selection: selection, handle: handle, epoch: epoch));
             }
           }
+          return null;
+        }
+        final command = _commands[call.method];
+        if (command != null && onCommand != null) {
+          await onCommand(command, _commandContext(call.arguments));
           return null;
         }
         if (handler == null) {

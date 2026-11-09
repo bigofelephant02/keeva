@@ -1,3 +1,4 @@
+import '../application/action_registry.dart' show AppCommand;
 import 'directory_entry_metadata.dart';
 import 'secure_input_access.dart';
 import 'editing_authorization_access.dart';
@@ -95,13 +96,20 @@ abstract interface class WorkspacePaneWidthStorage {
 
 typedef WindowActivity = ({String selection, int handle, int epoch});
 
+typedef WindowCommandContext = ({
+  String? selection,
+  int? handle,
+  int? epoch,
+  int? entryActionStamp,
+});
+
 typedef WorkspaceWindowPresentation = ({
   String? selection,
   ({int handle, int epoch})? session,
   bool blocked,
   bool documentEdited,
   String? vaultName,
-  Map<String, bool> commandAvailability,
+  Set<AppCommand> commandAvailability,
   Map<String, Object?> quickUnlock,
   int entryActionStamp,
   String undoTitle,
@@ -116,6 +124,7 @@ abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
   /// The returned callback detaches only this registration.
   void Function() handleEvents(
     Future<Object?> Function(String, Object?)? handler, {
+    Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,
     void Function(Object?)? onPreferencesChanged,

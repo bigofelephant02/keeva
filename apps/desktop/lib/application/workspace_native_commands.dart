@@ -1,4 +1,5 @@
 import '../bridge/editing_state.dart';
+import '../platform/contracts.dart' show WindowCommandContext;
 import 'action_registry.dart';
 
 /// Translates system menu gestures into the same commands as Flutter controls.
@@ -7,35 +8,16 @@ class WorkspaceNativeCommands {
 
   final ActionRegistry registry;
 
-  static const _commands = <String, AppCommand>{
-    'undoRequested': AppCommand.undo,
-    'redoRequested': AppCommand.redo,
-    'findRequested': AppCommand.find,
-    'newEntryRequested': AppCommand.newEntry,
-    'entryEditRequested': AppCommand.entryEditSelection,
-    'recycleSelectionRequested': AppCommand.recycleSelection,
-    'openRequested': AppCommand.open,
-    'newRequested': AppCommand.newVault,
-    'settingsRequested': AppCommand.settings,
-    'vaultSettingsRequested': AppCommand.vaultSettings,
-    'toggleSidebarRequested': AppCommand.toggleSidebar,
-    'lockRequested': AppCommand.lock,
-  };
-  Map<String, bool> availability() => {
-    for (final entry in _commands.entries)
-      entry.key: registry.isEnabled(entry.value),
-  };
+  Set<AppCommand> availability() => AppCommand.values.where(registry.isEnabled).toSet();
 
   AppCommand? resolve(
-    String event,
-    Object? arguments, {
+    AppCommand command,
+    WindowCommandContext? context, {
     required String? selection,
     required BridgeUnlockState? session,
     required int entryStamp,
     required bool textUndoFocused,
   }) {
-    final command = _commands[event];
-    if (command == null) return null;
     final selectionAction = command == AppCommand.entryEditSelection ||
         command == AppCommand.recycleSelection;
     final undoAction = command == AppCommand.undo || command == AppCommand.redo;
@@ -46,14 +28,14 @@ class WorkspaceNativeCommands {
       AppCommand.toggleSidebar,
     };
     if (selectionAction || undoAction || scoped.contains(command)) {
-      if (arguments is! Map ||
-          arguments['selection'] != selection ||
-          arguments['handle'] != session?.handle ||
-          arguments['epoch'] != session?.epoch) {
+      if (context == null ||
+          context.selection != selection ||
+          context.handle != session?.handle ||
+          context.epoch != session?.epoch) {
         return null;
       }
       if (selectionAction &&
-          (session == null || arguments['entryActionStamp'] != entryStamp)) {
+          (session == null || context.entryActionStamp != entryStamp)) {
         return null;
       }
       if (undoAction && session == null && !textUndoFocused) return null;

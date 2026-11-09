@@ -1424,20 +1424,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(clipboardContext?.refresh());
         return null;
       }
-      if (!mounted) return null;
+      return null;
+    }, onCommand: (requested, context) async {
+      if (!mounted) return;
       final command = nativeCommands.resolve(
-        method,
-        arguments,
+        requested,
+        context,
         selection: sourceSelection,
         session: sessionController.value.session,
         entryStamp: selectionRequest,
         textUndoFocused: textUndoFocus || secureUndoFocus,
       );
-      if (command != null) {
-        await commands.invoke(command);
-        return null;
-      }
-      return null;
+      if (command != null) await commands.invoke(command);
     }, onSourceInvalidated: (retiredSelection, preserveTransfer) {
       if (!mounted || sourceSelection != retiredSelection) return;
       if (!preserveTransfer) {
