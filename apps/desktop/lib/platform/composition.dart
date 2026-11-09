@@ -36,7 +36,13 @@ final sharedCoreRuntimeProvider = Provider<SharedCoreRuntime>(
 );
 
 Future<String> _entryMetadataDirectory(MethodChannel channel) async {
-  final path = await channel.invokeMethod<String>('entryMetadataDirectory');
+  final String? path;
+  try {
+    path = await channel.invokeMethod<String>('entryMetadataDirectory');
+  } on MissingPluginException {
+    // TODO: Provide private metadata storage when bringing up each host.
+    throw UnimplementedError('Entry metadata directory is not registered for this host');
+  }
   if (path == null || path.isEmpty) throw PlatformException(code: 'metadata_unavailable');
   return path;
 }

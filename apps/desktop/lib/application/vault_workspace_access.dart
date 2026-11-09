@@ -131,7 +131,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final DocumentEntryMetadataAccess? documentEntryMetadata;
   final LocalEntryMetadataRepository? platformEntryMetadata;
   final VaultNavigationStore? vaultNavigationStore;
-  Future<LocalEntryMetadataRepository>? _metadataRepository;
+  LocalEntryMetadataRepository? _metadataRepository;
   Future<DocumentEntryMetadataStore>? _directoryStore;
 
   @override
@@ -139,19 +139,33 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       platformEntryMetadata != null || documentEntryMetadata != null;
 
   Future<DocumentEntryMetadataStore> _openDirectoryStore() async {
+    final access = documentEntryMetadata;
+    if (access == null) _missingPlatformCapability('DocumentEntryMetadataAccess');
     final page = await groups(0);
     final root = page.groups.firstWhere(
       (group) => group.depth == 0 && group.parent == null,
     );
     _current();
-    return documentEntryMetadata!.open(root.id, isCurrent);
+    return access.open(root.id, isCurrent);
   }
 
-  Future<DocumentEntryMetadataStore> _store() =>
-      _directoryStore ??= _openDirectoryStore();
+  Future<DocumentEntryMetadataStore> _store() async {
+    final pending = _directoryStore ??= _openDirectoryStore();
+    try {
+      return await pending;
+    } catch (_) {
+      if (identical(_directoryStore, pending)) _directoryStore = null;
+      rethrow;
+    }
+  }
 
-  Future<LocalEntryMetadataRepository> _metadata() async =>
-      platformEntryMetadata ?? LocalEntryMetadataRepository(await _store());
+  Future<LocalEntryMetadataRepository> _metadata() async {
+    final platform = platformEntryMetadata;
+    if (platform != null) return platform;
+    final store = await _store();
+    _current();
+    return _metadataRepository ??= LocalEntryMetadataRepository(store);
+  }
 
   @override
   Future<VaultNavigationLocation?> navigationLocation() async {
@@ -177,7 +191,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   @override
   Future<EntryMetadata> entryMetadata({String? toggle}) async {
     _current();
-    final repository = await (_metadataRepository ??= _metadata());
+    final repository = await _metadata();
     return toggle == null
         ? repository.read(session, isCurrent)
         : repository.change(session, isCurrent, toggle: toggle);
