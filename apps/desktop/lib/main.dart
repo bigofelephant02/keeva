@@ -63,6 +63,7 @@ import 'application/entry_supplemental_flow.dart';
 import 'application/history_mutation.dart';
 import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
+import 'platform/settings_window_access.dart';
 import 'settings_window.dart';
 import 'vault_settings_dialog.dart';
 import 'bridge/vault_settings.dart';
@@ -119,7 +120,7 @@ void main() {
 @pragma('vm:entry-point')
 void settingsMain() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const SettingsWindowApp());
+  runApp(const SettingsWindowApp(access: ChannelSettingsWindowAccess()));
 }
 
 class KeepluneApp extends StatelessWidget {

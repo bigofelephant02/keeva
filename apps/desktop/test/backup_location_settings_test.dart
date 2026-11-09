@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/preferences_dialog.dart';
-import 'package:keeplune/settings_window.dart';
+import 'package:keeplune/platform/settings_window_access.dart';
 
 import 'settings_window_test.dart' show SettingsBackend, mount, tap, pushed;
 

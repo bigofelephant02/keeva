@@ -10,6 +10,7 @@ import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune/main.dart' show coreChannel;
 import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/settings_window_access.dart';
 import 'package:keeplune/settings_window.dart';
 
 class SettingsBackend {
@@ -128,7 +129,7 @@ Future<void> mount(WidgetTester tester, SettingsBackend backend) async {
     messenger.setMockMethodCallHandler(settingsWindowChannel, null);
     messenger.setMockMethodCallHandler(coreChannel, null);
   });
-  await tester.pumpWidget(const SettingsWindowApp());
+  await tester.pumpWidget(const SettingsWindowApp(access: ChannelSettingsWindowAccess()));
   if (backend.initial == null) {
     await tester.pumpAndSettle();
   } else {

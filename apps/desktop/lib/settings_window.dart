@@ -3,13 +3,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'keelune_theme.dart';
 import 'preferences_dialog.dart';
 
-const settingsWindowChannel = MethodChannel('dev.keeplune/settings-window');
+import 'platform/settings_window_access.dart';
 
 AppPreferences? _preferences(Object? raw) {
   if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
@@ -53,7 +52,9 @@ bool _locationReceipt(
 /// This engine owns settings presentation only. It never initializes FRB or a
 /// vault Host; vault actions route through the existing main-window registry.
 class SettingsWindowApp extends StatefulWidget {
-  const SettingsWindowApp({super.key});
+  const SettingsWindowApp({super.key, required this.access});
+
+  final SettingsWindowAccess access;
   @override
   State<SettingsWindowApp> createState() => _SettingsWindowAppState();
 }
@@ -101,24 +102,24 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         .platformDispatcher
         .accessibilityFeatures
         .highContrast;
-    settingsWindowChannel.setMethodCallHandler((call) async {
-      if (call.method == 'flush') {
+    widget.access.listen(
+      flush: () async {
         await pendingSave;
         await pendingLocation;
-        return;
-      }
-      if (call.method == 'stateChanged' && mounted) {
-        if (accept(call.arguments)) {
+      },
+      changed: (snapshot) {
+        if (!mounted) return;
+        if (accept(snapshot)) {
           snapshotEvents++;
           if (changingLocation)
             deferredLocation = BackupLocationSnapshot.parse(
-              (call.arguments as Map)['backupLocation'],
+              (snapshot as Map)['backupLocation'],
             );
         } else {
           setState(() => locationError = '无法读取备份位置状态，请重新打开设置核对。');
         }
-      }
-    });
+      },
+    );
     load();
   }
 
@@ -176,9 +177,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   Future<void> load() async {
     final started = revision, events = snapshotEvents;
     try {
-      final raw = await settingsWindowChannel.invokeMapMethod<String, dynamic>(
-        'snapshot',
-      );
+      final raw = await widget.access.read();
       if (!mounted) return;
       if (events == snapshotEvents)
         accept(raw, updatePreferences: started == revision);
@@ -237,13 +236,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       actionError = null;
     });
     try {
-      final raw = await settingsWindowChannel.invokeMapMethod<String, dynamic>(
-        'savePreferences',
-        {
-          'preferences': next.toMap(),
-          'presentation': origin,
-          'operation': operation,
-        },
+      final raw = await widget.access.save(
+        next.toMap(),
+        presentation: origin,
+        operation: operation,
       );
       if (!current()) return;
       final saved = _preferences(raw?['preferences']);
@@ -257,8 +253,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       var confirmed = false;
       try {
         final events = snapshotEvents;
-        final raw = await settingsWindowChannel
-            .invokeMapMethod<String, dynamic>('snapshot');
+        final raw = await widget.access.read();
         if (!current()) return;
         final read = _settingsSnapshot(raw);
         final snapshot = events == snapshotEvents ? read : latestSnapshot;
@@ -315,9 +310,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       locationError = null;
     });
     try {
-      final raw = await settingsWindowChannel.invokeMapMethod<String, dynamic>(
-        useDefault ? 'useDefaultBackupLocation' : 'chooseBackupLocation',
-        {'presentation': origin, 'operation': operation},
+      final raw = await widget.access.changeBackupLocation(
+        useDefault: useDefault,
+        presentation: origin,
+        operation: operation,
       );
       if (!current()) return;
       if (raw == null && !useDefault) {
@@ -339,8 +335,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       if (!current()) return;
       try {
         final events = snapshotEvents;
-        final raw = await settingsWindowChannel
-            .invokeMapMethod<String, dynamic>('snapshot');
+        final raw = await widget.access.read();
         if (!current()) return;
         final read = _settingsSnapshot(raw);
         final snapshot = events == snapshotEvents ? read : latestSnapshot;
@@ -390,9 +385,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         mounted && started == locationRevision && presentation == origin;
     try {
       final events = snapshotEvents;
-      final raw = await settingsWindowChannel.invokeMapMethod<String, dynamic>(
-        'snapshot',
-      );
+      final raw = await widget.access.read();
       if (!current()) return;
       if (raw == null ||
           raw['presentation'] != origin ||
@@ -448,10 +441,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       );
     });
     try {
-      final accepted = await settingsWindowChannel.invokeMethod<bool>(
-        'quickUnlockAction',
-        {'action': enabled ? 'enable' : 'disable', 'presentation': origin},
-      );
+      final accepted = await widget.access.changeQuickUnlock(enabled, presentation: origin);
       if (!mounted || presentation != origin) return;
       if (accepted != true) {
         await load();
@@ -487,7 +477,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   @override
   void dispose() {
     locationRevision++;
-    settingsWindowChannel.setMethodCallHandler(null);
+    widget.access.stopListening();
     WidgetsBinding.instance.removeObserver(this);
     for (final node in formFocus.values) {
       node.dispose();
