@@ -190,6 +190,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (generation != _generation) return false;
       await action(generation);
       return generation == _generation;
+    } on UnimplementedError {
+      rethrow;
     } catch (e) {
       if (generation == _generation) {
         canReselect = e is PlatformFailure && e.canReselect;
@@ -411,40 +413,29 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         final selection = _document!.id;
         bool current() => !_disposed && generation == _generation &&
             _host == owner && _source == source;
+        final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
         final disposition = await prepareRecoveryForUnlock(
           selection: selection,
           isCurrent: current,
-          readAccess: (selection) async {
-            final registration = await recovery.openRecoveryRead(selection, owner, source);
-            if (registration == null) return null;
-            return RecoveryDirectoryLease(
-              host: owner,
-              source: source,
-              registration: BigInt.from(registration),
-              release: () => recovery.closeRecoveryRead(owner, registration),
-            );
-          },
-          cleanupAccess: (selection) async {
-            final registration = await recovery.openRestoreScope(selection, owner, source);
-            return RecoveryDirectoryLease(
-              host: owner,
-              source: source,
-              registration: BigInt.from(registration),
-              release: () => recovery.closeRestoreScope(owner, registration),
-            );
-          },
+          readAccess: directories.borrowRead,
+          cleanupAccess: directories.borrowCleanup,
         );
         if (disposition == null || !current()) return;
-        if (disposition == VaultRecoveryStatus.unsaved &&
-            recovery is DocumentRestoreAccess &&
-            recoverySaveAccess != null) {
+        if (disposition == VaultRecoveryStatus.unsaved) {
+          final saveAccess = recoverySaveAccess;
+          if (recovery is! DocumentRestoreAccess || saveAccess == null) {
+            // TODO: Implement recovery writer grants on remaining hosts.
+            throw UnimplementedError(
+              'Document recovery save access is not configured for this host',
+            );
+          }
           restored = await restoreDocumentAndSave(
             host: owner,
             source: source,
             selection: selection,
             password: password,
             access: recovery,
-            saveAccess: recoverySaveAccess!,
+            saveAccess: saveAccess,
             isCurrent: current,
           );
         } else if (disposition != VaultRecoveryStatus.none) {

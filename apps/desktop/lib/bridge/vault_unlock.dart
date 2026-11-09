@@ -48,6 +48,16 @@ class VaultUnlockReceipt {
   final int? writer, authority;
 }
 
+frb.BridgeVaultUnlock recoveredVaultUnlock(frb.BridgeRecoveryUnlock receipt) =>
+    frb.BridgeVaultUnlock(
+      host: receipt.host,
+      source: receipt.source,
+      sessionHandle: receipt.sessionHandle,
+      epoch: receipt.epoch,
+      editable: true,
+      vaultName: receipt.vaultName,
+    );
+
 BridgeUnlockState verifyVaultUnlockSession(
   frb.BridgeVaultUnlock receipt, {
   required BigInt host,
@@ -214,14 +224,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
         registration: BigInt.from(scope['registration'] as int),
         password: password,
       );
-      unlocked = frb.BridgeVaultUnlock(
-        host: restored.host,
-        source: restored.source,
-        sessionHandle: restored.sessionHandle,
-        epoch: restored.epoch,
-        editable: true,
-        vaultName: restored.vaultName,
-      );
+      unlocked = recoveredVaultUnlock(restored);
     } else if (quick) {
       unlocked = await frb.quickUnlockVault(
         hostHandle: BigInt.from(scope['host'] as int),

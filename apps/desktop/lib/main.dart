@@ -1894,7 +1894,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return;
         }
         if (unlockAccess == null) {
-          throw PlatformException(code: 'unlock', message: '当前平台暂不支持此解锁操作');
+          // TODO: Supply scoped unlock access when bringing up each host.
+          throw UnimplementedError('VaultUnlockAccess is not configured for this host');
         }
         final result = await unlockSelectedVault(
           access: unlockAccess,

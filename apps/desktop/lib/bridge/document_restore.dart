@@ -6,7 +6,7 @@ import '../src/rust/api.dart' as core;
 import 'editing_state.dart';
 import 'safe_save.dart';
 import 'session_write_state.dart';
-import 'vault_unlock.dart' show recoveryUnlockError;
+import 'vault_unlock.dart' show recoveredVaultUnlock, recoveryUnlockError;
 
 typedef RestoredDocument = ({core.BridgeVaultUnlock unlock, int writer});
 
@@ -69,14 +69,7 @@ Future<RestoredDocument> restoreDocumentAndSave({
       access: saveAccess(receipt.writer.toInt()),
     );
     restored = (
-      unlock: core.BridgeVaultUnlock(
-        host: host,
-        source: source,
-        sessionHandle: receipt.sessionHandle,
-        epoch: receipt.epoch,
-        editable: true,
-        vaultName: receipt.vaultName,
-      ),
+      unlock: recoveredVaultUnlock(receipt),
       writer: receipt.writer.toInt(),
     );
   } on core.BridgeRecoveryUnlockError catch (error) {

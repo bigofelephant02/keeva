@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import 'document_files.dart';
+
 typedef RecoveryDirectoryAccess = Future<RecoveryDirectoryLease?> Function(
   String selection,
 );
@@ -15,6 +17,35 @@ class RecoveryDirectoryLease {
 
   final BigInt host, source, registration;
   final Future<void> Function() release;
+}
+
+/// Binds document-provider directory grants to the exact Rust source.
+class DocumentRecoveryDirectoryAccess {
+  const DocumentRecoveryDirectoryAccess(this.access, this.host, this.source);
+
+  final DocumentRecoveryAccess access;
+  final BigInt host, source;
+
+  Future<RecoveryDirectoryLease?> borrowRead(String selection) async {
+    final registration = await access.openRecoveryRead(selection, host, source);
+    if (registration == null) return null;
+    return RecoveryDirectoryLease(
+      host: host,
+      source: source,
+      registration: BigInt.from(registration),
+      release: () => access.closeRecoveryRead(host, registration),
+    );
+  }
+
+  Future<RecoveryDirectoryLease> borrowCleanup(String selection) async {
+    final registration = await access.openRestoreScope(selection, host, source);
+    return RecoveryDirectoryLease(
+      host: host,
+      source: source,
+      registration: BigInt.from(registration),
+      release: () => access.closeRestoreScope(host, registration),
+    );
+  }
 }
 
 class ChannelRecoveryDirectoryAccess {
