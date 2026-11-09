@@ -69,6 +69,9 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
     try {
       final path = await _channel.invokeMethod<String>('choose');
       return path == null ? null : await refresh(path);
+    } on MissingPluginException {
+      // TODO: Register the native Linux file picker.
+      throw UnimplementedError('Linux document picker is not registered');
     } on PlatformException {
       throw const PlatformFailure('file_access', '无法打开文件选择器，请重试。');
     }
@@ -92,6 +95,9 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   Future<String?> _readLastOpened() async {
     try {
       return await _history.lastOpened();
+    } on MissingPluginException {
+      // TODO: Register last-opened location storage on the Linux host.
+      throw UnimplementedError('Linux startup location reader is not registered');
     } on PlatformException catch (failure) {
       throw PlatformFailure(failure.code, failure.message ?? '暂时无法读取上次打开的密码库');
     } on FormatException {
@@ -101,7 +107,12 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
 
   @override
   Future<String> remember(String selectionId) async {
-    await _history.remember(selectionId);
+    try {
+      await _history.remember(selectionId);
+    } on MissingPluginException {
+      // TODO: Register last-opened location storage on the Linux host.
+      throw UnimplementedError('Linux startup location writer is not registered');
+    }
     return _recentId(selectionId);
   }
 

@@ -269,6 +269,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (_disposed || generation != _generation) return;
         _activeRecentId = id;
         _recentWriteError = null;
+      } on UnimplementedError {
+        rethrow;
       } catch (_) {
         if (!_disposed && generation == _generation) {
           _recentWriteError = '未能保存最近记录';

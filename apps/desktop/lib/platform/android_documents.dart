@@ -17,8 +17,11 @@ class AndroidDocumentFiles implements DocumentFiles {
   Future<Map<Object?, Object?>?> _call(String method, [Object? args]) async {
     try {
       return await _channel.invokeMapMethod<Object?, Object?>(method, args);
+    } on MissingPluginException {
+      // TODO: Register document file methods on the Android host.
+      throw UnimplementedError('Android document method $method is not registered');
     } on PlatformException catch (e) {
-      throw PlatformFailure(e.code, e.message ?? '无法访问文件，请重新选择');
+      throw PlatformFailure(e.code, e.message ?? '无法访问文件，请重新选择', details: e.details);
     }
   }
 

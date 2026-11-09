@@ -164,6 +164,13 @@ void main() {
     });
     expect(await adapter.close('old'), isFalse);
   });
+  test('missing picker implementation is distinct from cancellation', () async {
+    messenger.setMockMethodCallHandler(channel, null);
+    await expectLater(
+      adapter.choose(currentSelection: null),
+      throwsA(isA<UnimplementedError>()),
+    );
+  });
   test('last opened vault rejects list payloads', () async {
     messenger.setMockMethodCallHandler(
       channel,
@@ -179,7 +186,7 @@ void main() {
     expect(services.capabilities, isEmpty);
     await expectLater(
       services.locations.lastOpened(),
-      throwsA(isA<PlatformFailure>()),
+      throwsA(isA<UnimplementedError>()),
     );
     await expectLater(
       services.runtime.initialize(),

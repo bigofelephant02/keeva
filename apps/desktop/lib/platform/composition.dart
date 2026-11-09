@@ -153,16 +153,21 @@ class UnsupportedRuntime implements CoreRuntime {
 }
 
 class UnsupportedLocations implements VaultLocations {
+  Never _unsupported() {
+    // TODO: Provide vault location access on hosts that use scoped selections.
+    throw UnimplementedError('VaultLocations is not configured for this host');
+  }
+
   @override
   Future<VaultLocation?> choose({required String? currentSelection}) async =>
-      unavailable();
+      _unsupported();
   @override
   Future<VaultLocation> reopen(
     String id, {
     required String? currentSelection,
-  }) async => unavailable();
+  }) async => _unsupported();
   @override
-  Future<bool> close(String selection) async => unavailable();
+  Future<bool> close(String selection) async => _unsupported();
   @override
-  Future<RecentLocation?> lastOpened() async => unavailable();
+  Future<RecentLocation?> lastOpened() async => _unsupported();
 }

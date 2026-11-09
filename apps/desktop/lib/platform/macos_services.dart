@@ -21,7 +21,8 @@ class MacosVaultLocations implements VaultLocations {
         details: e.details,
       );
     } on MissingPluginException {
-      throw const PlatformFailure('unsupported', '当前平台暂不支持此操作');
+      // TODO: Register the selected-file capability on the host.
+      throw UnimplementedError('Vault location platform method $method is not registered');
     }
   }
 
@@ -54,8 +55,12 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   @override
-  Future<bool> close(String selection) async =>
-      await call<bool>('closeSelection', {'selection': selection}) == true;
+  Future<bool> close(String selection) async {
+    final closed = await call<bool>('closeSelection', {'selection': selection});
+    if (closed == null) throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
+    return closed;
+  }
+
   @override
   Future<RecentLocation?> lastOpened() async {
     final raw = await call<Object>('lastOpenedVault');
