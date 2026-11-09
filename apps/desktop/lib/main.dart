@@ -83,6 +83,7 @@ import 'application/vault_access_page.dart';
 import 'application/vault_entry_interaction.dart';
 import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
+import 'vault_name_label.dart' show vaultFileLabel;
 
 void main() {
   late final PlatformServices services;
@@ -4652,7 +4653,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         session: session == null ? null : (handle: session.handle, epoch: session.epoch),
         blocked: busy || editing || leaving,
         documentEdited: session != null && (dirty || hasWorkspaceEdits),
-        vaultName: session == null ? null : vaultTitle,
+        vaultName: session == null ? null : (vaultTitle ?? vaultFileLabel(name ?? '密码库')),
         commandAvailability: nativeCommands.availability(),
         quickUnlock: quickPresentation.toMap(),
         entryActionStamp: selectionRequest,

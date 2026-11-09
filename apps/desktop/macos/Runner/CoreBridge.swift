@@ -666,14 +666,7 @@ class CoreBridge {
 
     var hasActiveSession: Bool { activeSession != nil }
 
-    var representedVaultName: String? {
-        guard activeSession != nil else { return nil }
-        if let name = displayVaultName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return name
-        }
-        let fallback = vaultURL?.deletingPathExtension().lastPathComponent ?? ""
-        return fallback.isEmpty ? "密码库" : fallback
-    }
+    var representedVaultName: String? { activeSession == nil ? nil : displayVaultName }
     var canUseCommands: Bool { !interfaceBlocked }
     var canSearch: Bool {
         guard let token = activeSession else { return false }
