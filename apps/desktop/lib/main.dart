@@ -634,13 +634,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   RustVaultWorkspaceAccess? get workspaceAccess {
     if (!mounted) return null;
     final published = sessionController.workspace;
-    if (published != null) return published.active ? published : null;
-    if (!ownsSession) return null;
-    return sessionController.bindWorkspace(
-      createWorkspaceAccess,
-      isOwnerCurrent: () => mounted,
-    );
+    return published?.active == true ? published : null;
   }
+
+  int advanceKeepingWorkspace() => sessionController.advance(
+    createWorkspace: (session, current) =>
+        createWorkspaceAccess(session, () => mounted && current()),
+  );
 
   bool get canWriteVault => workspaceAccess?.writeAccess != null;
 
@@ -1682,7 +1682,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: current,
         prepare: mayLeave,
         onPrepared: () {
-          started = sessionController.advance();
+          started = advanceKeepingWorkspace();
           selecting = true;
           setState(() {
             busy = true;
@@ -1714,7 +1714,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool quick = false,
   }) async {
     final selection = sourceSelection;
-    final started = sessionController.advance();
+    final started = advanceKeepingWorkspace();
     final secret = quick ? '' : suppliedSecret ?? '';
     try {
       bool current() =>
@@ -3158,7 +3158,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     if (busy || editing || creatingVault || !await mayLeave() || !mounted)
       return;
-    final started = sessionController.advance();
+    final started = advanceKeepingWorkspace();
     creatingVault = true;
     editing = true;
     final originalSelection = sourceSelection;

@@ -127,6 +127,23 @@ void main() {
     expect(bind(), isNull);
   });
 
+  test('advancing with a retained session publishes its new workspace atomically', () {
+    final controller = WindowSessionController();
+    addTearDown(controller.dispose);
+    controller.publish(session, operation: controller.advance());
+    final old = controller.bindWorkspace(
+      RustVaultWorkspaceAccess.new,
+      isOwnerCurrent: () => true,
+    )!;
+    controller.addListener(() {
+      expect(old.active, isFalse);
+      expect(controller.workspace?.session, same(session));
+      expect(controller.workspace?.active, isTrue);
+    });
+
+    controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
+  });
+
   test('window scope does not share its session or operation counter', () {
     final first = ProviderContainer.test();
     final second = ProviderContainer.test();
