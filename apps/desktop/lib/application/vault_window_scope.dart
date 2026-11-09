@@ -14,7 +14,9 @@ class VaultWindowScope extends StatelessWidget {
   Widget build(BuildContext context) => ProviderScope(
     overrides: [
       windowNavigationProvider.overrideWith(WindowNavigationController.new),
-      windowSessionProvider.overrideWith((_) => WindowSessionController()),
+      windowSessionProvider.overrideWith((ref) => WindowSessionController(
+        resetNavigation: () => ref.read(windowNavigationProvider.notifier).resetSession(),
+      )),
     ],
     child: child,
   );

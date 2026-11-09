@@ -11,8 +11,6 @@ import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
 import 'vault_open_flow.dart';
-import 'vault_workspace_access.dart';
-import 'window_navigation.dart';
 
 typedef VaultEntryWindowBuilder = Widget Function(VaultEntryPresentation entry);
 
@@ -57,7 +55,6 @@ class VaultEntryPage extends ConsumerStatefulWidget {
 class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   late final VaultEntryUseCase model = widget.createUseCase();
   final surfaceKey = GlobalKey<VaultSessionSurfaceState>();
-  VaultWorkspaceAccess? shownWorkspace;
   final password = TextEditingController();
   final creationDialog = VaultCreationDialogFlow();
   bool creating = false;
@@ -71,11 +68,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
 
   void changed() {
     if (!mounted) return;
-    final workspace = model.workspace;
-    if (!identical(shownWorkspace, workspace)) {
-      ref.read(windowNavigationProvider.notifier).resetSession();
-      shownWorkspace = workspace;
-    }
     setState(() {});
   }
 

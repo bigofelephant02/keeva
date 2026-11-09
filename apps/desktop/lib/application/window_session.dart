@@ -10,6 +10,7 @@ import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
 import '../src/rust/api.dart' show BridgeSessionWriteState;
 import 'vault_workspace_access.dart';
+import 'window_navigation.dart';
 
 /// A UI reference to the Rust-owned session, never a decrypted vault model.
 class WindowSession {
@@ -52,7 +53,9 @@ class WindowSession {
 }
 
 final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
-  (_) => WindowSessionController(),
+  (ref) => WindowSessionController(
+    resetNavigation: () => ref.read(windowNavigationProvider.notifier).resetSession(),
+  ),
 );
 
 typedef VaultSelection = ({String? id, String? filename});
@@ -70,7 +73,11 @@ typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
 
 /// Owns the current reference and generation for one vault window.
 class WindowSessionController extends ValueNotifier<WindowSession> {
-  WindowSessionController() : super(WindowSession(operation: 0));
+  WindowSessionController({VoidCallback? resetNavigation})
+    : _resetNavigation = resetNavigation,
+      super(WindowSession(operation: 0));
+
+  final VoidCallback? _resetNavigation;
 
   /// Opaque selection identity and its file label, retained while locked.
   ({String id, String? filename})? _selection;
@@ -385,18 +392,23 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   /// Commit a checked file selection and discard the previous workspace.
-  void publishSelection(VaultLocation location, {VoidCallback? revokeCapabilities}) =>
-      clearSession(
-        selection: (id: location.selection, filename: location.name),
-        revokeCapabilities: revokeCapabilities,
-      );
+  void publishSelection(VaultLocation location, {VoidCallback? revokeCapabilities}) {
+    clearSession(
+      selection: (id: location.selection, filename: location.name),
+      revokeCapabilities: revokeCapabilities,
+    );
+    _resetNavigation?.call();
+  }
 
   /// Retire pending work while preserving the file and title for the unlock page.
-  void lockSession({VoidCallback? revokeCapabilities}) => clearSession(
-    revokePending: true,
-    preserveVaultTitle: true,
-    revokeCapabilities: revokeCapabilities,
-  );
+  void lockSession({VoidCallback? revokeCapabilities}) {
+    clearSession(
+      revokePending: true,
+      preserveVaultTitle: true,
+      revokeCapabilities: revokeCapabilities,
+    );
+    _resetNavigation?.call();
+  }
 
   void clearSession({
     bool revokePending = false,

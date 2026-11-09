@@ -1399,12 +1399,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     settingsDialogs.close();
   }
 
-  void clearView({required VaultSelection selection, bool revokePending = false}) =>
-      resetSessionView(() => sessionController.clearSession(
-        revokePending: revokePending,
-        selection: selection,
-        revokeCapabilities: invalidateClipboardPresentation,
-      ));
+  void clearView({required VaultSelection selection, bool revokePending = false}) {
+    resetSessionView(() => sessionController.clearSession(
+      revokePending: revokePending,
+      selection: selection,
+      revokeCapabilities: invalidateClipboardPresentation,
+    ));
+    navigationController.resetSession();
+  }
 
   void invalidateClipboardPresentation() {
     clipboardContext?.invalidate();
@@ -1446,7 +1448,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     groupList.reset();
     favoriteIDs.clear();
 
-    navigationController.resetSession();
     dirty = false;
     authorized = false;
     recovery = VaultRecoveryStatus.none;
