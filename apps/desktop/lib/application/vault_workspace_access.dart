@@ -211,8 +211,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     bool current() => active && isCurrent();
-    final confirmed = await _authorizeMutation(revision, current);
-    return withWriteAccess(session, access, () => run(access, confirmed, current));
+    return withWriteAccess(session, access, () async {
+      final confirmed = await _authorizeMutation(revision, current);
+      return run(access, confirmed, current);
+    });
   }
 
   Future<core.BridgeStructuralHistory> structuralHistory({
@@ -314,13 +316,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
     required Future<T?> Function(Future<int> Function() accept) use,
   }) async {
+    bool current() => active && isSelected();
+    if (!current()) return null;
     final access = writeAccess?.call();
     if (access is! AttachmentWriteAccess) {
       // TODO: Supply attachment staging when enabling editing on a new host.
       throw UnimplementedError('Attachment staging access is not configured for this host');
     }
-    bool current() => active && isSelected();
-    if (!current()) return null;
     return withWriteAccess(session, access, () async {
       final staging = await access.attachmentStaging(session);
       if (!current()) return null;
@@ -358,6 +360,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         if (!accepted) {
           try {
             await staging.discard(token);
+          } on UnimplementedError {
+            rethrow;
           } catch (_) {
             // Retiring the grant or session also retires its unused tokens.
           }
