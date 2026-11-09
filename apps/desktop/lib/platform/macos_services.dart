@@ -341,7 +341,11 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
     channel.setMethodCallHandler(
       (call) async {
         if (call.method == 'locked') {
-          _systemLocks.add(null);
+          if (call.arguments == null) {
+            _systemLocks.add(null);
+          } else {
+            _systemLocks.addError(PlatformException(code: 'invalid_system_lock_event'));
+          }
           return null;
         }
         if (call.method == 'lockRevocationFailed') {

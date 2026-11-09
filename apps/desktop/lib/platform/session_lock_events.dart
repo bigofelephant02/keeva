@@ -20,7 +20,11 @@ Stream<Object?> receiveSessionLockEvents(MethodChannel channel) {
             unawaited(events.close());
           } else {
             try {
-              events.add(channel.codec.decodeEnvelope(message));
+              final payload = channel.codec.decodeEnvelope(message);
+              if (payload != null) {
+                throw PlatformException(code: 'invalid_system_lock_event');
+              }
+              events.add(null);
             } catch (error, stack) {
               events.addError(error, stack);
             }
@@ -28,7 +32,10 @@ Stream<Object?> receiveSessionLockEvents(MethodChannel channel) {
           return null;
         });
         try {
-          await channel.invokeMethod<void>('listen');
+          final reply = await channel.invokeMethod<Object>('listen');
+          if (reply != null && current()) {
+            events.addError(PlatformException(code: 'invalid_system_lock_subscription'));
+          }
         } on MissingPluginException catch (_, stack) {
           if (current()) {
             // TODO: Register a system lock event source when bringing up a host.
