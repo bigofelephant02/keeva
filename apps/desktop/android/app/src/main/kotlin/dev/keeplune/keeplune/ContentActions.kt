@@ -37,8 +37,9 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                     val ticket = call.argument<Number>("ticket")?.toLong() ?: throw IllegalArgumentException()
                     require(activity.hasWindowFocus())
                     if (!bridgeLoaded) { System.loadLibrary("keeplune_android_bridge"); bridgeLoaded = true }
-                    result.success(consumeWebsite(host, handle, epoch, ticket) == 0)
-                } catch (_: LinkageError) { result.error("website", "无法打开网址，请重试。", null) }
+                    val status = consumeWebsite(host, handle, epoch, ticket)
+                    if (status == -1) result.notImplemented() else result.success(status == 0)
+                } catch (_: LinkageError) { result.notImplemented() }
                 catch (_: Exception) { result.error("website", "无法打开网址，请重试。", null) }
                 "entryMetadataDirectory" -> result.success(
                     java.io.File(activity.filesDir, "entry-metadata").absolutePath

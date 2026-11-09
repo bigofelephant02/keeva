@@ -4,6 +4,8 @@
 
 // The existing Rust image owns authority and clears URL bytes after this
 // synchronous callback. No vault/URL cache or second Rust image is created.
+// A negative result identifies missing native wiring, outside the Rust status space.
+constexpr jint kWebsiteProviderMissing = -1;
 using Revision = uint32_t (*)(uint64_t, KlSessionToken, uint64_t *);
 struct Launch {
   JNIEnv *env;
@@ -48,11 +50,11 @@ Java_dev_keeplune_keeplune_ContentActions_consumeWebsite(JNIEnv *env, jobject ad
     jlong host, jlong handle, jlong epoch, jlong ticket) {
   if (host <= 0 || handle <= 0 || epoch <= 0 || ticket <= 0) return 1;
   void *library = dlopen("libvault_native.so", RTLD_NOW | RTLD_NOLOAD);
-  if (!library) return 2;
+  if (!library) return kWebsiteProviderMissing;
   using Consume = uint32_t (*)(uint64_t, KlSessionToken, uint64_t, KlWebsiteConsumer, void *);
   auto consume = reinterpret_cast<Consume>(dlsym(library, "kl_website_consume"));
   auto revision = reinterpret_cast<Revision>(dlsym(library, "kl_session_revision"));
-  if (!consume || !revision) { dlclose(library); return 2; }
+  if (!consume || !revision) { dlclose(library); return kWebsiteProviderMissing; }
   KlSessionToken session{static_cast<uint64_t>(handle), static_cast<uint64_t>(epoch)};
   Launch context{env, adapter, static_cast<uint64_t>(host), session, revision};
   const auto status = consume(context.host, session, static_cast<uint64_t>(ticket), launch, &context);

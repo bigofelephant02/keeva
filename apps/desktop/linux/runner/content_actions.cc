@@ -2,6 +2,7 @@
 
 #include <dlfcn.h>
 #include <cstring>
+#include <optional>
 #include "keeplune.h"
 
 namespace {
@@ -121,26 +122,29 @@ uint64_t positive_integer(FlValue* args, const char* name) {
   return number > 0 ? static_cast<uint64_t>(number) : 0;
 }
 
-bool open_website(FlValue* args) {
+std::optional<bool> open_website(FlValue* args) {
   const auto host = positive_integer(args, "host");
   const KlSessionToken token{positive_integer(args, "handle"),
                              positive_integer(args, "epoch")};
   const auto ticket = positive_integer(args, "ticket");
   if (host == 0 || token.handle == 0 || token.epoch == 0 || ticket == 0) return false;
   g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
-  if (executable == nullptr) return false;
+  if (executable == nullptr) return std::nullopt;
   g_autofree gchar* directory = g_path_get_dirname(executable);
   g_autofree gchar* path = g_build_filename(directory, "lib", "libvault_native.so", nullptr);
   // Only reuse the Rust image already loaded by FRB, including its live host table.
   void* library = dlopen(path, RTLD_NOW | RTLD_NOLOAD);
-  if (library == nullptr) return false;
+  if (library == nullptr) return std::nullopt;
   auto consume = reinterpret_cast<decltype(&kl_website_consume)>(
       dlsym(library, "kl_website_consume"));
   auto revision = reinterpret_cast<decltype(&kl_session_revision)>(
       dlsym(library, "kl_session_revision"));
+  if (consume == nullptr || revision == nullptr) {
+    dlclose(library);
+    return std::nullopt;
+  }
   WebsiteLaunch request{host, token, revision};
-  const bool opened = consume != nullptr && revision != nullptr &&
-      consume(host, token, ticket, launch_uri, &request) == KL_OK;
+  const bool opened = consume(host, token, ticket, launch_uri, &request) == KL_OK;
   dlclose(library);
   return opened;
 }
@@ -163,8 +167,15 @@ void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
   }
   auto* args = fl_method_call_get_args(call);
   const bool valid = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP;
-  g_autoptr(FlValue) result =
-      fl_value_new_bool(valid && (copy ? copy_text(args) : open_website(args)));
+  std::optional<bool> completed = false;
+  if (valid) {
+    completed = copy ? std::optional<bool>(copy_text(args)) : open_website(args);
+  }
+  if (!completed.has_value()) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  g_autoptr(FlValue) result = fl_value_new_bool(*completed);
   fl_method_call_respond_success(call, result, nullptr);
 }
 }  // namespace
