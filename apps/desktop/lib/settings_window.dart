@@ -21,6 +21,7 @@ Map<String, dynamic>? _settingsSnapshot(Object? raw) {
       (snapshot['presentation'] as String).length > 128 ||
       snapshot['accent'] is! int ||
       AppPreferences.parseSnapshot(snapshot['preferences']) == null ||
+      QuickUnlockPresentation.parse(snapshot['quickUnlock']) == null ||
       BackupLocationSnapshot.parse(snapshot['backupLocation']) == null)
     return null;
   return snapshot;
@@ -109,7 +110,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
               (snapshot as Map)['backupLocation'],
             );
         } else {
-          setState(() => locationError = '无法读取备份位置状态，请重新打开设置核对。');
+          setState(() => locationError = '无法读取最新设置状态，请重新打开设置核对。');
         }
       },
     );
@@ -121,15 +122,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     bool updatePreferences = true,
     bool locationAcknowledgment = false,
   }) {
-    bool reject() {
-      setState(() {
-        quickUnlock = null;
-      });
-      return false;
-    }
-
     final snapshot = _settingsSnapshot(raw);
-    if (snapshot == null) return reject();
+    if (snapshot == null) return false;
     final preferences = AppPreferences.parseSnapshot(snapshot['preferences'])!;
     final location = BackupLocationSnapshot.parse(snapshot['backupLocation'])!;
     final newPresentation = snapshot['presentation'] as String;
@@ -374,15 +368,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       final events = snapshotEvents;
       final raw = await widget.access.read();
       if (!current()) return;
-      if (raw == null ||
-          raw['presentation'] != origin ||
-          raw['quickUnlockAvailable'] is! bool ||
-          raw['accent'] is! int ||
-          AppPreferences.parseSnapshot(raw['preferences']) == null)
+      final snapshot = _settingsSnapshot(raw);
+      if (snapshot == null || snapshot['presentation'] != origin)
         throw const FormatException('invalid settings snapshot');
-      final response = BackupLocationSnapshot.parse(raw['backupLocation']);
-      if (response == null)
-        throw const FormatException('invalid location snapshot');
+      final response = BackupLocationSnapshot.parse(snapshot['backupLocation'])!;
       final latest = events == snapshotEvents ? response : deferredLocation;
       if (latest == null ||
           latest.isDefault != original.isDefault ||
