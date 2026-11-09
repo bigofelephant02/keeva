@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/vault_access_page.dart';
-import 'package:keeplune/application/vault_entry_page.dart';
+import 'package:keeplune/application/vault_entry_interaction.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/main.dart' show VaultWindow;
 import 'package:keeplune/bridge/entry_page.dart' as page;

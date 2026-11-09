@@ -23,7 +23,6 @@ import 'package:keeplune/entry_templates.dart';
 import 'package:keeplune/entry_detail_layout.dart' show EntryDetailHeader;
 import 'package:keeplune/vault_detail_field.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
-import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/platform/preference_storage.dart';
@@ -1282,7 +1281,7 @@ void main() {
     final shell = find.byType(VaultSessionSurface);
     final lockedShell = tester.state<VaultSessionSurfaceState>(shell);
     final draftScope = ProviderScope.containerOf(tester.element(shell), listen: false);
-    final entry = find.byType(VaultEntryPage);
+    final entry = find.byType(VaultWindow);
     final window = ProviderScope.containerOf(tester.element(entry), listen: false);
     final navigation = window.read(windowNavigationProvider.notifier);
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
@@ -1308,7 +1307,6 @@ void main() {
     final access = contentScope.read(windowSessionProvider).workspace!;
     access.onVaultRenamed?.call('Renamed synthetic');
     await tester.pumpAndSettle();
-    expect(tester.widget<VaultWindow>(workspace).entryPresentation?.title, 'Renamed synthetic');
     expect(find.text('Renamed synthetic'), findsWidgets);
 
     navigation.toggleSidebar(WorkspacePaneMode.wide, hasSelection: false);
@@ -1586,9 +1584,8 @@ void main() {
         restoreRecentOnStartup: () => preferences.future,
       );
       await tester.pumpWidget(KeepluneApp(
-        home: VaultEntryPage(
-          buildWindow: buildVaultWindow,
-          createUseCase: () => model,
+        home: VaultWindow(
+          createEntry: () => model,
         ),
       ));
       await tester.pump();

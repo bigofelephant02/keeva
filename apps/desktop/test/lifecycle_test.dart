@@ -16,7 +16,7 @@ Widget macosVault() => ProviderScope(
       syntheticMacosHost(),
     ),
   ],
-  child: KeepluneApp(home: buildVaultWindow(null)),
+  child: KeepluneApp(home: buildVaultWindow()),
 );
 
 void main() {

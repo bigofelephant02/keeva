@@ -4,15 +4,12 @@ import '../vault_creation_fields.dart';
 import '../vault_name_label.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'vault_session_surface.dart';
 import 'action_registry.dart';
 import 'document_vaults.dart';
 import 'vault_access_page.dart';
 import 'vault_open_flow.dart';
-
-typedef VaultEntryWindowBuilder = Widget Function(VaultEntryPresentation entry);
 
 /// Selection and lifecycle inputs supplied to the shared vault window.
 class VaultEntryPresentation {
@@ -33,37 +30,31 @@ class VaultEntryPresentation {
   final ValueChanged<VaultWindowEvent> onWindowEvent;
 }
 
-/// Shared entry presentation. The injected use case owns all work and state.
-class VaultEntryPage extends ConsumerStatefulWidget {
-  const VaultEntryPage({
-    super.key,
-    required this.createUseCase,
-    this.canCreate = true,
-    required this.buildWindow,
+/// Owns document entry interaction for the lifetime of the shared window.
+class VaultEntryInteraction {
+  VaultEntryInteraction({
+    required this.model,
+    required this.context,
+    required this.password,
+    required this.changed,
+    required this.canCreate,
   });
-  final bool canCreate;
-  final VaultEntryUseCase Function() createUseCase;
-  final VaultEntryWindowBuilder buildWindow;
-  @override
-  ConsumerState<VaultEntryPage> createState() => _VaultEntryPageState();
-}
 
-class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
-  late final VaultEntryUseCase model = widget.createUseCase();
-  final password = TextEditingController();
+  final VaultEntryUseCase model;
+  final BuildContext context;
+  final TextEditingController password;
+  final VoidCallback changed;
+  final bool canCreate;
   final creationDialog = VaultCreationDialogFlow();
   bool creating = false;
   Object? authentication;
-  @override
-  void initState() {
-    super.initState();
+  bool _disposed = false;
+  bool get mounted => !_disposed && context.mounted;
+  bool get canPop => !creating && !model.busy;
+
+  void start() {
     model.addListener(changed);
     unawaited(model.restoreStartup());
-  }
-
-  void changed() {
-    if (!mounted) return;
-    setState(() {});
   }
 
   void revokeSession({bool cancelFileWork = false}) {
@@ -81,13 +72,11 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     revokeSession(cancelFileWork: event != VaultWindowEvent.background);
   }
 
-  @override
   void dispose() {
+    _disposed = true;
     model.removeListener(changed);
     model.dispose();
-    password.dispose();
     creationDialog.close(afterFrame: true);
-    super.dispose();
   }
 
   Future<void> submit(String secret) async {
@@ -110,10 +99,12 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
 
   bool get canChangeVault =>
       mounted && !model.busy && !creating;
+  bool get canOpenSettings => !model.restoring && canChangeVault;
 
   Future<void> createVault() async {
     back();
-    setState(() => creating = true);
+    creating = true;
+    changed();
     try {
       await creationDialog.show<bool>(context, (dialog, title, password) async {
         final outcome = await model.create(title, password);
@@ -129,7 +120,8 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       });
     } finally {
       model.cancelCreation();
-      if (mounted) setState(() => creating = false);
+      creating = false;
+      if (mounted) changed();
     }
   }
 
@@ -140,7 +132,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
       return model.open();
     },
     hasOpenFeedback: () => model.error != null,
-    canCreate: () => widget.canCreate,
+    canCreate: () => canCreate,
     create: createVault,
     canLock: () => mounted && (model.unlocked || model.busy),
     lock: () => revokeSession(cancelFileWork: true),
@@ -156,38 +148,29 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     canReselect: model.canReselect,
     password: password,
     unlock: submit,
-    showCreate: widget.canCreate,
+    showCreate: canCreate,
   );
 
-  @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !creating && !model.busy,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) back();
-      },
-      child: widget.buildWindow(VaultEntryPresentation(
-        commands: commands,
-        busy: model.busy,
-        canOpenSettings: !model.restoring && canChangeVault,
-        notices: [
-          if (model.error case final message?)
-            VaultWorkspaceNotice(
-              message,
-              key: const Key('error'),
-              error: true,
-              actions: [
-                if (model.canReselect)
-                  (
-                    label: '重新选择密码库',
-                    run: commands.callback(AppCommand.open),
-                  ),
-              ],
-            ),
-        ],
-        onWindowEvent: handleWindowEvent,
-        access: access,
-      )),
-    );
-  }
+  VaultEntryPresentation get presentation => VaultEntryPresentation(
+    commands: commands,
+    busy: model.busy,
+    canOpenSettings: canOpenSettings,
+    notices: [
+      if (model.error case final message?)
+        VaultWorkspaceNotice(
+          message,
+          key: const Key('error'),
+          error: true,
+          actions: [
+            if (model.canReselect)
+              (
+                label: '重新选择密码库',
+                run: commands.callback(AppCommand.open),
+              ),
+          ],
+        ),
+    ],
+    onWindowEvent: handleWindowEvent,
+    access: access,
+  );
 }

@@ -63,7 +63,7 @@ Future<void> workspace(
   try {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, core.handle);
-    await tester.pumpWidget(KeepluneApp(home: buildVaultWindow(null)));
+    await tester.pumpWidget(KeepluneApp(home: buildVaultWindow()));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();

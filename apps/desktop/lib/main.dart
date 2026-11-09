@@ -82,10 +82,12 @@ import 'src/rust/api.dart'
         BridgeEntrySummary;
 
 import 'application/app_entry.dart';
+import 'application/document_vaults.dart' show DocumentVaults, VaultEntryUseCase;
 import 'application/vault_access_page.dart';
-import 'application/vault_entry_page.dart' show VaultEntryPresentation;
+import 'application/vault_entry_interaction.dart';
 import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
+import 'platform/document_files.dart';
 
 void main() {
   late final PlatformServices services;
@@ -137,32 +139,30 @@ class KeepluneApp extends StatelessWidget {
 }
 
 class _PreferenceVaultWindow extends ConsumerWidget {
-  const _PreferenceVaultWindow({super.key, required this.entryPresentation});
-
-  final VaultEntryPresentation? entryPresentation;
+  const _PreferenceVaultWindow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return VaultWindow(
       listDensity: ref.watch(appPreferencesProvider).listDensity,
       inheritSession: true,
-      entryPresentation: entryPresentation,
     );
   }
 }
 
-Widget buildVaultWindow(VaultEntryPresentation? entry) =>
-    _PreferenceVaultWindow(entryPresentation: entry);
+Widget buildVaultWindow() => const _PreferenceVaultWindow();
 
 class VaultWindow extends StatelessWidget {
   final String listDensity;
   final bool inheritSession;
   final VaultEntryPresentation? entryPresentation;
+  final VaultEntryUseCase Function()? createEntry;
   const VaultWindow({
     super.key,
     this.listDensity = 'standard',
     this.inheritSession = false,
     this.entryPresentation,
+    this.createEntry,
   });
   @override
   Widget build(BuildContext context) {
@@ -176,6 +176,7 @@ class VaultWindow extends StatelessWidget {
       child: _VaultWindowBody(
         listDensity: listDensity,
         entryPresentation: entryPresentation,
+        createEntry: createEntry,
       ),
     );
     return inheritSession ? content : VaultWindowScope(child: content);
@@ -186,9 +187,11 @@ class _VaultWindowBody extends ConsumerStatefulWidget {
   const _VaultWindowBody({
     required this.listDensity,
     this.entryPresentation,
+    this.createEntry,
   });
   final String listDensity;
   final VaultEntryPresentation? entryPresentation;
+  final VaultEntryUseCase Function()? createEntry;
   @override
   ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
 }
@@ -639,7 +642,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  bool get ownsSession => widget.entryPresentation == null;
+  VaultEntryInteraction? documentEntry;
+  bool get ownsSession => documentEntry == null && widget.entryPresentation == null;
+  bool get entryBusy => documentEntry?.model.busy ?? (widget.entryPresentation?.busy == true);
+  ActionRegistry get entryCommands =>
+      documentEntry?.commands ?? widget.entryPresentation?.commands ?? localEntryCommands;
   bool navigationChosen = false;
   bool groupReadFailed = false;
 
@@ -1083,7 +1090,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               execute: showHistory,
             ),
             ...vaultSelectionBindings(
-              widget.entryPresentation?.commands ?? localEntryCommands,
+              entryCommands,
               canChangeSelection: () =>
                   canChangeLocalVault() && (ownsSession || !workspaceOpen),
               canLock: () => mounted,
@@ -1249,7 +1256,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   ProviderSubscription<BridgeUnlockState?>? _inheritedSessionSubscription;
 
   void initializeEntryWorkspace() {
-    if (widget.entryPresentation?.busy == true) return;
+    if (entryBusy) return;
     final access = workspaceAccess;
     if (access == null || identical(access, initializedEntryWorkspace)) return;
     initializedEntryWorkspace = access;
@@ -1265,9 +1272,48 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (oldWidget.entryPresentation?.busy == true) initializeEntryWorkspace();
   }
 
+  VaultEntryInteraction? _createDocumentEntry() {
+    final services = ref.read(platformServicesProvider);
+    final files = services.vaultFiles;
+    final createEntry = widget.createEntry;
+    final VaultEntryUseCase model;
+    if (createEntry != null) {
+      model = createEntry();
+    } else if (widget.entryPresentation == null && files is DocumentFiles) {
+      final preferences = ref.read(appPreferencesProvider.notifier);
+      model = DocumentVaults.forWindow(
+        files: files,
+        services: services,
+        windowSession: sessionController,
+        confirmConflictExit: confirmConflictExitForWindow,
+        preferences: () => ref.read(appPreferencesProvider),
+        readSavePolicy: preferences.readSavePolicy,
+        restoreRecentOnStartup: preferences.restoreRecentOnStartup,
+      );
+    } else {
+      return null;
+    }
+    return VaultEntryInteraction(
+      model: model,
+      context: context,
+      password: password,
+      canCreate: createEntry != null || services.vaultCreationAccess != null,
+      changed: () {
+        if (!mounted) return;
+        setState(() {});
+        if (!entryBusy) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) initializeEntryWorkspace();
+          });
+        }
+      },
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    documentEntry = _createDocumentEntry();
     FocusManager.instance.addListener(undoFocusChanged);
     initializeEntryWorkspace();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -1296,6 +1342,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }
         },
       );
+      documentEntry?.start();
       return;
     }
     clipboardContext?.invalidate();
@@ -1416,6 +1463,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   @override
   void dispose() {
     _inheritedSessionSubscription?.close();
+    documentEntry?.dispose();
     draftDialogs.close(afterFrame: true);
     creationDialog.close(afterFrame: true);
     settingsDialogs.close(afterFrame: true);
@@ -1512,7 +1560,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> synchronize() => sessionController.checkConnection(
-    isWindowActive: () => mounted && !busy && widget.entryPresentation?.busy != true,
+    isWindowActive: () => mounted && !busy && !entryBusy,
     onLoss: (loss) => dispatchWindowEvent(switch (loss) {
       SessionConnectionLoss.retired => VaultWindowEvent.sessionRetired,
       SessionConnectionLoss.interrupted => VaultWindowEvent.connectionInterrupted,
@@ -1523,7 +1571,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (event == VaultWindowEvent.connectionInterrupted) {
       sessionController.requireReopeningAfterConnectionLoss();
     }
-    (widget.entryPresentation?.onWindowEvent ?? handleLocalWindowEvent)(event);
+    (documentEntry?.handleWindowEvent ??
+        widget.entryPresentation?.onWindowEvent ??
+        handleLocalWindowEvent)(event);
   }
 
   void handleLocalWindowEvent(VaultWindowEvent event) {
@@ -1633,7 +1683,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   bool canOpenInlinePreferences() =>
       mounted &&
-      (widget.entryPresentation?.canOpenSettings ?? true) &&
+      (documentEntry?.canOpenSettings ?? widget.entryPresentation?.canOpenSettings ?? true) &&
       !busy && !editing && !leaving;
 
   Future<void> showPreferences() async {
@@ -2890,27 +2940,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
+  Future<bool> confirmConflictExitForWindow(bool Function() isCurrent) async {
+    BuildContext? opened;
+    try {
+      return await confirmSaveConflictExit(
+        context,
+        isCurrent: isCurrent,
+        sessionChanges: sessionController,
+        onOpened: (dialog) {
+          opened = dialog;
+          editorContext = dialog;
+        },
+      );
+    } finally {
+      if (opened != null && identical(editorContext, opened)) {
+        editorContext = null;
+      }
+    }
+  }
+
   Future<void> resolveSaveConflict(int started) =>
       sessionController.resolveSaveConflict(
         isCurrent: () => mounted && started == operation,
-        confirmExit: (isCurrent) async {
-          BuildContext? opened;
-          try {
-            return await confirmSaveConflictExit(
-              context,
-              isCurrent: isCurrent,
-              sessionChanges: sessionController,
-              onOpened: (dialog) {
-                opened = dialog;
-                editorContext = dialog;
-              },
-            );
-          } finally {
-            if (opened != null && identical(editorContext, opened)) {
-              editorContext = null;
-            }
-          }
-        },
+        confirmExit: confirmConflictExitForWindow,
         exit: () => ref.read(platformServicesProvider).requestApplicationExit(),
       );
 
@@ -4537,7 +4589,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
-    final entry = widget.entryPresentation;
+    final entry = documentEntry?.presentation ?? widget.entryPresentation;
     final showQuickUnlock =
         ownsSession && quickStatusCurrent &&
         quickStatus?.available == true &&
@@ -4611,7 +4663,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onWindowEvent: handleLocalWindowEvent,
     );
     final activitySession = sessionController.value.session;
-    return VaultSessionSurface(
+    final surface = VaultSessionSurface(
       appBar: unlocked || services.hasSystemAppMenu
           ? null
           : PreferredSize(
@@ -4657,6 +4709,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         commands,
         requireReopen: sessionController.connectionInterrupted,
       ),
+    );
+    final interaction = documentEntry;
+    return PopScope(
+      canPop: interaction?.canPop ?? true,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) interaction?.back();
+      },
+      child: surface,
     );
   }
 }
