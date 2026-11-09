@@ -253,7 +253,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     choose: () => vaultLocations.choose(currentSelection: sourceSelection),
     reopen: (id) => vaultLocations.reopen(id, currentSelection: sourceSelection),
     readLastOpened: () => vaultLocations.lastOpened(),
-    selectionId: (location) => location.selection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     release: bindLocationRelease(vaultLocations),
     remember: (selection) => vaultLocations.rememberOpened(selection),

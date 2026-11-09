@@ -125,7 +125,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     choose: files.choose,
     reopen: files.reopen,
     readLastOpened: files.lastOpened,
-    selectionId: (selected) => selected.id,
     retainedSelection: () => _document?.id,
     release: files.release,
     remember: files.remember,

@@ -1,5 +1,5 @@
 import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
-import 'contracts.dart' show RecentLocation;
+import 'contracts.dart' show RecentLocation, VaultLocation;
 
 /// File transport is injected; only encrypted staging locators enter this layer.
 abstract interface class DocumentFiles {
@@ -28,7 +28,10 @@ abstract interface class DocumentEditingAccess implements DocumentRecoveryAccess
   Future<bool> claimEditing(BridgeEditingAuthorization receipt);
 }
 
-class SelectedDocument {
-  const SelectedDocument(this.id, this.name, this.encryptedPath);
-  final String id, name, encryptedPath;
+class SelectedDocument extends VaultLocation {
+  const SelectedDocument(String id, String name, this.encryptedPath)
+    : super(selection: id, name: name);
+
+  String get id => selection;
+  final String encryptedPath;
 }

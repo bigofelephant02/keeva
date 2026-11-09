@@ -5,12 +5,11 @@ import 'action_registry.dart';
 
 /// Shared selection and startup policy. The host adopts the returned source
 /// using its existing session lifecycle and file authority.
-class VaultOpenFlow<T> {
+class VaultOpenFlow<T extends VaultLocation> {
   VaultOpenFlow({
     required Future<T?> Function() choose,
     required Future<T> Function(String) reopen,
     required Future<RecentLocation?> Function() readLastOpened,
-    required String Function(T) selectionId,
     required String? Function() retainedSelection,
     required Future<void> Function(String) release,
     required Future<void> Function(String) remember,
@@ -18,7 +17,6 @@ class VaultOpenFlow<T> {
   }) : _choose = choose,
        _reopen = reopen,
        _readLastOpened = readLastOpened,
-       _selectionId = selectionId,
        _retainedSelection = retainedSelection,
        _release = release,
        _remember = remember,
@@ -28,7 +26,6 @@ class VaultOpenFlow<T> {
   final Future<T> Function(String) _reopen;
   final Future<RecentLocation?> Function() _readLastOpened;
 
-  final String Function(T) _selectionId;
   final String? Function() _retainedSelection;
   final Future<void> Function(String) _release;
   final Future<void> Function(String) _remember;
@@ -91,7 +88,7 @@ class VaultOpenFlow<T> {
     } finally {
       await releaseUnretained(selected);
     }
-    final id = _selectionId(selected);
+    final id = selected.selection;
     bool retained() => isCurrent() && _retainedSelection() == id;
     if (afterAdoption != null) {
       if (!retained()) return false;
@@ -104,7 +101,7 @@ class VaultOpenFlow<T> {
     T selected,
     bool Function() isCurrent,
   ) async {
-    final id = _selectionId(selected);
+    final id = selected.selection;
     bool current() => isCurrent() && _retainedSelection() == id;
     if (!current()) return;
     try {
@@ -143,7 +140,7 @@ class VaultOpenFlow<T> {
 
   /// A late result or failed adoption must never close the active selection.
   Future<void> releaseUnretained(T selected) async {
-    final id = _selectionId(selected);
+    final id = selected.selection;
     if (_retainedSelection() == id) return;
     await releaseRetiredVaultSelection(() => _release(id));
   }
