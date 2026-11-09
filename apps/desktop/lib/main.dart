@@ -1929,7 +1929,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           submit: () => submit((result) {
             if (isCurrent()) coordinator.recordAccepted(result, onStaged);
           }),
-          save: (revision) => saveBoundSession(current, expectedRevision: revision),
+          save: (revision) => saveBoundSession(
+            current,
+            expectedRevision: revision,
+            isCommandCurrent: isCurrent,
+          ),
           onStaged: onStaged,
         );
         if (!isCurrent() || result == MutationSaveResult.revoked) return null;
@@ -3330,7 +3334,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             if (isCurrent()) coordinator.recordAccepted(result, onStaged);
           },
         ),
-        save: (revision) => saveBoundSession(current!, expectedRevision: revision),
+        save: (revision) => saveBoundSession(
+          current!,
+          expectedRevision: revision,
+          isCommandCurrent: isCurrent,
+        ),
         onStaged: onStaged,
       ),
       onSaved: () {
@@ -3477,7 +3485,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   id: id,
                   parent: target,
                 ), onCommitted: onCommitted),
-          save: (revision) => saveBoundSession(current!, expectedRevision: revision),
+          save: (revision) => saveBoundSession(
+            current!,
+            expectedRevision: revision,
+            isCommandCurrent: isCurrent,
+          ),
           onStaged: onStaged,
         );
       },
@@ -3638,7 +3650,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     },
                     id: id,
                   ), onCommitted: onCommitted),
-            save: (revision) => saveBoundSession(current!, expectedRevision: revision),
+            save: (revision) => saveBoundSession(
+              current!,
+              expectedRevision: revision,
+              isCommandCurrent: isCurrent,
+            ),
             onStaged: onStaged,
           );
         },
@@ -3754,7 +3770,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   staged: staged,
                   isCommandCurrent: () => valid() && dialog.mounted,
                   saveRevision: (revision) async {
-                    await saveBoundSession(current!, expectedRevision: revision);
+                    await saveBoundSession(
+                      current!,
+                      expectedRevision: revision,
+                      isCommandCurrent: () => valid() && dialog.mounted,
+                    );
                   },
                   onStaged: (candidateDirty) {
                     publishMutationReceipt(coordinator.receipt, current);
