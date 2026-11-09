@@ -432,57 +432,68 @@ class VaultWorkspaceToolbar extends StatelessWidget
   Size get preferredSize => const Size.fromHeight(48);
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: preferredSize.height,
-    child: Column(
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              children: [
-                KIconButton(
-                  key: const Key('workspace-sidebar'),
-                  tooltip: onBack == null ? '显示或隐藏侧边栏' : '返回',
-                  icon: Icon(
-                    onBack == null
-                        ? Icons.view_sidebar_outlined
-                        : Icons.arrow_back,
+  Widget build(BuildContext context) {
+    final lock = commands.callback(AppCommand.lock);
+    return SizedBox(
+      height: preferredSize.height,
+      child: Column(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  KIconButton(
+                    key: const Key('workspace-sidebar'),
+                    tooltip: onBack == null ? '显示或隐藏侧边栏' : '返回',
+                    icon: Icon(
+                      onBack == null
+                          ? Icons.view_sidebar_outlined
+                          : Icons.arrow_back,
+                    ),
+                    onPressed:
+                        onBack ?? commands.callback(AppCommand.toggleSidebar),
                   ),
-                  onPressed:
-                      onBack ?? commands.callback(AppCommand.toggleSidebar),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    switch (returnFrom) {
-                      NavigationPane.groups => '密码库',
-                      NavigationPane.detail => '条目',
-                      _ => title,
-                    },
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KDesign.of(context).typography.section,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      switch (returnFrom) {
+                        NavigationPane.groups => '密码库',
+                        NavigationPane.detail => '条目',
+                        _ => title,
+                      },
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KDesign.of(context).typography.section,
+                    ),
                   ),
-                ),
-                KIconButton(
-                  key: const Key('new-entry'),
-                  tooltip: '新建条目',
-                  icon: const Icon(Icons.add),
-                  onPressed: commands.callback(AppCommand.newEntry),
-                ),
-                KIconButton(
-                  key: const Key('lock'),
-                  tooltip: '锁定密码库',
-                  icon: const Icon(Icons.lock_outline),
-                  onPressed: commands.callback(AppCommand.lock),
-                ),
-              ],
+                  KIconButton(
+                    key: const Key('new-entry'),
+                    tooltip: '新建条目',
+                    icon: const Icon(Icons.add),
+                    onPressed: commands.callback(AppCommand.newEntry),
+                  ),
+                  Semantics(
+                    container: true,
+                    button: true,
+                    label: '锁定密码库',
+                    enabled: lock != null,
+                    onTap: lock,
+                    excludeSemantics: true,
+                    child: KIconButton(
+                      key: const Key('lock'),
+                      tooltip: '锁定密码库',
+                      icon: const Icon(Icons.lock_outline),
+                      onPressed: lock,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const Divider(height: 1),
-      ],
-    ),
-  );
+          const Divider(height: 1),
+        ],
+      ),
+    );
+  }
 }
