@@ -213,12 +213,16 @@ class ActionRegistry {
     final Object? stamp;
     try {
       stamp = captureContext?.call();
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       return const CommandResult.failed(CommandFailure.unavailable);
     }
     CommandResult result;
     try {
       if (!enabled()) return _publish(const CommandResult.disabled(), stamp);
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       return _publish(
         const CommandResult.failed(CommandFailure.unavailable),
@@ -227,6 +231,8 @@ class ActionRegistry {
     }
     try {
       result = await execute();
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       result = const CommandResult.failed(CommandFailure.operationFailed);
     }

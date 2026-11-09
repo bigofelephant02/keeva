@@ -8,6 +8,24 @@ bool _enabled() => true;
 void _execute() {}
 CommandResult _cancel() => const CommandResult.cancelled();
 void main() {
+  test('invoking a command preserves an unimplemented capability error', () async {
+    final unavailable = UnimplementedError('Synthetic capability');
+    final registry = ActionRegistry({
+      AppCommand.open: CommandBinding(
+        enabled: _enabled,
+        execute: () => throw unavailable,
+      ),
+    }, onResult: (_) => fail('missing capability must not publish a normal result'));
+    const argument = ArgumentCommand<int>('synthetic');
+    registry.registerArgument(argument, ArgumentBinding(
+      enabled: (_) => true,
+      execute: (_) => throw unavailable,
+    ));
+
+    await expectLater(registry.invoke(AppCommand.open), throwsA(same(unavailable)));
+    await expectLater(registry.invokeArgument(argument, 1), throwsA(same(unavailable)));
+  });
+
   test('a guarded window binding keeps its availability and result', () async {
     var windowCurrent = true, paneCurrent = true;
     final window = CommandBinding.withResult(
