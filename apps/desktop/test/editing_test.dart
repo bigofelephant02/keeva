@@ -1954,7 +1954,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('sourceInvalidated'),
+              MethodCall('sourceInvalidated', core.expectedSource),
             ),
             (_) {},
           );
@@ -2098,7 +2098,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('sourceInvalidated'),
+              MethodCall('sourceInvalidated', core.expectedSource),
             ),
             (_) {},
           );
@@ -4517,7 +4517,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('sourceInvalidated'),
+              MethodCall('sourceInvalidated', core.expectedSource),
             ),
             (_) {},
           );

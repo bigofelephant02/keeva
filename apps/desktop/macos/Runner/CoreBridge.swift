@@ -603,8 +603,11 @@ class CoreBridge {
             self.discardOpenCandidate(candidate)
             result(value)
         }
+        let previousSelection = selectionID
         let status = reset(preservingLocationIntent: true)
-        channel?.invokeMethod("sourceInvalidated", arguments: nil)
+        if let previousSelection {
+            channel?.invokeMethod("sourceInvalidated", arguments: previousSelection)
+        }
         guard status == KL_OK else {
             finish(failure(NativeCoreFailure(status: status)))
             return
@@ -718,9 +721,12 @@ class CoreBridge {
                 self.generation == started && self.locationIntent === intent &&
                 self.activeSession?.handle == handle && self.activeSession?.epoch == epoch
             guard allowed else { completion(false); return }
+            let previousSelection = self.selectionID
             let status = self.reset()
             if status != KL_OK {
-                channel.invokeMethod("sourceInvalidated", arguments: nil)
+                if let previousSelection {
+                    channel.invokeMethod("sourceInvalidated", arguments: previousSelection)
+                }
                 channel.invokeMethod("lockRevocationFailed", arguments: nil)
             }
             completion(status == KL_OK)

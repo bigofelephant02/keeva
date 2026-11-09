@@ -301,7 +301,7 @@ void main() {
       await submit(tester, settle: false);
       await nativeEvent(
         tester,
-        const MethodCall('sourceInvalidated'),
+        MethodCall('sourceInvalidated', core.expectedSource),
       );
       expect(inputs.every((controller) => controller.text.isEmpty), isTrue);
       core.credentialCompletion!.complete({
