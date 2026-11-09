@@ -49,11 +49,20 @@ class VaultOpenFlow<T> {
         ? await _choose()
         : await _readExisting(() => _reopen(recentId));
     if (selected == null) return isCurrent();
-    if (!isCurrent()) {
+    return adoptSelection(selected, isCurrent: isCurrent, adopt: adopt);
+  }
+
+  Future<bool> adoptSelection(
+    T selected, {
+    required bool Function() isCurrent,
+    required FutureOr<void> Function(T) adopt,
+  }) async {
+    try {
+      if (!isCurrent()) return false;
+      await adopt(selected);
+    } finally {
       await releaseUnretained(selected);
-      return false;
     }
-    await adopt(selected);
     return isCurrent();
   }
 

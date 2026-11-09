@@ -165,6 +165,29 @@ void main() {
     expect(await reopening, isNull);
   });
 
+  test('failed adoption releases only the unretained selection', () async {
+    final released = <String>[];
+    final flow = VaultOpenFlow<String>(
+      selectionId: (id) => id,
+      retainedSelection: () => 'active',
+      release: (id) async => released.add(id),
+      choose: () async => 'candidate',
+      reopen: (id) async => id,
+      readLastOpened: () async => null,
+    );
+    for (final id in ['candidate', 'active']) {
+      await expectLater(
+        flow.open(
+          recentId: id,
+          isCurrent: () => true,
+          adopt: (_) => throw StateError('adoption failed'),
+        ),
+        throwsStateError,
+      );
+    }
+    expect(released, ['candidate']);
+  });
+
   test('opening a vault does not reload startup records', () async {
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,

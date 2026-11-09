@@ -287,7 +287,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _openingHost = null;
         core.closeDocumentHost(hostHandle: candidate);
       }
-      await vaultOpenFlow.releaseUnretained(selected);
     }
   }
 
@@ -355,7 +354,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }
       final selected = await _reloadCurrent(location.selection, generation);
       if (selected == null) return false;
-      await _adopt(selected, generation);
+      if (!await vaultOpenFlow.adoptSelection(
+        selected,
+        isCurrent: current,
+        adopt: (selected) => _adopt(selected, generation),
+      )) return false;
     } on UnimplementedError {
       if (identical(_creationAttempt, creation)) cancelCreation();
       rethrow;
@@ -389,8 +392,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         final recentId = _activeRecentId;
         final refreshed = await _reloadCurrent(document.id, generation);
         if (refreshed == null) return;
-        await _adopt(refreshed, generation, remember: false, recentId: recentId);
-        if (generation == _generation) await _unlock(password, generation);
+        final adopted = await vaultOpenFlow.adoptSelection(
+          refreshed,
+          isCurrent: () => !_disposed && generation == _generation,
+          adopt: (selected) => _adopt(
+            selected, generation, remember: false, recentId: recentId,
+          ),
+        );
+        if (adopted) await _unlock(password, generation);
       });
   Future<void> _unlock(String password, int generation) async {
     if (_document == null) return;
