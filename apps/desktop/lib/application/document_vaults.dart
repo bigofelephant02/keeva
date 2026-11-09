@@ -176,7 +176,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       canReopen: () => !busy,
     );
 
-  Future<bool> openRecent(String id) => vaultOpenFlow.requestOpen(recentId: id);
   bool _operationBusy = false;
   @override
   bool get busy => _operationBusy || vaultOpenFlow.opening;

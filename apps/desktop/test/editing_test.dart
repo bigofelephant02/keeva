@@ -264,7 +264,7 @@ class SyntheticCore {
         if (failRecentRead)
           throw PlatformException(code: 'file_access', message: '无法读取最近记录');
         return null;
-      case 'openRecent':
+      case 'reopenLastOpened':
         opens++;
         return {'name': 'recent.kdbx', 'selection': expectedSource};
       case 'adoptSelection':

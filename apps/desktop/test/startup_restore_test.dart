@@ -44,7 +44,7 @@ void main() {
                 return mode == 'empty'
                     ? null
                     : {'id': 'synthetic-id', 'name': 'synthetic.kdbx'};
-              case 'openRecent':
+              case 'reopenLastOpened':
                 opened++;
                 expect((call.arguments as Map)['id'], 'synthetic-id');
                 if (mode == 'failed')

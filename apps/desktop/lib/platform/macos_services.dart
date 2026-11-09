@@ -54,7 +54,7 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
     String? currentSelection,
   }) async {
     if (id.isEmpty) throw const PlatformFailure('invalid', '最近记录已失效，请重新选择密码库');
-    final raw = await call<Object>('openRecent', {
+    final raw = await call<Object>('reopenLastOpened', {
       'selection': currentSelection,
       'id': id,
     });

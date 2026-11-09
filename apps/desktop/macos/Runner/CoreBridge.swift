@@ -1291,8 +1291,10 @@ class CoreBridge {
                 guard let location = try workspace.lastOpenedLocation() else { return NSNull() }
                 return ["id": location.sourceID.base64EncodedString(), "name": location.filename]
             }
-        case "openRecent":
-            guard args["selection"] as? String == selectionID, let value = args["id"] as? String,
+        case "reopenLastOpened":
+            guard Set(args.keys) == Set(["selection", "id"]),
+                  args["selection"] is NSNull || args["selection"] is String,
+                  args["selection"] as? String == selectionID, let value = args["id"] as? String,
                   value.utf8.count <= 64, let identity = Data(base64Encoded: value), identity.count == 32 else {
                 result(FlutterError(code: "stale", message: "最近记录已失效，请重新选择密码库", details: nil)); return
             }

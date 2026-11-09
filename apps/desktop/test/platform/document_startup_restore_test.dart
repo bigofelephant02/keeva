@@ -765,14 +765,14 @@ void main() {
       ),
     );
     addTearDown(model.dispose);
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
 
     expect(await model.unlock('synthetic-only'), isFalse);
     expect(model.workspace, isNull);
     expect(model.error, '解锁操作已失效，请重试');
     expect(core.closed, 2);
     core.reject = false;
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     final reopened = await model.unlock('synthetic-only');
     expect(reopened, isTrue, reason: model.error);
     expect(model.workspace?.active, isTrue);
@@ -794,7 +794,7 @@ void main() {
     expect(model.name, isNull);
 
     files.accessExpired = false;
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(model.canReselect, isFalse);
     expect(model.name, location.name);
   });
@@ -811,7 +811,7 @@ void main() {
       ),
     );
     addTearDown(model.dispose);
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(model.name, location.name);
     expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
     expect(model.name, 'Synthetic');
@@ -820,7 +820,7 @@ void main() {
     model.lock();
     workspace.onVaultRenamed?.call('Retired title');
     expect(model.name, 'Renamed synthetic');
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(model.name, location.name);
   });
 
@@ -840,7 +840,7 @@ void main() {
       ),
     );
 
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
     expect(controller.value.session, isNotNull);
 
@@ -869,7 +869,7 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
     expect(model.unlocked, isTrue);
     final access = model.workspace! as RustVaultWorkspaceAccess;
@@ -907,17 +907,17 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
     final access = model.workspace;
     final previous = files.reopened;
-    expect(await model.openRecent(location.id), isFalse);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isFalse);
     expect(files.reopened, previous);
     expect(model.workspace, same(access));
     expect(core.saves, 0);
 
     canSave = true;
-    expect(await model.openRecent(location.id), isTrue, reason: model.error);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue, reason: model.error);
     expect(core.saves, 1);
     expect(files.reopened, previous + 1);
     expect(model.unlocked, isFalse);
@@ -944,7 +944,7 @@ void main() {
           LinuxDocumentSafeWriteAccess(writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
     );
     addTearDown(model.dispose);
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
     expect(files.cleanupClosed, 1);
     final access = model.workspace! as RustVaultWorkspaceAccess;
@@ -1010,7 +1010,7 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     await expectLater(
       model.unlock('synthetic-only'),
       throwsA(isA<UnimplementedError>()),
@@ -1030,7 +1030,7 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     await expectLater(
       model.unlock('synthetic-password'),
       throwsA(isA<UnimplementedError>()),
@@ -1052,7 +1052,7 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(await model.unlock('synthetic-password'), isFalse);
     expect(model.error, contains('请检查主密码'));
     expect(core.inspections, 1);
@@ -1112,7 +1112,7 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     await model.unlock('synthetic-password');
     expect(exits, 1);
   });
@@ -1133,7 +1133,7 @@ void main() {
       confirmConflictExit: (_) async => true,
     );
     addTearDown(model.dispose);
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     final operation = window.value.operation;
 
     await expectLater(
@@ -1362,7 +1362,7 @@ void main() {
       ),
     );
     addTearDown(model.dispose);
-    expect(await model.openRecent(location.id), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(await model.unlock('synthetic-only'), isTrue, reason: model.error);
     final workspace = model.workspace! as RustVaultWorkspaceAccess;
     final revision = await workspace.withStagedEntryAttachment(
@@ -1601,7 +1601,7 @@ void main() {
       expect(model.unlocked, isFalse);
       if (!restore) {
         expect(model.name, isNull);
-        await model.openRecent(location.id);
+        await model.vaultOpenFlow.requestOpen(recentId: location.id);
         await tester.pumpAndSettle();
       }
       expect(files.reopened, 1);
