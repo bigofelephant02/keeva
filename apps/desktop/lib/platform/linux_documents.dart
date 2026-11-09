@@ -106,14 +106,13 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<String> remember(String selectionId) async {
+  Future<void> remember(String selectionId) async {
     try {
       await _history.remember(selectionId);
     } on MissingPluginException {
       // TODO: Register last-opened location storage on the Linux host.
       throw UnimplementedError('Linux startup location writer is not registered');
     }
-    return _recentId(selectionId);
   }
 
   @override

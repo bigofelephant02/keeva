@@ -121,7 +121,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final WindowSessionController _windowSession;
   final bool _ownsWindowSession;
   SelectedDocument? _document;
-  String? _activeRecentId;
   int get _generation => _windowSession.value.operation;
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     choose: files.choose,
@@ -220,7 +219,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         isCurrent: current,
         prepare: () => _finishSubmittedChanges(generation),
         onPrepared: cancelCreation,
-        adopt: (selected) => _adopt(selected, generation, recentId: recentId),
+        adopt: (selected) => _adopt(selected, generation),
       );
     });
     return ran && finished;
@@ -230,7 +229,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     SelectedDocument selected,
     int generation, {
     bool remember = true,
-    String? recentId,
   }) async {
     BigInt? candidate;
     try {
@@ -249,9 +247,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       candidate = null;
       _source = source;
       _document = selected;
-      if (recentId != null || previous?.id != selected.id) {
-        _activeRecentId = recentId;
-      }
       try {
         if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
       } finally {
@@ -264,7 +259,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         await releaseRetiredVaultSelection(() => files.release(previous.id));
       }
       if (!remember) return;
-      final id = await vaultOpenFlow.rememberAdoptedSelection(
+      await vaultOpenFlow.rememberAdoptedSelection(
         selected,
         isCurrent: () => !_disposed && generation == _generation &&
             identical(_document, selected),
@@ -274,9 +269,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           notifyListeners();
         },
       );
-      if (id != null && !_disposed && generation == _generation && identical(_document, selected)) {
-        _activeRecentId = id;
-      }
     } finally {
       if (candidate != null && _openingHost == candidate) {
         _openingHost = null;
@@ -374,14 +366,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _run((generation) async {
         final document = _document;
         if (document == null) return;
-        final recentId = _activeRecentId;
         final refreshed = await _reloadCurrent(document.id, generation);
         if (refreshed == null) return;
         final adopted = await vaultOpenFlow.adoptSelection(
           refreshed,
           isCurrent: () => !_disposed && generation == _generation,
           adopt: (selected) => _adopt(
-            selected, generation, remember: false, recentId: recentId,
+            selected, generation, remember: false,
           ),
         );
         if (adopted) await _unlock(password, generation);
@@ -603,7 +594,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
     final old = _document;
     _document = null;
-    _activeRecentId = null;
     _retireHost(clearSelection: true);
     busy = false;
     error = null;

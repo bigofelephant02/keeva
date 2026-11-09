@@ -69,7 +69,7 @@ class _Files implements DocumentFiles {
   }
 
   @override
-  Future<String> remember(String selectionId) async => selectionId;
+  Future<void> remember(String selectionId) async {}
 
   @override
   Future<void> release(String id) async {}
@@ -1047,7 +1047,7 @@ void main() {
 
     expect(id, isNot(contains(path)));
     expect((await files.reopen(id)).encryptedPath, path);
-    expect(await files.remember(path), id);
+    await files.remember(path);
     expect((await files.lastOpened())!.id, id);
     expect(stored, jsonEncode([path]));
   });

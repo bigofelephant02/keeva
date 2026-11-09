@@ -45,13 +45,12 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<String> remember(String selectionId) async {
+  Future<void> remember(String selectionId) async {
     final raw = await _call('remember', {'id': selectionId});
     final id = raw?['id'];
     if (id is! String || id.isEmpty) {
       throw const PlatformFailure('invalid', '未能保存最近记录');
     }
-    return id;
   }
 
   @override

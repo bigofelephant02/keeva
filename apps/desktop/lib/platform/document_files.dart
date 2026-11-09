@@ -5,7 +5,8 @@ import 'contracts.dart' show RecentLocation;
 abstract interface class DocumentFiles {
   Future<SelectedDocument?> choose();
   Future<void> release(String id);
-  Future<String> remember(String selectionId);
+  /// Persist the selected document as the startup location.
+  Future<void> remember(String selectionId);
   Future<RecentLocation?> lastOpened();
   Future<SelectedDocument> reopen(String id);
   Future<SelectedDocument> refresh(String selectionId);
