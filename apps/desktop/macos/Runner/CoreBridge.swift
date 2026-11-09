@@ -683,16 +683,17 @@ class CoreBridge {
         channel?.invokeMethod(name, arguments: commandStamp())
     }
     func requestClose(_ completion: @escaping (Bool) -> Void) {
-        guard !closePending else { completion(false); return }
-        // A provisional or absent writer does not mean the Flutter form has no
-        // draft. Only an idle unauthenticated platform view may close directly.
-        if activeSession == nil && !interfaceBlocked && editingAuthorizationSelection == nil {
-            reset(); completion(true); return
-        }
+        guard !closePending, let channel else { completion(false); return }
+        let started = generation
+        let intent = locationIntent
+        let handle = activeSession?.handle
+        let epoch = activeSession?.epoch
         closePending = true
-        channel?.invokeMethod("requestClose", arguments: nil) { value in
+        channel.invokeMethod("requestClose", arguments: nil) { value in
             self.closePending = false
-            let allowed = value as? Bool == true
+            let allowed = value as? Bool == true &&
+                self.generation == started && self.locationIntent === intent &&
+                self.activeSession?.handle == handle && self.activeSession?.epoch == epoch
             if allowed { self.reset() }
             completion(allowed)
         }

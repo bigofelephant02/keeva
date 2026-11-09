@@ -304,7 +304,11 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
           return null;
         }
         if (call.method == 'requestClose') {
-          return await onCloseRequested?.call() ?? false;
+          if (onCloseRequested == null) {
+            // TODO: Register the shared close handler when composing the window.
+            throw UnimplementedError('Window close handler is not registered');
+          }
+          return onCloseRequested();
         }
         if (call.method == 'preferencesChanged') {
           onPreferencesChanged?.call(call.arguments);

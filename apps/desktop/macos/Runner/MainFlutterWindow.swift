@@ -74,7 +74,8 @@ class MainFlutterWindow: NSWindow {
   }
   private var closingApproved = false
   func requestTermination(_ completion: @escaping (Bool) -> Void) {
-    guard !closingApproved, let core else { completion(true); return }
+    if closingApproved { completion(true); return }
+    guard let core else { completion(false); return }
     core.requestClose(completion)
   }
   override func close() {
