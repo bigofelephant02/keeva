@@ -1,11 +1,10 @@
-import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:convert';
 
-import 'src/rust/api.dart' show BridgeVaultMetadataMutation;
-
 import 'package:flutter/material.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'bridge/vault_settings.dart';
+import 'src/rust/api.dart' show BridgeVaultMetadataMutation;
 
 class VaultSettingsSaveResult {
   const VaultSettingsSaveResult({
