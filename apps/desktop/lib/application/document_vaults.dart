@@ -1,6 +1,6 @@
 import '../platform/directory_entry_metadata.dart';
 import '../bridge/vault_unlock.dart'
-    show VaultUnlockReceipt, authenticateVaultPassword, verifyVaultUnlockSession;
+    show VaultUnlockReceipt, unlockDocumentVault;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
@@ -15,7 +15,6 @@ import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import 'window_session.dart';
-import '../bridge/editing_authorization.dart';
 
 import 'dart:async';
 
@@ -447,45 +446,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           isCurrent: current,
         );
       }
-      final editingAccess = switch (files) {
-        DocumentEditingAccess access => access,
-        _ => null,
-      };
-      final VaultUnlockReceipt receipt;
-      if (restored != null) {
-        receipt = restored;
-      } else {
-        final requestEditable = editingAccess != null && saveAccess != null;
-        final result = await authenticateVaultPassword(
-          host: owner,
-          source: source,
-          password: password,
-          requestEditable: requestEditable,
-        );
-        if (!current()) return;
-        final session = verifyVaultUnlockSession(
-          result,
-          host: owner,
-          source: source,
-          selection: selection,
-          requestEditable: requestEditable,
-        );
-        final authorization =
-            editingAccess != null && saveAccess != null && result.editable
-            ? await authorizeDocumentEditing(
-                access: editingAccess,
-                session: session,
-                source: source.toInt(),
-                isCurrent: current,
-              )
-            : null;
-        receipt = VaultUnlockReceipt(
-          session,
-          vaultName: result.vaultName,
-          writer: authorization?.writer.toInt(),
-          authority: authorization?.authority.toInt(),
-        );
-      }
+      final receipt = restored ?? await unlockDocumentVault(
+        host: owner,
+        source: source,
+        selection: selection,
+        password: password,
+        editingAccess: switch (files) {
+          DocumentEditingAccess access when saveAccess != null => access,
+          _ => null,
+        },
+        isCurrent: current,
+      );
       final writer = receipt.writer;
       final published = await _windowSession.confirmAndPublish(
         receipt,

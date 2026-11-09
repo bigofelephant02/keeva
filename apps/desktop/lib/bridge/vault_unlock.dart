@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import '../platform/document_files.dart' show DocumentEditingAccess;
 import '../platform/vault_unlock_access.dart';
 import 'editing_authorization.dart';
 import 'editing_state.dart';
@@ -169,6 +170,54 @@ Future<frb.BridgeVaultUnlock> authenticateVaultPassword({
     rethrow;
   } catch (_) {
     throw _unlockFailure();
+  }
+}
+
+/// Authenticate a document source and claim its writer before publishing it.
+Future<VaultUnlockReceipt> unlockDocumentVault({
+  required BigInt host,
+  required BigInt source,
+  required String selection,
+  required String password,
+  required DocumentEditingAccess? editingAccess,
+  required bool Function() isCurrent,
+}) async {
+  if (!isCurrent()) throw _staleUnlock();
+  final result = await authenticateVaultPassword(
+    host: host,
+    source: source,
+    password: password,
+    requestEditable: editingAccess != null,
+  );
+  final session = verifyVaultUnlockSession(
+    result,
+    host: host,
+    source: source,
+    selection: selection,
+    requestEditable: editingAccess != null,
+  );
+  frb.BridgeEditingAuthorization? authorization;
+  VaultUnlockReceipt receipt() => VaultUnlockReceipt(
+    session,
+    vaultName: result.vaultName,
+    writer: authorization?.writer.toInt(),
+    authority: authorization?.authority.toInt(),
+  );
+  try {
+    if (!isCurrent()) throw _staleUnlock();
+    if (editingAccess != null && session.editable) {
+      authorization = await authorizeDocumentEditing(
+        access: editingAccess,
+        session: session,
+        source: source.toInt(),
+        isCurrent: isCurrent,
+      );
+    }
+    if (!isCurrent()) throw _staleUnlock();
+    return receipt();
+  } catch (_) {
+    await abandonVaultUnlockReceipt(receipt());
+    rethrow;
   }
 }
 
