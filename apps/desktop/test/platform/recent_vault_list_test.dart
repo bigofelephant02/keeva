@@ -272,9 +272,36 @@ void main() {
       isCurrent: () => current,
     );
     current = false;
-    candidate.complete(_location('reloaded'));
+    candidate.complete(_location('original'));
     expect(await reopening, isFalse);
-    expect(released, ['reloaded']);
+    expect(released, ['original']);
+  });
+
+  test('reload rejects a different selection and releases unretained grants', () async {
+    final released = <String>[];
+    final flow = _flow(
+      choose: () async => null,
+      reopen: (_) async => fail('unexpected reopen'),
+      readLastOpened: () async => null,
+      remember: (_) async => fail('unexpected remember'),
+      retainedSelection: () => null,
+      release: (id) async => released.add(id),
+      onRememberFailure: fail,
+    );
+    await expectLater(
+      flow.reloadAndAdopt(
+        'created',
+        read: (_) async => _location('different'),
+        isCurrent: () => true,
+        ownsSelection: true,
+      ),
+      throwsA(isA<PlatformFailure>().having(
+        (failure) => failure.canReselect,
+        'canReselect',
+        isTrue,
+      )),
+    );
+    expect(released, ['different', 'created']);
   });
 
   test('a late reload leaves the retained selection open', () async {

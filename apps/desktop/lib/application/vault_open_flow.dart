@@ -176,7 +176,17 @@ class VaultOpenFlow<T extends VaultLocation> {
           details: {'canReselect': true},
         );
       }
-      selected = await _readExisting(() => read(selection));
+      final reloaded = await _readExisting(() => read(selection));
+      if (reloaded.selection != selection) {
+        await releaseUnretained(reloaded);
+        if (!isCurrent()) return false;
+        throw const PlatformFailure(
+          'file_access',
+          '返回的文件与所选密码库不一致，请重新选择。',
+          details: {'canReselect': true},
+        );
+      }
+      selected = reloaded;
       return await adoptSelection(
         selected,
         isCurrent: isCurrent,
