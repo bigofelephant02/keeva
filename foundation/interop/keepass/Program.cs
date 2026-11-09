@@ -1016,8 +1016,6 @@ partial class Program
             else if (args[0] == "resave-typed-recovery-copy") ResaveTypedRecoveryCopy(work, args[4]);
             else if (args[0] == "compare-typed-session-copy") CompareTypedSessionCopy(work, args[4], args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-typed-session-copy") ResaveTypedSessionCopy(work, args[4]);
-            else if (args[0] == "compare-typed-manual-backup") CompareTypedManualBackup(work, args[4], args.Length > 5 && args[5] == "resaved");
-            else if (args[0] == "resave-typed-manual-backup") ResaveTypedManualBackup(work, args[4]);
             else if (args[0] == "compare-typed-recovery-cleanup") CompareTypedRecoveryCleanup(work, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "resave-typed-recovery-cleanup") ResaveTypedRecoveryCleanup(work);
             else if (args[0] == "compare-typed-editing-authorization-initial") CompareEditingAuthorizationFile(work, "initial-saved.kdbx", "Authorized Baseline");
