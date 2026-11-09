@@ -46,7 +46,6 @@ abstract interface class VaultEntryUseCase implements Listenable {
   Future<VaultCreationOutcome> create(String title, String password);
   void cancelCreation();
   Future<bool> unlock(String password);
-  Future<void> close({bool finishSubmittedChanges = false});
   void lock();
   void dispose();
 }
@@ -580,33 +579,20 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     notifyListeners();
   }
 
-  Future<void> close({bool finishSubmittedChanges = false}) async {
-    final generation = _generation;
-    if (finishSubmittedChanges &&
-        (!await _run((_) async {}, beforeReplacing: true) ||
-            generation != _generation)) {
-      return;
-    }
-    final old = _document;
-    _document = null;
-    _retireHost(clearSelection: true);
-    busy = false;
-    error = null;
-    canReselect = false;
-    notifyListeners();
-    if (old != null) await releaseRetiredVaultSelection(() => files.release(old.id));
-  }
-
   @override
   void dispose() {
     _disposed = true;
-    _retireHost(clearSelection: true);
     final selection = _document;
-    if (selection != null) {
-      unawaited(releaseRetiredVaultSelection(() => files.release(selection.id)));
+    _document = null;
+    try {
+      _retireHost(clearSelection: true);
+    } finally {
+      if (selection != null) {
+        unawaited(releaseRetiredVaultSelection(() => files.release(selection.id)));
+      }
+      if (_ownsWindowSession) _windowSession.dispose();
+      super.dispose();
     }
-    if (_ownsWindowSession) _windowSession.dispose();
-    super.dispose();
   }
 }
 
