@@ -123,7 +123,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     choose: files.choose,
     reopen: files.reopen,
-    readLastOpened: () async => (await files.recent()).firstOrNull,
+    readLastOpened: files.lastOpened,
     selectionId: (selected) => selected.id,
     retainedSelection: () => _document?.id,
     release: files.release,

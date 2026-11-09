@@ -23,7 +23,7 @@ class CountingRuntime implements CoreRuntime {
 
 class EmptyDocuments implements DocumentFiles {
   @override
-  Future<List<RecentLocation>> recent() async => [];
+  Future<RecentLocation?> lastOpened() async => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

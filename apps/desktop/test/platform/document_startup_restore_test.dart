@@ -45,7 +45,7 @@ class _Files implements DocumentFiles {
   bool accessExpired = false;
 
   @override
-  Future<List<RecentLocation>> recent() async => [location];
+  Future<RecentLocation?> lastOpened() async => location;
 
   @override
   Future<SelectedDocument> reopen(String id) async {
@@ -687,7 +687,7 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async => switch (call.method) {
       'choose' => {'id': document.id, 'name': document.name, 'path': document.encryptedPath},
       'remember' => throw PlatformException(code: 'recent', message: '未能保存最近记录'),
-      'recent' => <Object?>[],
+      'lastOpened' => null,
       'release' => null,
       _ => fail('Unexpected Android document command'),
     });
@@ -1001,12 +1001,12 @@ void main() {
     final path = (await File('${directory.path}/synthetic.kdbx').writeAsBytes([0])).path;
     const channel = MethodChannel('dev.keeplune/linux-documents');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    var stored = jsonEncode([path]);
+    var stored = jsonEncode([path, "$path.older"]);
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
-        case 'readRecent':
+        case 'readLastOpened':
           return stored;
-        case 'writeRecent':
+        case 'writeLastOpened':
           stored = call.arguments as String;
           return null;
         default:
@@ -1015,12 +1015,12 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     const files = LinuxDocumentFiles();
-    final id = (await files.recent()).single.id;
+    final id = (await files.lastOpened())!.id;
 
     expect(id, isNot(contains(path)));
     expect((await files.reopen(id)).encryptedPath, path);
     expect(await files.remember(path), id);
-    expect((await files.recent()).single.id, id);
+    expect((await files.lastOpened())!.id, id);
     expect(stored, jsonEncode([path]));
   });
 
@@ -1041,9 +1041,9 @@ void main() {
       switch (call.method) {
         case 'choose':
           return selection;
-        case 'readRecent':
+        case 'readLastOpened':
           return recent;
-        case 'writeRecent':
+        case 'writeLastOpened':
           recent = call.arguments as String;
           return null;
       }

@@ -28,9 +28,8 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             Recent(item.getString("id"), item.getString("name"), Uri.parse(item.getString("uri")))
         }
     }
-    private fun store(items: List<Recent>) {
-        val array = JSONArray()
-        items.forEach { array.put(JSONObject().put("id", it.id).put("name", it.name).put("uri", it.uri.toString())) }
+    private fun store(item: Recent) {
+        val array = JSONArray().put(JSONObject().put("id", item.id).put("name", item.name).put("uri", item.uri.toString()))
         check(preferences.edit().putString("recent", array.toString()).commit())
     }
     private fun releaseGrant(uri: Uri) {
@@ -62,8 +61,8 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     }, 4701)
                 } catch (_: Exception) { pending = null; fail(result) }
             }
-            "recent" -> try {
-                result.success(history().map { mapOf("id" to it.id, "name" to it.name) })
+            "lastOpened" -> try {
+                result.success(history().firstOrNull()?.let { mapOf("id" to it.id, "name" to it.name) })
             } catch (_: Exception) { result.error("recent", "暂时无法读取最近记录", null) }
             "remember" -> try {
                 val selected = selections[call.argument<String>("id")] ?: throw IllegalArgumentException()
@@ -73,13 +72,12 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 })
                 val old = history()
                 val record = Recent(old.firstOrNull { it.uri == uri }?.id ?: UUID.randomUUID().toString(), selected.name, uri)
-                val updated = (listOf(record) + old.filter { it.uri != uri }).take(10)
-                store(updated)
-                old.filter { entry -> updated.none { it.uri == entry.uri } }.forEach { releaseUnrecordedGrant(it.uri) }
+                store(record)
+                old.filter { it.uri != uri }.forEach { releaseUnrecordedGrant(it.uri) }
                 result.success(mapOf("id" to record.id))
             } catch (_: Exception) { result.error("recent", "未能保存最近记录", null) }
             "reopen" -> try {
-                val item = history().firstOrNull { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()
+                val item = history().firstOrNull()?.takeIf { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()
                 readDocument(item.uri, result)
             } catch (_: Exception) { fail(result) }
             "refresh" -> {

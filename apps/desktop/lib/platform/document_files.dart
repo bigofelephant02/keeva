@@ -6,7 +6,7 @@ abstract interface class DocumentFiles {
   Future<SelectedDocument?> choose();
   Future<void> release(String id);
   Future<String> remember(String selectionId);
-  Future<List<RecentLocation>> recent();
+  Future<RecentLocation?> lastOpened();
   Future<SelectedDocument> reopen(String id);
   Future<SelectedDocument> refresh(String selectionId);
 }

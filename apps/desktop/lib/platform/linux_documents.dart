@@ -7,7 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-import '../application/recent_file_history.dart';
+import 'last_opened_file.dart';
 import '../bridge/editing_state.dart';
 import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSavePolicy, BridgeSafeSaveRequest;
 import 'attachment_staging_access.dart';
@@ -55,22 +55,14 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   const LinuxDocumentFiles();
 
   static const _channel = MethodChannel('dev.keeplune/linux-documents');
-  static final _history = RecentFileHistory(
-    () => _channel.invokeMethod<String>('readRecent'),
-    (value) => _channel.invokeMethod<void>('writeRecent', value),
+  static final _history = LastOpenedFile(
+    () => _channel.invokeMethod<String>('readLastOpened'),
+    (value) => _channel.invokeMethod<void>('writeLastOpened', value),
   );
 
   String _name(String path) => File(path).uri.pathSegments.last;
 
   String _recentId(String path) => sha256.convert(utf8.encode(path)).toString();
-
-  Future<String?> _recentPath(String id) async {
-    for (final path in await _history.locations()) {
-      if (_recentId(path) == id) return path;
-    }
-    return null;
-  }
-
 
   @override
   Future<SelectedDocument?> choose() async {
@@ -92,10 +84,20 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<List<RecentLocation>> recent() async => [
-    for (final path in await _history.locations())
-      RecentLocation(id: _recentId(path), name: _name(path)),
-  ];
+  Future<RecentLocation?> lastOpened() async {
+    final path = await _readLastOpened();
+    return path == null ? null : RecentLocation(id: _recentId(path), name: _name(path));
+  }
+
+  Future<String?> _readLastOpened() async {
+    try {
+      return await _history.lastOpened();
+    } on PlatformException catch (failure) {
+      throw PlatformFailure(failure.code, failure.message ?? '暂时无法读取上次打开的密码库');
+    } on FormatException {
+      throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
+    }
+  }
 
   @override
   Future<String> remember(String selectionId) async {
@@ -108,8 +110,8 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
 
   @override
   Future<SelectedDocument> reopen(String id) async {
-    final path = await _recentPath(id);
-    if (path == null) {
+    final path = await _readLastOpened();
+    if (path == null || _recentId(path) != id) {
       throw const PlatformFailure('file_access', '最近记录已失效，请重新选择密码库。');
     }
     return refresh(path);

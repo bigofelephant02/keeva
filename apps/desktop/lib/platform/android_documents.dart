@@ -52,28 +52,14 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<List<RecentLocation>> recent() async {
-    try {
-      final raw = await _channel.invokeListMethod<Object?>('recent');
-      if (raw == null || raw.length > 10)
-        throw const PlatformFailure('invalid', '暂时无法读取最近记录');
-      final ids = <String>{};
-      return [
-        for (final item in raw)
-          if (item is Map &&
-              item['id'] is String &&
-              item['name'] is String &&
-              ids.add(item['id'] as String))
-            RecentLocation(
-              id: item['id'] as String,
-              name: item['name'] as String,
-            )
-          else
-            throw const PlatformFailure('invalid', '暂时无法读取最近记录'),
-      ];
-    } on PlatformException {
-      throw const PlatformFailure('file_access', '暂时无法读取最近记录');
+  Future<RecentLocation?> lastOpened() async {
+    final raw = await _call('lastOpened');
+    if (raw == null) return null;
+    final id = raw['id'], name = raw['name'];
+    if (id is! String || id.isEmpty || name is! String) {
+      throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
     }
+    return RecentLocation(id: id, name: name);
   }
 
   @override
