@@ -5865,6 +5865,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final useMeta = services.useMetaForShortcuts;
     return VaultSessionSurface(
       key: entry?.surfaceKey,
+      appBar: unlocked || services.supports(PlatformCapability.systemAppMenu)
+          ? null
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(48),
+              child: SafeArea(
+                bottom: false,
+                child: SizedBox(
+                  height: 48,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: KIconButton(
+                        tooltip: '设置',
+                        icon: const Icon(Icons.settings_outlined),
+                        onPressed: commands.callback(AppCommand.settings),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
       commands: commands,
       workspaceBusy: entry?.busy ?? (unlocked && (busy || leaving)),
       workspaceNotices: entry?.notices ?? const [],
@@ -5908,7 +5930,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unlock: editing ? null : unlock,
         retry: loadRecentVaults,
         information: sourceNotice,
-        showSettings: !services.supports(PlatformCapability.systemAppMenu),
         canSwitchSelection: !leaving,
         recovering: recovery == VaultRecoveryStatus.detachedCopy,
         alternative: services.readQuickUnlockContext == null ||

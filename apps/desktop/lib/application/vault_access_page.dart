@@ -69,7 +69,6 @@ Widget lockedVaultPage({
   VoidCallback? retry,
   String? information,
   bool showCreate = true,
-  bool showSettings = true,
   bool canSwitchSelection = true,
   bool recovering = false,
   Widget? alternative,
@@ -90,7 +89,6 @@ Widget lockedVaultPage({
     vaultTitle: vaultTitle,
     selection: selection,
     showCreate: showCreate,
-    showSettings: showSettings,
     busy: busy,
     canSwitchSelection: !busy && canSwitchSelection,
     onRetry: busy ? null : retry,
@@ -119,7 +117,6 @@ class VaultAccessPage extends StatelessWidget {
     required this.onCreate,
     this.showCreate = true,
     this.onRetry,
-    this.onSettings,
     this.feedback,
     this.title = '解锁密码库',
     this.focusKey,
@@ -135,7 +132,6 @@ class VaultAccessPage extends StatelessWidget {
     String? vaultTitle,
     String? selection,
     bool showCreate = true,
-    bool showSettings = true,
     bool busy = false,
     bool canSwitchSelection = true,
     VoidCallback? onRetry,
@@ -151,7 +147,6 @@ class VaultAccessPage extends StatelessWidget {
       onOpen: commands.callback(AppCommand.open),
       onCreate: commands.callback(AppCommand.newVault),
       onRetry: onRetry,
-      onSettings: showSettings ? commands.callback(AppCommand.settings) : null,
       feedback: feedback,
       unlockControls: _VaultUnlockControls(
         password: password,
@@ -184,7 +179,6 @@ class VaultAccessPage extends StatelessWidget {
   final Widget selector;
   final Widget? feedback, unlockControls;
   final VoidCallback? onOpen, onCreate, onRetry;
-  final VoidCallback? onSettings;
   final bool showCreate;
   final String title;
   final Key? focusKey;
@@ -285,15 +279,6 @@ class VaultAccessPage extends StatelessWidget {
                             onPressed: onCreate,
                           ),
                         ],
-                      ],
-                      if (onSettings != null) ...[
-                        const SizedBox(height: KSpace.md),
-                        KButton(
-                          '设置',
-                          icon: Icons.settings_outlined,
-                          kind: KButtonKind.quiet,
-                          onPressed: onSettings,
-                        ),
                       ],
                     ],
                   ],

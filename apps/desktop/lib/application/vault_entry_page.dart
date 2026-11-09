@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../platform/composition.dart';
 import '../platform/contracts.dart';
 import '../vault_creation_fields.dart';
 import '../vault_name_label.dart';
@@ -194,9 +193,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     unlock: submit,
     retry: model.loadRecent,
     showCreate: widget.canCreate,
-    showSettings: !ref.read(platformServicesProvider).supports(
-      PlatformCapability.systemAppMenu,
-    ),
   );
 
   @override
