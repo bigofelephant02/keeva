@@ -144,11 +144,7 @@ Future<bool> authorizeVaultEditing({
           );
         }
       } finally {
-        try {
-          await access.close(registration, complete: false);
-        } on Exception {
-          // Source reset may already have closed the exact selection.
-        }
+        await access.close(registration, complete: false);
       }
     }
   }

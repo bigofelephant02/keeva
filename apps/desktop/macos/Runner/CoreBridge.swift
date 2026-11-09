@@ -65,14 +65,16 @@ class CoreBridge {
         }
         private let closeMutex = NSLock()
         private var closed = false
-        func close() {
+        @discardableResult
+        func close() -> UInt32 {
             closeMutex.lock()
-            guard !closed else { closeMutex.unlock(); return }
+            guard !closed else { closeMutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
             closed = true
             let revoke = !transferred
             closeMutex.unlock()
-            scope?.close()
+            let status = scope?.close() ?? UInt32(KL_OK)
             if revoke { candidate?.revokeBoundAuthority(); writes.revoke(grant) }
+            return status
         }
         deinit { close() }
     }
@@ -842,7 +844,10 @@ class CoreBridge {
     private func closeEditingAuthorizationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard let choice = editingAuthorizationSelection, let scope = choice.scope,
               args["registration"] as? UInt64 == scope.registration else { result(false); return }
-        if args["complete"] as? Bool == true {
+        guard let complete = args["complete"] as? Bool else {
+            result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
+        }
+        if complete {
             guard let token = choice.token, let candidate = choice.candidate, local === choice.previous,
                   selectionID == choice.selection, binding?.source == choice.source,
                   attachmentSessionIsCurrent(token.handle, token.epoch) else {
@@ -856,8 +861,10 @@ class CoreBridge {
             choice.transferred = true
             if let old = choice.previousGrant, old != choice.grant { choice.writes.revoke(old) }
         }
-        editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
-        result(true)
+        editingAuthorizationSelection = nil
+        let status = choice.close()
+        if complete && status == KL_INVALID_HANDLE { result(true); return }
+        respondScopeWithdrawal(status, result)
     }
 
     private func creationTransport(_ choice: CreationSelection) -> [String: Any] {

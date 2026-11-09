@@ -91,11 +91,7 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
         ticket.isEmpty ||
         ((previousWriter != null || previousAuthority != null) &&
             (!_positive(previousWriter) || !_positive(previousAuthority)))) {
-      try {
-        await close(scopeRegistration, complete: false);
-      } on Exception {
-        // The source may already have retired this exact registration.
-      }
+      await close(scopeRegistration, complete: false);
       throw _stale();
     }
     return EditingSessionScope(
@@ -115,13 +111,24 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
     message: '本次授权已失效，请重新打开密码库核对；保留的修改不会被清空',
   );
 
+  Future<bool> _acknowledge(String method, Map<String, Object?> arguments) async {
+    final reply = await _invoke<Object>(method, arguments);
+    if (reply is! bool) {
+      throw PlatformException(
+        code: 'core_15',
+        message: '无法确认本次授权结果，请重新打开密码库核对',
+      );
+    }
+    return reply;
+  }
+
   @override
   Future<bool> adopt(
     String selection,
     String ticket,
     BridgeEditingAuthorization receipt,
-  ) async =>
-      await _invoke<bool>('adoptEditingAuthorization', {
+  ) =>
+      _acknowledge('adoptEditingAuthorization', {
         'selection': selection,
         'ticket': ticket,
         'registration': receipt.registration.toInt(),
@@ -132,14 +139,12 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
         'writer': receipt.writer.toInt(),
         'authority': receipt.authority.toInt(),
         'reusedWriter': receipt.reusedWriter,
-      }) ==
-      true;
+      });
 
   @override
-  Future<bool> close(int registration, {required bool complete}) async =>
-      await _invoke<bool>('closeEditingAuthorizationScope', {
+  Future<bool> close(int registration, {required bool complete}) =>
+      _acknowledge('closeEditingAuthorizationScope', {
         'registration': registration,
         'complete': complete,
-      }) ==
-      true;
+      });
 }
