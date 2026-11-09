@@ -507,13 +507,18 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     core.BridgeSaveState expected,
     String password, {
     required bool Function() isSelected,
+    void Function(int revision)? onAccepted,
   }) async {
     final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
-    return withWriteAccess(session, access, () => changeMasterPasswordCandidate(
-      session, expected, password,
-      access: access, isCurrent: () => active && isSelected(),
-    ));
+    bool current() => active && isSelected();
+    return withWriteAccess(session, access, () async {
+      final revision = await changeMasterPasswordCandidate(
+        session, expected, password, access: access, isCurrent: current,
+      );
+      if (current()) onAccepted?.call(revision);
+      return revision;
+    });
   }
 
   Future<BigInt> documentCleanRevision() async {

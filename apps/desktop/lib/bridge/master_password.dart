@@ -95,6 +95,8 @@ Future<int> changeMasterPasswordCandidate(
     return state.revision.toInt();
   } on frb.BridgeSaveError catch (error) {
     throw saveError(error);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {

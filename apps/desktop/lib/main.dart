@@ -3890,6 +3890,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               }
               var proposed = password;
               password = '';
+              void onAccepted(int _) {
+                staged = true;
+                pendingStructuralUndo = null;
+                pendingWorkspaceSave = null;
+                pendingWorkspaceSession = null;
+                pendingCredentialSave = coordinator;
+                pendingCredentialSession = current;
+                proposed = '';
+                secret.clear();
+                confirmation.clear();
+                setState(() => dirty = true);
+              }
               try {
                 final saved = await coordinator.run(
                   isCurrent: () => valid() && dialog.mounted,
@@ -3897,19 +3909,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     state,
                     proposed,
                     isSelected: () => valid() && dialog.mounted,
+                    onAccepted: (revision) =>
+                        coordinator.recordAccepted(revision, onAccepted: onAccepted),
                   ),
-                  onAccepted: (_) {
-                    staged = true;
-                    pendingStructuralUndo = null;
-                    pendingWorkspaceSave = null;
-                    pendingWorkspaceSession = null;
-                    pendingCredentialSave = coordinator;
-                    pendingCredentialSession = current;
-                    proposed = '';
-                    secret.clear();
-                    confirmation.clear();
-                    setState(() => dirty = true);
-                  },
+                  onAccepted: onAccepted,
                   save: (accepted) => access.saveDocument(
                     BigInt.from(accepted),
                     isCommandCurrent: () => valid() && dialog.mounted,
