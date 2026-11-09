@@ -118,11 +118,9 @@ class VaultEntryInteraction {
     setCreating(true);
     changed();
     try {
-      await creationDialog.show<bool>(context, (dialog, title, password) async {
+      await creationDialog.show<bool>(context, (title, password, formCurrent) async {
         final outcome = await model.create(title, password);
-        if (!mounted || !dialog.mounted || ModalRoute.of(dialog)?.isActive != true) {
-          return null;
-        }
+        if (!mounted || !formCurrent()) return null;
         if (outcome == VaultCreationOutcome.opened) {
           return const VaultCreationCompleted(true);
         }
@@ -131,9 +129,12 @@ class VaultEntryInteraction {
         );
       });
     } finally {
-      model.cancelCreation();
-      setCreating(false);
-      if (mounted) changed();
+      try {
+        model.cancelCreation();
+      } finally {
+        setCreating(false);
+        if (mounted) changed();
+      }
     }
   }
 
@@ -173,7 +174,6 @@ class VaultEntryInteraction {
   );
 }
 
-
 /// Runs creation for a window whose existing host owns the selected source.
 Future<void> runVaultCreationDialog({
   required BuildContext context,
@@ -208,9 +208,7 @@ Future<void> runVaultCreationDialog({
   try {
     final result = await dialogFlow.show<({VaultLocation location, String password})>(
       context,
-      (dialog, title, password) async {
-        bool formCurrent() =>
-            dialog.mounted && ModalRoute.of(dialog)?.isActive == true;
+      (title, password, formCurrent) async {
         try {
           final location = await creation.run(
             title: title,

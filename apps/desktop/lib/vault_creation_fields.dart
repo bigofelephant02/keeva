@@ -159,9 +159,9 @@ class VaultCreationNeedsInput<T> extends VaultCreationSubmission<T> {
 }
 
 typedef VaultCreationSubmit<T> = Future<VaultCreationSubmission<T>?> Function(
-  BuildContext dialog,
   String title,
   String password,
+  bool Function() isCurrent,
 );
 
 /// Owns one creation form and retires its credentials with its route.
@@ -241,10 +241,16 @@ class _VaultCreationFormState<T> extends State<VaultCreationForm<T>> {
       _saving = true;
       _validation = null;
     });
-    final submission = await widget.submit(context, title, password);
-    if (!mounted) return;
     final route = ModalRoute.of<T>(context);
-    if (route == null || !route.isActive) return;
+    bool isCurrent() => mounted && route?.isActive == true;
+    final VaultCreationSubmission<T>? submission;
+    try {
+      submission = await widget.submit(title, password, isCurrent);
+    } catch (_) {
+      if (isCurrent()) setState(() => _saving = false);
+      rethrow;
+    }
+    if (route == null || !isCurrent()) return;
     switch (submission) {
       case VaultCreationCompleted<T>(:final value):
         widget.title.clear();
