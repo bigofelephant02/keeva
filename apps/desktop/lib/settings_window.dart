@@ -18,7 +18,6 @@ Map<String, dynamic>? _settingsSnapshot(Object? raw) {
       snapshot['presentation'] is! String ||
       (snapshot['presentation'] as String).isEmpty ||
       (snapshot['presentation'] as String).length > 128 ||
-      snapshot['accent'] is! int ||
       AppPreferences.parseSnapshot(snapshot['preferences']) == null ||
       QuickUnlockPresentation.parse(snapshot['quickUnlock']) == null ||
       BackupLocationSnapshot.parse(snapshot['backupLocation']) == null)
@@ -66,7 +65,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   QuickUnlockPresentation? quickUnlock;
   String? presentation;
   bool highContrast = false;
-  Color accent = KeepluneTheme.fallbackAccent;
   String? loadError, saveError, actionError;
   int revision = 0, snapshotEvents = 0;
   Map<String, dynamic>? latestSnapshot;
@@ -144,7 +142,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       quickUnlockAvailable = snapshot['quickUnlockAvailable'] as bool;
       quickUnlock = QuickUnlockPresentation.parse(snapshot['quickUnlock']);
       presentation = snapshot['presentation'] as String;
-      accent = Color(snapshot['accent'] as int);
       if (reopened ||
           (updatePreferences &&
               !saving &&
@@ -469,12 +466,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     themeMode: value?.themeMode ?? ThemeMode.system,
     theme: KeepluneTheme.create(
       Brightness.light,
-      accent: accent,
       highContrast: highContrast,
     ),
     darkTheme: KeepluneTheme.create(
       Brightness.dark,
-      accent: accent,
       highContrast: highContrast,
     ),
     home: Builder(

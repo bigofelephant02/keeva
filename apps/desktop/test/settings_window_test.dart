@@ -41,7 +41,6 @@ class SettingsBackend {
     'presentation': presentation,
     if (!omitPreferenceReceipt) 'preferenceWrite': preferenceWrite,
     'quickUnlock': quick,
-    'accent': 0xff2878d7,
     'backupLocation': {
       'isDefault': useDefaultBackupLocation,
       'path': '/synthetic/default/backups',

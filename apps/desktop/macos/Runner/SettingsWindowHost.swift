@@ -182,16 +182,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
 
   private func snapshot() -> [String: Any]? {
     guard let main = vaultWindow, let state = main.settingsPresentation else { return nil }
-    let color = NSColor.controlAccentColor.usingColorSpace(.deviceRGB) ?? .systemBlue
-    let accent = (255 << 24) | (Int((color.redComponent * 255).rounded()) << 16)
-      | (Int((color.greenComponent * 255).rounded()) << 8) | Int((color.blueComponent * 255).rounded())
     var location = NativeBackupDirectory.locationSnapshot().transport
     location["canChange"] = main.canUseCommands && backupLocationPanel == nil
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceWrite as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationWrite as Any? ?? NSNull(),
       "quickUnlock": state.quickUnlock,
-      "quickUnlockAvailable": quickUnlockAvailable, "accent": accent, "backupLocation": location]
+      "quickUnlockAvailable": quickUnlockAvailable, "backupLocation": location]
   }
 
   private func respondSnapshot(_ result: FlutterResult) {

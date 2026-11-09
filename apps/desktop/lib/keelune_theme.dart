@@ -56,7 +56,6 @@ class KeeluneAppShell extends StatelessWidget {
 /// Product theme; native accent preferences do not replace the brand palette.
 abstract final class KeepluneTheme {
   static const spacing = (xs: 4.0, sm: 8.0, md: 12.0, lg: 16.0, xl: 24.0);
-  static const fallbackAccent = Color(0xFF4F5BD5);
 
   static ThemeData workspace(BuildContext context) => create(
     Theme.of(context).brightness,
@@ -68,7 +67,6 @@ abstract final class KeepluneTheme {
 
   static ThemeData create(
     Brightness brightness, {
-    Color accent = fallbackAccent,
     bool highContrast = false,
     KColorway colorway = KColorway.slateDraft,
     TargetPlatform? platform,
