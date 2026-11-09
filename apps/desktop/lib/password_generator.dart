@@ -5,8 +5,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'protected_clipboard.dart';
-
 class GeneratedPassword {
   const GeneratedPassword(this.value, this.entropyBits);
   final String value;
@@ -443,12 +441,17 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                 icon: const Icon(Icons.refresh),
                 label: Text(preview == null ? '生成' : '重新生成'),
               ),
-              if (preview != null && (!widget.inline || widget.copy != null))
+              if (preview != null && widget.copy != null)
                 KIconButton(
                   key: const Key('copy-generated-password'),
                   tooltip: '复制候选密码',
-                  onPressed: () =>
-                      (widget.copy ?? protectedClipboard.copy)(preview!.value),
+                  onPressed: widget.enabled && !busy
+                      ? () {
+                          final value = preview?.value;
+                          final copy = widget.copy;
+                          if (value != null && copy != null) unawaited(copy(value));
+                        }
+                      : null,
                   icon: const Icon(Icons.copy_outlined),
                 ),
               if (widget.showUseAction)

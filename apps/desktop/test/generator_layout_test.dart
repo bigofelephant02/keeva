@@ -10,7 +10,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    String? used;
+    String? used, copied;
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
@@ -24,6 +24,10 @@ void main() {
             child: PasswordGenerator(
               generate: (_) async => const GeneratedPassword('synthetic', 120),
               onGenerated: (value) => used = value,
+              copy: (value) async {
+                copied = value;
+                return true;
+              },
               onBusyChanged: (_) {},
             ),
           ),
@@ -43,6 +47,11 @@ void main() {
     await tester.tap(find.byKey(const Key('generate-password')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    final copy = find.byKey(const Key('copy-generated-password'));
+    await tester.ensureVisible(copy);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(copied, 'synthetic');
     expect(used, isNull);
     await tester.ensureVisible(find.byKey(const Key('use-generated-password')));
     await tester.tap(find.byKey(const Key('use-generated-password')));

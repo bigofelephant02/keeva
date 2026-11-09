@@ -5342,6 +5342,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Widget entryEditor() {
     if (workspaceLoading) return const Center(child: CircularProgressIndicator());
     final instance = workspaceInstance;
+    final access = workspaceAccess;
+    final clipboard = access?.clipboard;
     return EntryWorkspace(
           fields: workspaceFields,
           leading: workspaceCreating ? null : entryIcon(size: 40),
@@ -5370,6 +5372,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             recordWorkspaceChange(immediate: true);
           },
           generatePassword: generatePassword,
+          copyGeneratedPassword: clipboard == null
+              ? null
+              : (value) async {
+                  if (!mounted ||
+                      !workspaceOpen ||
+                      workspaceInstance != instance ||
+                      access?.active != true) {
+                    return false;
+                  }
+                  return clipboard.copy(
+                    value,
+                    lifetimeSeconds: ref.read(appPreferencesProvider).clipboardSeconds,
+                  );
+                },
           onGeneratingChanged: (value) {
             if (mounted && workspaceOpen && workspaceInstance == instance) {
               setState(() => workspaceGenerating = value);

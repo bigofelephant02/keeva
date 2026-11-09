@@ -212,6 +212,7 @@ class EntryWorkspace extends StatefulWidget {
     required this.onCancel,
     required this.onAddField,
     required this.generatePassword,
+    this.copyGeneratedPassword,
     this.onGeneratingChanged,
     required this.groupName,
     this.locationSegments = const [],
@@ -249,6 +250,7 @@ class EntryWorkspace extends StatefulWidget {
   final void Function(String name, bool protected) onAddField;
   final Future<GeneratedPassword?> Function(Map<String, dynamic>)
   generatePassword;
+  final Future<bool> Function(String)? copyGeneratedPassword;
   final ValueChanged<bool>? onGeneratingChanged;
   final String groupName;
   final List<String> locationSegments;
@@ -554,6 +556,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     final generatorAction = field.name == 'Password'
         ? PasswordGenerator(
             generate: widget.generatePassword,
+            copy: widget.copyGeneratedPassword,
             enabled: !inputBlocked,
             onBusyChanged: (value) {
               if (mounted) {
