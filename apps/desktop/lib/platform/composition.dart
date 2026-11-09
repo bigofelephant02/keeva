@@ -118,10 +118,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(channel),
       recoveryReadAccess: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
       recoveryCleanupAccess: const ChannelRecoveryDirectoryAccess(channel).borrowCleanup,
-      readQuickUnlockContext: (selection) =>
-          channel.invokeMapMethod<String, dynamic>(
-            'quickUnlockContext', {'selection': selection},
-          ),
+      readQuickUnlockContext: (selection) => readMacosQuickUnlockContext(channel, selection),
       useMetaForShortcuts: true,
       workspaceWindow: window,
       paneWidthStorage: window,

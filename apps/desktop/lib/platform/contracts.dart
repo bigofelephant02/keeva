@@ -76,6 +76,9 @@ abstract interface class CoreRuntime {
   Future<void> initialize();
 }
 
+typedef QuickUnlockContext = ({int host, int source, String selection, bool available});
+typedef ReadQuickUnlockContext = Future<QuickUnlockContext> Function(String selection);
+
 typedef TotpQrImages = ({
   Future<String?> Function() select,
   Future<String?> Function() paste,
@@ -136,7 +139,7 @@ class PlatformServices {
   final EditingAuthorizationAccess? editingAuthorizationAccess;
   final RecoveryDirectoryAccess? recoveryReadAccess;
   final RecoveryDirectoryAccess? recoveryCleanupAccess;
-  final Future<Map<String, dynamic>?> Function(String selection)? readQuickUnlockContext;
+  final ReadQuickUnlockContext? readQuickUnlockContext;
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
   final TotpQrImages? totpQrImages;

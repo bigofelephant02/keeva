@@ -352,6 +352,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           quickDesiredState = null;
         }
       });
+    } on UnimplementedError {
+      if (valid()) rethrow;
     } catch (_) {
       if (valid())
         setState(() {
@@ -365,7 +367,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> changeQuickUnlock(bool enabled, {String? presentation}) async {
     if (!mounted || busy || editing || leaving || quickWorking) return;
     final readContext = ref.read(platformServicesProvider).readQuickUnlockContext;
-    if (readContext == null) return;
+    if (readContext == null) {
+      // TODO: Supply biometric context before enabling quick unlock on a host.
+      throw UnimplementedError('Quick unlock context is not configured for this host');
+    }
     final selection = sourceSelection,
         current = token,
         session = BridgeUnlockState.parse(token),
@@ -409,6 +414,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: valid,
       );
       if (!valid()) return;
+    } on UnimplementedError {
+      if (valid()) rethrow;
     } catch (issue) {
       final failure = quick_bridge.quickUnlockError(issue);
       if (valid() && (failure.code == 'cancelled' || failure.code == 'core_4'))

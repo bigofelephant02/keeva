@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import '../platform/contracts.dart' show ReadQuickUnlockContext;
 import 'editing_state.dart';
 
 class QuickVaultStatus {
@@ -34,40 +35,33 @@ void _current(bool Function() current) {
 }
 
 Future<QuickVaultStatus> queryQuickUnlock({
-  required Future<Map<String, dynamic>?> Function(String selection) readContext,
+  required ReadQuickUnlockContext readContext,
   required String selection,
   required Map<String, dynamic>? session,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  final raw = await readContext(selection);
+  final context = await readContext(selection);
   _current(isCurrent);
-  bool positive(Object? value) =>
-      value is int && value > 0 && value <= 0x7fffffffffffffff;
-  if (raw == null ||
-      !positive(raw['host']) ||
-      !positive(raw['source']) ||
-      raw['selection'] != selection ||
-      raw['available'] is! bool)
-    throw PlatformException(code: 'core_4');
+  if (context.selection != selection) throw PlatformException(code: 'core_4');
   final reference = BridgeUnlockState.parse(session);
   if (session != null &&
       (reference == null ||
-          reference.host != raw['host'] ||
+          reference.host != context.host ||
           reference.selection != selection))
     throw PlatformException(code: 'core_4');
   try {
     final state = await frb.queryVaultQuickUnlock(
-      hostHandle: BigInt.from(raw['host'] as int),
-      sourceHandle: BigInt.from(raw['source'] as int),
+      hostHandle: BigInt.from(context.host),
+      sourceHandle: BigInt.from(context.source),
       sessionHandle: reference == null ? null : BigInt.from(reference.handle),
       epoch: reference == null ? null : BigInt.from(reference.epoch),
     );
     _current(isCurrent);
-    if (state.host != BigInt.from(raw['host'] as int) ||
-        state.source != BigInt.from(raw['source'] as int))
+    if (state.host != BigInt.from(context.host) ||
+        state.source != BigInt.from(context.source))
       throw PlatformException(code: 'core_4');
-    return QuickVaultStatus(state, raw['available'] as bool);
+    return QuickVaultStatus(state, context.available);
   } catch (error) {
     throw quickUnlockError(error);
   }

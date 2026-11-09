@@ -73,6 +73,30 @@ class MacosVaultLocations implements VaultLocations {
   }
 }
 
+Future<QuickUnlockContext> readMacosQuickUnlockContext(
+  MethodChannel channel,
+  String selection,
+) async {
+  final Map<String, dynamic>? raw;
+  try {
+    raw = await channel.invokeMapMethod<String, dynamic>(
+      'quickUnlockContext',
+      {'selection': selection},
+    );
+  } on MissingPluginException {
+    // TODO: Register biometric context when implementing quick unlock on a host.
+    throw UnimplementedError('Quick unlock context is not registered for this host');
+  }
+  final host = raw?['host'], source = raw?['source'], available = raw?['available'];
+  const maximum = 0x7fffffffffffffff;
+  if (host is! int || host <= 0 || host > maximum ||
+      source is! int || source <= 0 || source > maximum ||
+      raw?['selection'] != selection || available is! bool) {
+    throw PlatformException(code: 'core_4');
+  }
+  return (host: host, source: source, selection: selection, available: available);
+}
+
 class MacosCoreRuntime implements CoreRuntime {
   @override
   Future<void> initialize() => initializeRustRuntime(
