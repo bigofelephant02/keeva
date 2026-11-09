@@ -384,6 +384,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     return true;
   }
 
+  /// Retire pending work while preserving the file and title for the unlock page.
+  void lockSession({VoidCallback? revokeCapabilities}) => clearSession(
+    revokePending: true,
+    preserveVaultTitle: true,
+    revokeCapabilities: revokeCapabilities,
+  );
+
   void clearSession({
     bool revokePending = false,
     bool preserveVaultTitle = false,

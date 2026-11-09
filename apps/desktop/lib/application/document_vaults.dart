@@ -513,7 +513,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  void _retireHost({bool preserveVaultTitle = false, bool clearSelection = false}) {
+  void _retireHost(VoidCallback retireWindow) {
     final host = _adoptedSource?.host;
     _adoptedSource = null;
     try {
@@ -527,18 +527,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
       }
     } finally {
-      _windowSession.clearSession(
-        revokePending: true,
-        preserveVaultTitle: preserveVaultTitle,
-        selection: clearSelection ? (id: null, filename: null) : null,
-        revokeCapabilities: _revokeClipboard,
-      );
+      retireWindow();
     }
   }
 
   @override
   void lock() {
-    _retireHost(preserveVaultTitle: true);
+    _retireHost(() => _windowSession.lockSession(revokeCapabilities: _revokeClipboard));
     busy = false;
     error = null;
     canReselect = false;
@@ -550,7 +545,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _disposed = true;
     final selection = selectedSource;
     try {
-      _retireHost(clearSelection: true);
+      _retireHost(() => _windowSession.clearSession(
+        revokePending: true,
+        selection: (id: null, filename: null),
+        revokeCapabilities: _revokeClipboard,
+      ));
     } finally {
       if (selection != null) {
         unawaited(releaseRetiredVaultSelection(() => files.release(selection)));

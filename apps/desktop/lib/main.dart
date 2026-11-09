@@ -1395,11 +1395,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     settingsDialogs.close();
   }
 
-  void clearView({
-    bool revokePending = false,
-    bool preserveVaultTitle = false,
-    VaultSelection? selection,
-  }) {
+  void clearView({required VaultSelection selection, bool revokePending = false}) =>
+      resetSessionView(() => sessionController.clearSession(
+        revokePending: revokePending,
+        selection: selection,
+        revokeCapabilities: invalidateClipboardPresentation,
+      ));
+
+  void invalidateClipboardPresentation() {
+    clipboardContext?.invalidate();
+    unawaited(clipboardContext?.refresh());
+  }
+
+  void resetSessionView(VoidCallback retireSession) {
     vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
     groupReadFailed = false;
@@ -1430,15 +1438,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     for (final controller in structureControllers) {
       controller.clear();
     }
-    sessionController.clearSession(
-      revokePending: revokePending,
-      preserveVaultTitle: preserveVaultTitle,
-      selection: selection,
-      revokeCapabilities: () {
-        clipboardContext?.invalidate();
-        unawaited(clipboardContext?.refresh());
-      },
-    );
+    retireSession();
     groupList.reset();
     favoriteIDs.clear();
 
@@ -2182,7 +2182,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void retireToAuthentication() {
     dismissEditor();
     setState(() {
-      clearView(revokePending: true, preserveVaultTitle: true);
+      resetSessionView(() => sessionController.lockSession(
+        revokeCapabilities: invalidateClipboardPresentation,
+      ));
       busy = false;
       error = null;
     });
