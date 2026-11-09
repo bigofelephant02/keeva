@@ -4022,24 +4022,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       throw PlatformException(code: 'dirty', message: '密码库状态已改变，请刷新附件列表后重试');
     if (state.revision != BigInt.from(revision))
       throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');
+    void onAccepted(int _) {
+      pendingStructuralUndo = null;
+      pendingCredentialSave = null;
+      pendingCredentialSession = null;
+      pendingWorkspaceSave = receipt;
+      pendingWorkspaceSession = current;
+      setState(() => dirty = true);
+    }
     return workspace.withStagedEntryAttachment<bool>(
       id,
       revision,
       isSelected: isCurrent,
+      onAccepted: (revision) => receipt.recordAccepted(revision, onAccepted: onAccepted),
       use: (accept) async {
         while (isCurrent()) {
           try {
             final saved = await receipt.run(
               isCurrent: isCurrent,
               execute: accept,
-              onAccepted: (_) {
-                pendingStructuralUndo = null;
-                pendingCredentialSave = null;
-                pendingCredentialSession = null;
-                pendingWorkspaceSave = receipt;
-                pendingWorkspaceSession = current;
-                setState(() => dirty = true);
-              },
+              onAccepted: onAccepted,
               save: (accepted) => workspace.saveDocument(
                 BigInt.from(accepted),
                 isCommandCurrent: isCurrent,

@@ -345,6 +345,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int revision, {
     required bool Function() isSelected,
     required Future<T?> Function(Future<int> Function() accept) use,
+    void Function(int revision)? onAccepted,
   }) async {
     bool current() => active && isSelected();
     if (!current()) return null;
@@ -382,6 +383,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
             session, revision, id, token, access: access, isCurrent: current,
           );
           accepted = true;
+          if (current()) onAccepted?.call(revisionAccepted);
           // A temporary grant must end before saving the accepted revision.
           await closeWriteAccess(session, access);
           return revisionAccepted;
