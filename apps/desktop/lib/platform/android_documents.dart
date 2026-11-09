@@ -39,7 +39,7 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<SelectedDocument?> choose() async {
+  Future<SelectedDocument?> choose({String? currentSelection}) async {
     final raw = await _call('choose');
     return raw == null ? null : _decode(raw);
   }
@@ -65,7 +65,7 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<SelectedDocument> reopen(String id) async {
+  Future<SelectedDocument> reopen(String id, {String? currentSelection}) async {
     final raw = await _call('reopen', {'id': id});
     if (raw == null)
       throw const PlatformFailure('file_access', '文件访问已失效，请重新选择密码库。');

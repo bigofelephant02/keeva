@@ -7,28 +7,21 @@ import 'action_registry.dart';
 /// using its existing session lifecycle and file authority.
 class VaultOpenFlow<T extends VaultLocation> {
   VaultOpenFlow({
-    required Future<T?> Function() choose,
-    required Future<T> Function(String) reopen,
-    required Future<RecentLocation?> Function() readLastOpened,
+    required VaultSelectionAccess<T> files,
+    required String? Function() currentSelection,
     required String? Function() retainedSelection,
     required Future<void> Function(String) release,
-    required Future<void> Function(String) remember,
     required void Function(String) onRememberFailure,
-  }) : _choose = choose,
-       _reopen = reopen,
-       _readLastOpened = readLastOpened,
+  }) : _files = files,
+       _currentSelection = currentSelection,
        _retainedSelection = retainedSelection,
        _release = release,
-       _remember = remember,
        _onRememberFailure = onRememberFailure;
 
-  final Future<T?> Function() _choose;
-  final Future<T> Function(String) _reopen;
-  final Future<RecentLocation?> Function() _readLastOpened;
-
+  final VaultSelectionAccess<T> _files;
+  final String? Function() _currentSelection;
   final String? Function() _retainedSelection;
   final Future<void> Function(String) _release;
-  final Future<void> Function(String) _remember;
   final void Function(String) _onRememberFailure;
 
   int _revision = 0;
@@ -67,9 +60,12 @@ class VaultOpenFlow<T extends VaultLocation> {
     if (current == null || !current()) return false;
     onPrepared?.call();
     if (!current()) return false;
+    final selection = _currentSelection();
     final selected = recentId == null
-        ? await _choose()
-        : await _readExisting(() => _reopen(recentId));
+        ? await _files.choose(currentSelection: selection)
+        : await _readExisting(
+            () => _files.reopen(recentId, currentSelection: selection),
+          );
     if (selected == null) return current();
     return adoptSelection(selected, isCurrent: current, adopt: adopt);
   }
@@ -105,7 +101,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     bool current() => isCurrent() && _retainedSelection() == id;
     if (!current()) return;
     try {
-      await _remember(id);
+      await _files.remember(id);
     } on Exception {
       if (current()) _onRememberFailure('未能记住本次打开的密码库。');
     }
@@ -190,7 +186,7 @@ class VaultOpenFlow<T extends VaultLocation> {
       if (!restore || !canRestore()) return;
       final RecentLocation? location;
       try {
-        location = await _readLastOpened();
+        location = await _files.lastOpened();
       } on PlatformFailure catch (failure) {
         if (canRestore()) {
           onFailure(PlatformFailure(

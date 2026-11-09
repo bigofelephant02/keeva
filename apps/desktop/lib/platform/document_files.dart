@@ -1,14 +1,9 @@
 import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
-import 'contracts.dart' show RecentLocation, VaultLocation;
+import 'contracts.dart' show VaultLocation, VaultSelectionAccess;
 
 /// File transport is injected; only encrypted staging locators enter this layer.
-abstract interface class DocumentFiles {
-  Future<SelectedDocument?> choose();
+abstract interface class DocumentFiles implements VaultSelectionAccess<SelectedDocument> {
   Future<void> release(String id);
-  /// Persist the selected document as the startup location.
-  Future<void> remember(String selectionId);
-  Future<RecentLocation?> lastOpened();
-  Future<SelectedDocument> reopen(String id);
   Future<SelectedDocument> refresh(String selectionId);
 }
 

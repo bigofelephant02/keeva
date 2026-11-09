@@ -65,7 +65,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   String _recentId(String path) => sha256.convert(utf8.encode(path)).toString();
 
   @override
-  Future<SelectedDocument?> choose() async {
+  Future<SelectedDocument?> choose({String? currentSelection}) async {
     try {
       final path = await _channel.invokeMethod<String>('choose');
       return path == null ? null : await refresh(path);
@@ -121,7 +121,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<SelectedDocument> reopen(String id) async {
+  Future<SelectedDocument> reopen(String id, {String? currentSelection}) async {
     final path = await _readLastOpened();
     if (path == null || _recentId(path) != id) {
       throw const PlatformFailure('file_access', '最近记录已失效，请重新选择密码库。');

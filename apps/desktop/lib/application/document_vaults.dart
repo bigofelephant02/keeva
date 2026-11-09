@@ -122,12 +122,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   SelectedDocument? _document;
   int get _generation => _windowSession.value.operation;
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
-    choose: files.choose,
-    reopen: files.reopen,
-    readLastOpened: files.lastOpened,
+    files: files,
+    currentSelection: () => sourceSelection,
     retainedSelection: () => _document?.id,
     release: files.release,
-    remember: files.remember,
     onRememberFailure: (message) {
       error = message;
       notifyListeners();

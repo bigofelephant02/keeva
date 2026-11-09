@@ -35,7 +35,7 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   @override
-  Future<VaultLocation?> choose({required String? currentSelection}) async {
+  Future<VaultLocation?> choose({String? currentSelection}) async {
     final raw = await call<Object>('open', {'selection': currentSelection});
     return raw == null ? null : decode(raw);
   }
@@ -43,7 +43,7 @@ class MacosVaultLocations implements VaultLocations {
   @override
   Future<VaultLocation> reopen(
     String id, {
-    required String? currentSelection,
+    String? currentSelection,
   }) async {
     if (id.isEmpty) throw const PlatformFailure('invalid', '最近记录已失效，请重新选择密码库');
     final raw = await call<Object>('openRecent', {
@@ -55,7 +55,7 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   @override
-  Future<void> rememberOpened(String selection) async {
+  Future<void> remember(String selection) async {
     final saved = await call<bool>('rememberOpenedSelection', {'selection': selection});
     if (saved != true) {
       throw const PlatformFailure('stale', '未能记住本次打开的密码库。');

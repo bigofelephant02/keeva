@@ -55,16 +55,18 @@ class RecentLocation {
   final String id, name;
 }
 
-abstract interface class VaultLocations {
-  /// Null means user cancellation, never a successful empty selection.
-  Future<VaultLocation?> choose({required String? currentSelection});
-  Future<VaultLocation> reopen(String id, {required String? currentSelection});
-  Future<void> rememberOpened(String selection);
+abstract interface class VaultSelectionAccess<T extends VaultLocation> {
+  /// Null means user cancellation.
+  Future<T?> choose({String? currentSelection});
+  Future<T> reopen(String id, {String? currentSelection});
+  Future<void> remember(String selection);
+  Future<RecentLocation?> lastOpened();
+}
 
+abstract interface class VaultLocations implements VaultSelectionAccess<VaultLocation> {
   /// Must compare the exact selection. False means it was already replaced.
   /// Release access only: never delete a vault, recovery record or key.
   Future<bool> close(String selection);
-  Future<RecentLocation?> lastOpened();
 }
 
 abstract interface class CoreRuntime {

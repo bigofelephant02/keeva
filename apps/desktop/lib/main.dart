@@ -250,12 +250,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   VaultLocations get vaultLocations =>
       ref.read(platformServicesProvider).requireVaultLocations();
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
-    choose: () => vaultLocations.choose(currentSelection: sourceSelection),
-    reopen: (id) => vaultLocations.reopen(id, currentSelection: sourceSelection),
-    readLastOpened: () => vaultLocations.lastOpened(),
+    files: vaultLocations,
+    currentSelection: () => sourceSelection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     release: bindLocationRelease(vaultLocations),
-    remember: (selection) => vaultLocations.rememberOpened(selection),
     onRememberFailure: (message) => setState(() => error = message),
   );
 

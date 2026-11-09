@@ -9,6 +9,43 @@ import 'package:keeplune/platform/contracts.dart';
 
 VaultLocation _location(String id) => VaultLocation(selection: id, name: id);
 
+class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
+  _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record);
+
+  final Future<VaultLocation?> Function() pick;
+  final Future<VaultLocation> Function(String) read;
+  final Future<RecentLocation?> Function() readLastOpened;
+  final Future<void> Function(String) record;
+
+  @override
+  Future<VaultLocation?> choose({String? currentSelection}) => pick();
+
+  @override
+  Future<VaultLocation> reopen(String id, {String? currentSelection}) => read(id);
+
+  @override
+  Future<RecentLocation?> lastOpened() => readLastOpened();
+
+  @override
+  Future<void> remember(String selection) => record(selection);
+}
+
+VaultOpenFlow<VaultLocation> _flow({
+  required Future<VaultLocation?> Function() choose,
+  required Future<VaultLocation> Function(String) reopen,
+  required Future<RecentLocation?> Function() readLastOpened,
+  required Future<void> Function(String) remember,
+  required String? Function() retainedSelection,
+  required Future<void> Function(String) release,
+  required void Function(String) onRememberFailure,
+}) => VaultOpenFlow<VaultLocation>(
+  files: _SelectionAccess(choose, reopen, readLastOpened, remember),
+  currentSelection: retainedSelection,
+  retainedSelection: retainedSelection,
+  release: release,
+  onRememberFailure: onRememberFailure,
+);
+
 void main() {
   test('content uses the active window selection commands and their result', () async {
     var allowSelection = true;
@@ -41,7 +78,7 @@ void main() {
       'Synthetic conflict',
       details: {'canReselect': false},
     );
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => null,
@@ -72,7 +109,7 @@ void main() {
     final picking = Completer<void>();
     final released = <String>[];
     var current = true;
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => null,
@@ -103,7 +140,7 @@ void main() {
     test('reopen stops when saving is rejected or the session is revoked: $revoke', () async {
       final preparation = Completer<bool>();
       var current = true;
-      final flow = VaultOpenFlow<VaultLocation>(
+      final flow = _flow(
         remember: (_) async {},
         onRememberFailure: fail,
         retainedSelection: () => null,
@@ -128,7 +165,7 @@ void main() {
     final candidate = Completer<VaultLocation>();
     final released = <String>[];
     var current = true;
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => null,
@@ -155,7 +192,7 @@ void main() {
   test('a late reload leaves the retained selection open', () async {
     final candidate = Completer<VaultLocation>();
     var current = true;
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       choose: () async => null,
       reopen: (id) async => _location(id),
       readLastOpened: () async => null,
@@ -180,7 +217,7 @@ void main() {
     final picking = Completer<void>();
     final released = <String>[];
     String? retained;
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => retained,
@@ -214,7 +251,7 @@ void main() {
     final result = Completer<void>();
     final released = <String>[];
     String? retained;
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       choose: () async => _location('candidate'),
       reopen: (id) async => _location(id),
       readLastOpened: () async => null,
@@ -244,7 +281,7 @@ void main() {
 
   test('failed adoption releases only the unretained selection', () async {
     final released = <String>[];
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => 'active',
@@ -267,7 +304,7 @@ void main() {
   });
 
   test('opening a vault does not reload startup records', () async {
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => null,
@@ -285,7 +322,7 @@ void main() {
 
   test('startup location read failure reports feedback and leaves the welcome page ready', () async {
     String? message;
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => null,
@@ -313,7 +350,7 @@ void main() {
     const latest = RecentLocation(id: 'latest', name: 'Latest.kdbx');
     final preference = Completer<bool>();
     var reads = 0;
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => null,
@@ -355,7 +392,7 @@ void main() {
 
   test('a cancelled manual selection supersedes startup lookup', () async {
     final preference = Completer<bool>();
-    final flow = VaultOpenFlow<VaultLocation>(
+    final flow = _flow(
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => null,

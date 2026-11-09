@@ -60,7 +60,7 @@ class _Files implements DocumentFiles {
   Future<RecentLocation?> lastOpened() async => location;
 
   @override
-  Future<SelectedDocument> reopen(String id) async {
+  Future<SelectedDocument> reopen(String id, {String? currentSelection}) async {
     expect(id, location.id);
     reopened++;
     if (accessExpired) {
