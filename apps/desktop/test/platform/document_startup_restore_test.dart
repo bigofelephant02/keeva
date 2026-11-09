@@ -35,7 +35,7 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import '../flutter_test_config.dart';
 
-const location = RecentLocation(id: 'synthetic-id', name: 'Synthetic.kdbx');
+const location = (id: 'synthetic-id', name: 'Synthetic.kdbx');
 final document = SelectedDocument(
   location.id,
   location.name,
@@ -57,7 +57,7 @@ class _Files implements DocumentFiles {
   bool accessExpired = false;
 
   @override
-  Future<RecentLocation?> lastOpened() async => location;
+  Future<String?> lastOpened() async => location.id;
 
   @override
   Future<SelectedDocument> reopen(String id, {String? currentSelection}) async {
@@ -1079,12 +1079,12 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     const files = LinuxDocumentFiles();
-    final id = (await files.lastOpened())!.id;
+    final id = (await files.lastOpened())!;
 
     expect(id, isNot(contains(path)));
     expect((await files.reopen(id)).encryptedPath, path);
     await files.remember(path);
-    expect((await files.lastOpened())!.id, id);
+    expect(await files.lastOpened(), id);
     expect(stored, jsonEncode(path));
   });
 

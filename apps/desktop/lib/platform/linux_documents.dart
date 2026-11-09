@@ -103,9 +103,9 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<RecentLocation?> lastOpened() async {
+  Future<String?> lastOpened() async {
     final path = await _readLastOpened();
-    return path == null ? null : RecentLocation(id: _recentId(path), name: _name(path));
+    return path == null ? null : _recentId(path);
   }
 
   Future<String?> _readLastOpened() async {

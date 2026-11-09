@@ -26,7 +26,7 @@ class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
 
   final Future<VaultLocation?> Function() pick;
   final Future<VaultLocation> Function(String) read;
-  final Future<RecentLocation?> Function() readLastOpened;
+  final Future<String?> Function() readLastOpened;
   final Future<void> Function(String) record, retire;
   final bool wasOwned;
 
@@ -37,7 +37,7 @@ class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
   Future<VaultLocation> reopen(String id, {String? currentSelection}) => read(id);
 
   @override
-  Future<RecentLocation?> lastOpened() => readLastOpened();
+  Future<String?> lastOpened() => readLastOpened();
 
   @override
   Future<void> remember(String selection) => record(selection);
@@ -52,7 +52,7 @@ class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
 VaultOpenFlow<VaultLocation> _flow({
   required Future<VaultLocation?> Function() choose,
   required Future<VaultLocation> Function(String) reopen,
-  required Future<RecentLocation?> Function() readLastOpened,
+  required Future<String?> Function() readLastOpened,
   required Future<void> Function(String) remember,
   required String? Function() retainedSelection,
   required Future<void> Function(String) release,
@@ -588,12 +588,12 @@ void main() {
   });
 
   test('a newer startup request supersedes pending startup restoration', () async {
-    const latest = RecentLocation(id: 'latest', name: 'Latest.kdbx');
+    const latest = 'latest';
     final preference = Completer<bool>();
     var reads = 0;
     final flow = _flow(
       adopt: (selected, current) {
-        expect(selected.selection, latest.id);
+        expect(selected.selection, latest);
         expect(current(), isTrue);
       },
       remember: (_) async {},

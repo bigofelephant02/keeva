@@ -345,9 +345,9 @@ class VaultOpenFlow<T extends VaultLocation> {
         return;
       }
       if (!restore || !canRestore()) return;
-      final RecentLocation? location;
+      final String? locator;
       try {
-        location = await _files.lastOpened();
+        locator = await _files.lastOpened();
       } on PlatformFailure catch (failure) {
         if (canRestore()) {
           onFailure(PlatformFailure(
@@ -358,7 +358,7 @@ class VaultOpenFlow<T extends VaultLocation> {
         return;
       }
       if (!canRestore()) return;
-      if (location != null) await requestOpen(recentId: location.id, startupIsCurrent: startupIsCurrent);
+      if (locator != null) await requestOpen(recentId: locator, startupIsCurrent: startupIsCurrent);
     } finally {
       if (revision == _revision) {
         _restoring = false;

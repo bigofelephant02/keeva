@@ -1303,7 +1303,7 @@ class CoreBridge {
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                 guard let location = try workspace.lastOpenedLocation() else { return NSNull() }
-                return ["id": location.sourceID.base64EncodedString(), "name": location.filename]
+                return location.sourceID.base64EncodedString()
             }
         case "reopenLastOpened":
             guard Set(args.keys) == Set(["selection", "id"]),

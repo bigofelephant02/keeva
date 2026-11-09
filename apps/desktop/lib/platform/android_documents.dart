@@ -60,14 +60,14 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<RecentLocation?> lastOpened() async {
+  Future<String?> lastOpened() async {
     final raw = await _call('lastOpened');
     if (raw == null) return null;
     final id = raw['id'], name = raw['name'];
     if (id is! String || id.isEmpty || name is! String || name.trim().isEmpty) {
       throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
     }
-    return RecentLocation(id: id, name: name);
+    return id;
   }
 
   @override

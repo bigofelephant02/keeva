@@ -57,17 +57,12 @@ abstract class PreparedVaultLocation extends VaultLocation {
   Future<void> adopt();
 }
 
-class RecentLocation {
-  const RecentLocation({required this.id, required this.name});
-  final String id, name;
-}
-
 abstract interface class VaultSelectionAccess<T extends VaultLocation> {
   /// Null means user cancellation.
   Future<T?> choose({String? currentSelection});
   Future<T> reopen(String id, {String? currentSelection});
   Future<void> remember(String selection);
-  Future<RecentLocation?> lastOpened();
+  Future<String?> lastOpened();
 
   /// Release access to the exact selection without deleting user files.
   /// False means the selection has already been retired.

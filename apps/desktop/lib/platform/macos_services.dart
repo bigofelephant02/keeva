@@ -82,14 +82,13 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
   }
 
   @override
-  Future<RecentLocation?> lastOpened() async {
+  Future<String?> lastOpened() async {
     final raw = await call<Object>('lastOpenedVault');
     if (raw == null) return null;
-    if (raw is! Map || raw['id'] is! String || raw['name'] is! String ||
-        (raw['id'] as String).isEmpty) {
+    if (raw is! String || raw.isEmpty) {
       throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
     }
-    return RecentLocation(id: raw['id'] as String, name: raw['name'] as String);
+    return raw;
   }
 }
 
