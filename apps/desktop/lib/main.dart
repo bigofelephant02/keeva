@@ -3163,6 +3163,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     if (busy || editing || creatingVault || !await mayLeave() || !mounted)
       return;
+    final openFlow = vaultOpenFlow;
     final started = advanceKeepingWorkspace();
     creatingVault = true;
     editing = true;
@@ -3191,27 +3192,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ));
 
     ({VaultLocation location, String password})? created;
+    VaultLocation? openedCandidate;
     try {
       created = await creationDialog.show<({VaultLocation location, String password})>(
         context,
         (dialog, title, entered) async {
+          bool formCurrent() =>
+              dialog.mounted && ModalRoute.of(dialog)?.isActive == true;
           try {
             final result = await creation.run(
               title: title,
               password: entered,
-              canOpen: () => dialog.mounted,
+              canOpen: formCurrent,
             );
-            if (result == null) return valid() && dialog.mounted ? retry() : null;
+            if (result == null) return valid() && formCurrent() ? retry() : null;
+            openedCandidate = result;
             if (!mounted ||
                 started != operation ||
-                !dialog.mounted ||
+                !formCurrent() ||
                 (sourceSelection != originalSelection &&
                     sourceSelection != result.selection)) {
               return null;
             }
             return VaultCreationCompleted((location: result, password: entered));
           } on PlatformException catch (e) {
-            if (!mounted || started != operation || !dialog.mounted) return null;
+            if (!mounted || started != operation || !formCurrent()) return null;
             return retry(
               error: e.code == 'cancelled'
                   ? null
@@ -3223,6 +3228,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
     } finally {
       await creation.close();
+      final abandoned = openedCandidate;
+      if (created == null && abandoned != null) {
+        await openFlow.releaseUnretained(abandoned);
+      }
       creatingVault = false;
       if (mounted) {
         setState(() => editing = false);
@@ -3231,11 +3240,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
     }
     final result = created;
-    if (!mounted || started != operation || result == null) return;
+    if (result == null) return;
     final selection = result.location.selection;
     bool current() => mounted && started == operation && sourceSelection == selection;
-    await adoptLocation(result.location);
-    if (current()) await unlockWithRecovery(suppliedSecret: result.password);
+    final adopted = await openFlow.adoptSelection(
+      result.location,
+      isCurrent: () => mounted && started == operation &&
+          (sourceSelection == originalSelection || sourceSelection == selection),
+      adopt: adoptLocation,
+    );
+    if (adopted && current()) await unlockWithRecovery(suppliedSecret: result.password);
   }
 
   Future<void> loadGroups({bool more = false}) async {
