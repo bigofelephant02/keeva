@@ -1262,6 +1262,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   RustVaultWorkspaceAccess? initializedEntryWorkspace;
   ProviderSubscription<BridgeUnlockState?>? _inheritedSessionSubscription;
+  bool _entryInitializationScheduled = false;
+
+  void scheduleEntryWorkspaceInitialization() {
+    if (ownsSession || _entryInitializationScheduled) return;
+    _entryInitializationScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _entryInitializationScheduled = false;
+      if (mounted) initializeEntryWorkspace();
+    });
+  }
 
   void initializeEntryWorkspace() {
     if (entryBusy) return;
@@ -1277,7 +1287,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   @override
   void didUpdateWidget(_VaultWindowBody oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.entryPresentation?.busy == true) initializeEntryWorkspace();
+    if (oldWidget.entryPresentation?.busy == true) scheduleEntryWorkspaceInitialization();
   }
 
   VaultEntryInteraction? _createDocumentEntry() {
@@ -1309,11 +1319,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       changed: () {
         if (!mounted) return;
         setState(() {});
-        if (!entryBusy) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) initializeEntryWorkspace();
-          });
-        }
+        if (!entryBusy) scheduleEntryWorkspaceInitialization();
       },
     );
   }
@@ -1323,7 +1329,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     super.initState();
     documentEntry = _createDocumentEntry();
     FocusManager.instance.addListener(undoFocusChanged);
-    initializeEntryWorkspace();
+    scheduleEntryWorkspaceInitialization();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
     });
@@ -1340,14 +1346,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             leaving = false;
             error = null;
           });
-          if (current != null) {
-            // Read the entry's latest busy state after the next rebuild.
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && identical(sessionController.value.session, current)) {
-                initializeEntryWorkspace();
-              }
-            });
-          }
+          if (current != null) scheduleEntryWorkspaceInitialization();
         },
       );
       documentEntry?.start();
