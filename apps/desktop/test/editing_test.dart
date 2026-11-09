@@ -1550,6 +1550,12 @@ Future<void> prepare(
   }
 }
 
+Future<void> switchVault(WidgetTester tester) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+}
+
 Future<void> openEntryAction(WidgetTester tester, String label) async {
   await tester.tap(find.byKey(const Key('entry-more-actions')));
   await tester.pumpAndSettle();
@@ -1669,9 +1675,7 @@ void main() {
       await prepare(tester, core);
       await stageGroup(tester, core);
       core.saveCompletion = Completer<Object?>();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await switchVault(tester);
       await tester.pump();
       expect(core.saves, 1);
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -1799,9 +1803,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Previous vault'), findsOneWidget);
       core.openedVaultName = 'another.kdbx';
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await switchVault(tester);
       await tester.pumpAndSettle();
       expect(find.text('another'), findsOneWidget);
       expect(find.text('Previous vault'), findsNothing);
@@ -3082,9 +3084,7 @@ void main() {
     await prepare(tester, core);
     await stageGroup(tester, core);
     core.conflictSave = true;
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await switchVault(tester);
     await tester.pumpAndSettle();
     expect(find.byType(SaveConflictDialog), findsOneWidget);
   }
@@ -3177,9 +3177,7 @@ void main() {
       await prepare(tester, core);
       await stageGroup(tester, core);
       core.conflictSave = true;
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await switchVault(tester);
       await tester.pumpAndSettle();
       expect(find.text('保存对密码库的修改？'), findsNothing);
       await tester.tap(find.text('另存为新文件…'));
@@ -3957,9 +3955,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await switchVault(tester);
       await tester.pumpAndSettle();
       expect(core.opens, 2);
       expect(core.unlocks, 1);
@@ -3981,9 +3977,7 @@ void main() {
     await prepare(tester, core);
     await stageGroup(tester, core);
     core.failSave = true;
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await switchVault(tester);
     await tester.pumpAndSettle();
     expect(find.text('保存对密码库的修改？'), findsNothing);
     expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsOneWidget);
@@ -3998,7 +3992,7 @@ void main() {
       await prepare(tester, core);
       await tester.enterText(find.byKey(const Key('filter')), 'Synthetic');
       await tester.pumpAndSettle();
-      Focus.of(tester.element(find.byKey(const Key('open')))).requestFocus();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       expect(
         tester
@@ -5489,7 +5483,7 @@ void main() {
     await apply(tester);
     await tester.tap(find.text('保留修改并关闭'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('open')));
+    await switchVault(tester);
     await tester.pumpAndSettle();
     expect(find.text('保存对密码库的修改？'), findsNothing);
     expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsOneWidget);
@@ -5498,7 +5492,7 @@ void main() {
     expect(core.dirty, isTrue);
     expect(core.discards + core.discardPreparations, 0);
     core.failSave = false;
-    await tester.tap(find.byKey(const Key('open')));
+    await switchVault(tester);
     await tester.pumpAndSettle();
     expect(core.opens, 2);
     expect(core.saves, 3);
@@ -5510,7 +5504,7 @@ void main() {
     final core = SyntheticCore()..denyDiscardInspection = true;
     await prepare(tester, core);
     await stageGroup(tester, core);
-    await tester.tap(find.byKey(const Key('open')));
+    await switchVault(tester);
     await tester.pumpAndSettle();
     expect(find.text('保存对密码库的修改？'), findsNothing);
     expect(core.saves, 1);
@@ -5527,7 +5521,7 @@ void main() {
     await prepare(tester, core);
     await stageGroup(tester, core);
     core.failSave = true;
-    await tester.tap(find.byKey(const Key('open')));
+    await switchVault(tester);
     await tester.pumpAndSettle();
     expect(find.text('放弃修改'), findsNothing);
     expect(core.discards + core.discardPreparations, 0);
@@ -5541,7 +5535,7 @@ void main() {
       await prepare(tester, core);
       final detail = find.byKey(const Key('edit-entry-workspace'));
       expect(detail.hitTestable(), findsOneWidget);
-      await tester.tap(find.byKey(const Key('open')));
+      await switchVault(tester);
       await tester.pumpAndSettle();
       expect(find.text('Synthetic title'), findsWidgets);
       expect(detail, findsOneWidget);
@@ -5562,7 +5556,7 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('password')), findsOneWidget);
-      expect(find.text('second-synthetic.kdbx'), findsWidgets);
+      expect(find.text('second-synthetic'), findsWidgets);
       core.expectedSource = 'next-source';
       await tester.enterText(
         find.byKey(const Key('password')),
@@ -5579,7 +5573,7 @@ void main() {
     final core = SyntheticCore();
     await prepare(tester, core);
     await stageGroup(tester, core);
-    await tester.tap(find.byKey(const Key('open')));
+    await switchVault(tester);
     await tester.pumpAndSettle();
     expect(find.text('保存对密码库的修改？'), findsNothing);
     expect(core.saves, 1);
@@ -6036,7 +6030,7 @@ void main() {
     expect(find.text('Synthetic retained entry'), findsOneWidget);
     expect(core.reportedInterface!['documentEdited'], isTrue);
     core.failSave = false;
-    await tester.tap(find.byKey(const Key('save')));
+    await switchVault(tester);
     await tester.pumpAndSettle();
     expect(core.mutations, 1);
     expect(core.saves, 2);
