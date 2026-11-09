@@ -995,12 +995,9 @@ partial class Program
             else if (args[0] == "compare-typed-editing-authorization-initial") CompareEditingAuthorizationFile(work, "initial-saved.kdbx", "Authorized Baseline");
             else if (args[0] == "compare-typed-editing-authorization") CompareTypedEditingAuthorization(work, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "resave-typed-editing-authorization") ResaveTypedEditingAuthorization(work);
-            else if (args[0] == "compare-typed-backup-restore") CompareTypedBackupRestore(work, args.Length > 4 && args[4] == "resaved");
-            else if (args[0] == "resave-typed-backup-restore") ResaveTypedBackupRestore(work);
             else if (args[0] == "compare-typed-recovery") CompareTypedRecovery(work, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "resave-typed-recovery") ResaveTypedRecovery(work);
             else if (args[0] == "prepare-vault-settings-external") PrepareSettingsExternal(work);
-            else if (args[0] == "compare-vault-settings-copy-initial") CompareVaultSettingsCopyInitial(work);
             else if (args[0] == "compare-vault-settings-faults") CompareVaultSettingsFaults(work, args[4], args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-vault-settings-faults") ResaveVaultSettingsFaults(work, args[4]);
             else if (args[0] == "workspace-targets") WorkspaceTargets(work);
