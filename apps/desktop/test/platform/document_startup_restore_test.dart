@@ -703,7 +703,7 @@ void main() {
       'choose' => {'id': document.id, 'name': document.name, 'path': document.encryptedPath},
       'remember' => throw PlatformException(code: 'recent', message: '未能保存最近记录'),
       'lastOpened' => null,
-      'release' => null,
+      'release' => true,
       _ => fail('Unexpected Android document command'),
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));

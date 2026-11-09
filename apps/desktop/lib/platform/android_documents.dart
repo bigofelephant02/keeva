@@ -14,9 +14,12 @@ class AndroidDocumentRuntime implements CoreRuntime {
 class AndroidDocumentFiles implements DocumentFiles {
   const AndroidDocumentFiles();
   static const _channel = MethodChannel('dev.keeplune/documents');
-  Future<Map<Object?, Object?>?> _call(String method, [Object? args]) async {
+  Future<Map<Object?, Object?>?> _call(String method, [Object? args]) =>
+      _invoke(method, () => _channel.invokeMapMethod<Object?, Object?>(method, args));
+
+  Future<T> _invoke<T>(String method, Future<T> Function() invoke) async {
     try {
-      return await _channel.invokeMapMethod<Object?, Object?>(method, args);
+      return await invoke();
     } on MissingPluginException {
       // TODO: Register document file methods on the Android host.
       throw UnimplementedError('Android document method $method is not registered');
@@ -83,7 +86,13 @@ class AndroidDocumentFiles implements DocumentFiles {
 
   @override
   Future<bool> release(String id) async {
-    await _call('release', {'id': id});
-    return true;
+    final released = await _invoke(
+      'release',
+      () => _channel.invokeMethod<Object>('release', {'id': id}),
+    );
+    if (released is! bool) {
+      throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
+    }
+    return released;
   }
 }

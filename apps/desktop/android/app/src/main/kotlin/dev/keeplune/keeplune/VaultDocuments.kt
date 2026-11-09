@@ -19,6 +19,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     private data class Selection(val file: File, val name: String, val uri: Uri)
     private data class Refresh(val id: String, val previous: Selection)
     private val selections = mutableMapOf<String, Selection>()
+    private val retiringSelections = mutableMapOf<String, Selection>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
     private data class Recent(val id: String, val name: String, val uri: Uri)
     private fun history(): List<Recent> {
@@ -33,11 +34,32 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         val array = JSONArray().put(JSONObject().put("id", item.id).put("name", item.name).put("uri", item.uri.toString()))
         check(preferences.edit().putString("recent", array.toString()).commit())
     }
-    private fun releaseGrant(uri: Uri) {
-        try { activity.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+    private fun releaseUnrecordedGrant(uri: Uri): Boolean = try {
+        if (selections.values.none { it.uri == uri } && history().none { it.uri == uri }) {
+            val resolver = activity.contentResolver
+            if (resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) {
+                resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        true
+    } catch (_: Exception) {
+        false
     }
-    private fun releaseUnrecordedGrant(uri: Uri) {
-        try { if (selections.values.none { it.uri == uri } && history().none { it.uri == uri }) releaseGrant(uri) } catch (_: Exception) { }
+
+    private fun releaseSelection(id: String): Boolean {
+        // Retire access immediately. Keep the exact cleanup target if a later
+        // attempt needs to finish deleting staging or releasing the grant.
+        val selected = selections.remove(id)?.also { retiringSelections[id] = it }
+            ?: retiringSelections[id] ?: return false
+        val deleted = try {
+            selected.file.parentFile?.deleteRecursively() == true
+        } catch (_: Exception) {
+            false
+        }
+        val grantReleased = releaseUnrecordedGrant(selected.uri)
+        if (!deleted || !grantReleased) return false
+        retiringSelections.remove(id)
+        return true
     }
     private var pending: MethodChannel.Result? = null
     init {
@@ -88,10 +110,8 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 else readDocument(previous.uri, result, Refresh(id, previous))
             }
             "release" -> {
-                val selected = selections.remove(call.argument<String>("id"))
-                selected?.file?.parentFile?.deleteRecursively()
-                selected?.uri?.let { releaseUnrecordedGrant(it) }
-                result.success(null)
+                val id = call.argument<String>("id")
+                result.success(id != null && releaseSelection(id))
             }
             else -> result.notImplemented()
         }
