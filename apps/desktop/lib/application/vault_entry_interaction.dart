@@ -207,12 +207,9 @@ Future<void> runVaultCreationDialog({
         final location = submission.location;
         if (location == null) {
           if (!isCurrent() || !formCurrent()) return null;
-          final failure = submission.failure;
           return VaultCreationNeedsInput(VaultCreationFormResult.fromOutcome(
             submission.outcome,
-            error: failure == null || failure.code == 'cancelled'
-                ? null
-                : failure.message ?? '无法创建密码库，请重试',
+            error: submission.message,
           ));
         }
         if (!isCurrent() ||

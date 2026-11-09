@@ -261,7 +261,7 @@ class VaultCreationAttempt {
   Future<({
     VaultLocation? location,
     VaultCreationOutcome outcome,
-    PlatformException? failure,
+    String? message,
   })> submit({
     required String title,
     required String password,
@@ -269,7 +269,7 @@ class VaultCreationAttempt {
   }) async {
     try {
       final location = await run(
-        title: title,
+        title: title.trim(),
         password: password,
         canOpen: canOpen,
       );
@@ -278,13 +278,15 @@ class VaultCreationAttempt {
         outcome: location == null
             ? nextVaultCreationOutcome(this)
             : VaultCreationOutcome.opened,
-        failure: null,
+        message: null,
       );
     } on PlatformException catch (failure) {
       return (
         location: null,
         outcome: nextVaultCreationOutcome(this, failure: failure),
-        failure: failure,
+        message: failure.code == 'cancelled'
+            ? null
+            : failure.message ?? '无法创建密码库，请重试。',
       );
     }
   }

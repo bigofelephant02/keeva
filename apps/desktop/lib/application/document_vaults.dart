@@ -347,7 +347,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     );
     try {
       final submission = await creation.submit(
-        title: title.trim(),
+        title: title,
         password: password,
         canOpen: current,
       );
@@ -361,9 +361,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             await _finishCreation();
           }
         }
-        if (submission.failure case final failure? when current()) {
-          _reportOperationFailure(failure);
-        }
+        if (current()) error = submission.message;
         return outcome;
       }
       try {
