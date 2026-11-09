@@ -104,3 +104,29 @@ class ChannelWebsiteLauncher implements EntryWebsiteLauncher {
     return opened;
   }
 }
+
+/// Select or paste an image and return its decoded QR text.
+typedef TotpQrImages = ({
+  Future<String?> Function() select,
+  Future<String?> Function() paste,
+});
+
+TotpQrImages channelTotpQrImages(MethodChannel channel) {
+  Future<String?> read(String method, {required bool cancellable}) async {
+    final Object? payload;
+    try {
+      payload = await channel.invokeMethod<Object>(method);
+    } on MissingPluginException {
+      // TODO: Register QR image input when bringing up a new host.
+      throw UnimplementedError('QR image input method $method is not registered');
+    }
+    if (payload == null && cancellable) return null;
+    if (payload is! String || payload.isEmpty) throw PlatformException(code: 'qr_image');
+    return payload;
+  }
+
+  return (
+    select: () => read('selectTotpQrImage', cancellable: true),
+    paste: () => read('pasteTotpQrImage', cancellable: false),
+  );
+}

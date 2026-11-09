@@ -12,6 +12,8 @@ import 'content_actions.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
 
+export 'content_actions.dart' show TotpQrImages;
+
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
 class PlatformFailure implements Exception {
@@ -76,11 +78,6 @@ abstract interface class CoreRuntime {
 
 typedef QuickUnlockContext = ({int host, int source, String selection, bool available});
 typedef ReadQuickUnlockContext = Future<QuickUnlockContext> Function(String selection);
-
-typedef TotpQrImages = ({
-  Future<String?> Function() select,
-  Future<String?> Function() paste,
-});
 
 typedef WorkspacePaneWidths = ({double sidebar, double entries});
 
