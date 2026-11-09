@@ -20,7 +20,6 @@ class VaultEntryPresentation {
     this.surfaceKey,
     required this.commands,
     required this.access,
-    this.mountKey,
     required this.busy,
     required this.canOpenSettings,
     required this.notices,
@@ -30,7 +29,6 @@ class VaultEntryPresentation {
   final GlobalKey<VaultSessionSurfaceState>? surfaceKey;
   final ActionRegistry commands;
   final VaultAccessPresentation access;
-  final Key? mountKey;
   String get title => access.vaultTitle ?? vaultFileLabel(access.name ?? '密码库');
   final bool busy, canOpenSettings;
   final List<Widget> notices;
@@ -159,7 +157,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final workspace = model.workspace;
     return PopScope(
       canPop: !creating && !model.busy,
       onPopInvokedWithResult: (didPop, _) {
@@ -170,7 +167,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         commands: commands,
         busy: model.busy,
         canOpenSettings: !model.restoring && canChangeVault,
-        mountKey: ObjectKey(workspace),
         notices: [
           if (model.error case final message?)
             VaultWorkspaceNotice(

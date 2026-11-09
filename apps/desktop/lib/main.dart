@@ -143,15 +143,24 @@ class _PreferenceVaultWindow extends ConsumerWidget {
   final VaultEntryPresentation? entryPresentation;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => VaultWindow(
-    listDensity: ref.watch(appPreferencesProvider).listDensity,
-    inheritSession: true,
-    entryPresentation: entryPresentation,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entry = entryPresentation;
+    // Retire inherited content when its Rust session changes. The entry and
+    // the session surface retain their own identity across that transition.
+    final contentKey = entry == null
+        ? null
+        : ObjectKey(ref.watch(windowSessionProvider.select((window) => window.session)));
+    return VaultWindow(
+      key: contentKey,
+      listDensity: ref.watch(appPreferencesProvider).listDensity,
+      inheritSession: true,
+      entryPresentation: entry,
+    );
+  }
 }
 
 Widget buildVaultWindow(VaultEntryPresentation? entry) =>
-    _PreferenceVaultWindow(key: entry?.mountKey, entryPresentation: entry);
+    _PreferenceVaultWindow(entryPresentation: entry);
 
 class VaultWindow extends StatelessWidget {
   final String listDensity;
