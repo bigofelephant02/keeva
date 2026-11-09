@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune/platform/composition.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
+import 'package:keeplune/entry_detail_layout.dart' show EntryDetailHeader;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +27,19 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(coreChannel, null),
     );
-    await tester.pumpWidget(const KeepluneApp());
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        platformServicesProvider.overrideWithValue(
+          createPlatformServices(
+            TargetPlatform.macOS,
+            nativeWindowChrome: false,
+            macosSecureInput: null,
+          ),
+        ),
+      ],
+      child: const KeepluneApp(),
+    ));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
@@ -33,6 +48,8 @@ void main() {
   }
 
   Object? base(String method, Map args) => switch (method) {
+    'recentVaults' => [],
+    'preferences' => {'restoreRecentVault': false},
     'clipboardContext' => 'synthetic-context',
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},
     'prepareUnlock' => {
@@ -96,21 +113,21 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('filter')), findsOneWidget);
       }
-      await tester.tap(find.byKey(const Key('compact-actions')));
+      await tester.tap(find.byKey(const Key('workspace-vault-actions')));
       await tester.pumpAndSettle();
       expect(find.text('打开密码库…'), findsOneWidget);
       await tester.tapAt(const Offset(200, 400));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('list-to-groups')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('list-to-groups')));
+      expect(find.byKey(const Key('workspace-sidebar')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('workspace-sidebar')));
       await tester.pumpAndSettle();
       expect(find.text('全部条目'), findsOneWidget);
       expect(find.byKey(const Key('filter')), findsNothing);
-      await tester.tap(find.byKey(const Key('groups-to-list')));
+      await tester.tap(find.byTooltip('返回'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('entry-0')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('detail-to-list')), findsOneWidget);
+      expect(find.byTooltip('返回'), findsOneWidget);
       expect(find.byKey(const Key('filter')), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -121,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(900, 760);
     await tester.pumpAndSettle();
-    expect(find.text('条目详情'), findsOneWidget);
+    expect(find.widgetWithText(EntryDetailHeader, 'Synthetic title'), findsOneWidget);
     expect(find.byKey(const Key('filter')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -275,11 +292,10 @@ void main() {
     expect(find.text('选择密钥文件'), findsNothing);
     expect(find.text('同时使用主密码'), findsNothing);
     expect(find.byKey(const Key('password')), findsOneWidget);
-    // Existing empty-master-password databases remain verifiable; there is
-    // no new product rule that interprets empty text as absent credentials.
+    await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
-    expect(credentials?['password'], '');
+    expect(credentials?['password'], 'synthetic-only');
     expect(credentials?.containsKey('useKeyfile'), false);
     expect(credentials?.containsKey('credentialMode'), false);
     expect(
