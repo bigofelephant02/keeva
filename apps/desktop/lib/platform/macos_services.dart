@@ -225,6 +225,8 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
     Future<Object?> Function(String, Object?)? handler, {
     void Function(String?)? onSourceChanging,
     void Function()? onSessionRevoked,
+    Future<bool> Function()? onCloseRequested,
+    void Function(Object?)? onPreferencesChanged,
   }) {
     channel.setMethodCallHandler(
       handler == null ? null : (call) async {
@@ -246,6 +248,13 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
         }
         if (call.method == 'sessionRevoked') {
           onSessionRevoked?.call();
+          return null;
+        }
+        if (call.method == 'requestClose') {
+          return await onCloseRequested?.call() ?? false;
+        }
+        if (call.method == 'preferencesChanged') {
+          onPreferencesChanged?.call(call.arguments);
           return null;
         }
         if (call.method == 'windowActivity') {

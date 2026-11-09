@@ -1298,10 +1298,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(clipboardContext?.refresh());
         return null;
       }
-      if (method == 'preferencesChanged' && mounted) {
-        ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(arguments);
-        return null;
-      }
       if (!mounted) return null;
       final command = nativeCommands.resolve(
         method,
@@ -1315,22 +1311,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         await commands.invoke(command);
         return null;
       }
-      if (method == 'requestClose') {
-        final approved = conflictQuitSession;
-        conflictQuitSession = null;
-        if (approved != null && identical(approved, sessionController.value)) {
-          return true;
-        }
-        final started = operation;
-        final presentation = quickActionPresentation;
-        if (quickWorking && presentation != null) {
-          await cancelQuickUnlockSetting(presentation);
-          if (!mounted || started != operation) return false;
-        }
-        if (workspaceOpen) await closeEntryWorkspace();
-        if (!mounted || started != operation || workspaceOpen) return false;
-        return await mayLeave();
-      }
       return null;
     }, onSourceChanging: (selection) {
       if (!mounted) return;
@@ -1340,8 +1320,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (!mounted || token == null) return;
       dismissEditor();
       setState(() => clearView(selection: (id: sourceSelection, filename: null)));
+    }, onCloseRequested: requestWindowClose, onPreferencesChanged: (snapshot) {
+      if (mounted) {
+        ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
+      }
     });
     unawaited(restoreStartupVault());
+  }
+
+  Future<bool> requestWindowClose() async {
+    if (!mounted) return false;
+    final approved = conflictQuitSession;
+    conflictQuitSession = null;
+    if (approved != null && identical(approved, sessionController.value)) {
+      return true;
+    }
+    final started = operation;
+    final presentation = quickActionPresentation;
+    if (quickWorking && presentation != null) {
+      await cancelQuickUnlockSetting(presentation);
+      if (!mounted || started != operation) return false;
+    }
+    if (workspaceOpen) await closeEntryWorkspace();
+    if (!mounted || started != operation || workspaceOpen) return false;
+    return await mayLeave();
   }
 
   @override
