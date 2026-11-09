@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
+import 'package:keeplune/platform/contracts.dart' show VaultLocation;
 
 const session = BridgeUnlockState(
   host: 2,
@@ -13,6 +14,26 @@ const session = BridgeUnlockState(
 );
 
 void main() {
+  test('refreshing the selected file retains its title and navigation', () {
+    var resets = 0;
+    final controller = WindowSessionController(resetNavigation: () => resets++);
+    addTearDown(controller.dispose);
+    controller.publishSelection(const VaultLocation(
+      selection: 'synthetic-source',
+      name: 'Original.kdbx',
+    ));
+    controller.vaultTitle = 'Synthetic title';
+
+    controller.refreshSelection(const VaultLocation(
+      selection: 'synthetic-source',
+      name: 'Refreshed.kdbx',
+    ));
+
+    expect(controller.selectedFilename, 'Refreshed.kdbx');
+    expect(controller.vaultTitle, 'Synthetic title');
+    expect(resets, 1);
+  });
+
   test('late unlock cannot publish after a lock operation supersedes it', () {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);

@@ -60,7 +60,7 @@ VaultOpenFlow<VaultLocation> _flow({
 }) => VaultOpenFlow<VaultLocation>(
   files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
   prepareReplacement: prepareReplacement ?? (_) async => true,
-  adopt: (location, current, _) =>
+  adopt: (location, current, _, _) =>
       (adopt ?? (_, _) => fail('unexpected candidate adoption'))(location, current),
   windowOperation: windowOperation ?? () => 0,
   canOpen: () => true,
@@ -495,7 +495,7 @@ void main() {
         (id) async => released.add(id),
       ),
       prepareReplacement: (_) async => true,
-      adopt: (_, _, committing) {
+      adopt: (_, _, committing, _) {
         committing();
         retained = null;
       },

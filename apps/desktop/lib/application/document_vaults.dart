@@ -220,6 +220,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     SelectedDocument selected,
     bool Function() isCurrent,
     void Function() committing,
+    bool refreshing,
   ) async {
     BigInt? candidate;
     try {
@@ -240,10 +241,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       try {
         if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
       } finally {
-        _windowSession.publishSelection(
-          selected,
-          revokeCapabilities: revokeClipboard ? _revokeClipboard : null,
-        );
+        final revoke = revokeClipboard ? _revokeClipboard : null;
+        if (refreshing) {
+          _windowSession.refreshSelection(selected, revokeCapabilities: revoke);
+        } else {
+          _windowSession.publishSelection(selected, revokeCapabilities: revoke);
+        }
       }
     } finally {
       if (candidate != null && _openingHost == candidate) {
@@ -377,6 +380,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             read: files.refresh,
             isCurrent: current,
             remember: false,
+            refreshing: true,
           )) return null;
           if (!current()) return null;
           final prepared = _adoptedSource;

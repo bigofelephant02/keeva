@@ -13,6 +13,7 @@ class VaultOpenFlow<T extends VaultLocation> {
       T,
       bool Function() isCurrent,
       void Function() committing,
+      bool refreshing,
     ) adopt,
     required int Function() windowOperation,
     required bool Function() canOpen,
@@ -40,7 +41,7 @@ class VaultOpenFlow<T extends VaultLocation> {
 
   final VaultSelectionAccess<T> _files;
   final Future<bool> Function(bool Function()) _prepareReplacement;
-  final FutureOr<void> Function(T, bool Function(), void Function()) _adopt;
+  final FutureOr<void> Function(T, bool Function(), void Function(), bool) _adopt;
   final int Function() _windowOperation;
   final bool Function() _canOpen;
   final void Function(Object) _onOpenFailure;
@@ -114,6 +115,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     T selected, {
     required bool Function() isCurrent,
     bool remember = true,
+    bool refreshing = false,
     Future<void> Function()? finishTransfer,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
@@ -129,7 +131,7 @@ class VaultOpenFlow<T extends VaultLocation> {
         if (!isCurrent()) return false;
       }
       try {
-        await _adopt(selected, isCurrent, committing);
+        await _adopt(selected, isCurrent, committing, refreshing);
       } finally {
         final previous = replaced;
         if (previous != null && previous != id) {
@@ -173,6 +175,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     required bool Function() isCurrent,
     bool remember = true,
     bool ownsSelection = false,
+    bool refreshing = false,
     Future<void> Function()? finishTransfer,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
@@ -201,6 +204,7 @@ class VaultOpenFlow<T extends VaultLocation> {
         selected,
         isCurrent: isCurrent,
         remember: remember,
+        refreshing: refreshing,
         finishTransfer: finishTransfer,
         afterAdoption: afterAdoption,
       );

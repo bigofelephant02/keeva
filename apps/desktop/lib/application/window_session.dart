@@ -494,6 +494,18 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     );
   }
 
+  /// Refreshing the same file retires the old source without losing its title.
+  void refreshSelection(VaultLocation location, {VoidCallback? revokeCapabilities}) {
+    if (selectedSource != location.selection) {
+      throw StateError('A source refresh must retain the current selection');
+    }
+    clearSession(
+      selection: (id: location.selection, filename: location.name),
+      preserveVaultTitle: true,
+      revokeCapabilities: revokeCapabilities,
+    );
+  }
+
   /// A source may change before its picker returns a checked selection.
   void beginSelectionTransfer(String? selection, {VoidCallback? revokeCapabilities}) {
     _replaceSelection(

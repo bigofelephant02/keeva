@@ -1727,6 +1727,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     VaultLocation location,
     bool Function() isCurrent,
     void Function() committing,
+    bool _,
   ) {
     if (!isCurrent()) return;
     setState(() {
