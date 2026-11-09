@@ -50,7 +50,8 @@ VaultOpenFlow<VaultLocation> _flow({
 }) => VaultOpenFlow<VaultLocation>(
   files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
   prepareReplacement: prepareReplacement ?? (_) async => true,
-  adopt: adopt ?? (_, _) => fail('unexpected candidate adoption'),
+  adopt: (location, current, _) =>
+      (adopt ?? (_, _) => fail('unexpected candidate adoption'))(location, current),
   windowOperation: windowOperation ?? () => 0,
   canOpen: () => true,
   onOpenFailure: (failure) => throw failure,
@@ -346,6 +347,34 @@ void main() {
       );
     }
     expect(released, ['candidate']);
+  });
+
+  test('retiring the new window does not orphan the replaced grant', () async {
+    String? retained = 'previous';
+    final released = <String>[];
+    final flow = VaultOpenFlow<VaultLocation>(
+      files: _SelectionAccess(
+        () async => null,
+        (_) async => fail('unexpected reopen'),
+        () async => null,
+        (_) async => fail('unexpected remember'),
+        (id) async => released.add(id),
+      ),
+      prepareReplacement: (_) async => true,
+      adopt: (_, _, committing) {
+        committing();
+        retained = null;
+      },
+      windowOperation: () => 0,
+      canOpen: () => true,
+      onOpenFailure: (failure) => throw failure,
+      currentSelection: () => retained,
+      retainedSelection: () => retained,
+      onRememberFailure: fail,
+    );
+
+    await flow.adoptSelection(_location('candidate'), isCurrent: () => true);
+    expect(released, ['previous', 'candidate']);
   });
 
   test('opening a vault does not reload startup records', () async {

@@ -9,7 +9,11 @@ class VaultOpenFlow<T extends VaultLocation> {
   VaultOpenFlow({
     required VaultSelectionAccess<T> files,
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
-    required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
+    required FutureOr<void> Function(
+      T,
+      bool Function() isCurrent,
+      void Function() committing,
+    ) adopt,
     required int Function() windowOperation,
     required bool Function() canOpen,
     required void Function(Object) onOpenFailure,
@@ -36,7 +40,7 @@ class VaultOpenFlow<T extends VaultLocation> {
 
   final VaultSelectionAccess<T> _files;
   final Future<bool> Function(bool Function()) _prepareReplacement;
-  final FutureOr<void> Function(T, bool Function()) _adopt;
+  final FutureOr<void> Function(T, bool Function(), void Function()) _adopt;
   final int Function() _windowOperation;
   final bool Function() _canOpen;
   final void Function(Object) _onOpenFailure;
@@ -105,14 +109,25 @@ class VaultOpenFlow<T extends VaultLocation> {
     bool remember = true,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
+    final id = selected.selection;
+    String? replaced;
+    // Capture the old grant at the ownership transfer, before notifying
+    // listeners that may retire the newly published selection.
+    void committing() => replaced = _retainedSelection();
     try {
       if (!isCurrent()) return false;
-      await _adopt(selected, isCurrent);
+      try {
+        await _adopt(selected, isCurrent, committing);
+      } finally {
+        final previous = replaced;
+        if (previous != null && previous != id) {
+          await _releaseUnretainedId(previous);
+        }
+      }
       if (remember) await _rememberAdoptedSelection(selected, isCurrent);
     } finally {
       await releaseUnretained(selected);
     }
-    final id = selected.selection;
     bool retained() => isCurrent() && _retainedSelection() == id;
     if (afterAdoption != null) {
       if (!retained()) return false;
@@ -161,8 +176,10 @@ class VaultOpenFlow<T extends VaultLocation> {
   }
 
   /// A late result or failed adoption must never close the active selection.
-  Future<void> releaseUnretained(T selected) async {
-    final id = selected.selection;
+  Future<void> releaseUnretained(T selected) =>
+      _releaseUnretainedId(selected.selection);
+
+  Future<void> _releaseUnretainedId(String id) async {
     if (_retainedSelection() == id) return;
     if (await releaseRetiredVaultSelection(() => _files.release(id))) {
       _onReleased?.call(id);

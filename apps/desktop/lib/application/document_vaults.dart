@@ -218,6 +218,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<void> _adopt(
     SelectedDocument selected,
     bool Function() isCurrent,
+    void Function() committing,
   ) async {
     BigInt? candidate;
     try {
@@ -229,24 +230,19 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         encryptedPath: selected.encryptedPath,
       );
       if (!isCurrent()) return;
-      final previous = selectedSource, previousHost = _adoptedSource?.host;
+      final previousHost = _adoptedSource?.host;
       final revokeClipboard = unlocked;
+      committing();
       _adoptedSource = (host: candidate, source: source, selection: selected.id);
       _openingHost = null;
       candidate = null;
       try {
-        try {
-          if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
-        } finally {
-          _windowSession.publishSelection(
-            selected,
-            revokeCapabilities: revokeClipboard ? _revokeClipboard : null,
-          );
-        }
+        if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
       } finally {
-        if (previous != null && previous != selected.selection) {
-          await releaseRetiredVaultSelection(() => files.release(previous));
-        }
+        _windowSession.publishSelection(
+          selected,
+          revokeCapabilities: revokeClipboard ? _revokeClipboard : null,
+        );
       }
     } finally {
       if (candidate != null && _openingHost == candidate) {

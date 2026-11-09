@@ -1656,9 +1656,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       canReopen: () => !busy && !editing && !leaving,
     );
 
-  void adoptLocation(VaultLocation location, bool Function() isCurrent) {
+  void adoptLocation(
+    VaultLocation location,
+    bool Function() isCurrent,
+    void Function() committing,
+  ) {
     if (!isCurrent()) return;
     setState(() {
+      committing();
       resetSessionView(() => sessionController.publishSelection(
         location,
         revokeCapabilities: invalidateClipboardPresentation,
