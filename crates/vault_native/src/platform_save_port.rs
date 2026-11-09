@@ -373,7 +373,7 @@ fn exact_registration(
     Ok(r.clone())
 }
 pub(super) fn backup_vault_id(id: RecoveryId) -> String {
-    // Preserve the existing source identity namespace used by Native backup lists.
+    // Preserve the existing source identity namespace used by stored backups.
     id.bytes()[..8]
         .iter()
         .map(|byte| format!("{byte:02x}"))

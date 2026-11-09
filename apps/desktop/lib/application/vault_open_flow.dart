@@ -34,7 +34,6 @@ class VaultOpenFlow<T> {
   int _selectionIntent = 0;
   bool _restoring = true;
   bool get restoring => _restoring;
-  String? error;
 
   Future<bool> open({
     required String? recentId,
@@ -143,7 +142,7 @@ class VaultOpenFlow<T> {
     required void Function() changed,
     required bool Function() canReopen,
     required Future<void> Function(String) open,
-    void Function(PlatformException)? onPreferenceReadFailure,
+    void Function(PlatformException)? onFailure,
   }) async {
     bool current() => active() && isCurrent();
     final selectionIntent = _selectionIntent;
@@ -158,20 +157,28 @@ class VaultOpenFlow<T> {
       try {
         restore = await readPreference();
       } on PlatformException catch (failure) {
-        if (onPreferenceReadFailure == null) rethrow;
-        if (canRestore()) onPreferenceReadFailure(failure);
+        if (canRestore()) {
+          if (onFailure == null) rethrow;
+          onFailure(failure);
+        }
         return;
       }
       if (!restore || !canRestore()) return;
       final RecentLocation? location;
       try {
         location = await _readLastOpened();
-      } on PlatformFailure {
-        if (canRestore()) error = '暂时无法读取上次打开的密码库。';
+      } on PlatformFailure catch (failure) {
+        if (canRestore()) {
+          final issue = PlatformException(
+            code: failure.code,
+            message: '暂时无法读取上次打开的密码库。',
+          );
+          if (onFailure == null) throw issue;
+          onFailure(issue);
+        }
         return;
       }
       if (!canRestore()) return;
-      error = null;
       if (location != null) await open(location.id);
     } finally {
       if (revision == _revision) {

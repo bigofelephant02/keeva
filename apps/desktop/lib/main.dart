@@ -1639,7 +1639,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       active: () => mounted,
       isCurrent: () => started == operation,
       changed: () => setState(() {}),
-      onPreferenceReadFailure: failure,
+      onFailure: failure,
       canReopen: () => name == null && !busy && !editing && !leaving,
       open: (id) => open(recentID: id),
     );

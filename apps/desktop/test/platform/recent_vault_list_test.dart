@@ -232,6 +232,31 @@ void main() {
     ), isTrue);
   });
 
+  test('startup location read failure reports feedback and leaves the welcome page ready', () async {
+    String? message;
+    final flow = VaultOpenFlow<String>(
+      selectionId: (id) => id,
+      retainedSelection: () => null,
+      release: (_) async {},
+      choose: () async => null,
+      reopen: (id) async => id,
+      readLastOpened: () async => throw const PlatformFailure('storage', 'synthetic'),
+    );
+
+    await flow.restore(
+      readPreference: () async => true,
+      active: () => true,
+      isCurrent: () => true,
+      changed: () {},
+      canReopen: () => true,
+      open: (_) async => fail('a failed lookup cannot reopen a vault'),
+      onFailure: (failure) => message = failure.message,
+    );
+
+    expect(message, '暂时无法读取上次打开的密码库。');
+    expect(flow.restoring, isFalse);
+  });
+
   test('a newer startup request supersedes pending startup restoration', () async {
     const latest = RecentLocation(id: 'latest', name: 'Latest.kdbx');
     final preference = Completer<bool>();
