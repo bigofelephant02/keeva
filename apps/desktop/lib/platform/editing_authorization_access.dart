@@ -58,7 +58,7 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
     String selection,
     BridgeUnlockState? session,
   ) async {
-    final raw = await _invoke<Map<Object?, Object?>>(
+    final raw = await _invoke<Object>(
       'selectVaultWriteScope',
       {
         'selection': selection,
@@ -70,14 +70,13 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
       },
     );
     if (raw == null) return null;
+    if (raw is! Map) throw _invalidScope();
     if (session == null) {
       if (raw['selection'] != selection || raw['grantOnly'] != true) throw _stale();
       return const EditingDirectoryGrant();
     }
     final registration = raw['registration'];
-    if (!_positive(registration)) {
-      throw PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
-    }
+    if (!_positive(registration)) throw _invalidScope();
     final scopeRegistration = registration as int;
     final source = raw['source'], ticket = raw['ticket'];
     final previousWriter = raw['previousWriter'];
@@ -105,6 +104,11 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
 
   static bool _positive(Object? value) =>
       value is int && value > 0 && value <= 0x7fffffffffffffff;
+
+  static PlatformException _invalidScope() => PlatformException(
+    code: 'core_1',
+    message: '无法确认文件授权，请重新打开密码库',
+  );
 
   static PlatformException _stale() => PlatformException(
     code: 'core_4',

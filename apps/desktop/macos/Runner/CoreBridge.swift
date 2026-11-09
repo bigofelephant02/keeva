@@ -738,7 +738,8 @@ class CoreBridge {
             result(FlutterError(code: "stale", message: "密码库已切换，请重新打开后重试", details: nil)); return
         }
         let token: KlSessionToken?
-        if args["handle"] != nil || args["epoch"] != nil || args["host"] != nil {
+        let keys = Set(args.keys)
+        if keys == Set(["selection", "host", "handle", "epoch"]) {
             guard args["host"] as? UInt64 == host,
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   activeSession?.handle == handle, activeSession?.epoch == epoch,
@@ -747,7 +748,7 @@ class CoreBridge {
             }
             token = KlSessionToken(handle: handle, epoch: epoch)
         } else {
-            guard activeSession == nil, local == nil else {
+            guard keys == Set(["selection"]), activeSession == nil, local == nil else {
                 result(FlutterError(code: "stale", message: "请重新检查密码库状态", details: nil)); return
             }
             token = nil
