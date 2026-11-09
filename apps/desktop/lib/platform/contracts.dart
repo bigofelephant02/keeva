@@ -5,7 +5,6 @@ import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
-import 'document_publication.dart';
 import 'safe_write_access.dart';
 import 'preference_storage.dart';
 import 'content_actions.dart';
@@ -117,7 +116,6 @@ class PlatformServices {
     this.secureInput,
     this.preferences,
     this.openPreferencesWindow,
-    this.documentPublication,
     this.safeWriteAccess,
     this.documentRecoverySaveAccess,
     this.documentEditingSaveAccess,
@@ -147,7 +145,6 @@ class PlatformServices {
   final SecureInputAccess? secureInput;
   final PreferenceStorage? preferences;
   final Future<void> Function()? openPreferencesWindow;
-  final DocumentPublication? documentPublication;
   final SessionSaveAccessFactory? safeWriteAccess;
   final DocumentSaveAccessFactory? documentRecoverySaveAccess;
   final DocumentSaveAccessFactory? documentEditingSaveAccess;

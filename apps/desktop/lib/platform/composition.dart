@@ -59,6 +59,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       runtime: AndroidDocumentRuntime(),
       secureInput: UnsupportedSecureInput(platform.name),
       documentFiles: const AndroidDocumentFiles(),
+      // TODO: Bind a Rust-controlled writer once SAF supports the required
+      // conditional publication and recovery guarantees for this provider.
       websiteLauncher: const ChannelWebsiteLauncher(
         MethodChannel('dev.keeplune/content'),
       ),
