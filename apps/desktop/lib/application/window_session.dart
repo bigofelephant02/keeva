@@ -310,23 +310,23 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           identical(published.session, receipt.session) &&
           access != null &&
           identical(workspace, access);
-      if (access == null || !publishedIsCurrent()) {
-        await rejectUnlock(receipt, onRejected);
-        return null;
+      var handedOff = false;
+      try {
+        if (access == null || !publishedIsCurrent()) return null;
+        final recoveredSave = restoring
+            ? await _resumePublishedSave(access, publishedIsCurrent, onRecoverySaveStarted)
+            : null;
+        if (!publishedIsCurrent()) return null;
+        handedOff = true;
+        return (
+          receipt: receipt,
+          workspace: access,
+          recoveredSave: recoveredSave,
+          isCurrent: publishedIsCurrent,
+        );
+      } finally {
+        if (!handedOff) await rejectUnlock(receipt, onRejected);
       }
-      final recoveredSave = restoring
-          ? await _resumePublishedSave(access, publishedIsCurrent, onRecoverySaveStarted)
-          : null;
-      if (!publishedIsCurrent()) {
-        await rejectUnlock(receipt, onRejected);
-        return null;
-      }
-      return (
-        receipt: receipt,
-        workspace: access,
-        recoveredSave: recoveredSave,
-        isCurrent: publishedIsCurrent,
-      );
     }
 
     return run();
