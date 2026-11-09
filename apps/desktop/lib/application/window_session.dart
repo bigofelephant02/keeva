@@ -159,7 +159,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required RecoveryDirectoryAccess? readAccess,
     required RecoveryDirectoryAccess? cleanupAccess,
     required Future<void> Function() onConflict,
-    required Future<VaultUnlockReceipt> Function(bool restoring) authenticate,
+    required Future<VaultUnlockReceipt> Function(
+      bool restoring,
+      bool Function() isCurrent,
+    ) authenticate,
     required RustVaultWorkspaceAccess Function(
       VaultUnlockReceipt receipt,
       bool Function() isCurrent,
@@ -167,7 +170,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     ) createWorkspace,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
-    Future<bool> Function()? authorizeRecovery,
+    Future<bool> Function(bool Function() isCurrent)? authorizeRecovery,
     bool quick = false,
   }) async {
     bool current() => isCurrent() &&
@@ -192,14 +195,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           message: '请使用主密码解锁，以完成上次修改。',
         );
       }
-      if (authorizeRecovery != null && (!await authorizeRecovery() || !current())) {
+      if (authorizeRecovery != null && (!await authorizeRecovery(current) || !current())) {
         return null;
       }
     }
     if (!current()) return null;
     final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
     final receipt = await authenticateAndPublish(
-      authenticate: () => authenticate(restoring),
+      authenticate: () => authenticate(restoring, current),
       operation: operation,
       isCurrent: current,
       createWorkspace: (receipt, current) => createWorkspace(receipt, current, restoring),

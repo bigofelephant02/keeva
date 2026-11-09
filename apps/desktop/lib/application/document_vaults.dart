@@ -382,7 +382,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         readAccess: directories.borrowRead,
         cleanupAccess: directories.borrowCleanup,
         onConflict: () => _reportSaveConflict(current),
-        authenticate: (restoring) {
+        authenticate: (restoring, isCurrent) {
           authenticationStarted = true;
           if (restoring) {
             if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
@@ -397,7 +397,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               selection: selection,
               password: password,
               access: recovery,
-              isCurrent: current,
+              isCurrent: isCurrent,
             );
           }
           return unlockDocumentVault(
@@ -409,7 +409,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               DocumentEditingAccess access when editingSaveAccess != null => access,
               _ => null,
             },
-            isCurrent: current,
+            isCurrent: isCurrent,
           );
         },
         onRejected: (_) async {

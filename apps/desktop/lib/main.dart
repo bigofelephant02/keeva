@@ -1735,9 +1735,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           isCurrent: current,
           onConflict: () => resolveSaveConflict(started),
           onRecoveryStatus: (status) => setState(() => recovery = status),
-          authorizeRecovery: () => authorizeSelectedEditing({'selection': selection}),
+          authorizeRecovery: (isCurrent) => authorizeSelectedEditing(
+            {'selection': selection},
+            isCommandCurrent: isCurrent,
+          ),
           quick: quick,
-          authenticate: (restoring) async {
+          authenticate: (restoring, isCurrent) async {
             authenticationStarted = true;
             resumeSubmittedSave = restoring;
             if (unlockAccess == null) {
@@ -1750,10 +1753,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               password: secret,
               restore: restoring,
               quick: quick,
-              isCurrent: current,
+              isCurrent: isCurrent,
             );
             authenticated = true;
-            if (quick && current()) password.clear();
+            if (quick && isCurrent()) password.clear();
             return receipt;
           },
           createWorkspace: (receipt, isCurrent, _) =>
@@ -3050,7 +3053,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return authorizeWrite();
   }
 
-  Future<bool> authorizeSelectedEditing(Map<String, dynamic>? args) async {
+  Future<bool> authorizeSelectedEditing(
+    Map<String, dynamic>? args, {
+    bool Function()? isCommandCurrent,
+  }) async {
     if (args == null || args['selection'] != sourceSelection) return false;
     final started = operation, selection = sourceSelection;
     final hasSession =
@@ -3062,6 +3068,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新解锁密码库');
     bool current() =>
         mounted &&
+        (isCommandCurrent?.call() ?? true) &&
         started == operation &&
         selection == sourceSelection &&
         (session == null
