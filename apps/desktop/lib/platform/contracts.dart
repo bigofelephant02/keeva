@@ -3,7 +3,6 @@ import '../bridge/local_entry_metadata.dart';
 import 'vault_creation_access.dart';
 import 'session_copy_access.dart';
 import 'attachment_export_access.dart';
-import 'backup_read_access.dart';
 import 'document_publication.dart';
 import 'safe_write_access.dart';
 import 'preference_storage.dart';
@@ -122,8 +121,6 @@ class PlatformServices {
     this.safeWriteAccess,
     this.documentRecoverySaveAccess,
     this.documentEditingSaveAccess,
-    this.backupReadAccess,
-    this.documentBackupReadAccess,
     this.attachmentExportAccess,
     this.vaultCreationAccess,
     this.sessionCopyAccess,
@@ -154,8 +151,6 @@ class PlatformServices {
   final SafeWriteAccess? safeWriteAccess;
   final DocumentSaveAccessFactory? documentRecoverySaveAccess;
   final DocumentSaveAccessFactory? documentEditingSaveAccess;
-  final BackupReadAccess? backupReadAccess;
-  final BackupReadAccess Function(int source)? documentBackupReadAccess;
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? vaultCreationAccess;
   final SessionCopyAccess? sessionCopyAccess;

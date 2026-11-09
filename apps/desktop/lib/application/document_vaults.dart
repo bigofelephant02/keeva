@@ -1,4 +1,3 @@
-import 'backup_browser_flow.dart' show backupRestoreNeedsReopen, reopenRestoredVault;
 import '../bridge/vault_unlock.dart'
     show VaultUnlockReceipt, authenticateVaultPassword, verifyVaultUnlockSession;
 import 'package:flutter/services.dart';
@@ -7,7 +6,6 @@ import '../bridge/recovery_state.dart';
 import '../platform/recovery_directory_access.dart';
 import '../bridge/document_restore.dart';
 import '../platform/safe_write_access.dart';
-import '../platform/backup_read_access.dart';
 import '../platform/vault_creation_access.dart';
 import '../preferences_dialog.dart';
 import '../platform/content_actions.dart';
@@ -67,7 +65,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.restoreRecentOnStartup,
     this.recoverySaveAccess,
     this.editingSaveAccess,
-    this.backupReadAccess,
     WindowSessionController? windowSession,
   }) : _windowSession = windowSession ?? WindowSessionController(),
        _ownsWindowSession = windowSession == null;
@@ -102,14 +99,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       creationAccess: services.vaultCreationAccess,
       recoverySaveAccess: bind(services.documentRecoverySaveAccess),
       editingSaveAccess: bind(services.documentEditingSaveAccess),
-      backupReadAccess: services.documentBackupReadAccess,
       preferences: preferences,
       restoreRecentOnStartup: restoreRecentOnStartup,
     );
   }
 
   final AppPreferences Function()? preferences;
-  final BackupReadAccess Function(int source)? backupReadAccess;
   final DocumentSafeWriteAccess Function(int writer)? recoverySaveAccess;
   final DocumentSafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<bool> Function()? restoreRecentOnStartup;
@@ -630,39 +625,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           writeAccess: writer == null || saveAccess == null
               ? null
               : () => saveAccess(writer),
-          backupReadAccess: backupReadAccess?.call(source.toInt()),
           onVaultRenamed: (name) {
             if (!sessionCurrent()) return;
             _windowSession.vaultTitle = name;
             notifyListeners();
-          },
-          onBackupRestored: ({required uncertain}) async {
-            if (!sessionCurrent()) return false;
-            lock();
-            final retiredGeneration = _generation;
-            return reopenRestoredVault(
-              uncertain: uncertain,
-              isCurrent: () => !_disposed && retiredGeneration == _generation,
-              reopen: () => _run((generation) async {
-                final recentId = _activeRecentId;
-                final refreshed = await _reloadCurrent(selection, generation);
-                if (refreshed == null) return;
-                await _adopt(refreshed, generation, remember: false, recentId: recentId);
-              }),
-              closeUncertain: () async {
-                final closing = close();
-                final closedGeneration = _generation;
-                try {
-                  await closing;
-                } catch (_) {
-                  // The selection is already gone even if its grant was revoked.
-                }
-                if (!_disposed && closedGeneration == _generation) {
-                  error = backupRestoreNeedsReopen;
-                  notifyListeners();
-                }
-              },
-            );
           },
           clipboard: clipboard,
           entryMetadataDirectory: entryMetadataDirectory,

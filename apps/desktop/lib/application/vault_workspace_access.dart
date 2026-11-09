@@ -13,7 +13,6 @@ import '../bridge/structural_undo.dart';
 import '../bridge/master_password.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/backup_read_access.dart';
-import 'backup_session.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -131,8 +130,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     SafeWriteAccess Function()? writeAccess,
     this.authorizeWrite,
     this.onWriteAuthorizationChanged,
-    this.backupReadAccess,
-    this.onBackupRestored,
     this.onVaultRenamed,
   }) : _writeAccess = writeAccess;
   final Future<String> Function()? entryMetadataDirectory;
@@ -315,9 +312,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
   }
 
-  final BackupReadAccess? backupReadAccess;
 
-  final Future<bool> Function({required bool uncertain})? onBackupRestored;
   final void Function(String name)? onVaultRenamed;
 
   bool get canStageDocumentAttachment =>
@@ -942,16 +937,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     revision,
     isCurrent: () => active && (isSelected?.call() ?? true),
   ));
-  Future<BigInt?> prepareBackupRevision({
-    required bool Function() isCommandCurrent,
-    Future<void> Function(BigInt revision)? save,
-  }) => prepareBackupSession(
-    session: session,
-    isCurrent: () => active && isCommandCurrent(),
-    authorize: authorizeWrite,
-    save: save ?? (writeAccess == null ? null : saveDocument),
-  );
-
   @override
   Future<VaultSettingsSnapshot> settings() =>
       _read(() => readVaultSettings(session));

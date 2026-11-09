@@ -955,49 +955,6 @@ void main() {
     });
   }
 
-  for (final outcome in ['reopened', 'denied', 'uncertain']) {
-    test('document backup restore retires the old vault: $outcome', () async {
-      final core = _EditingCore();
-      RustLib.dispose();
-      RustLib.initMock(api: core);
-      final files = _EditingFiles();
-      final model = DocumentVaults(
-        files,
-        _Runtime(),
-        editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-          writer,
-          () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-        ),
-      );
-      addTearDown(model.dispose);
-      expect(await model.openRecent(location.id), isTrue);
-      expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
-      final access = model.workspace! as RustVaultWorkspaceAccess;
-      final refreshesBefore = files.refreshes;
-      files.refreshed = SelectedDocument(location.id, 'Restored.kdbx', 'restored.kdbx');
-      core.expectedPath = 'restored.kdbx';
-      files.denyRefresh = outcome == 'denied';
-
-      final reopened = await access.onBackupRestored!(uncertain: outcome == 'uncertain');
-      expect(reopened, outcome == 'reopened');
-      expect(access.active, isFalse);
-      expect(model.unlocked, isFalse);
-      expect(model.workspace, isNull);
-      expect(files.released, [if (outcome != 'reopened') location.id]);
-      expect(files.refreshes, refreshesBefore + (outcome == 'uncertain' ? 0 : 1));
-      if (outcome == 'reopened') {
-        expect(model.name, 'Restored.kdbx');
-        expect(model.error, isNull);
-      } else {
-        expect(model.name, isNull);
-        expect(model.error, contains('核对内容'));
-        core.expectedPath = null;
-        expect(await model.openRecent(location.id), isTrue, reason: model.error);
-        expect(model.name, location.name);
-      }
-    });
-  }
-
   test('missing write scope preserves the unlocked browsing session', () async {
     final core = _EditingCore();
     RustLib.dispose();
@@ -1323,16 +1280,6 @@ void main() {
     RustLib.initMock(api: _WorkspaceSaveCore(authorized: true));
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
-    const channel = MethodChannel('dev.keeplune/linux-documents');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    var backupScopes = 0;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'prepareDocumentBackupReadScope');
-      expect((call.arguments as Map)['selection'], location.id);
-      backupScopes++;
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final services = PlatformServices(
       capabilities: {PlatformCapability.coreRuntime},
       locations: UnsupportedLocations(),
@@ -1340,7 +1287,6 @@ void main() {
       documentFiles: _EditingFiles(),
       systemLockEvents: locks.stream,
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
-      documentBackupReadAccess: LinuxDocumentBackupReadAccess.new,
     );
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
@@ -1368,23 +1314,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sidebar-pane')), findsOneWidget);
     expect(find.byKey(const Key('groups-to-list')), findsNothing);
-    await tester.tap(find.byKey(const Key('workspace-vault-actions')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('浏览备份…'));
-    await tester.pumpAndSettle();
-    expect(find.text('密码库备份'), findsOneWidget);
-    expect(find.text('还没有自动备份。'), findsOneWidget);
-    expect(backupScopes, 1);
-    await tester.tap(find.text('关闭'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('workspace-vault-actions')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('切换密码库…'));
-    await tester.pumpAndSettle();
-    expect(find.text('最近打开的密码库'), findsOneWidget);
-    expect(find.text('Synthetic.kdbx'), findsWidgets);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-sidebar')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('filter')), findsOneWidget);

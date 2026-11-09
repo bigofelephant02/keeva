@@ -194,7 +194,6 @@ Widget preferencesFixtureApp() {
         vaultUnlockAccess: host.vaultUnlockAccess,
         preferences: host.preferences,
         safeWriteAccess: host.safeWriteAccess,
-        backupReadAccess: host.backupReadAccess,
         workspaceWindow: host.workspaceWindow,
       )),
     ],

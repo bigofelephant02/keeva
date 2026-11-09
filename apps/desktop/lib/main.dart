@@ -40,7 +40,6 @@ import 'bridge/session_copy.dart' as session_copy;
 import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'application/vault_copy_flow.dart';
 import 'application/action_registry.dart';
-import 'application/backup_browser_flow.dart';
 import 'application/app_preferences.dart';
 import 'application/entry_shortcuts.dart';
 import 'application/window_navigation.dart';
@@ -522,7 +521,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   BuildContext? editorContext;
   final draftDialogs = DraftDialogs();
   final creationDialog = VaultCreationDialogFlow();
-  final backupDialogs = DraftDialogs(allowNested: true);
   List<EntryDraftField> workspaceFields = [];
   DraftAttachmentsController get draftAttachmentsController =>
       ref.read(draftAttachmentsProvider.notifier);
@@ -639,13 +637,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       vaultNavigationStore: services.vaultNavigationStore,
       websiteLauncher: services.websiteLauncher,
       attachmentExportAccess: services.attachmentExportAccess,
-      backupReadAccess: services.backupReadAccess,
       writeAccess: session.editable && services.safeWriteAccess != null
           ? () => services.safeWriteAccess!
           : null,
       authorizeWrite: () async => current() && await authorizeSelectedEditing(token),
-      onBackupRestored: ({required uncertain}) =>
-          reopenNativeRestoredVault(session.selection, operation, uncertain: uncertain),
       onWriteAuthorizationChanged: (canSave) {
         if (mounted) setState(() => authorized = canSave);
       },
@@ -1435,7 +1430,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     draftDialogs.close(afterFrame: true);
     creationDialog.close(afterFrame: true);
     settingsDialogs.close(afterFrame: true);
-    backupDialogs.close(afterFrame: true);
     FocusManager.instance.removeListener(undoFocusChanged);
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
@@ -1700,57 +1694,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } on PlatformException catch (e) {
       if (current()) setState(() => failure(e));
     }
-  }
-
-  Future<T?> showBackupDialog<T>({
-    required BuildContext context,
-    required WidgetBuilder builder,
-  }) => backupDialogs.show<T>(context, builder, barrierDismissible: true);
-
-  Future<bool> reopenNativeRestoredVault(
-    String selection,
-    int request, {
-    required bool uncertain,
-  }) {
-    // Reload may emit a fresh selection ID for this same operation.
-    bool currentLocation() => mounted && request == operation;
-    return reopenRestoredVault(
-      uncertain: uncertain,
-      isCurrent: currentLocation,
-      reopen: () async {
-        setState(() => clearView(selection: (id: selection, filename: null)));
-        final result = await reloadLocation(selection, request);
-        if (result == null || !currentLocation()) return false;
-        setState(() {
-          adoptLocation(result);
-          busy = false;
-        });
-        return true;
-      },
-      closeUncertain: () async {
-        try {
-          final location = sourceSelection;
-          if (location != null) {
-            await platformCall((locations) => locations.close(location));
-          }
-        } catch (_) {
-          // Reopening may already have reset the platform source.
-        }
-        if (!currentLocation()) return;
-        setState(() {
-          clearView(selection: (id: null, filename: null));
-          busy = false;
-        });
-        await showBackupDialog<void>(
-          context: context,
-          builder: (dialog) => backupRestoreFailureDialog(
-            dialog,
-            PlatformException(code: 'core_15'),
-            uncertain: true,
-          ),
-        );
-      },
-    );
   }
 
   Future<void> restoreStartupVault() async {
@@ -2993,7 +2936,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     creationDialog.close();
     dismissSettingsDialogs();
     releaseUndoTextFocus();
-    backupDialogs.close();
     retireWorkspace();
     for (final controller in structureControllers) {
       controller.clear();

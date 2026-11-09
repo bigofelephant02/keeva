@@ -4,7 +4,6 @@ import '../bridge/local_entry_metadata.dart';
 import 'vault_creation_access.dart';
 import 'session_copy_access.dart';
 import 'attachment_export_access.dart';
-import 'backup_read_access.dart';
 import 'preference_storage.dart';
 import 'safe_write_access.dart';
 import 'content_actions.dart';
@@ -82,7 +81,6 @@ PlatformServices createPlatformServices(
       runtime: LinuxDocumentRuntime(),
       documentFiles: const LinuxDocumentFiles(),
       paneWidthStorage: const LinuxWorkspacePaneWidths(),
-      documentBackupReadAccess: LinuxDocumentBackupReadAccess.new,
       vaultCreationAccess: const ChannelVaultCreationAccess(
         MethodChannel('dev.keeplune/linux-documents'),
       ),
@@ -153,9 +151,6 @@ PlatformServices createPlatformServices(
         MethodChannel('dev.keeplune/core'),
       ),
       attachmentExportAccess: const ChannelAttachmentExportAccess(
-        MethodChannel('dev.keeplune/core'),
-      ),
-      backupReadAccess: const ChannelBackupReadAccess(
         MethodChannel('dev.keeplune/core'),
       ),
       websiteLauncher: const MacosWebsiteLauncher(
