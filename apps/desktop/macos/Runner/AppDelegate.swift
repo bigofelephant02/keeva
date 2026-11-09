@@ -21,11 +21,12 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     configureEntryKeys(NSApp.mainMenu)
   }
   @objc func showPreferences(_ sender: Any?) { vaultWindow?.requestAction("settingsRequested") }
-  func presentPreferences(_ sender: Any?) {
-    if let settingsHost { settingsHost.show(sender); return }
-    guard let vaultWindow, let host = SettingsWindowHost(vaultWindow: vaultWindow) else { NSSound.beep(); return }
+  func presentPreferences(_ sender: Any?) -> Bool {
+    if let settingsHost { settingsHost.show(sender); return true }
+    guard let vaultWindow, let host = SettingsWindowHost(vaultWindow: vaultWindow) else { return false }
     settingsHost = host
     host.show(sender)
+    return true
   }
   @objc private func findVault(_ sender: Any?) { vaultWindow?.requestAction("findRequested") }
   @objc private func toggleSidebar(_ sender: Any?) { vaultWindow?.requestAction("toggleSidebarRequested") }

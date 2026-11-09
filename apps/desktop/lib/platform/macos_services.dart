@@ -132,6 +132,19 @@ class MacosCoreRuntime implements CoreRuntime {
   );
 }
 
+Future<void> openMacosPreferencesWindow(MethodChannel channel) async {
+  final bool? opened;
+  try {
+    opened = await channel.invokeMethod<bool>('showSettingsWindow');
+  } on MissingPluginException {
+    // TODO: Register settings window presentation on hosts with a separate window.
+    throw UnimplementedError('macOS settings window method is not registered');
+  }
+  if (opened != true) {
+    throw PlatformException(code: 'window_unavailable', message: '无法打开应用设置，请重试。');
+  }
+}
+
 Future<void> requestMacosApplicationExit(MethodChannel channel) async {
   final bool? accepted;
   try {

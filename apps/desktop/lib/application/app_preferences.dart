@@ -125,6 +125,10 @@ Future<void> runAppPreferences({
     await openWindow();
     return;
   }
+  if (services.preferences == null) {
+    // TODO: Supply preference storage for hosts with in-window settings.
+    throw UnimplementedError('PreferenceStorage is not configured for this host');
+  }
 
   onOpenChanged(true);
   try {

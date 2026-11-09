@@ -74,6 +74,14 @@ void main() {
     );
   });
 
+  test('a rejected settings window request reports a platform failure', () async {
+    messenger.setMockMethodCallHandler(channel, (_) async => false);
+    await expectLater(
+      openMacosPreferencesWindow(channel),
+      throwsA(isA<PlatformException>()),
+    );
+  });
+
   test('macOS exit and window presentation require acknowledgement', () async {
     final window = MacosWorkspaceWindow(channel);
     messenger.setMockMethodCallHandler(channel, (_) async => false);
