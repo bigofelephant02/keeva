@@ -867,6 +867,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           structuralHistory = state;
           structuralHistorySession = current;
         });
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       if (valid()) setState(() => structuralHistory = null);
     }

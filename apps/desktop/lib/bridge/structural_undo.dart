@@ -63,6 +63,8 @@ Future<frb.BridgeStructuralHistory> readStructuralHistory(
         message: '撤销记录或密码库状态已改变，请刷新后重试；如文件在外部修改，请先处理保存冲突',
       );
     throw saveError(error);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {
@@ -125,6 +127,8 @@ Future<int> executeStructuralHistory(
         message: '撤销记录或密码库状态已改变，请刷新后重试；如文件在外部修改，请先处理保存冲突',
       );
     throw saveError(error);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {
