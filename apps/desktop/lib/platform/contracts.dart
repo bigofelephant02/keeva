@@ -69,7 +69,8 @@ abstract interface class VaultSelectionAccess<T extends VaultLocation> {
   Future<RecentLocation?> lastOpened();
 
   /// Release access to the exact selection without deleting user files.
-  /// False means the host could not confirm release for this selection.
+  /// False means the selection has already been retired.
+  /// A cleanup failure is reported as an exception.
   Future<bool> release(String selection);
 }
 

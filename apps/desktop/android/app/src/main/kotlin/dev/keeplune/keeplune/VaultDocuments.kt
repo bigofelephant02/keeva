@@ -67,7 +67,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             false
         }
         val grantReleased = releaseUnrecordedGrant(selected.uri)
-        if (!deleted || !grantReleased) return false
+        check(deleted && grantReleased)
         retiringSelections.remove(id)
         return true
     }
@@ -121,7 +121,15 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             }
             "release" -> {
                 val id = call.argument<String>("id")
-                result.success(id != null && releaseSelection(id))
+                if (id == null || id.isEmpty()) {
+                    fail(result, "invalid")
+                } else {
+                    try {
+                        result.success(releaseSelection(id))
+                    } catch (_: Exception) {
+                        result.error("file_access", "无法完成旧文件授权的清理。", null)
+                    }
+                }
             }
             else -> result.notImplemented()
         }

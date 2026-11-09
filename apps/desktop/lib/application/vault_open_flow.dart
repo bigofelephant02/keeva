@@ -24,6 +24,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     required String? Function() currentSelection,
     required String? Function() retainedSelection,
     void Function(String)? onReleased,
+    void Function(String)? onReleaseFailure,
     required void Function(String) onRememberFailure,
   }) : _files = files,
        _prepareReplacement = prepareReplacement,
@@ -37,6 +38,7 @@ class VaultOpenFlow<T extends VaultLocation> {
        _currentSelection = currentSelection,
        _retainedSelection = retainedSelection,
        _onReleased = onReleased,
+       _onReleaseFailure = onReleaseFailure,
        _onRememberFailure = onRememberFailure;
 
   final VaultSelectionAccess<T> _files;
@@ -51,6 +53,7 @@ class VaultOpenFlow<T extends VaultLocation> {
   final String? Function() _currentSelection;
   final String? Function() _retainedSelection;
   final void Function(String)? _onReleased;
+  final void Function(String)? _onReleaseFailure;
   final void Function(String) _onRememberFailure;
 
   int _revision = 0;
@@ -222,11 +225,14 @@ class VaultOpenFlow<T extends VaultLocation> {
 
   Future<void> releaseUnretainedSelection(String id) async {
     if (_retainedSelection() == id) return;
+    final operation = _windowOperation();
     final bool released;
     try {
       released = await _files.release(id);
     } on Exception {
-      // The platform may have already retired this grant.
+      if (_windowOperation() == operation && _retainedSelection() != id) {
+        _onReleaseFailure?.call('无法完成旧文件授权的清理。');
+      }
       return;
     }
     if (released) {

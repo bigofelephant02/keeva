@@ -277,6 +277,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     currentSelection: () => sourceSelection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     onReleased: clearReleasedLocation,
+    onReleaseFailure: (message) {
+      if (mounted) setState(() => error = message);
+    },
     onRememberFailure: (message) => setState(() => error = message),
   );
 
