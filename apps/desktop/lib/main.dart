@@ -5800,11 +5800,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
                     child: Align(
                       alignment: AlignmentDirectional.centerEnd,
-                      child: KIconButton(
-                        tooltip: '设置',
-                        icon: const Icon(Icons.settings_outlined),
-                        onPressed: commands.callback(AppCommand.settings),
-                      ),
+                      child: VaultAppActions(commands: commands),
                     ),
                   ),
                 ),

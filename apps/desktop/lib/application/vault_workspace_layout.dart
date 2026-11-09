@@ -443,16 +443,6 @@ class VaultWorkspaceToolbar extends StatelessWidget
   @override
   Widget build(BuildContext context) {
     final lock = commands.callback(AppCommand.lock);
-    final actions = {
-      for (final (command, label) in [
-        if (compact) (AppCommand.settings, '设置…'),
-        (AppCommand.open, '打开密码库…'),
-        (AppCommand.newVault, '新建密码库…'),
-        (AppCommand.vaultSettings, '当前密码库设置…'),
-        if (compact) (AppCommand.lock, '锁定密码库'),
-      ])
-        if (commands.bindings.containsKey(command)) command: label,
-    };
     return SizedBox(
       height: preferredSize.height,
       child: Column(
@@ -492,7 +482,7 @@ class VaultWorkspaceToolbar extends StatelessWidget
                     icon: const Icon(Icons.add),
                     onPressed: commands.callback(AppCommand.newEntry),
                   ),
-                  if (!compact || !showAppActions) Semantics(
+                  Semantics(
                     container: true,
                     button: true,
                     label: '锁定密码库',
@@ -506,27 +496,11 @@ class VaultWorkspaceToolbar extends StatelessWidget
                       onPressed: lock,
                     ),
                   ),
-                  if (showAppActions && !compact)
-                    KIconButton(
-                      tooltip: '设置',
-                      icon: const Icon(Icons.settings_outlined),
-                      onPressed: commands.callback(AppCommand.settings),
-                    ),
-                  if (showAppActions && actions.isNotEmpty)
-                    KMenu<AppCommand>(
-                      key: const Key('workspace-vault-actions'),
-                      tooltip: '更多操作',
-                      icon: const Icon(Icons.more_horiz),
-                      enabled: actions.keys.any(commands.isEnabled),
-                      itemBuilder: (_) => [
-                        for (final action in actions.entries)
-                          KMenuItem(
-                            value: action.key,
-                            enabled: commands.isEnabled(action.key),
-                            child: Text(action.value),
-                          ),
-                      ],
-                      onSelected: (command) => unawaited(commands.invoke(command)),
+                  if (showAppActions)
+                    VaultAppActions(
+                      commands: commands,
+                      inWorkspace: true,
+                      compact: compact,
                     ),
                 ],
               ),
@@ -535,6 +509,62 @@ class VaultWorkspaceToolbar extends StatelessWidget
           const Divider(height: 1),
         ],
       ),
+    );
+  }
+}
+
+/// In-window equivalents of the commands offered by the system app menu.
+class VaultAppActions extends StatelessWidget {
+  const VaultAppActions({
+    super.key,
+    required this.commands,
+    this.inWorkspace = false,
+    this.compact = false,
+  });
+
+  final ActionRegistry commands;
+  final bool inWorkspace, compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final settingsInMenu = inWorkspace && compact;
+    final actions = {
+      for (final (command, label) in [
+        if (settingsInMenu) (AppCommand.settings, '设置…'),
+        if (inWorkspace) ...[
+          (AppCommand.open, '打开密码库…'),
+          (AppCommand.newVault, '新建密码库…'),
+          (AppCommand.vaultSettings, '当前密码库设置…'),
+        ],
+      ])
+        if (commands.bindings.containsKey(command)) command: label,
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!settingsInMenu && commands.bindings.containsKey(AppCommand.settings))
+          KIconButton(
+            tooltip: '设置',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: commands.callback(AppCommand.settings),
+          ),
+        if (actions.isNotEmpty)
+          KMenu<AppCommand>(
+            key: const Key('workspace-vault-actions'),
+            tooltip: '更多操作',
+            icon: const Icon(Icons.more_horiz),
+            enabled: actions.keys.any(commands.isEnabled),
+            itemBuilder: (_) => [
+              for (final action in actions.entries)
+                KMenuItem(
+                  value: action.key,
+                  enabled: commands.isEnabled(action.key),
+                  child: Text(action.value),
+                ),
+            ],
+            onSelected: (command) => unawaited(commands.invoke(command)),
+          ),
+      ],
     );
   }
 }

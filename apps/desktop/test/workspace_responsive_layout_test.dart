@@ -330,6 +330,51 @@ void main() {
     expect(selected, 'last');
   });
 
+  testWidgets('compact app menu leaves the shared lock action in place', (
+    tester,
+  ) async {
+    var settingsOpened = 0;
+    final commands = ActionRegistry({
+      AppCommand.settings: CommandBinding(
+        enabled: () => true,
+        execute: () { settingsOpened++; },
+      ),
+      AppCommand.lock: CommandBinding(enabled: () => true, execute: () {}),
+    });
+    Future<void> show({required bool fallbackMenu}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 320,
+              child: VaultWorkspaceToolbar(
+                title: 'Synthetic',
+                commands: commands,
+                compact: true,
+                showAppActions: fallbackMenu,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await show(fallbackMenu: false);
+    final lock = find.byKey(const Key('lock'));
+    expect(lock, findsOneWidget);
+    expect(find.byTooltip('更多操作'), findsNothing);
+
+    await show(fallbackMenu: true);
+    expect(lock, findsOneWidget);
+    expect(find.byTooltip('设置'), findsNothing);
+    await tester.tap(find.byTooltip('更多操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('设置…'));
+    await tester.pumpAndSettle();
+    expect(settingsOpened, 1);
+  });
+
   testWidgets('toolbar returns from a narrow detail and uses shared commands',
       (tester) async {
     const navigation = WindowNavigation(pane: NavigationPane.detail);
