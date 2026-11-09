@@ -262,7 +262,10 @@ Map<AppCommand, String> _vaultActions(ActionRegistry commands) => {
   for (final (command, label) in [
     (AppCommand.settings, '设置…'),
     (AppCommand.vaultSettings, '当前密码库设置…'),
+    (AppCommand.open, '打开密码库…'),
     (AppCommand.openRecent, '切换密码库…'),
+    (AppCommand.newVault, '新建密码库…'),
+    (AppCommand.closeVault, '关闭当前密码库'),
     (AppCommand.save, '保存'),
     (AppCommand.saveAs, '另存为…'),
     (AppCommand.manualBackup, '手动备份…'),

@@ -72,7 +72,6 @@ import 'bridge/vault_unlock.dart';
 import 'help_dialog.dart';
 import 'recovery_picker.dart';
 import 'recent_vault_picker.dart';
-import 'vault_switch_menu.dart';
 import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
@@ -756,22 +755,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   VoidCallback? commandHandler(AppCommand command) => commands.callback(command);
 
   late final nativeCommands = WorkspaceNativeCommands(commands);
-
-  AppCommand? compactMenuCommand(String action) => switch (action) {
-    'preferences' => AppCommand.settings,
-    'new-vault' => AppCommand.newVault,
-    'open' => AppCommand.open,
-    'save' => AppCommand.save,
-    'save-as' => AppCommand.saveAs,
-    'vault-settings' => AppCommand.vaultSettings,
-    'lock' => AppCommand.lock,
-    'close-vault' => AppCommand.closeVault,
-    _ => null,
-  };
-  bool compactMenuEnabled(String action) {
-    final command = compactMenuCommand(action);
-    return command != null && commands.isEnabled(command);
-  }
 
   BridgeStructuralHistory? structuralHistory;
   Map<String, dynamic>? structuralHistorySession;
@@ -2114,17 +2097,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onDialogOpened: (dialog) => editorContext = openedDialog = dialog,
     );
   }
-
-  Widget recentMenu() => VaultSwitchMenu.recentToolbar(
-    key: const Key('recent-vaults'),
-    enabled: !busy && !editing && !leaving,
-    recent: recentVaults,
-    recentError: recentError,
-    onRetry: () => unawaited(chooseRecentVault()),
-    onClear: commands.callback(AppCommand.clearRecent),
-    onOpenRecent: (id) =>
-        unawaited(commands.invokeArgument(selectRecentVaultCommand, id)),
-  );
 
   void adoptLocation(VaultLocation location) {
     clearView(selection: (id: location.selection, filename: location.name));
@@ -5976,7 +5948,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Widget sidebarPane(
     VaultWorkspaceLayout layout,
-    bool nativeWindow,
     Set<String> collapsedGroups,
     VoidCallback? onEntries,
   ) {
@@ -6006,7 +5977,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ? () => loadGroups(more: true)
           : null,
       footer: [
-        if (writable && !nativeWindow)
+        if (writable)
           KTextAction.icon(
             key: const Key('new-group'),
             onPressed: commands.isArgumentEnabled(
@@ -6132,9 +6103,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Widget unlockedWorkspace(
     WindowNavigation navigation,
-    PlatformServices services, {
-    required bool nativeWindow,
-  }) => VaultWorkspaceBody.session(
+    PlatformServices services,
+  ) => VaultWorkspaceBody.session(
     key: workspaceNavigationCommands.bodyKey,
     navigation: navigation,
     navigationController: navigationController,
@@ -6191,11 +6161,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
       },
     ),
-    showToolbar: nativeWindow || !ownsSession,
     paneWidthStorage: services.paneWidthStorage ?? workspaceWindow,
     onEditorBack: () => unawaited(closeEntryWorkspace()),
     sidebar: (_, layout, onEntries) => sidebarPane(
-      layout, nativeWindow || !ownsSession, navigation.collapsedGroups, onEntries,
+      layout, navigation.collapsedGroups, onEntries,
     ),
     entries: (_, _, onGroups) => entryListPane(onGroups),
     inspectorFocus: inspectorActionFocus,
@@ -6213,7 +6182,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftAttachmentsProvider);
     final entry = widget.entryPresentation;
     if (!ownsSession && entry == null) {
-      return unlockedWorkspace(navigation, services, nativeWindow: false);
+      return unlockedWorkspace(navigation, services);
     }
     final showQuickUnlock =
         ownsSession && quickStatusCurrent &&
@@ -6281,8 +6250,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
     }
     final unlocked = entry == null ? token != null : entry.workspace != null;
-    final compactWindow = VaultWorkspaceLayout(MediaQuery.sizeOf(context).width).narrow;
-    final nativeWindow = services.supports(PlatformCapability.nativeWindowChrome);
     final useMeta = services.useMetaForShortcuts;
     return VaultSessionSurface(
       key: entry?.surfaceKey,
@@ -6308,172 +6275,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
       },
       useMetaForShortcuts: useMeta,
-      appBar: nativeWindow || !ownsSession
-          ? null
-          : AppBar(
-              key: ValueKey((unlocked, token == null)),
-              title: Text(
-                '${token == null ? (name ?? 'Keelune') : (vaultTitle ?? '密码库')}${dirty ? ' · 未保存' : ''}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              actions: [
-                if (compactWindow)
-                  KMenu<String>(
-                    key: const Key('compact-actions'),
-                    tooltip: '更多操作',
-                    onSelected: (action) {
-                      final command = compactMenuCommand(action);
-                      if (command != null)
-                        unawaited(commands.invoke(command));
-                    },
-                    itemBuilder: (_) => [
-                      KMenuItem(
-                        value: 'preferences',
-                        enabled: compactMenuEnabled('preferences'),
-                        child: const Text('设置…'),
-                      ),
-                      KMenuItem(
-                        value: 'new-vault',
-                        enabled: compactMenuEnabled('new-vault'),
-                        child: const Text('新建密码库…'),
-                      ),
-                      KMenuItem(
-                        value: 'open',
-                        enabled: compactMenuEnabled('open'),
-                        child: const Text('打开密码库…'),
-                      ),
-                      if (unlocked && canWriteVault) ...[
-                        KMenuItem(
-                          value: 'save',
-                          enabled: compactMenuEnabled('save'),
-                          child: const Text('保存'),
-                        ),
-                        KMenuItem(
-                          value: 'save-as',
-                          enabled: compactMenuEnabled('save-as'),
-                          child: const Text('另存为…'),
-                        ),
-                        KMenuItem(
-                          value: 'vault-settings',
-                          enabled: compactMenuEnabled('vault-settings'),
-                          child: const Text('当前密码库设置…'),
-                        ),
-                      ],
-                      if (name != null || unlocked || busy)
-                        KMenuItem(
-                          value: 'lock',
-                          enabled: compactMenuEnabled('lock'),
-                          child: Text('锁定'),
-                        ),
-                      if (sourceSelection != null)
-                        KMenuItem(
-                          value: 'close-vault',
-                          enabled: compactMenuEnabled('close-vault'),
-                          child: const Text('关闭密码库'),
-                        ),
-                    ],
-                  ),
-                if (compactWindow) recentMenu(),
-                if (!compactWindow) ...[
-                  KIconButton(
-                    key: const Key('preferences'),
-                    tooltip: '设置',
-                    onPressed: commands.isEnabled(AppCommand.settings)
-                        ? () => commands.invoke(AppCommand.settings)
-                        : null,
-                    icon: const Icon(
-                      Icons.settings_outlined,
-                      semanticLabel: '设置',
-                    ),
-                  ),
-                  KIconButton(
-                    key: const Key('new-vault'),
-                    tooltip: '新建密码库',
-                    onPressed: commands.isEnabled(AppCommand.newVault)
-                        ? () => commands.invoke(AppCommand.newVault)
-                        : null,
-                    icon: const Icon(
-                      Icons.note_add_outlined,
-                      semanticLabel: '新建密码库',
-                    ),
-                  ),
-                  if (unlocked && canWriteVault)
-                    KMenu<String>(
-                      tooltip: '密码库操作',
-                      icon: const Icon(
-                        Icons.more_vert,
-                        semanticLabel: '密码库操作',
-                      ),
-                      enabled:
-                          commands.isEnabled(AppCommand.saveAs) ||
-                          commands.isEnabled(AppCommand.vaultSettings),
-                      onSelected: (value) {
-                        if (value == 'save-as')
-                          unawaited(commands.invoke(AppCommand.saveAs));
-                        if (value == 'vault-settings')
-                          unawaited(
-                            commands.invoke(AppCommand.vaultSettings),
-                          );
-                      },
-                      itemBuilder: (_) => [
-                        KMenuItem(
-                          value: 'save-as',
-                          enabled: commands.isEnabled(AppCommand.saveAs),
-                          child: Text('另存为…'),
-                        ),
-                        KMenuItem(
-                          value: 'vault-settings',
-                          enabled: commands.isEnabled(
-                            AppCommand.vaultSettings,
-                          ),
-                          child: Text('当前密码库设置…'),
-                        ),
-                      ],
-                    ),
-                  if (unlocked && canWriteVault)
-                    KTextAction.icon(
-                      key: const Key('new-entry'),
-                      onPressed: commands.isEnabled(AppCommand.newEntry)
-                          ? () => commands.invoke(AppCommand.newEntry)
-                          : null,
-                      icon: const Icon(Icons.add),
-                      label: const Text('新建条目'),
-                    ),
-                  if (unlocked && canWriteVault)
-                    KTextAction.icon(
-                      key: const Key('save'),
-                      onPressed: commands.isEnabled(AppCommand.save)
-                          ? () => commands.invoke(AppCommand.save)
-                          : null,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('保存'),
-                    ),
-                  if (name != null || unlocked || busy)
-                    KTextAction.icon(
-                      key: const Key('lock'),
-                      onPressed: commandHandler(AppCommand.lock),
-                      icon: const Icon(Icons.lock_outline),
-                      label: const Text('锁定'),
-                    ),
-                  KTextAction.icon(
-                    key: const Key('open'),
-                    onPressed: commands.isEnabled(AppCommand.open)
-                        ? () => commands.invoke(AppCommand.open)
-                        : null,
-                    icon: const Icon(Icons.folder_open),
-                    label: const Text('打开密码库'),
-                  ),
-                  recentMenu(),
-                  const SizedBox(width: 16),
-                ],
-              ],
-            ),
       workspaceSessionKey: entry == null
           ? ValueKey((token?['handle'], token?['epoch']))
           : unlocked ? ObjectKey(entry.workspace) : null,
       workspace: unlocked
-          ? unlockedWorkspace(navigation, services, nativeWindow: nativeWindow)
+          ? unlockedWorkspace(navigation, services)
           : null,
       accessPage: entry != null ? (_) => entry.accessPage(commands) : (_) => lockedVaultPage(
         commands: commands,
@@ -6490,7 +6296,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unlock: editing ? null : unlock,
         retry: loadRecentVaults,
         information: sourceNotice,
-        showSettings: nativeWindow,
         canSwitchSelection: !leaving,
         recovering: recovery == VaultRecoveryStatus.detachedCopy,
         alternative: services.readQuickUnlockContext == null ||
