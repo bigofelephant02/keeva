@@ -595,6 +595,14 @@ class CoreBridge {
             result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
             return
         }
+        if let creation = candidate.creation {
+            let status = endCreation(creation.choice)
+            guard status == KL_OK else {
+                discardOpenCandidate(candidate)
+                result(failure(NativeCoreFailure(status: status)))
+                return
+            }
+        }
         candidate.prepared = nil
         let intent = locationIntent
         let finish: FlutterResult = { value in
