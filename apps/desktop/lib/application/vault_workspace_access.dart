@@ -47,7 +47,6 @@ abstract interface class VaultWorkspaceAccess {
   Future<VaultNavigationLocation?> navigationLocation();
   Future<void> rememberNavigation(VaultNavigationLocation location);
   Future<EntryMetadata> entryMetadata({String? toggle});
-  bool get canCopy;
   Future<bool> exportAttachment(
     String id, int revision, String name, {
     required bool Function() isSelected,
@@ -804,8 +803,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final bool Function() isCurrent;
   @override
   bool get active => isCurrent();
-  @override
-  bool get canCopy => clipboard != null;
   @override
   Future<bool?> copyField(
     String id,

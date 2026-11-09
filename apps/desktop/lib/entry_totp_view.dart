@@ -34,9 +34,7 @@ class EntryTotpView extends StatefulWidget {
       isCurrent: isCurrent,
       actionsEnabled: actionsEnabled,
       read: (current) => access.totp(id, revision, isSelected: current),
-      copy: access.canCopy
-          ? (current) => access.copyTotp(id, revision, isSelected: current)
-          : null,
+      copy: (current) => access.copyTotp(id, revision, isSelected: current),
     );
   }
 

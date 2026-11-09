@@ -196,7 +196,7 @@ class WorkspaceEntryFieldActions {
                     : PlatformException(code: 'field', message: '无法读取字段，请重试。')),
               )
           : null,
-      onCopy: canAct && access.canCopy
+      onCopy: canAct
           ? () => _copy.run(
                 context: context,
                 isCurrent: current,

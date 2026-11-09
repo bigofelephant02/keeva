@@ -21,11 +21,13 @@ class EntryFieldCopyAction {
   }) async {
     final request = ++_request;
     bool current() => context.mounted && request == _request && isCurrent();
-    if (!current() || !access.canCopy) return;
+    if (!current()) return;
 
     final bool? copied;
     try {
       copied = await access.copyField(id, field, revision, isSelected: current);
+    } on UnimplementedError {
+      rethrow;
     } on PlatformException catch (error) {
       if (current()) onFailure(error);
       return;

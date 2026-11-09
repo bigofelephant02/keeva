@@ -4388,7 +4388,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             recordWorkspaceChange(immediate: true);
           },
           generatePassword: generatePassword,
-          copyGeneratedPassword: access != null && access.canCopy
+          copyGeneratedPassword: access != null
               ? (value) => access.copyGenerated(
                   value,
                   isCurrent: () => mounted && workspaceOpen &&

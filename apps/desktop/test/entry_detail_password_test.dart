@@ -56,9 +56,6 @@ class _UsernameOnlyAccess extends RustVaultWorkspaceAccess {
   final launches = <(String, int)>[];
 
   @override
-  bool get canCopy => true;
-
-  @override
   Future<bool> openWebsite(
     String id,
     int revision, {
