@@ -168,7 +168,7 @@ PlatformException _editingError(frb.BridgeEditingAuthorizationError error) =>
         PlatformException(code: 'core_7', message: '当前密码库不支持安全编辑，请保留原文件'),
       frb.BridgeEditingAuthorizationError.notFound => PlatformException(
         code: 'core_11',
-        message: '无法找到原文件，请重新定位密码库或另存保留的修改',
+        message: '无法找到密码库原文件。请确认文件或外置磁盘可用，再重新打开密码库。',
       ),
       frb.BridgeEditingAuthorizationError.resourceLimit => PlatformException(
         code: 'core_9',

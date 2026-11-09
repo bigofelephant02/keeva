@@ -10,7 +10,7 @@ void main() {
     final result = await runOutputWithReconciliation(
       run: (check) async {
         calls.add(check);
-        if (!check) throw PlatformException(code: 'save_as_pending');
+        if (!check) throw PlatformException(code: 'create_pending');
         return 'created';
       },
       reconcile: false,
@@ -25,7 +25,7 @@ void main() {
       await runOutputWithReconciliation(
         run: (check) async {
           calls.add(check);
-          if (!check) throw PlatformException(code: 'save_as_pending');
+          if (!check) throw PlatformException(code: 'create_pending');
           return 'ready';
         },
         reconcile: false,
@@ -204,7 +204,7 @@ void main() {
     );
     expect(calls, 1);
   });
-  for (final code in ['save_as_pending', 'file_access']) {
+  for (final code in ['create_pending', 'file_access']) {
     test(
       'transient finish $code retries the same closure once without user action',
       () async {
@@ -286,7 +286,7 @@ void main() {
         finish: () async {
           calls++;
           current = false;
-          throw PlatformException(code: 'save_as_pending');
+          throw PlatformException(code: 'create_pending');
         },
         isCurrent: () => current,
       ),
@@ -303,7 +303,7 @@ void main() {
       final result = finishOutputWithRetry(
         finish: () async {
           calls++;
-          if (calls == 1) throw PlatformException(code: 'save_as_pending');
+          if (calls == 1) throw PlatformException(code: 'create_pending');
           await pending.future;
         },
         isCurrent: () => current,
