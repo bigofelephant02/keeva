@@ -13,12 +13,16 @@ class VaultOpenFlow<T> {
     required String Function(T) selectionId,
     required String? Function() retainedSelection,
     required Future<void> Function(String) release,
+    required Future<void> Function(String) remember,
+    required void Function(String) onRememberFailure,
   }) : _choose = choose,
        _reopen = reopen,
        _readLastOpened = readLastOpened,
        _selectionId = selectionId,
        _retainedSelection = retainedSelection,
-       _release = release;
+       _release = release,
+       _remember = remember,
+       _onRememberFailure = onRememberFailure;
 
   final Future<T?> Function() _choose;
   final Future<T> Function(String) _reopen;
@@ -27,6 +31,8 @@ class VaultOpenFlow<T> {
   final String Function(T) _selectionId;
   final String? Function() _retainedSelection;
   final Future<void> Function(String) _release;
+  final Future<void> Function(String) _remember;
+  final void Function(String) _onRememberFailure;
 
   int _revision = 0;
   int _selectionIntent = 0;
@@ -57,29 +63,29 @@ class VaultOpenFlow<T> {
     T selected, {
     required bool Function() isCurrent,
     required FutureOr<void> Function(T) adopt,
+    bool remember = true,
   }) async {
     try {
       if (!isCurrent()) return false;
       await adopt(selected);
+      if (remember) await _rememberAdoptedSelection(selected, isCurrent);
     } finally {
       await releaseUnretained(selected);
     }
     return isCurrent();
   }
 
-  Future<void> rememberAdoptedSelection(
-    T selected, {
-    required bool Function() isCurrent,
-    required Future<void> Function(String) remember,
-    required void Function(String message) onFailure,
-  }) async {
+  Future<void> _rememberAdoptedSelection(
+    T selected,
+    bool Function() isCurrent,
+  ) async {
     final id = _selectionId(selected);
     bool current() => isCurrent() && _retainedSelection() == id;
     if (!current()) return;
     try {
-      await remember(id);
+      await _remember(id);
     } on Exception {
-      if (current()) onFailure('未能记住本次打开的密码库。');
+      if (current()) _onRememberFailure('未能记住本次打开的密码库。');
     }
   }
 
@@ -89,6 +95,7 @@ class VaultOpenFlow<T> {
     required Future<T> Function(String) read,
     required bool Function() isCurrent,
     required FutureOr<void> Function(T) adopt,
+    bool remember = true,
   }) async {
     if (!isCurrent()) return false;
     if (selection == null || selection.isEmpty) {
@@ -99,7 +106,9 @@ class VaultOpenFlow<T> {
       );
     }
     final selected = await _readExisting(() => read(selection));
-    return adoptSelection(selected, isCurrent: isCurrent, adopt: adopt);
+    return adoptSelection(
+      selected, isCurrent: isCurrent, adopt: adopt, remember: remember,
+    );
   }
 
   /// A late result or failed adoption must never close the active selection.

@@ -256,6 +256,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     selectionId: (location) => location.selection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     release: bindLocationRelease(vaultLocations),
+    remember: (selection) => vaultLocations.rememberOpened(selection),
+    onRememberFailure: (message) => setState(() => error = message),
   );
 
   List<TextEditingController> structureControllers = [];
@@ -1645,18 +1647,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> adoptLocation(VaultLocation location) async {
-    final started = operation;
+  void adoptLocation(VaultLocation location) {
     setState(() {
       clearView(selection: (id: location.selection, filename: location.name));
       error = null;
     });
-    await vaultOpenFlow.rememberAdoptedSelection(
-      location,
-      isCurrent: () => mounted && started == operation,
-      remember: vaultLocations.rememberOpened,
-      onFailure: (message) => setState(() => error = message),
-    );
   }
 
   Future<void> Function(String) bindLocationRelease(VaultLocations locations) =>

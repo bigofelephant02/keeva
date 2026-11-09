@@ -128,6 +128,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     selectionId: (selected) => selected.id,
     retainedSelection: () => _document?.id,
     release: files.release,
+    remember: files.remember,
+    onRememberFailure: (message) {
+      error = message;
+      notifyListeners();
+    },
   );
   bool get restoring => vaultOpenFlow.restoring;
   bool _disposed = false;
@@ -226,9 +231,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<void> _adopt(
     SelectedDocument selected,
-    int generation, {
-    bool remember = true,
-  }) async {
+    int generation,
+  ) async {
     BigInt? candidate;
     try {
       if (generation != _generation) return;
@@ -257,17 +261,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (previous != null && previous.id != selected.id) {
         await releaseRetiredVaultSelection(() => files.release(previous.id));
       }
-      if (!remember) return;
-      await vaultOpenFlow.rememberAdoptedSelection(
-        selected,
-        isCurrent: () => !_disposed && generation == _generation &&
-            identical(_document, selected),
-        remember: files.remember,
-        onFailure: (message) {
-          error = message;
-          notifyListeners();
-        },
-      );
     } finally {
       if (candidate != null && _openingHost == candidate) {
         _openingHost = null;
@@ -362,7 +355,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           document.id,
           read: files.refresh,
           isCurrent: () => !_disposed && generation == _generation,
-          adopt: (selected) => _adopt(selected, generation, remember: false),
+          adopt: (selected) => _adopt(selected, generation),
+          remember: false,
         );
         if (adopted) await _unlock(password, generation);
       });

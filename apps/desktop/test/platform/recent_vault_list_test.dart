@@ -41,6 +41,8 @@ void main() {
     );
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => null,
       release: (_) async {},
       choose: () async => throw expired,
@@ -70,6 +72,8 @@ void main() {
     var current = true;
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => null,
       choose: () => selection.future,
       reopen: (id) async => id,
@@ -96,6 +100,8 @@ void main() {
       var current = true;
       final flow = VaultOpenFlow<String>(
         selectionId: (id) => id,
+        remember: (_) async {},
+        onRememberFailure: fail,
         retainedSelection: () => null,
         release: (_) async {},
         choose: () async => fail('the picker must stay closed'),
@@ -120,6 +126,8 @@ void main() {
     var current = true;
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => null,
       choose: () async => null,
       reopen: (id) async => id,
@@ -149,6 +157,8 @@ void main() {
       reopen: (id) async => id,
       readLastOpened: () async => null,
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => 'retained',
       release: (_) async => fail('the retained selection must stay open'),
     );
@@ -169,6 +179,8 @@ void main() {
     String? retained;
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => retained,
       release: (id) async => released.add(id),
       choose: () => pending.future,
@@ -195,6 +207,8 @@ void main() {
     final released = <String>[];
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => 'active',
       release: (id) async => released.add(id),
       choose: () async => 'candidate',
@@ -217,6 +231,8 @@ void main() {
   test('opening a vault does not reload startup records', () async {
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => null,
       release: (_) async {},
       choose: () async => 'selected',
@@ -234,6 +250,8 @@ void main() {
     String? message;
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => null,
       release: (_) async {},
       choose: () async => null,
@@ -261,6 +279,8 @@ void main() {
     var reads = 0;
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => null,
       release: (_) async {},
       choose: () async => null,
@@ -299,6 +319,8 @@ void main() {
     final preference = Completer<bool>();
     final flow = VaultOpenFlow<String>(
       selectionId: (id) => id,
+      remember: (_) async {},
+      onRememberFailure: fail,
       retainedSelection: () => null,
       release: (_) async {},
       choose: () async => null,
