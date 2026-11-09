@@ -55,6 +55,28 @@ fn current(
     }
     Ok(())
 }
+// Reject unsafe schemes and credentials before issuing a ticket. The platform
+// still validates the address with the same URL parser it uses for OS launch.
+fn validate_address(value: &str) -> Result<(), CoreError> {
+    if value.chars().any(char::is_control) {
+        return Err(CoreError::InvalidArgument);
+    }
+    let (scheme, rest) = value
+        .trim()
+        .split_once("://")
+        .ok_or(CoreError::InvalidArgument)?;
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || authority.is_empty()
+        || authority.contains('@')
+        || authority.contains('\\')
+        || authority.chars().any(char::is_whitespace)
+    {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(())
+}
+
 fn read(
     owner: u64,
     host: &Arc<CoreHost>,
@@ -76,6 +98,7 @@ fn read(
         return Err(CoreError::Conflict);
     }
     current(owner, host, token, revision)?;
+    validate_address(&value)?;
     Ok(value)
 }
 pub(crate) fn prepare(
@@ -159,7 +182,8 @@ pub(crate) unsafe fn consume(
         read(owner, &host, token, &ticket.id, ticket.revision).map_err(crate::Status::from)?;
     // The platform must still check its generation and exact Rust revision
     // immediately before OS launch; the callback may safely re-enter this ABI.
-    let status = unsafe { consumer(context, value.as_ptr(), value.len(), ticket.revision) };
+    let address = value.trim();
+    let status = unsafe { consumer(context, address.as_ptr(), address.len(), ticket.revision) };
     match status {
         0 => Ok(()),
         1 => Err(crate::Status::InvalidArgument),

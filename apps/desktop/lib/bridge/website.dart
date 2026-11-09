@@ -48,13 +48,18 @@ Future<int> prepareWebsite(
         message: '网址内容超出当前处理限制，请缩短网址或稍后重试',
       );
     }
+    if (e == frb.BridgeReadError.invalidArgument) {
+      throw PlatformException(
+        code: 'website',
+        message: '仅支持打开不含登录凭据的 http:// 或 https:// 网址',
+      );
+    }
     if ({
       frb.BridgeReadError.invalidHandle,
       frb.BridgeReadError.locked,
       frb.BridgeReadError.staleEpoch,
       frb.BridgeReadError.conflict,
       frb.BridgeReadError.notFound,
-      frb.BridgeReadError.invalidArgument,
     }.contains(e)) {
       throw _stale();
     }
