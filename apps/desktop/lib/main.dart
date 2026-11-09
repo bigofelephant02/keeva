@@ -296,6 +296,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   int quickIntent = 0, quickQuery = 0;
 
   bool get quickStatusCurrent =>
+      !sessionController.connectionInterrupted &&
       quickStatusSelection == sourceSelection &&
       identical(quickStatusSession, token);
   QuickUnlockPresentation get quickPresentation => QuickUnlockPresentation(
@@ -1725,6 +1726,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     String? suppliedSecret,
     bool quick = false,
   }) async {
+    if (sessionController.connectionInterrupted) return;
     final selection = sourceSelection;
     final started = advanceKeepingWorkspace();
     final secret = quick ? '' : suppliedSecret ?? '';

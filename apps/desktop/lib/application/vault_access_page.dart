@@ -87,8 +87,8 @@ class VaultAccessPresentation {
       password: password,
       onUnlock: busy || visibleName == null ? null : unlock,
       name: visibleName,
-      vaultTitle: vaultTitle,
-      selection: selection,
+      vaultTitle: requireReopen ? null : vaultTitle,
+      selection: requireReopen ? null : selection,
       showCreate: showCreate,
       busy: busy,
       canSwitchSelection: !busy && canSwitchSelection,
@@ -96,10 +96,10 @@ class VaultAccessPresentation {
           ? null
           : vaultAccessNotice(
               error: visibleError,
-              reselect: canReselect ? commands.callback(AppCommand.open) : null,
+              reselect: requireReopen || canReselect ? commands.callback(AppCommand.open) : null,
             ),
       passwordError: passwordError,
-      alternative: quickUnlock == null
+      alternative: requireReopen || quickUnlock == null
           ? null
           : Visibility(
               visible: showQuickUnlock,
