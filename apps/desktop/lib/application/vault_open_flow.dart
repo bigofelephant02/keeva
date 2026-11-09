@@ -57,6 +57,7 @@ class VaultOpenFlow<T extends VaultLocation> {
   final void Function(String)? _onReleaseFailure;
   final void Function(String) _onRememberFailure;
 
+  final _pendingReleases = <String>{};
   int _revision = 0;
   int _selectionIntent = 0;
   bool _restoring = true;
@@ -79,6 +80,14 @@ class VaultOpenFlow<T extends VaultLocation> {
 
   Future<bool Function()?> _prepareCurrentSelection(bool Function() current) async {
     if (!current()) return null;
+    for (final id in _pendingReleases.toList()) {
+      if (_retainedSelection() == id) continue;
+      await releaseUnretainedSelection(id);
+      if (!current()) return null;
+      if (_pendingReleases.contains(id)) {
+        throw const PlatformFailure('file_access', '无法完成旧文件授权的清理。');
+      }
+    }
     if (!await _prepareReplacement(current)) return null;
     return current() ? current : null;
   }
@@ -248,8 +257,10 @@ class VaultOpenFlow<T extends VaultLocation> {
     if (_retainedSelection() == id) return;
     final operation = _windowOperation();
     bool current() => _windowOperation() == operation && _retainedSelection() != id;
+    _pendingReleases.add(id);
     try {
       await _files.release(id);
+      _pendingReleases.remove(id);
     } on Exception {
       if (current()) {
         _onReleaseFailure?.call('无法完成旧文件授权的清理。');
