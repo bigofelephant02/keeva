@@ -45,7 +45,7 @@ typedef DocumentSaveAccessFactory = SafeWriteAccess Function(
 );
 
 abstract interface class AttachmentWriteAccess implements SafeWriteAccess {
-  Future<AttachmentStagingAccess?> attachmentStaging(BridgeUnlockState session);
+  Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session);
 
   /// Retires the staged files and any temporary authority that owns them.
   Future<void> releaseStaging(BridgeUnlockState session, Iterable<String> tokens);

@@ -77,7 +77,13 @@ Future<DraftAttachment?> stageDraftAttachment({
   bool Function(String token)? alreadyOwned,
 }) async {
   if (!isCurrent()) return null;
-  final raw = await access.select(session);
+  final Map<String, dynamic>? raw;
+  try {
+    raw = await access.select(session);
+  } on MissingPluginException {
+    // TODO: Register a native attachment picker on hosts with editable sessions.
+    throw UnimplementedError('Attachment staging picker is not registered for this host');
+  }
   if (raw == null) return null;
   final attachment = DraftAttachment.parse(raw, staged: true);
   if (isCurrent() && attachment != null) return attachment;
@@ -160,7 +166,10 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     if (!_current(instance, editing: true)) return null;
     if (_grant == null) {
       final writer = createWriter?.call();
-      if (writer is! AttachmentWriteAccess) return null;
+      if (writer is! AttachmentWriteAccess) {
+        // TODO: Supply attachment staging when enabling editing on a new host.
+        throw UnimplementedError('Attachment staging access is not configured for this host');
+      }
       _grant = (writer: writer, session: session);
     }
     final grant = _grant!;
@@ -168,7 +177,6 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     try {
       final staging = await grant.writer.attachmentStaging(session);
       if (!_current(instance, editing: true) || _grant != grant) return null;
-      if (staging == null && _ownedTokens.isEmpty) _release();
       return _staging = staging;
     } catch (_) {
       if (_grant == grant && _ownedTokens.isEmpty) _release();

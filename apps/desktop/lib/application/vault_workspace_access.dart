@@ -333,18 +333,22 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required Future<T?> Function(Future<int> Function() accept) use,
   }) async {
     final access = writeAccess?.call();
-    if (access is! AttachmentWriteAccess) throw _documentWriteUnavailable();
+    if (access is! AttachmentWriteAccess) {
+      // TODO: Supply attachment staging when enabling editing on a new host.
+      throw UnimplementedError('Attachment staging access is not configured for this host');
+    }
     bool current() => active && isSelected();
     if (!current()) return null;
     return withWriteAccess(session, access, () async {
       final staging = await access.attachmentStaging(session);
       if (!current()) return null;
-      if (staging == null) throw _documentWriteUnavailable();
       final DraftAttachment? attachment;
       try {
         attachment = await stageDraftAttachment(
           access: staging, session: session, isCurrent: current,
         );
+      } on UnimplementedError {
+        rethrow;
       } catch (error) {
         if (error is PlatformException && error.code == 'attachment_unavailable') {
           rethrow;

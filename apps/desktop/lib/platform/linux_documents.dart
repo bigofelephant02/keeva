@@ -219,7 +219,7 @@ class LinuxDocumentAttachmentStagingAccess implements AttachmentStagingAccess {
         session.handle != current.handle ||
         session.epoch != current.epoch ||
         session.selection != current.selection) {
-      return Future.value();
+      return Future.error(PlatformException(code: 'stale'));
     }
     return channel.invokeMapMethod<String, dynamic>(
       'stageDocumentAttachment',
@@ -312,7 +312,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   }
 
   @override
-  Future<AttachmentStagingAccess?> attachmentStaging(BridgeUnlockState session) async {
+  Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async {
     final grant = await scope(session);
     if (_closing != null) throw PlatformException(code: 'stale');
     return LinuxDocumentAttachmentStagingAccess(
