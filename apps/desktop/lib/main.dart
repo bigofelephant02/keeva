@@ -1722,18 +1722,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: openedCurrent,
         onConflict: () => resolveSaveConflict(opened),
         onRecoveryStatus: (status) => setState(() => recovery = status),
+        authorizeRecovery: () => authorizeSelectedEditing({'selection': selection}),
         quick: quick,
       );
       if (route == null || !openedCurrent()) return;
       final resumeSubmittedSave = route == VaultUnlockRoute.resumeSubmittedSave;
-      if (resumeSubmittedSave) {
-        // The user already submitted these changes. Resume that save without
-        // asking them to choose how to handle an internal recovery record.
-        final allowed = await authorizeSelectedEditing({
-          'selection': selection,
-        });
-        if (!openedCurrent() || allowed != true) return;
-      }
       final started = sessionController.advance(),
           secret = quick ? '' : suppliedSecret ?? '';
       bool current() =>

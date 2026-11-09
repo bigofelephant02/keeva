@@ -114,6 +114,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required RecoveryDirectoryAccess? cleanupAccess,
     required Future<void> Function() onConflict,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
+    Future<bool> Function()? authorizeRecovery,
     bool quick = false,
   }) async {
     bool current() => isCurrent() &&
@@ -131,11 +132,16 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       await onConflict();
       return null;
     }
-    if (quick && route == VaultUnlockRoute.resumeSubmittedSave) {
-      throw PlatformException(
-        code: 'quick_unlock',
-        message: '请使用主密码解锁，以完成上次修改。',
-      );
+    if (route == VaultUnlockRoute.resumeSubmittedSave) {
+      if (quick) {
+        throw PlatformException(
+          code: 'quick_unlock',
+          message: '请使用主密码解锁，以完成上次修改。',
+        );
+      }
+      if (authorizeRecovery != null && (!await authorizeRecovery() || !current())) {
+        return null;
+      }
     }
     return route;
   }
