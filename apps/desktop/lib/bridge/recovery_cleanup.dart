@@ -26,6 +26,7 @@ Future<void> cleanupSavedRecovery({
     throw UnimplementedError('Recovery cleanup access is not configured for this host');
   }
   final lease = await access(selection);
+  var missingCleanup = false;
   try {
     if (!isCurrent()) {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
@@ -35,11 +36,14 @@ Future<void> cleanupSavedRecovery({
         !_identity(lease.registration))
       throw _invalidScope();
     await _cleanupWithScope(lease, isCurrent);
+  } on UnimplementedError {
+    missingCleanup = true;
+    rethrow;
   } finally {
     try {
       await lease.release();
     } on Exception {
-      throw _uncertain();
+      if (!missingCleanup) throw _uncertain();
     }
   }
   if (!isCurrent()) throw _uncertain();

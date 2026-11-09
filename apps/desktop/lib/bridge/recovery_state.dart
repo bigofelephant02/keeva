@@ -99,6 +99,7 @@ Future<VaultRecoveryStatus> readRecoveryState({
     throw _unavailable();
   }
   final VaultRecoveryStatus status;
+  var missingQuery = false;
   try {
     if (!isCurrent()) throw _stale();
     final maximum = BigInt.from(_maxInteger);
@@ -112,12 +113,17 @@ Future<VaultRecoveryStatus> readRecoveryState({
       registration: lease.registration,
       isCurrent: isCurrent,
     );
+  } on UnimplementedError {
+    missingQuery = true;
+    rethrow;
   } finally {
     try {
       await lease.release();
     } on Exception {
-      if (!isCurrent()) throw _stale();
-      throw _unavailable();
+      if (!missingQuery) {
+        if (!isCurrent()) throw _stale();
+        throw _unavailable();
+      }
     }
   }
   if (!isCurrent()) throw _stale();
