@@ -1465,9 +1465,16 @@ class CoreBridge {
             if status == KL_OK { result(true) }
             else { result(failure(NativeCoreFailure(status: status))) }
         case "revokeUnlocked":
-            guard args["selection"] as? String == selectionID, args["host"] as? UInt64 == host,
-                  let activeSession, args["handle"] as? UInt64 == activeSession.handle,
-                  args["epoch"] as? UInt64 == activeSession.epoch else { result(false); return }
+            guard Set(args.keys) == Set(["selection", "host", "handle", "epoch"]),
+                  let selection = args["selection"] as? String, !selection.isEmpty,
+                  let requestedHost = args["host"] as? UInt64, requestedHost != 0,
+                  let handle = args["handle"] as? UInt64, handle != 0,
+                  let epoch = args["epoch"] as? UInt64, epoch != 0 else {
+                result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
+            }
+            guard selection == selectionID, requestedHost == host,
+                  let activeSession, handle == activeSession.handle,
+                  epoch == activeSession.epoch else { result(false); return }
             // Rust has revoked this exact result. Clear only its platform view;
             // do not lock other sessions that may have been created meanwhile.
             revokeSessionPresentation(invalidatePending: false)
@@ -1477,9 +1484,11 @@ class CoreBridge {
             guard keys == Set(["selection", "ticket"]) || keys == Set(["selection", "ticket", "registration"]),
                   let choice = restoreUnlockSelection,
                   args["selection"] as? String == choice.selection,
-                  args["ticket"] as? String == choice.ticket,
-                  args["registration"] == nil || args["registration"] as? UInt64 == choice.scope.registration else {
+                  args["ticket"] as? String == choice.ticket else {
                 result(false); return
+            }
+            guard args["registration"] == nil || args["registration"] as? UInt64 == choice.scope.registration else {
+                result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
             }
             restoreUnlockSelection = nil
             respondScopeWithdrawal(choice.scope.close(), result)
@@ -1555,11 +1564,13 @@ class CoreBridge {
             guard keys == Set(["selection", "ticket"]) || keys == Set(["selection", "ticket", "registration"]),
                   let choice = unlockEditingSelection,
                   args["selection"] as? String == choice.selection,
-                  args["ticket"] as? String == choice.ticket,
-                  args["registration"] == nil ||
+                  args["ticket"] as? String == choice.ticket else {
+                result(false); return
+            }
+            guard args["registration"] == nil ||
                     (args["registration"] is NSNull && choice.scope == nil) ||
                     (args["registration"] as? UInt64).map({ $0 == choice.scope?.registration }) == true else {
-                result(false); return
+                result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
             }
             unlockEditingSelection = nil; choice.close()
             result(true)
