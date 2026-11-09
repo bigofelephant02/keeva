@@ -85,10 +85,13 @@ Future<SafeWriteScope> prepareSafeWriteScope(
     throw PlatformException(code: 'core_1', message: '保存会话无效，请重新打开密码库');
   }
   if (!session.editable) throw saveError(frb.BridgeSaveError.unsupportedFormat);
-  Map<String, dynamic>? scope;
+  final SafeWriteScope? scope;
   try {
     scope = await access.scope(session);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException catch (error) {
+    if (error.code == 'save_scope_invalid') rethrow;
     if (['stale', 'closed', 'core_2', 'core_3', 'core_4'].contains(error.code))
       throw _revoked();
     throw PlatformException(
@@ -102,43 +105,21 @@ Future<SafeWriteScope> prepareSafeWriteScope(
     );
   }
   if (!isCurrent()) throw _revoked();
-  if (scope == null ||
-      !_positive(scope['host']) ||
-      !_positive(scope['writer']) ||
-      !_positive(scope['handle']) ||
-      !_positive(scope['epoch']) ||
-      !_positive(scope['registration']) ||
-      scope['host'] != session.host ||
-      scope['handle'] != session.handle ||
-      scope['epoch'] != session.epoch ||
-      scope['backupEnabled'] is! bool ||
-      scope['backupLimit'] is! int ||
-      (scope['backupLimit'] as int) < 1 ||
-      (scope['backupLimit'] as int) > 0xffffffff) {
-    throw PlatformException(
-      code: 'save_scope_invalid',
-      message: '保存状态已改变，修改仍保留，请重新打开密码库。',
-    );
+  if (scope == null) throw invalidSafeWriteScope();
+  final request = scope.request;
+  final maximum = BigInt.from(_maxTransportInteger);
+  if (request.hostHandle != BigInt.from(session.host) ||
+      request.sessionHandle != BigInt.from(session.handle) ||
+      request.epoch != BigInt.from(session.epoch) ||
+      request.writer <= BigInt.zero ||
+      request.writer > maximum ||
+      request.registration <= BigInt.zero ||
+      request.registration > maximum ||
+      scope.policy.retentionLimit < 1 ||
+      scope.policy.retentionLimit > 0xffffffff) {
+    throw invalidSafeWriteScope();
   }
-  return SafeWriteScope(
-    request: frb.BridgeSafeSaveRequest(
-      hostHandle: BigInt.from(session.host),
-      writer: BigInt.from(scope['writer'] as int),
-      sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch),
-      registration: BigInt.from(scope['registration'] as int),
-    ),
-    policy: frb.BridgeSafeSavePolicy(
-      automaticEnabled: scope['backupEnabled'] as bool,
-      retentionLimit: scope['backupLimit'] as int,
-    ),
-  );
-}
-
-class SafeWriteScope {
-  const SafeWriteScope({required this.request, required this.policy});
-  final frb.BridgeSafeSaveRequest request;
-  final frb.BridgeSafeSavePolicy policy;
+  return scope;
 }
 
 Future<frb.BridgeSaveState> safeSaveVault(

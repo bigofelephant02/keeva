@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../application/recent_file_history.dart';
 import '../bridge/editing_state.dart';
-import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSavePolicy;
+import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSavePolicy, BridgeSafeSaveRequest;
 import 'attachment_staging_access.dart';
 import 'contracts.dart';
 import 'core_runtime.dart';
@@ -283,21 +283,23 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   };
 
   @override
-  Future<Map<String, dynamic>?> scope(BridgeUnlockState session) async {
+  Future<SafeWriteScope?> scope(BridgeUnlockState session) async {
     final owner = _identity(session);
     if (_closing != null || (_owner != null && _owner != owner)) return null;
     _owner = owner;
-    final arguments = _arguments(session);
     final request = _registration ??= _register(session);
     final id = await request;
     if (_closing != null || id == null || id <= 0) return null;
-    final policy = readPolicy();
-    return {
-      ...arguments,
-      'registration': id,
-      'backupEnabled': policy.automaticEnabled,
-      'backupLimit': policy.retentionLimit,
-    };
+    return SafeWriteScope(
+      request: BridgeSafeSaveRequest(
+        hostHandle: BigInt.from(session.host),
+        writer: BigInt.from(writer),
+        sessionHandle: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+        registration: BigInt.from(id),
+      ),
+      policy: readPolicy(),
+    );
   }
 
   @override
@@ -307,7 +309,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     return LinuxDocumentAttachmentStagingAccess(
       session: session,
       writer: writer,
-      registration: grant['registration'] as int,
+      registration: grant.request.registration.toInt(),
       channel: channel,
     );
   }

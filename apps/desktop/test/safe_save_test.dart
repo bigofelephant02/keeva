@@ -19,7 +19,7 @@ class _FailingClose implements SafeWriteAccess {
   final SafeWriteAccess access;
 
   @override
-  Future<Map<String, dynamic>?> scope(BridgeUnlockState session) =>
+  Future<SafeWriteScope?> scope(BridgeUnlockState session) =>
       access.scope(session);
 
   @override

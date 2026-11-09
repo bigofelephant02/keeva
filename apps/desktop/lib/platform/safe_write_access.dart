@@ -1,13 +1,25 @@
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
-import '../src/rust/api.dart' show BridgeSafeSavePolicy;
+import '../src/rust/api.dart' show BridgeSafeSavePolicy, BridgeSafeSaveRequest;
 import 'attachment_staging_access.dart';
+
+class SafeWriteScope {
+  const SafeWriteScope({required this.request, required this.policy});
+
+  final BridgeSafeSaveRequest request;
+  final BridgeSafeSavePolicy policy;
+}
+
+PlatformException invalidSafeWriteScope() => PlatformException(
+  code: 'save_scope_invalid',
+  message: '保存状态已改变，修改仍保留，请重新打开密码库。',
+);
 
 /// The platform lends existing file authority and may refresh its location
 /// after a confirmed Rust transaction.
 abstract interface class SafeWriteAccess {
-  Future<Map<String, dynamic>?> scope(BridgeUnlockState session);
+  Future<SafeWriteScope?> scope(BridgeUnlockState session);
 
   /// Releases temporary authority owned by this access object. Session-owned
   /// grants stay live until the window retires the session.
@@ -40,11 +52,34 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
   final MethodChannel channel;
 
   @override
-  Future<Map<String, dynamic>?> scope(BridgeUnlockState session) =>
-      channel.invokeMapMethod<String, dynamic>('saveScopeIdentity', {
-        'handle': session.handle,
-        'epoch': session.epoch,
-      });
+  Future<SafeWriteScope?> scope(BridgeUnlockState session) async {
+    final raw = await channel.invokeMapMethod<String, dynamic>('saveScopeIdentity', {
+      'handle': session.handle,
+      'epoch': session.epoch,
+    });
+    if (raw == null) return null;
+    final host = raw['host'], writer = raw['writer'];
+    final handle = raw['handle'], epoch = raw['epoch'];
+    final registration = raw['registration'];
+    final backupEnabled = raw['backupEnabled'], backupLimit = raw['backupLimit'];
+    if (host is! int || writer is! int || handle is! int || epoch is! int ||
+        registration is! int || backupEnabled is! bool || backupLimit is! int) {
+      throw invalidSafeWriteScope();
+    }
+    return SafeWriteScope(
+      request: BridgeSafeSaveRequest(
+        hostHandle: BigInt.from(host),
+        writer: BigInt.from(writer),
+        sessionHandle: BigInt.from(handle),
+        epoch: BigInt.from(epoch),
+        registration: BigInt.from(registration),
+      ),
+      policy: BridgeSafeSavePolicy(
+        automaticEnabled: backupEnabled,
+        retentionLimit: backupLimit,
+      ),
+    );
+  }
 
   @override
   Future<void> close(BridgeUnlockState session) async {
