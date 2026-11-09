@@ -334,7 +334,7 @@ unsafe extern "C" fn check(raw: *mut c_void) -> u32 {
     guard(|| {
         let l = unsafe { &*raw.cast::<Lease<'_>>() };
         validate(l.reg)?;
-        backup_read::raw_status(unsafe {
+        raw_status(unsafe {
             l.original.callbacks.check.ok_or(Status::InvalidArgument)?(l.original.callbacks.context)
         })
     })
@@ -346,7 +346,7 @@ unsafe extern "C" fn publish(raw: *mut c_void, action: Action, context: *mut c_v
         if !*active {
             return Err(Status::StaleEpoch);
         }
-        backup_read::raw_status(unsafe {
+        raw_status(unsafe {
             l.original.callbacks.publish.expect("validated scope")(
                 l.original.callbacks.context,
                 action,
@@ -453,7 +453,7 @@ pub(crate) fn run(
         if c.count.load(Ordering::SeqCst) != 1 {
             return Err(Status::InvalidArgument);
         }
-        backup_read::raw_status(outer)?;
+        raw_status(outer)?;
         c.result
             .lock()
             .map_err(|_| Status::Internal)?

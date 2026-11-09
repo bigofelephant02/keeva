@@ -44,7 +44,7 @@ unsafe extern "C" fn check_scope(raw: *mut c_void) -> u32 {
     guard(|| {
         let p = unsafe { &*raw.cast::<Scoped<'_>>() };
         check(p.call)?;
-        backup_read::raw_status(unsafe {
+        raw_status(unsafe {
             p.original.callbacks.check.ok_or(Status::InvalidArgument)?(p.original.callbacks.context)
         })
     })
@@ -73,7 +73,7 @@ unsafe extern "C" fn publish_scope(raw: *mut c_void, action: Action, context: *m
                 }
             })
             .map_err(Status::from)?;
-        backup_read::raw_status(code)
+        raw_status(code)
     })
 }
 unsafe extern "C" fn denied_scope(raw: *mut c_void) {
@@ -213,7 +213,7 @@ pub(crate) fn cleanup(
         };
         let result = call.result.lock().map_err(|_| Status::Internal)?.take();
         let tail = check(&call)
-            .and_then(|()| backup_read::raw_status(outer))
+            .and_then(|()| raw_status(outer))
             .and_then(|()| {
                 if call.count.load(Ordering::SeqCst) == 1 {
                     Ok(())

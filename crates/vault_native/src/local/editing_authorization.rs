@@ -89,7 +89,7 @@ unsafe extern "C" fn lease_check(raw: *mut c_void) -> u32 {
         let p = unsafe { &*raw.cast::<Lease<'_>>() };
         let w = *p.call.witness.lock().map_err(|_| Status::Internal)?;
         check(p.call.reg, w)?;
-        backup_read::raw_status(unsafe {
+        raw_status(unsafe {
             p.original.callbacks.check.ok_or(Status::InvalidArgument)?(p.original.callbacks.context)
         })
     })
@@ -119,7 +119,7 @@ unsafe extern "C" fn lease_publish(raw: *mut c_void, action: Action, context: *m
                 }
             })
             .map_err(Status::from)?;
-        backup_read::raw_status(code)
+        raw_status(code)
     })
 }
 unsafe extern "C" fn lease_denied(raw: *mut c_void) {
@@ -182,7 +182,7 @@ fn run(
         } else {
             let mut writer = 0;
             let mut authority = 0;
-            backup_read::raw_status(unsafe {
+            raw_status(unsafe {
                 kl_local_bind(
                     call.reg.owner,
                     KlSessionToken {
@@ -341,7 +341,7 @@ pub(crate) fn authorize(
         let result = call.result.lock().map_err(|_| Status::Internal)?.take();
         let current = *call.witness.lock().map_err(|_| Status::Internal)?;
         let tail = check(&reg, current)
-            .and_then(|()| backup_read::raw_status(outer))
+            .and_then(|()| raw_status(outer))
             .and_then(|()| {
                 if call.count.load(Ordering::SeqCst) == 1 {
                     Ok(())

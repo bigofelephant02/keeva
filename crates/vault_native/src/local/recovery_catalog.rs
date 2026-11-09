@@ -225,7 +225,7 @@ unsafe extern "C" fn check(raw: *mut c_void) -> u32 {
     guard(|| {
         let l = unsafe { &*raw.cast::<Lease<'_>>() };
         validate(l.reg)?;
-        backup_read::raw_status(unsafe {
+        raw_status(unsafe {
             l.original.callbacks.check.ok_or(Status::InvalidArgument)?(l.original.callbacks.context)
         })
     })
@@ -376,7 +376,7 @@ pub(crate) fn query(owner: u64, registration: u64) -> Result<Page, Error> {
                 std::ptr::from_ref(&c).cast_mut().cast(),
             )
         };
-        backup_read::raw_status(outer)?;
+        raw_status(outer)?;
         if c.count.load(Ordering::SeqCst) != 1 {
             return Err(Status::InvalidArgument);
         }

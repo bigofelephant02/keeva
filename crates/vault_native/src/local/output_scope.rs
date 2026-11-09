@@ -198,7 +198,7 @@ unsafe extern "C" fn lease_check(raw: *mut c_void) -> u32 {
         if !*p.reg.active.lock().map_err(|_| Status::Internal)? {
             return Err(Status::StaleEpoch);
         }
-        backup_read::raw_status(unsafe {
+        raw_status(unsafe {
             p.original.callbacks.check.ok_or(Status::InvalidArgument)?(p.original.callbacks.context)
         })
     })
@@ -210,7 +210,7 @@ unsafe extern "C" fn lease_publish(raw: *mut c_void, action: Action, context: *m
         if !*active {
             return Err(Status::StaleEpoch);
         }
-        backup_read::raw_status(unsafe {
+        raw_status(unsafe {
             p.original
                 .callbacks
                 .publish
@@ -313,7 +313,7 @@ pub(crate) fn export_entry_attachment_typed(
             )
         };
         let result = call.result.lock().map_err(|_| Status::Internal)?.take();
-        let tail = backup_read::raw_status(outer)
+        let tail = raw_status(outer)
             .and_then(|()| {
                 validate(&r).and_then(|current| {
                     if current == revision {

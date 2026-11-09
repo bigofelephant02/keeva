@@ -469,7 +469,7 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
             local::attachment_lifecycle(|| {
                 let result = host(handle)?.lock_all().map_err(Status::from);
                 local::clear_staged_host(Some(handle));
-                local::clear_backup_read_host(Some(handle));
+                local::clear_source_registrations(Some(handle));
                 typed_website::clear_host(Some(handle));
                 typed_unlock::attempts::clear(Some(handle));
                 result
@@ -499,7 +499,7 @@ pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
             local::attachment_lifecycle(|| {
                 let result = host(handle)?.lock_sessions().map_err(Status::from);
                 local::clear_staged_host(Some(handle));
-                local::clear_backup_read_host(Some(handle));
+                local::clear_source_registrations(Some(handle));
                 typed_website::clear_host(Some(handle));
                 typed_unlock::attempts::clear(Some(handle));
                 result
@@ -636,7 +636,7 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
                     .source_revoke(source)
                     .map_err(Status::from);
                 local::clear_staged_host(Some(host_handle));
-                local::clear_backup_read_host(Some(host_handle));
+                local::clear_source_registrations(Some(host_handle));
                 typed_website::clear_host(Some(host_handle));
                 typed_unlock::attempts::clear_source(host_handle, source);
                 result
@@ -901,7 +901,7 @@ pub unsafe extern "C" fn kl_session_lock(
         let status = local::attachment_lifecycle(|| {
             let result = host(host_handle)?.lock(session).map_err(Status::from);
             local::clear_staged_session(host_handle, session);
-            local::clear_backup_read_host(Some(host_handle));
+            local::clear_source_registrations(Some(host_handle));
             result
         })?;
         #[cfg(not(all(unix, feature = "local-product")))]
@@ -927,7 +927,7 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
             local::attachment_lifecycle(|| {
                 let result = host(host_handle)?.close(session).map_err(Status::from);
                 local::clear_staged_session(host_handle, session);
-                local::clear_backup_read_host(Some(host_handle));
+                local::clear_source_registrations(Some(host_handle));
                 typed_website::clear_session(host_handle, session);
                 result
             })

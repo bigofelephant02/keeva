@@ -252,7 +252,7 @@ pub(crate) fn query_recovery_state_typed(
             )
         };
         validate(&reg)?;
-        backup_read::raw_status(outer)?;
+        raw_status(outer)?;
         if call.count.load(Ordering::SeqCst) != 1 {
             return Err(Status::InvalidArgument);
         }

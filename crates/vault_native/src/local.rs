@@ -8,24 +8,42 @@ pub(super) use output_scope::export_entry_attachment_typed;
 pub(super) use recovery_catalog::query as query_recovery_catalog_typed;
 pub(super) use recovery_read::query_recovery_state_typed;
 mod backup;
-mod backup_read;
 mod restore_unlock;
-pub(super) use backup_read::{
-    query_backup_list_typed, restore_verified_backup_typed, verify_backup_typed,
-};
 pub(super) use restore_unlock::{
     abandon_editing_authorization_typed, abandon_typed as abandon_recovery_unlock_typed,
     authorize_vault_editing_typed, cleanup_saved_recovery_typed,
     confirm_editing_authorization_typed, restore as restore_vault_typed,
 };
-pub(super) fn clear_backup_read_host(owner: Option<u64>) {
-    backup_read::clear(owner);
+pub(super) fn clear_source_registrations(owner: Option<u64>) {
     output_scope::clear(owner);
     recovery_read::clear(owner);
     recovery_catalog::clear(owner);
     vault_creation::clear(owner);
     restore_unlock::clear(owner);
 }
+fn raw_status(value: u32) -> Result<(), Status> {
+    match value {
+        0 => Ok(()),
+        1 => Err(Status::InvalidArgument),
+        2 => Err(Status::InvalidHandle),
+        3 => Err(Status::Locked),
+        4 => Err(Status::StaleEpoch),
+        5 => Err(Status::AuthenticationFailed),
+        6 => Err(Status::InvalidDatabase),
+        7 => Err(Status::UnsupportedFormat),
+        8 => Err(Status::BufferTooSmall),
+        9 => Err(Status::ResourceLimit),
+        10 => Err(Status::Conflict),
+        11 => Err(Status::NotFound),
+        12 => Err(Status::InvalidKeyFile),
+        13 => Err(Status::StorageUnavailable),
+        14 => Err(Status::RecoveryRequired),
+        15 => Err(Status::CommitUncertain),
+        16 => Err(Status::BackupFailed),
+        _ => Err(Status::Internal),
+    }
+}
+
 mod creation;
 mod credentials;
 #[path = "platform_save_port.rs"]
@@ -97,7 +115,6 @@ struct Context {
 }
 static CONTEXTS: Mutex<BTreeMap<u64, Arc<Context>>> = Mutex::new(BTreeMap::new());
 pub(super) fn drain() {
-    backup_read::clear(None);
     output_scope::clear(None);
     recovery_read::clear(None);
     recovery_catalog::clear(None);
@@ -108,7 +125,6 @@ pub(super) fn drain() {
     platform_save_port::drain(None);
 }
 pub(super) fn remove_host(host: u64) {
-    backup_read::clear(Some(host));
     output_scope::clear(Some(host));
     recovery_read::clear(Some(host));
     recovery_catalog::clear(Some(host));

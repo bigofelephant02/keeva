@@ -59,7 +59,7 @@ pub unsafe extern "C" fn kl_local_saved_location_publish(
                 // Registry identity is also checked under the lifecycle fence;
                 // retiring a platform context cannot authorize a cached Arc later.
                 same_owner(&c, writer)?;
-                backup_read::raw_status(unsafe { action(action_context) })
+                raw_status(unsafe { action(action_context) })
             })
             .map_err(Status::from)?
     })

@@ -33,11 +33,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_box_autoadd_bool(dynamic raw);
 
   @protected
-  BridgeBackupReadRequest dco_decode_box_autoadd_bridge_backup_read_request(
-    dynamic raw,
-  );
-
-  @protected
   BridgeEntryContentMutation
   dco_decode_box_autoadd_bridge_entry_content_mutation(dynamic raw);
 
@@ -116,32 +111,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeAttachmentTextPreview dco_decode_bridge_attachment_text_preview(
     dynamic raw,
   );
-
-  @protected
-  BridgeBackupItem dco_decode_bridge_backup_item(dynamic raw);
-
-  @protected
-  BridgeBackupKind dco_decode_bridge_backup_kind(dynamic raw);
-
-  @protected
-  BridgeBackupList dco_decode_bridge_backup_list(dynamic raw);
-
-  @protected
-  BridgeBackupReadError dco_decode_bridge_backup_read_error(dynamic raw);
-
-  @protected
-  BridgeBackupReadRequest dco_decode_bridge_backup_read_request(dynamic raw);
-
-  @protected
-  BridgeBackupRestoreError dco_decode_bridge_backup_restore_error(dynamic raw);
-
-  @protected
-  BridgeBackupRestoreResult dco_decode_bridge_backup_restore_result(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeBackupVerification dco_decode_bridge_backup_verification(dynamic raw);
 
   @protected
   BridgeEditingAuthorization dco_decode_bridge_editing_authorization(
@@ -387,9 +356,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  List<BridgeBackupItem> dco_decode_list_bridge_backup_item(dynamic raw);
-
-  @protected
   List<BridgeEntryField> dco_decode_list_bridge_entry_field(dynamic raw);
 
   @protected
@@ -485,11 +451,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
-
-  @protected
-  BridgeBackupReadRequest sse_decode_box_autoadd_bridge_backup_read_request(
-    SseDeserializer deserializer,
-  );
 
   @protected
   BridgeEntryContentMutation
@@ -590,40 +551,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeAttachmentTextPreview sse_decode_bridge_attachment_text_preview(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeBackupItem sse_decode_bridge_backup_item(SseDeserializer deserializer);
-
-  @protected
-  BridgeBackupKind sse_decode_bridge_backup_kind(SseDeserializer deserializer);
-
-  @protected
-  BridgeBackupList sse_decode_bridge_backup_list(SseDeserializer deserializer);
-
-  @protected
-  BridgeBackupReadError sse_decode_bridge_backup_read_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeBackupReadRequest sse_decode_bridge_backup_read_request(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeBackupRestoreError sse_decode_bridge_backup_restore_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeBackupRestoreResult sse_decode_bridge_backup_restore_result(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeBackupVerification sse_decode_bridge_backup_verification(
     SseDeserializer deserializer,
   );
 
@@ -949,11 +876,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  List<BridgeBackupItem> sse_decode_list_bridge_backup_item(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   List<BridgeEntryField> sse_decode_list_bridge_entry_field(
     SseDeserializer deserializer,
   );
@@ -1065,12 +987,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_box_autoadd_bridge_backup_read_request(
-    BridgeBackupReadRequest self,
-    SseSerializer serializer,
-  );
 
   @protected
   void sse_encode_box_autoadd_bridge_entry_content_mutation(
@@ -1189,54 +1105,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_attachment_text_preview(
     BridgeAttachmentTextPreview self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_item(
-    BridgeBackupItem self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_kind(
-    BridgeBackupKind self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_list(
-    BridgeBackupList self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_read_error(
-    BridgeBackupReadError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_read_request(
-    BridgeBackupReadRequest self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_restore_error(
-    BridgeBackupRestoreError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_restore_result(
-    BridgeBackupRestoreResult self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_verification(
-    BridgeBackupVerification self,
     SseSerializer serializer,
   );
 
@@ -1648,12 +1516,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bridge_attachment_summary(
     List<BridgeAttachmentSummary> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_backup_item(
-    List<BridgeBackupItem> self,
     SseSerializer serializer,
   );
 

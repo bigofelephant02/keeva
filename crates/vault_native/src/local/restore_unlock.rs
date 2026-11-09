@@ -290,14 +290,14 @@ unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlL
         }
         let result = (|| {
             validate(call.reg)?;
-            backup_read::raw_status(unsafe {
+            raw_status(unsafe {
                 kl_local_file_recover(vault, call.reg.name.as_ptr(), call.reg.name.len())
             })?;
             validate(call.reg)?;
             let mut token = KlSessionToken::default();
             let mut writer = 0;
             let mut authority = 0;
-            backup_read::raw_status(unsafe {
+            raw_status(unsafe {
                 kl_local_restore(
                     call.reg.owner,
                     call.reg.source,
@@ -395,7 +395,7 @@ pub(crate) fn restore(
         };
         let returned = call.result.into_inner().map_err(|_| Status::Internal)?;
         let status = validate(&reg)
-            .and_then(|()| backup_read::raw_status(outer))
+            .and_then(|()| raw_status(outer))
             .and_then(|()| {
                 if call.count.load(Ordering::SeqCst) == 1 {
                     Ok(())
