@@ -5,6 +5,7 @@ import 'package:keeplune/platform/content_actions.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/macos_services.dart';
+import 'package:keeplune/platform/preference_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -13,6 +14,20 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('preference storage distinguishes no record from a missing provider', () async {
+    const json = JsonPreferenceStorage(channel);
+    const native = ChannelPreferenceStorage(channel);
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    expect(await json.read(), isEmpty);
+    await expectLater(native.read(), throwsA(isA<PlatformException>()));
+
+    messenger.setMockMethodCallHandler(channel, null);
+    for (final storage in [json, native]) {
+      await expectLater(storage.read(), throwsA(isA<UnimplementedError>()));
+      await expectLater(storage.write({}), throwsA(isA<UnimplementedError>()));
+    }
+  });
 
   test('only the native window host opens a separate settings window', () async {
     const core = MethodChannel('dev.keeplune/core');

@@ -7,12 +7,27 @@ abstract interface class PreferenceStorage {
   Future<Map<String, dynamic>> write(Map<String, dynamic> value);
 }
 
+Future<T> _requirePreferenceStorage<T>(
+  String method,
+  Future<T> Function() invoke,
+) async {
+  try {
+    return await invoke();
+  } on MissingPluginException {
+    // TODO: Register persistent settings storage when bringing up a new host.
+    throw UnimplementedError('Preference storage method $method is not registered');
+  }
+}
+
 class ChannelPreferenceStorage implements PreferenceStorage {
   const ChannelPreferenceStorage(this.channel);
   final MethodChannel channel;
   @override
   Future<Map<String, dynamic>> read() async {
-    final value = await channel.invokeMapMethod<String, dynamic>('preferences');
+    final value = await _requirePreferenceStorage(
+      'preferences',
+      () => channel.invokeMapMethod<String, dynamic>('preferences'),
+    );
     if (value == null) {
       throw PlatformException(code: 'preferences', message: '无法读取应用设置。');
     }
@@ -20,9 +35,9 @@ class ChannelPreferenceStorage implements PreferenceStorage {
   }
   @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
-    final saved = await channel.invokeMapMethod<String, dynamic>(
+    final saved = await _requirePreferenceStorage(
       'setPreferences',
-      value,
+      () => channel.invokeMapMethod<String, dynamic>('setPreferences', value),
     );
     if (saved == null)
       throw PlatformException(code: 'preferences', message: '无法保存设置，请重试。');
@@ -43,7 +58,10 @@ class JsonPreferenceStorage implements PreferenceStorage {
 
   @override
   Future<Map<String, dynamic>> read() async {
-    final payload = await channel.invokeMethod<String>(readMethod);
+    final payload = await _requirePreferenceStorage(
+      readMethod,
+      () => channel.invokeMethod<String>(readMethod),
+    );
     if (payload == null) return {};
     final decoded = jsonDecode(payload);
     if (decoded is! Map<String, dynamic>) {
@@ -54,7 +72,10 @@ class JsonPreferenceStorage implements PreferenceStorage {
 
   @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
-    await channel.invokeMethod<void>(writeMethod, jsonEncode(value));
+    await _requirePreferenceStorage(
+      writeMethod,
+      () => channel.invokeMethod<void>(writeMethod, jsonEncode(value)),
+    );
     return value;
   }
 }
