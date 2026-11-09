@@ -5119,7 +5119,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       },
     ),
     showAppActions: !services.supports(PlatformCapability.systemAppMenu),
-    paneWidthStorage: services.paneWidthStorage ?? workspaceWindow,
+    paneWidthStorage: services.paneWidthStorage,
     onEditorBack: () => unawaited(closeEntryWorkspace()),
     sidebar: (_, layout, onEntries) => sidebarPane(
       layout, navigation.collapsedGroups, onEntries,
@@ -5232,7 +5232,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       commands: commands,
       workspaceBusy: entry?.busy ?? (unlocked && (busy || leaving)),
       workspaceNotices: entry?.notices ?? const [],
-      systemLockEvents: services.systemLockEvents ?? workspaceWindow?.systemLockEvents,
+      systemLockEvents: services.systemLockEvents,
       idleLockAfter: entry == null
           ? null
           : Duration(minutes: ref.watch(appPreferencesProvider).idleMinutes),

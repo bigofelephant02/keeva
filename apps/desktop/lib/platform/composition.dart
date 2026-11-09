@@ -19,6 +19,7 @@ import 'android_documents.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
 import 'macos_secure_input.dart';
+import 'secure_input_access.dart';
 import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
@@ -53,6 +54,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       locations: UnsupportedLocations(),
       systemLockEvents: _sessionLockChannel.receiveBroadcastStream(),
       runtime: AndroidDocumentRuntime(),
+      secureInput: UnsupportedSecureInput(platform.name),
       documentFiles: const AndroidDocumentFiles(),
       websiteLauncher: const ChannelWebsiteLauncher(
         MethodChannel('dev.keeplune/content'),
@@ -77,6 +79,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       locations: UnsupportedLocations(),
       systemLockEvents: _sessionLockChannel.receiveBroadcastStream(),
       runtime: LinuxDocumentRuntime(),
+      secureInput: UnsupportedSecureInput(platform.name),
       documentFiles: const LinuxDocumentFiles(),
       paneWidthStorage: const LinuxWorkspacePaneWidths(),
       vaultCreationAccess: const ChannelVaultCreationAccess(
@@ -122,6 +125,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
           ),
       useMetaForShortcuts: true,
       workspaceWindow: window,
+      paneWidthStorage: window,
       systemLockEvents: window.systemLockEvents,
       secureInput: MacosSecureInputAccess(clipboard),
       totpQrImages: (
@@ -144,6 +148,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     capabilities: {},
     locations: UnsupportedLocations(),
     runtime: UnsupportedRuntime(),
+    secureInput: UnsupportedSecureInput(platform.name),
   );
 }
 

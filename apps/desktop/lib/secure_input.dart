@@ -14,10 +14,14 @@ Widget protectedTextField(
 }) {
   final label = semanticLabel ?? _inputLabel(field);
   final input = Builder(
-    builder: (context) => field.obscureText
-        ? SecureInputScope.watch(context)?.concealedField(field, label: label) ??
-            field
-        : field,
+    builder: (context) {
+      if (!field.obscureText) return field;
+      final access = SecureInputScope.watch(context);
+      if (access == null) {
+        throw StateError('SecureInputAccess was not configured for this host');
+      }
+      return access.concealedField(field, label: label);
+    },
   );
   if (visibilityControl == null) return input;
   // Keep this action outside the text-input semantics proxy. On macOS that

@@ -94,7 +94,7 @@ void main() {
     expect(runtime.starts, 1);
   });
 
-  testWidgets('welcome renders without initializing unavailable runtime', (
+  testWidgets('unsupported host fails before initializing runtime', (
     tester,
   ) async {
     final runtime = CountingRuntime();
@@ -114,13 +114,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('打开密码库'), findsOneWidget);
-    expect(find.text('新建密码库'), findsOneWidget);
-    expect(find.byType(VaultWindow), findsNothing);
-    expect(runtime.starts, 0);
-    await tester.tap(find.text('打开密码库'));
-    await tester.pumpAndSettle();
-    expect(find.text('此版本暂不支持密码库操作。'), findsOneWidget);
+    expect(tester.takeException(), isA<UnimplementedError>());
     expect(runtime.starts, 0);
   });
 }

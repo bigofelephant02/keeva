@@ -6,6 +6,21 @@ abstract interface class SecureInputAccess {
   bool hasFocus(BuildContext context);
 }
 
+class UnsupportedSecureInput implements SecureInputAccess {
+  const UnsupportedSecureInput(this.platform);
+
+  final String platform;
+
+  @override
+  Widget concealedField(TextField field, {required String label}) {
+    // TODO: Implement native secure input for each supported host.
+    throw UnimplementedError('SecureInputAccess is not implemented on $platform');
+  }
+
+  @override
+  bool hasFocus(BuildContext context) => false;
+}
+
 class SecureInputScope extends InheritedWidget {
   const SecureInputScope({
     super.key,

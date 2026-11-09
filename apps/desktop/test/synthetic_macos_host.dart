@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/platform/secure_input_access.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
 
@@ -33,8 +35,21 @@ PlatformServices syntheticMacosHost() {
     sessionCopyAccess: host.sessionCopyAccess,
     entryMetadataStore: host.entryMetadataStore,
     vaultNavigationStore: host.vaultNavigationStore,
+    secureInput: const SyntheticSecureInput(),
     systemLockEvents: host.systemLockEvents,
+    paneWidthStorage: host.paneWidthStorage,
     workspaceWindow: host.workspaceWindow,
     useMetaForShortcuts: host.useMetaForShortcuts,
   );
+}
+
+/// Keeps widget tests independent of a native platform view.
+class SyntheticSecureInput implements SecureInputAccess {
+  const SyntheticSecureInput();
+
+  @override
+  Widget concealedField(TextField field, {required String label}) => field;
+
+  @override
+  bool hasFocus(BuildContext context) => false;
 }
