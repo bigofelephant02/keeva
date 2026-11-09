@@ -273,14 +273,6 @@ class SyntheticCore {
           expectedSource = 'created-source';
           authorized = true;
           dirty = false;
-          await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-              .handlePlatformMessage(
-                coreChannel.name,
-                const StandardMethodCodec().encodeMethodCall(
-                  MethodCall('sourceChanging', expectedSource),
-                ),
-                (_) {},
-              );
         }
         return true;
       case 'rememberOpenedSelection':

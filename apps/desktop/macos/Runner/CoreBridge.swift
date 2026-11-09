@@ -627,7 +627,6 @@ class CoreBridge {
             self.writeAccess = candidate.selectedWrites?.access ?? NativeWriteDirectoryAccess()
             self.writeCapability = candidate.selectedWrites?.capability
             self.workspace = prepared.workspace; self.sourceID = prepared.id
-            self.channel?.invokeMethod("sourceChanging", arguments: selection)
             return true
         }) {
             _ = try source.publishInitialSnapshot(prepared.snapshot)
