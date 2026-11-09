@@ -37,12 +37,11 @@ class SyntheticCore {
   int authorizations = 0;
   int opens = 0, saves = 0, discards = 0, reloads = 0;
   int discardPreparations = 0, discardScopeCloses = 0;
-  int reloadExpectedDiscards = 1;
   int abandonedUnlocks = 0, revokedUnlocks = 0;
   bool existingUnlockGrant = false, failUnlockObserver = false;
   int unlockWriterAdmissions = 0;
   String? ordinaryUnlockTicket;
-  bool conflictSave = false, denyDiscardInspection = false, failDiscard = false;
+  bool conflictSave = false;
   final List<Map<String, String>> recents = [];
   bool failRecentRead = false;
   int credentialChanges = 0;
@@ -133,7 +132,6 @@ class SyntheticCore {
   final List<String> recentEntries = [];
   Completer<Object?>? editCompletion, openCompletion;
   Completer<Object?>? fieldReadCompletion;
-  bool notifyRevocation = false;
   String expectedSource = 'synthetic-source';
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
@@ -862,7 +860,6 @@ class SyntheticCore {
         dirty = true;
         return {'dirty': true, 'authorized': true};
       case 'reload':
-        expectSync(discards, reloadExpectedDiscards);
         reloads++;
         expectedSource = 'reloaded-source';
         await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -963,44 +960,16 @@ class SyntheticCore {
       case 'discard':
         throw StateError('Legacy discard business route forbidden');
       case 'prepareRecoveryDiscardScope':
-        expectSync(args.keys.toSet(), {'selection', 'attempt'});
-        expectSync(args['selection'], expectedSource);
-        return {
-          'host': 2,
-          'source': 1,
-          'registration': 96,
-          'selection': expectedSource,
-          'ticket': args['attempt'],
-        };
-      case 'endRecoveryDiscardScope':
-        discardScopeCloses++;
-        return true;
       case 'syntheticPrepareRecoveryDiscard':
         discardPreparations++;
-        if (denyDiscardInspection)
-          throw PlatformException(code: 'file_access', message: '无法读取原文件');
-        return true;
+        throw StateError('Retired recovery discard route');
+      case 'endRecoveryDiscardScope':
+        discardScopeCloses++;
+        throw StateError('Retired recovery discard route');
       case 'syntheticExecuteRecoveryDiscard':
-        if (failDiscard)
-          throw PlatformException(code: 'core_10', message: '确认已失效，较新的修改仍保留');
-        expectSync(args['ticket'], 97);
-        dirty = false;
-        discards++;
-        return true;
       case 'revokeDiscardPresentation':
-        expectSync(args['ticket'], 97);
-        if (notifyRevocation)
-          await TestDefaultBinaryMessengerBinding
-              .instance
-              .defaultBinaryMessenger
-              .handlePlatformMessage(
-                coreChannel.name,
-                const StandardMethodCodec().encodeMethodCall(
-                  const MethodCall('sessionRevoked'),
-                ),
-                (_) {},
-              );
-        return true;
+        discards++;
+        throw StateError('Retired recovery discard route');
       case 'snapshot':
         snapshotReads++;
         if (snapshotFailure != null)
@@ -1734,9 +1703,7 @@ void main() {
   testWidgets(
     'unchanged submitted changes restore and save once without any recovery decision or discard witness',
     (tester) async {
-      final core = SyntheticCore()
-        ..recoveryDisposition = 1
-        ..denyDiscardInspection = true;
+      final core = SyntheticCore()..recoveryDisposition = 1;
       await lockedRecovery(tester, core, expectPrompt: false);
       expect(core.restoreUnlocks, 1);
       expect(core.ordinaryUnlocks, 0);
@@ -4570,7 +4537,7 @@ void main() {
   testWidgets('automatic leave-save needs no discard observation', (
     tester,
   ) async {
-    final core = SyntheticCore()..denyDiscardInspection = true;
+    final core = SyntheticCore();
     await prepare(tester, core);
     await stageGroup(tester, core);
     await switchVault(tester);
@@ -4586,7 +4553,7 @@ void main() {
   testWidgets('leaving never offers to discard already submitted changes', (
     tester,
   ) async {
-    final core = SyntheticCore()..notifyRevocation = true;
+    final core = SyntheticCore();
     await prepare(tester, core);
     await stageGroup(tester, core);
     core.failSave = true;

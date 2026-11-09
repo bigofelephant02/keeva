@@ -104,7 +104,6 @@ class CoreBridge {
     private var idleTimer: Timer?
     private var activityMonitor: Any?
     private var local: NativeLocalWriteBinding?
-    private var recoveryDiscard: (attempt: String, selection: String, generation: UInt64, session: KlSessionToken?, scope: NativeRecoveryDiscardScopeRegistration)?
     private var closePending = false
     // Ephemeral presentation forwarded from Flutter's typed Rust query; never preferences.
     private var quickUnlockPresentation: [String: Any] = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
@@ -212,7 +211,6 @@ class CoreBridge {
         clearClipboard()
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
-        recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         attachmentRead?.shutdown(); attachmentExportScope?.close()
@@ -317,7 +315,6 @@ class CoreBridge {
     private func reset() {
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
-        recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         generation += 1
@@ -349,7 +346,6 @@ class CoreBridge {
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
-        recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         if invalidatePending {
@@ -1271,51 +1267,6 @@ class CoreBridge {
                 result(false); return
             }
             recoveryCleanupCapability = nil
-            result(true)
-        case "prepareRecoveryDiscardScope":
-            guard Set(args.keys) == Set(["selection", "attempt"]),
-                  args["selection"] as? String == selectionID, let selectionID,
-                  let attempt = args["attempt"] as? String, !attempt.isEmpty, attempt.utf8.count <= 128,
-                  let workspace, let sourceID else {
-                result(FlutterError(code: "stale", message: "密码库已切换，请重新检查修改", details: nil)); return
-            }
-            do {
-                recoveryDiscard?.scope.close(); recoveryDiscard = nil
-                let source = binding?.source ?? 0
-                let scope = try NativeRecoveryDiscardScopeRegistration(host: host, source: source, sourceID: sourceID,
-                    access: workspace.recoveryAccess, capability: workspace.recovery)
-                recoveryDiscard = (attempt, selectionID, generation, activeSession, scope)
-                result(["host": host, "source": source, "registration": scope.registration,
-                        "selection": selectionID, "ticket": attempt])
-            } catch { result(failure(error)) }
-        case "endRecoveryDiscardScope":
-            guard Set(args.keys) == Set(["attempt"]), let attempt = args["attempt"] as? String,
-                  let current = recoveryDiscard, current.attempt == attempt else { result(false); return }
-            recoveryDiscard = nil; current.scope.close(); result(true)
-        case "revokeDiscardPresentation":
-            guard Set(args.keys) == Set(["host", "source", "selection", "attempt", "registration", "ticket"]),
-                  args["host"] as? UInt64 == host,
-                  let current = recoveryDiscard, current.selection == selectionID,
-                  args["selection"] as? String == current.selection,
-                  args["source"] as? UInt64 == current.scope.source,
-                  args["attempt"] as? String == current.attempt,
-                  args["registration"] as? UInt64 == current.scope.registration,
-                  let ticket = args["ticket"] as? UInt64, ticket != 0,
-                  current.generation == generation,
-                  current.session?.handle == activeSession?.handle,
-                  current.session?.epoch == activeSession?.epoch,
-                  current.scope.executionRevoked(ticket: ticket) else { result(false); return }
-            // Rust already revoked the exact operation. Hide only its platform
-            // presentation; never lock again or touch a subsequently unlocked session.
-            generation += 1
-            unlockPublication = nil
-            restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
-            unlockEditingSelection?.close(); unlockEditingSelection = nil
-            clipboardContext = UUID().uuidString
-            revokeInputs()
-            channel?.invokeMethod("clipboardContextChanged", arguments: nil)
-            activeSession = nil; clearHistoryPresentation(); clearClipboard(); local = nil
-            channel?.invokeMethod("sessionRevoked", arguments: nil)
             result(true)
         case "requestQuit":
             result(nil)

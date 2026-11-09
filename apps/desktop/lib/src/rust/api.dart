@@ -8,8 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeManualBackupError`, `BridgeManualBackupOutcome`, `BridgeManualBackupReceipt`, `BridgeManualBackupResult`, `BridgeRecoveryCopyCompletion`, `BridgeRecoveryCopyError`, `BridgeRecoveryCopyOutcome`, `BridgeRecoveryCopyReceipt`, `BridgeRecoveryCopyResult`, `BridgeSessionCopyCompletion`, `BridgeSessionCopyError`, `BridgeSessionCopyOutcome`, `BridgeSessionCopyReceipt`, `BridgeSessionCopyResult`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -558,34 +557,6 @@ Future<BridgeRecoveryCatalogPage> queryRecoveryCatalog({
   required BigInt registration,
 }) => RustLib.instance.api.crateApiQueryRecoveryCatalog(
   hostHandle: hostHandle,
-  registration: registration,
-);
-
-Future<BridgeRecoveryDiscardTicket> prepareRecoveryDiscard({
-  required BigInt hostHandle,
-  required BigInt source,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiPrepareRecoveryDiscard(
-  hostHandle: hostHandle,
-  source: source,
-  registration: registration,
-);
-
-Future<void> cancelRecoveryDiscard({
-  required BigInt hostHandle,
-  required BigInt ticket,
-}) => RustLib.instance.api.crateApiCancelRecoveryDiscard(
-  hostHandle: hostHandle,
-  ticket: ticket,
-);
-
-Future<BridgeRecoveryDiscardExecution> executeRecoveryDiscard({
-  required BigInt hostHandle,
-  required BigInt ticket,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiExecuteRecoveryDiscard(
-  hostHandle: hostHandle,
-  ticket: ticket,
   registration: registration,
 );
 
@@ -2139,82 +2110,6 @@ class BridgeRecoveryCleanupResult {
           source == other.source &&
           registration == other.registration &&
           sourceEpoch == other.sourceEpoch;
-}
-
-enum BridgeRecoveryDiscardError {
-  invalidArgument,
-  invalidHandle,
-  staleEpoch,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  commitUncertain,
-  internal,
-}
-
-class BridgeRecoveryDiscardExecution {
-  final BigInt host;
-  final BigInt ticket;
-  final BigInt registration;
-  final bool revoked;
-  final BridgeRecoveryDiscardError? error;
-
-  const BridgeRecoveryDiscardExecution({
-    required this.host,
-    required this.ticket,
-    required this.registration,
-    required this.revoked,
-    this.error,
-  });
-
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      ticket.hashCode ^
-      registration.hashCode ^
-      revoked.hashCode ^
-      error.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryDiscardExecution &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          ticket == other.ticket &&
-          registration == other.registration &&
-          revoked == other.revoked &&
-          error == other.error;
-}
-
-class BridgeRecoveryDiscardTicket {
-  final BigInt host;
-  final BigInt source;
-  final BigInt registration;
-  final BigInt ticket;
-
-  const BridgeRecoveryDiscardTicket({
-    required this.host,
-    required this.source,
-    required this.registration,
-    required this.ticket,
-  });
-
-  @override
-  int get hashCode =>
-      host.hashCode ^ source.hashCode ^ registration.hashCode ^ ticket.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryDiscardTicket &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          registration == other.registration &&
-          ticket == other.ticket;
 }
 
 enum BridgeRecoveryDisposition { none, unsaved, alreadySaved, conflict }

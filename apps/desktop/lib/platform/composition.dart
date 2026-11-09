@@ -22,7 +22,6 @@ import 'secure_input_access.dart';
 import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
-import 'recovery_discard_access.dart';
 
 const _sessionLockChannel = EventChannel('dev.keeplune/session-lock');
 
@@ -113,7 +112,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(channel),
       recoveryReadAccess: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
       recoveryCleanupAccess: const ChannelRecoveryDirectoryAccess(channel).borrowCleanup,
-      recoveryDiscardAccess: const ChannelRecoveryDiscardAccess(channel),
       readQuickUnlockContext: (selection) =>
           channel.invokeMapMethod<String, dynamic>(
             'quickUnlockContext', {'selection': selection},

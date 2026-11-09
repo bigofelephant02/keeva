@@ -21,7 +21,6 @@ PlatformServices syntheticMacosHost() {
     editingAuthorizationAccess: host.editingAuthorizationAccess,
     recoveryReadAccess: host.recoveryReadAccess,
     recoveryCleanupAccess: host.recoveryCleanupAccess,
-    recoveryDiscardAccess: host.recoveryDiscardAccess,
     readQuickUnlockContext: host.readQuickUnlockContext,
     clipboard: host.clipboard,
     websiteLauncher: host.websiteLauncher,

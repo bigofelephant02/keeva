@@ -816,23 +816,6 @@ uint32_t kl_creation_scope_unregister(uint64_t host, uint64_t registration);
 uint32_t kl_creation_scope_created(uint64_t host, uint64_t request,
  uint64_t registration, uint8_t *out_created);
 uint32_t kl_output_scope_unregister(uint64_t host, uint64_t registration);
-/* Owned private recovery-directory capability for explicit discard.
- * ABI1/reserved0, synchronous same-thread action and retain/release contract.
- * Lock, shutdown, or unregister revokes the grant and pending confirmations. */
-typedef uint32_t (*KlRecoveryMutationScopeAction)(void *, KlLocalScope);
-typedef struct {
- uint32_t abi_version; uint32_t reserved; void *context;
- void (*retain)(void *); void (*release)(void *);
- uint32_t (*with_scope)(void *, KlRecoveryMutationScopeAction, void *);
-} KlRecoveryMutationScopePort;
-/* Explicit discard: source=0 only for a detached host. ID32 is platform locator
- * metadata; observation fingerprint and confirmation authority remain Rust-owned.
- * Unregister cancels all pending confirmations. Scope is synchronous ABI1. */
-uint32_t kl_recovery_discard_scope_register(uint64_t host, uint64_t source,
- const uint8_t *source_id, KlRecoveryMutationScopePort port, uint64_t *out_registration);
-uint32_t kl_recovery_discard_scope_unregister(uint64_t host, uint64_t registration);
-uint32_t kl_recovery_discard_execution_revoked(uint64_t host, uint64_t ticket,
- uint64_t registration, uint8_t *out_revoked);
 uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
     const uint8_t *id, size_t id_len, const uint8_t *name, size_t name_len, uint64_t revision,
     KlLocalScope destination, const uint8_t *filename, size_t filename_len);

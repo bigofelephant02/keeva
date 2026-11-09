@@ -65,10 +65,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeRecoveryDiscardError
-  dco_decode_box_autoadd_bridge_recovery_discard_error(dynamic raw);
-
-  @protected
   BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(
     dynamic raw,
   );
@@ -289,21 +285,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeRecoveryDiscardError dco_decode_bridge_recovery_discard_error(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeRecoveryDiscardExecution dco_decode_bridge_recovery_discard_execution(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeRecoveryDiscardTicket dco_decode_bridge_recovery_discard_ticket(
-    dynamic raw,
-  );
-
-  @protected
   BridgeRecoveryDisposition dco_decode_bridge_recovery_disposition(dynamic raw);
 
   @protected
@@ -462,10 +443,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryTotp? dco_decode_opt_box_autoadd_bridge_entry_totp(dynamic raw);
 
   @protected
-  BridgeRecoveryDiscardError?
-  dco_decode_opt_box_autoadd_bridge_recovery_discard_error(dynamic raw);
-
-  @protected
   BridgeStructuralActionKind?
   dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw);
 
@@ -550,12 +527,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePasswordOptions sse_decode_box_autoadd_bridge_password_options(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryDiscardError
-  sse_decode_box_autoadd_bridge_recovery_discard_error(
     SseDeserializer deserializer,
   );
 
@@ -844,21 +815,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeRecoveryDiscardError sse_decode_bridge_recovery_discard_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryDiscardExecution sse_decode_bridge_recovery_discard_execution(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryDiscardTicket sse_decode_bridge_recovery_discard_ticket(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeRecoveryDisposition sse_decode_bridge_recovery_disposition(
     SseDeserializer deserializer,
   );
@@ -1065,12 +1021,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeRecoveryDiscardError?
-  sse_decode_opt_box_autoadd_bridge_recovery_discard_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeStructuralActionKind?
   sse_decode_opt_box_autoadd_bridge_structural_action_kind(
     SseDeserializer deserializer,
@@ -1165,12 +1115,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_password_options(
     BridgePasswordOptions self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_recovery_discard_error(
-    BridgeRecoveryDiscardError self,
     SseSerializer serializer,
   );
 
@@ -1541,24 +1485,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_bridge_recovery_discard_error(
-    BridgeRecoveryDiscardError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_discard_execution(
-    BridgeRecoveryDiscardExecution self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_discard_ticket(
-    BridgeRecoveryDiscardTicket self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_bridge_recovery_disposition(
     BridgeRecoveryDisposition self,
     SseSerializer serializer,
@@ -1810,12 +1736,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_entry_totp(
     BridgeEntryTotp? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_recovery_discard_error(
-    BridgeRecoveryDiscardError? self,
     SseSerializer serializer,
   );
 

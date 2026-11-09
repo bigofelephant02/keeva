@@ -208,67 +208,6 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  Future<frb.BridgeRecoveryDiscardTicket> crateApiPrepareRecoveryDiscard({
-    required BigInt hostHandle,
-    required BigInt source,
-    required BigInt registration,
-  }) async {
-    try {
-      await coreChannel.invokeMethod<void>('syntheticPrepareRecoveryDiscard', {
-        'host': hostHandle.toInt(),
-        'source': source.toInt(),
-        'registration': registration.toInt(),
-      });
-    } on PlatformException catch (error) {
-      throw switch (error.code) {
-        'core_11' => frb.BridgeRecoveryDiscardError.notFound,
-        'core_10' => frb.BridgeRecoveryDiscardError.conflict,
-        _ => frb.BridgeRecoveryDiscardError.storageUnavailable,
-      };
-    }
-    return frb.BridgeRecoveryDiscardTicket(
-      host: hostHandle,
-      source: source,
-      registration: registration,
-      ticket: BigInt.from(97),
-    );
-  }
-
-  @override
-  Future<frb.BridgeRecoveryDiscardExecution> crateApiExecuteRecoveryDiscard({
-    required BigInt hostHandle,
-    required BigInt ticket,
-    required BigInt registration,
-  }) async {
-    frb.BridgeRecoveryDiscardError? failure;
-    try {
-      await coreChannel.invokeMethod<void>('syntheticExecuteRecoveryDiscard', {
-        'host': hostHandle.toInt(),
-        'ticket': ticket.toInt(),
-        'registration': registration.toInt(),
-      });
-    } on PlatformException catch (error) {
-      failure = switch (error.code) {
-        'core_10' => frb.BridgeRecoveryDiscardError.conflict,
-        _ => frb.BridgeRecoveryDiscardError.storageUnavailable,
-      };
-    }
-    return frb.BridgeRecoveryDiscardExecution(
-      host: hostHandle,
-      ticket: ticket,
-      registration: registration,
-      revoked: failure == null,
-      error: failure,
-    );
-  }
-
-  @override
-  Future<void> crateApiCancelRecoveryDiscard({
-    required BigInt hostHandle,
-    required BigInt ticket,
-  }) async {}
-
-  @override
   Future<frb.BridgeRecoveryCatalogPage> crateApiQueryRecoveryCatalog({
     required BigInt hostHandle,
     required BigInt registration,
