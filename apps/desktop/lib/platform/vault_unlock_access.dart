@@ -47,9 +47,16 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
 
   final MethodChannel channel;
 
-  Future<T?> _invoke<T>(String method, Map<String, Object?> arguments) async {
+  Future<bool> _acknowledge(String method, Map<String, Object?> arguments) async {
     try {
-      return await channel.invokeMethod<T>(method, arguments);
+      final reply = await channel.invokeMethod<Object>(method, arguments);
+      if (reply is! bool) {
+        throw PlatformException(
+          code: 'unlock_receipt',
+          message: '无法确认解锁操作结果，请重新打开密码库',
+        );
+      }
+      return reply;
     } on MissingPluginException {
       // TODO: Register vault unlock methods when bringing up each host.
       throw UnimplementedError('Vault unlock platform method $method is not registered');
@@ -107,8 +114,8 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
     BridgeEditingAuthorization receipt, {
     required String selection,
     required String ticket,
-  }) async =>
-      await _invoke<bool>('adoptUnlockEditing', {
+  }) =>
+      _acknowledge('adoptUnlockEditing', {
         'selection': selection,
         'ticket': ticket,
         'host': receipt.host.toInt(),
@@ -119,7 +126,7 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
         'writer': receipt.writer.toInt(),
         'authority': receipt.authority.toInt(),
         'reusedWriter': receipt.reusedWriter,
-      }) == true;
+      });
 
   @override
   Future<bool> activate(
@@ -130,8 +137,8 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
     int? registration,
     int? writer,
     int? authority,
-  }) async =>
-      await _invoke<bool>('activateUnlocked', {
+  }) =>
+      _acknowledge('activateUnlocked', {
         'selection': selection,
         'ticket': ticket,
         'host': receipt.host.toInt(),
@@ -144,7 +151,7 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
         if (registration != null) 'registration': registration,
         if (writer != null) 'writer': writer,
         if (authority != null) 'authority': authority,
-      }) == true;
+      });
 
   @override
   Future<void> endScope({
@@ -152,17 +159,22 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
     required String ticket,
     required bool restoring,
     int? registration,
-  }) => _invoke<void>(
-    restoring ? 'endRestoreUnlockScope' : 'endUnlockEditingScope',
-    {'selection': selection, 'ticket': ticket, 'registration': registration},
-  );
+  }) async {
+    // False means this exact attempt is already absent.
+    await _acknowledge(
+      restoring ? 'endRestoreUnlockScope' : 'endUnlockEditingScope',
+      {'selection': selection, 'ticket': ticket, 'registration': registration},
+    );
+  }
 
   @override
-  Future<void> revoke(BridgeUnlockState session) =>
-      _invoke<void>('revokeUnlocked', {
-        'selection': session.selection,
-        'host': session.host,
-        'handle': session.handle,
-        'epoch': session.epoch,
-      });
+  Future<void> revoke(BridgeUnlockState session) async {
+    // False leaves a later or unrelated presentation untouched.
+    await _acknowledge('revokeUnlocked', {
+      'selection': session.selection,
+      'host': session.host,
+      'handle': session.handle,
+      'epoch': session.epoch,
+    });
+  }
 }

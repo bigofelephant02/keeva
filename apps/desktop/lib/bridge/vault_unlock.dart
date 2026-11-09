@@ -225,22 +225,6 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
 
 int _unlockAttempt = 0;
 
-Future<void> _endUnlockScope(
-  VaultUnlockAccess access, {
-  required String selection,
-  required String ticket,
-  int? registration,
-  required bool restoring,
-}) async {
-  try {
-    await access.endScope(
-      selection: selection, ticket: ticket, restoring: restoring, registration: registration,
-    );
-  } on Exception {
-    // A source/lock transition may already have closed this exact attempt.
-  }
-}
-
 /// The platform supplies file capabilities; Rust authenticates and owns sessions.
 Future<VaultUnlockReceipt> unlockSelectedVault({
   required VaultUnlockAccess access,
@@ -260,13 +244,13 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   try {
     scope = await access.prepare(selection, attempt, restoring: restore);
   } on UnimplementedError {
-    await _endUnlockScope(access, selection: selection, ticket: attempt, restoring: restore);
+    await access.endScope(selection: selection, ticket: attempt, restoring: restore);
     rethrow;
   } on PlatformException {
-    await _endUnlockScope(access, selection: selection, ticket: attempt, restoring: restore);
+    await access.endScope(selection: selection, ticket: attempt, restoring: restore);
     rethrow;
   } catch (_) {
-    await _endUnlockScope(access, selection: selection, ticket: attempt, restoring: restore);
+    await access.endScope(selection: selection, ticket: attempt, restoring: restore);
     throw PlatformException(code: 'unlock', message: '无法准备解锁，请重新打开密码库');
   }
   frb.BridgeVaultUnlock? unlocked;
@@ -278,8 +262,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   var published = false, scopeEndRequested = false;
   Future<void> endScope() async {
     scopeEndRequested = true;
-    await _endUnlockScope(
-      access,
+    await access.endScope(
       selection: selection,
       ticket: attempt,
       restoring: restore,
@@ -352,6 +335,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
     if (!isCurrent()) throw _staleUnlock();
     if (accepted != true) throw _staleUnlock();
     await endScope();
+    if (!isCurrent()) throw _staleUnlock();
     published = true;
     return VaultUnlockReceipt(
       session,
@@ -446,12 +430,7 @@ Future<void> revokePlatformVaultUnlock(
   VaultUnlockAccess access,
   VaultUnlockReceipt result,
 ) async {
-  final session = result.session;
-  try {
-    await access.revoke(session);
-  } on Exception {
-    /* A later source change may already have revoked the view. */
-  }
+  await access.revoke(result.session);
 }
 
 Future<void> _abandonRustUnlock({

@@ -86,6 +86,9 @@ void main() {
                 case 'abandonUnlock':
                   expect(call.arguments, {'host': 2, 'handle': 7, 'epoch': 4});
                   return null;
+                case 'endUnlockEditingScope':
+                case 'revokeUnlocked':
+                  return true;
               }
               return null;
             });

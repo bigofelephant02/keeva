@@ -712,13 +712,14 @@ void main() {
     expect(calls('abandon-token'), 1);
   });
   test(
-    'end scope transport failure cannot undo an already published token',
+    'end scope transport failure revokes the activated receipt',
     () async {
       endError = PlatformException(code: 'end');
-      final result = await unlock();
-      expect(result.session.handle, 1);
-      expect(calls('abandon-writer'), 0);
-      expect(calls('abandon-token'), 0);
+      await expectLater(unlock(), throwsA(failure('end')));
+      expect(calls('native:end'), 1);
+      expect(calls('abandon-writer'), 1);
+      expect(calls('abandon-token'), 1);
+      expect(calls('native:revoke'), 1);
     },
   );
 
