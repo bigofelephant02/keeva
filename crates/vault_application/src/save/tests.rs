@@ -1641,6 +1641,24 @@ mod manual_backup_contract {
         (host, token, binding)
     }
     #[test]
+    fn manual_backup_uses_only_the_authenticated_read_only_snapshot() {
+        let host = CoreHost::default();
+        let source = host.source_create().unwrap();
+        let ticket = host.source_read_begin(source).unwrap();
+        host.source_read_publish(ticket, b"authenticated snapshot").unwrap();
+        let token = host.unlock_source(&Codec, source, credentials()).unwrap();
+
+        let plan = host.prepare_manual_backup(token, 0).unwrap();
+        assert_eq!(host.save_as_candidate(&plan).unwrap(), b"authenticated snapshot");
+        assert_eq!(host.prepare_save_as(token, 0).err(), Some(CoreError::UnsupportedFormat));
+
+        let replacement = host.source_read_begin(source).unwrap();
+        assert!(host.save_as_candidate(&plan).is_err());
+        host.source_read_publish(replacement, b"replacement snapshot").unwrap();
+        assert!(host.prepare_manual_backup(token, 0).is_err());
+        assert!(host.save_as_candidate(&plan).is_err());
+    }
+    #[test]
     fn manual_backup_rejects_actual_dirty_but_ordinary_save_as_preserves_it() {
         let (host, token, binding) = fixture();
         host.edit_title(token, binding, "entry", "synthetic changed")

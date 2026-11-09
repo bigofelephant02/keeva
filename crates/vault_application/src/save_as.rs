@@ -378,6 +378,33 @@ impl CoreHost {
         }
         Ok(())
     }
+    fn authenticated_backup_snapshot(
+        &self,
+        token: SessionToken,
+        source_epoch: Option<(u64, u64)>,
+    ) -> Result<Vec<u8>, CoreError> {
+        let (id, _) = source_epoch.ok_or(CoreError::UnsupportedFormat)?;
+        let (snapshot, identity) = {
+            let state = self.state()?;
+            if save::source_epoch(&state, token)? != source_epoch {
+                return Err(CoreError::StaleEpoch);
+            }
+            let session = state
+                .sessions
+                .get(&token.handle)
+                .ok_or(CoreError::InvalidHandle)?;
+            let source = state.sources.get(&id).ok_or(CoreError::StaleEpoch)?;
+            let snapshot = source
+                .provider
+                .borrow_snapshot(&id.to_string())
+                .map_err(|_| CoreError::StaleEpoch)?;
+            (snapshot, session.encrypted_identity)
+        };
+        if save::EncryptedIdentity::of(snapshot.bytes()) != identity {
+            return Err(CoreError::Conflict);
+        }
+        Ok(snapshot.bytes().to_vec())
+    }
     fn prepare_session_copy(
         &self,
         token: SessionToken,
@@ -415,10 +442,14 @@ impl CoreHost {
         let _permit = EncoderPermit(self);
         let encrypted = {
             let model = document.lock().map_err(|_| CoreError::Internal)?;
-            if !model.supports_recovery_save() {
+            if model.supports_recovery_save() {
+                model.encode_session()?
+            } else if purpose == SaveAsPurpose::ManualBackup {
+                drop(model);
+                self.authenticated_backup_snapshot(token, source_epoch)?
+            } else {
                 return Err(CoreError::UnsupportedFormat);
             }
-            model.encode_session()?
         };
         let mut plan = SaveAsPlan {
             origin: SaveAsOrigin::Session(token),

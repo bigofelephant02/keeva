@@ -1197,7 +1197,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             AppCommand.manualBackup: CommandBinding(
               enabled: () => mounted && token != null && !busy && !editing && !leaving &&
-                  workspaceAccess?.canPrepareManualBackup == true &&
                   ref.read(platformServicesProvider).manualBackupAccess != null,
               execute: manualBackup,
             ),
@@ -4095,7 +4094,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final access = workspaceAccess;
     final current = token, started = operation, selection = sourceSelection;
     if (busy || editing || leaving || current == null ||
-        access == null || !access.canPrepareManualBackup || transport == null) return;
+        access == null || transport == null) return;
     bool isCurrent() =>
         mounted &&
         started == operation &&

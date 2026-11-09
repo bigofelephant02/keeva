@@ -1507,7 +1507,7 @@ void main() {
       await tester.tap(find.byKey(const Key('unlock')));
       await tester.pumpAndSettle();
       final toolbar = tester.widget<VaultWorkspaceToolbar>(find.byType(VaultWorkspaceToolbar));
-      expect(toolbar.commands.isEnabled(AppCommand.manualBackup), isFalse);
+      expect(toolbar.commands.isEnabled(AppCommand.manualBackup), platform == TargetPlatform.linux);
       final row = find.byKey(const Key('entry-0'));
       expect(find.descendant(of: row, matching: find.byIcon(Icons.key_rounded)), findsOneWidget);
       expect(find.text('电子'), findsNothing);

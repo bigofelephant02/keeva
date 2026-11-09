@@ -138,11 +138,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.authorizeWrite,
     this.onWriteAuthorizationChanged,
     this.backupReadAccess,
-    this.canPrepareManualBackup = true,
     this.onBackupRestored,
     this.onVaultRenamed,
   }) : _writeAccess = writeAccess;
-  final bool canPrepareManualBackup;
   final Future<String> Function()? entryMetadataDirectory;
   final LocalEntryMetadataRepository? platformEntryMetadata;
   final ChannelVaultNavigationStore? vaultNavigationStore;
