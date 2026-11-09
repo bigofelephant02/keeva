@@ -9,10 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../application/recent_file_history.dart';
 import '../bridge/editing_state.dart';
-import '../bridge/backup_browser.dart';
 import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSavePolicy;
 import 'attachment_staging_access.dart';
-import 'backup_read_access.dart';
 import 'contracts.dart';
 import 'core_runtime.dart';
 import 'document_files.dart';
@@ -197,50 +195,6 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
       throw const PlatformFailure('unsupported', '此版本仅支持打开现有密码库。');
 }
 
-
-class LinuxDocumentBackupReadAccess implements BackupReadAccess {
-  const LinuxDocumentBackupReadAccess(
-    this.source, {
-    this.channel = LinuxDocumentFiles._channel,
-  });
-
-  final int source;
-  final MethodChannel channel;
-
-  @override
-  Future<BackupReadScope?> open({
-    required String? selection,
-    required BridgeUnlockState? session,
-  }) async {
-    if (session == null || selection == null || session.selection != selection) {
-      return null;
-    }
-    final value = await channel.invokeMapMethod<String, dynamic>(
-      'prepareDocumentBackupReadScope',
-      {
-        'selection': selection,
-        'host': session.host,
-        'source': source,
-        'handle': session.handle,
-        'epoch': session.epoch,
-      },
-    );
-    final scope = BackupReadScope.parse(value, session);
-    if (scope != null && scope.request.sourceHandle != BigInt.from(source)) {
-      await close(scope);
-      throw PlatformException(code: 'backup', message: '密码库已改变，请重新浏览备份');
-    }
-    return scope;
-  }
-
-  @override
-  Future<void> close(BackupReadScope scope) async {
-    await channel.invokeMethod<bool>('closeDocumentBackupReadScope', {
-      'host': scope.request.hostHandle.toInt(),
-      'registration': scope.request.registration.toInt(),
-    });
-  }
-}
 
 /// Attachment tokens belong to the registration that will submit the draft.
 class LinuxDocumentAttachmentStagingAccess implements AttachmentStagingAccess {

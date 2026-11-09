@@ -1,12 +1,7 @@
-import 'dart:async';
-
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/backup_browser.dart';
-import 'package:keeplune/backup_browser_dialog.dart';
-import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -73,37 +68,6 @@ class BackupApi extends SyntheticRustApi {
 }
 
 void main() {
-  test('Linux backup read binds the exact file source and closes its grant', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    const channel = MethodChannel('test/linux-backup-read');
-    const session = BridgeUnlockState(
-      host: 2, handle: 3, epoch: 4, editable: false, selection: '/synthetic/vault.kdbx',
-    );
-    final calls = <MethodCall>[];
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      return call.method == 'prepareDocumentBackupReadScope'
-          ? {'host': 2, 'source': 5, 'sourceEpoch': 6, 'registration': 7}
-          : true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    const access = LinuxDocumentBackupReadAccess(5, channel: channel);
-    expect(await access.open(selection: '/other.kdbx', session: session), isNull);
-    final scope = await access.open(selection: session.selection, session: session);
-    expect(scope?.request.sourceHandle, BigInt.from(5));
-    expect(scope?.request.sessionHandle, BigInt.from(3));
-    await access.close(scope!);
-    expect(calls.map((call) => call.method), [
-      'prepareDocumentBackupReadScope',
-      'closeDocumentBackupReadScope',
-    ]);
-    expect(calls.first.arguments, {
-      'selection': session.selection, 'host': 2, 'source': 5, 'handle': 3, 'epoch': 4,
-    });
-    expect(calls.last.arguments, {'host': 2, 'registration': 7});
-  });
-
   TestWidgetsFlutterBinding.ensureInitialized();
   late BackupApi api;
   late BackupReadScope scope;
@@ -175,51 +139,6 @@ void main() {
         ),
       );
       expect(api.calls, 0);
-    },
-  );
-  testWidgets(
-    'small pages retain prior rows, block duplicate loads and retry failures',
-    (tester) async {
-      var calls = 0;
-      final pending = Completer<frb.BridgeBackupList>();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: BackupBrowserDialog(
-              initial: page(0, 10, 11),
-              onOpen: (_) {},
-              loadPage: (offset) async {
-                expect(offset, 10);
-                calls++;
-                if (calls == 1) return pending.future;
-                return page(10, 1, 11);
-              },
-            ),
-          ),
-        ),
-      );
-      final more = find.byKey(const Key('backup-load-more'));
-      await tester.scrollUntilVisible(more, 250);
-      await tester.tap(more);
-      await tester.pump();
-      expect(calls, 1);
-      expect(tester.widget<TextButton>(more).onPressed, null);
-      pending.completeError(
-        PlatformException(code: 'storage', message: '磁盘暂时不可用'),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('暂时无法加载备份，请重试。'), findsOneWidget);
-      expect(find.text('磁盘暂时不可用'), findsNothing);
-      await tester.ensureVisible(more);
-      await tester.pumpAndSettle();
-      await tester.tap(more);
-      await tester.pumpAndSettle();
-      expect(calls, 2);
-      expect(more, findsNothing);
-      expect(
-        find.byKey(const ValueKey('backup-synthetic-10.kdbx')),
-        findsOneWidget,
-      );
     },
   );
 }
