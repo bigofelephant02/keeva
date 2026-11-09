@@ -90,18 +90,18 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   @override
   Stream<Object?> get systemLockEvents => _systemLocks.stream;
 
-  Future<T?> _paneWidthCall<T>(String method, [Object? arguments]) async {
+  Future<T?> _invokeWindow<T>(String method, [Object? arguments]) async {
     try {
       return await channel.invokeMethod<T>(method, arguments);
     } on MissingPluginException {
-      // TODO: Register window layout persistence on hosts that expose it.
-      throw UnimplementedError('Window layout method $method is not registered');
+      // TODO: Register native window methods on hosts that expose them.
+      throw UnimplementedError('Window platform method $method is not registered');
     }
   }
 
   @override
   Future<WorkspacePaneWidths?> readPaneWidths() async {
-    final values = await _paneWidthCall<Object>('windowPaneWidths');
+    final values = await _invokeWindow<Object>('windowPaneWidths');
     if (values == null) return null;
     if (values is! Map) throw PlatformException(code: 'window_preferences');
     final sidebar = values['sidebar'], entries = values['entries'];
@@ -116,7 +116,7 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
 
   @override
   Future<void> writePaneWidths(WorkspacePaneWidths widths) async {
-    final saved = await _paneWidthCall<bool>('setWindowPaneWidths', {
+    final saved = await _invokeWindow<bool>('setWindowPaneWidths', {
       'sidebar': widths.sidebar,
       'entries': widths.entries,
     });
@@ -124,14 +124,23 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   }
 
   @override
-  Future<void> revokeSession() => channel.invokeMethod<void>('lock');
+  Future<void> revokeSession() async {
+    await _invokeWindow<void>('lock');
+  }
 
   @override
-  Future<void> requestQuit() => channel.invokeMethod<void>('requestQuit');
+  Future<void> requestQuit() async {
+    final accepted = await _invokeWindow<bool>('requestQuit');
+    if (accepted != true) {
+      throw PlatformException(code: 'window_unavailable', message: '无法退出应用，请重试。');
+    }
+  }
 
   @override
-  Future<void> present(Map<String, Object?> state) =>
-      channel.invokeMethod<void>('interfaceState', state);
+  Future<void> present(Map<String, Object?> state) async {
+    final accepted = await _invokeWindow<bool>('interfaceState', state);
+    if (accepted != true) throw PlatformException(code: 'window_presentation_rejected');
+  }
 
   @override
   void handleEvents(Future<Object?> Function(String, Object?)? handler) {

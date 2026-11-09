@@ -982,7 +982,7 @@ class ConflictExitCore extends SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     if (call.method == 'requestQuit') {
       quitRequests++;
-      return null;
+      return true;
     }
     return super.handle(call);
   }

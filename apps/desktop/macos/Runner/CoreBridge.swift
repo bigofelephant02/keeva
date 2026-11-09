@@ -1211,7 +1211,7 @@ class CoreBridge {
             recoveryCleanupCapability = nil
             result(true)
         case "requestQuit":
-            result(nil)
+            result(true)
             DispatchQueue.main.async { NSApp.terminate(nil) }
         case "lock": sessionLock(); result(nil)
         case "revokeUnlocked":
