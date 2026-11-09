@@ -57,7 +57,7 @@ class VaultOpenFlow<T> {
     Future<bool> Function()? prepare,
     void Function()? onPrepared,
     bool Function()? startupIsCurrent,
-    required FutureOr<void> Function(T) adopt,
+    required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
   }) async {
     final bool Function()? current;
     if (startupIsCurrent == null) {
@@ -80,13 +80,13 @@ class VaultOpenFlow<T> {
   Future<bool> adoptSelection(
     T selected, {
     required bool Function() isCurrent,
-    required FutureOr<void> Function(T) adopt,
+    required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
     bool remember = true,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
     try {
       if (!isCurrent()) return false;
-      await adopt(selected);
+      await adopt(selected, isCurrent);
       if (remember) await _rememberAdoptedSelection(selected, isCurrent);
     } finally {
       await releaseUnretained(selected);
@@ -119,7 +119,7 @@ class VaultOpenFlow<T> {
     String? selection, {
     required Future<T> Function(String) read,
     required bool Function() isCurrent,
-    required FutureOr<void> Function(T) adopt,
+    required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
     bool remember = true,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {

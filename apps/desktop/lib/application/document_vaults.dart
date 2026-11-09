@@ -221,7 +221,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         isCurrent: current,
         prepare: () => _finishSubmittedChanges(generation),
         onPrepared: cancelCreation,
-        adopt: (selected) => _adopt(selected, generation),
+        adopt: _adopt,
       );
     });
     return ran && finished;
@@ -229,18 +229,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<void> _adopt(
     SelectedDocument selected,
-    int generation,
+    bool Function() isCurrent,
   ) async {
     BigInt? candidate;
     try {
-      if (generation != _generation) return;
+      if (!isCurrent()) return;
       candidate = core.createDocumentHost();
       _openingHost = candidate;
       final source = await core.openDocumentSource(
         hostHandle: candidate,
         encryptedPath: selected.encryptedPath,
       );
-      if (generation != _generation) return;
+      if (!isCurrent()) return;
       final previous = _document, previousHost = _host;
       final revokeClipboard = unlocked;
       _host = candidate;
@@ -328,7 +328,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         location.selection,
         read: files.refresh,
         isCurrent: current,
-        adopt: (selected) => _adopt(selected, generation),
+        adopt: _adopt,
         afterAdoption: (retained) async {
           if (identical(_creationAttempt, creation)) cancelCreation();
           if (!retained()) return;
@@ -358,7 +358,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           document.id,
           read: files.refresh,
           isCurrent: () => !_disposed && generation == _generation,
-          adopt: (selected) => _adopt(selected, generation),
+          adopt: _adopt,
           remember: false,
           afterAdoption: (_) => _unlock(password, generation),
         );

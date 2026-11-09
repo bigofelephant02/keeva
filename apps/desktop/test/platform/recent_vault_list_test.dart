@@ -52,7 +52,7 @@ void main() {
     Future<bool> open(String? id) => flow.open(
       recentId: id,
       isCurrent: () => true,
-      adopt: (_) => fail('failed grants cannot be adopted'),
+      adopt: (_, _) => fail('failed grants cannot be adopted'),
     );
     await expectLater(open(null), throwsA(same(expired)));
     await expectLater(open('old'), throwsA(isA<PlatformFailure>().having(
@@ -62,7 +62,7 @@ void main() {
       'selected',
       read: (_) async => throw conflict,
       isCurrent: () => true,
-      adopt: (_) => fail('a read conflict must prevent adoption'),
+      adopt: (_, _) => fail('a read conflict must prevent adoption'),
     ), throwsA(same(conflict)));
   });
 
@@ -86,7 +86,7 @@ void main() {
     final opening = flow.open(
       recentId: null,
       isCurrent: () => current,
-      adopt: (_) => fail('the old selection must never be adopted'),
+      adopt: (_, _) => fail('the old selection must never be adopted'),
     );
     current = false;
     selection.complete('old-selection');
@@ -112,7 +112,7 @@ void main() {
         recentId: 'synthetic',
         isCurrent: () => current,
         prepare: () => preparation.future,
-        adopt: (_) => fail('the file must not be adopted'),
+        adopt: (_, _) => fail('the file must not be adopted'),
       );
       if (revoke) current = false;
       preparation.complete(revoke);
@@ -141,7 +141,7 @@ void main() {
         return candidate.future;
       },
       isCurrent: () => current,
-      adopt: (_) => fail('a retired reload must never be adopted'),
+      adopt: (_, _) => fail('a retired reload must never be adopted'),
     );
     current = false;
     candidate.complete('reloaded');
@@ -166,7 +166,7 @@ void main() {
       'retained',
       read: (_) => candidate.future,
       isCurrent: () => current,
-      adopt: (_) => fail('a retired reload must never be adopted'),
+      adopt: (_, _) => fail('a retired reload must never be adopted'),
     );
     current = false;
     candidate.complete('retained');
@@ -190,17 +190,51 @@ void main() {
     final older = flow.open(
       recentId: null,
       isCurrent: () => true,
-      adopt: (_) => fail('superseded selection cannot be adopted'),
+      adopt: (_, _) => fail('superseded selection cannot be adopted'),
     );
     expect(await flow.open(
       recentId: 'newer',
       isCurrent: () => true,
-      adopt: (id) { retained = id; },
+      adopt: (id, _) { retained = id; },
     ), isTrue);
 
     pending.complete('older');
     expect(await older, isFalse);
     expect(released, ['older']);
+  });
+
+  test('a superseded adoption cannot publish a candidate after an async read', () async {
+    final reading = Completer<void>();
+    final result = Completer<void>();
+    final released = <String>[];
+    String? retained;
+    final flow = VaultOpenFlow<String>(
+      choose: () async => 'candidate',
+      reopen: (id) async => id,
+      readLastOpened: () async => null,
+      selectionId: (id) => id,
+      retainedSelection: () => retained,
+      release: (id) async => released.add(id),
+      remember: (_) async => fail('a superseded candidate must not be remembered'),
+      onRememberFailure: fail,
+    );
+
+    final opening = flow.open(
+      recentId: null,
+      isCurrent: () => true,
+      adopt: (selected, isCurrent) async {
+        reading.complete();
+        await result.future;
+        if (isCurrent()) retained = selected;
+      },
+    );
+    await reading.future;
+    await flow.prepareSelectionChange(isCurrent: () => true);
+    result.complete();
+
+    expect(await opening, isFalse);
+    expect(retained, isNull);
+    expect(released, ['candidate']);
   });
 
   test('failed adoption releases only the unretained selection', () async {
@@ -220,7 +254,7 @@ void main() {
         flow.open(
           recentId: id,
           isCurrent: () => true,
-          adopt: (_) => throw StateError('adoption failed'),
+          adopt: (_, _) => throw StateError('adoption failed'),
         ),
         throwsStateError,
       );
@@ -242,7 +276,7 @@ void main() {
     expect(await flow.open(
       recentId: null,
       isCurrent: () => true,
-      adopt: (selected) => expect(selected, 'selected'),
+      adopt: (selected, _) => expect(selected, 'selected'),
     ), isTrue);
   });
 
@@ -342,7 +376,7 @@ void main() {
     await flow.open(
       recentId: null,
       isCurrent: () => true,
-      adopt: (_) => fail('the picker was cancelled'),
+      adopt: (_, _) => fail('the picker was cancelled'),
     );
     preference.complete(true);
     await restoring;
