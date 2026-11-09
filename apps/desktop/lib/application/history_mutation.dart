@@ -15,7 +15,7 @@ class HistoryMutation {
     required bool deleting,
     required bool Function() isCurrent,
     required Future<String?> Function(bool staged) prepare,
-    required Future<int> Function() execute,
+    required Future<int> Function(void Function(int) recordAccepted) execute,
     required Future<void> Function(int) save,
     required void Function() onAccepted,
     required void Function() onSaved,
@@ -35,17 +35,20 @@ class HistoryMutation {
     if (!isCurrent()) return failed();
     final target = (deleting, index, revision);
     if (staged && _target != target) return failed('上次历史修改尚未完成，请重试保存');
+    void accepted(int _) {
+      _target = target;
+      onAccepted();
+    }
     try {
       final issue = await prepare(staged);
       if (!isCurrent() || issue != null) return failed(issue);
       final saved = await receipt.run(
         isCurrent: isCurrent,
-        execute: execute,
+        execute: () => execute((revision) {
+          if (isCurrent()) receipt.recordAccepted(revision, onAccepted: accepted);
+        }),
         save: save,
-        onAccepted: (_) {
-          _target = target;
-          onAccepted();
-        },
+        onAccepted: accepted,
       );
       if (!isCurrent()) return failed();
       if (saved) {
@@ -53,6 +56,8 @@ class HistoryMutation {
         return const HistoryRestoreSaveResult(saved: true, staged: true);
       }
       return failed(staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试');
+    } on UnimplementedError {
+      rethrow;
     } on PlatformException catch (error) {
       if (!isCurrent()) return failed();
       if (!staged &&

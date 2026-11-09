@@ -374,18 +374,23 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     });
   }
 
-  Future<int> mutateHistory(
+  Future<int> _mutateHistory(
     String id, int revision, int index, {
     required bool deleting,
     required bool Function() isSelected,
+    required void Function(int) recordAccepted,
   }) async {
     final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
-    return withWriteAccess(session, access, () => mutateHistoryVersion(
-      session, id, revision, index,
-      deleting: deleting, access: access,
-      isCurrent: () => active && isSelected(),
-    ));
+    return withWriteAccess(session, access, () async {
+      final accepted = await mutateHistoryVersion(
+        session, id, revision, index,
+        deleting: deleting, access: access,
+        isCurrent: () => active && isSelected(),
+      );
+      recordAccepted(accepted);
+      return accepted;
+    });
   }
 
   Future<HistoryRestoreSaveResult> applyHistoryMutation({
@@ -408,8 +413,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       deleting: deleting,
       isCurrent: current,
       prepare: prepare,
-      execute: () => mutateHistory(
+      execute: (recordAccepted) => _mutateHistory(
         id, revision, index, deleting: deleting, isSelected: current,
+        recordAccepted: recordAccepted,
       ),
       save: (accepted) => saveDocument(
         BigInt.from(accepted),

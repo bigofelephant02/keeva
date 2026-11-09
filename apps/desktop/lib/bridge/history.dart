@@ -224,6 +224,8 @@ Future<int> mutateHistoryVersion(
     return state.revision.toInt();
   } on frb.BridgeSaveError catch (e) {
     throw saveError(e);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {
