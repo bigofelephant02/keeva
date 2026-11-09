@@ -2772,15 +2772,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> refreshEditingState() async {
-    final current = token, started = operation;
-    final session = BridgeUnlockState.parse(current);
-    if (session == null) return;
-    bool isCurrent() =>
-        mounted && started == operation && identical(current, token);
-    final state = await state_bridge.readSessionWriteState(
-      session,
-      isCurrent: isCurrent,
-    );
+    final access = workspaceAccess;
+    if (access == null) return;
+    bool isCurrent() => identical(workspaceAccess, access);
+    final state = await access.writeState(isCommandCurrent: isCurrent);
     if (isCurrent())
       setState(() {
         dirty = state.dirty;
@@ -2893,14 +2888,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool Function() isCurrent,
   ) async {
     requireConfirmedMutationState();
-    final session = BridgeUnlockState.parse(current);
-    if (session == null)
+    final access = workspaceAccess;
+    bool stillCurrent() =>
+        isCurrent() && identical(current, token) && identical(workspaceAccess, access);
+    if (access == null || !stillCurrent())
       throw PlatformException(code: 'core_4', message: '请重新解锁密码库');
-    final state = await state_bridge.readSessionWriteState(
-      session,
-      isCurrent: isCurrent,
-    );
-    if (!isCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
+    final state = await access.writeState(isCommandCurrent: stillCurrent);
+    if (!stillCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
     setState(() {
       dirty = state.dirty;
       authorized = state.canSave && !state.needsRecovery;
@@ -2909,7 +2903,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       throw PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试');
     if (!state.dirty) return;
     await saveBoundSession(current, expectedRevision: observedRevision);
-    if (!isCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
+    if (!stillCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
     setState(() => dirty = false);
   }
 

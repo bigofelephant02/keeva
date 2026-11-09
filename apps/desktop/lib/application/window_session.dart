@@ -326,9 +326,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     final current = unlock.isCurrent;
     final access = workspace;
     if (access == null || !current()) return null;
-    final receipt = unlock.receipt;
     try {
-      final state = await readSessionWriteState(receipt.session, isCurrent: current);
+      final state = await access.writeState(isCommandCurrent: current);
       if (!current()) return null;
       if (!state.dirty ||
           state.needsRecovery ||

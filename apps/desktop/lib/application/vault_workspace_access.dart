@@ -501,6 +501,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return state.revision.toInt();
   }
 
+  Future<core.BridgeSessionWriteState> writeState({
+    required bool Function() isCommandCurrent,
+  }) => readSessionWriteState(
+    session,
+    isCurrent: () => active && isCommandCurrent(),
+  );
+
   /// A file-changing command can leave only after an already submitted revision
   /// is clean. Input that has not been submitted never reaches this flow.
   Future<bool> finishSubmittedChanges({
@@ -510,7 +517,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     bool current() => active && isCommandCurrent();
     if (!current()) return false;
-    final state = await readSessionWriteState(session, isCurrent: current);
+    final state = await writeState(isCommandCurrent: current);
     if (!current()) return false;
     onObserved?.call(state);
     if (!current()) return false;
@@ -553,7 +560,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       access: access(),
       renewAuthorization: authorize == null ? null : (revision) async {
         Future<core.BridgeSessionWriteState> verifyRevision() async {
-          final state = await readSessionWriteState(session, isCurrent: current);
+          final state = await writeState(isCommandCurrent: current);
           if (state.needsRecovery) {
             throw PlatformException(
               code: 'core_14',
