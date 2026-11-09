@@ -11,7 +11,11 @@ class VaultOpenFlow<T extends VaultLocation> {
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
     required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
     required int Function() windowOperation,
-    required Future<bool> Function(String?, bool Function()?) runOpen,
+    required bool Function() canOpen,
+    required void Function(Object) onOpenFailure,
+    void Function(bool)? onOpeningChanged,
+    void Function(bool)? onSelectingChanged,
+    int Function()? advanceSelection,
     required String? Function() currentSelection,
     required String? Function() retainedSelection,
     void Function(String)? onReleased,
@@ -20,7 +24,11 @@ class VaultOpenFlow<T extends VaultLocation> {
        _prepareReplacement = prepareReplacement,
        _adopt = adopt,
        _windowOperation = windowOperation,
-       _runOpen = runOpen,
+       _canOpen = canOpen,
+       _onOpenFailure = onOpenFailure,
+       _onOpeningChanged = onOpeningChanged,
+       _onSelectingChanged = onSelectingChanged,
+       _advanceSelection = advanceSelection,
        _currentSelection = currentSelection,
        _retainedSelection = retainedSelection,
        _onReleased = onReleased,
@@ -30,7 +38,10 @@ class VaultOpenFlow<T extends VaultLocation> {
   final Future<bool> Function(bool Function()) _prepareReplacement;
   final FutureOr<void> Function(T, bool Function()) _adopt;
   final int Function() _windowOperation;
-  final Future<bool> Function(String?, bool Function()?) _runOpen;
+  final bool Function() _canOpen;
+  final void Function(Object) _onOpenFailure;
+  final void Function(bool)? _onOpeningChanged, _onSelectingChanged;
+  final int Function()? _advanceSelection;
   final String? Function() _currentSelection;
   final String? Function() _retainedSelection;
   final void Function(String)? _onReleased;
@@ -172,7 +183,30 @@ class VaultOpenFlow<T extends VaultLocation> {
     }
   }
 
-  Future<bool> requestOpen() => _runOpen(null, null);
+  Future<bool> requestOpen({String? recentId, bool Function()? startupIsCurrent}) async {
+    if (!_canOpen()) return false;
+    var operation = _windowOperation();
+    bool current() => operation == _windowOperation();
+    try {
+      _onOpeningChanged?.call(true);
+      return await open(
+        recentId: recentId,
+        startupIsCurrent: startupIsCurrent,
+        isCurrent: current,
+        onSelectingChanged: (selecting) {
+          if (selecting && _advanceSelection != null) operation = _advanceSelection();
+          _onSelectingChanged?.call(selecting);
+        },
+      );
+    } on UnimplementedError {
+      rethrow;
+    } catch (failure) {
+      if (current()) _onOpenFailure(failure);
+      return false;
+    } finally {
+      if (current()) _onOpeningChanged?.call(false);
+    }
+  }
 
   Future<void> restore({
     required Future<bool> Function() readPreference,
@@ -217,7 +251,7 @@ class VaultOpenFlow<T extends VaultLocation> {
         return;
       }
       if (!canRestore()) return;
-      if (location != null) await _runOpen(location.id, startupIsCurrent);
+      if (location != null) await requestOpen(recentId: location.id, startupIsCurrent: startupIsCurrent);
     } finally {
       if (revision == _revision) {
         _restoring = false;

@@ -47,13 +47,13 @@ VaultOpenFlow<VaultLocation> _flow({
   FutureOr<void> Function(VaultLocation, bool Function())? adopt,
   Future<bool> Function(bool Function())? prepareReplacement,
   int Function()? windowOperation,
-  Future<bool> Function(String?, bool Function()?)? runOpen,
 }) => VaultOpenFlow<VaultLocation>(
   files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
   prepareReplacement: prepareReplacement ?? (_) async => true,
   adopt: adopt ?? (_, _) => fail('unexpected candidate adoption'),
   windowOperation: windowOperation ?? () => 0,
-  runOpen: runOpen ?? (_, _) async => fail('unexpected entry open'),
+  canOpen: () => true,
+  onOpenFailure: (failure) => throw failure,
   currentSelection: retainedSelection,
   retainedSelection: retainedSelection,
   onRememberFailure: onRememberFailure,
@@ -358,10 +358,9 @@ void main() {
     final preference = Completer<bool>();
     var reads = 0;
     final flow = _flow(
-      runOpen: (id, current) async {
-        expect(id, latest.id);
-        expect(current?.call(), isTrue);
-        return true;
+      adopt: (selected, current) {
+        expect(selected.selection, latest.id);
+        expect(current(), isTrue);
       },
       remember: (_) async {},
       onRememberFailure: fail,

@@ -260,7 +260,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     prepareReplacement: (current) => mayLeave(selectionIsCurrent: current),
     adopt: adoptLocation,
     windowOperation: () => operation,
-    runOpen: runOpenVault,
+    canOpen: () => mounted && !busy && !editing && !leaving,
+    advanceSelection: advanceKeepingWorkspace,
+    onSelectingChanged: (selecting) => setState(() {
+      busy = selecting;
+      if (selecting) {
+        error = null;
+        vaultReselectionAvailable = false;
+      }
+    }),
+    onOpenFailure: (issue) {
+      final failure = switch (issue) {
+        PlatformFailure() => PlatformException(
+          code: issue.code, message: issue.message, details: issue.details,
+        ),
+        PlatformException() => issue,
+        _ => throw issue,
+      };
+      setState(() => this.failure(failure));
+    },
     currentSelection: () => sourceSelection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     onReleased: clearReleasedLocation,
@@ -1638,20 +1656,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       canReopen: () => !busy && !editing && !leaving,
     );
 
-  // Temporary translation at the legacy application boundary. New pages use
-  // PlatformFailure directly; transport types stay inside the adapter.
-  Future<T> platformCall<T>(Future<T> Function() action) async {
-    try {
-      return await action();
-    } on PlatformFailure catch (e) {
-      throw PlatformException(
-        code: e.code,
-        message: e.message,
-        details: e.details,
-      );
-    }
-  }
-
   void adoptLocation(VaultLocation location, bool Function() isCurrent) {
     if (!isCurrent()) return;
     setState(() {
@@ -1672,35 +1676,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<bool> open() => vaultOpenFlow.requestOpen();
-
-  Future<bool> runOpenVault(
-    String? recentId,
-    bool Function()? startupIsCurrent,
-  ) async {
-    if (busy || editing || leaving) return false;
-    var started = operation;
-    bool current() => mounted && started == operation;
-    try {
-      return await platformCall(() => vaultOpenFlow.open(
-        recentId: recentId,
-        startupIsCurrent: startupIsCurrent,
-        isCurrent: current,
-        onSelectingChanged: (selecting) {
-          if (selecting) started = advanceKeepingWorkspace();
-          setState(() {
-            busy = selecting;
-            if (selecting) {
-              error = null;
-              vaultReselectionAvailable = false;
-            }
-          });
-        },
-      ));
-    } on PlatformException catch (e) {
-      if (current()) setState(() => failure(e));
-      return false;
-    }
-  }
 
   Future<void> unlock(String secret) async {
     if (busy || editing) return;

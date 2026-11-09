@@ -121,7 +121,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _windowSession.finishSubmittedChanges(isCurrent: current),
     adopt: _adopt,
     windowOperation: () => _generation,
-    runOpen: _runOpen,
+    canOpen: () => !_disposed && !busy,
+    onOpeningChanged: _setOperationBusy,
+    onSelectingChanged: (selecting) {
+      if (selecting) cancelCreation();
+    },
+    onOpenFailure: _reportOperationFailure,
     currentSelection: () => sourceSelection,
     retainedSelection: () => selectedSource,
     onRememberFailure: (message) {
@@ -140,7 +145,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       canReopen: () => !busy,
     );
 
-  Future<bool> openRecent(String id) => _runOpen(id, null);
+  Future<bool> openRecent(String id) => vaultOpenFlow.requestOpen(recentId: id);
   bool busy = false;
   String? error;
   bool canReselect = false;
@@ -163,15 +168,26 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     core.BridgeReadError.unsupportedFormat => '暂不支持此密码库格式。',
     _ => '无法完成操作，请重试。',
   };
+  void _setOperationBusy(bool value) {
+    busy = value;
+    if (value) {
+      error = null;
+      canReselect = false;
+    }
+    notifyListeners();
+  }
+
+  void _reportOperationFailure(Object failure) {
+    canReselect = failure is PlatformFailure && failure.canReselect;
+    error = canReselect ? vaultReselectionMessage : _message(failure);
+  }
+
   Future<bool> _run(
     Future<void> Function(int generation) action,
   ) async {
     if (_disposed || busy) return false;
     final generation = _generation;
-    busy = true;
-    error = null;
-    canReselect = false;
-    notifyListeners();
+    _setOperationBusy(true);
     try {
       if (generation != _generation) return false;
       await action(generation);
@@ -180,35 +196,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       rethrow;
     } catch (e) {
       if (generation == _generation) {
-        canReselect = e is PlatformFailure && e.canReselect;
-        error = canReselect ? vaultReselectionMessage : _message(e);
+        _reportOperationFailure(e);
       }
       return false;
     } finally {
       if (generation == _generation) {
-        busy = false;
-        notifyListeners();
+        _setOperationBusy(false);
       }
     }
   }
 
   Future<bool> open() => vaultOpenFlow.requestOpen();
-
-  Future<bool> _runOpen(String? recentId, bool Function()? startupIsCurrent) async {
-    var finished = false;
-    final ran = await _run((generation) async {
-      bool current() => !_disposed && generation == _generation;
-      finished = await vaultOpenFlow.open(
-        recentId: recentId,
-        startupIsCurrent: startupIsCurrent,
-        isCurrent: current,
-        onSelectingChanged: (selecting) {
-          if (selecting) cancelCreation();
-        },
-      );
-    });
-    return ran && finished;
-  }
 
   Future<void> _adopt(
     SelectedDocument selected,
