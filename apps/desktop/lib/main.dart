@@ -3082,13 +3082,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               canOpen: formCurrent,
             );
             if (result == null) return valid() && formCurrent() ? retry() : null;
-            openedCandidate = result;
             if (!currentIntent() ||
                 !formCurrent() ||
                 (sourceSelection != originalSelection &&
                     sourceSelection != result.selection)) {
+              await openFlow.releaseUnretained(result);
               return null;
             }
+            openedCandidate = result;
             return VaultCreationCompleted((location: result, password: entered));
           } on PlatformException catch (e) {
             if (!currentIntent() || !formCurrent()) return null;
@@ -3103,14 +3104,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         closed = true;
       } finally {
         final abandoned = openedCandidate;
-        if ((!closed || created == null) && abandoned != null) {
-          await openFlow.releaseUnretained(abandoned);
-        }
-        creatingVault = false;
-        if (mounted) {
-          setState(() => editing = false);
-        } else {
-          editing = false;
+        try {
+          if ((!closed || created == null) && abandoned != null) {
+            await openFlow.releaseUnretained(abandoned);
+          }
+        } finally {
+          creatingVault = false;
+          if (mounted) {
+            setState(() => editing = false);
+          } else {
+            editing = false;
+          }
         }
       }
     }

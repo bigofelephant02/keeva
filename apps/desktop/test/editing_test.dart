@@ -128,6 +128,7 @@ class SyntheticCore {
   final List<Map<String, dynamic>> created = [];
   List<Map<String, dynamic>>? pagedEntries;
   final Set<String> favorites = {};
+  final releasedSelections = <Object?>[];
   Completer<Object?>? editCompletion, openCompletion;
   Completer<Object?>? fieldReadCompletion;
   String expectedSource = 'synthetic-source';
@@ -266,6 +267,9 @@ class SyntheticCore {
         opens++;
         return {'name': 'recent.kdbx', 'selection': expectedSource};
       case 'rememberOpenedSelection':
+        return true;
+      case 'closeSelection':
+        releasedSelections.add(args['selection']);
         return true;
       case 'open':
         opens++;
@@ -5461,6 +5465,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.unlocks, 1);
       expect(find.text('late.kdbx'), findsNothing);
+      expect(core.releasedSelections, ['late-source']);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
