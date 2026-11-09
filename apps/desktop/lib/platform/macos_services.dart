@@ -97,6 +97,26 @@ Future<QuickUnlockContext> readMacosQuickUnlockContext(
   return (host: host, source: source, selection: selection, available: available);
 }
 
+TotpQrImages macosTotpQrImages(MethodChannel channel) {
+  Future<String?> read(String method, {required bool cancellable}) async {
+    final String? payload;
+    try {
+      payload = await channel.invokeMethod<String>(method);
+    } on MissingPluginException {
+      // TODO: Register QR image input when bringing up a new host.
+      throw UnimplementedError('QR image input method $method is not registered');
+    }
+    if (payload == null && cancellable) return null;
+    if (payload == null || payload.isEmpty) throw PlatformException(code: 'qr_image');
+    return payload;
+  }
+
+  return (
+    select: () => read('selectTotpQrImage', cancellable: true),
+    paste: () => read('pasteTotpQrImage', cancellable: false),
+  );
+}
+
 class MacosCoreRuntime implements CoreRuntime {
   @override
   Future<void> initialize() => initializeRustRuntime(

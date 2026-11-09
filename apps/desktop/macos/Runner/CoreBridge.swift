@@ -878,7 +878,9 @@ class CoreBridge {
     private func imageResult(_ result: @escaping FlutterResult) -> FlutterResult {
         let started = generation
         return { [weak self] value in
-            guard let self, started == self.generation else { result(nil); return }
+            guard let self, started == self.generation else {
+                result(FlutterError(code: "core_4", message: nil, details: nil)); return
+            }
             result(value)
         }
     }

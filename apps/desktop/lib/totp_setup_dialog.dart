@@ -1,5 +1,6 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'bridge/totp.dart' show TotpSetupInfo, inspectTotpUri;
 import 'platform/contracts.dart' show TotpQrImages;
@@ -55,10 +56,6 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
     try {
       final text = await read();
       if (!mounted || text == null) return;
-      if (!text.toLowerCase().startsWith('otpauth://')) {
-        setState(() => error = '图片中的二维码不是验证码设置地址。');
-        return;
-      }
       final details = await widget.inspect(text);
       if (details == null) {
         if (mounted) setState(() => error = '二维码中的验证码设置无效。');
@@ -68,6 +65,12 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
         input.text = text;
         setup = details;
       });
+    } on UnimplementedError {
+      if (mounted) rethrow;
+    } on PlatformException catch (failure) {
+      if (mounted && failure.code != 'core_4') {
+        setState(() => error = failure.message ?? '无法读取验证码二维码，请选择清晰且只含一个二维码的图片。');
+      }
     } catch (_) {
       if (mounted) setState(() => error = '无法读取验证码二维码，请选择清晰且只含一个二维码的图片。');
     } finally {

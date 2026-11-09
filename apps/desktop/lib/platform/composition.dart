@@ -124,10 +124,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       paneWidthStorage: window,
       systemLockEvents: window.systemLockEvents,
       secureInput: MacosSecureInputAccess(clipboard),
-      totpQrImages: (
-        select: () => channel.invokeMethod<String>('selectTotpQrImage'),
-        paste: () => channel.invokeMethod<String>('pasteTotpQrImage'),
-      ),
+      totpQrImages: macosTotpQrImages(channel),
       safeWriteAccess: (readPolicy) => MacosSafeWriteAccess(channel, readPolicy),
       vaultCreationAccess: const ChannelVaultCreationAccess(channel),
       attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
