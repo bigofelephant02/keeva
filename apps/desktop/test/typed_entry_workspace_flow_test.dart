@@ -126,7 +126,7 @@ void main() {
       await tester.pumpAndSettle();
       // An unrelated read of current settings refreshes the clean authority state
       // without saving or replacing the UI receipt retained after the lost ack.
-      await tester.tap(find.byTooltip('密码库操作'));
+      await tester.tap(find.byKey(const Key('workspace-vault-actions')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('当前密码库设置…'));
       await tester.pumpAndSettle();
@@ -144,9 +144,8 @@ void main() {
       await nativeEvent(tester, MethodCall('saveRequested', core.reportedInterface));
       expect(core.saves, 2);
       expect(
-        (core.reportedInterface!['commandAvailability']
-            as Map)['saveRequested'],
-        false,
+        core.reportedInterface!['commandAvailability'],
+        isNot(contains('saveRequested')),
       );
       expect(syntheticRustApi.safeSaveExpectedRevisions.sublist(start), [
         BigInt.one,

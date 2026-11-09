@@ -1466,7 +1466,7 @@ class SyntheticCore {
 }
 
 Future<void> openCredentials(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('密码库操作'));
+  await tester.tap(find.byKey(const Key('workspace-vault-actions')));
   await tester.pumpAndSettle();
   await tester.tap(find.text('当前密码库设置…'));
   await tester.pumpAndSettle();
@@ -1669,7 +1669,9 @@ void main() {
       await prepare(tester, core);
       await stageGroup(tester, core);
       core.saveCompletion = Completer<Object?>();
-      await tester.tap(find.byKey(const Key('open')));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pump();
       expect(core.saves, 1);
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -1797,7 +1799,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Previous vault'), findsOneWidget);
       core.openedVaultName = 'another.kdbx';
-      await tester.tap(find.byKey(const Key('open')));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pumpAndSettle();
       expect(find.text('another'), findsOneWidget);
       expect(find.text('Previous vault'), findsNothing);

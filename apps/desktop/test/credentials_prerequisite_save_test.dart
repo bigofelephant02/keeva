@@ -28,7 +28,7 @@ class PostSaveStateCore extends SyntheticCore {
 
 Future<void> settings(WidgetTester tester, SyntheticCore core) async {
   await prepare(tester, core);
-  await tester.tap(find.byTooltip('密码库操作'));
+  await tester.tap(find.byKey(const Key('workspace-vault-actions')));
   await tester.pumpAndSettle();
   await tester.tap(find.text('当前密码库设置…'));
   await tester.pumpAndSettle();

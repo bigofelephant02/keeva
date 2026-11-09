@@ -131,7 +131,7 @@ void main() {
       expect(core.quickAuthentications, 1);
       expect(core.unlockWriterAdmissions, 0);
       expect(find.text('Synthetic title'), findsWidgets);
-      expect(find.byKey(const Key('new-entry')), findsNothing);
+      expect(tester.widget<IconButton>(find.byKey(const Key('new-entry'))).onPressed, isNull);
       expect(find.byKey(const Key('save')), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },

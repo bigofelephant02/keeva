@@ -31,7 +31,7 @@ void main() {
     await removeCustom(tester);
     expect(core.fieldEdits, 0);
     expect(core.saves, 0);
-    expect(find.text('Synthetic custom · 已移除'), findsOneWidget);
+    expect(find.byKey(const Key('workspace-Synthetic custom')), findsNothing);
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final removal = (jsonDecode(core.editedFields!) as List).single;
