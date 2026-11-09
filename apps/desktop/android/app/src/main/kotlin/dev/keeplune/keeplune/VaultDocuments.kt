@@ -11,6 +11,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /** SAF authorization and encrypted byte transport only. No credentials or vault rules. */
 class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
@@ -24,28 +25,38 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     // Accessed on the UI thread, like the published selections.
     private val pendingReads = mutableMapOf<Uri, Int>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
-    private data class Recent(val id: String, val uri: Uri)
-    private fun history(): List<Recent> {
-        val array = JSONArray(preferences.getString("recent", "[]"))
-        require(array.length() <= 10)
-        return (0 until array.length()).map { i ->
-            val item = array.getJSONObject(i)
-            val id = item.get("id") as? String ?: throw IllegalArgumentException()
-            val locator = item.get("uri") as? String ?: throw IllegalArgumentException()
-            val uri = Uri.parse(locator)
-            require(id.isNotBlank() &&
-                uri.scheme == "content" && !uri.authority.isNullOrBlank())
-            Recent(id, uri)
+    private data class StartupLocation(val id: String, val uri: Uri)
+
+    private fun startupLocation(item: JSONObject): StartupLocation {
+        val id = item.get("id") as? String ?: throw IllegalArgumentException()
+        val locator = item.get("uri") as? String ?: throw IllegalArgumentException()
+        val uri = Uri.parse(locator)
+        require(id.isNotBlank() && uri.scheme == "content" && !uri.authority.isNullOrBlank())
+        return StartupLocation(id, uri)
+    }
+
+    private fun startupLocations(): List<StartupLocation> {
+        val stored = preferences.getString("recent", null) ?: return emptyList()
+        return when (val value = JSONTokener(stored).nextValue()) {
+            is JSONObject -> listOf(startupLocation(value))
+            // Older versions retained a list of read grants. Read it so the
+            // next successful selection can release the superseded grants.
+            is JSONArray -> {
+                require(value.length() <= 10)
+                (0 until value.length()).map { startupLocation(value.getJSONObject(it)) }
+            }
+            else -> throw IllegalArgumentException()
         }
     }
-    private fun store(item: Recent) {
-        val array = JSONArray().put(JSONObject().put("id", item.id).put("uri", item.uri.toString()))
-        check(preferences.edit().putString("recent", array.toString()).commit())
+
+    private fun store(item: StartupLocation) {
+        val value = JSONObject().put("id", item.id).put("uri", item.uri.toString())
+        check(preferences.edit().putString("recent", value.toString()).commit())
     }
     private fun releaseUnrecordedGrant(uri: Uri): Boolean = try {
         if (uri !in pendingReads &&
             selections.values.none { it.uri == uri } &&
-            history().none { it.uri == uri }) {
+            startupLocations().none { it.uri == uri }) {
             val resolver = activity.contentResolver
             if (resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) {
                 resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -101,16 +112,16 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 } catch (_: Exception) { pending = null; fail(result) }
             }
             "lastOpened" -> try {
-                result.success(history().firstOrNull()?.id)
-            } catch (_: Exception) { result.error("recent", "暂时无法读取最近记录", null) }
+                result.success(startupLocations().firstOrNull()?.id)
+            } catch (_: Exception) { result.error("startup_location", "暂时无法读取上次打开的位置", null) }
             "remember" -> try {
                 val selected = selections[call.argument<String>("id")] ?: throw IllegalArgumentException()
                 val uri = selected.uri
                 check(activity.contentResolver.persistedUriPermissions.any {
                     it.uri == uri && it.isReadPermission
                 })
-                val old = history()
-                val record = Recent(old.firstOrNull { it.uri == uri }?.id ?: UUID.randomUUID().toString(), uri)
+                val old = startupLocations()
+                val record = StartupLocation(old.firstOrNull { it.uri == uri }?.id ?: UUID.randomUUID().toString(), uri)
                 store(record)
                 pendingStartupGrantReleases.addAll(old.map { it.uri }.filter { it != uri })
                 pendingStartupGrantReleases.remove(uri)
@@ -120,9 +131,9 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 } else {
                     result.error("startup_grant_cleanup", "已记住当前密码库，但暂时无法释放旧文件授权。", null)
                 }
-            } catch (_: Exception) { result.error("recent", "未能保存最近记录", null) }
+            } catch (_: Exception) { result.error("startup_location", "未能记住本次打开的密码库", null) }
             "reopen" -> try {
-                val item = history().firstOrNull()?.takeIf { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()
+                val item = startupLocations().firstOrNull()?.takeIf { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()
                 readDocument(item.uri, result)
             } catch (_: Exception) { fail(result) }
             "refresh" -> {
