@@ -222,9 +222,8 @@ void main() {
       expect(await workspace.documentCleanRevision(), revision);
       expect(renewals, 0);
       await expectLater(
-        workspace.mutateStructure(
-          {'kind': 'empty_recycle_bin'},
-          revision.toInt(),
+        workspace.emptyRecycleBin(
+          expectedRevision: revision.toInt(),
           isCurrent: () => current,
         ),
         code(revoke ? 'core_4' : 'core_10'),

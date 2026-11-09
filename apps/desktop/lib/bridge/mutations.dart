@@ -11,151 +11,60 @@ PlatformException _revoked() =>
     PlatformException(code: 'core_4', message: '修改操作已失效，请重新解锁密码库');
 const _maximum = 0x7fffffffffffffff;
 
-String _text(Map input, String key) {
-  final value = input[key];
-  if (value is! String) throw _invalid();
-  return value;
-}
-
-List<String> _tags(Map input) {
-  final value = input['tags'];
-  if (value is! List || value.any((tag) => tag is! String)) throw _invalid();
-  return value.cast<String>();
-}
-
-int? _integer(Map input, String key) {
-  final value = input[key];
-  if (value == null) return null;
-  if (value is! int || value < -_maximum - 1 || value > _maximum)
-    throw _invalid();
-  return value;
-}
-
-void _keys(Map input, Set<String> allowed) {
-  if (input.keys.any((key) => !allowed.contains(key))) throw _invalid();
-}
-
-frb.BridgeEntryMutation _entry(Map input) {
-  final kind = switch (input['kind']) {
-    'copy_entry' => frb.BridgeEntryMutationKind.copy,
-    'move_entry' => frb.BridgeEntryMutationKind.move,
-    'add_tags' => frb.BridgeEntryMutationKind.addTags,
-    'remove_tags' => frb.BridgeEntryMutationKind.removeTags,
-    'trash_entry' => frb.BridgeEntryMutationKind.trash,
-    'restore_entry' => frb.BridgeEntryMutationKind.restore,
-    'delete_entry' => frb.BridgeEntryMutationKind.delete,
-    _ => throw _invalid(),
-  };
-  _keys(input, {
-    'kind',
-    'id',
-    if (input['kind'] == 'move_entry') 'group',
-    if (['add_tags', 'remove_tags'].contains(input['kind'])) 'tags',
-  });
-  return frb.BridgeEntryMutation(
-    kind: kind,
-    id: _text(input, 'id'),
-    targetGroup: input['kind'] == 'move_entry' ? _text(input, 'group') : null,
-    tags: ['add_tags', 'remove_tags'].contains(input['kind'])
-        ? _tags(input)
-        : const [],
-  );
-}
-
-/// Translates form commands into bounded typed endpoints. Rust owns mutation
-/// validation, recovery staging, risk classification and mandatory snapshots.
-/// No generic JSON or legacy business MethodChannel request is sent.
-Future<frb.BridgeSaveState> mutateVault(
+Future<frb.BridgeSaveState> mutateVaultEntries(
   BridgeUnlockState session,
-  Map<String, dynamic> input, {
+  List<frb.BridgeEntryMutation> operations, {
   required SafeWriteAccess access,
   int? expectedRevision,
   required bool Function() isCurrent,
-}) async {
-  final supplied = expectedRevision ?? _integer(input, 'revision');
-  return _submitMutation(
-    session,
-    access: access,
-    expectedRevision: supplied,
-    isCurrent: isCurrent,
-    run: (scope, revision) async {
-      final kind = _text(input, 'kind');
-      if (kind == 'batch' ||
-          kind.endsWith('_entry') ||
-          ['add_tags', 'remove_tags'].contains(kind)) {
-        List<frb.BridgeEntryMutation> entries;
-        if (kind == 'batch') {
-          _keys(input, {'kind', 'operations'});
-          final operations = input['operations'];
-          if (operations is! List ||
-              operations.isEmpty ||
-              operations.length > 100 ||
-              operations.any((value) => value is! Map))
-            throw _invalid();
-          entries = operations.map((value) => _entry(value as Map)).toList();
-        } else {
-          entries = [_entry(input)];
-        }
-        return frb.mutateEntries(
-          request: scope.request,
-          expectedRevision: revision,
-          operations: entries,
-          policy: scope.policy,
-        );
-      } else if ([
-        'restore_history',
-        'delete_history',
-        'remove_attachment',
-        'remove_field',
-      ].contains(kind)) {
-        _keys(input, {
-          'kind',
-          'id',
-          'revision',
-          if (['restore_history', 'delete_history'].contains(kind))
-            'index'
-          else
-            'name',
-        });
-        if (supplied == null) throw _invalid();
-        final index = _integer(input, 'index');
-        if (['restore_history', 'delete_history'].contains(kind) &&
-            (index == null || index < 0))
-          throw _invalid();
-        final mutation = frb.BridgeEntryContentMutation(
-          kind: switch (kind) {
-            'restore_history' =>
-              frb.BridgeEntryContentMutationKind.restoreHistory,
-            'delete_history' => frb.BridgeEntryContentMutationKind.deleteHistory,
-            'remove_attachment' =>
-              frb.BridgeEntryContentMutationKind.removeAttachment,
-            _ => frb.BridgeEntryContentMutationKind.removeField,
-          },
-          id: _text(input, 'id'),
-          index: index == null ? null : BigInt.from(index),
-          name: ['restore_history', 'delete_history'].contains(kind)
-              ? null
-              : _text(input, 'name'),
-        );
-        return frb.mutateEntryContent(
-          request: scope.request,
-          expectedRevision: revision,
-          mutation: mutation,
-          policy: scope.policy,
-        );
-      } else if (kind == 'empty_recycle_bin') {
-        _keys(input, {'kind'});
-        return frb.emptyRecycleBin(
-          request: scope.request,
-          expectedRevision: revision,
-          policy: scope.policy,
-        );
-      } else {
-        throw _invalid();
-      }
-    },
-  );
-}
+}) => _submitMutation(
+  session,
+  access: access,
+  expectedRevision: expectedRevision,
+  isCurrent: isCurrent,
+  run: (scope, revision) => frb.mutateEntries(
+    request: scope.request,
+    expectedRevision: revision,
+    operations: operations,
+    policy: scope.policy,
+  ),
+);
+
+Future<frb.BridgeSaveState> mutateVaultEntryContent(
+  BridgeUnlockState session,
+  frb.BridgeEntryContentMutation mutation, {
+  required SafeWriteAccess access,
+  required int expectedRevision,
+  required bool Function() isCurrent,
+}) => _submitMutation(
+  session,
+  access: access,
+  expectedRevision: expectedRevision,
+  isCurrent: isCurrent,
+  run: (scope, revision) => frb.mutateEntryContent(
+    request: scope.request,
+    expectedRevision: revision,
+    mutation: mutation,
+    policy: scope.policy,
+  ),
+);
+
+Future<frb.BridgeSaveState> emptyVaultRecycleBin(
+  BridgeUnlockState session, {
+  required SafeWriteAccess access,
+  int? expectedRevision,
+  required bool Function() isCurrent,
+}) => _submitMutation(
+  session,
+  access: access,
+  expectedRevision: expectedRevision,
+  isCurrent: isCurrent,
+  run: (scope, revision) => frb.emptyRecycleBin(
+    request: scope.request,
+    expectedRevision: revision,
+    policy: scope.policy,
+  ),
+);
 
 Future<frb.BridgeSaveState> mutateVaultGroup(
   BridgeUnlockState session,

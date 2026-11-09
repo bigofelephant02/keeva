@@ -2967,11 +2967,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       });
   }
 
-  Future<BridgeSaveState> submitStructureMutation(
+  Future<BridgeSaveState> submitEntryMutation(
     Map<String, dynamic> current,
-    Map<String, dynamic> mutation,
+    BridgeEntryMutation mutation,
   ) => submitVaultMutation(current, (workspace, isCurrent) =>
-      workspace.mutateStructure(mutation, null, isCurrent: isCurrent));
+      workspace.mutateEntry(mutation, isCurrent: isCurrent));
 
   Future<BridgeSaveState> submitGroupMutation(
     Map<String, dynamic> current,
@@ -3781,7 +3781,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         staged: staged,
         isCurrent: isCurrent,
         submit: () => group == null
-            ? submitStructureMutation(current!, {'kind': 'move_entry', 'id': id, 'group': target})
+            ? submitEntryMutation(current!, BridgeEntryMutation(
+                kind: BridgeEntryMutationKind.move,
+                id: id,
+                targetGroup: target,
+                tags: const [],
+              ))
             : submitGroupMutation(current!, BridgeGroupMutation(
                 kind: BridgeGroupMutationKind.move,
                 id: id,
@@ -3892,7 +3897,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : group == null
           ? '条目'
           : '分组';
-      final mutation = {'kind': kind, if (kind != 'empty_recycle_bin') 'id': id};
       final confirmation = recycleMutationDialog(
         title: '$label$target？',
         label: label,
@@ -3919,8 +3923,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return coordinator.run(
             staged: staged,
             isCurrent: isCurrent,
-            submit: () => group == null || kind == 'empty_recycle_bin'
-                ? submitStructureMutation(current!, mutation)
+            submit: () => kind == 'empty_recycle_bin'
+                ? submitVaultMutation(current!, (workspace, isCurrent) =>
+                    workspace.emptyRecycleBin(isCurrent: isCurrent))
+                : group == null
+                ? submitEntryMutation(current!, BridgeEntryMutation(
+                    kind: switch (kind) {
+                      'trash_entry' => BridgeEntryMutationKind.trash,
+                      'restore_entry' => BridgeEntryMutationKind.restore,
+                      'delete_entry' => BridgeEntryMutationKind.delete,
+                      _ => throw StateError('Unsupported entry operation: $kind'),
+                    },
+                    id: id!,
+                    tags: const [],
+                  ))
                 : submitGroupMutation(current!, BridgeGroupMutation(
                     kind: switch (kind) {
                       'trash_group' => BridgeGroupMutationKind.trash,
@@ -4644,11 +4660,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             )
           : await saveConfirmedMutation(
               current,
-              () => submitStructureMutation(current, {
-                'kind': 'remove_attachment',
-                'id': id,
-                ...args,
-              }),
+              () => submitVaultMutation(current, (workspace, isCurrent) =>
+                  workspace.mutateEntryContent(
+                    BridgeEntryContentMutation(
+                      kind: BridgeEntryContentMutationKind.removeAttachment,
+                      id: id,
+                      name: args['name'] as String,
+                    ),
+                    args['revision'] as int,
+                    isCurrent: isCurrent,
+                  )),
               isCurrent: valid,
             );
       if (!valid() || result != true) return false;

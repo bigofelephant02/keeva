@@ -127,24 +127,26 @@ void main() {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null),
   );
-  Future<frb.BridgeSaveState> mutate(Map<String, dynamic> command) =>
-      mutateVault(session, command, access: macosSafeWriteAccess, isCurrent: () => current);
-  for (final kind in [
-    'copy_entry',
-    'move_entry',
-    'add_tags',
-    'remove_tags',
-    'trash_entry',
-    'restore_entry',
-    'delete_entry',
-  ]) {
-    test('typed entry $kind preserves payload and exact scope', () async {
-      final result = await mutate({
-        'kind': kind,
-        'id': 'entry',
-        if (kind == 'move_entry') 'group': 'target',
-        if (['add_tags', 'remove_tags'].contains(kind)) 'tags': ['one', 'two'],
-      });
+  Future<frb.BridgeSaveState> mutateEntries(List<frb.BridgeEntryMutation> operations) =>
+      mutateVaultEntries(
+        session,
+        operations,
+        access: macosSafeWriteAccess,
+        isCurrent: () => current,
+      );
+  for (final kind in frb.BridgeEntryMutationKind.values) {
+    test('typed entry ${kind.name} preserves payload and exact scope', () async {
+      final entry = frb.BridgeEntryMutation(
+        kind: kind,
+        id: 'entry',
+        targetGroup: kind == frb.BridgeEntryMutationKind.move ? 'target' : null,
+        tags: switch (kind) {
+          frb.BridgeEntryMutationKind.addTags ||
+          frb.BridgeEntryMutationKind.removeTags => ['one', 'two'],
+          _ => const [],
+        },
+      );
+      final result = await mutateEntries([entry]);
       expect(result.phase, frb.BridgeSavePhase.dirty);
       expect(api.endpoint, 'entries');
       expect(api.expected, BigInt.from(9));
@@ -152,10 +154,7 @@ void main() {
       expect(api.request!.registration, BigInt.from(23));
       expect(api.policy!.automaticEnabled, false);
       expect(api.policy!.retentionLimit, 6);
-      final entry = (api.payload as List<frb.BridgeEntryMutation>).single;
-      expect(entry.id, 'entry');
-      if (kind == 'move_entry') expect(entry.targetGroup, 'target');
-      if (kind.contains('tags')) expect(entry.tags, ['one', 'two']);
+      expect((api.payload as List<frb.BridgeEntryMutation>).single, same(entry));
     });
   }
   Future<frb.BridgeSaveState> mutateGroup(frb.BridgeGroupMutation mutation) =>
@@ -189,13 +188,15 @@ void main() {
   test(
     'batch freezes multiple typed operations into one transaction',
     () async {
-      await mutate({
-        'kind': 'batch',
-        'operations': [
-          {'kind': 'copy_entry', 'id': 'one'},
-          {'kind': 'move_entry', 'id': 'two', 'group': 'target'},
-        ],
-      });
+      await mutateEntries(const [
+        frb.BridgeEntryMutation(kind: frb.BridgeEntryMutationKind.copy, id: 'one', tags: []),
+        frb.BridgeEntryMutation(
+          kind: frb.BridgeEntryMutationKind.move,
+          id: 'two',
+          targetGroup: 'target',
+          tags: [],
+        ),
+      ]);
       expect(api.calls, 1);
       expect((api.payload as List).length, 2);
     },
@@ -225,69 +226,43 @@ void main() {
       expect(value.recycleBinEnabled, false);
     },
   );
-  for (final kind in [
-    'restore_history',
-    'delete_history',
-    'remove_attachment',
-    'remove_field',
-  ]) {
-    test(
-      '$kind uses observed revision without replacing it with fresh state',
-      () async {
-        await mutate({
-          'kind': kind,
-          'id': 'entry',
-          'revision': 3,
-          if (['restore_history', 'delete_history'].contains(kind))
-            'index': 2
-          else
-            'name': 'field',
-        });
-        expect(api.reads, 0);
-        expect(api.expected, BigInt.from(3));
-        expect(api.endpoint, 'content');
-        if (kind == 'delete_history') {
-          final deletion = api.payload as frb.BridgeEntryContentMutation;
-          expect(
-            deletion.kind,
-            frb.BridgeEntryContentMutationKind.deleteHistory,
-          );
-          expect(deletion.index, BigInt.from(2));
-          expect(deletion.name, isNull);
-        }
-      },
-    );
+  for (final kind in frb.BridgeEntryContentMutationKind.values) {
+    test('${kind.name} uses the observed revision', () async {
+      final history = kind == frb.BridgeEntryContentMutationKind.restoreHistory ||
+          kind == frb.BridgeEntryContentMutationKind.deleteHistory;
+      final mutation = frb.BridgeEntryContentMutation(
+        kind: kind,
+        id: 'entry',
+        index: history ? BigInt.from(2) : null,
+        name: history ? null : 'field',
+      );
+      await mutateVaultEntryContent(
+        session,
+        mutation,
+        access: macosSafeWriteAccess,
+        expectedRevision: 3,
+        isCurrent: () => current,
+      );
+      expect(api.reads, 0);
+      expect(api.expected, BigInt.from(3));
+      expect(api.endpoint, 'content');
+      expect(api.payload, same(mutation));
+    });
   }
   test('empty recycle uses own typed endpoint', () async {
-    await mutate({'kind': 'empty_recycle_bin'});
+    await emptyVaultRecycleBin(
+      session,
+      access: macosSafeWriteAccess,
+      isCurrent: () => current,
+    );
     expect(api.endpoint, 'empty');
   });
-  var invalidIndex = 0;
-  for (final command in <Map<String, dynamic>>[
-    {'kind': 'batch', 'operations': []},
-    {
-      'kind': 'batch',
-      'operations': List.generate(
-        101,
-        (i) => {'kind': 'copy_entry', 'id': '$i'},
-      ),
-    },
-    {'kind': 'trash_entry', 'id': 'one', 'unexpected': true},
-    {'kind': 'create_entry', 'id': 'one'},
-    {'kind': 'restore_history', 'id': 'one', 'index': 1},
-  ]) {
-    test(
-      'invalid command is rejected before a mutation ${invalidIndex++}',
-      () async {
-        await expectLater(mutate(command), throwsA(isA<PlatformException>()));
-        expect(api.calls, 0);
-      },
-    );
-  }
   test('revocation after Rust acceptance never publishes late state', () async {
     api.completing = () => current = false;
     await expectLater(
-      mutate({'kind': 'trash_entry', 'id': 'one'}),
+      mutateEntries(const [
+        frb.BridgeEntryMutation(kind: frb.BridgeEntryMutationKind.trash, id: 'one', tags: []),
+      ]),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
     );
     expect(api.calls, 1);
@@ -304,7 +279,9 @@ void main() {
         phase: phase,
       );
       await expectLater(
-        mutate({'kind': 'trash_entry', 'id': 'one'}),
+        mutateEntries(const [
+        frb.BridgeEntryMutation(kind: frb.BridgeEntryMutationKind.trash, id: 'one', tags: []),
+      ]),
         throwsA(
           isA<PlatformException>().having(
             (e) => e.code,
@@ -340,7 +317,9 @@ void main() {
   test('backup failure is stable and does not retry mutation', () async {
     api.failure = frb.BridgeSaveError.backupFailed;
     await expectLater(
-      mutate({'kind': 'delete_entry', 'id': 'one'}),
+      mutateEntries(const [
+        frb.BridgeEntryMutation(kind: frb.BridgeEntryMutationKind.delete, id: 'one', tags: []),
+      ]),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'backup')),
     );
     expect(api.calls, 1);

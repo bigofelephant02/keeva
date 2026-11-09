@@ -192,13 +192,29 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   void blockDocumentWrites() => _documentWritesBlocked = true;
 
-  Future<core.BridgeSaveState> mutateStructure(
-    Map<String, dynamic> mutation,
-    int? revision, {
+  Future<core.BridgeSaveState> mutateEntry(
+    core.BridgeEntryMutation mutation, {
     required bool Function() isCurrent,
-  }) => _mutate(revision, isCurrent, (access, confirmed, current) => mutateVault(
-    session, mutation, access: access, expectedRevision: confirmed, isCurrent: current,
+  }) => _mutate(null, isCurrent, (access, confirmed, current) => mutateVaultEntries(
+    session, [mutation], access: access, expectedRevision: confirmed, isCurrent: current,
   ));
+
+  Future<core.BridgeSaveState> mutateEntryContent(
+    core.BridgeEntryContentMutation mutation,
+    int revision, {
+    required bool Function() isCurrent,
+  }) => _mutate(revision, isCurrent, (access, _, current) => mutateVaultEntryContent(
+    session, mutation, access: access, expectedRevision: revision, isCurrent: current,
+  ));
+
+  Future<core.BridgeSaveState> emptyRecycleBin({
+    int? expectedRevision,
+    required bool Function() isCurrent,
+  }) => _mutate(expectedRevision, isCurrent, (access, confirmed, current) =>
+    emptyVaultRecycleBin(
+      session, access: access, expectedRevision: confirmed, isCurrent: current,
+    ),
+  );
 
   Future<core.BridgeSaveState> mutateGroup(
     core.BridgeGroupMutation mutation, {
