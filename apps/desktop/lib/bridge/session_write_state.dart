@@ -23,6 +23,8 @@ Future<frb.BridgeSessionWriteState> readSessionWriteState(
         (value.canSave && value.readOnlyReasons.isNotEmpty))
       throw StateError('Invalid state response');
     return value;
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } on frb.BridgeReadError catch (e) {

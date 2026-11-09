@@ -291,6 +291,8 @@ Future<frb.BridgeEditingAuthorization> _authorizeFreshEditing({
       );
     } on frb.BridgeEditingAuthorizationError {
       rethrow;
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       throw _uncertain();
     }
@@ -307,6 +309,8 @@ Future<frb.BridgeEditingAuthorization> _authorizeFreshEditing({
     try {
       await _confirmAuthorization(value);
     } on frb.BridgeEditingAuthorizationError {
+      rethrow;
+    } on UnimplementedError {
       rethrow;
     } catch (_) {
       throw _uncertain();
