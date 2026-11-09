@@ -175,6 +175,7 @@ void main() {
               context: context,
               ref: ref,
               isCurrent: () => context.mounted,
+              canOpenInline: () => true,
               onOpenChanged: (value) => open = value,
             ),
             child: const Text('打开设置'),
