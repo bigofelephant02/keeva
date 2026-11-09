@@ -689,7 +689,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
 
   final int Function()? clipboardSeconds;
-  final SensitiveClipboard? clipboard;
+  int _clipboardLifetime() =>
+      clipboardSeconds?.call() ?? _missingPlatformCapability('Clipboard lifetime preference');
+  final GuardedSensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
   final AttachmentExportAccess? attachmentExportAccess;
   final BridgeUnlockState session;
@@ -706,7 +708,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = clipboard;
-    if (transport == null) _missingPlatformCapability('SensitiveClipboard');
+    if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     Future<bool> copy(bool Function() authorityIsCurrent) => copyEntryField(
       session,
       id,
@@ -714,13 +716,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       revision,
       isCurrent: () => active && isSelected() && authorityIsCurrent(),
       copy: (value) =>
-          transport.copy(value, lifetimeSeconds: clipboardSeconds?.call()),
+          transport.copy(value, lifetimeSeconds: _clipboardLifetime()),
     );
-    if (transport is GuardedSensitiveClipboard) {
-      // The relay already reports a rejected write while its authority is live.
-      return await transport.withCopyAuthority(copy) == true ? true : null;
-    }
-    return copy(() => true);
+    // The relay already reports a rejected write while its authority is live.
+    return await transport.withCopyAuthority(copy) == true ? true : null;
   }
 
   @override
@@ -746,8 +745,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<bool> copyGenerated(String value) async {
     _current();
     final transport = clipboard;
-    if (transport == null) _missingPlatformCapability('SensitiveClipboard');
-    return transport.copy(value, lifetimeSeconds: clipboardSeconds?.call() ?? 30);
+    if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
+    return await transport.withCopyAuthority((current) async =>
+        current() && active &&
+        await transport.copy(value, lifetimeSeconds: _clipboardLifetime())) == true;
   }
 
   @override
@@ -759,7 +760,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = clipboard;
-    if (transport == null) _missingPlatformCapability('SensitiveClipboard');
+    if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       bool current() => active && isSelected() && authorityIsCurrent();
       if (!current()) return false;
@@ -767,13 +768,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       if (!current()) return false;
       final copied = await transport.copy(
         value,
-        lifetimeSeconds: clipboardSeconds?.call(),
+        lifetimeSeconds: _clipboardLifetime(),
       );
       return current() && copied;
     }
-    return transport is GuardedSensitiveClipboard
-        ? await transport.withCopyAuthority(copy) == true
-        : copy(() => true);
+    return await transport.withCopyAuthority(copy) == true;
   }
 
   @override
@@ -783,7 +782,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = clipboard;
-    if (transport == null) _missingPlatformCapability('SensitiveClipboard');
+    if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     Future<TotpCopyResult> copy(bool Function() authorityIsCurrent) =>
         copyEntryTotp(
           session,
@@ -792,15 +791,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
           isCurrent: () => active && isSelected() && authorityIsCurrent(),
           copy: (value, _) => transport.copy(
             value.code,
-            lifetimeSeconds: clipboardSeconds?.call(),
+            lifetimeSeconds: _clipboardLifetime(),
             notBeforeUnixSeconds: value.periodStart,
             notAfterUnixSeconds: value.validUntil,
           ),
         );
-    if (transport is GuardedSensitiveClipboard) {
-      return await transport.withCopyAuthority(copy) ?? TotpCopyResult.revoked;
-    }
-    return copy(() => true);
+    return await transport.withCopyAuthority(copy) ?? TotpCopyResult.revoked;
   }
 
   @override

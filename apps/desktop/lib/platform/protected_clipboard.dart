@@ -177,7 +177,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
 class ProtectedClipboardBinding extends WidgetsFlutterBinding {
   ProtectedClipboardBinding(this.clipboard, {required this.readLifetime});
 
-  final SensitiveClipboard? Function() clipboard;
+  final GuardedSensitiveClipboard? Function() clipboard;
   final Future<int> Function() readLifetime;
 
   @override
@@ -185,7 +185,7 @@ class ProtectedClipboardBinding extends WidgetsFlutterBinding {
     super.createBinaryMessenger(),
     (text) async {
       final access = clipboard();
-      if (access is! GuardedSensitiveClipboard) {
+      if (access == null) {
         // TODO: Provide a protected clipboard adapter on remaining hosts.
         throw UnimplementedError('Protected clipboard is not configured for this host');
       }

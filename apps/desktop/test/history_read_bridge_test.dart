@@ -214,7 +214,7 @@ void main() {
     final access = RustVaultWorkspaceAccess(
       session,
       () => current,
-      clipboard: const ChannelSensitiveClipboard(channel),
+      clipboard: ClipboardRelay.forTransport(const ChannelSensitiveClipboard(channel)),
       clipboardSeconds: () => 25,
     );
     var selected = true;
@@ -229,7 +229,14 @@ void main() {
     selected = true;
     expect(await copy(), isTrue);
     expect(copies.single.method, 'copySensitiveText');
-    expect(copies.single.arguments, {'text': api.value, 'seconds': 25});
+    final arguments = copies.single.arguments as Map;
+    expect(arguments['text'], api.value);
+    expect(arguments['seconds'], 25);
+    expect(
+      (arguments['notAfterUnixSeconds'] as int) -
+          (arguments['notBeforeUnixSeconds'] as int),
+      25,
+    );
   });
 
   test('a history read cannot copy after the clipboard generation changes', () async {

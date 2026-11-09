@@ -107,7 +107,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final Future<bool> Function(bool Function() isCurrent)? confirmConflictExit;
   final Future<void> Function()? requestApplicationExit;
   final Future<bool> Function()? restoreRecentOnStartup;
-  final SensitiveClipboard? clipboard;
+  final GuardedSensitiveClipboard? clipboard;
   final DocumentEntryMetadataAccess? documentEntryMetadata;
   final EntryWebsiteLauncher? websiteLauncher;
   final AttachmentExportAccess? attachmentExportAccess;
@@ -466,6 +466,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
         createWorkspace: (receipt, sessionCurrent) {
           final writer = receipt.writer;
+          final readPreferences = preferences;
           final metadataAccess = documentEntryMetadata;
           final metadata = metadataAccess == null
               ? null
@@ -489,7 +490,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             vaultNavigationStore: metadata,
             websiteLauncher: websiteLauncher,
             attachmentExportAccess: attachmentExportAccess,
-            clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
+            clipboardSeconds: readPreferences == null
+                ? null
+                : () => readPreferences().clipboardSeconds,
           );
         },
       );

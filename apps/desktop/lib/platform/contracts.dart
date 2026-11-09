@@ -142,7 +142,7 @@ class PlatformServices {
   final RecoveryDirectoryAccess? recoveryReadAccess;
   final RecoveryDirectoryAccess? recoveryCleanupAccess;
   final ReadQuickUnlockContext? readQuickUnlockContext;
-  final SensitiveClipboard? clipboard;
+  final GuardedSensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
   final TotpQrImages? totpQrImages;
   final SecureInputAccess? secureInput;
