@@ -1,52 +1,33 @@
 # 平台接口与应用层注入迁移
 
-2026-11-02。架构实施清单，不是另一份UI规范；UI唯一入口为[UI指南](../design/KEEPLUNE_UI_GUIDE.md)。本轮建立最小可用接线，不宣称全部平台已支持。
+本页记录架构迁移与代码现状。视觉与交互基准见 [UI 指南](../design/KEEPLUNE_UI_GUIDE.md) 和 Keelune 设计稿。以下十组用于逐页跟踪，独立于 V1 的 37 项顶层验收。
 
 ## 固定边界
 
-页面 → 跨平台应用用例接口 → Rust业务接口及平台能力接口 → 注入的实现。
+Flutter 负责共享内容、响应式布局和用户流程。Rust 负责密码库业务状态、授权判定、事务、校验与撤销。平台适配器负责系统窗口、菜单、文件访问、安全输入、剪贴板、系统事件和生物识别。缺失能力标记 TODO，调用时明确失败。关闭、切换及异步结果仍须遵守会话与操作代际检查。
 
-Flutter应用用例不按操作系统分叉。平台选择只在composition启动装配；字体/输入密度/导航呈现属于UI适配。Rust决定密码库、认证、修改、保存与恢复状态；Swift/Kotlin只承载系统能力。禁止以Android独立页面或业务副本绕过边界。
+## 当前页面与能力清单
 
-接口应按能力分组、参数/结果类型化，不向页面暴露invoke(method, Map)、文件路径假设、bookmark或URI。取消与失败分开；未实现返回unsupported，不能返回伪成功。平台文件访问返回不透明能力标识；Android SAF是否支持安全写入需验证，不假定它等同POSIX目录或可原子替换文件。
+以下按 `0d387c8a` 的产品源码更新。源码可达与共用不代表实机已验证。当前切片未运行测试、静态检查或构建。
 
-能力声明用于呈现可用性，不是安全授权。关闭/切换/异步结果仍遵从现有session/epoch/operation撤销与保存保护。平台不能绕过Rust准入。
-
-## 当前实现
-
-- `lib/platform/contracts.dart`：纯Dart接口与DTO，PlatformServices、CoreRuntime、VaultLocations、PlatformFailure。
-- `lib/platform/composition.dart`：唯一平台实现选择及Riverpod provider；主入口显式注入，测试可override。
-- `lib/platform/macos_services.dart`：macOS旧通道的兼容适配器，读取/解析结果与异常；Rust加载移出页面启动代码。
-- `main.dart`的打开、重开、关闭、最近记录读取/清空通过注入接口；原operation检查和mayLeave保存保护保留。
-- Android通过组合根注入DocumentFiles与CoreRuntime，共享VaultEntryUseCase/DocumentVaults负责新建、打开、解锁与锁定；不复制Swift编排。旧macOS完整工作区仍沿原接线运行，后续按页迁移，不能宣称两端所有旧调用已统一。
-- `platformCall`暂把类型化错误翻译回旧页面的PlatformException，后续提取应用用例时删除。旧CoreBridge还组合了系统能力与历史Rust接线，不是目标接口的终态。
-
-## 按页面推进TODO（固定10组，不与V1顶层验收混算）
-
-| 组 | 页面/能力 | 现有入口 | 待实现与验证 |
+| 组 | 页面与功能 | 当前代码 | 剩余处理 |
 | --- | --- | --- | --- |
-| P01 | 欢迎、最近库 | open/openRecent/closeSelection/recentVaults/clearRecentVaults已适配 | 两端欢迎页记录/单条forget已接入；Android用例通过DocumentFiles加载/重开/移除；macOS旧应用用例仍待统一；取消不换库、失效重选 |
-| P02 | 解锁、锁定 | prepareUnlock/activateUnlocked/endUnlockEditingScope、lock/revokeUnlocked；typed Rust unlock | 提取Authentication用例和访问租约接口；全部调用迁移；取消/锁定/切库时撤销迟到结果；错误/恢复规则仍属Rust |
-| P03 | 新建库 | prepareCreationScope/renewCreationScope/activateCreatedVault/endCreationScope | 输出位置能力与Creation用例；取消不创建；创建成功回执与既有Rust规则复用 |
-| P04 | 主窗口/生命周期 | interfaceState、navigationLocation、windowPaneWidths、原生事件 | WindowHost、LifecycleEvents接口；订阅释放、后台锁定；桌面菜单/窗口可选，手机不伪实现窗口 |
-| P05 | 详情、复制、网址 | clipboardContext/copyText、openPreparedWebsite、secure_input | Clipboard、ExternalLink、安全输入能力；作用域/过期保护；URL业务校验在Rust；平台只执行 |
-| P06 | 编辑、保存、文件授权 | selectVaultWriteScope/adoptEditingAuthorization/saveScopeIdentity/refreshSavedLocation | Save用例及FileAccess租约；平台只提供访问，Rust负责冲突/保存/恢复；Android SAF故障与耐久性验证 |
-| P07 | 附件、二维码 | stageAttachment/discardStagedAttachment、prepareAttachmentExportScope、select/pasteTotpQrImage | ImportExport、ImageInput能力；相机作为可选能力；取消/权限撤销/明文临时文件生命周期 |
-| P08 | 备份、恢复、另存 | backup/recovery/sessionCopy各scope与completion接口 | 分别提取应用用例，复用Rust事务票据；平台只选址/访问，不复制Swift业务流程到Kotlin |
-| P09 | 设置、快速解锁 | preferences/setPreferences、quickUnlockContext、keychain provider | Preferences、ProtectedKeyStore、Biometric能力；注册/撤销属Rust；系统认证取消和不可用统一结果 |
-| P10 | 宿主启动与依赖 | CoreRuntime；macOS process库；Android目录初始骨架 | Android动态库加载/打包与原生通道实现；iOS等按需求；API26+模拟器；测试注入/入口生命周期；Settings独立入口纳入装配 |
+| P01 | 欢迎、打开、切库、启动重开 | 共享 Flutter 内容、选择流程、候选释放和启动记录确认。最近库列表和独立关闭库命令已撤下 | 收敛两个入口的文件接管控制器。macOS 验证取消、授权过期、锁定及迟到结果 |
+| P02 | 主密码解锁、锁定、自动恢复预检 | 共享窗口控制器处理预检、冲突、认证回执和工作区发布。宿主注入文件授权，Rust 认证与撤销 | 收敛认证前的文件准备。macOS 验证系统锁屏、休眠、空闲和安全输入。Android 缺少解锁前所需的恢复目录接口 |
+| P03 | 新建密码库 | 共用 Flutter 表单和 Rust 创建、核对、重新打开合同。macOS 与 Linux 注入目标选址 | 收敛创建后的入口接管。macOS 验证文件面板、取消和已创建但未打开的提示。Android 尚未注入创建能力 |
+| P04 | 主窗口、菜单、导航与生命周期 | 共用响应式工作区、入口呈现和命令表。macOS 系统菜单，其他宿主 Flutter 顶栏。浏览位置通过统一存储接口 | 收敛两套入口的顶层生命周期。macOS 验证菜单、快捷键、宽窄重排和原生输入活动 |
+| P05 | 侧栏、收藏、搜索、列表、详情、复制与网址 | 共用工作区。收藏和浏览位置按接口注入。敏感复制要求可撤销授权，网址由宿主消费 Rust 一次性许可 | macOS 核对视觉、分页、键盘、自动清除与系统浏览器 |
+| P06 | 条目编辑、分组、回收站、生成器、当前库设置和主密码 | 共用 Flutter 表单与类型化 Rust 修改。保存要求原版本与文件授权 | macOS 核对保存故障、冲突及主密码修改。Linux 产品装配暂未注入普通与恢复写入工厂，Android SAF 回写待接入 |
+| P07 | 附件、历史、验证码与二维码 | 共享弹窗和当前工作区。附件选择、导出和二维码图像通过平台能力，验证码校验及历史修改由 Rust 处理 | macOS 验证文件面板、弹窗关闭后的撤销及图像权限。Android 未注入附件导出，二维码图像适配目前只注入 macOS |
+| P08 | 自动备份、已提交修改接续、外部冲突 | Rust 决定轮换和事务。两套入口共用接续保存及仅提供退出的冲突对话框。手动备份、备份浏览、普通另存与恢复副本已退出产品范围 | macOS 验证权限失效、事务接续和退出。文档宿主尚未注入应用退出能力 |
+| P09 | 应用设置、备份目录与快速解锁 | 共享设置表单和回执校验。macOS 独立系统窗口承载 Flutter，并注入备份目录及生物识别能力 | macOS 验证窗口焦点、目录权限、保存回执与生物识别取消。独立窗口与内嵌表单的宿主交接仍有差异 |
+| P10 | 宿主启动、遮蔽输入与依赖 | 启动要求注入真实 Rust 运行时和文件能力。macOS 注入系统安全输入；Linux 与 Android 调用该能力时明确失败 | macOS 验证焦点、输入法、锁定清空和系统菜单。Linux 与 Android 安全输入待接入，Windows 与 iOS 无产品 runner |
 
-库内条目、分组、历史、生成器、TOTP、保存/恢复判定等是共享业务，不新建“平台业务”接口。现有typed Rust桥接保留，并通过应用层接口逐页收拢。
+十组均待当前版本的用户验证。先完成 macOS 的界面与安全门禁，再接其他宿主的缺失接口。历史合成验证继续作为对应提交的证据。
 
-## 每页完成条件
+## 历史记录
 
-1. 页面的行为只有一份，依赖应用用例接口；没有新增平台业务分支。
-2. 该页需要的平台调用进入适配器；删除对应旧直调，不用通用MethodChannel接口假装收敛。
-3. 使用合成数据定向检查取消、错误、迟到结果和能力缺失；仅测本页相关风险，不反复跑全库。
-4. macOS运行检查，Android在能力实现与API26+环境就绪后检查真实输入/返回/安全区。
-5. 记录实现与验证状态。代码完成、构建成功、用户视觉确认分别标记。
-
-缺失能力只列TODO，随着页面实现。当前仅基础接线完成，P01–P10均未整体验收。
+以下内容记录当时的迁移切片。当前行为与范围以上表为准。
 
 ## Android版本基线
 
