@@ -132,15 +132,9 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         if (outcome == VaultCreationOutcome.opened) {
           return const VaultCreationCompleted(true);
         }
-        return VaultCreationNeedsInput(VaultCreationFormResult(
-          error: model.error,
-          step: switch (outcome) {
-            VaultCreationOutcome.retrySameDestination => VaultCreationFormStep.retry,
-            VaultCreationOutcome.selectAnother => VaultCreationFormStep.chooseAnother,
-            VaultCreationOutcome.checkDestination => VaultCreationFormStep.checkDestination,
-            _ => VaultCreationFormStep.create,
-          },
-        ));
+        return VaultCreationNeedsInput(
+          VaultCreationFormResult.fromOutcome(outcome, error: model.error),
+        );
       });
     } finally {
       model.cancelCreation();

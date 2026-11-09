@@ -28,7 +28,7 @@ import '../src/rust/api.dart' as core;
 
 import '../platform/document_files.dart';
 
-enum VaultCreationOutcome { opened, retry, retrySameDestination, selectAnother, checkDestination }
+export '../bridge/vault_creation.dart' show VaultCreationOutcome;
 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
@@ -299,23 +299,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
       } on PlatformException catch (failure) {
         if (_disposed || generation != _generation) return;
-        final creation = _creationAttempt;
-        if (failure.code == vaultCreatedNotOpenedCode) {
-          outcome = VaultCreationOutcome.checkDestination;
+        outcome = nextVaultCreationOutcome(_creationAttempt, failure: failure);
+        if (outcome != VaultCreationOutcome.retrySameDestination &&
+            outcome != VaultCreationOutcome.openCreated) {
           cancelCreation();
-        } else if (creation != null && creation.hasRequest && !creation.created) {
-          outcome = VaultCreationOutcome.retrySameDestination;
-        } else {
-          final selectAnother = creation?.selectAnother == true;
-          cancelCreation();
-          if (failure.code == 'core_15') {
-            outcome = VaultCreationOutcome.checkDestination;
-            throw const PlatformFailure(
-              'creation_unconfirmed',
-              '无法确认密码库是否已创建，请先检查保存位置。',
-            );
-          }
-          if (selectAnother) outcome = VaultCreationOutcome.selectAnother;
+        }
+        if (failure.code == 'core_15' && outcome == VaultCreationOutcome.checkDestination) {
+          throw const PlatformFailure('creation_unconfirmed', vaultCreationUnconfirmedMessage);
         }
         rethrow;
       }

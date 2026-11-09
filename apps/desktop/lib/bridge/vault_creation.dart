@@ -9,6 +9,31 @@ import 'reconcile_output.dart';
 
 const vaultCreatedNotOpenedCode = 'created_not_opened';
 
+enum VaultCreationOutcome {
+  opened,
+  retry,
+  retrySameDestination,
+  selectAnother,
+  openCreated,
+  checkDestination,
+}
+
+VaultCreationOutcome nextVaultCreationOutcome(
+  VaultCreationAttempt? attempt, {
+  PlatformException? failure,
+}) {
+  if (failure?.code == vaultCreatedNotOpenedCode) {
+    return VaultCreationOutcome.checkDestination;
+  }
+  if (attempt?.created == true) return VaultCreationOutcome.openCreated;
+  if (attempt?.hasRequest == true) return VaultCreationOutcome.retrySameDestination;
+  if (failure?.code == 'core_15') return VaultCreationOutcome.checkDestination;
+  if (attempt?.selectAnother == true) return VaultCreationOutcome.selectAnother;
+  return VaultCreationOutcome.retry;
+}
+
+const vaultCreationUnconfirmedMessage = '无法确认密码库是否已创建，请先检查保存位置。';
+
 PlatformException vaultCreatedNotOpened() => PlatformException(
   code: vaultCreatedNotOpenedCode,
   message: '密码库已创建，但未能打开。请使用“打开密码库”选择它。',

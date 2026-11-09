@@ -3175,21 +3175,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       selection: originalSelection,
       isCurrent: valid,
     );
-    VaultCreationNeedsInput<({VaultLocation location, String password})> retry({
-      String? error,
-      bool destinationNeedsCheck = false,
-    }) => VaultCreationNeedsInput(VaultCreationFormResult(
-      error: error,
-      step: destinationNeedsCheck
-          ? VaultCreationFormStep.checkDestination
-          : creation.created
-          ? VaultCreationFormStep.open
-          : creation.hasRequest
-          ? VaultCreationFormStep.retry
-          : creation.selectAnother
-          ? VaultCreationFormStep.chooseAnother
-          : VaultCreationFormStep.create,
-    ));
+    VaultCreationNeedsInput<({VaultLocation location, String password})> retry([
+      PlatformException? failure,
+    ]) {
+      final outcome = vault_creation.nextVaultCreationOutcome(creation, failure: failure);
+      return VaultCreationNeedsInput(VaultCreationFormResult.fromOutcome(
+        outcome,
+        error: failure == null || failure.code == 'cancelled'
+            ? null
+            : failure.code == 'core_15' &&
+                outcome == vault_creation.VaultCreationOutcome.checkDestination
+            ? vault_creation.vaultCreationUnconfirmedMessage
+            : failure.message ?? '无法创建密码库，请重试',
+      ));
+    }
 
     ({VaultLocation location, String password})? created;
     VaultLocation? openedCandidate;
@@ -3217,12 +3216,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             return VaultCreationCompleted((location: result, password: entered));
           } on PlatformException catch (e) {
             if (!mounted || started != operation || !formCurrent()) return null;
-            return retry(
-              error: e.code == 'cancelled'
-                  ? null
-                  : e.message ?? '无法创建密码库，请重试',
-              destinationNeedsCheck: e.code == vault_creation.vaultCreatedNotOpenedCode,
-            );
+            return retry(e);
           }
         },
       );

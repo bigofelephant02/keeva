@@ -122,6 +122,13 @@ class CreationApi extends SyntheticRustApi {
 }
 
 void main() {
+  test('an uncertain creation without a retained request requires checking the destination', () {
+    expect(
+      nextVaultCreationOutcome(null, failure: PlatformException(code: 'core_15')),
+      VaultCreationOutcome.checkDestination,
+    );
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('dev.keeplune/core');
   late CreationApi api;

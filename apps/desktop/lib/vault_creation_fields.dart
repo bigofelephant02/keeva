@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'application/draft_dialogs.dart';
+import 'bridge/vault_creation.dart' show VaultCreationOutcome;
 import 'entry_theme.dart';
 import 'secure_input.dart';
 
@@ -110,6 +111,21 @@ class VaultCreationFormResult {
     this.error,
     this.step = VaultCreationFormStep.create,
   });
+
+  factory VaultCreationFormResult.fromOutcome(
+    VaultCreationOutcome outcome, {
+    String? error,
+  }) => VaultCreationFormResult(
+    error: error,
+    step: switch (outcome) {
+      VaultCreationOutcome.retry => VaultCreationFormStep.create,
+      VaultCreationOutcome.retrySameDestination => VaultCreationFormStep.retry,
+      VaultCreationOutcome.selectAnother => VaultCreationFormStep.chooseAnother,
+      VaultCreationOutcome.openCreated => VaultCreationFormStep.open,
+      VaultCreationOutcome.checkDestination => VaultCreationFormStep.checkDestination,
+      VaultCreationOutcome.opened => throw StateError('Creation already completed'),
+    },
+  );
 
   final String? error;
   final VaultCreationFormStep step;
