@@ -44,10 +44,11 @@ class ChannelVaultNavigationStore implements VaultNavigationStore {
     BridgeUnlockState session,
     VaultNavigationLocation location,
   ) async {
-    final saved = await _invoke<bool>('rememberNavigation', {
+    final saved = await _invoke<Object>('rememberNavigation', {
       ..._identity(session),
       'location': location.toMap(),
     });
-    if (saved != true) throw PlatformException(code: 'navigation_unavailable');
+    if (saved is! bool) throw PlatformException(code: 'navigation_invalid');
+    if (!saved) throw PlatformException(code: 'navigation_write_refused');
   }
 }

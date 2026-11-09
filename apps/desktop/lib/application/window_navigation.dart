@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'entry_order.dart';
@@ -112,8 +113,8 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
       if (current() && location != null) setLocation(location);
     } on UnimplementedError {
       if (current()) rethrow;
-    } catch (_) {
-      // Optional navigation state cannot prevent entering the vault.
+    } on Exception {
+      if (current() && kDebugMode) debugPrint('[navigation] location read failed');
     }
   }
 
@@ -131,10 +132,9 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     });
     _locationWrite = pending.then<void>((_) {}, onError: (Object _, StackTrace __) {});
     return pending.catchError((Object error, StackTrace stack) {
-      if (error is UnimplementedError && isCurrent()) {
-        Error.throwWithStackTrace(error, stack);
-      }
-      // Browsing remains available when optional storage fails.
+      if (!isCurrent()) return;
+      if (error is! Exception) Error.throwWithStackTrace(error, stack);
+      if (kDebugMode) debugPrint('[navigation] location write failed');
     });
   }
 

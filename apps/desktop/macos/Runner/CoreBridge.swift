@@ -1176,7 +1176,7 @@ class CoreBridge {
                     result(FlutterError(code: "invalid", message: "浏览位置无效", details: nil)); return
                 }
                 do { try navigationStore.save(location, source: sourceID); result(true) }
-                catch { result(false) }
+                catch { result(FlutterError(code: "navigation_unavailable", message: "无法保存浏览位置", details: nil)) }
             }
         case "preferences":
             guard let preferences else {
