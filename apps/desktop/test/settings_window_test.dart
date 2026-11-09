@@ -216,7 +216,6 @@ void main() {
       home: Scaffold(
         body: PreferencesAutosaveDialog(
           initial: const AppPreferences(),
-          showRestoreNavigation: true,
           save: (next) async {
             attempts.add(next);
             if (attempts.length == 1) {

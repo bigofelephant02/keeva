@@ -112,7 +112,7 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
       );
       if (current() && location != null) setLocation(location);
     } on UnimplementedError {
-      if (current()) rethrow;
+      rethrow;
     } on Exception {
       if (current() && kDebugMode) debugPrint('[navigation] location read failed');
     }
@@ -132,8 +132,8 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     });
     _locationWrite = pending.then<void>((_) {}, onError: (Object _, StackTrace __) {});
     return pending.catchError((Object error, StackTrace stack) {
-      if (!isCurrent()) return;
       if (error is! Exception) Error.throwWithStackTrace(error, stack);
+      if (!isCurrent()) return;
       if (kDebugMode) debugPrint('[navigation] location write failed');
     });
   }

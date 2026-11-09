@@ -132,9 +132,6 @@ Future<void> runAppPreferences({
       context: context,
       initial: ref.read(appPreferencesProvider),
       save: preferences.save,
-      showRestoreNavigation: services.documentEntryMetadata != null ||
-          services.entryMetadataStore != null ||
-          services.vaultNavigationStore != null,
       showBackupOptions: services.safeWriteAccess != null ||
           services.documentEditingSaveAccess != null,
       onDialogOpened: onDialogOpened,
