@@ -230,6 +230,26 @@ void main() {
     });
   }
 
+  test('a retired creation releases its selection before any reload', () async {
+    final released = <String>[];
+    final flow = _flow(
+      choose: () async => null,
+      reopen: (_) async => fail('unexpected reopen'),
+      readLastOpened: () async => null,
+      remember: (_) async {},
+      retainedSelection: () => null,
+      release: (id) async => released.add(id),
+      onRememberFailure: fail,
+    );
+    expect(await flow.reloadAndAdopt(
+      'created',
+      read: (_) async => fail('retired creation must not read'),
+      isCurrent: () => false,
+      ownsSelection: true,
+    ), isFalse);
+    expect(released, ['created']);
+  });
+
   test('a late reload releases the retired file authority', () async {
     final candidate = Completer<VaultLocation>();
     final released = <String>[];

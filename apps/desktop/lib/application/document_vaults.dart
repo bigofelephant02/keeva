@@ -306,26 +306,31 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         password: password,
         canOpen: current,
       );
-      if (location == null || !current()) {
+      if (location == null) {
         if (identical(_creationAttempt, creation)) cancelCreation();
         return false;
       }
-      return await vaultOpenFlow.reloadAndAdopt(
-        location.selection,
-        read: files.refresh,
-        isCurrent: current,
-        afterAdoption: (retained) async {
-          if (identical(_creationAttempt, creation)) cancelCreation();
-          if (!retained()) return;
-          try {
-            await _unlock(password, retained);
-          } on UnimplementedError {
-            rethrow;
-          } catch (failure) {
-            if (retained()) error = _message(failure);
-          }
-        },
-      );
+      try {
+        return await vaultOpenFlow.reloadAndAdopt(
+          location.selection,
+          read: files.refresh,
+          isCurrent: current,
+          ownsSelection: true,
+          afterAdoption: (retained) async {
+            if (identical(_creationAttempt, creation)) cancelCreation();
+            if (!retained()) return;
+            try {
+              await _unlock(password, retained);
+            } on UnimplementedError {
+              rethrow;
+            } catch (failure) {
+              if (retained()) error = _message(failure);
+            }
+          },
+        );
+      } finally {
+        if (!current() && identical(_creationAttempt, creation)) cancelCreation();
+      }
     } on UnimplementedError {
       if (identical(_creationAttempt, creation)) cancelCreation();
       rethrow;

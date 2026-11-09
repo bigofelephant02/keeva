@@ -163,23 +163,32 @@ class VaultOpenFlow<T extends VaultLocation> {
     required Future<T> Function(String) read,
     required bool Function() isCurrent,
     bool remember = true,
+    bool ownsSelection = false,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
-    if (!isCurrent()) return false;
-    if (selection == null || selection.isEmpty) {
-      throw const PlatformFailure(
-        'file_access',
-        '文件位置已失效，请重新选择密码库。',
-        details: {'canReselect': true},
+    T? selected;
+    try {
+      if (!isCurrent()) return false;
+      if (selection == null || selection.isEmpty) {
+        throw const PlatformFailure(
+          'file_access',
+          '文件位置已失效，请重新选择密码库。',
+          details: {'canReselect': true},
+        );
+      }
+      selected = await _readExisting(() => read(selection));
+      return await adoptSelection(
+        selected,
+        isCurrent: isCurrent,
+        remember: remember,
+        afterAdoption: afterAdoption,
       );
+    } finally {
+      if (ownsSelection && selection != null && selection.isNotEmpty &&
+          selected?.selection != selection) {
+        await _releaseUnretainedId(selection);
+      }
     }
-    final selected = await _readExisting(() => read(selection));
-    return adoptSelection(
-      selected,
-      isCurrent: isCurrent,
-      remember: remember,
-      afterAdoption: afterAdoption,
-    );
   }
 
   /// A late result or failed adoption must never close the active selection.
