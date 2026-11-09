@@ -283,6 +283,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
   final newFieldName = TextEditingController();
   bool generating = false;
   bool addingField = false, protectNewField = true;
+  bool? extrasExpanded;
   String? addFieldError;
   EntryDraftField? renamingField;
 
@@ -846,9 +847,10 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         const SizedBox(height: KSpace.lg),
         const Divider(height: 1),
         KDisclosure(
-          key: const PageStorageKey('entry-extra-section'),
+          key: const ValueKey('entry-extra-section'),
           maintainState: true,
-          initiallyExpanded: hasExtras,
+          initiallyExpanded: extrasExpanded ?? hasExtras,
+          onExpansionChanged: (expanded) => extrasExpanded = expanded,
           tilePadding: EdgeInsets.zero,
           childrenPadding: const EdgeInsets.only(top: 12),
           shape: const Border(),

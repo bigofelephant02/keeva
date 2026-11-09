@@ -1578,6 +1578,30 @@ Future<void> startEdit(WidgetTester tester, {String field = 'Title'}) async {
   );
 }
 
+const syntheticTotpUri = 'otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP';
+
+Future<void> submitTotpSetup(WidgetTester tester, String uri) async {
+  final disclosure = find.text('补充信息');
+  await tester.ensureVisible(disclosure);
+  await tester.tap(disclosure);
+  await tester.pumpAndSettle();
+  final add = find.byKey(const Key('workspace-add-totp'));
+  await tester.scrollUntilVisible(
+    add.hitTestable(),
+    96,
+    scrollable: find.descendant(
+      of: find.byKey(const Key('workspace-scroll')),
+      matching: find.byType(Scrollable),
+    ).first,
+  );
+  await tester.tap(add);
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('totp-setup-input')), uri);
+  await tester.pump();
+  await tester.tap(find.text('添加'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> openGenerator(WidgetTester tester) async {
   await tester.ensureVisible(find.byKey(const Key('open-password-generator')));
   await tester.tap(find.byKey(const Key('open-password-generator')));
@@ -4940,12 +4964,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic TOTP entry',
     );
-    await tester.tap(find.byKey(const Key('workspace-add-totp')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('workspace-otp')),
-      'otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP',
-    );
+    await submitTotpSetup(tester, syntheticTotpUri);
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final fields = core.lastMutation!['fields'] as List;
@@ -4958,8 +4977,7 @@ void main() {
   testWidgets('save submits the snapshot captured before TOTP validation', (
     tester,
   ) async {
-    final core = SyntheticCore()
-      ..totpValidationCompletion = Completer<Object?>();
+    final core = SyntheticCore();
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
@@ -4967,21 +4985,15 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Submitted title',
     );
-    await tester.tap(find.byKey(const Key('workspace-add-totp')));
-    await tester.pumpAndSettle();
-    const uri = 'otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP';
-    await tester.enterText(find.byKey(const Key('workspace-otp')), uri);
     final title = tester
         .widget<TextField>(find.byKey(const Key('workspace-Title')))
         .controller!;
-    final otp = tester
-        .widget<TextField>(find.byKey(const Key('workspace-otp')))
-        .controller!;
+    await submitTotpSetup(tester, syntheticTotpUri);
+    core.totpValidationCompletion = Completer<Object?>();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     // Simulate a late platform input update while validation is in flight.
     title.text = 'Late title';
-    otp.text = 'invalid late URI';
     core.totpValidationCompletion!.complete(jsonEncode({'valid': true}));
     await tester.pumpAndSettle();
     final fields = core.lastMutation!['fields'] as List;
@@ -4989,11 +5001,11 @@ void main() {
       fields.firstWhere((field) => field['name'] == 'Title')['value'],
       'Submitted title',
     );
-    expect(fields.firstWhere((field) => field['name'] == 'otp')['value'], uri);
+    expect(fields.firstWhere((field) => field['name'] == 'otp')['value'], syntheticTotpUri);
     expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('invalid TOTP URI blocks save and keeps the draft', (
+  testWidgets('invalid TOTP URI stays in setup and leaves the draft intact', (
     tester,
   ) async {
     final core = SyntheticCore();
@@ -5004,18 +5016,15 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic TOTP invalid',
     );
-    await tester.tap(find.byKey(const Key('workspace-add-totp')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('workspace-otp')),
-      'https://example.invalid/not-totp',
-    );
-    await tester.tap(find.byKey(const Key('workspace-save')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('一次性密码 URI 无效'), findsOneWidget);
+    final title = tester.widget<TextField>(find.byKey(const Key('workspace-Title'))).controller!;
+    await submitTotpSetup(tester, 'otpauth://hotp/Synthetic?secret=INVALID');
+    expect(find.text('无法识别此密钥或地址，请检查后重试。'), findsOneWidget);
     expect(core.mutations, 0);
     expect(core.saves, 0);
-    expect(find.byKey(const Key('workspace-otp')), findsOneWidget);
+    await tester.tap(find.text('取消').last);
+    await tester.pumpAndSettle();
+    expect(title.text, 'Synthetic TOTP invalid');
+    expect(find.byKey(const Key('workspace-otp')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('workspace edits tags only in one edit and one save', (
