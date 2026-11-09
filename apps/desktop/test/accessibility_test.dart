@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'editing_test.dart' show SyntheticCore, prepare;
+import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
 
 class AccessibleCore extends SyntheticCore {
   int fieldReads = 0;
@@ -25,7 +25,9 @@ void main() {
       final semantics = tester.ensureSemantics();
       try {
         await prepare(tester, AccessibleCore());
-        await tester.tap(find.bySemanticsLabel('新建密码库'));
+        await tester.tap(find.byKey(const Key('workspace-vault-actions')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('新建密码库…'));
         await tester.pumpAndSettle();
         for (final pair in const {
           'vault-name': '密码库名称',
@@ -59,7 +61,7 @@ void main() {
       try {
         final core = AccessibleCore();
         await prepare(tester, core);
-        await tester.tap(find.text('新建条目'));
+        await tester.tap(find.byKey(const Key('new-entry')));
         await tester.pumpAndSettle();
         for (final pair in const {
           'Title': '标题',
@@ -92,21 +94,13 @@ void main() {
       try {
         final core = AccessibleCore();
         await prepare(tester, core);
-        for (final label in [
-          '设置',
-          '新建密码库',
-          '最近打开',
-          '密码库操作',
-          '分组操作',
-          '附件',
-          '历史记录',
-          '移动条目',
-          '移入回收站',
-          '查看标题',
-          '复制标题',
-          '查看密码',
-          '复制密码',
-        ]) {
+        for (final label in ['设置', '更多操作', '更多条目操作', '分组操作']) {
+          final control = find.bySemanticsLabel(label);
+          expect(control, findsWidgets, reason: label);
+          expect(tester.getSemantics(control.first).getSemanticsData()
+              .flagsCollection.isButton, isTrue, reason: label);
+        }
+        for (final label in ['查看密码', '复制密码']) {
           expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
         }
         expect(core.fieldReads, 0);
@@ -137,7 +131,7 @@ void main() {
           for (var i = 1; i < 101; i++)
             {'id': 'entry-$i', 'title': 'Entry $i', 'username': ''},
         ];
-      await prepare(tester, core);
+      await prepare(tester, core, selectEntry: false);
       expect(find.text('101 个条目'), findsOneWidget);
       expect(find.bySemanticsLabel('下一页条目'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('下一页条目'));
@@ -173,11 +167,17 @@ void main() {
     (tester) async {
       final semantics = tester.ensureSemantics();
       try {
-        await prepare(tester, AccessibleCore());
-        await tester.tap(find.bySemanticsLabel('附件'));
-        await tester.pumpAndSettle();
+        final core = AccessibleCore();
+        core.attachmentItems.addAll([
+          for (var i = 0; i < 100; i++) {'name': 'synthetic-$i.bin', 'bytes': 3},
+        ]);
+        await prepare(tester, core);
+        await openEntryAction(tester, '附件…');
         for (final label in ['导出附件', '删除附件', '上一页附件', '下一页附件']) {
-          expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+          final control = find.bySemanticsLabel(label);
+          expect(control, findsWidgets, reason: label);
+          expect(tester.getSemantics(control.first).getSemanticsData()
+              .flagsCollection.isButton, isTrue, reason: label);
         }
         expect(tester.takeException(), isNull);
       } finally {

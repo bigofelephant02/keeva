@@ -9,20 +9,23 @@ class _KMenuState<T> extends PopupMenuButtonState<T> {
   // legacy internal IconButton ignores ButtonStyle and paints a circular hover.
   @override
   Widget build(BuildContext context) {
-    final trigger = widget.child == null
-        ? KIconButton(
-            onPressed: widget.enabled ? showButtonMenu : null,
-            icon: widget.icon ?? const Icon(Icons.more_vert),
-            iconSize: widget.iconSize,
-            color: widget.iconColor,
-            padding: widget.padding,
-            style: widget.style,
-          )
-        : KTextAction(
-            onPressed: widget.enabled ? showButtonMenu : null,
-            style: widget.style,
-            child: widget.child!,
-          );
+    final onPressed = widget.enabled ? showButtonMenu : null;
+    if (widget.child == null) {
+      return KIconButton(
+        onPressed: onPressed,
+        tooltip: widget.tooltip,
+        icon: widget.icon ?? const Icon(Icons.more_vert),
+        iconSize: widget.iconSize,
+        color: widget.iconColor,
+        padding: widget.padding,
+        style: widget.style,
+      );
+    }
+    final trigger = KTextAction(
+      onPressed: onPressed,
+      style: widget.style,
+      child: widget.child!,
+    );
     return widget.tooltip == null
         ? trigger
         : KTooltip(message: widget.tooltip!, child: trigger);
@@ -117,13 +120,21 @@ Future<T?> showKSheet<T>({required BuildContext context, required WidgetBuilder 
     builder: (context) => _surface(context, builder(context)));
 }
 class KTooltip extends StatelessWidget {
-  const KTooltip({super.key, required this.message, required this.child, this.triggerMode});
+  const KTooltip({
+    super.key,
+    required this.message,
+    required this.child,
+    this.triggerMode,
+    this.excludeFromSemantics = false,
+  });
   final String message;
   final Widget child;
   final TooltipTriggerMode? triggerMode;
+  final bool excludeFromSemantics;
   @override Widget build(BuildContext context) {
     final d = _design(context);
     return Tooltip(message: message, waitDuration: KMotion.tooltip, triggerMode: triggerMode,
+      excludeFromSemantics: excludeFromSemantics,
       textStyle: d.typography.caption.copyWith(color: d.surface),
       decoration: BoxDecoration(color: d.text, borderRadius: BorderRadius.circular(6)), child: child);
   }

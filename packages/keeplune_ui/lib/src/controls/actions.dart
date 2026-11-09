@@ -90,12 +90,33 @@ class KIconButton extends IconButton {
       backgroundColor: isSelected == true ? WidgetStatePropertyAll(d.selection) : null,
       enableFeedback: enableFeedback,
     ).merge(style);
-    final control = TextButton(onPressed: onPressed, focusNode: focusNode,
-      autofocus: autofocus, clipBehavior: Clip.antiAlias,
+    final iconWidget = isSelected == true ? (selectedIcon ?? icon) : icon;
+    final glyph = IconTheme.merge(
+      data: IconThemeData(size: iconSize ?? d.metrics.icon),
+      child: iconWidget,
+    );
+    final label = tooltip;
+    final iconHasLabel = iconWidget is Icon && iconWidget.semanticLabel != null;
+    final control = TextButton(
+      onPressed: onPressed,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      clipBehavior: Clip.antiAlias,
       style: kActionStyle(context, 'KIconButton', base),
-      child: IconTheme.merge(data: IconThemeData(size: iconSize ?? d.metrics.icon),
-        child: isSelected == true ? (selectedIcon ?? icon) : icon));
-    return _surface(context, tooltip == null ? control : KTooltip(message: tooltip!, child: control));
+      child: label == null || iconHasLabel
+          ? glyph
+          : Semantics(label: label, child: glyph),
+    );
+    return _surface(
+      context,
+      label == null
+          ? control
+          : KTooltip(
+              message: label,
+              excludeFromSemantics: true,
+              child: control,
+            ),
+    );
   }
 }
 
