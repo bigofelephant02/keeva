@@ -10,14 +10,14 @@ DialogRoute<void> entryAttachmentsRoute(
   required String id,
   required int revision,
   void Function(BuildContext)? onOpen,
-  Future<bool> Function(String, Map<String, dynamic>)? action,
+  Future<bool> Function(int revision)? add,
+  Future<bool> Function(String name, int revision)? remove,
 }) => DialogRoute<void>(
   context: context,
   barrierDismissible: false,
   builder: (dialog) {
     onOpen?.call(dialog);
     return AttachmentsDialog(
-      editable: action != null,
       initialRevision: revision,
       request: (offset, revision) => access.attachments(id, revision, offset),
       preview: (name, revision) => access.previewAttachment(id, revision, name),
@@ -25,7 +25,8 @@ DialogRoute<void> entryAttachmentsRoute(
       export: access.canExportAttachment
           ? (name, revision) => access.exportAttachment(id, revision, name)
           : null,
-      action: action,
+      add: add,
+      remove: remove,
     );
   },
 );

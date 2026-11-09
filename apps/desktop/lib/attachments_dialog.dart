@@ -7,19 +7,19 @@ import 'src/rust/api.dart' show BridgeAttachmentPage, BridgeAttachmentSummary;
 class AttachmentsDialog extends StatefulWidget {
   const AttachmentsDialog({
     super.key,
-    required this.editable,
     required this.request,
     required this.initialRevision,
     required this.refreshRevision,
-    this.action,
+    this.add,
+    this.remove,
     this.export,
     this.preview,
-  }) : assert(!editable || action != null);
-  final bool editable;
+  });
   final Future<BridgeAttachmentPage?> Function(int, int) request;
   final int initialRevision;
   final Future<int?> Function() refreshRevision;
-  final Future<bool> Function(String, Map<String, dynamic>)? action;
+  final Future<bool> Function(int revision)? add;
+  final Future<bool> Function(String name, int revision)? remove;
   final Future<String?> Function(String, int)? preview;
   final Future<bool> Function(String, int)? export;
   @override
@@ -56,7 +56,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       setState(() => previewName = item.name);
     } catch (_) {
       if (current(id)) {
-        setState(() => error = widget.action == null
+        setState(() => error = widget.export == null
             ? '无法预览此附件，请重试。'
             : '无法预览此附件，请保存到文件后查看。');
       }
@@ -114,13 +114,12 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
     }
   }
 
-  Future<void> perform(String method, [String? name]) async {
-    final action = widget.action;
-    final export = widget.export;
-    final exporting = method == 'exportAttachment';
-    if (exporting ? export == null || name == null : action == null || submissionBlocked) {
-      return;
-    }
+  Future<void> perform(
+    Future<bool> Function() action, {
+    required String success,
+    bool reload = true,
+  }) async {
+    if (working || (reload && submissionBlocked)) return;
     final id = request;
     setState(() {
       working = true;
@@ -128,19 +127,12 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       status = null;
     });
     try {
-      final accepted = exporting
-          ? await export!(name!, revision)
-          : await action!(method, {
-              'revision': revision,
-              if (name != null) 'name': name,
-            });
+      final accepted = await action();
       if (!current(id) || !accepted) return;
-      if (exporting) {
-        setState(() => status = '已导出附件');
-      } else {
-        setState(() => status = method == 'addAttachment' ? '附件已添加' : '附件已删除');
-        await load(0, refresh: true, afterSavedChange: true);
-      }
+      setState(() => status = success);
+      if (reload) await load(0, refresh: true, afterSavedChange: true);
+    } on UnimplementedError {
+      rethrow;
     } catch (e) {
       if (current(id))
         setState(() {
@@ -223,15 +215,16 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                                   onPressed: working
                                       ? null
                                       : () => perform(
-                                          'exportAttachment',
-                                          item.name,
+                                          () => widget.export!(item.name, revision),
+                                          success: '已导出附件',
+                                          reload: false,
                                         ),
                                   icon: const Icon(
                                     Icons.download_outlined,
                                     semanticLabel: '导出附件',
                                   ),
                                 ),
-                              if (widget.editable)
+                              if (widget.remove != null)
                                 KIconButton(
                                   tooltip: '删除附件',
                                   onPressed: working || submissionBlocked
@@ -276,7 +269,10 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                     KTextAction(
                       onPressed: working
                           ? null
-                          : () => perform('removeAttachment', removing),
+                          : () => perform(
+                              () => widget.remove!(removing!, revision),
+                              success: '附件已删除',
+                            ),
                       child: const Text('确认删除'),
                     ),
                   ],
@@ -323,13 +319,16 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           icon: const Icon(Icons.arrow_back),
           label: const Text('返回附件'),
         ),
-      if (widget.editable && previewName == null)
+      if (widget.add != null && previewName == null)
         KTextAction.icon(
           key: const Key('add-attachment'),
           onPressed: working || loading || readFailed || submissionBlocked ||
                   removing != null
               ? null
-              : () => perform('addAttachment'),
+              : () => perform(
+                  () => widget.add!(revision),
+                  success: '附件已添加',
+                ),
           icon: const Icon(Icons.attach_file),
           label: const Text('添加附件…'),
         ),

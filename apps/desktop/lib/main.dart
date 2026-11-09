@@ -4637,13 +4637,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     bool changed = false;
     editing = true;
-    Future<bool> mutateAttachment(String method, Map<String, dynamic> args) async {
+    Future<bool> mutateAttachment(
+      int revision,
+      Future<bool?> Function() submit,
+    ) async {
       if (!valid()) return false;
-      await saveSubmittedChangesForTask(
-        current,
-        args['revision'] as int,
-        valid,
-      );
+      await saveSubmittedChangesForTask(current, revision, valid);
       if (!valid()) return false;
       if (!authorized) {
         final granted = await authorizeWorkspaceEditing(current);
@@ -4651,41 +4650,46 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         await refreshEditingState();
         if (!valid() || !authorized) return false;
       }
-      final result = method == 'addAttachment'
-          ? await addAttachmentAndSave(
-              current,
-              id,
-              args['revision'] as int,
-              valid,
-            )
-          : await saveConfirmedMutation(
-              current,
-              () => submitVaultMutation(current, (workspace, isCurrent) =>
-                  workspace.mutateEntryContent(
-                    BridgeEntryContentMutation(
-                      kind: BridgeEntryContentMutationKind.removeAttachment,
-                      id: id,
-                      name: args['name'] as String,
-                    ),
-                    args['revision'] as int,
-                    isCurrent: isCurrent,
-                  )),
-              isCurrent: valid,
-            );
+      final result = await submit();
       if (!valid() || result != true) return false;
       changed = true;
       return true;
     }
 
+    Future<bool> add(int revision) => mutateAttachment(
+      revision,
+      () => addAttachmentAndSave(current, id, revision, valid),
+    );
+
+    Future<bool> remove(String name, int revision) => mutateAttachment(
+      revision,
+      () => saveConfirmedMutation(
+        current,
+        () => submitVaultMutation(
+          current,
+          (workspace, isCurrent) => workspace.mutateEntryContent(
+            BridgeEntryContentMutation(
+              kind: BridgeEntryContentMutationKind.removeAttachment,
+              id: id,
+              name: name,
+            ),
+            revision,
+            isCurrent: isCurrent,
+          ),
+        ),
+        isCurrent: valid,
+      ),
+    );
+
+    final editable = canWriteVault && !selectedRecycled;
     final route = entryAttachmentsRoute(
       context,
       access: access,
       id: id,
       revision: initialRevision,
       onOpen: (dialog) => editorContext = dialog,
-      action: canWriteVault && !selectedRecycled
-          ? mutateAttachment
-          : null,
+      add: editable ? add : null,
+      remove: editable ? remove : null,
     );
     try {
       await Navigator.of(context).push(route);
