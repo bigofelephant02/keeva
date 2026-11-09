@@ -105,64 +105,49 @@ class AppPreferencesController extends Notifier<AppPreferences> {
   }
 }
 
-/// Presents the same Flutter form from any in-window workspace.
-Future<void> _openWorkspacePreferences({
-  required BuildContext context,
-  required WidgetRef ref,
-  required bool Function() isCurrent,
-  required bool showRestoreNavigation,
-  required bool showBackupOptions,
-  bool useRootNavigator = true,
-  ValueChanged<BuildContext>? onDialogOpened,
-}) async {
-  final preferences = ref.read(appPreferencesProvider.notifier);
-  await preferences.ensureLoaded();
-  if (!context.mounted || !isCurrent()) return;
+enum AppPreferencesPlacement { window, inline, unavailable }
 
-  await showPreferencesAutosaveDialog(
-    context: context,
-    initial: ref.read(appPreferencesProvider),
-    save: preferences.save,
-    showRestoreNavigation: showRestoreNavigation,
-    showBackupOptions: showBackupOptions,
-    useRootNavigator: useRootNavigator,
-    onDialogOpened: onDialogOpened,
-  );
+AppPreferencesPlacement appPreferencesPlacement(PlatformServices services) {
+  if (services.openPreferencesWindow != null) return AppPreferencesPlacement.window;
+  if (services.preferences != null) return AppPreferencesPlacement.inline;
+  return AppPreferencesPlacement.unavailable;
 }
 
 Future<void> runAppPreferences({
   required BuildContext context,
   required WidgetRef ref,
   required bool Function() isCurrent,
+  required bool Function() canOpenInline,
   required ValueChanged<bool> onOpenChanged,
-  bool useRootNavigator = true,
-  bool Function()? canShowForm,
   ValueChanged<BuildContext>? onDialogOpened,
 }) async {
   final services = ref.read(platformServicesProvider);
-  final openWindow = services.openPreferencesWindow;
   if (!isCurrent()) return;
-  if (openWindow != null) {
-    await openWindow();
-    return;
-  }
-  if (services.preferences == null) {
-    // TODO: Supply preference storage for hosts with in-window settings.
-    throw UnimplementedError('PreferenceStorage is not configured for this host');
+  switch (appPreferencesPlacement(services)) {
+    case AppPreferencesPlacement.window:
+      await services.openPreferencesWindow!();
+      return;
+    case AppPreferencesPlacement.unavailable:
+      // TODO: Supply preference storage for hosts with in-window settings.
+      throw UnimplementedError('PreferenceStorage is not configured for this host');
+    case AppPreferencesPlacement.inline:
+      if (!canOpenInline()) return;
   }
 
   onOpenChanged(true);
   try {
-    await _openWorkspacePreferences(
+    final preferences = ref.read(appPreferencesProvider.notifier);
+    await preferences.ensureLoaded();
+    if (!context.mounted || !isCurrent()) return;
+    await showPreferencesAutosaveDialog(
       context: context,
-      ref: ref,
-      isCurrent: () => isCurrent() && (canShowForm?.call() ?? true),
+      initial: ref.read(appPreferencesProvider),
+      save: preferences.save,
       showRestoreNavigation: services.documentEntryMetadata != null ||
           services.entryMetadataStore != null ||
           services.vaultNavigationStore != null,
       showBackupOptions: services.safeWriteAccess != null ||
           services.documentEditingSaveAccess != null,
-      useRootNavigator: useRootNavigator,
       onDialogOpened: onDialogOpened,
     );
   } finally {

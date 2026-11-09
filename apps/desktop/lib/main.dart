@@ -1067,11 +1067,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             AppCommand.settings: CommandBinding(
               enabled: () {
                 if (!mounted) return false;
-                final services = ref.read(platformServicesProvider);
-                return services.openPreferencesWindow != null ||
-                    (services.preferences != null &&
-                        (widget.entryPresentation?.canOpenSettings ?? true) &&
-                        !busy && !editing && !leaving);
+                return switch (appPreferencesPlacement(ref.read(platformServicesProvider))) {
+                  AppPreferencesPlacement.window => true,
+                  AppPreferencesPlacement.inline => canOpenInlinePreferences(),
+                  AppPreferencesPlacement.unavailable => false,
+                };
               },
               execute: showPreferences,
             ),
@@ -1597,6 +1597,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool canNavigateWorkspace() =>
       mounted && token != null && !busy && !editing && !leaving;
 
+  bool canOpenInlinePreferences() =>
+      mounted &&
+      (widget.entryPresentation?.canOpenSettings ?? true) &&
+      !busy && !editing && !leaving;
+
   Future<void> showPreferences() async {
     final started = operation;
     bool current() => mounted && started == operation;
@@ -1605,6 +1610,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         context: context,
         ref: ref,
         isCurrent: current,
+        canOpenInline: canOpenInlinePreferences,
         onDialogOpened: (dialog) => editorContext = dialog,
         onOpenChanged: (open) {
           if (!current()) return;
