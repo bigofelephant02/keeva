@@ -418,35 +418,33 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         state.working ||
         (enabled ? !state.canEnable : !state.canDisable))
       return;
+    final waiting = QuickUnlockPresentation(
+      configured: state.configured,
+      canEnable: false,
+      canDisable: false,
+      working: true,
+    );
     setState(() {
       actionError = null;
-      quickUnlock = QuickUnlockPresentation(
-        configured: state.configured,
-        canEnable: false,
-        canDisable: false,
-        working: true,
-      );
+      quickUnlock = waiting;
     });
+    bool current() => mounted && presentation == origin;
     try {
       final accepted = await widget.access.changeQuickUnlock(enabled, presentation: origin);
-      if (!mounted || presentation != origin) return;
-      if (accepted != true) {
-        await load();
-        if (mounted &&
-            presentation == origin &&
-            quickUnlock?.working != true &&
-            quickUnlock?.configured != enabled)
-          setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
-      }
+      if (accepted) return;
     } on Exception {
-      if (mounted && presentation == origin) {
-        await load();
-        if (mounted &&
-            presentation == origin &&
-            quickUnlock?.working != true &&
-            quickUnlock?.configured != enabled)
-          setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
-      }
+      // The reply may be lost after the main window has begun the operation.
+    }
+    if (!current()) return;
+    await load();
+    if (!current()) return;
+    if (identical(quickUnlock, waiting)) {
+      setState(() {
+        quickUnlock = null;
+        actionError = '无法确认快速解锁状态，请重新打开设置。';
+      });
+    } else if (quickUnlock?.working != true && quickUnlock?.configured != enabled) {
+      setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
     }
   }
 

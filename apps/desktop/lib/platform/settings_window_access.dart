@@ -12,7 +12,7 @@ abstract interface class SettingsWindowAccess {
     required String presentation,
     required String operation,
   });
-  Future<bool?> changeQuickUnlock(bool enabled, {required String presentation});
+  Future<bool> changeQuickUnlock(bool enabled, {required String presentation});
   void listen({
     required Future<void> Function() flush,
     required void Function(Object?) changed,
@@ -74,12 +74,12 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
   );
 
   @override
-  Future<bool?> changeQuickUnlock(bool enabled, {required String presentation}) async {
+  Future<bool> changeQuickUnlock(bool enabled, {required String presentation}) async {
     final raw = await _invoke<Object>('quickUnlockAction', {
       'action': enabled ? 'enable' : 'disable',
       'presentation': presentation,
     });
-    if (raw == null || raw is bool) return raw as bool?;
+    if (raw is bool) return raw;
     throw const FormatException('Invalid quick unlock response');
   }
 
