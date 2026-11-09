@@ -313,13 +313,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final attempt = _creationAttempt;
       final resume = attempt?.isCurrent;
       final canResume = resume?.call() == true;
-      if (attempt != null && !canResume) cancelCreation();
-      final current = await vaultOpenFlow.prepareSelectionChange(
-        isCurrent: active,
-        resume: canResume ? resume : null,
-      );
-      if (current == null || !current()) return;
       try {
+        if (attempt != null && !canResume) await _finishCreation();
+        final current = await vaultOpenFlow.prepareSelectionChange(
+          isCurrent: active,
+          resume: canResume ? resume : null,
+        );
+        if (current == null || !current()) return;
         outcome = await _createWithDestination(access, title, password, current);
       } on PlatformException catch (failure) {
         if (!active()) return;
@@ -354,9 +354,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final location = submission.location;
       if (location == null) {
         final outcome = submission.outcome;
-        if (identical(_creationAttempt, creation) &&
-            (!current() || !outcome.keepsDestination)) {
-          cancelCreation();
+        if (identical(_creationAttempt, creation)) {
+          if (!current()) {
+            cancelCreation();
+          } else if (!outcome.keepsDestination) {
+            await _finishCreation();
+          }
         }
         if (submission.failure case final failure? when current()) {
           _reportOperationFailure(failure);
