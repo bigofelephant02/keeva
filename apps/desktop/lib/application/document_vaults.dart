@@ -603,14 +603,23 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   void lock() {
-    _windowSession.retireSession(
-      retainSelection: true,
-      closeSource: _closeDocumentSources,
-      revokeCapabilities: _revokeClipboard,
-    );
-    _operationBusy = false;
     _clearOperationFeedback();
-    notifyListeners();
+    try {
+      _windowSession.retireSession(
+        retainSelection: true,
+        closeSource: _closeDocumentSources,
+        revokeCapabilities: _revokeClipboard,
+      );
+    } on UnimplementedError {
+      _windowSession.requireReopeningAfterConnectionLoss();
+      rethrow;
+    } on Exception {
+      _windowSession.requireReopeningAfterConnectionLoss();
+      error = '无法确认密码库已锁定，请重新打开密码库。';
+    } finally {
+      _operationBusy = false;
+      notifyListeners();
+    }
   }
 
   @override
