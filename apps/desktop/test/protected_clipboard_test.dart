@@ -87,6 +87,22 @@ void main() {
     expect(calls, ['clearSensitiveClipboard', 'copySensitiveText']);
   });
 
+  test('a missing revocation method fails explicitly for both transports', () async {
+    final channel = MethodChannel(
+      'missing-revocation',
+      const StandardMethodCodec(),
+      Transport((_, __) async => null),
+    );
+    for (final relay in [
+      ClipboardRelay(channel),
+      ClipboardRelay.forTransport(ChannelSensitiveClipboard(channel)),
+    ]) {
+      final previous = relay.revision;
+      await expectLater(relay.clearOwned(), throwsA(isA<UnimplementedError>()));
+      expect(relay.revision, previous + 1);
+    }
+  });
+
   test('time-bounded copy forwards one window and refuses expired or incomplete bounds', () async {
     const codec = StandardMethodCodec();
     final writes = <Map>[];

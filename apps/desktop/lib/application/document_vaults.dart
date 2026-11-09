@@ -548,7 +548,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   void _revokeClipboard() {
     final transport = clipboard;
     if (transport != null) {
-      unawaited(transport.clearOwned().catchError((Object _) {}));
+      unawaited(transport.clearOwned().catchError(
+        (Object _) {},
+        test: (error) => error is Exception,
+      ));
     }
   }
 

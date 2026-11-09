@@ -20,7 +20,9 @@ abstract interface class ClipboardContext {
 // Captures a Native platform generation at each synchronous copy gesture. No
 // vault projection, session authority or copied text is retained in this relay.
 class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
-  ClipboardRelay(this._channel) : platformTransport = null;
+  ClipboardRelay(MethodChannel channel)
+    : _channel = channel,
+      platformTransport = null;
   ClipboardRelay.forTransport(SensitiveClipboard transport)
     : _channel = null,
       platformTransport = transport,
@@ -96,15 +98,20 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
   Future<void> clearOwned() async {
     invalidate();
     final transport = platformTransport;
-    if (transport != null) {
-      final started = revision;
-      try {
-        await transport.clearOwned();
-      } finally {
-        if (started == revision) await refresh();
+    try {
+      if (transport == null) {
+        await _channel!.invokeMethod<void>('clearSensitiveClipboard');
+      } else {
+        final started = revision;
+        try {
+          await transport.clearOwned();
+        } finally {
+          if (started == revision) await refresh();
+        }
       }
-    } else {
-      await _channel?.invokeMethod<void>('clearSensitiveClipboard');
+    } on MissingPluginException {
+      // TODO: Register protected clipboard revocation on the host.
+      throw UnimplementedError('Protected clipboard revocation is not registered for this host');
     }
   }
 
