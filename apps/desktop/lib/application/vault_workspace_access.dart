@@ -650,6 +650,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     DraftSubmission submission, {
     required bool Function() isSelected,
     AttachmentWriteAccess? attachmentAccess,
+    void Function(WorkspaceCommitReceipt)? onCommitted,
   }) async {
     final access = writeAccess;
     if (access == null) throw _documentWriteUnavailable();
@@ -661,6 +662,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       submission,
       access: attachmentAccess ?? access(),
       retainAccess: attachmentAccess != null,
+      onCommitted: onCommitted,
       isCurrent: current,
     );
   }
@@ -686,8 +688,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
           draft,
           isSelected: current,
           attachmentAccess: attachmentAccess,
+          onCommitted: (committed) {
+            receipt.recordAccepted(committed.revision, onAccepted: (revision) {
+              onCommit(committed);
+              onAccepted(revision);
+            });
+          },
         );
-        if (current()) onCommit(committed);
         return committed.revision;
       },
       save: (accepted) => saveDocument(

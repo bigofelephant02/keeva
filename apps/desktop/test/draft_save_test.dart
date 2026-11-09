@@ -43,6 +43,29 @@ DraftSubmission submission({bool otp = false}) => DraftSubmission(
 );
 
 void main() {
+  test('a cleanup error after acceptance retries only the recorded revision', () async {
+    final receipt = AcceptedMutationSaveCoordinator();
+    final saved = <int>[];
+    await expectLater(
+      receipt.run(
+        isCurrent: () => true,
+        execute: () async {
+          receipt.recordAccepted(12);
+          throw UnimplementedError('Synthetic missing grant cleanup');
+        },
+        save: (revision) async => saved.add(revision),
+      ),
+      throwsA(isA<UnimplementedError>()),
+    );
+    expect(saved, isEmpty);
+    expect(await receipt.run(
+      isCurrent: () => true,
+      execute: () async => fail('accepted mutation must not be submitted again'),
+      save: (revision) async => saved.add(revision),
+    ), isTrue);
+    expect(saved, [12]);
+  });
+
   test('revocation during validation prevents acceptance and save', () async {
     var current = true;
     final validation = Completer<bool>();

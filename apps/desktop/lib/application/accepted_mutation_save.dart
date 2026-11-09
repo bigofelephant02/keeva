@@ -4,6 +4,13 @@
 class AcceptedMutationSaveCoordinator {
   int? _pendingRevision;
   int? get pendingRevision => _pendingRevision;
+
+  void recordAccepted(int revision, {void Function(int)? onAccepted}) {
+    if (_pendingRevision != null) return;
+    _pendingRevision = revision;
+    onAccepted?.call(revision);
+  }
+
   Future<bool> run({
     required bool Function() isCurrent,
     required Future<int> Function() execute,
@@ -14,8 +21,7 @@ class AcceptedMutationSaveCoordinator {
     if (_pendingRevision == null) {
       final accepted = await execute();
       if (!isCurrent()) return false;
-      _pendingRevision = accepted;
-      onAccepted?.call(accepted);
+      recordAccepted(accepted, onAccepted: onAccepted);
     }
     if (!isCurrent()) return false;
     await save(_pendingRevision!);
