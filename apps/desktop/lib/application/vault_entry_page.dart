@@ -131,13 +131,13 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
   }
 
   late final commands = ActionRegistry(vaultEntryCommands(
-    canOpen: () => canChangeVault,
+    canChangeSelection: () => canChangeVault,
     open: () {
       back();
       return model.open();
     },
     hasOpenFeedback: () => model.error != null,
-    canCreate: () => canChangeVault && widget.canCreate,
+    canCreate: () => widget.canCreate,
     create: createVault,
     canLock: () => mounted && (model.unlocked || model.busy),
     lock: () => revokeSession(cancelFileWork: true),

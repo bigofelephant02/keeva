@@ -260,7 +260,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     prepareReplacement: (current) => mayLeave(selectionIsCurrent: current),
     adopt: adoptLocation,
     windowOperation: () => operation,
-    canOpen: () => mounted && !busy && !editing && !leaving,
+    canOpen: canChangeLocalVault,
     advanceSelection: advanceKeepingWorkspace,
     onSelectingChanged: (selecting) => setState(() {
       busy = selecting;
@@ -1008,11 +1008,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
+  bool canChangeLocalVault() => mounted && !busy && !editing && !leaving;
+
   late final localEntryCommands = ActionRegistry(vaultEntryCommands(
-    canOpen: () => mounted && !busy && !editing && !leaving,
+    canChangeSelection: canChangeLocalVault,
     open: open,
     hasOpenFeedback: () => error != null,
-    canCreate: () => mounted && !busy && !editing && !leaving && !creatingVault,
+    canCreate: () => !creatingVault,
     create: newVault,
     canLock: () => mounted && (token != null || busy),
     lock: lock,
@@ -1089,8 +1091,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             ...vaultSelectionBindings(
               widget.entryPresentation?.commands ?? localEntryCommands,
-              canChangeSelection: () => mounted && !busy && !editing &&
-                  !leaving && (ownsSession || !workspaceOpen),
+              canChangeSelection: () =>
+                  canChangeLocalVault() && (ownsSession || !workspaceOpen),
               canLock: () => mounted,
             ),
             AppCommand.settings: CommandBinding(
@@ -3038,7 +3040,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       // TODO: Implement the create-only destination contract on remaining hosts.
       throw UnimplementedError('VaultCreationAccess is not configured for this host');
     }
-    if (busy || editing || creatingVault) return;
+    if (!canChangeLocalVault() || creatingVault) return;
     final openFlow = vaultOpenFlow;
     var started = operation;
     final currentIntent = await openFlow.prepareSelectionChange(

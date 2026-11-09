@@ -329,7 +329,7 @@ Future<bool> releaseRetiredVaultSelection(Future<bool> Function() release) async
 }
 
 Map<AppCommand, CommandBinding> vaultEntryCommands({
-  required bool Function() canOpen,
+  required bool Function() canChangeSelection,
   required Future<bool> Function() open,
   required bool Function() hasOpenFeedback,
   required bool Function() canCreate,
@@ -338,7 +338,7 @@ Map<AppCommand, CommandBinding> vaultEntryCommands({
   required FutureOr<void> Function() lock,
 }) => {
   AppCommand.open: CommandBinding.withResult(
-    enabled: canOpen,
+    enabled: canChangeSelection,
     execute: () async {
       if (await open()) return const CommandResult.completed();
       return hasOpenFeedback()
@@ -346,7 +346,10 @@ Map<AppCommand, CommandBinding> vaultEntryCommands({
           : const CommandResult.cancelled();
     },
   ),
-  AppCommand.newVault: CommandBinding(enabled: canCreate, execute: create),
+  AppCommand.newVault: CommandBinding(
+    enabled: () => canChangeSelection() && canCreate(),
+    execute: create,
+  ),
   AppCommand.lock: CommandBinding(enabled: canLock, execute: lock),
 };
 
