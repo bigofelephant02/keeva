@@ -60,9 +60,11 @@ final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
 
 typedef VaultSelection = ({String? id, String? filename});
 
+typedef RecoveredSaveOutcome = ({PlatformException? failure, bool conflict});
+
 typedef PublishedVaultUnlock = ({
   VaultUnlockReceipt receipt,
-  bool resumesSubmittedSave,
+  RecoveredSaveOutcome? recoveredSave,
   bool Function() isCurrent,
 });
 
@@ -179,6 +181,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
     Future<bool> Function(String selection, bool Function() isCurrent)? authorizeRecovery,
     bool quick = false,
+    void Function(bool Function() isCurrent)? onRecoverySaveStarted,
   }) async {
     if (!isCurrent()) return null;
     final selection = selectedSource;
@@ -259,15 +262,19 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       }
       final published = value;
       final access = workspace;
+      bool publishedIsCurrent() =>
+          current() &&
+          identical(value, published) &&
+          identical(published.session, receipt.session) &&
+          access != null &&
+          identical(workspace, access);
+      final recoveredSave = restoring && access != null
+          ? await _resumePublishedSave(access, publishedIsCurrent, onRecoverySaveStarted)
+          : null;
       return (
         receipt: receipt,
-        resumesSubmittedSave: restoring,
-        isCurrent: () =>
-            current() &&
-            identical(value, published) &&
-            identical(published.session, receipt.session) &&
-            access != null &&
-            identical(workspace, access),
+        recoveredSave: recoveredSave,
+        isCurrent: publishedIsCurrent,
       );
     }
 
@@ -332,13 +339,15 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   /// Keep recovery writes bound to the exact workspace that was published.
-  Future<({PlatformException? failure, bool conflict})?> resumePublishedSave(
-    PublishedVaultUnlock unlock,
+  Future<RecoveredSaveOutcome?> _resumePublishedSave(
+    RustVaultWorkspaceAccess access,
+    bool Function() current,
+    void Function(bool Function())? onStarted,
   ) async {
-    final current = unlock.isCurrent;
-    final access = workspace;
-    if (access == null || !current()) return null;
+    if (!current()) return null;
     try {
+      onStarted?.call(current);
+      if (!current()) return null;
       final state = await access.writeState(isCommandCurrent: current);
       if (!current()) return null;
       if (!state.dirty ||

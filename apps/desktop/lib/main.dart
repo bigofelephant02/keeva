@@ -1758,6 +1758,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           createWorkspace: (receipt, isCurrent, _) =>
               createWorkspaceAccess(receipt.session, isCurrent),
           onRejected: (receipt) => revokePlatformVaultUnlock(unlockAccess!, receipt),
+          onRecoverySaveStarted: (isCurrent) {
+            restoredSessionIsCurrent = isCurrent;
+            keepRestoredSession = true;
+            setState(() {
+              dirty = true;
+              authorized = false;
+            });
+            requireConfirmedMutationState();
+          },
         );
         if (result == null) return;
         final receipt = result.receipt;
@@ -1766,30 +1775,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           await revokeVaultUnlockResult(unlockAccess!, receipt);
           return;
         }
-        if (result.resumesSubmittedSave) {
-          setState(() {
-            dirty = true;
-            authorized = false;
-          });
-          keepRestoredSession = true;
-          restoredSessionIsCurrent = result.isCurrent;
-          try {
-            requireConfirmedMutationState();
-            final resume = await sessionController.resumePublishedSave(result);
-            if (resume == null || !result.isCurrent()) return;
-            resumeIssue = resume.failure;
-            resumedSaveConflict = resume.conflict;
-            if (resumeIssue == null) {
-              resumedSaved = true;
-              unawaited(refreshStructuralHistory());
-              setState(() {
-                dirty = false;
-                recovery = VaultRecoveryStatus.none;
-              });
-            }
-          } on PlatformException catch (issue) {
-            if (!result.isCurrent()) return;
-            resumeIssue = issue;
+        if (result.recoveredSave case final resume?) {
+          resumeIssue = resume.failure;
+          resumedSaveConflict = resume.conflict;
+          if (resumeIssue == null) {
+            resumedSaved = true;
+            unawaited(refreshStructuralHistory());
+            setState(() {
+              dirty = false;
+              recovery = VaultRecoveryStatus.none;
+            });
           }
         }
         if (!result.isCurrent()) return;
