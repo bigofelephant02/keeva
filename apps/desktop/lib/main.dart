@@ -90,7 +90,17 @@ import 'keelune_theme.dart';
 
 void main() {
   late final PlatformServices services;
-  ProtectedClipboardBinding(() => services.clipboard);
+  ProtectedClipboardBinding(
+    () => services.clipboard,
+    readLifetime: () async {
+      final storage = services.preferences;
+      if (storage == null) {
+        // TODO: Supply preferences before enabling protected clipboard writes.
+        throw UnimplementedError('Clipboard lifetime preference is not configured');
+      }
+      return AppPreferences.fromMap(await storage.read()).clipboardSeconds;
+    },
+  );
   services = createPlatformServices(defaultTargetPlatform);
   registerKeepluneFontLicenses();
   runApp(

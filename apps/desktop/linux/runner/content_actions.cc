@@ -45,9 +45,11 @@ bool copy_text(FlValue* args) {
     return false;
   }
   auto* lifetime = fl_value_lookup_string(args, "seconds");
-  const gint64 seconds = lifetime != nullptr &&
-          fl_value_get_type(lifetime) == FL_VALUE_TYPE_INT
-      ? CLAMP(fl_value_get_int(lifetime), 1, 300) : 30;
+  if (lifetime == nullptr || fl_value_get_type(lifetime) != FL_VALUE_TYPE_INT) {
+    return false;
+  }
+  const gint64 seconds = fl_value_get_int(lifetime);
+  if (seconds < 1 || seconds > 300) return false;
   auto* start = fl_value_lookup_string(args, "notBeforeUnixSeconds");
   auto* end = fl_value_lookup_string(args, "notAfterUnixSeconds");
   const gint64 now = g_get_real_time();

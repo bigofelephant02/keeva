@@ -134,6 +134,9 @@ void main() {
       final calls = <String>[];
       messenger.setMockMethodCallHandler(transport, (call) async {
         calls.add(call.method);
+        if (call.method == 'copyText' || call.method == 'copySensitiveText') {
+          expect((call.arguments as Map)['seconds'], 15);
+        }
         return switch (call.method) {
           'clipboardContext' => 'synthetic-generation',
           'copyText' || 'copySensitiveText' => true,
@@ -154,7 +157,7 @@ void main() {
       expect(revoked, isNull);
       final copied = await clipboard.withCopyAuthority((current) async {
         expect(current(), isTrue);
-        return clipboard.copy('synthetic');
+        return clipboard.copy('synthetic', lifetimeSeconds: 15);
       });
       expect(copied, isTrue);
       expect(calls, [

@@ -65,7 +65,7 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                 }
                 "copySensitiveText" -> try {
                     val text = call.argument<String>("text") ?: throw IllegalArgumentException()
-                    val seconds = call.argument<Int>("seconds") ?: org.json.JSONObject(preferences.getString("value", "{}")).optInt("clipboardSeconds", 30)
+                    val seconds = call.argument<Int>("seconds") ?: throw IllegalArgumentException()
                     require(text.toByteArray(Charsets.UTF_8).size <= 8192 && seconds in 1..300)
                     require(activity.hasWindowFocus())
                     val nonce = UUID.randomUUID().toString()

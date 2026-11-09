@@ -980,13 +980,14 @@ class CoreBridge {
             result(true)
         case "clipboardContext": result(clipboardContext)
         case "copyText":
-            guard args["context"] as? String == clipboardContext, let text = args["text"] as? String else { result(false); return }
+            guard args["context"] as? String == clipboardContext, let text = args["text"] as? String,
+                  let seconds = args["seconds"] as? Int else { result(false); return }
             if let token = activeSession, !attachmentSessionIsCurrent(token.handle, token.epoch) {
                 systemLock(); result(false); return
             }
             do {
                 let window = try NativeClipboardWriteWindow.parse(args)
-                try clipboard.write(text, seconds: preferences.clipboardSeconds, window: window)
+                try clipboard.write(text, seconds: seconds, window: window)
                 result(true)
             }
             catch { result(false) }

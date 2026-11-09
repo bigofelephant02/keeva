@@ -152,6 +152,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
             : await _channel?.invokeMethod<bool>('copyText', {
                     'context': context,
                     'text': text,
+                    if (lifetimeSeconds != null) 'seconds': lifetimeSeconds,
                     if (notBeforeUnixSeconds != null)
                       'notBeforeUnixSeconds': notBeforeUnixSeconds,
                     if (notAfterUnixSeconds != null)
@@ -174,20 +175,24 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
 }
 
 class ProtectedClipboardBinding extends WidgetsFlutterBinding {
-  ProtectedClipboardBinding(this.clipboard);
+  ProtectedClipboardBinding(this.clipboard, {required this.readLifetime});
 
   final SensitiveClipboard? Function() clipboard;
+  final Future<int> Function() readLifetime;
 
   @override
   BinaryMessenger createBinaryMessenger() => ClipboardPolicyMessenger(
     super.createBinaryMessenger(),
-    (text) {
+    (text) async {
       final access = clipboard();
-      if (access == null) {
+      if (access is! GuardedSensitiveClipboard) {
         // TODO: Provide a protected clipboard adapter on remaining hosts.
         throw UnimplementedError('Protected clipboard is not configured for this host');
       }
-      return access.copy(text);
+      return await access.withCopyAuthority((current) async {
+        final seconds = await readLifetime();
+        return current() && await access.copy(text, lifetimeSeconds: seconds);
+      }) == true;
     },
   );
 }
