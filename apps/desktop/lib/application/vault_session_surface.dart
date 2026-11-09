@@ -13,6 +13,8 @@ import '../platform/contracts.dart' show WindowActivity;
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 
+enum VaultWindowEvent { systemLock, background, detach }
+
 /// Shared window surface for the access and unlocked workspace phases.
 class VaultSessionSurface extends StatefulWidget {
   const VaultSessionSurface({
@@ -29,10 +31,8 @@ class VaultSessionSurface extends StatefulWidget {
     this.inputActivity,
     this.activitySession,
     this.idleLockAfter,
-    this.onSystemLock,
-    this.onBackground,
+    this.onWindowEvent,
     this.onResume,
-    this.onDetach,
   });
 
   final WidgetBuilder accessPage;
@@ -48,7 +48,8 @@ class VaultSessionSurface extends StatefulWidget {
   final Stream<WindowActivity>? inputActivity;
   final WindowActivity? activitySession;
   final Duration? idleLockAfter;
-  final VoidCallback? onSystemLock, onBackground, onResume, onDetach;
+  final ValueChanged<VaultWindowEvent>? onWindowEvent;
+  final VoidCallback? onResume;
 
   @override
   VaultSessionSurfaceState createState() => VaultSessionSurfaceState();
@@ -137,9 +138,9 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
       case AppLifecycleState.resumed:
         widget.onResume?.call();
       case AppLifecycleState.detached:
-        widget.onDetach?.call();
+        widget.onWindowEvent?.call(VaultWindowEvent.detach);
       case AppLifecycleState.hidden || AppLifecycleState.paused:
-        widget.onBackground?.call();
+        widget.onWindowEvent?.call(VaultWindowEvent.background);
       case AppLifecycleState.inactive:
         break;
     }
@@ -149,12 +150,12 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     final subscription = ++_systemLockSubscription;
     bool current() => mounted && subscription == _systemLockSubscription;
     void lostLockEvents() {
-      if (current()) (widget.onDetach ?? widget.onSystemLock)?.call();
+      if (current()) widget.onWindowEvent?.call(VaultWindowEvent.detach);
     }
 
     _systemLocks = widget.systemLockEvents?.listen(
       (_) {
-        if (current()) widget.onSystemLock?.call();
+        if (current()) widget.onWindowEvent?.call(VaultWindowEvent.systemLock);
       },
       onError: (Object _) => lostLockEvents(),
       onDone: lostLockEvents,

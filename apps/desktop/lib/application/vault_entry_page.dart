@@ -26,9 +26,7 @@ class VaultEntryPresentation {
     required this.busy,
     required this.canOpenSettings,
     required this.notices,
-    required this.onLock,
-    this.onBackground,
-    required this.onDetach,
+    required this.onWindowEvent,
   });
 
   final GlobalKey<VaultSessionSurfaceState>? surfaceKey;
@@ -38,8 +36,7 @@ class VaultEntryPresentation {
   final String title;
   final bool busy, canOpenSettings;
   final List<Widget> notices;
-  final VoidCallback onLock, onDetach;
-  final VoidCallback? onBackground;
+  final ValueChanged<VaultWindowEvent> onWindowEvent;
 }
 
 /// Shared entry presentation. The injected use case owns all work and state.
@@ -204,9 +201,9 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
               ],
             ),
         ],
-        onLock: () => revokeSession(cancelFileWork: true),
-        onBackground: revokeSession,
-        onDetach: () => revokeSession(cancelFileWork: true),
+        onWindowEvent: (event) => revokeSession(
+          cancelFileWork: event != VaultWindowEvent.background,
+        ),
         access: access,
       )),
     );

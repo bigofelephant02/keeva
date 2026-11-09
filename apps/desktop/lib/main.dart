@@ -1480,7 +1480,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final started = operation;
     bool stillCurrent() =>
         mounted && started == operation && identical(current, token);
-    final retire = widget.entryPresentation?.onLock ?? retireToAuthentication;
+    final entry = widget.entryPresentation;
+    final retire = entry == null
+        ? retireToAuthentication
+        : () => entry.onWindowEvent(VaultWindowEvent.systemLock);
     try {
       final snapshot = await hostStateTyped(
         hostHandle: BigInt.from(current['host'] as int),
@@ -4737,12 +4740,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       busy: unlocked && (busy || leaving),
       canOpenSettings: !busy && !editing && !leaving,
       notices: const [],
-      onLock: () {
-        retireToAuthentication();
-        unawaited(refreshLockedRecovery());
+      onWindowEvent: (event) {
+        switch (event) {
+          case VaultWindowEvent.systemLock:
+            retireToAuthentication();
+            unawaited(refreshLockedRecovery());
+          case VaultWindowEvent.detach:
+            unawaited(lock(inspectRecovery: false));
+          case VaultWindowEvent.background:
+            // A system picker can hide the window while a file operation runs.
+            break;
+        }
       },
-      // A system picker may temporarily hide this window without ending file work.
-      onDetach: () => unawaited(lock(inspectRecovery: false)),
     );
     final activitySession = sessionController.value.session;
     return VaultSessionSurface(
@@ -4778,13 +4787,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               epoch: activitySession.epoch,
             ),
       idleLockAfter: Duration(minutes: ref.watch(appPreferencesProvider).idleMinutes),
-      onSystemLock: presentation.onLock,
-      onBackground: presentation.onBackground,
+      onWindowEvent: presentation.onWindowEvent,
       onResume: () {
         unawaited(synchronize());
         if (ownsSession) unawaited(refreshQuickUnlock());
       },
-      onDetach: presentation.onDetach,
       useMetaForShortcuts: services.useMetaForShortcuts,
       workspaceSessionKey: unlocked ? presentation.workspaceKey : null,
       workspace: unlocked
