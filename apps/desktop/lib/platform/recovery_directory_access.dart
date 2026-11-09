@@ -68,9 +68,9 @@ class ChannelRecoveryDirectoryAccess {
     String closeMethod, {
     bool forCleanup = false,
   }) async {
-    final Map<String, dynamic>? scope;
+    final Object? scope;
     try {
-      scope = await channel.invokeMapMethod<String, dynamic>(
+      scope = await channel.invokeMethod<Object>(
         prepareMethod,
         {'selection': selection},
       );
@@ -78,17 +78,14 @@ class ChannelRecoveryDirectoryAccess {
       // TODO: Register recovery directory scopes when bringing up each host.
       throw UnimplementedError('Recovery directory method $prepareMethod is not registered');
     }
-    if (scope == null) {
-      if (forCleanup) throw _invalidScope();
-      throw PlatformException(code: 'recovery_unavailable');
-    }
+    PlatformException invalidReply() => forCleanup
+        ? _invalidScope()
+        : PlatformException(code: 'recovery_unavailable');
+
+    if (scope is! Map) throw invalidReply();
     final registration = scope['registration'];
     final host = scope['host'], source = scope['source'];
-    if (!_positive(registration)) {
-      throw forCleanup
-          ? _invalidScope()
-          : PlatformException(code: 'recovery_unavailable');
-    }
+    if (!_positive(registration)) throw invalidReply();
     Future<void> release() async {
       try {
         final reply = await channel.invokeMethod<Object>(closeMethod, {
