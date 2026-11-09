@@ -1675,7 +1675,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       await runAppPreferences(
         context: context,
         ref: ref,
-        commands: commands,
         isCurrent: current,
         onDialogOpened: (dialog) => editorContext = dialog,
         onOpenChanged: (open) {

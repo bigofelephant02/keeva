@@ -12,7 +12,6 @@ enum AppCommand {
   save,
   open,
   newVault,
-  backupList,
   settings,
   vaultSettings,
   lock,

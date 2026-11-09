@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../platform/composition.dart';
 import '../preferences_dialog.dart';
-import 'action_registry.dart';
 
 final appPreferencesProvider =
     NotifierProvider<AppPreferencesController, AppPreferences>(
@@ -84,7 +83,6 @@ Future<void> _openWorkspacePreferences({
 Future<void> runAppPreferences({
   required BuildContext context,
   required WidgetRef ref,
-  required ActionRegistry commands,
   required bool Function() isCurrent,
   required ValueChanged<bool> onOpenChanged,
   bool useRootNavigator = true,

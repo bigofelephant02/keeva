@@ -177,8 +177,6 @@ class PreferencesForm extends StatelessWidget {
     this.onQuickUnlockChanged,
     this.focusNodes,
     this.onPreferenceEdited,
-    this.canUseVaultActions = false,
-    this.showRestoreOptions = true,
     this.showRestoreNavigation = true,
     this.showBackupOptions = true,
     this.backupLocation,
@@ -196,143 +194,127 @@ class PreferencesForm extends StatelessWidget {
   final BackupLocationSnapshot? backupLocation;
   final VoidCallback? onChooseBackupLocation, onUseDefaultBackupLocation;
   final AppPreferences value;
-  final bool enabled, canUseVaultActions;
-  final bool showRestoreOptions, showRestoreNavigation, showBackupOptions;
+  final bool enabled, showRestoreNavigation, showBackupOptions;
   final bool? quickUnlockAvailable;
   final QuickUnlockPresentation? quickUnlock;
   final ValueChanged<bool>? onQuickUnlockChanged;
   final ValueChanged<AppPreferences> onChanged;
+  Widget choice<T>({
+    required String key,
+    required String label,
+    required T selected,
+    required Map<T, String> options,
+    required AppPreferences Function(T) update,
+  }) => InputDecorator(
+    decoration: InputDecoration(
+      labelText: label,
+      enabled: enabled,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+    ),
+    child: Semantics(
+      label: label,
+      child: KChoice<T>(
+        key: Key(key),
+        focusNode: focusNodes?[key],
+        value: selected,
+        isDense: true,
+        isExpanded: true,
+        items: [
+          for (final option in options.entries)
+            DropdownMenuItem(value: option.key, child: Text(option.value)),
+        ],
+        onChanged: enabled
+            ? (value) {
+                if (value != null) change(update(value), key);
+              }
+            : null,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (showRestoreOptions) ...[
-        Text('通用', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 8),
+      Text('通用', style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 8),
+      KSwitchRow(
+        key: const Key('restore-recent-preference'),
+        focusNode: focusNodes?['restore-recent-preference'],
+        contentPadding: EdgeInsets.zero,
+        title: const Text('启动时打开最近的密码库'),
+        subtitle: const Text('仍需解锁，不保存主密码。'),
+        value: value.restoreRecentVault,
+        onChanged: !enabled
+            ? null
+            : (enabled) => change(
+                value.copyWith(restoreRecentVault: enabled),
+                'restore-recent-preference',
+              ),
+      ),
+      if (showRestoreNavigation)
         KSwitchRow(
-          key: const Key('restore-recent-preference'),
-          focusNode: focusNodes?['restore-recent-preference'],
+          key: const Key('restore-navigation-preference'),
+          focusNode: focusNodes?['restore-navigation-preference'],
           contentPadding: EdgeInsets.zero,
-          title: const Text('启动时打开最近的密码库'),
-          subtitle: const Text('仍需解锁，不保存主密码。'),
-          value: value.restoreRecentVault,
+          title: const Text('恢复上次浏览位置'),
+          subtitle: const Text('解锁后恢复分组或栏目，不恢复搜索和条目详情。'),
+          value: value.restoreNavigation,
           onChanged: !enabled
               ? null
               : (enabled) => change(
-                  value.copyWith(restoreRecentVault: enabled),
-                  'restore-recent-preference',
+                  value.copyWith(restoreNavigation: enabled),
+                  'restore-navigation-preference',
                 ),
         ),
-        if (showRestoreNavigation)
-          KSwitchRow(
-            key: const Key('restore-navigation-preference'),
-            focusNode: focusNodes?['restore-navigation-preference'],
-            contentPadding: EdgeInsets.zero,
-            title: const Text('恢复上次浏览位置'),
-            subtitle: const Text('解锁后恢复分组或栏目，不恢复搜索和条目详情。'),
-            value: value.restoreNavigation,
-            onChanged: !enabled
-                ? null
-                : (enabled) => change(
-                    value.copyWith(restoreNavigation: enabled),
-                    'restore-navigation-preference',
-                  ),
-          ),
-        const Divider(height: 32),
-      ],
+      const Divider(height: 32),
       Text('外观', style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
-        key: const Key('appearance-preference'),
-        focusNode: focusNodes?['appearance-preference'],
-        initialValue: value.appearance,
-        decoration: const InputDecoration(labelText: '外观'),
-        items: const [
-          DropdownMenuItem(value: 'system', child: Text('跟随系统')),
-          DropdownMenuItem(value: 'light', child: Text('浅色')),
-          DropdownMenuItem(value: 'dark', child: Text('深色')),
-        ],
-        onChanged: !enabled
-            ? null
-            : (choice) {
-                if (choice != null)
-                  change(
-                    value.copyWith(appearance: choice),
-                    'appearance-preference',
-                  );
-              },
+      choice<String>(
+        key: 'appearance-preference',
+        label: '外观',
+        selected: value.appearance,
+        options: const {'system': '跟随系统', 'light': '浅色', 'dark': '深色'},
+        update: (choice) => value.copyWith(appearance: choice),
       ),
       const SizedBox(height: 20),
-      DropdownButtonFormField<String>(
-        key: const Key('density-preference'),
-        focusNode: focusNodes?['density-preference'],
-        initialValue: value.listDensity,
-        decoration: const InputDecoration(labelText: '列表密度'),
-        items: const [
-          DropdownMenuItem(value: 'standard', child: Text('标准')),
-          DropdownMenuItem(value: 'compact', child: Text('紧凑')),
-        ],
-        onChanged: !enabled
-            ? null
-            : (choice) {
-                if (choice != null)
-                  change(
-                    value.copyWith(listDensity: choice),
-                    'density-preference',
-                  );
-              },
+      choice<String>(
+        key: 'density-preference',
+        label: '列表密度',
+        selected: value.listDensity,
+        options: const {'standard': '标准', 'compact': '紧凑'},
+        update: (choice) => value.copyWith(listDensity: choice),
       ),
       const SizedBox(height: 20),
       const Divider(height: 32),
       Text('安全', style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 12),
-      DropdownButtonFormField<int>(
-        key: const Key('idle-preference'),
-        focusNode: focusNodes?['idle-preference'],
-        initialValue: value.idleMinutes,
-        decoration: const InputDecoration(labelText: '空闲后锁定'),
-        items: [
-          for (final minutes in AppPreferences.idleChoices)
-            DropdownMenuItem(value: minutes, child: Text('$minutes 分钟')),
-        ],
-        onChanged: !enabled
-            ? null
-            : (choice) {
-                if (choice != null)
-                  change(
-                    value.copyWith(idleMinutes: choice),
-                    'idle-preference',
-                  );
-              },
+      choice<int>(
+        key: 'idle-preference',
+        label: '空闲后锁定',
+        selected: value.idleMinutes,
+        options: {
+          for (final minutes in AppPreferences.idleChoices) minutes: '$minutes 分钟',
+        },
+        update: (choice) => value.copyWith(idleMinutes: choice),
       ),
       const SizedBox(height: 12),
       const Text('锁屏或睡眠时立即锁定密码库。'),
       const SizedBox(height: 20),
-      DropdownButtonFormField<int>(
-        key: const Key('clipboard-preference'),
-        focusNode: focusNodes?['clipboard-preference'],
-        initialValue: value.clipboardSeconds,
-        decoration: const InputDecoration(labelText: '复制内容保留时间'),
-        items: [
-          for (final seconds in AppPreferences.clipboardChoices)
-            DropdownMenuItem(value: seconds, child: Text('$seconds 秒')),
-        ],
-        onChanged: !enabled
-            ? null
-            : (choice) {
-                if (choice != null)
-                  change(
-                    value.copyWith(clipboardSeconds: choice),
-                    'clipboard-preference',
-                  );
-              },
+      choice<int>(
+        key: 'clipboard-preference',
+        label: '复制内容保留时间',
+        selected: value.clipboardSeconds,
+        options: {
+          for (final seconds in AppPreferences.clipboardChoices) seconds: '$seconds 秒',
+        },
+        update: (choice) => value.copyWith(clipboardSeconds: choice),
       ),
       const SizedBox(height: 12),
       const Text('只清理由 Keelune 复制且未被替换的内容。修改此选项会立即清除仍属于 Keelune 的复制内容。'),
-      const SizedBox(height: 24),
-      const Divider(height: 24),
       if (showBackupOptions) ...[
+        const Divider(height: KSpace.sectionGap),
         Text('备份', style: Theme.of(context).textTheme.titleSmall),
         if (backupLocation case final location?) ...[
           const SizedBox(height: 12),
@@ -382,42 +364,30 @@ class PreferencesForm extends StatelessWidget {
             ],
           ),
         ],
-        if (showBackupOptions) ...[
-          KSwitchRow(
-            key: const Key('backup-enabled'),
-            focusNode: focusNodes?['backup-enabled'],
-            contentPadding: EdgeInsets.zero,
-            title: const Text('自动备份'),
-            subtitle: const Text('开启后每日首次保存时备份；高风险操作前始终备份。'),
-            value: value.backupEnabled,
-            onChanged: !enabled
-                ? null
-                : (enabled) => change(
-                    value.copyWith(backupEnabled: enabled),
-                    'backup-enabled',
-                  ),
+        KSwitchRow(
+          key: const Key('backup-enabled'),
+          focusNode: focusNodes?['backup-enabled'],
+          contentPadding: EdgeInsets.zero,
+          title: const Text('自动备份'),
+          subtitle: const Text('开启后每日首次保存时备份；高风险操作前始终备份。'),
+          value: value.backupEnabled,
+          onChanged: !enabled
+              ? null
+              : (enabled) => change(
+                  value.copyWith(backupEnabled: enabled),
+                  'backup-enabled',
+                ),
+        ),
+        if (value.backupEnabled)
+          choice<int>(
+            key: 'backup-limit',
+            label: '自动备份份数',
+            selected: value.backupLimit,
+            options: {
+              for (final count in AppPreferences.backupChoices) count: '$count 份',
+            },
+            update: (choice) => value.copyWith(backupLimit: choice),
           ),
-          if (value.backupEnabled)
-            DropdownButtonFormField<int>(
-              key: const Key('backup-limit'),
-              focusNode: focusNodes?['backup-limit'],
-              initialValue: value.backupLimit,
-              decoration: const InputDecoration(labelText: '自动备份份数'),
-              items: [
-                for (final count in AppPreferences.backupChoices)
-                  DropdownMenuItem(value: count, child: Text('$count 份')),
-              ],
-              onChanged: !enabled
-                  ? null
-                  : (choice) {
-                      if (choice != null)
-                        change(
-                          value.copyWith(backupLimit: choice),
-                          'backup-limit',
-                        );
-                    },
-            ),
-        ],
       ],
       if (quickUnlockAvailable != null) ...[
         const Divider(height: 32),
@@ -483,22 +453,13 @@ class PreferencesSaveStatus extends StatelessWidget {
     liveRegion: true,
     child: error == null
         ? Align(alignment: Alignment.centerLeft, child: Text(status))
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: KTextAction(
-                  onPressed: errorAction,
-                  child: Text(errorActionLabel),
-                ),
-              ),
-            ],
+        : KNotice(
+            error!,
+            kind: KNoticeKind.error,
+            action: KTextAction(
+              onPressed: errorAction,
+              child: Text(errorActionLabel),
+            ),
           ),
   );
 }
@@ -576,7 +537,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
     child: KAlertDialog(
       title: const Text('设置'),
       content: SizedBox(
-        width: 420,
+        width: KLayout.dialogMax,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -588,7 +549,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
                 showBackupOptions: widget.showBackupOptions,
                 onChanged: save,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: KSpace.fieldGap),
               PreferencesSaveStatus(
                 status: saving ? '正在保存…' : '更改会自动保存',
                 error: error,

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/app_preferences.dart';
 import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune/main.dart' show coreChannel;
@@ -15,7 +14,7 @@ import 'package:keeplune/settings_window.dart';
 
 class SettingsBackend {
   Map<String, dynamic> preferences = const AppPreferences().toMap();
-  bool canUseVaultActions = false, failSave = false, allowAction = true;
+  bool failSave = false, allowAction = true;
   bool malformed = false, lostQuickActionReply = false, quickAvailable = true;
   String presentation = 'settings-a';
   Completer<bool>? quickReply;
@@ -33,13 +32,10 @@ class SettingsBackend {
     'working': false,
     'error': null,
   };
-  bool? canBrowseBackups;
   Completer<Map<String, dynamic>>? initial, saving;
   final calls = <MethodCall>[];
   Map<String, dynamic> snapshot() => {
     'preferences': preferences,
-    'canUseVaultActions': canUseVaultActions,
-    'canBrowseBackups': canBrowseBackups ?? canUseVaultActions,
     'quickUnlockAvailable': quickAvailable,
     'presentation': presentation,
     if (!omitPreferenceReceipt) 'preferenceWrite': preferenceWrite,
@@ -86,8 +82,6 @@ class SettingsBackend {
         if (lostSaveReply) throw PlatformException(code: 'lost-ack');
         if (malformedSaveReply) return {'unexpected': true};
         return {'preferences': preferences, ...preferenceWrite!};
-      case 'vaultAction':
-        return allowAction;
       case 'quickUnlockAction':
         final args = call.arguments as Map;
         expect(args.keys.toSet(), {'action', 'presentation'});
@@ -157,17 +151,10 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  testWidgets('workspace preferences invoke the selected backup action after closing', (
+  testWidgets('workspace preferences omit retired backup browsing', (
     tester,
   ) async {
     var open = false;
-    var backupRuns = 0;
-    final commands = ActionRegistry({
-      AppCommand.backupList: CommandBinding(
-        enabled: () => !open,
-        execute: () => backupRuns++,
-      ),
-    });
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(
@@ -180,7 +167,6 @@ void main() {
             onPressed: () => runAppPreferences(
               context: context,
               ref: ref,
-              commands: commands,
               isCurrent: () => context.mounted,
               onOpenChanged: (value) => open = value,
             ),
@@ -194,11 +180,11 @@ void main() {
     expect(find.byType(PreferencesAutosaveDialog), findsOneWidget);
     expect(find.byKey(const Key('backup-enabled')), findsNothing);
     expect(find.byKey(const Key('settings-browse-backups')), findsNothing);
-    await tap(tester, find.byKey(const Key('settings-browse-backups')));
+    expect(open, isTrue);
+    await tap(tester, find.text('关闭'));
     await tester.pumpAndSettle();
     expect(find.byType(PreferencesAutosaveDialog), findsNothing);
     expect(open, isFalse);
-    expect(backupRuns, 1);
   });
 
   testWidgets('document preferences autosave and retry the retained value', (
@@ -840,20 +826,10 @@ void main() {
   );
 
   testWidgets(
-    'state pushes update theme, preferences and locked action availability',
+    'state pushes update theme and preferences without saving',
     (tester) async {
-      final backend = SettingsBackend()..canUseVaultActions = true;
+      final backend = SettingsBackend();
       await mount(tester, backend);
-      await tester.ensureVisible(
-        find.byKey(const Key('settings-browse-backups')),
-      );
-      expect(
-        tester
-            .widget<TextButton>(find.byKey(const Key('settings-browse-backups')))
-            .onPressed,
-        isNotNull,
-      );
-      backend.canUseVaultActions = false;
       backend.preferences = const AppPreferences(
         appearance: 'dark',
         listDensity: 'compact',
@@ -871,12 +847,6 @@ void main() {
             )
             .value,
         isTrue,
-      );
-      expect(
-        tester
-            .widget<TextButton>(find.byKey(const Key('settings-browse-backups')))
-            .onPressed,
-        isNull,
       );
       expect(backend.saves, 0);
     },
@@ -906,32 +876,6 @@ void main() {
             .value,
         isTrue,
       );
-    },
-  );
-
-  testWidgets('backup intent forwards only the selected UI action', (
-    tester,
-  ) async {
-    final backend = SettingsBackend()..canUseVaultActions = true;
-    await mount(tester, backend);
-    await tap(tester, find.byKey(const Key('settings-browse-backups')));
-    final call = backend.calls.last;
-    expect(call.method, 'vaultAction');
-    expect(call.arguments, 'browseBackups');
-    expect(backend.saves, 0);
-  });
-
-  testWidgets(
-    'a rejected backup handoff does not offer a misleading preference save',
-    (tester) async {
-      final backend = SettingsBackend()
-        ..canUseVaultActions = true
-        ..allowAction = false;
-      await mount(tester, backend);
-      await tap(tester, find.byKey(const Key('settings-browse-backups')));
-      expect(find.text('当前无法打开该操作，请先解锁密码库并完成正在进行的操作。'), findsOneWidget);
-      expect(find.text('重试保存'), findsNothing);
-      expect(backend.saves, 0);
     },
   );
 
