@@ -160,6 +160,25 @@ class PlatformServices {
   final Future<void> Function()? revokeVaultSessions;
   final WorkspacePaneWidthStorage? paneWidthStorage;
   final bool useMetaForShortcuts;
+
+  PreferenceStorage requirePreferenceStorage() {
+    final storage = preferences;
+    if (storage == null) {
+      // TODO: Supply persistent preference storage when bringing up each host.
+      throw UnimplementedError('PreferenceStorage is not configured for this host');
+    }
+    return storage;
+  }
+
+  Future<void> presentPreferencesWindow() async {
+    final open = openPreferencesWindow;
+    if (open == null) {
+      // TODO: Supply presentation on hosts that use a separate settings window.
+      throw UnimplementedError('Settings window presentation is not configured for this host');
+    }
+    await open();
+  }
+
   VaultSelectionAccess<VaultLocation> requireVaultFiles() {
     final access = vaultFiles;
     if (access == null) {

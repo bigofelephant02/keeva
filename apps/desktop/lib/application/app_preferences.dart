@@ -25,14 +25,8 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     return const AppPreferences();
   }
 
-  PreferenceStorage get _storage {
-    final port = ref.read(platformServicesProvider).preferences;
-    if (port == null) {
-      // TODO: Supply persistent preference storage when bringing up each host.
-      throw UnimplementedError('PreferenceStorage is not configured for this host');
-    }
-    return port;
-  }
+  PreferenceStorage get _storage =>
+      ref.read(platformServicesProvider).requirePreferenceStorage();
 
   Future<Object?> _load() async {
     if (disposed) return null;
@@ -127,12 +121,11 @@ Future<void> runAppPreferences({
   if (!isCurrent()) return;
   switch (appPreferencesPlacement(services)) {
     case AppPreferencesPlacement.window:
-      await services.openPreferencesWindow!();
+      await services.presentPreferencesWindow();
       return;
     case AppPreferencesPlacement.unavailable:
-      // TODO: Supply preference storage for hosts with in-window settings.
-      throw UnimplementedError('PreferenceStorage is not configured for this host');
     case AppPreferencesPlacement.inline:
+      services.requirePreferenceStorage();
       if (!canOpenInline()) return;
   }
 
