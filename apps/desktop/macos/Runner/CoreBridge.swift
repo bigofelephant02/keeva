@@ -1109,7 +1109,14 @@ class CoreBridge {
             let available = NativeBiometricCapability.available()
             result(["host": host, "source": source.source, "selection": selectionID, "available": available])
         case "interfaceState":
-            guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
+            guard Set(args.keys) == Set(["selection", "blocked", "handle", "epoch", "documentEdited",
+                                        "commandAvailability", "quickUnlock", "vaultName", "undoTitle",
+                                        "redoTitle", "entryActionStamp"]),
+                  args["selection"] is NSNull || args["selection"] is String,
+                  args["selection"] as? String == selectionID,
+                  args["vaultName"] is NSNull || args["vaultName"] is String,
+                  let blocked = args["blocked"] as? Bool,
+                  let edited = args["documentEdited"] as? Bool else { result(false); return }
             let handle = args["handle"] as? UInt64, epoch = args["epoch"] as? UInt64
             guard (handle != nil && epoch != nil) || (args["handle"] is NSNull && args["epoch"] is NSNull) else {
                 result(false); return
@@ -1117,7 +1124,7 @@ class CoreBridge {
             let contextMatches = handle == activeSession?.handle && epoch == activeSession?.epoch
             var nextCommands = NativeCommandAvailability()
             let commandsAccepted = nextCommands.update(args["commandAvailability"],
-                documentEdited: activeSession != nil && args["documentEdited"] as? Bool == true,
+                documentEdited: activeSession != nil && edited,
                 contextMatches: contextMatches,
                 allowsPendingRevocation: blocked && handle == nil && epoch == nil)
             guard commandsAccepted || nextCommands.isEnabled("lockRequested") else { result(false); return }
@@ -1131,7 +1138,7 @@ class CoreBridge {
                     result(false); return
                 }
                 quickUnlockPresentation = value
-                if let name = args["vaultName"] as? String, name.utf8.count <= 32768 {
+                if activeSession != nil, let name = args["vaultName"] as? String, name.utf8.count <= 32768 {
                     displayVaultName = name
                 } else {
                     displayVaultName = nil
