@@ -1204,22 +1204,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   late final WorkspaceWindow? workspaceWindow =
       ref.read(platformServicesProvider).workspaceWindow;
 
+  Future<void> initializePublishedWorkspace(
+    RustVaultWorkspaceAccess access, {
+    Future<void> Function()? prepareEditing,
+  }) {
+    final started = operation;
+    bool current() => mounted &&
+        started == operation && identical(workspaceAccess, access);
+    return navigationController.initializeWorkspace(
+      access: access,
+      groups: groupList,
+      isCurrent: current,
+      prepare: () async {
+        await loadEntryMetadata();
+        if (current()) await prepareEditing?.call();
+      },
+      loadGroups: loadGroups,
+      loadEntries: () => page(0, started: started),
+      restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
+      hasExplicitNavigation: () => navigationChosen || filter.text.isNotEmpty,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     FocusManager.instance.addListener(undoFocusChanged);
     final published = ownsSession ? null : workspaceAccess;
     if (published case final access?) {
-      unawaited(navigationController.initializeWorkspace(
-        access: access,
-        groups: groupList,
-        isCurrent: () => mounted && identical(workspaceAccess, access),
-        prepare: loadEntryMetadata,
-        loadGroups: loadGroups,
-        loadEntries: () => page(0),
-        restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
-        hasExplicitNavigation: () => navigationChosen || filter.text.isNotEmpty,
-      ));
+      unawaited(initializePublishedWorkspace(access));
     }
     if (ownsSession || widget.entryPresentation != null) {
       timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -1458,6 +1471,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     entryList.reset();
     clearSelection();
     password.clear();
+    navigationChosen = false;
     filter.clear();
   }
 
@@ -1807,13 +1821,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (!current()) return;
         final access = workspaceAccess;
         if (access == null) return;
-        await navigationController.initializeWorkspace(
-          access: access,
-          groups: groupList,
-          isCurrent: current,
-          prepare: () async {
-            await loadEntryMetadata();
-            if (!current()) return;
+        await initializePublishedWorkspace(
+          access,
+          prepareEditing: () async {
             try {
               await refreshEditingState();
             } on PlatformException catch (issue) {
@@ -1821,9 +1831,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               resumeIssue ??= issue;
             }
           },
-          loadGroups: loadGroups,
-          loadEntries: () => page(0, started: started),
-          restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
         );
         if (current() && resumeIssue != null) {
           setState(() => error = state_bridge.submittedSaveFailureMessage(
