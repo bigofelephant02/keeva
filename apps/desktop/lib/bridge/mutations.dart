@@ -22,11 +22,11 @@ Future<frb.BridgeSaveState> mutateVaultEntries(
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  run: (scope, revision) => frb.mutateEntries(
+  run: (scope, revision, policy) => frb.mutateEntries(
     request: scope.request,
     expectedRevision: revision,
     operations: operations,
-    policy: scope.policy,
+    policy: policy,
   ),
 );
 
@@ -41,11 +41,11 @@ Future<frb.BridgeSaveState> mutateVaultEntryContent(
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  run: (scope, revision) => frb.mutateEntryContent(
+  run: (scope, revision, policy) => frb.mutateEntryContent(
     request: scope.request,
     expectedRevision: revision,
     mutation: mutation,
-    policy: scope.policy,
+    policy: policy,
   ),
 );
 
@@ -59,10 +59,10 @@ Future<frb.BridgeSaveState> emptyVaultRecycleBin(
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  run: (scope, revision) => frb.emptyRecycleBin(
+  run: (scope, revision, policy) => frb.emptyRecycleBin(
     request: scope.request,
     expectedRevision: revision,
-    policy: scope.policy,
+    policy: policy,
   ),
 );
 
@@ -77,11 +77,11 @@ Future<frb.BridgeSaveState> mutateVaultGroup(
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  run: (scope, revision) => frb.mutateGroup(
+  run: (scope, revision, policy) => frb.mutateGroup(
     request: scope.request,
     expectedRevision: revision,
     mutation: mutation,
-    policy: scope.policy,
+    policy: policy,
   ),
 );
 
@@ -96,11 +96,11 @@ Future<frb.BridgeSaveState> mutateVaultMetadata(
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  run: (scope, revision) => frb.mutateMetadata(
+  run: (scope, revision, policy) => frb.mutateMetadata(
     request: scope.request,
     expectedRevision: revision,
     mutation: mutation,
-    policy: scope.policy,
+    policy: policy,
   ),
 );
 
@@ -109,7 +109,9 @@ Future<frb.BridgeSaveState> _submitMutation(
   required SafeWriteAccess access,
   required int? expectedRevision,
   required bool Function() isCurrent,
-  required Future<frb.BridgeSaveState> Function(SafeWriteScope, BigInt) run,
+  required Future<frb.BridgeSaveState> Function(
+    SafeWriteScope, BigInt, frb.BridgeSafeSavePolicy,
+  ) run,
 }) async {
   if (!isCurrent()) throw _revoked();
   final scope = await prepareSafeWriteScope(
@@ -141,9 +143,11 @@ Future<frb.BridgeSaveState> _submitMutation(
     }
   }
   if (!isCurrent()) throw _revoked();
+  final policy = await readSafeWritePolicy(access, isCurrent);
+  if (!isCurrent()) throw _revoked();
   final frb.BridgeSaveState state;
   try {
-    state = await run(scope, revision);
+    state = await run(scope, revision, policy);
   } on frb.BridgeSaveError catch (error) {
     final stable = saveError(error);
     throw PlatformException(

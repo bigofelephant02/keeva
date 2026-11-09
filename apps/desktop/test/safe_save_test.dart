@@ -27,6 +27,9 @@ class _FailingClose implements SafeWriteAccess {
   final SafeWriteAccess access;
 
   @override
+  ReadSavePolicy get readPolicy => access.readPolicy;
+
+  @override
   Future<SafeWriteScope?> scope(BridgeUnlockState session) =>
       access.scope(session);
 
@@ -504,6 +507,21 @@ void main() {
       expect(api.calls, 0);
     });
   }
+  test('revocation during settings read prevents the Rust save', () async {
+    final access = MacosSafeWriteAccess(channel, () async {
+      current = false;
+      return const frb.BridgeSafeSavePolicy(
+        automaticEnabled: true,
+        retentionLimit: 6,
+      );
+    });
+    await expectLater(
+      safeSaveVault(session, access: access, isCurrent: () => current),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
+    );
+    expect(api.calls, 0);
+  });
+
   test('revoked while native scope is pending never writes', () async {
     scopeWait = () async {
       current = false;

@@ -76,12 +76,14 @@ Future<int> changeMasterPasswordCandidate(
     isCurrent: isCurrent,
     access: access,
   );
+  final policy = await readSafeWritePolicy(access, isCurrent);
+  _current(isCurrent);
   try {
     final state = await frb.changeMasterPassword(
       request: scope.request,
       expectedRevision: expected.revision,
       newPassword: password,
-      policy: scope.policy,
+      policy: policy,
     );
     _current(isCurrent);
     if (state.epoch != expected.epoch ||

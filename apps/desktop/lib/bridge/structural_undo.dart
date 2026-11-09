@@ -100,13 +100,15 @@ Future<int> executeStructuralHistory(
     isCurrent: isCurrent,
     access: access,
   );
+  final policy = await readSafeWritePolicy(access, isCurrent);
+  _current(isCurrent);
   try {
     final state = await frb.executeStructuralHistory(
       request: scope.request,
       expectedRevision: expected.revision,
       cursor: expected.cursor,
       direction: direction,
-      policy: scope.policy,
+      policy: policy,
     );
     _current(isCurrent);
     if (state.epoch != expected.epoch ||

@@ -247,6 +247,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
 
   final MethodChannel channel;
   final int writer;
+  @override
   final ReadSavePolicy readPolicy;
   ({int host, int handle, int epoch, String selection})? _owner;
   Future<int?>? _registration;
@@ -293,8 +294,6 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     final owner = _identity(session);
     if (_closing != null || (_owner != null && _owner != owner)) return null;
     _owner = owner;
-    final policy = await readPolicy();
-    if (_closing != null) return null;
     final request = _registration ??= _register(session);
     final id = await request;
     if (_closing != null || id == null || id <= 0) return null;
@@ -306,7 +305,6 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
         epoch: BigInt.from(session.epoch),
         registration: BigInt.from(id),
       ),
-      policy: policy,
     );
   }
 

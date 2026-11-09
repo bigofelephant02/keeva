@@ -114,12 +114,23 @@ Future<SafeWriteScope> prepareSafeWriteScope(
       request.writer <= BigInt.zero ||
       request.writer > maximum ||
       request.registration <= BigInt.zero ||
-      request.registration > maximum ||
-      scope.policy.retentionLimit < 1 ||
-      scope.policy.retentionLimit > 0xffffffff) {
+      request.registration > maximum) {
     throw invalidSafeWriteScope();
   }
   return scope;
+}
+
+Future<frb.BridgeSafeSavePolicy> readSafeWritePolicy(
+  SafeWriteAccess access,
+  bool Function() isCurrent,
+) async {
+  if (!isCurrent()) throw _revoked();
+  final policy = await access.readPolicy();
+  if (!isCurrent()) throw _revoked();
+  if (policy.retentionLimit < 1 || policy.retentionLimit > 0xffffffff) {
+    throw PlatformException(code: 'preferences', message: '备份保留数量无效，请检查应用设置。');
+  }
+  return policy;
 }
 
 Future<frb.BridgeSaveState> safeSaveVault(
@@ -193,12 +204,14 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
     );
   }
   if (!isCurrent()) throw _revoked();
+  final policy = await readSafeWritePolicy(access, isCurrent);
+  if (!isCurrent()) throw _revoked();
   final frb.BridgeSaveState saved;
   if (kDebugMode) debugPrint('[save] stage=write begin');
   try {
     saved = await frb.safeSave(
       request: scope.request,
-      policy: scope.policy,
+      policy: policy,
       expectedRevision: BigInt.from(expectedRevision),
     );
   } on frb.BridgeSaveError catch (error) {

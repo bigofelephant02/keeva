@@ -7,10 +7,9 @@ import '../src/rust/api.dart' show BridgeSafeSavePolicy, BridgeSafeSaveRequest;
 import 'attachment_staging_access.dart';
 
 class SafeWriteScope {
-  const SafeWriteScope({required this.request, required this.policy});
+  const SafeWriteScope({required this.request});
 
   final BridgeSafeSaveRequest request;
-  final BridgeSafeSavePolicy policy;
 }
 
 PlatformException invalidSafeWriteScope() => PlatformException(
@@ -21,6 +20,8 @@ PlatformException invalidSafeWriteScope() => PlatformException(
 /// The platform lends existing file authority and may refresh its location
 /// after a confirmed Rust transaction.
 abstract interface class SafeWriteAccess {
+  ReadSavePolicy get readPolicy;
+
   Future<SafeWriteScope?> scope(BridgeUnlockState session);
 
   /// Releases temporary authority owned by this access object. Session-owned
@@ -58,6 +59,7 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
   const ChannelSafeWriteAccess(this.channel, this.readPolicy);
 
   final MethodChannel channel;
+  @override
   final ReadSavePolicy readPolicy;
 
   @override
@@ -82,7 +84,6 @@ class ChannelSafeWriteAccess implements SafeWriteAccess {
         epoch: BigInt.from(epoch),
         registration: BigInt.from(registration),
       ),
-      policy: await readPolicy(),
     );
   }
 

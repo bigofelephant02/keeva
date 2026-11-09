@@ -194,6 +194,8 @@ Future<int> mutateHistoryVersion(
     isCurrent: isCurrent,
     access: access,
   );
+  final policy = await readSafeWritePolicy(access, isCurrent);
+  _current(isCurrent);
   try {
     final state = await frb.mutateEntryContent(
       request: scope.request,
@@ -206,7 +208,7 @@ Future<int> mutateHistoryVersion(
         index: BigInt.from(index),
         name: null,
       ),
-      policy: scope.policy,
+      policy: policy,
     );
     _current(isCurrent);
     if (state.epoch != BigInt.from(session.epoch) ||
