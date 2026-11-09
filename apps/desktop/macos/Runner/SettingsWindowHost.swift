@@ -37,13 +37,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     }
     refreshCapabilities()
     channel.setMethodCallHandler { [weak self] call, result in
-      guard let self, let main = self.vaultWindow else {
+      guard let self, let main = self.vaultWindow, main.settingsPresentation != nil else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
       switch call.method {
       case "snapshot":
         NativeBackupDirectory.refreshLocationAvailability()
-        result(self.snapshot())
+        self.respondSnapshot(result)
       case "savePreferences":
         guard !self.changingBackupLocation else {
           result(FlutterError(code: "busy", message: "请先完成文件夹选择", details: nil)); return
@@ -59,10 +59,10 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
           result(FlutterError(code: "invalid_preferences", message: nil, details: nil)); return
         }
         do {
-          try main.updatePreferences(value)
+          let saved = try main.updatePreferences(value)
           let receipt = ["presentation": self.quickPresentationID, "operation": operation]
           self.preferenceWrite = receipt
-          result(["preferences": main.currentPreferences.transport,
+          result(["preferences": saved.transport,
                   "presentation": self.quickPresentationID, "operation": operation])
           self.publishSnapshot()
         } catch { result(FlutterError(code: "preferences_io", message: nil, details: nil)) }
@@ -86,7 +86,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         do {
           try NativeBackupDirectory.useDefaultLocation()
           self.recordBackupLocationWrite(operation)
-          result(self.snapshot())
+          self.respondSnapshot(result)
           self.publishSnapshot()
         } catch {
           result(FlutterError(code: "backup_location_unavailable", message: "无法使用默认备份位置，请重试。", details: nil))
@@ -149,7 +149,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     if location.available { panel.directoryURL = URL(fileURLWithPath: location.path, isDirectory: true) }
     publishSnapshot()
     panel.beginSheetModal(for: window) { [weak self, weak main] response in
-      guard let self else { result(nil); return }
+      guard let self else {
+        result(FlutterError(code: "disconnected", message: nil, details: nil)); return
+      }
       self.backupLocationPanel = nil
       self.changingBackupLocation = false
       guard response == .OK, let url = panel.url else {
@@ -163,7 +165,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       do {
         try NativeBackupDirectory.chooseLocation(url)
         self.recordBackupLocationWrite(operation)
-        result(self.snapshot())
+        self.respondSnapshot(result)
       } catch {
         result(FlutterError(code: "backup_location_unavailable", message: "无法使用此备份位置，请重新选择文件夹。", details: nil))
       }
@@ -172,17 +174,24 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   private func snapshot() -> [String: Any]? {
-    guard let main = vaultWindow else { return nil }
+    guard let main = vaultWindow, let state = main.settingsPresentation else { return nil }
     let color = NSColor.controlAccentColor.usingColorSpace(.deviceRGB) ?? .systemBlue
     let accent = (255 << 24) | (Int((color.redComponent * 255).rounded()) << 16)
       | (Int((color.greenComponent * 255).rounded()) << 8) | Int((color.blueComponent * 255).rounded())
     var location = NativeBackupDirectory.locationSnapshot().transport
     location["canChange"] = main.canUseCommands && !changingBackupLocation
-    return ["presentation": quickPresentationID, "preferences": main.currentPreferences.transport,
+    return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceWrite as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationWrite as Any? ?? NSNull(),
-      "quickUnlock": main.quickUnlockSnapshot,
+      "quickUnlock": state.quickUnlock,
       "quickUnlockAvailable": quickUnlockAvailable, "accent": accent, "backupLocation": location]
+  }
+
+  private func respondSnapshot(_ result: FlutterResult) {
+    guard let value = snapshot() else {
+      result(FlutterError(code: "disconnected", message: nil, details: nil)); return
+    }
+    result(value)
   }
 
   private func publishSnapshot() {

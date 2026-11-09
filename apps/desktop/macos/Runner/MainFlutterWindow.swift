@@ -38,14 +38,17 @@ class MainFlutterWindow: NSWindow {
     titleVisibility = core?.hasActiveSession == true ? .hidden : .visible
     platformPresentationChanged?()
   }
-  var quickUnlockSnapshot: [String: Any] { core?.quickUnlockSnapshot ?? ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()] }
+  var settingsPresentation: (preferences: NativeAppPreferences, quickUnlock: [String: Any])? {
+    guard let core else { return nil }
+    return (core.currentPreferences, core.quickUnlockSnapshot)
+  }
   @discardableResult func requestQuickUnlockEvent(_ name: String, arguments: Any? = nil) -> Bool { core?.requestQuickUnlockEvent(name, arguments: arguments) ?? false }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
-  var currentPreferences: NativeAppPreferences { core?.currentPreferences ?? NativePreferencesStore().load() }
-  func updatePreferences(_ value: NativeAppPreferences) throws {
+  func updatePreferences(_ value: NativeAppPreferences) throws -> NativeAppPreferences {
     guard let core else { throw PreferencesFailure.invalid }
     try core.updatePreferences(value)
+    return core.currentPreferences
   }
   func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }
   func historyMenuEnabled(redo: Bool) -> Bool { core?.historyMenuEnabled(redo: redo) ?? false }
