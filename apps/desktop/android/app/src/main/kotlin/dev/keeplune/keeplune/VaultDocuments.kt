@@ -20,6 +20,8 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     private data class Refresh(val id: String, val previous: Selection)
     private val selections = mutableMapOf<String, Selection>()
     private val retiringSelections = mutableMapOf<String, Selection>()
+    // Accessed on the UI thread, like the published selections.
+    private val pendingReads = mutableMapOf<Uri, Int>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
     private data class Recent(val id: String, val name: String, val uri: Uri)
     private fun history(): List<Recent> {
@@ -35,7 +37,9 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         check(preferences.edit().putString("recent", array.toString()).commit())
     }
     private fun releaseUnrecordedGrant(uri: Uri): Boolean = try {
-        if (selections.values.none { it.uri == uri } && history().none { it.uri == uri }) {
+        if (uri !in pendingReads &&
+            selections.values.none { it.uri == uri } &&
+            history().none { it.uri == uri }) {
             val resolver = activity.contentResolver
             if (resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) {
                 resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -44,6 +48,12 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         true
     } catch (_: Exception) {
         false
+    }
+
+    private fun finishRead(uri: Uri) {
+        val count = pendingReads.getValue(uri)
+        if (count == 1) pendingReads.remove(uri)
+        else pendingReads[uri] = count - 1
     }
 
     private fun releaseSelection(id: String): Boolean {
@@ -135,6 +145,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         return true
     }
     private fun readDocument(uri: Uri, result: MethodChannel.Result, refresh: Refresh? = null) {
+        pendingReads[uri] = pendingReads.getOrDefault(uri, 0) + 1
         worker.execute {
             var temporary: File? = null
             try {
@@ -151,10 +162,12 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 } } ?: throw IllegalStateException()
                 val selected = Selection(file, name, uri)
                 activity.runOnUiThread {
+                    finishRead(uri)
                     val id = refresh?.id ?: stagingId
                     if (refresh != null && selections[id] !== refresh.previous) {
                         // A release or another refresh won while copying the encrypted file.
                         dir.deleteRecursively()
+                        releaseUnrecordedGrant(uri)
                         fail(result)
                     } else {
                         selections[id] = selected
@@ -167,7 +180,11 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 temporary = null
             } catch (_: Exception) {
                 temporary?.deleteRecursively()
-                activity.runOnUiThread { releaseUnrecordedGrant(uri); result.error("file_access", "文件访问已失效，请重新选择密码库。", null) }
+                activity.runOnUiThread {
+                    finishRead(uri)
+                    releaseUnrecordedGrant(uri)
+                    result.error("file_access", "文件访问已失效，请重新选择密码库。", null)
+                }
             }
         }
     }
