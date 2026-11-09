@@ -485,7 +485,7 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
-  testWidgets('native settings and help commands open useful views', (
+  testWidgets('native settings command opens the settings form', (
     tester,
   ) async {
     await setup(tester, PreferencesBackend());
@@ -495,12 +495,6 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     await settings;
-    final help = native('helpRequested');
-    await tester.pumpAndSettle();
-    expect(find.text('使用 Keelune'), findsOneWidget);
-    await tester.tap(find.text('完成'));
-    await tester.pumpAndSettle();
-    await help;
   });
 
   testWidgets('backup list shows daily and high-risk snapshots', (

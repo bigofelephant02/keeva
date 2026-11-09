@@ -17,9 +17,6 @@ class CoreBridge {
     private var access: NativeFileAccess?
     private var binding: NativeReadSourceBinding?
     private var workspace: NativeRecoveryWorkspace?
-    private var detachedRecoveryName: String?
-    private var recoveryListing: [Data: String] = [:]
-    private var recoveryCatalog: (attempt: String, selection: String?, scope: NativeRecoveryCatalogScopeRegistration?)?
     private var recoveryReadScope: NativeRecoveryReadScopeRegistration?
     private var backupReadScope: NativeBackupReadScopeRegistration?
     private var sourceID: Data?
@@ -173,10 +170,6 @@ class CoreBridge {
     private var sessionCopySelection: OutputSelection?
     private var recoveryCopySelection: OutputSelection?
     private var recoveryCopySource: UInt64 = 0
-    private struct RecoveryCatalogPlatform {
-        let page: NativeRecoveryWorkspace.RecoveryCandidatePage
-        let scope: NativeRecoveryCatalogScopeRegistration
-    }
     private struct OpenPayload {
         let workspace: NativeRecoveryWorkspace?
         let id: Data?
@@ -246,7 +239,6 @@ class CoreBridge {
         clearClipboard()
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
-        recoveryCatalog?.scope?.close(); recoveryCatalog = nil
         recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
@@ -357,7 +349,6 @@ class CoreBridge {
     private func reset() {
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
-        recoveryCatalog?.scope?.close(); recoveryCatalog = nil
         recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
@@ -374,7 +365,6 @@ class CoreBridge {
         quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
 
         clearHistoryPresentation()
-        detachedRecoveryName = nil; recoveryListing = [:]
         activeSession = nil
         displayVaultName = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
@@ -396,7 +386,6 @@ class CoreBridge {
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
-        recoveryCatalog?.scope?.close(); recoveryCatalog = nil
         recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
@@ -415,7 +404,6 @@ class CoreBridge {
         quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
 
         clearHistoryPresentation()
-        detachedRecoveryName = nil; recoveryListing = [:]
         activeSession = nil
         displayVaultName = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
@@ -897,7 +885,7 @@ class CoreBridge {
         }
     }
     private func chooseSaveAsLocation() throws -> NewLocation? {
-        guard let filename = vaultURL?.lastPathComponent ?? detachedRecoveryName else { throw FileAccessFailure.invalidGrant }
+        guard let filename = vaultURL?.lastPathComponent else { throw FileAccessFailure.invalidGrant }
         let started = generation
         let suggested = (filename as NSString).deletingPathExtension + " 副本.kdbx"
         guard let selected = try NativeDestinationPanel.choose(suggestedFilename: suggested,
@@ -911,7 +899,7 @@ class CoreBridge {
               args["selection"] as? String == selectionID, let selectionID,
               let confirmation = args["confirmation"] as? UInt64, confirmation != 0,
               let attempt = args["attempt"] as? String, !attempt.isEmpty, attempt.utf8.count <= 128,
-              let workspace, (binding != nil || detachedRecoveryName != nil),
+              let workspace, binding != nil,
               local == nil, recoveryCopySelection == nil, pendingRecoveryCopy == nil else {
             result(FlutterError(code: "stale", message: "恢复选择已失效，请重新打开密码库", details: nil)); return
         }
@@ -1511,59 +1499,6 @@ class CoreBridge {
                 return try workspace.recentReadSelection(sourceID: identity)
             }
 
-        case "prepareRecoveryCatalogScope":
-            guard Set(args.keys) == Set(["selection", "offset", "attempt"]),
-                  args["selection"] is NSNull || args["selection"] is String,
-                  args["selection"] as? String == selectionID,
-                  let offset = args["offset"] as? Int, offset >= 0, offset <= 8192,
-                  let attempt = args["attempt"] as? String, !attempt.isEmpty, attempt.utf8.count <= 128 else {
-                result(FlutterError(code: "stale", message: "请重新打开恢复列表", details: nil)); return
-            }
-            recoveryCatalog?.scope?.close()
-            let selection = selectionID
-            recoveryCatalog = (attempt, selection, nil)
-            work(result, publish: { payload in
-                guard let prepared = payload as? RecoveryCatalogPlatform,
-                      self.recoveryCatalog?.attempt == attempt,
-                      self.recoveryCatalog?.selection == selection, self.selectionID == selection else { throw FileAccessFailure.revoked }
-                self.recoveryCatalog = (attempt, selection, prepared.scope)
-                return ["host": self.host, "registration": prepared.scope.registration,
-                        "offset": offset, "selection": selection.map { $0 as Any } ?? NSNull(), "ticket": attempt]
-            }) {
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                let page = try workspace.recoveryCandidatePage(offset: offset)
-                let scope = try NativeRecoveryCatalogScopeRegistration(host: self.host, workspace: workspace, page: page, offset: offset)
-                return RecoveryCatalogPlatform(page: page, scope: scope)
-            }
-        case "endRecoveryCatalogScope":
-            guard Set(args.keys) == Set(["attempt"]), let attempt = args["attempt"] as? String,
-                  let catalog = recoveryCatalog, catalog.attempt == attempt else { result(false); return }
-            let started = generation
-            let selections = catalog.scope?.verifiedSelections()
-            guard started == generation, recoveryCatalog?.attempt == attempt,
-                  recoveryCatalog?.scope === catalog.scope, catalog.selection == selectionID else {
-                catalog.scope?.close(); result(false); return
-            }
-            if let selections { recoveryListing = selections }
-            recoveryCatalog = nil; catalog.scope?.close(); result(selections != nil)
-        case "selectRecoveryLocation":
-            guard Set(args.keys) == Set(["selection", "id"]),
-                  args["selection"] as? String == selectionID, let encoded = args["id"] as? String, encoded.utf8.count <= 64,
-                  let id = Data(base64Encoded: encoded), let name = recoveryListing[id] else {
-                result(FlutterError(code: "stale", message: "恢复列表已改变，请重新选择", details: nil)); return
-            }
-            work(result, publish: { payload in
-                guard let workspace = payload as? NativeRecoveryWorkspace else { throw FileAccessFailure.unavailable }
-                self.reset()
-                let selection = UUID().uuidString
-                self.selectionID = selection
-                self.workspace = workspace; self.sourceID = id; self.detachedRecoveryName = name
-                self.channel?.invokeMethod("sourceChanging", arguments: selection)
-                return ["name": name, "selection": selection]
-            }) {
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                return workspace
-            }
         case "prepareRecoveryCopyScope": prepareRecoveryCopyScope(args, result)
         case "adoptRecoveryCopyRequest": adoptRecoveryCopyRequest(args, result)
         case "endRecoveryCopyAuthentication": endRecoveryCopyAuthentication(args, result)

@@ -36,7 +36,6 @@ import 'bridge/recovery_discard.dart' as recovery_discard;
 import 'bridge/vault_creation.dart' as vault_creation;
 import 'bridge/recovery_copy.dart' as recovery_copy;
 import 'bridge/recovery_state.dart';
-import 'bridge/recovery_catalog.dart' as recovery_catalog;
 import 'bridge/session_copy.dart' as session_copy;
 import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'application/vault_copy_flow.dart';
@@ -68,7 +67,6 @@ import 'settings_window.dart';
 import 'vault_settings_dialog.dart';
 import 'bridge/vault_settings.dart';
 import 'bridge/vault_unlock.dart';
-import 'recovery_picker.dart';
 import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
@@ -1148,11 +1146,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   mounted && !busy && !editing && !leaving && !creatingVault,
               execute: newVault,
             ),
-            if (ref.read(platformServicesProvider).recoveryCatalogAccess != null)
-              AppCommand.recoveries: CommandBinding(
-                enabled: () => mounted && !busy && !editing && !leaving,
-                execute: showRecoveries,
-              ),
             AppCommand.settings: CommandBinding(
               enabled: () {
                 if (!mounted) return false;
@@ -1760,49 +1753,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  Future<void> showRecoveries() async {
-    final access = ref.read(platformServicesProvider).recoveryCatalogAccess;
-    if (access == null) return;
-    if (busy || editing || leaving || !await mayLeave() || !mounted) return;
-    final started = operation, selection = sourceSelection;
-    setState(() {
-      editing = true;
-    });
-    var dialogOpen = true;
-    final String? id;
-    try {
-      id = await showDialog<String>(
-        context: context,
-        builder: (context) {
-          editorContext = context;
-          return RecoveryPicker(
-            load: (offset) => recovery_catalog.readRecoveryCatalog(
-              access: access,
-              selection: selection,
-              offset: offset,
-              isCurrent: () =>
-                  mounted &&
-                  dialogOpen &&
-                  context.mounted &&
-                  started == operation &&
-                  sourceSelection == selection,
-            ),
-          );
-        },
-      );
-    } finally {
-      dialogOpen = false;
-    }
-    if (!mounted || started != operation) return;
-    editorContext = null;
-    setState(() {
-      editing = false;
-    });
-    final recoveryId = id;
-    if (recoveryId == null || sourceSelection != selection) return;
-    await open(recoveryID: recoveryId);
-  }
-
   Future<void> restoreStartupVault() async {
     final started = operation;
     await vaultOpenFlow.restore(
@@ -1896,7 +1846,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> open({String? recentID, String? recoveryID}) async {
+  Future<void> open({String? recentID}) async {
     var started = operation;
     var selecting = false;
     bool current() => mounted && started == operation;
@@ -1904,9 +1854,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final locations = vaultLocations;
       await platformCall((_) => vaultOpenFlow.open(
         recentId: recentID,
-        choose: recoveryID == null
-            ? null
-            : () => locations.selectRecovery(recoveryID, currentSelection: sourceSelection),
         isCurrent: current,
         prepare: () async {
           if (!await mayLeave() || !current()) return false;
@@ -1920,7 +1867,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return true;
         },
         adopt: (opened) => setState(() => adoptLocation(opened)),
-        recentChanged: recoveryID == null ? () => setState(() {}) : null,
+        recentChanged: () => setState(() {}),
         release: (opened) => releaseLateLocation(locations, opened),
       ));
     } on PlatformException catch (e) {

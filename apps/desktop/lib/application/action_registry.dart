@@ -3,8 +3,6 @@ import 'dart:async';
 /// UI commands share dispatch and current availability across native and Flutter
 /// entry points. Business state and mutation validation remain in Rust.
 enum AppCommand {
-  help,
-  recoveries,
   undo,
   redo,
   undoDraft,

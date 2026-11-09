@@ -238,18 +238,4 @@ void main() {
       expect(core.mutations, 0);
     },
   );
-  testWidgets(
-    'native help command is routed once and rejects a second modal dispatch',
-    (tester) async {
-      await prepare(tester, SyntheticCore());
-      final core = SyntheticCore();
-      // menu dispatch does not depend on the synthetic stamp for non-entry commands.
-      await menu(tester, core, 'helpRequested');
-      expect(find.text('使用 Keelune'), findsOneWidget);
-      await menu(tester, core, 'helpRequested');
-      expect(find.text('使用 Keelune'), findsOneWidget);
-      await tester.tap(find.text('完成'));
-      await tester.pumpAndSettle();
-    },
-  );
 }

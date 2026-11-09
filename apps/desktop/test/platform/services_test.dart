@@ -52,24 +52,6 @@ void main() {
     expect(await reopened.readPaneWidths(), isNull);
   });
 
-  test('detached recovery location is typed and rejects malformed responses', () async {
-    Object? response = {'selection': 'recovery-selection', 'name': 'Synthetic'};
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'selectRecoveryLocation');
-      expect(call.arguments, {'selection': null, 'id': 'retained'});
-      return response;
-    });
-
-    final location = await adapter.selectRecovery('retained', currentSelection: null);
-    expect(location?.selection, 'recovery-selection');
-    expect(location?.recovery, 4);
-    response = {'selection': '', 'name': 'Synthetic'};
-    await expectLater(
-      adapter.selectRecovery('retained', currentSelection: null),
-      throwsA(isA<PlatformFailure>()),
-    );
-  });
-
   test('reload borrows the exact selection and requires a valid replacement', () async {
     var reply = <String, Object>{
       'selection': 'fresh',
