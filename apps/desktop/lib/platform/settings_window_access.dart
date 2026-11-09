@@ -25,16 +25,36 @@ const settingsWindowChannel = MethodChannel('dev.keeplune/settings-window');
 class ChannelSettingsWindowAccess implements SettingsWindowAccess {
   const ChannelSettingsWindowAccess();
 
+  Future<T?> _invoke<T>(String method, [Map<String, Object?>? arguments]) async {
+    try {
+      return await settingsWindowChannel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      // TODO: Register settings capabilities on hosts with a separate window.
+      throw UnimplementedError('Settings window method $method is not registered');
+    }
+  }
+
+  Future<Map<String, dynamic>?> _snapshot(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    final raw = await _invoke<Object>(method, arguments);
+    if (raw == null) return null;
+    if (raw is! Map || raw.keys.any((key) => key is! String)) {
+      throw const FormatException('Invalid settings window response');
+    }
+    return Map<String, dynamic>.from(raw);
+  }
+
   @override
-  Future<Map<String, dynamic>?> read() =>
-      settingsWindowChannel.invokeMapMethod<String, dynamic>('snapshot');
+  Future<Map<String, dynamic>?> read() => _snapshot('snapshot');
 
   @override
   Future<Map<String, dynamic>?> save(
     Map<String, dynamic> preferences, {
     required String presentation,
     required String operation,
-  }) => settingsWindowChannel.invokeMapMethod<String, dynamic>(
+  }) => _snapshot(
     'savePreferences',
     {
       'preferences': preferences,
@@ -48,17 +68,20 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
     required bool useDefault,
     required String presentation,
     required String operation,
-  }) => settingsWindowChannel.invokeMapMethod<String, dynamic>(
+  }) => _snapshot(
     useDefault ? 'useDefaultBackupLocation' : 'chooseBackupLocation',
     {'presentation': presentation, 'operation': operation},
   );
 
   @override
-  Future<bool?> changeQuickUnlock(bool enabled, {required String presentation}) =>
-      settingsWindowChannel.invokeMethod<bool>('quickUnlockAction', {
-        'action': enabled ? 'enable' : 'disable',
-        'presentation': presentation,
-      });
+  Future<bool?> changeQuickUnlock(bool enabled, {required String presentation}) async {
+    final raw = await _invoke<Object>('quickUnlockAction', {
+      'action': enabled ? 'enable' : 'disable',
+      'presentation': presentation,
+    });
+    if (raw == null || raw is bool) return raw as bool?;
+    throw const FormatException('Invalid quick unlock response');
+  }
 
   @override
   void listen({

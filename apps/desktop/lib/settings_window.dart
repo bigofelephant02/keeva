@@ -182,7 +182,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       if (events == snapshotEvents)
         accept(raw, updatePreferences: started == revision);
       if (value == null) setState(() => loadError = '无法读取设置，请重试');
-    } catch (_) {
+    } on Exception {
       if (mounted && value == null) setState(() => loadError = '无法读取设置，请重试');
     }
   }
@@ -190,13 +190,11 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   Future<void> save(AppPreferences next) {
     if (changingLocation) return Future<void>.value();
     if (saving) return pendingSave ?? Future<void>.value();
-    final work = persist(next);
+    late final Future<void> work;
+    work = persist(next).whenComplete(() {
+      if (pendingSave == work) pendingSave = null;
+    });
     pendingSave = work;
-    unawaited(
-      work.whenComplete(() {
-        if (pendingSave == work) pendingSave = null;
-      }),
-    );
     return work;
   }
 
@@ -248,7 +246,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
           !mapEquals(saved.toMap(), next.toMap()))
         throw const FormatException('invalid preferences acknowledgment');
       setState(() => value = saved);
-    } catch (_) {
+    } on Exception {
       if (!current()) return;
       var confirmed = false;
       try {
@@ -269,7 +267,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
           accept(snapshot, updatePreferences: false);
           if (confirmed && current()) setState(() => value = actual);
         }
-      } catch (_) {
+      } on Exception {
         // Exactly one read, never a second write or an automatic overwrite.
       }
       if (current() && !confirmed)
@@ -286,13 +284,11 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   Future<void> changeBackupLocation({bool useDefault = false}) {
     if (saving || changingLocation || backupLocation?.canChange != true)
       return Future<void>.value();
-    final work = performLocationChange(useDefault);
+    late final Future<void> work;
+    work = performLocationChange(useDefault).whenComplete(() {
+      if (identical(pendingLocation, work)) pendingLocation = null;
+    });
     pendingLocation = work;
-    unawaited(
-      work.whenComplete(() {
-        if (identical(pendingLocation, work)) pendingLocation = null;
-      }),
-    );
     return work;
   }
 
@@ -331,7 +327,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
           ))
         throw const FormatException('invalid backup location acknowledgment');
       accept(snapshot, locationAcknowledgment: true);
-    } catch (_) {
+    } on Exception {
       if (!current()) return;
       try {
         final events = snapshotEvents;
@@ -359,7 +355,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
           setState(
             () => locationError = confirmed ? null : '已显示当前备份位置，但无法确认本次更改是否完成。',
           );
-      } catch (_) {
+      } on Exception {
         if (current())
           setState(() {
             backupLocation = BackupLocationSnapshot(
@@ -408,7 +404,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         backupLocation = latest;
         locationError = null;
       });
-    } catch (_) {
+    } on Exception {
       if (current())
         setState(() {
           backupLocation = BackupLocationSnapshot(
@@ -451,7 +447,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
             quickUnlock?.configured != enabled)
           setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
       }
-    } catch (_) {
+    } on Exception {
       if (mounted && presentation == origin) {
         await load();
         if (mounted &&

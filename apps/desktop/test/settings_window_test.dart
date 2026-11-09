@@ -151,6 +151,13 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('missing settings channel reports an unimplemented capability', () async {
+    const access = ChannelSettingsWindowAccess();
+    await expectLater(access.read(), throwsA(isA<UnimplementedError>()));
+  });
+
   testWidgets('workspace preferences omit retired backup browsing', (
     tester,
   ) async {
