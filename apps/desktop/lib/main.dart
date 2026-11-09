@@ -1282,18 +1282,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     _entryInitializationScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _entryInitializationScheduled = false;
-      if (mounted) initializeEntryWorkspace();
+      if (mounted) unawaited(initializeEntryWorkspace());
     });
   }
 
-  void initializeEntryWorkspace() {
+  Future<void> initializeEntryWorkspace() async {
     if (entryBusy) return;
     final access = workspaceAccess;
     if (access == null) return;
-    unawaited(initializePublishedWorkspace(
-      access,
-      onEditingReadFailure: (issue) => setState(() => failure(issue)),
-    ));
+    final started = operation;
+    void report(PlatformException issue) {
+      if (mounted && started == operation && identical(access, workspaceAccess)) {
+        setState(() => failure(issue));
+      }
+    }
+    try {
+      await initializePublishedWorkspace(access, onEditingReadFailure: report);
+    } on PlatformException catch (issue) {
+      report(issue);
+    }
   }
 
   @override
