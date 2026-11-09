@@ -517,7 +517,11 @@ class CoreBridge {
     }
 
     private func select(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "操作已失效，请重试", details: nil)); return }
+        guard Set(args.keys) == Set(["selection"]),
+              args["selection"] is NSNull || args["selection"] is String,
+              args["selection"] as? String == selectionID else {
+            result(FlutterError(code: "stale", message: "操作已失效，请重试", details: nil)); return
+        }
         let intent = replaceLocationIntent()
         do {
             let started = generation
@@ -525,7 +529,8 @@ class CoreBridge {
             panel.title = "打开密码库"
             panel.message = "选择 KDBX 密码库。"
             panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-            guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
+            guard panel.runModal() == .OK else { result(nil); return }
+            guard let url = panel.url else { throw FileAccessFailure.unavailable }
             guard started == generation, locationIntent === intent else { throw FileAccessFailure.revoked }
             let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
             prepareLocation(url: url, bookmark: bookmark, intent: intent, result: result)

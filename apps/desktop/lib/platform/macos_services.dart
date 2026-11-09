@@ -64,7 +64,10 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
 
   @override
   Future<void> remember(String selection) async {
-    final saved = await call<bool>('rememberOpenedSelection', {'selection': selection});
+    final saved = await call<Object>('rememberOpenedSelection', {'selection': selection});
+    if (saved is! bool) {
+      throw const PlatformFailure('invalid', '无法确认是否已记住本次打开的密码库。');
+    }
     if (saved != true) {
       throw const PlatformFailure('stale', '未能记住本次打开的密码库。');
     }
@@ -72,8 +75,8 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
 
   @override
   Future<bool> release(String selection) async {
-    final closed = await call<bool>('closeSelection', {'selection': selection});
-    if (closed == null) throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
+    final closed = await call<Object>('closeSelection', {'selection': selection});
+    if (closed is! bool) throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
     return closed;
   }
 
@@ -100,7 +103,7 @@ class _MacosPreparedVaultLocation extends PreparedVaultLocation {
 
   @override
   Future<void> adopt() async {
-    final accepted = await adapter.call<bool>('adoptSelection', {'selection': selection});
+    final accepted = await adapter.call<Object>('adoptSelection', {'selection': selection});
     if (accepted == false) {
       throw const PlatformFailure('stale', '文件选择已失效，请重新打开密码库。');
     }
