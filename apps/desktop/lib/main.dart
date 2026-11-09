@@ -2552,7 +2552,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       context: context,
       dialogs: draftDialogs,
       fields: fields,
-      images: ref.read(platformServicesProvider).totpQrImages,
+      requireImages: ref.read(platformServicesProvider).requireTotpQrImages,
       isCurrent: () => mounted &&
           started == operation &&
           draftLifecycleController.accepts(instance) &&

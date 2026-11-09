@@ -10,18 +10,18 @@ class TotpSetupDialog extends StatefulWidget {
   const TotpSetupDialog({
     super.key,
     required this.inspect,
-    this.readQrImage,
-    this.pasteQrImage,
+    required this.readQrImage,
+    required this.pasteQrImage,
   });
-  factory TotpSetupDialog.forEditor(TotpQrImages? images) => TotpSetupDialog(
+  factory TotpSetupDialog.forEditor(TotpQrImages Function() requireImages) => TotpSetupDialog(
     inspect: inspectTotpUri,
-    readQrImage: images?.select,
-    pasteQrImage: images?.paste,
+    readQrImage: () async => requireImages().select(),
+    pasteQrImage: () async => requireImages().paste(),
   );
 
   final Future<TotpSetupInfo?> Function(String) inspect;
-  final Future<String?> Function()? readQrImage;
-  final Future<String?> Function()? pasteQrImage;
+  final Future<String?> Function() readQrImage;
+  final Future<String?> Function() pasteQrImage;
 
   @override
   State<TotpSetupDialog> createState() => _TotpSetupDialogState();
@@ -50,8 +50,8 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
     });
   }
 
-  Future<void> readImage(Future<String?> Function()? read) async {
-    if (checking || read == null) return;
+  Future<void> readImage(Future<String?> Function() read) async {
+    if (checking) return;
     setState(() { checking = true; error = null; });
     try {
       final text = await read();
@@ -155,18 +155,16 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text('${details.digits} 位验证码 · 每 ${details.period} 秒更新 · ${details.algorithm}'),
             ),
-          if (widget.readQrImage != null)
-            KTextAction.icon(
-              onPressed: checking ? null : () => readImage(widget.readQrImage),
-              icon: const Icon(Icons.qr_code),
-              label: const Text('从二维码图片读取…'),
-            ),
-          if (widget.pasteQrImage != null)
-            KTextAction.icon(
-              onPressed: checking ? null : () => readImage(widget.pasteQrImage),
-              icon: const Icon(Icons.content_paste),
-              label: const Text('粘贴二维码图片'),
-            ),
+          KTextAction.icon(
+            onPressed: checking ? null : () => readImage(widget.readQrImage),
+            icon: const Icon(Icons.qr_code),
+            label: const Text('从二维码图片读取…'),
+          ),
+          KTextAction.icon(
+            onPressed: checking ? null : () => readImage(widget.pasteQrImage),
+            icon: const Icon(Icons.content_paste),
+            label: const Text('粘贴二维码图片'),
+          ),
           const SizedBox(height: 12),
           const Text('密码与验证码保存在同一密码库，会降低两者的存储独立性。'),
           if (checking) const LinearProgressIndicator(),

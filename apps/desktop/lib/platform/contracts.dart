@@ -208,6 +208,13 @@ class PlatformServices {
     return storage;
   }
 
+  TotpQrImages requireTotpQrImages() {
+    final images = totpQrImages;
+    if (images != null) return images;
+    // TODO: Provide QR image selection and clipboard access on remaining hosts.
+    throw UnimplementedError('TOTP QR image access is not configured for this host');
+  }
+
   VaultUnlockAccess requireVaultUnlockAccess() {
     final access = vaultUnlockAccess;
     if (access == null) {

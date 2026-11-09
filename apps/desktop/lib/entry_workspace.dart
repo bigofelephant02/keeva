@@ -17,7 +17,7 @@ Future<void> configureDraftTotp({
   required BuildContext context,
   required DraftDialogs dialogs,
   required List<EntryDraftField> fields,
-  required TotpQrImages? images,
+  required TotpQrImages Function() requireImages,
   required bool Function() isCurrent,
   required void Function(VoidCallback) update,
   required VoidCallback onChanged,
@@ -27,7 +27,7 @@ Future<void> configureDraftTotp({
   if (!canAdd()) return;
   final uri = await dialogs.show<String>(
     context,
-    (_) => TotpSetupDialog.forEditor(images),
+    (_) => TotpSetupDialog.forEditor(requireImages),
     barrierDismissible: true,
   );
   if (uri == null || !canAdd()) return;
