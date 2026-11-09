@@ -45,8 +45,10 @@ VaultOpenFlow<VaultLocation> _flow({
   required Future<void> Function(String) release,
   required void Function(String) onRememberFailure,
   FutureOr<void> Function(VaultLocation, bool Function())? adopt,
+  Future<bool> Function(bool Function())? prepareReplacement,
 }) => VaultOpenFlow<VaultLocation>(
   files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
+  prepareReplacement: prepareReplacement ?? (_) async => true,
   adopt: adopt ?? (_, _) => fail('unexpected candidate adoption'),
   currentSelection: retainedSelection,
   retainedSelection: retainedSelection,
@@ -149,6 +151,7 @@ void main() {
         onRememberFailure: fail,
         retainedSelection: () => null,
         release: (_) async {},
+        prepareReplacement: (_) => preparation.future,
         choose: () async => fail('the picker must stay closed'),
         reopen: (_) async => fail('recent file access must not be borrowed'),
         readLastOpened: () async => null,
@@ -156,7 +159,6 @@ void main() {
       final opening = flow.open(
         recentId: 'synthetic',
         isCurrent: () => current,
-        prepare: () => preparation.future,
       );
       if (revoke) current = false;
       preparation.complete(revoke);

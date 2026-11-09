@@ -251,6 +251,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ref.read(platformServicesProvider).requireVaultLocations();
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     files: vaultLocations,
+    prepareReplacement: (current) => mayLeave(selectionIsCurrent: current),
     adopt: adoptLocation,
     currentSelection: () => sourceSelection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
@@ -1674,7 +1675,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         recentId: recentID,
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
-        prepare: mayLeave,
         onPrepared: () {
           started = advanceKeepingWorkspace();
           selecting = true;
@@ -3017,14 +3017,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
       );
 
-  Future<bool> mayLeave() async {
-    if (busy || editing || leaving) return false;
+  Future<bool> mayLeave({bool Function()? selectionIsCurrent}) async {
+    if (busy || editing || leaving || selectionIsCurrent?.call() == false) return false;
     final started = operation, selection = sourceSelection, current = token;
     bool isCurrent() =>
         mounted &&
         started == operation &&
         selection == sourceSelection &&
-        identical(current, token);
+        identical(current, token) &&
+        (selectionIsCurrent?.call() ?? true);
     setState(() => leaving = true);
     try {
       requireConfirmedMutationState();
@@ -3159,7 +3160,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     var started = operation;
     final currentIntent = await openFlow.prepareSelectionChange(
       isCurrent: () => mounted && started == operation,
-      prepare: mayLeave,
     );
     if (currentIntent == null || !currentIntent()) return;
     started = advanceKeepingWorkspace();

@@ -123,6 +123,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   int get _generation => _windowSession.value.operation;
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     files: files,
+    prepareReplacement: (current) =>
+        _windowSession.finishSubmittedChanges(isCurrent: current),
     adopt: _adopt,
     currentSelection: () => sourceSelection,
     retainedSelection: () => _document?.id,
@@ -201,11 +203,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  Future<bool> _finishSubmittedChanges(int generation) =>
-      _windowSession.finishSubmittedChanges(
-        isCurrent: () => !_disposed && generation == _generation,
-      );
-
   Future<bool> open() => _open(null);
 
   Future<bool> _open(String? recentId, {bool Function()? startupIsCurrent}) async {
@@ -216,7 +213,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         recentId: recentId,
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
-        prepare: () => _finishSubmittedChanges(generation),
         onPrepared: cancelCreation,
       );
     });
@@ -272,7 +268,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     await _run((generation) async {
       final current = await vaultOpenFlow.prepareSelectionChange(
         isCurrent: () => !_disposed && generation == _generation,
-        prepare: () => _finishSubmittedChanges(generation),
       );
       if (current == null || !current()) return;
       try {

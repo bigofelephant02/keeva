@@ -8,12 +8,14 @@ import 'action_registry.dart';
 class VaultOpenFlow<T extends VaultLocation> {
   VaultOpenFlow({
     required VaultSelectionAccess<T> files,
+    required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
     required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
     required String? Function() currentSelection,
     required String? Function() retainedSelection,
     void Function(String)? onReleased,
     required void Function(String) onRememberFailure,
   }) : _files = files,
+       _prepareReplacement = prepareReplacement,
        _adopt = adopt,
        _currentSelection = currentSelection,
        _retainedSelection = retainedSelection,
@@ -21,6 +23,7 @@ class VaultOpenFlow<T extends VaultLocation> {
        _onRememberFailure = onRememberFailure;
 
   final VaultSelectionAccess<T> _files;
+  final Future<bool> Function(bool Function()) _prepareReplacement;
   final FutureOr<void> Function(T, bool Function()) _adopt;
   final String? Function() _currentSelection;
   final String? Function() _retainedSelection;
@@ -35,28 +38,26 @@ class VaultOpenFlow<T extends VaultLocation> {
   /// A manual replacement supersedes pending startup restoration immediately.
   Future<bool Function()?> prepareSelectionChange({
     required bool Function() isCurrent,
-    Future<bool> Function()? prepare,
   }) async {
     if (!isCurrent()) return null;
     final intent = ++_selectionIntent;
     bool current() => intent == _selectionIntent && isCurrent();
-    if (prepare != null && !await prepare()) return null;
+    if (!await _prepareReplacement(current)) return null;
     return current() ? current : null;
   }
 
   Future<bool> open({
     required String? recentId,
     required bool Function() isCurrent,
-    Future<bool> Function()? prepare,
     void Function()? onPrepared,
     bool Function()? startupIsCurrent,
   }) async {
     final bool Function()? current;
     if (startupIsCurrent == null) {
-      current = await prepareSelectionChange(isCurrent: isCurrent, prepare: prepare);
+      current = await prepareSelectionChange(isCurrent: isCurrent);
     } else {
       bool startupCurrent() => startupIsCurrent() && isCurrent();
-      if (!startupCurrent() || (prepare != null && !await prepare())) return false;
+      if (!startupCurrent() || !await _prepareReplacement(startupCurrent)) return false;
       current = startupCurrent;
     }
     if (current == null || !current()) return false;
