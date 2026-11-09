@@ -202,14 +202,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  Future<bool> _finishSubmittedChanges(int generation) async {
-    final access = workspace;
-    if (access is! RustVaultWorkspaceAccess) return true;
-    return access.finishSubmittedChanges(
-      isCommandCurrent: () =>
-          !_disposed && generation == _generation && identical(access, workspace),
-    );
-  }
+  Future<bool> _finishSubmittedChanges(int generation) =>
+      _windowSession.finishSubmittedChanges(
+        isCurrent: () => !_disposed && generation == _generation,
+      );
 
   Future<bool> open() => _open(null);
 

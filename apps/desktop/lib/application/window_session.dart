@@ -7,6 +7,7 @@ import '../bridge/recovery_state.dart';
 import '../bridge/session_write_state.dart';
 import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, abandonVaultUnlockReceipt;
 import '../platform/recovery_directory_access.dart';
+import '../src/rust/api.dart' show BridgeSessionWriteState;
 import 'vault_workspace_access.dart';
 
 /// A UI reference to the Rust-owned session, never a decrypted vault model.
@@ -104,6 +105,23 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _workspace = null;
     value = value.advance();
     return value.operation;
+  }
+
+  Future<bool> finishSubmittedChanges({
+    required bool Function() isCurrent,
+    void Function(BridgeSessionWriteState)? onObserved,
+    Future<bool> Function(int revision)? saveRevision,
+  }) async {
+    if (!isCurrent()) return false;
+    final window = value;
+    if (window.session == null) return true;
+    final access = workspace;
+    if (access == null) return false;
+    return access.finishSubmittedChanges(
+      isCommandCurrent: () => isCurrent() && identical(value, window),
+      onObserved: onObserved,
+      saveRevision: saveRevision,
+    );
   }
 
   Future<VaultUnlockReceipt?> unlockAndPublish({

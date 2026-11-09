@@ -97,6 +97,16 @@ void main() {
     expect(api.calls, 1);
   });
 
+  test('a session without a workspace cannot finish a vault switch', () async {
+    final controller = WindowSessionController();
+    addTearDown(controller.dispose);
+    expect(await controller.finishSubmittedChanges(isCurrent: () => true), isTrue);
+
+    expect(controller.publish(session, operation: controller.value.operation), isTrue);
+    expect(await controller.finishSubmittedChanges(isCurrent: () => true), isFalse);
+    expect(api.calls, 0);
+  });
+
   test('workspace publication cancels a revoked unlock but reports live failure', () async {
     final controller = WindowSessionController()
       ..clearSession(selection: (id: session.selection, filename: null));

@@ -3020,11 +3020,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() => leaving = true);
     try {
       requireConfirmedMutationState();
-      if (current == null) return isCurrent();
-      final access = workspaceAccess;
-      if (access == null) return false;
-      return await access.finishSubmittedChanges(
-        isCommandCurrent: isCurrent,
+      return await sessionController.finishSubmittedChanges(
+        isCurrent: isCurrent,
         onObserved: (state) => setState(() {
           dirty = state.dirty;
           authorized = state.canSave && !state.needsRecovery;
