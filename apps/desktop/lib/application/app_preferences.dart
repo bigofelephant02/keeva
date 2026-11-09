@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../platform/composition.dart';
+import '../platform/preference_storage.dart';
 import '../preferences_dialog.dart';
 
 final appPreferencesProvider =
@@ -12,30 +14,48 @@ final appPreferencesProvider =
 class AppPreferencesController extends Notifier<AppPreferences> {
   bool disposed = false;
   int revision = 0;
-  late final Future<void> loaded;
+  late final Future<Object?> _loadFailure;
 
   @override
   AppPreferences build() {
     ref.onDispose(() => disposed = true);
-    loaded = Future<void>.microtask(_load);
+    _loadFailure = Future<Object?>.microtask(_load);
     return const AppPreferences();
   }
 
-  Future<void> _load() async {
-    if (disposed) return;
+  PreferenceStorage get _storage {
     final port = ref.read(platformServicesProvider).preferences;
-    if (port == null) return;
+    if (port == null) {
+      // TODO: Supply persistent preference storage when bringing up each host.
+      throw UnimplementedError('PreferenceStorage is not configured for this host');
+    }
+    return port;
+  }
+
+  Future<Object?> _load() async {
+    if (disposed) return null;
     final started = revision;
     try {
-      final value = AppPreferences.fromMap(await port.read());
+      final value = AppPreferences.fromMap(await _storage.read());
       if (!disposed && started == revision) state = value;
-    } catch (_) {
-      // Defaults remain usable; write failures are surfaced.
+      return null;
+    } on Exception {
+      return PlatformException(
+        code: 'preferences',
+        message: '无法读取应用设置，请重新打开应用。',
+      );
+    } on UnimplementedError catch (error) {
+      return error;
     }
   }
 
+  Future<void> ensureLoaded() async {
+    final failure = await _loadFailure;
+    if (failure != null && revision == 0) throw failure;
+  }
+
   Future<bool> restoreRecentOnStartup() async {
-    await loaded;
+    await ensureLoaded();
     return !disposed && state.restoreRecentVault;
   }
 
@@ -46,8 +66,8 @@ class AppPreferencesController extends Notifier<AppPreferences> {
   }
 
   Future<AppPreferences> save(AppPreferences value) async {
-    final port = ref.read(platformServicesProvider).preferences;
-    if (port == null) throw StateError('Preference storage unavailable');
+    await ensureLoaded();
+    final port = _storage;
     final started = ++revision;
     final saved = AppPreferences.fromMap(await port.write(value.toMap()));
     if (!disposed && started == revision) state = saved;
@@ -66,7 +86,7 @@ Future<void> _openWorkspacePreferences({
   ValueChanged<BuildContext>? onDialogOpened,
 }) async {
   final preferences = ref.read(appPreferencesProvider.notifier);
-  await preferences.loaded;
+  await preferences.ensureLoaded();
   if (!context.mounted || !isCurrent()) return;
 
   await showPreferencesAutosaveDialog(

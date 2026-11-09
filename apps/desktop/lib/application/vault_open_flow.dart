@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import '../platform/contracts.dart';
 import 'action_registry.dart';
 
@@ -118,12 +120,20 @@ class VaultOpenFlow<T> {
     required void Function() changed,
     required bool Function() canReopen,
     required Future<void> Function(String) open,
+    void Function(PlatformException)? onPreferenceReadFailure,
   }) async {
     bool current() => active() && isCurrent();
     final selectionIntent = _selectionIntent;
     try {
       final revision = _revision;
-      final restore = await readPreference();
+      final bool restore;
+      try {
+        restore = await readPreference();
+      } on PlatformException catch (failure) {
+        if (onPreferenceReadFailure == null) rethrow;
+        if (current() && revision == _revision) onPreferenceReadFailure(failure);
+        return;
+      }
       if (!current() || revision != _revision) return;
       final refreshRevision = _revision + 1;
       final refreshed = await refresh(active: current, changed: changed);

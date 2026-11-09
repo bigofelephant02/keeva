@@ -141,6 +141,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       active: () => !_disposed,
       isCurrent: () => generation == _generation,
       changed: notifyListeners,
+      onPreferenceReadFailure: (failure) => error = _message(failure),
       canReopen: () => _document == null && !busy,
       open: (id) async { await openRecent(id); },
     );

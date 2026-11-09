@@ -11,8 +11,13 @@ class ChannelPreferenceStorage implements PreferenceStorage {
   const ChannelPreferenceStorage(this.channel);
   final MethodChannel channel;
   @override
-  Future<Map<String, dynamic>> read() async =>
-      await channel.invokeMapMethod<String, dynamic>('preferences') ?? {};
+  Future<Map<String, dynamic>> read() async {
+    final value = await channel.invokeMapMethod<String, dynamic>('preferences');
+    if (value == null) {
+      throw PlatformException(code: 'preferences', message: '无法读取应用设置。');
+    }
+    return value;
+  }
   @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
     final saved = await channel.invokeMapMethod<String, dynamic>(
