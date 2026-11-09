@@ -1409,9 +1409,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return;
       }
       if (!creatingVault) dismissEditor();
-      setState(() => resetSessionView(() => sessionController.invalidateSelection(
-        revokeCapabilities: invalidateClipboardPresentation,
-      )));
+      setState(() => resetSessionView(
+        () => sessionController.invalidateSelection(
+          revokeCapabilities: invalidateClipboardPresentation,
+        ),
+        clearCreation: !creatingVault,
+      ));
     }, onCloseRequested: requestWindowClose, onPreferencesChanged: (snapshot) {
       if (mounted) {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
@@ -1706,11 +1709,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!isCurrent()) return;
     setState(() {
       committing();
-      resetSessionView(() => sessionController.publishSelection(
-        location,
-        refreshing: refreshing,
-        revokeCapabilities: invalidateClipboardPresentation,
-      ));
+      resetSessionView(
+        () => sessionController.publishSelection(
+          location,
+          refreshing: refreshing,
+          revokeCapabilities: invalidateClipboardPresentation,
+        ),
+        clearCreation: !creatingVault,
+      );
       error = null;
     });
   }
@@ -3135,7 +3141,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     started = advanceKeepingWorkspace();
     creatingVault = true;
     editing = true;
-    var transferring = false;
     try {
       await runVaultCreationDialog(
         context: context,
@@ -3144,10 +3149,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         openFlow: openFlow,
         currentSelection: () => sourceSelection,
         isCurrent: currentIntent,
-        onTransfer: () {
-          transferring = true;
-          setState(() => busy = true);
-        },
         onAdopted: (password) {
           setState(() => editing = false);
           return unlockWithRecovery(suppliedSecret: password);
@@ -3160,7 +3161,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() {
           if (operation != started) return;
           editing = false;
-          if (transferring) busy = false;
         });
       }
     }

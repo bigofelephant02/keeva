@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../bridge/vault_creation.dart' show VaultCreationAttempt;
+import '../bridge/vault_creation.dart' show VaultCreationAttempt, nextVaultCreationOutcome;
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/vault_creation_access.dart' show VaultCreationAccess;
 import '../vault_creation_fields.dart';
@@ -183,7 +183,6 @@ Future<void> runVaultCreationDialog({
   required VaultOpenFlow<VaultLocation> openFlow,
   required String? Function() currentSelection,
   required bool Function() isCurrent,
-  required VoidCallback onTransfer,
   required Future<void> Function(String password) onAdopted,
   required ValueChanged<PlatformException> onFailure,
 }) async {
@@ -194,9 +193,8 @@ Future<void> runVaultCreationDialog({
     isCurrent: () => isCurrent() && currentSelection() == originalSelection,
   );
 
-  VaultLocation? untransferred;
   try {
-    final result = await dialogFlow.show<({VaultLocation location, String password})>(
+    await dialogFlow.show<bool>(
       context,
       (title, password, formCurrent) async {
         final submission = await creation.submit(
@@ -212,42 +210,36 @@ Future<void> runVaultCreationDialog({
             error: submission.message,
           ));
         }
-        if (!isCurrent() ||
-            !formCurrent() ||
-            (currentSelection() != originalSelection &&
-                currentSelection() != location.selection)) {
-          await openFlow.releaseUnretained(location);
-          return null;
+        final selection = location.selection;
+        bool current() => isCurrent() && formCurrent() &&
+            (currentSelection() == originalSelection || currentSelection() == selection);
+        var accepted = false;
+        try {
+          await openFlow.adoptCreated(
+            location,
+            resolve: (created) async => created,
+            isCurrent: current,
+            finishTransfer: creation.close,
+            afterAdoption: (_) async {
+              accepted = true;
+              await onAdopted(password);
+            },
+          );
+        } on PlatformException catch (failure) {
+          if (!current()) return null;
+          return VaultCreationNeedsInput(VaultCreationFormResult.fromOutcome(
+            nextVaultCreationOutcome(creation, failure: failure),
+            error: failure.message ?? '无法打开新建的密码库。',
+          ));
         }
-        untransferred = location;
-        return VaultCreationCompleted((location: location, password: password));
+        return accepted && formCurrent() ? const VaultCreationCompleted(true) : null;
       },
     );
-    if (result == null || !isCurrent()) return;
-    final selection = result.location.selection;
-    onTransfer();
-    untransferred = null;
-    try {
-      await openFlow.adoptCreated(
-        result.location,
-        resolve: (created) async => created,
-        isCurrent: () => isCurrent() &&
-            (currentSelection() == originalSelection || currentSelection() == selection),
-        finishTransfer: creation.close,
-        afterAdoption: (_) => onAdopted(result.password),
-      );
-    } on PlatformException catch (failure) {
-      if (isCurrent()) onFailure(failure);
-    }
   } finally {
     try {
       await creation.close();
     } on PlatformException catch (failure) {
       if (isCurrent()) onFailure(failure);
-    } finally {
-      if (untransferred case final location?) {
-        await openFlow.releaseUnretained(location);
-      }
     }
   }
 }
