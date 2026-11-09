@@ -348,7 +348,7 @@ void main() {
       );
       if (outcome == 'saved') {
         final restored = await restore;
-        expect(restored.unlock.sessionHandle, BigInt.one);
+        expect(restored.session.handle, 1);
         expect(restored.writer, 17);
       } else {
         final code = switch (outcome) {

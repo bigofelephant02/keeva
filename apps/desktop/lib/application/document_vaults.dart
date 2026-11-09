@@ -395,7 +395,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       throw UnimplementedError('Document recovery read access is not configured for this host');
     }
     final owner = _host ??= core.createDocumentHost();
-    RestoredDocument? restored;
+    VaultUnlockReceipt? restored;
     try {
       if (_source == null) {
         final source = await core.openDocumentSource(
@@ -445,39 +445,44 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _ => null,
       };
       final saveAccess = editingSaveAccess;
-      final requestEditable = editingAccess != null && saveAccess != null;
-      final result = restored?.unlock ?? await authenticateVaultPassword(
-        host: owner,
-        source: source,
-        password: password,
-        requestEditable: requestEditable,
-      );
-      if (!current()) return;
-      final session = verifyVaultUnlockSession(
-        result,
-        host: owner,
-        source: source,
-        selection: selection,
-        requestEditable: restored != null || requestEditable,
-      );
-      final authorization = restored == null && editingAccess != null &&
-              saveAccess != null && result.editable
-          ? await authorizeDocumentEditing(
-              access: editingAccess,
-              session: session,
-              source: source.toInt(),
-              isCurrent: current,
-            )
-          : null;
-      final writer = restored?.writer ?? authorization?.writer.toInt();
-      if (!current()) return;
-      final published = await _windowSession.confirmAndPublish(
-        VaultUnlockReceipt(
+      final VaultUnlockReceipt receipt;
+      if (restored != null) {
+        receipt = restored;
+      } else {
+        final requestEditable = editingAccess != null && saveAccess != null;
+        final result = await authenticateVaultPassword(
+          host: owner,
+          source: source,
+          password: password,
+          requestEditable: requestEditable,
+        );
+        if (!current()) return;
+        final session = verifyVaultUnlockSession(
+          result,
+          host: owner,
+          source: source,
+          selection: selection,
+          requestEditable: requestEditable,
+        );
+        final authorization =
+            editingAccess != null && saveAccess != null && result.editable
+            ? await authorizeDocumentEditing(
+                access: editingAccess,
+                session: session,
+                source: source.toInt(),
+                isCurrent: current,
+              )
+            : null;
+        receipt = VaultUnlockReceipt(
           session,
           vaultName: result.vaultName,
-          writer: writer,
+          writer: authorization?.writer.toInt(),
           authority: authorization?.authority.toInt(),
-        ),
+        );
+      }
+      final writer = receipt.writer;
+      final published = await _windowSession.confirmAndPublish(
+        receipt,
         operation: generation,
         isCurrent: current,
         onRejected: () async {

@@ -2,20 +2,19 @@ import 'package:flutter/services.dart';
 
 import '../platform/document_files.dart';
 import '../platform/safe_write_access.dart';
-import '../src/rust/api.dart' as core;
 import 'safe_save.dart';
 import 'session_write_state.dart';
 import 'vault_unlock.dart'
     show
+        VaultUnlockReceipt,
+        abandonVaultUnlockReceipt,
         authenticateSubmittedSave,
         recoveredVaultUnlock,
         verifyRecoveryWriter,
         verifyVaultUnlockSession;
 
-typedef RestoredDocument = ({core.BridgeVaultUnlock unlock, int writer});
-
 /// Resume a submitted save using the Rust recovery receipt and scoped writer.
-Future<RestoredDocument> restoreDocumentAndSave({
+Future<VaultUnlockReceipt> restoreDocumentAndSave({
   required BigInt host,
   required BigInt source,
   required String selection,
@@ -28,8 +27,7 @@ Future<RestoredDocument> restoreDocumentAndSave({
       PlatformException(code: 'core_4', message: '恢复操作已失效，请重新打开密码库。');
   if (!isCurrent()) throw stale();
   final registration = await access.openRestoreScope(selection, host, source);
-  core.BridgeRecoveryUnlock? accepted;
-  late final RestoredDocument restored;
+  VaultUnlockReceipt? accepted;
   try {
     final registrationHandle = BigInt.from(registration);
     final receipt = await authenticateSubmittedSave(
@@ -48,7 +46,8 @@ Future<RestoredDocument> restoreDocumentAndSave({
       requestEditable: true,
     );
     verifyRecoveryWriter(receipt, registration: registrationHandle);
-    accepted = receipt;
+    final writer = receipt.writer.toInt();
+    accepted = VaultUnlockReceipt(session, vaultName: unlock.vaultName, writer: writer);
     if (!isCurrent() || !await access.claimRecovery(receipt) || !isCurrent()) {
       throw stale();
     }
@@ -61,25 +60,10 @@ Future<RestoredDocument> restoreDocumentAndSave({
       session,
       expectedRevision: state.revision.toInt(),
       isCurrent: isCurrent,
-      access: saveAccess(receipt.writer.toInt()),
-    );
-    restored = (
-      unlock: unlock,
-      writer: receipt.writer.toInt(),
+      access: saveAccess(writer),
     );
   } catch (_) {
-    if (accepted != null) {
-      try {
-        await core.abandonRecoveryUnlock(
-          hostHandle: host,
-          sessionHandle: accepted.sessionHandle,
-          epoch: accepted.epoch,
-          writer: accepted.writer,
-        );
-      } catch (_) {
-        // A revoked host or scope may already have reclaimed the receipt.
-      }
-    }
+    if (accepted != null) await abandonVaultUnlockReceipt(accepted);
     rethrow;
   } finally {
     try {
@@ -88,6 +72,10 @@ Future<RestoredDocument> restoreDocumentAndSave({
       // A lost close acknowledgement does not change the Rust save outcome.
     }
   }
-  if (!isCurrent()) throw stale();
+  final restored = accepted!;
+  if (!isCurrent()) {
+    await abandonVaultUnlockReceipt(restored);
+    throw stale();
+  }
   return restored;
 }
