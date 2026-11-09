@@ -175,9 +175,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _ => '无法完成操作，请重试。',
   };
   Future<bool> _run(
-    Future<void> Function(int generation) action, {
-    bool beforeReplacing = false,
-  }) async {
+    Future<void> Function(int generation) action,
+  ) async {
     if (busy) return false;
     final generation = _generation;
     busy = true;
@@ -186,8 +185,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     notifyListeners();
     try {
       await _initialize();
-      if (generation != _generation) return false;
-      if (beforeReplacing && !await _finishSubmittedChanges(generation)) return false;
       if (generation != _generation) return false;
       await action(generation);
       return generation == _generation;
@@ -277,8 +274,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
     var outcome = VaultCreationOutcome.retry;
     await _run((generation) async {
+      final current = await vaultOpenFlow.prepareSelectionChange(
+        isCurrent: () => !_disposed && generation == _generation,
+        prepare: () => _finishSubmittedChanges(generation),
+      );
+      if (current == null || !current()) return;
       try {
-        if (await _createWithDestination(access, title, password, generation)) {
+        if (await _createWithDestination(access, title, password, generation, current)) {
           outcome = VaultCreationOutcome.opened;
         }
       } on PlatformException catch (failure) {
@@ -293,7 +295,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         rethrow;
       }
-    }, beforeReplacing: true);
+    });
     return outcome;
   }
 
@@ -302,8 +304,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     String title,
     String password,
     int generation,
+    bool Function() current,
   ) async {
-    bool current() => generation == _generation && !_disposed;
     final owner = _creationHost ??= core.createDocumentHost();
     final creation = _creationAttempt ??= VaultCreationAttempt(
       access: access,

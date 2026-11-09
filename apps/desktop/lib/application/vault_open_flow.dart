@@ -39,6 +39,18 @@ class VaultOpenFlow<T> {
   bool _restoring = true;
   bool get restoring => _restoring;
 
+  /// A manual replacement supersedes pending startup restoration immediately.
+  Future<bool Function()?> prepareSelectionChange({
+    required bool Function() isCurrent,
+    Future<bool> Function()? prepare,
+  }) async {
+    if (!isCurrent()) return null;
+    final intent = ++_selectionIntent;
+    bool current() => intent == _selectionIntent && isCurrent();
+    if (prepare != null && !await prepare()) return null;
+    return current() ? current : null;
+  }
+
   Future<bool> open({
     required String? recentId,
     required bool Function() isCurrent,
@@ -46,10 +58,11 @@ class VaultOpenFlow<T> {
     void Function()? onPrepared,
     required FutureOr<void> Function(T) adopt,
   }) async {
-    if (!isCurrent()) return false;
-    final intent = ++_selectionIntent;
-    bool current() => intent == _selectionIntent && isCurrent();
-    if (prepare != null && (!await prepare() || !current())) return false;
+    final current = await prepareSelectionChange(
+      isCurrent: isCurrent,
+      prepare: prepare,
+    );
+    if (current == null || !current()) return false;
     onPrepared?.call();
     if (!current()) return false;
     final selected = recentId == null

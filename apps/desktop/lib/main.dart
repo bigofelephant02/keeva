@@ -3156,15 +3156,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       // TODO: Implement the create-only destination contract on remaining hosts.
       throw UnimplementedError('VaultCreationAccess is not configured for this host');
     }
-    if (busy || editing || creatingVault || !await mayLeave() || !mounted)
-      return;
+    if (busy || editing || creatingVault) return;
     final openFlow = vaultOpenFlow;
-    final started = advanceKeepingWorkspace();
+    var started = operation;
+    final currentIntent = await openFlow.prepareSelectionChange(
+      isCurrent: () => mounted && started == operation,
+      prepare: mayLeave,
+    );
+    if (currentIntent == null || !currentIntent()) return;
+    started = advanceKeepingWorkspace();
     creatingVault = true;
     editing = true;
     final originalSelection = sourceSelection;
-    bool valid() =>
-        mounted && started == operation && sourceSelection == originalSelection;
+    bool valid() => currentIntent() && sourceSelection == originalSelection;
     final creation = vault_creation.VaultCreationAttempt(
       access: access,
       selection: originalSelection,
@@ -3201,8 +3205,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             );
             if (result == null) return valid() && formCurrent() ? retry() : null;
             openedCandidate = result;
-            if (!mounted ||
-                started != operation ||
+            if (!currentIntent() ||
                 !formCurrent() ||
                 (sourceSelection != originalSelection &&
                     sourceSelection != result.selection)) {
@@ -3210,7 +3213,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             }
             return VaultCreationCompleted((location: result, password: entered));
           } on PlatformException catch (e) {
-            if (!mounted || started != operation || !formCurrent()) return null;
+            if (!currentIntent() || !formCurrent()) return null;
             return retry(e);
           }
         },
@@ -3236,10 +3239,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final result = created;
     if (result == null) return;
     final selection = result.location.selection;
-    bool current() => mounted && started == operation && sourceSelection == selection;
+    bool current() => currentIntent() && sourceSelection == selection;
     final adopted = await openFlow.adoptSelection(
       result.location,
-      isCurrent: () => mounted && started == operation &&
+      isCurrent: () => currentIntent() &&
           (sourceSelection == originalSelection || sourceSelection == selection),
       adopt: adoptLocation,
     );
