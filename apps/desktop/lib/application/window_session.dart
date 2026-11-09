@@ -124,10 +124,18 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   ({WindowSession window, RustVaultWorkspaceAccess access})? _workspace;
+  RustVaultWorkspaceAccess? _initializedWorkspace;
 
   RustVaultWorkspaceAccess? get workspace {
     final bound = _workspace;
     return bound != null && identical(value, bound.window) ? bound.access : null;
+  }
+
+  bool claimWorkspaceInitialization(RustVaultWorkspaceAccess access) {
+    if (_disposed || !identical(workspace, access) ||
+        identical(_initializedWorkspace, access)) return false;
+    _initializedWorkspace = access;
+    return true;
   }
 
   @visibleForTesting
@@ -589,6 +597,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       _selection = id == null ? null : (id: id, filename: selection.filename);
     }
     if (!preserveVaultTitle) _vaultTitle = null;
+    _initializedWorkspace = null;
     _workspace = null;
     value = revokePending ? value.retire() : value.withSession(null);
     revokeCapabilities?.call();

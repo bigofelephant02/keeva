@@ -1234,11 +1234,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> initializePublishedWorkspace(
     RustVaultWorkspaceAccess access, {
     void Function(PlatformException)? onEditingReadFailure,
-  }) {
+  }) async {
+    if (!sessionController.claimWorkspaceInitialization(access)) return;
     final started = operation;
     bool current() => mounted &&
         started == operation && identical(workspaceAccess, access);
-    return navigationController.initializeWorkspace(
+    await navigationController.initializeWorkspace(
       access: access,
       groups: groupList,
       isCurrent: current,
@@ -1260,7 +1261,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  RustVaultWorkspaceAccess? initializedEntryWorkspace;
   ProviderSubscription<BridgeUnlockState?>? _inheritedSessionSubscription;
   bool _entryInitializationScheduled = false;
 
@@ -1276,8 +1276,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void initializeEntryWorkspace() {
     if (entryBusy) return;
     final access = workspaceAccess;
-    if (access == null || identical(access, initializedEntryWorkspace)) return;
-    initializedEntryWorkspace = access;
+    if (access == null) return;
     unawaited(initializePublishedWorkspace(
       access,
       onEditingReadFailure: (issue) => setState(() => failure(issue)),
@@ -1340,7 +1339,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           if (identical(previous, current)) return;
           dismissEditor();
           setState(() {
-            initializedEntryWorkspace = null;
             resetSessionView(() {});
             busy = false;
             leaving = false;
