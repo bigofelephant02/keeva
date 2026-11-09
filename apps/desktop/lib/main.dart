@@ -265,7 +265,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     choose: () => vaultLocations.choose(currentSelection: sourceSelection),
     reopen: (id) => vaultLocations.reopen(id, currentSelection: sourceSelection),
-    reload: (selection) => vaultLocations.reload(selection),
     readRecent: () => vaultLocations.recent(),
     selectionId: (location) => location.selection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
@@ -1642,12 +1641,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     clearView(selection: (id: location.selection, filename: location.name));
     sourceNotice = location.readOnlyNotice;
   }
-
-  Future<VaultLocation?> reloadLocation(String? selection, int started) =>
-      platformCall(() => vaultOpenFlow.reloadCurrent(
-        selection,
-        isCurrent: () => mounted && started == operation,
-      ));
 
   Future<void> Function(String) bindLocationRelease(VaultLocations locations) =>
       (selection) => releaseLateLocation(locations, selection);

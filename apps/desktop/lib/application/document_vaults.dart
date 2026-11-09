@@ -123,7 +123,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     choose: files.choose,
     reopen: files.reopen,
-    reload: files.refresh,
     readRecent: files.recent,
     selectionId: (selected) => selected.id,
     retainedSelection: () => _document?.id,
@@ -375,6 +374,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<SelectedDocument?> _reloadCurrent(String selection, int generation) =>
       vaultOpenFlow.reloadCurrent(
         selection,
+        read: files.refresh,
         isCurrent: () => !_disposed && generation == _generation,
       );
 

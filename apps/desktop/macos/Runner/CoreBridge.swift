@@ -1040,53 +1040,6 @@ class CoreBridge {
                   recoveryReadScope?.registration == registration else { result(false); return }
             recoveryReadScope?.close(); recoveryReadScope = nil
             result(true)
-        case "reload":
-            // Flutter confirms abandoning form intent against typed Rust state.
-            // Reload is a same-selection file capability operation; resetting
-            // the reader never retires any durable recovery record.
-            guard args["selection"] as? String == selectionID, let url = vaultURL, let bookmark = readBookmark else {
-                result(FlutterError(code: "stale", message: "密码库已切换，请重新打开文件", details: nil)); return
-            }
-            if let writes = writeAccess, let grant = writeCapability {
-                // An independent client may atomically replace the file. The
-                // old file bookmark then names the retired object. Borrow only
-                // the already selected directory authority for a fresh reader.
-                work(result, publish: { payload in
-                    guard let fresh = payload as? Data else { throw FileAccessFailure.unavailable }
-                    self.openLocation(url: url, bookmark: fresh, result: result)
-                    return DeferredResult.pending
-                }) {
-                    try writes.withDirectory(grant) { lease in try lease.withDescriptor { _ in
-                        let currentURL = URL(fileURLWithPath: url.path)
-                        let fresh = try SecurityScopedBookmarks.bookmarkForReadSelection(currentURL)
-                        let resolved = try SecurityScopedBookmarks().resolve(fresh)
-                        guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
-                            throw FileAccessFailure.staleBookmark
-                        }
-                        return fresh
-                    } }
-                }
-            } else if let workspace, let sourceID {
-                // A failed writer bind revokes the temporary live grant, but
-                // the explicitly selected directory bookmark remains valid.
-                // Reacquire only that same authority to read the replacement.
-                work(result, publish: { payload in
-                    guard let fresh = payload as? Data else { throw FileAccessFailure.unavailable }
-                    self.openLocation(url: url, bookmark: fresh, result: result)
-                    return DeferredResult.pending
-                }) {
-                    guard let stored = try workspace.location(sourceID: sourceID)?.location.writeDirectoryBookmark else {
-                        return bookmark
-                    }
-                    let selected = try DirectoryWriteBookmark.restore(stored).currentReadSelection(filename: url.lastPathComponent)
-                    guard selected.url.standardizedFileURL == url.standardizedFileURL else {
-                        throw FileAccessFailure.invalidGrant
-                    }
-                    return selected.bookmark
-                }
-            } else {
-                openLocation(url: url, bookmark: bookmark, result: result)
-            }
         case "entryMetadata", "compareAndSetEntryMetadata":
             guard args["host"] as? UInt64 == host,
                   args["selection"] as? String == selectionID,

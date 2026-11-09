@@ -52,23 +52,6 @@ void main() {
     expect(await reopened.readPaneWidths(), isNull);
   });
 
-  test('reload borrows the exact selection and requires a valid replacement', () async {
-    var reply = <String, Object>{
-      'selection': 'fresh',
-      'name': 'Synthetic.kdbx',
-      'recovery': 0,
-    };
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'reload');
-      expect(call.arguments, {'selection': 'previous'});
-      return reply;
-    });
-
-    expect((await adapter.reload('previous')).selection, 'fresh');
-    reply = {'selection': '', 'name': 'Synthetic.kdbx'};
-    await expectLater(adapter.reload('previous'), throwsA(isA<PlatformFailure>()));
-  });
-
   for (final platform in [
     TargetPlatform.macOS,
     TargetPlatform.linux,

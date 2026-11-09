@@ -71,15 +71,10 @@ abstract interface class VaultLocations {
   Future<VaultLocation?> choose({required String? currentSelection});
   Future<VaultLocation> reopen(String id, {required String? currentSelection});
 
-  Future<VaultLocation> reload(String selection);
-
-
   /// Must compare the exact selection. False means it was already replaced.
   /// Release access only: never delete a vault, recovery record or key.
   Future<bool> close(String selection);
   Future<List<RecentLocation>> recent();
-
-  /// Forget list membership only, not files or recovery metadata.
 }
 
 abstract interface class CoreRuntime {

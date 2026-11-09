@@ -50,7 +50,6 @@ void main() {
       release: (_) async {},
       choose: () async => throw expired,
       reopen: (_) async => throw expired,
-      reload: (_) async => throw conflict,
       readRecent: () async => [],
     );
     Future<bool> open(String? id) => flow.open(
@@ -62,7 +61,11 @@ void main() {
     await expectLater(open('old'), throwsA(isA<PlatformFailure>().having(
       (failure) => failure.canReselect, 'canReselect', true,
     )));
-    await expectLater(flow.reload('selected'), throwsA(same(conflict)));
+    await expectLater(flow.reloadCurrent(
+      'selected',
+      read: (_) async => throw conflict,
+      isCurrent: () => true,
+    ), throwsA(same(conflict)));
   });
 
   test('a late open tries to release the file without adopting it or surfacing cleanup errors', () async {
@@ -74,7 +77,6 @@ void main() {
       retainedSelection: () => null,
       choose: () => selection.future,
       reopen: (id) async => id,
-      reload: (id) async => id,
       readRecent: () async => [],
       release: (value) async {
         released.add(value);
@@ -102,7 +104,6 @@ void main() {
         release: (_) async {},
         choose: () async => fail('the picker must stay closed'),
         reopen: (_) async => fail('recent file access must not be borrowed'),
-        reload: (id) async => id,
         readRecent: () async => [],
       );
       final opening = flow.open(
@@ -126,15 +127,15 @@ void main() {
       retainedSelection: () => null,
       choose: () async => null,
       reopen: (id) async => id,
-      reload: (id) {
-        expect(id, 'original');
-        return candidate.future;
-      },
       readRecent: () async => [],
       release: (value) async => released.add(value),
     );
     final reopening = flow.reloadCurrent(
       'original',
+      read: (id) {
+        expect(id, 'original');
+        return candidate.future;
+      },
       isCurrent: () => current,
     );
     current = false;
@@ -149,13 +150,16 @@ void main() {
     final flow = VaultOpenFlow<String>(
       choose: () async => null,
       reopen: (id) async => id,
-      reload: (_) => candidate.future,
       readRecent: () async => [],
       selectionId: (id) => id,
       retainedSelection: () => 'retained',
       release: (_) async => fail('the retained selection must stay open'),
     );
-    final reopening = flow.reloadCurrent('retained', isCurrent: () => current);
+    final reopening = flow.reloadCurrent(
+      'retained',
+      read: (_) => candidate.future,
+      isCurrent: () => current,
+    );
     current = false;
     candidate.complete('retained');
     expect(await reopening, isNull);
@@ -168,7 +172,6 @@ void main() {
       release: (_) async {},
       choose: () async => 'selected',
       reopen: (id) async => id,
-      reload: (id) async => id,
       readRecent: () async => fail('opening a vault must not read startup records'),
     );
     expect(await flow.open(
@@ -188,7 +191,6 @@ void main() {
       release: (_) async {},
       choose: () async => null,
       reopen: (id) async => id,
-      reload: (id) async => id,
       readRecent: () async {
         reads++;
         return [latest];
@@ -221,7 +223,6 @@ void main() {
       release: (_) async {},
       choose: () async => null,
       reopen: (id) async => id,
-      reload: (id) async => id,
       readRecent: () async => [record],
     );
     final restoring = flow.restore(

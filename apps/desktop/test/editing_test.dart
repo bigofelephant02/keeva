@@ -861,16 +861,7 @@ class SyntheticCore {
         return {'dirty': true, 'authorized': true};
       case 'reload':
         reloads++;
-        expectedSource = 'reloaded-source';
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              coreChannel.name,
-              const StandardMethodCodec().encodeMethodCall(
-                MethodCall('sourceChanging', expectedSource),
-              ),
-              (_) {},
-            );
-        return {'name': 'synthetic.kdbx', 'selection': expectedSource};
+        throw StateError('Retired macOS reload route');
       case 'syntheticSaveState':
         if (missingCredentialRevision) return null;
         return {
