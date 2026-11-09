@@ -961,6 +961,22 @@ void main() {
     expect(saves.length, 4);
   });
 
+  test('missing recovery capability fails before ordinary authentication', () async {
+    final core = _RecoveryCore(disposition: BridgeRecoveryDisposition.none);
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    final model = DocumentVaults(_Files(), _Runtime());
+    addTearDown(model.dispose);
+
+    expect(await model.openRecent(location.id), isTrue);
+    await expectLater(
+      model.unlock('synthetic-only'),
+      throwsA(isA<UnimplementedError>()),
+    );
+    expect(model.unlocked, isFalse);
+    expect(core.unlocks, 0);
+  });
+
   test('pending recovery prevents ordinary unlock and closes its read grant', () async {
     final core = _RecoveryCore();
     final files = _RecoveryFiles();

@@ -389,6 +389,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       });
   Future<void> _unlock(String password, int generation) async {
     if (_document == null) return;
+    final recovery = files;
+    if (recovery is! DocumentRecoveryAccess) {
+      // TODO: Implement scoped recovery reads for document hosts without this capability.
+      throw UnimplementedError('Document recovery read access is not configured for this host');
+    }
     final owner = _host ??= core.createDocumentHost();
     RestoredDocument? restored;
     try {
@@ -400,48 +405,41 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (generation != _generation || _host != owner) return;
         _source = source;
       }
-      if (files case final DocumentRecoveryAccess recovery) {
-        final source = _source!;
-        final selection = _document!.id;
-        bool current() => !_disposed && generation == _generation &&
-            _host == owner && _source == source;
-        final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
-        final disposition = await prepareRecoveryForUnlock(
-          selection: selection,
-          isCurrent: current,
-          readAccess: directories.borrowRead,
-          cleanupAccess: directories.borrowCleanup,
-        );
-        if (disposition == null || !current()) return;
-        if (disposition == VaultRecoveryStatus.unsaved) {
-          final saveAccess = recoverySaveAccess;
-          if (recovery is! DocumentRestoreAccess || saveAccess == null) {
-            // TODO: Implement recovery writer grants on remaining hosts.
-            throw UnimplementedError(
-              'Document recovery save access is not configured for this host',
-            );
-          }
-          restored = await restoreDocumentAndSave(
-            host: owner,
-            source: source,
-            selection: selection,
-            password: password,
-            access: recovery,
-            saveAccess: saveAccess,
-            isCurrent: current,
-          );
-        } else if (disposition != VaultRecoveryStatus.none) {
-          throw PlatformException(
-            code: 'recovery_required',
-            message: '此密码库有待处理的恢复记录。请保留原文件和恢复记录，当前无法继续解锁。',
-          );
-        }
-        if (!current()) return;
-      }
       final source = _source!;
       final selection = _document!.id;
-      bool openingCurrent() => !_disposed &&
-          generation == _generation && _host == owner && _source == source;
+      bool current() => !_disposed && generation == _generation &&
+          _host == owner && _source == source;
+      final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
+      final disposition = await prepareRecoveryForUnlock(
+        selection: selection,
+        isCurrent: current,
+        readAccess: directories.borrowRead,
+        cleanupAccess: directories.borrowCleanup,
+      );
+      if (disposition == null || !current()) return;
+      if (disposition == VaultRecoveryStatus.unsaved) {
+        final saveAccess = recoverySaveAccess;
+        if (recovery is! DocumentRestoreAccess || saveAccess == null) {
+          // TODO: Implement recovery writer grants on remaining hosts.
+          throw UnimplementedError(
+            'Document recovery save access is not configured for this host',
+          );
+        }
+        restored = await restoreDocumentAndSave(
+          host: owner,
+          source: source,
+          selection: selection,
+          password: password,
+          access: recovery,
+          saveAccess: saveAccess,
+          isCurrent: current,
+        );
+      } else if (disposition != VaultRecoveryStatus.none) {
+        throw PlatformException(
+          code: 'recovery_required',
+          message: '此密码库有待处理的恢复记录。请保留原文件和恢复记录，当前无法继续解锁。',
+        );
+      }
       final editingAccess = switch (files) {
         DocumentEditingAccess access => access,
         _ => null,
@@ -454,7 +452,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         password: password,
         requestEditable: requestEditable,
       );
-      if (!openingCurrent()) return;
+      if (!current()) return;
       final session = verifyVaultUnlockSession(
         result,
         host: owner,
@@ -468,11 +466,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               access: editingAccess,
               session: session,
               source: source.toInt(),
-              isCurrent: openingCurrent,
+              isCurrent: current,
             )
           : null;
       final writer = restored?.writer ?? authorization?.writer.toInt();
-      if (!openingCurrent()) return;
+      if (!current()) return;
       final published = await _windowSession.confirmAndPublish(
         VaultUnlockReceipt(
           session,
@@ -481,7 +479,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           authority: authorization?.authority.toInt(),
         ),
         operation: generation,
-        isCurrent: openingCurrent,
+        isCurrent: current,
         onRejected: () async {
           if (_host != owner || generation != _generation) return;
           _host = null;
