@@ -3553,10 +3553,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         kind == 'empty_recycle_bin' ||
         selected == id;
     if (!await mayLeave() || !valid() || !matchesSelection()) return;
+    final requestedTrash = kind.startsWith('trash_');
     setState(() => editing = true);
     try {
       bool disabled = false;
-      if (kind.startsWith('trash_')) {
+      if (requestedTrash) {
         final state = await readRecycleBinDisabled(
           session: current,
           read: access.settings,
@@ -3603,14 +3604,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onSaved: () => setState(() => dirty = pendingWorkspaceSave != null),
         onConflict: () => conflict = true,
         confirm: (isCurrent) async {
-          if (trashOnly && !staged) {
+          if (requestedTrash && !staged) {
             final state = await readRecycleBinDisabled(
               session: current,
               read: access.settings,
               isCurrent: isCurrent,
-              trashOnly: true,
+              trashOnly: trashOnly,
             );
             if (state == null) return MutationSaveResult.revoked;
+            if (state != disabled) {
+              throw PlatformException(
+                code: 'recycle_policy_changed',
+                message: '回收站设置已改变，请关闭后重新选择操作。',
+              );
+            }
           }
           void onStaged(bool _) {
             staged = true;
