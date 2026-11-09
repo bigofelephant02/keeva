@@ -134,6 +134,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final DocumentFiles files;
   ({BigInt host, BigInt source, String selection})? _adoptedSource;
   BigInt? _creationHost, _openingHost;
+  final _pendingHostClosures = <BigInt>{};
   VaultCreationAttempt? _creationAttempt;
   final WindowSessionController _windowSession;
   final bool _ownsWindowSession;
@@ -252,6 +253,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     BigInt? candidate;
     try {
       if (!isCurrent()) return;
+      _retryPendingHostClosures();
       candidate = core.createDocumentHost();
       _openingHost = candidate;
       final source = await core.openDocumentSource(
@@ -264,8 +266,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       committing();
       final revokeCapabilities = revokeClipboard ? _revokeClipboard : null;
       try {
-        if (previousHost != null) core.closeDocumentHost(hostHandle: previousHost);
+        if (previousHost != null) _closeHost(previousHost);
       } catch (_) {
+        _adoptedSource = null;
         _windowSession.requireReopeningAfterConnectionLoss();
         _windowSession.retireSession(
           retainSelection: true,
@@ -284,7 +287,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     } finally {
       if (candidate != null && _openingHost == candidate) {
         _openingHost = null;
-        core.closeDocumentHost(hostHandle: candidate);
+        _closeHost(candidate);
       }
     }
   }
@@ -330,6 +333,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     String password,
     bool Function() current,
   ) async {
+    _retryPendingHostClosures();
     final owner = _creationHost ??= core.createDocumentHost();
     final creation = _creationAttempt ??= VaultCreationAttempt(
       access: access,
@@ -405,7 +409,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (adopted == null || _adoptedSource != adopted) return;
       _adoptedSource = null;
       try {
-        core.closeDocumentHost(hostHandle: owner);
+        _closeHost(owner);
       } finally {
         _windowSession.clearFailedUnlockSource(owner.toInt());
       }
@@ -539,10 +543,22 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
       );
 
+  void _closeHost(BigInt host) {
+    _pendingHostClosures.add(host);
+    core.closeDocumentHost(hostHandle: host);
+    _pendingHostClosures.remove(host);
+  }
+
+  void _retryPendingHostClosures() {
+    for (final host in _pendingHostClosures.toList()) {
+      _closeHost(host);
+    }
+  }
+
   void _revokeOpening() {
     final owner = _openingHost;
     _openingHost = null;
-    if (owner != null) core.closeDocumentHost(hostHandle: owner);
+    if (owner != null) _closeHost(owner);
   }
 
   ({VaultCreationAttempt? attempt, BigInt? host}) _takeCreation() {
@@ -559,7 +575,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       await creation.attempt?.close();
     } finally {
       final host = creation.host;
-      if (host != null) core.closeDocumentHost(hostHandle: host);
+      if (host != null) _closeHost(host);
     }
   }
 
@@ -576,7 +592,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }));
     }
     final owner = creation.host;
-    if (owner != null) core.closeDocumentHost(hostHandle: owner);
+    if (owner != null) _closeHost(owner);
   }
 
   void _revokeClipboard() {
@@ -599,12 +615,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _adoptedSource = null;
     try {
       try {
-        _revokeOpening();
+        try {
+          _retryPendingHostClosures();
+        } finally {
+          _revokeOpening();
+        }
       } finally {
         cancelCreation();
       }
     } finally {
-      if (host != null) core.closeDocumentHost(hostHandle: host);
+      if (host != null) _closeHost(host);
     }
   }
 
