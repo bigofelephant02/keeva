@@ -147,7 +147,7 @@ class SyntheticCore {
         expectSync(args['handle'], 1);
         expectSync(args['epoch'], 1);
         navigationWrites.add(Map.from(args['location'] as Map));
-        return null;
+        return true;
 
       case 'interfaceState':
         reportedInterface = args;

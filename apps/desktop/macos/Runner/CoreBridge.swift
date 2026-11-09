@@ -966,13 +966,14 @@ class CoreBridge {
             }
             catch { result(false) }
         case "navigationLocation", "rememberNavigation":
-            guard let sourceID, let handle = args["handle"] as? UInt64,
+            guard args["host"] as? UInt64 == host, args["selection"] as? String == selectionID,
+                  let sourceID, let handle = args["handle"] as? UInt64,
                   let epoch = args["epoch"] as? UInt64,
                   let session = activeSession, session.handle == handle, session.epoch == epoch,
                   attachmentSessionIsCurrent(handle, epoch) else {
                 result(FlutterError(code: "stale", message: "请重新解锁密码库", details: nil)); return
             }
-            guard preferences.restoreNavigation else { result(nil); return }
+            guard preferences.restoreNavigation else { result(call.method == "navigationLocation" ? nil : false); return }
             if call.method == "navigationLocation" {
                 result(navigationStore.load(source: sourceID)?.transport)
             } else {

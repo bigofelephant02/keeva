@@ -21,21 +21,33 @@ class ChannelVaultNavigationStore implements VaultNavigationStore {
     'selection': session.selection,
   };
 
+  Future<T?> _invoke<T>(String method, Map<String, Object> arguments) async {
+    try {
+      return await channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      // TODO: Register navigation persistence when bringing up a new host.
+      throw UnimplementedError('Navigation storage method $method is not registered');
+    }
+  }
+
   @override
-  Future<VaultNavigationLocation?> read(BridgeUnlockState session) async =>
-      VaultNavigationLocation.parse(
-        await channel.invokeMapMethod<String, dynamic>(
-          'navigationLocation',
-          _identity(session),
-        ),
-      );
+  Future<VaultNavigationLocation?> read(BridgeUnlockState session) async {
+    final raw = await _invoke<Object>('navigationLocation', _identity(session));
+    if (raw == null) return null;
+    final location = VaultNavigationLocation.parse(raw);
+    if (location == null) throw PlatformException(code: 'navigation_invalid');
+    return location;
+  }
 
   @override
   Future<void> write(
     BridgeUnlockState session,
     VaultNavigationLocation location,
-  ) => channel.invokeMethod<void>('rememberNavigation', {
-    ..._identity(session),
-    'location': location.toMap(),
-  });
+  ) async {
+    final saved = await _invoke<bool>('rememberNavigation', {
+      ..._identity(session),
+      'location': location.toMap(),
+    });
+    if (saved != true) throw PlatformException(code: 'navigation_unavailable');
+  }
 }

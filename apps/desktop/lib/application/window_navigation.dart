@@ -110,6 +110,8 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
         loadMoreGroups: loadMoreGroups,
       );
       if (current() && location != null) setLocation(location);
+    } on UnimplementedError {
+      if (current()) rethrow;
     } catch (_) {
       // Optional navigation state cannot prevent entering the vault.
     }
@@ -122,12 +124,17 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   }) {
     final location = state.location;
     final revision = _locationRevision;
-    return _locationWrite = _locationWrite.then((_) async {
+    final pending = _locationWrite.then((_) async {
       if (isCurrent() && revision == _locationRevision && (enabled?.call() ?? true)) {
         await write(location);
       }
-    }).catchError((Object _) {
-      // Browsing remains available when local navigation storage fails.
+    });
+    _locationWrite = pending.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return pending.catchError((Object error, StackTrace stack) {
+      if (error is UnimplementedError && isCurrent()) {
+        Error.throwWithStackTrace(error, stack);
+      }
+      // Browsing remains available when optional storage fails.
     });
   }
 

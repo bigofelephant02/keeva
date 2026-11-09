@@ -158,7 +158,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     _current();
     final store = vaultNavigationStore;
     if (store != null) return _read(() => store.read(session));
-    return documentEntryMetadata != null ? (await _store()).readNavigation() : null;
+    if (documentEntryMetadata == null) _missingPlatformCapability('VaultNavigationStore');
+    return _read(() async => (await _store()).readNavigation());
   }
 
   @override
@@ -167,7 +168,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     final store = vaultNavigationStore;
     if (store != null) {
       await store.write(session, location);
-    } else if (documentEntryMetadata != null) {
+    } else {
+      if (documentEntryMetadata == null) _missingPlatformCapability('VaultNavigationStore');
       await (await _store()).writeNavigation(location);
     }
   }
