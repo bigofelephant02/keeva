@@ -117,16 +117,15 @@ class VaultAccessPresentation {
 
 /// The host supplies its file commands and secure editor.
 class VaultAccessPage extends StatelessWidget {
-  const VaultAccessPage({
-    super.key,
+  const VaultAccessPage._({
     required this.state,
     required this.selector,
-    this.unlockControls,
+    required this.unlockControls,
     required this.onOpen,
     required this.onCreate,
-    this.feedback,
-    this.title = '解锁密码库',
-    this.focusKey,
+    required this.feedback,
+    required this.title,
+    required this.focusKey,
   });
 
   factory VaultAccessPage.forSession({
@@ -145,7 +144,7 @@ class VaultAccessPage extends StatelessWidget {
     String title = '解锁密码库',
     String submitLabel = '解锁',
   }) {
-    return VaultAccessPage(
+    return VaultAccessPage._(
       state: state,
       onOpen: commands.callback(AppCommand.open),
       onCreate: commands.callback(AppCommand.newVault),
@@ -177,11 +176,11 @@ class VaultAccessPage extends StatelessWidget {
   }
 
   final VaultAccessState state;
-  final Widget selector;
-  final Widget? feedback, unlockControls;
+  final Widget selector, unlockControls;
+  final Widget? feedback;
   final VoidCallback? onOpen, onCreate;
   final String title;
-  final Key? focusKey;
+  final Key focusKey;
 
   @override
   Widget build(BuildContext context) => EntryTheme(
@@ -249,7 +248,7 @@ class VaultAccessPage extends StatelessWidget {
                       if (unlocking)
                         FocusScope(
                           key: focusKey,
-                          child: unlockControls ?? const SizedBox.shrink(),
+                          child: unlockControls,
                         )
                       else ...[
                         KButton(
