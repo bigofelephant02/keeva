@@ -391,17 +391,24 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     VaultUnlockReceipt receipt,
     Future<void> Function(VaultUnlockReceipt) onRejected,
   ) async {
+    final window = value;
     try {
-      await abandonVaultUnlockReceipt(receipt);
-    } finally {
       try {
-        await onRejected(receipt);
-      } on Exception {
-        // A revoked host may have already returned this exact grant.
+        await abandonVaultUnlockReceipt(receipt);
       } finally {
-        if (!_disposed && identical(value.session, receipt.session)) {
-          clearSession(preserveVaultTitle: true);
-        }
+        await onRejected(receipt);
+      }
+    } catch (_) {
+      if (!_disposed &&
+          identical(value, window) &&
+          selectedSource == receipt.session.selection &&
+          (window.session == null || identical(window.session, receipt.session))) {
+        requireReopeningAfterConnectionLoss();
+      }
+      rethrow;
+    } finally {
+      if (!_disposed && identical(value.session, receipt.session)) {
+        clearSession(preserveVaultTitle: true);
       }
     }
   }

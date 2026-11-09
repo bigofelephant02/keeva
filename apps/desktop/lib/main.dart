@@ -1783,6 +1783,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         final receipt = result.receipt;
         acceptedUnlock = receipt;
         if (!result.isCurrent()) {
+          acceptedUnlock = null;
           await sessionController.rejectUnlock(receipt, revokePresentation);
           return;
         }
@@ -1822,11 +1823,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ));
           }
         } else {
+          var reportedIssue = issue;
           if (acceptedUnlock != null) {
-            await sessionController.rejectUnlock(acceptedUnlock, revokePresentation);
+            try {
+              await sessionController.rejectUnlock(acceptedUnlock, revokePresentation);
+            } on PlatformException catch (revocationIssue) {
+              reportedIssue = revocationIssue;
+            }
           }
-          if (current() && issue.code != 'cancelled') {
-            setState(() => failure(issue));
+          if (current() && reportedIssue.code != 'cancelled') {
+            setState(() => failure(reportedIssue));
           }
         }
       } finally {
