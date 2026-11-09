@@ -208,43 +208,33 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       actionError = null;
     });
     try {
-      final raw = await widget.access.save(
-        next.toMap(),
-        presentation: origin,
-        operation: operation,
-      );
-      if (!current()) return;
-      if (!_preferenceReceipt(raw, origin, operation)) {
-        throw const FormatException('invalid preferences acknowledgment');
-      }
-      final saved = AppPreferences.requireSaveReceipt(raw['preferences'], next);
-      setState(() => value = saved);
-    } on Exception {
-      if (!current()) return;
-      var confirmed = false;
-      try {
-        final events = snapshotEvents;
-        final raw = await widget.access.read();
-        if (!current()) return;
-        final read = _settingsSnapshot(raw);
-        final snapshot = events == snapshotEvents ? read : latestSnapshot;
-        if (snapshot != null && snapshot['presentation'] == origin) {
-          final actual = AppPreferences.parseSnapshot(snapshot['preferences'], expected: next);
-          confirmed =
-              _preferenceReceipt(
-                snapshot['preferenceWrite'],
-                origin,
-                operation,
-              ) &&
-              actual != null;
+      final saved = await AppPreferences.confirmSave(
+        next,
+        write: () async {
+          final raw = await widget.access.save(
+            next.toMap(),
+            presentation: origin,
+            operation: operation,
+          );
+          if (!current() || !_preferenceReceipt(raw, origin, operation)) return null;
+          return raw['preferences'];
+        },
+        readBack: () async {
+          if (!current()) return null;
+          final events = snapshotEvents;
+          final raw = await widget.access.read();
+          if (!current()) return null;
+          final snapshot = events == snapshotEvents ? _settingsSnapshot(raw) : latestSnapshot;
+          if (snapshot == null || snapshot['presentation'] != origin) return null;
           accept(snapshot, updatePreferences: false);
-          if (confirmed && actual != null && current()) setState(() => value = actual);
-        }
-      } on Exception {
-        // Exactly one read, never a second write or an automatic overwrite.
-      }
-      if (current() && !confirmed)
-        setState(() => saveError = AppPreferences.saveUnconfirmedMessage);
+          return _preferenceReceipt(snapshot['preferenceWrite'], origin, operation)
+              ? snapshot['preferences']
+              : null;
+        },
+      );
+      if (current()) setState(() => value = saved);
+    } on Exception {
+      if (current()) setState(() => saveError = AppPreferences.saveUnconfirmedMessage);
     } finally {
       if (current()) {
         final beforeEnable = FocusManager.instance.primaryFocus;

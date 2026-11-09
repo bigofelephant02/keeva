@@ -86,9 +86,10 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     await ensureLoaded();
     final port = _storage;
     final started = ++revision;
-    final saved = AppPreferences.requireSaveReceipt(
-      await port.write(value.toMap()),
+    final saved = await AppPreferences.confirmSave(
       value,
+      write: () => port.write(value.toMap()),
+      readBack: port.read,
     );
     if (!disposed && started == revision) state = saved;
     return saved;

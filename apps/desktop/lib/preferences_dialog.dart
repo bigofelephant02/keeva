@@ -62,6 +62,23 @@ class AppPreferences {
     return saved;
   }
 
+  /// A lost save reply permits one readback of the requested state.
+  static Future<AppPreferences> confirmSave(
+    AppPreferences expected, {
+    required Future<Object?> Function() write,
+    required Future<Object?> Function() readBack,
+  }) async {
+    try {
+      return requireSaveReceipt(await write(), expected);
+    } on Exception {
+      try {
+        return requireSaveReceipt(await readBack(), expected);
+      } on Exception {
+        throw PlatformException(code: 'preferences', message: saveUnconfirmedMessage);
+      }
+    }
+  }
+
   factory AppPreferences.fromMap(Map<String, dynamic>? map) => AppPreferences(
     appearance: ['system', 'light', 'dark'].contains(map?['appearance'])
         ? map!['appearance'] as String
