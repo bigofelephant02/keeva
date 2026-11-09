@@ -289,6 +289,12 @@ void main() {
 
     expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.dark);
     expect(tester.widget<VaultWindow>(find.byType(VaultWindow)).listDensity, 'compact');
+
+    await native('preferencesChanged', {'appearance': 'light'});
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.dark);
+    expect(tester.widget<VaultWindow>(find.byType(VaultWindow)).listDensity, 'compact');
   });
 
   testWidgets('saved appearance is loaded by a new application state', (

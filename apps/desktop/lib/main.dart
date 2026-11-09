@@ -1313,14 +1313,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         });
         return null;
       }
-      if (method == 'preferencesChanged' &&
-          mounted &&
-          arguments is Map) {
-        ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(
-          AppPreferences.fromMap(
-            Map<String, dynamic>.from(arguments),
-          ),
-        );
+      if (method == 'preferencesChanged' && mounted) {
+        ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(arguments);
         return null;
       }
       if (!mounted) return null;

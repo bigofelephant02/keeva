@@ -76,8 +76,12 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     );
   }
 
-  void acceptPlatformUpdate(AppPreferences value) {
+  void acceptPlatformUpdate(Object? snapshot) {
     if (disposed) return;
+    final value = AppPreferences.parseSnapshot(snapshot);
+    if (value == null) {
+      throw PlatformException(code: 'invalid_preferences_snapshot');
+    }
     revision++;
     state = value;
   }
