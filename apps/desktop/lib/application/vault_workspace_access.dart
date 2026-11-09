@@ -48,7 +48,6 @@ abstract interface class VaultWorkspaceAccess {
   Future<void> rememberNavigation(VaultNavigationLocation location);
   Future<EntryMetadata> entryMetadata({String? toggle});
   bool get canCopy;
-  bool get canOpenWebsite;
   Future<bool> exportAttachment(
     String id, int revision, String name, {
     required bool Function() isSelected,
@@ -939,8 +938,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
   }
 
-  @override
-  bool get canOpenWebsite => websiteLauncher != null;
   @override
   Future<bool> openWebsite(
     String id,

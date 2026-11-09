@@ -77,9 +77,6 @@ class _PendingWebsiteAccess implements VaultWorkspaceAccess {
   final requests = <(bool Function(), Completer<bool>)>[];
 
   @override
-  bool get canOpenWebsite => true;
-
-  @override
   Future<bool> openWebsite(
     String id,
     int revision, {

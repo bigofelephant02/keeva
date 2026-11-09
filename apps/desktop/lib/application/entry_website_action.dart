@@ -18,13 +18,15 @@ class EntryWebsiteAction {
     required void Function() onChanged,
     required void Function(PlatformException) onFailure,
   }) async {
-    if (busy || !access.canOpenWebsite || !isCurrent()) return;
+    if (busy || !isCurrent()) return;
     _current = isCurrent;
     bool authorized() => identical(_current, isCurrent) && isCurrent();
     onChanged();
     try {
       final opened = await access.openWebsite(id, revision, isSelected: authorized);
       if (!opened) throw PlatformException(code: 'website');
+    } on UnimplementedError {
+      rethrow;
     } catch (error) {
       if (authorized()) {
         onFailure(

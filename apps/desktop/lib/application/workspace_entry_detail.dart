@@ -176,7 +176,7 @@ class WorkspaceEntryFieldActions {
     final name = field.name;
     final revision = snapshot?.detail.revision.toInt();
     final canAct = access != null && revision != null;
-    final showWebsite = name == 'URL' && access?.canOpenWebsite == true;
+    final showWebsite = name == 'URL';
     bool current() => context.mounted && access?.active == true && isCurrent();
     void report(PlatformException failure) => update(() => onFailure(failure));
 
