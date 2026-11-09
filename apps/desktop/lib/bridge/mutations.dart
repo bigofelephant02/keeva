@@ -78,17 +78,154 @@ Future<frb.BridgeSaveState> mutateVault(
   int? expectedRevision,
   required bool Function() isCurrent,
 }) async {
+  final supplied = expectedRevision ?? _integer(input, 'revision');
+  return _submitMutation(
+    session,
+    access: access,
+    expectedRevision: supplied,
+    isCurrent: isCurrent,
+    run: (scope, revision) async {
+      final kind = _text(input, 'kind');
+      if (kind == 'batch' ||
+          kind.endsWith('_entry') ||
+          ['add_tags', 'remove_tags'].contains(kind)) {
+        List<frb.BridgeEntryMutation> entries;
+        if (kind == 'batch') {
+          _keys(input, {'kind', 'operations'});
+          final operations = input['operations'];
+          if (operations is! List ||
+              operations.isEmpty ||
+              operations.length > 100 ||
+              operations.any((value) => value is! Map))
+            throw _invalid();
+          entries = operations.map((value) => _entry(value as Map)).toList();
+        } else {
+          entries = [_entry(input)];
+        }
+        return frb.mutateEntries(
+          request: scope.request,
+          expectedRevision: revision,
+          operations: entries,
+          policy: scope.policy,
+        );
+      } else if (kind == 'edit_metadata') {
+        if (supplied == null) throw _invalid();
+        _keys(input, {
+          'kind',
+          'revision',
+          'name',
+          'history_max_items',
+          'history_max_size',
+          'recycle_bin_enabled',
+          'confirm_history_pruning',
+        });
+        for (final key in ['recycle_bin_enabled', 'confirm_history_pruning']) {
+          if (input.containsKey(key) && input[key] is! bool) throw _invalid();
+        }
+        final mutation = frb.BridgeVaultMetadataMutation(
+          name: _optionalText(input, 'name'),
+          historyMaxItems: _integer(input, 'history_max_items'),
+          historyMaxSize: _integer(input, 'history_max_size'),
+          recycleBinEnabled: input['recycle_bin_enabled'] as bool?,
+          confirmHistoryPruning: input['confirm_history_pruning'] == true,
+        );
+        return frb.mutateMetadata(
+          request: scope.request,
+          expectedRevision: revision,
+          mutation: mutation,
+          policy: scope.policy,
+        );
+      } else if ([
+        'restore_history',
+        'delete_history',
+        'remove_attachment',
+        'remove_field',
+      ].contains(kind)) {
+        _keys(input, {
+          'kind',
+          'id',
+          'revision',
+          if (['restore_history', 'delete_history'].contains(kind))
+            'index'
+          else
+            'name',
+        });
+        if (supplied == null) throw _invalid();
+        final index = _integer(input, 'index');
+        if (['restore_history', 'delete_history'].contains(kind) &&
+            (index == null || index < 0))
+          throw _invalid();
+        final mutation = frb.BridgeEntryContentMutation(
+          kind: switch (kind) {
+            'restore_history' =>
+              frb.BridgeEntryContentMutationKind.restoreHistory,
+            'delete_history' => frb.BridgeEntryContentMutationKind.deleteHistory,
+            'remove_attachment' =>
+              frb.BridgeEntryContentMutationKind.removeAttachment,
+            _ => frb.BridgeEntryContentMutationKind.removeField,
+          },
+          id: _text(input, 'id'),
+          index: index == null ? null : BigInt.from(index),
+          name: ['restore_history', 'delete_history'].contains(kind)
+              ? null
+              : _text(input, 'name'),
+        );
+        return frb.mutateEntryContent(
+          request: scope.request,
+          expectedRevision: revision,
+          mutation: mutation,
+          policy: scope.policy,
+        );
+      } else if (kind == 'empty_recycle_bin') {
+        _keys(input, {'kind'});
+        return frb.emptyRecycleBin(
+          request: scope.request,
+          expectedRevision: revision,
+          policy: scope.policy,
+        );
+      } else {
+        throw _invalid();
+      }
+    },
+  );
+}
+
+Future<frb.BridgeSaveState> mutateVaultGroup(
+  BridgeUnlockState session,
+  frb.BridgeGroupMutation mutation, {
+  required SafeWriteAccess access,
+  int? expectedRevision,
+  required bool Function() isCurrent,
+}) => _submitMutation(
+  session,
+  access: access,
+  expectedRevision: expectedRevision,
+  isCurrent: isCurrent,
+  run: (scope, revision) => frb.mutateGroup(
+    request: scope.request,
+    expectedRevision: revision,
+    mutation: mutation,
+    policy: scope.policy,
+  ),
+);
+
+Future<frb.BridgeSaveState> _submitMutation(
+  BridgeUnlockState session, {
+  required SafeWriteAccess access,
+  required int? expectedRevision,
+  required bool Function() isCurrent,
+  required Future<frb.BridgeSaveState> Function(SafeWriteScope, BigInt) run,
+}) async {
   if (!isCurrent()) throw _revoked();
   final scope = await prepareSafeWriteScope(
     session,
     isCurrent: isCurrent,
     access: access,
   );
-  final supplied = expectedRevision ?? _integer(input, 'revision');
   BigInt revision;
-  if (supplied != null) {
-    if (supplied < 0) throw _invalid();
-    revision = BigInt.from(supplied);
+  if (expectedRevision != null) {
+    if (expectedRevision < 0) throw _invalid();
+    revision = BigInt.from(expectedRevision);
   } else {
     try {
       final state = await frb.queryVaultSettings(
@@ -109,139 +246,9 @@ Future<frb.BridgeSaveState> mutateVault(
     }
   }
   if (!isCurrent()) throw _revoked();
-  final kind = _text(input, 'kind');
   final frb.BridgeSaveState state;
   try {
-    if (kind == 'batch' ||
-        kind.endsWith('_entry') ||
-        ['add_tags', 'remove_tags'].contains(kind)) {
-      List<frb.BridgeEntryMutation> entries;
-      if (kind == 'batch') {
-        _keys(input, {'kind', 'operations'});
-        final operations = input['operations'];
-        if (operations is! List ||
-            operations.isEmpty ||
-            operations.length > 100 ||
-            operations.any((value) => value is! Map))
-          throw _invalid();
-        entries = operations.map((value) => _entry(value as Map)).toList();
-      } else {
-        entries = [_entry(input)];
-      }
-      state = await frb.mutateEntries(
-        request: scope.request,
-        expectedRevision: revision,
-        operations: entries,
-        policy: scope.policy,
-      );
-    } else if (kind.endsWith('_group')) {
-      final groupKind = switch (kind) {
-        'create_group' => frb.BridgeGroupMutationKind.create,
-        'rename_group' => frb.BridgeGroupMutationKind.rename,
-        'move_group' => frb.BridgeGroupMutationKind.move,
-        'trash_group' => frb.BridgeGroupMutationKind.trash,
-        'restore_group' => frb.BridgeGroupMutationKind.restore,
-        'delete_group' => frb.BridgeGroupMutationKind.delete,
-        _ => throw _invalid(),
-      };
-      _keys(input, {
-        'kind',
-        if (kind != 'create_group') 'id',
-        if (['create_group', 'move_group'].contains(kind)) 'parent',
-        if (['create_group', 'rename_group'].contains(kind)) 'name',
-        if (kind == 'rename_group') 'tags',
-      });
-      final mutation = frb.BridgeGroupMutation(
-        kind: groupKind,
-        id: kind == 'create_group' ? null : _text(input, 'id'),
-        parent: _optionalText(input, 'parent'),
-        name: _optionalText(input, 'name'),
-        tags: input.containsKey('tags') ? _tags(input) : null,
-      );
-      state = await frb.mutateGroup(
-        request: scope.request,
-        expectedRevision: revision,
-        mutation: mutation,
-        policy: scope.policy,
-      );
-    } else if (kind == 'edit_metadata') {
-      if (supplied == null) throw _invalid();
-      _keys(input, {
-        'kind',
-        'revision',
-        'name',
-        'history_max_items',
-        'history_max_size',
-        'recycle_bin_enabled',
-        'confirm_history_pruning',
-      });
-      for (final key in ['recycle_bin_enabled', 'confirm_history_pruning']) {
-        if (input.containsKey(key) && input[key] is! bool) throw _invalid();
-      }
-      final mutation = frb.BridgeVaultMetadataMutation(
-        name: _optionalText(input, 'name'),
-        historyMaxItems: _integer(input, 'history_max_items'),
-        historyMaxSize: _integer(input, 'history_max_size'),
-        recycleBinEnabled: input['recycle_bin_enabled'] as bool?,
-        confirmHistoryPruning: input['confirm_history_pruning'] == true,
-      );
-      state = await frb.mutateMetadata(
-        request: scope.request,
-        expectedRevision: revision,
-        mutation: mutation,
-        policy: scope.policy,
-      );
-    } else if ([
-      'restore_history',
-      'delete_history',
-      'remove_attachment',
-      'remove_field',
-    ].contains(kind)) {
-      _keys(input, {
-        'kind',
-        'id',
-        'revision',
-        if (['restore_history', 'delete_history'].contains(kind))
-          'index'
-        else
-          'name',
-      });
-      if (supplied == null) throw _invalid();
-      final index = _integer(input, 'index');
-      if (['restore_history', 'delete_history'].contains(kind) &&
-          (index == null || index < 0))
-        throw _invalid();
-      final mutation = frb.BridgeEntryContentMutation(
-        kind: switch (kind) {
-          'restore_history' =>
-            frb.BridgeEntryContentMutationKind.restoreHistory,
-          'delete_history' => frb.BridgeEntryContentMutationKind.deleteHistory,
-          'remove_attachment' =>
-            frb.BridgeEntryContentMutationKind.removeAttachment,
-          _ => frb.BridgeEntryContentMutationKind.removeField,
-        },
-        id: _text(input, 'id'),
-        index: index == null ? null : BigInt.from(index),
-        name: ['restore_history', 'delete_history'].contains(kind)
-            ? null
-            : _text(input, 'name'),
-      );
-      state = await frb.mutateEntryContent(
-        request: scope.request,
-        expectedRevision: revision,
-        mutation: mutation,
-        policy: scope.policy,
-      );
-    } else if (kind == 'empty_recycle_bin') {
-      _keys(input, {'kind'});
-      state = await frb.emptyRecycleBin(
-        request: scope.request,
-        expectedRevision: revision,
-        policy: scope.policy,
-      );
-    } else {
-      throw _invalid();
-    }
+    state = await run(scope, revision);
   } on frb.BridgeSaveError catch (error) {
     final stable = saveError(error);
     throw PlatformException(

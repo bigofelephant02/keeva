@@ -196,19 +196,29 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     Map<String, dynamic> mutation,
     int? revision, {
     required bool Function() isCurrent,
-  }) async {
+  }) => _mutate(revision, isCurrent, (access, confirmed, current) => mutateVault(
+    session, mutation, access: access, expectedRevision: confirmed, isCurrent: current,
+  ));
+
+  Future<core.BridgeSaveState> mutateGroup(
+    core.BridgeGroupMutation mutation, {
+    required bool Function() isCurrent,
+  }) => _mutate(null, isCurrent, (access, confirmed, current) => mutateVaultGroup(
+    session, mutation, access: access, expectedRevision: confirmed, isCurrent: current,
+  ));
+
+  Future<core.BridgeSaveState> _mutate(
+    int? revision,
+    bool Function() isCurrent,
+    Future<core.BridgeSaveState> Function(SafeWriteAccess, int?, bool Function()) run,
+  ) async {
     final access = writeAccess?.call();
     if (access == null) throw _documentWriteUnavailable();
     bool current() => active && isCurrent();
     final confirmed = await _authorizeMutation(revision, current);
-    return withWriteAccess(session, access, () => mutateVault(
-      session,
-      mutation,
-      access: access,
-      expectedRevision: confirmed,
-      isCurrent: current,
-    ));
+    return withWriteAccess(session, access, () => run(access, confirmed, current));
   }
+
   Future<core.BridgeStructuralHistory> structuralHistory({
     required bool Function() isCommandCurrent,
   }) {

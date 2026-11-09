@@ -158,26 +158,32 @@ void main() {
       if (kind.contains('tags')) expect(entry.tags, ['one', 'two']);
     });
   }
-  for (final kind in [
-    'create_group',
-    'rename_group',
-    'move_group',
-    'trash_group',
-    'restore_group',
-    'delete_group',
-  ]) {
-    test('typed group $kind', () async {
-      await mutate({
-        'kind': kind,
-        if (kind != 'create_group') 'id': 'group',
-        if (['create_group', 'move_group'].contains(kind)) 'parent': 'parent',
-        if (['create_group', 'rename_group'].contains(kind)) 'name': 'Name',
-        if (kind == 'rename_group') 'tags': ['group-tag'],
-      });
+  Future<frb.BridgeSaveState> mutateGroup(frb.BridgeGroupMutation mutation) =>
+      mutateVaultGroup(
+        session,
+        mutation,
+        access: macosSafeWriteAccess,
+        isCurrent: () => current,
+      );
+  for (final kind in frb.BridgeGroupMutationKind.values) {
+    test('typed group ${kind.name}', () async {
+      final mutation = frb.BridgeGroupMutation(
+        kind: kind,
+        id: kind == frb.BridgeGroupMutationKind.create ? null : 'group',
+        parent: switch (kind) {
+          frb.BridgeGroupMutationKind.create || frb.BridgeGroupMutationKind.move => 'parent',
+          _ => null,
+        },
+        name: switch (kind) {
+          frb.BridgeGroupMutationKind.create || frb.BridgeGroupMutationKind.rename => 'Name',
+          _ => null,
+        },
+        tags: kind == frb.BridgeGroupMutationKind.rename ? ['group-tag'] : null,
+      );
+      await mutateGroup(mutation);
       expect(api.endpoint, 'group');
       expect(api.calls, 1);
-      final value = api.payload as frb.BridgeGroupMutation;
-      if (kind == 'rename_group') expect(value.tags, ['group-tag']);
+      expect(api.payload, same(mutation));
     });
   }
   test(
@@ -314,7 +320,11 @@ void main() {
       phase: frb.BridgeSavePhase.dirty,
     );
     await expectLater(
-      mutate({'kind': 'rename_group', 'id': 'one', 'name': 'same'}),
+      mutateGroup(const frb.BridgeGroupMutation(
+        kind: frb.BridgeGroupMutationKind.rename,
+        id: 'one',
+        name: 'same',
+      )),
       throwsA(
         isA<PlatformException>().having(
           (e) => e.code,

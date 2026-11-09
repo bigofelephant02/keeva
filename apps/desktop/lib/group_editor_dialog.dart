@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import 'application/mutation_save.dart';
+import 'src/rust/api.dart' show BridgeGroupMutation, BridgeGroupMutationKind;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
@@ -111,7 +112,7 @@ Widget groupEditorMutation({
   required bool Function() isStaged,
   required bool Function() retryBlocked,
   required Future<MutationSaveResult> Function(
-    Map<String, dynamic>,
+    BridgeGroupMutation,
     bool Function(),
   )
   confirm,
@@ -150,18 +151,25 @@ Widget groupEditorMutation({
                   error = null;
                 });
                 try {
-                  final result = await confirm({
-                    'kind': id == null ? 'create_group' : 'rename_group',
-                    if (id == null) 'parent': parent else 'id': id,
-                    'name': name.text,
-                    if (id != null)
-                      'tags': tags.text
-                          .split(RegExp(r'[,，]'))
-                          .map((value) => value.trim())
-                          .where((value) => value.isNotEmpty)
-                          .toSet()
-                          .toList(),
-                  }, current);
+                  final result = await confirm(
+                    BridgeGroupMutation(
+                      kind: id == null
+                          ? BridgeGroupMutationKind.create
+                          : BridgeGroupMutationKind.rename,
+                      id: id,
+                      parent: id == null ? parent : null,
+                      name: name.text,
+                      tags: id == null
+                          ? null
+                          : tags.text
+                              .split(RegExp(r'[,，]'))
+                              .map((value) => value.trim())
+                              .where((value) => value.isNotEmpty)
+                              .toSet()
+                              .toList(),
+                    ),
+                    current,
+                  );
                   if (!current()) return;
                   switch (result) {
                     case MutationSaveResult.revoked:

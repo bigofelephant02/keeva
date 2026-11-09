@@ -2054,7 +2054,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<bool?> saveConfirmedMutation(
     Map<String, dynamic> current,
-    Map<String, dynamic> mutation, {
+    Future<BridgeSaveState> Function() submit, {
     required bool Function() isCurrent,
   }) async {
     final coordinator = mutationCoordinator(current, operation);
@@ -2065,7 +2065,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         final result = await coordinator.run(
           staged: staged,
           isCurrent: isCurrent,
-          submit: () => submitStructureMutation(current, mutation),
+          submit: submit,
           save: (revision) => saveBoundSession(current, expectedRevision: revision),
           onStaged: (candidateDirty) {
             publishMutationReceipt(coordinator, current);
@@ -2970,6 +2970,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<BridgeSaveState> submitStructureMutation(
     Map<String, dynamic> current,
     Map<String, dynamic> mutation,
+  ) => submitVaultMutation(current, (workspace, isCurrent) =>
+      workspace.mutateStructure(mutation, null, isCurrent: isCurrent));
+
+  Future<BridgeSaveState> submitGroupMutation(
+    Map<String, dynamic> current,
+    BridgeGroupMutation mutation,
+  ) => submitVaultMutation(current, (workspace, isCurrent) =>
+      workspace.mutateGroup(mutation, isCurrent: isCurrent));
+
+  Future<BridgeSaveState> submitVaultMutation(
+    Map<String, dynamic> current,
+    Future<BridgeSaveState> Function(RustVaultWorkspaceAccess, bool Function()) submit,
   ) async {
     requireConfirmedMutationState();
     final started = operation;
@@ -2977,11 +2989,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (workspace == null) {
       throw PlatformException(code: 'core_4', message: '修改操作已失效');
     }
-    final accepted = await workspace.mutateStructure(
-      mutation,
-      null,
-      isCurrent: () =>
-          mounted && started == operation && identical(current, token),
+    final accepted = await submit(
+      workspace,
+      () => mounted && started == operation && identical(current, token),
     );
     if (mounted && started == operation && identical(current, token)) {
       pendingStructuralUndo = null;
@@ -3639,7 +3649,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       confirm: (mutation, isCurrent) => coordinator.run(
         staged: staged,
         isCurrent: isCurrent,
-        submit: () => submitStructureMutation(current!, mutation),
+        submit: () => submitGroupMutation(current!, mutation),
         save: (revision) => saveBoundSession(current!, expectedRevision: revision),
         onStaged: (candidateDirty) {
           publishMutationReceipt(coordinator, current);
@@ -3721,11 +3731,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       try {
         final result = await saveConfirmedMutation(
           current!,
-          {
-            'kind': 'move_group',
-            'id': id,
-            'parent': target['parent'] == null ? null : dropTarget,
-          },
+          () => submitGroupMutation(current!, BridgeGroupMutation(
+            kind: BridgeGroupMutationKind.move,
+            id: id,
+            parent: target['parent'] == null ? null : dropTarget,
+          )),
           isCurrent: valid,
         );
         if (!valid() || result == null) return;
@@ -3770,11 +3780,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       confirm: (target, isCurrent) => coordinator.run(
         staged: staged,
         isCurrent: isCurrent,
-        submit: () => submitStructureMutation(current!, {
-          'kind': group == null ? 'move_entry' : 'move_group',
-          'id': id,
-          group == null ? 'group' : 'parent': target,
-        }),
+        submit: () => group == null
+            ? submitStructureMutation(current!, {'kind': 'move_entry', 'id': id, 'group': target})
+            : submitGroupMutation(current!, BridgeGroupMutation(
+                kind: BridgeGroupMutationKind.move,
+                id: id,
+                parent: target,
+              )),
         save: (revision) => saveBoundSession(current!, expectedRevision: revision),
         onStaged: (candidateDirty) {
           publishMutationReceipt(coordinator, current);
@@ -3907,7 +3919,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return coordinator.run(
             staged: staged,
             isCurrent: isCurrent,
-            submit: () => submitStructureMutation(current!, mutation),
+            submit: () => group == null || kind == 'empty_recycle_bin'
+                ? submitStructureMutation(current!, mutation)
+                : submitGroupMutation(current!, BridgeGroupMutation(
+                    kind: switch (kind) {
+                      'trash_group' => BridgeGroupMutationKind.trash,
+                      'restore_group' => BridgeGroupMutationKind.restore,
+                      'delete_group' => BridgeGroupMutationKind.delete,
+                      _ => throw StateError('Unsupported group operation: $kind'),
+                    },
+                    id: id,
+                  )),
             save: (revision) => saveBoundSession(current!, expectedRevision: revision),
             onStaged: (candidateDirty) {
               publishMutationReceipt(coordinator, current);
@@ -4622,11 +4644,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             )
           : await saveConfirmedMutation(
               current,
-              {
+              () => submitStructureMutation(current, {
                 'kind': 'remove_attachment',
                 'id': id,
                 ...args,
-              },
+              }),
               isCurrent: valid,
             );
       if (!valid() || result != true) return false;
