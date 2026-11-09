@@ -3,14 +3,19 @@
 //! authorized scopes, the clock and the already-encrypted source bytes.
 use std::{
     collections::BTreeMap,
-    fs::{self, File, OpenOptions},
+    fs::File,
     io::{self, Read, Write},
+    os::fd::BorrowedFd,
+    sync::{Arc, Mutex, OnceLock, Weak},
+};
+#[cfg(test)]
+use std::{
+    fs::{self, OpenOptions},
     os::{
-        fd::{AsFd, BorrowedFd},
+        fd::AsFd,
         unix::fs::{OpenOptionsExt, PermissionsExt},
     },
     path::Path,
-    sync::{Arc, Mutex, OnceLock, Weak},
 };
 use vault_application::backup::{
     BackupDescriptor, BackupIndex, BackupKind, BackupPoint, MAX_INDEX_BYTES, rotation_keep,
@@ -80,12 +85,13 @@ pub struct BackupWorkspace<'a> {
     vault_id: String,
     limit: usize,
     // Same process, same directory inode and vault: protect index RMW across
-    // both Native entry points. This is not an interprocess file lock/authority.
+    // cooperating callers. This is not an interprocess file lock/authority.
     operation_lock: Arc<Mutex<()>>,
 }
 
+#[cfg(test)]
 impl BackupWorkspace<'static> {
-    pub fn open(root: &Path, vault_id: &str, limit: usize) -> Result<Self, BackupError> {
+    fn open(root: &Path, vault_id: &str, limit: usize) -> Result<Self, BackupError> {
         let index = BackupIndex::new(vault_id, limit).map_err(|_| BackupError::Invalid)?;
         fs::create_dir_all(root).map_err(|_| BackupError::Io)?;
         let directory = OpenOptions::new()
@@ -125,23 +131,6 @@ impl<'a> BackupWorkspace<'a> {
         vault_id: &str,
         limit: usize,
     ) -> Result<Self, BackupError> {
-        Self::bind_mode(descriptor, fence, vault_id, limit, true)
-    }
-    /// Browsing/verification must never create an index or rotate snapshots.
-    pub fn bind_read_only(
-        descriptor: BorrowedFd<'a>,
-        fence: &'a dyn NamespaceFence,
-        vault_id: &str,
-    ) -> Result<Self, BackupError> {
-        Self::bind_mode(descriptor, fence, vault_id, 100, false)
-    }
-    fn bind_mode(
-        descriptor: BorrowedFd<'a>,
-        fence: &'a dyn NamespaceFence,
-        vault_id: &str,
-        limit: usize,
-        initialize: bool,
-    ) -> Result<Self, BackupError> {
         let index = BackupIndex::new(vault_id, limit).map_err(|_| BackupError::Invalid)?;
         fence.check().map_err(|error| {
             fence.observe_io_error(&error);
@@ -160,9 +149,7 @@ impl<'a> BackupWorkspace<'a> {
             limit,
             operation_lock,
         };
-        if initialize {
-            workspace.initialize()?;
-        }
+        workspace.initialize()?;
         Ok(workspace)
     }
     fn initialize(&self) -> Result<(), BackupError> {
@@ -179,7 +166,8 @@ impl<'a> BackupWorkspace<'a> {
         }
     }
 
-    pub fn vault_id(&self) -> &str {
+    #[cfg(test)]
+    fn vault_id(&self) -> &str {
         &self.vault_id
     }
 
@@ -187,7 +175,7 @@ impl<'a> BackupWorkspace<'a> {
         format!("index-{}.json", self.vault_id)
     }
 
-    pub fn load_index(&self) -> Result<BackupIndex, BackupError> {
+    fn load_index(&self) -> Result<BackupIndex, BackupError> {
         let (bytes, legacy) = match self.root.read_bounded(&self.index_name(), MAX_INDEX_BYTES) {
             Ok(bytes) => (bytes, false),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -208,7 +196,7 @@ impl<'a> BackupWorkspace<'a> {
             return Err(BackupError::Corrupt);
         }
         // The current preference controls the next rotation. Merely changing
-        // settings or browsing never removes older snapshots.
+        // settings never removes older snapshots.
         let mut current =
             BackupIndex::new(&self.vault_id, self.limit).map_err(|_| BackupError::Invalid)?;
         if stored.vault_id() == self.vault_id {
@@ -233,7 +221,8 @@ impl<'a> BackupWorkspace<'a> {
     /// Write the encrypted bytes first, then atomically replace the index. Old
     /// files are removed only after the new index is durable; a crash can leave
     /// an orphan backup but never an index pointing at missing bytes.
-    pub fn create_snapshot(
+    #[cfg(test)]
+    fn create_snapshot(
         &self,
         now: u64,
         kind: BackupKind,
@@ -400,12 +389,13 @@ impl<'a> BackupWorkspace<'a> {
 
     /// True when no automatic/high-risk backup has been recorded for the UTC
     /// day containing `now`. Manual points never suppress the daily snapshot.
-    pub fn automatic_due(&self, now: u64) -> Result<bool, BackupError> {
+    #[cfg(test)]
+    fn automatic_due(&self, now: u64) -> Result<bool, BackupError> {
         let index = self.load_index()?;
         Ok(Self::daily_snapshot(&index, now).is_none())
     }
 
-    pub fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {
+    fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {
         self.validate_name(name)?;
         let metadata = self.root.metadata(name).map_err(|_| BackupError::Io)?;
         if FileType::from_raw_mode(metadata.st_mode) != FileType::RegularFile
@@ -417,14 +407,16 @@ impl<'a> BackupWorkspace<'a> {
         Ok(metadata.st_size as u64)
     }
 
-    pub fn read_snapshot(&self, name: &str) -> Result<Vec<u8>, BackupError> {
+    #[cfg(test)]
+    fn read_snapshot(&self, name: &str) -> Result<Vec<u8>, BackupError> {
         self.validate_name(name)?;
         self.root
             .read_bounded(name, MAX_BACKUP_BYTES)
             .map_err(|_| BackupError::Io)
     }
 
-    pub fn remove_snapshot(&self, name: &str) -> Result<(), BackupError> {
+    #[cfg(test)]
+    fn remove_snapshot(&self, name: &str) -> Result<(), BackupError> {
         self.validate_name(name)?;
         let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
         self.root.remove(name).map_err(|_| BackupError::Io)
@@ -455,6 +447,7 @@ impl<'a> BackupWorkspace<'a> {
 }
 
 enum BackupRoot<'a> {
+    #[cfg(test)]
     Private(File),
     Authorized {
         descriptor: BorrowedFd<'a>,
@@ -465,32 +458,37 @@ enum BackupRoot<'a> {
 impl BackupRoot<'_> {
     fn descriptor(&self) -> BorrowedFd<'_> {
         match self {
+            #[cfg(test)]
             Self::Private(file) => file.as_fd(),
             Self::Authorized { descriptor, .. } => *descriptor,
         }
     }
     fn observed<T>(&self, result: io::Result<T>) -> io::Result<T> {
-        if let (Err(error), Self::Authorized { fence, .. }) = (&result, self) {
-            fence.observe_io_error(error);
+        match (&result, self) {
+            (Err(error), Self::Authorized { fence, .. }) => fence.observe_io_error(error),
+            _ => {}
         }
         result
     }
     fn check(&self) -> io::Result<()> {
-        if let Self::Authorized {
-            descriptor,
-            identity,
-            fence,
-        } = self
-        {
-            self.observed(fence.check())?;
-            if directory_identity(*descriptor, false)
-                .map_err(|_| io::Error::other("backup directory unavailable"))?
-                != *identity
-            {
-                return Err(io::Error::other("backup directory changed"));
+        match self {
+            #[cfg(test)]
+            Self::Private(_) => Ok(()),
+            Self::Authorized {
+                descriptor,
+                identity,
+                fence,
+            } => {
+                self.observed(fence.check())?;
+                if directory_identity(*descriptor, false)
+                    .map_err(|_| io::Error::other("backup directory unavailable"))?
+                    != *identity
+                {
+                    return Err(io::Error::other("backup directory changed"));
+                }
+                Ok(())
             }
         }
-        Ok(())
     }
     fn metadata(&self, name: &str) -> io::Result<fd_fs::Stat> {
         self.check()?;
@@ -536,6 +534,7 @@ impl BackupRoot<'_> {
     fn mutate(&self, operation: NamespaceMutation<'_>) -> io::Result<()> {
         self.check()?;
         self.observed(match self {
+            #[cfg(test)]
             Self::Private(_) => operation.execute(),
             Self::Authorized { fence, .. } => fence.publish(operation),
         })
