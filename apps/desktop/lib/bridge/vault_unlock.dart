@@ -140,7 +140,6 @@ Future<frb.BridgeVaultUnlock> authenticateVaultPassword({
 }
 
 int _ordinaryAttempt = 0;
-bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
 
 Future<void> _endOrdinaryUnlock(
   VaultUnlockAccess access, {
@@ -172,9 +171,13 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       (!restore && _ordinaryAttempt == _maximum))
     throw _staleUnlock();
   final attempt = restore ? null : 'vault-unlock-${++_ordinaryAttempt}';
-  Map<String, dynamic>? scope;
+  final VaultUnlockScope scope;
   try {
     scope = await access.prepare(selection, attempt);
+  } on UnimplementedError {
+    if (attempt != null)
+      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
+    rethrow;
   } on PlatformException {
     if (attempt != null)
       await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
@@ -184,73 +187,48 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
     throw PlatformException(code: 'unlock', message: '无法准备解锁，请重新打开密码库');
   }
-  if (!isCurrent()) {
-    if (attempt != null)
-      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
-    throw _staleUnlock();
-  }
-  if (scope == null ||
-      !_positive(scope['host']) ||
-      !_positive(scope['source']) ||
-      scope['selection'] != selection ||
-      scope['requestEditable'] is! bool ||
-      scope['ticket'] is! String ||
-      (scope['ticket'] as String).isEmpty ||
-      (scope['ticket'] as String).length > 256 ||
-      (!restore && scope['ticket'] != attempt) ||
-      (!restore && !_positive(scope['unlockAttempt'])) ||
-      (!restore &&
-          scope['existingGrantRegistration'] != null &&
-          !_positive(scope['existingGrantRegistration'])) ||
-      (restore &&
-          (scope['registration'] is! int ||
-              (scope['registration'] as int) <= 0))) {
-    if (attempt != null)
-      await _endOrdinaryUnlock(access, selection: selection, ticket: attempt);
-    throw PlatformException(code: 'invalid', message: '无法确认密码库文件，请重新打开');
-  }
   frb.BridgeVaultUnlock? unlocked;
   frb.BridgeRecoveryUnlock? restored;
   frb.BridgeEditingAuthorization? ordinaryWriter;
-  final ordinaryRegistration = restore
-      ? null
-      : scope['existingGrantRegistration'] as int?;
+  final ordinaryRegistration = scope.existingGrantRegistration;
+  final host = BigInt.from(scope.host), source = BigInt.from(scope.source);
   var published = false;
   try {
+    if (!isCurrent() || scope.selection != selection) throw _staleUnlock();
     if (restore) {
       restored = await frb.restoreVault(
-        hostHandle: BigInt.from(scope['host'] as int),
-        sourceHandle: BigInt.from(scope['source'] as int),
-        registration: BigInt.from(scope['registration'] as int),
+        hostHandle: host,
+        sourceHandle: source,
+        registration: BigInt.from(scope.registration!),
         password: password,
       );
       unlocked = recoveredVaultUnlock(restored);
     } else if (quick) {
       unlocked = await frb.quickUnlockVault(
-        hostHandle: BigInt.from(scope['host'] as int),
-        sourceHandle: BigInt.from(scope['source'] as int),
-        unlockAttempt: BigInt.from(scope['unlockAttempt'] as int),
-        requestEditable: scope['requestEditable'] as bool,
+        hostHandle: host,
+        sourceHandle: source,
+        unlockAttempt: BigInt.from(scope.unlockAttempt!),
+        requestEditable: scope.requestEditable,
       );
     } else {
       unlocked = await authenticateVaultPassword(
-        host: BigInt.from(scope['host'] as int),
-        source: BigInt.from(scope['source'] as int),
-        registeredAttempt: BigInt.from(scope['unlockAttempt'] as int),
+        host: host,
+        source: source,
+        registeredAttempt: BigInt.from(scope.unlockAttempt!),
         password: password,
-        requestEditable: scope['requestEditable'] as bool,
+        requestEditable: scope.requestEditable,
       );
     }
     if (!isCurrent()) throw _staleUnlock();
     final session = verifyVaultUnlockSession(
       unlocked,
-      host: BigInt.from(scope['host'] as int),
-      source: BigInt.from(scope['source'] as int),
+      host: host,
+      source: source,
       selection: selection,
-      requestEditable: scope['requestEditable'] as bool,
+      requestEditable: scope.requestEditable,
     );
     if (restored != null &&
-        (restored.registration != BigInt.from(scope['registration'] as int) ||
+        (restored.registration != BigInt.from(scope.registration!) ||
             restored.writer <= BigInt.zero ||
             restored.writer > _maximumHandle ||
             restored.authority <= BigInt.zero ||
@@ -262,7 +240,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
         adopt: (receipt) => access.adoptWriter(
           receipt,
           selection: selection,
-          ticket: scope['ticket'] as String,
+          ticket: scope.ticket,
         ),
         session: session,
         source: unlocked.source.toInt(),
@@ -275,8 +253,8 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
     final accepted = await access.activate(
       unlocked,
       selection: selection,
-      ticket: scope['ticket'] as String,
-      unlockAttempt: restore ? null : scope['unlockAttempt'] as int,
+      ticket: scope.ticket,
+      unlockAttempt: scope.unlockAttempt,
       registration: restored?.registration.toInt() ??
           (ordinaryWriter == null ? null : ordinaryRegistration),
       writer: (restored?.writer ?? ordinaryWriter?.writer)?.toInt(),
@@ -295,6 +273,8 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
     throw quickUnlockError(error);
   } on frb.BridgeRecoveryUnlockError catch (error) {
     throw recoveryUnlockError(error);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {
@@ -321,9 +301,9 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       try {
         await access.endScope(
           selection: selection,
-          ticket: scope['ticket'] as String,
+          ticket: scope.ticket,
           restoring: true,
-          registration: scope['registration'] as int,
+          registration: scope.registration,
         );
       } catch (_) {
         // A successful activation or later source already closed this scope.
@@ -331,8 +311,8 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
     }
     if (!published &&
         unlocked != null &&
-        unlocked.host == BigInt.from(scope['host'] as int) &&
-        unlocked.source == BigInt.from(scope['source'] as int) &&
+        unlocked.host == host &&
+        unlocked.source == source &&
         unlocked.sessionHandle > BigInt.zero &&
         unlocked.epoch > BigInt.zero) {
       if (unlocked.sessionHandle <= BigInt.from(0x7fffffffffffffff) &&

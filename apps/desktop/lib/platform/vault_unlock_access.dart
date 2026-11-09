@@ -4,9 +4,21 @@ import '../bridge/editing_state.dart';
 import '../src/rust/api.dart'
     show BridgeEditingAuthorization, BridgeVaultUnlock;
 
+/// Opaque Rust source and the platform lease for this unlock attempt.
+typedef VaultUnlockScope = ({
+  int host,
+  int source,
+  String selection,
+  String ticket,
+  bool requestEditable,
+  int? unlockAttempt,
+  int? registration,
+  int? existingGrantRegistration,
+});
+
 /// Transports the native file scope and the Rust receipts for an unlock.
 abstract interface class VaultUnlockAccess {
-  Future<Map<String, dynamic>?> prepare(String selection, String? attempt);
+  Future<VaultUnlockScope> prepare(String selection, String? attempt);
   Future<bool> adoptWriter(
     BridgeEditingAuthorization receipt, {
     required String selection,
@@ -36,11 +48,44 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
   final MethodChannel channel;
 
   @override
-  Future<Map<String, dynamic>?> prepare(String selection, String? attempt) =>
-      channel.invokeMapMethod<String, dynamic>(
-        attempt == null ? 'prepareRestoreUnlock' : 'prepareUnlock',
-        {'selection': selection, if (attempt != null) 'attempt': attempt},
-      );
+  Future<VaultUnlockScope> prepare(String selection, String? attempt) async {
+    final raw = await channel.invokeMapMethod<String, dynamic>(
+      attempt == null ? 'prepareRestoreUnlock' : 'prepareUnlock',
+      {'selection': selection, if (attempt != null) 'attempt': attempt},
+    );
+    final host = raw?['host'], source = raw?['source'];
+    final ticket = raw?['ticket'], editable = raw?['requestEditable'];
+    final unlockAttempt = raw?['unlockAttempt'];
+    final registration = raw?['registration'];
+    final existingGrant = raw?['existingGrantRegistration'];
+    if (!_positive(host) ||
+        !_positive(source) ||
+        raw?['selection'] != selection ||
+        editable is! bool ||
+        ticket is! String ||
+        ticket.isEmpty ||
+        ticket.length > 256 ||
+        (attempt == null
+            ? !_positive(registration)
+            : ticket != attempt ||
+                !_positive(unlockAttempt) ||
+                (existingGrant != null && !_positive(existingGrant)))) {
+      throw PlatformException(code: 'invalid', message: '无法确认密码库文件，请重新打开');
+    }
+    return (
+      host: host as int,
+      source: source as int,
+      selection: selection,
+      ticket: ticket,
+      requestEditable: editable,
+      unlockAttempt: attempt == null ? null : unlockAttempt as int,
+      registration: attempt == null ? registration as int : null,
+      existingGrantRegistration: attempt == null ? null : existingGrant as int?,
+    );
+  }
+
+  static bool _positive(Object? value) =>
+      value is int && value > 0 && value <= 0x7fffffffffffffff;
 
   @override
   Future<bool> adoptWriter(
