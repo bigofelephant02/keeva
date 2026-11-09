@@ -3415,6 +3415,7 @@ void main() {
           expect(find.text('密码库已锁定，请重新打开。'), findsNothing);
         } else {
           expect(find.text('连接已中断，请重新打开密码库。'), findsOneWidget);
+          expect(find.byKey(const Key('unlock')), findsNothing);
         }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());

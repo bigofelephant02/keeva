@@ -90,6 +90,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   String? get selectedSource => _selection?.id;
   String? get selectedFilename => _selection?.filename;
 
+  bool _connectionInterrupted = false;
+  bool get connectionInterrupted => _connectionInterrupted;
+
+  void requireReopeningAfterConnectionLoss() {
+    _connectionInterrupted = true;
+  }
+
   String? _vaultTitle;
   String? get vaultTitle => _vaultTitle;
 
@@ -456,6 +463,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   /// Commit a checked file selection and discard the previous workspace.
   void publishSelection(VaultLocation location, {VoidCallback? revokeCapabilities}) {
+    _connectionInterrupted = false;
     clearSession(
       selection: (id: location.selection, filename: location.name),
       revokeCapabilities: revokeCapabilities,
@@ -472,6 +480,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     try {
       closeSource?.call();
     } finally {
+      if (!retainSelection) _connectionInterrupted = false;
       clearSession(
         revokePending: true,
         preserveVaultTitle: retainSelection,

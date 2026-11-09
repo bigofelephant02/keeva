@@ -11,6 +11,7 @@ import 'action_registry.dart';
 import '../bridge/vault_unlock.dart' show invalidVaultPassword;
 
 const missingVaultPassword = '请输入主密码';
+const vaultConnectionInterruptedMessage = '连接已中断，请重新打开密码库。';
 
 /// Presentation projection of the host's entry state.
 enum VaultAccessPhase { loading, welcome, unlock }
@@ -70,17 +71,22 @@ class VaultAccessPresentation {
   final ValueChanged<String>? unlock;
   final VoidCallback? quickUnlock;
 
-  Widget buildPage(ActionRegistry commands) {
-    final passwordError = name != null && error == invalidVaultPassword ? error : null;
+  Widget buildPage(ActionRegistry commands, {bool requireReopen = false}) {
+    final visibleName = requireReopen ? null : name;
+    final visibleError = error ??
+        (requireReopen ? vaultConnectionInterruptedMessage : null);
+    final passwordError = visibleName != null && visibleError == invalidVaultPassword
+        ? visibleError
+        : null;
     return VaultAccessPage.forSession(
       state: VaultAccessState(
-        hasSelection: name != null,
+        hasSelection: visibleName != null,
         loading: restoring,
       ),
       commands: commands,
       password: password,
-      onUnlock: busy || name == null ? null : unlock,
-      name: name,
+      onUnlock: busy || visibleName == null ? null : unlock,
+      name: visibleName,
       vaultTitle: vaultTitle,
       selection: selection,
       showCreate: showCreate,
@@ -89,7 +95,7 @@ class VaultAccessPresentation {
       feedback: passwordError != null
           ? null
           : vaultAccessNotice(
-              error: error,
+              error: visibleError,
               reselect: canReselect ? commands.callback(AppCommand.open) : null,
             ),
       passwordError: passwordError,

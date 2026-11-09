@@ -1508,8 +1508,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }),
   );
 
-  void dispatchWindowEvent(VaultWindowEvent event) =>
-      (widget.entryPresentation?.onWindowEvent ?? handleLocalWindowEvent)(event);
+  void dispatchWindowEvent(VaultWindowEvent event) {
+    if (event == VaultWindowEvent.connectionInterrupted) {
+      sessionController.requireReopeningAfterConnectionLoss();
+    }
+    (widget.entryPresentation?.onWindowEvent ?? handleLocalWindowEvent)(event);
+  }
 
   void handleLocalWindowEvent(VaultWindowEvent event) {
     switch (event) {
@@ -1530,7 +1534,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             revokePending: true,
             selection: (id: sourceSelection, filename: null),
           );
-          error = vaultConnectionInterruptedMessage;
+          error = null;
         });
     }
   }
@@ -4655,7 +4659,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       workspace: unlocked
           ? unlockedWorkspace(navigation, services, presentation.title)
           : null,
-      accessPage: (_) => presentation.access.buildPage(commands),
+      accessPage: (_) => presentation.access.buildPage(
+        commands,
+        requireReopen: sessionController.connectionInterrupted,
+      ),
     );
   }
 }
