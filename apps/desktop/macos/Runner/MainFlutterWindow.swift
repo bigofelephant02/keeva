@@ -106,11 +106,6 @@ class MainFlutterWindow: NSWindow {
     core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs, weak searches] in
       inputs?.revokeAll(); searches?.revokeAll()
     })
-    let qrDrops = NativeQRCodeDropFactory(messenger: messenger) { [weak self] pasteboard, result in
-      guard let core = self?.core else { result(nil); return }
-      core.readDroppedQRCode(pasteboard, result)
-    }
-    flutterViewController.registrar(forPlugin: "KeepluneQRCodeDrop").register(qrDrops, withId: "dev.keeplune/qr-drop")
     let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }
     RunLoop.main.add(timer, forMode: .common); presentationTimer = timer
     updateDocumentPresentation()

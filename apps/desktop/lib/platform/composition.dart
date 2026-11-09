@@ -11,7 +11,6 @@ import 'content_actions.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
@@ -149,10 +148,6 @@ PlatformServices createPlatformServices(
             .invokeMethod<String>('selectTotpQrImage'),
         paste: () => const MethodChannel('dev.keeplune/core')
             .invokeMethod<String>('pasteTotpQrImage'),
-        dropTarget: (onCreated) => AppKitView(
-          viewType: 'dev.keeplune/qr-drop',
-          onPlatformViewCreated: onCreated,
-        ),
       ),
       safeWriteAccess: macosSafeWriteAccess,
       vaultCreationAccess: const ChannelVaultCreationAccess(

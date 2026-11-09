@@ -1,6 +1,5 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'bridge/totp.dart' show TotpSetupInfo, inspectTotpUri;
 import 'platform/contracts.dart' show TotpQrImages;
@@ -12,19 +11,16 @@ class TotpSetupDialog extends StatefulWidget {
     required this.inspect,
     this.readQrImage,
     this.pasteQrImage,
-    this.qrDropTarget,
   });
   factory TotpSetupDialog.forEditor(TotpQrImages? images) => TotpSetupDialog(
     inspect: inspectTotpUri,
     readQrImage: images?.select,
     pasteQrImage: images?.paste,
-    qrDropTarget: images?.dropTarget,
   );
 
   final Future<TotpSetupInfo?> Function(String) inspect;
   final Future<String?> Function()? readQrImage;
   final Future<String?> Function()? pasteQrImage;
-  final Widget Function(ValueChanged<int>)? qrDropTarget;
 
   @override
   State<TotpSetupDialog> createState() => _TotpSetupDialogState();
@@ -36,12 +32,9 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
   bool checking = false, visible = false;
   String? error;
   TotpSetupInfo? setup;
-  MethodChannel? dropChannel;
-  bool acceptingDrop = false;
 
   @override
   void dispose() {
-    dropChannel?.setMethodCallHandler(null);
     input.clear();
     input.dispose();
     inputFocus.dispose();
@@ -80,30 +73,6 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
     } finally {
       if (mounted) setState(() => checking = false);
     }
-  }
-
-  void attachDrop(int id) {
-    final channel = MethodChannel('dev.keeplune/qr-drop/$id');
-    dropChannel = channel;
-    channel.setMethodCallHandler((call) async {
-      if (!mounted || !identical(channel, dropChannel)) return;
-      if (call.method == 'reading') {
-        acceptingDrop = !checking;
-        if (acceptingDrop) setState(() { checking = true; error = null; });
-      } else if (call.method == 'recognized') {
-        if (!acceptingDrop || call.arguments is! String) return;
-        acceptingDrop = false;
-        setState(() => checking = false);
-        await readImage(() async => call.arguments as String);
-      } else if (call.method == 'failed') {
-        if (!acceptingDrop) return;
-        acceptingDrop = false;
-        setState(() {
-          checking = false;
-          error = '无法读取二维码，请拖入一张清晰的二维码图片。';
-        });
-      }
-    });
   }
 
   Future<void> add() async {
@@ -180,25 +149,6 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text('${details.digits} 位验证码 · 每 ${details.period} 秒更新 · ${details.algorithm}'),
-            ),
-          if (widget.qrDropTarget case final dropTarget?)
-            SizedBox(
-              height: 64,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  dropTarget(attachDrop),
-                  IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Theme.of(context).dividerColor),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Center(child: Text('将二维码图片拖到这里')),
-                    ),
-                  ),
-                ],
-              ),
             ),
           if (widget.readQrImage != null)
             KTextAction.icon(

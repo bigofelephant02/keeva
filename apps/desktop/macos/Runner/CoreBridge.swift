@@ -1250,10 +1250,6 @@ class CoreBridge {
         }
     }
 
-    func readDroppedQRCode(_ pasteboard: NSPasteboard, _ result: @escaping FlutterResult) {
-        qrImages.readDroppedQRCode(pasteboard, imageResult(result))
-    }
-
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
         guard host != 0, kl_abi_version() == 27 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
