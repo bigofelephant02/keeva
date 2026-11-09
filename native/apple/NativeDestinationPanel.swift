@@ -62,7 +62,8 @@ struct NativeDestinationSelection {
         panel.delegate = delegate
         let response = withExtendedLifetime(delegate) { panel.runModal() }
         guard isCurrent() else { throw FileAccessFailure.revoked }
-        guard response == .OK, let directory = panel.url else { return nil }
+        guard response == .OK else { return nil }
+        guard let directory = panel.url else { throw FileAccessFailure.unavailable }
         guard directory.isFileURL, Delegate.isSingleFilename(field.stringValue) else { throw FileAccessFailure.invalidGrant }
         let target = directory.appendingPathComponent(field.stringValue, isDirectory: false)
         guard target.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { throw FileAccessFailure.invalidGrant }

@@ -789,7 +789,8 @@ class CoreBridge {
                 panel.message = "选择密码库所在文件夹，以便安全保存文件并保留备份。"
                 panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = false
                 panel.directoryURL = url.deletingLastPathComponent()
-                guard panel.runModal() == .OK, let selected = panel.url else { result(nil); return }
+                guard panel.runModal() == .OK else { result(nil); return }
+                guard let selected = panel.url else { throw FileAccessFailure.unavailable }
                 guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else {
                     throw FileAccessFailure.invalidGrant
                 }
@@ -940,7 +941,8 @@ class CoreBridge {
                 panel.message = "重新选择密码库所在文件夹，以便继续保存。"
                 panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
                 panel.directoryURL = choice.location.url.deletingLastPathComponent()
-                guard panel.runModal() == .OK, let directory = panel.url else { result(nil); return }
+                guard panel.runModal() == .OK else { result(nil); return }
+                guard let directory = panel.url else { throw FileAccessFailure.unavailable }
                 guard directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
                 location = try open(DirectoryWriteBookmark.forSelectedDirectory(directory))
             }
@@ -1019,7 +1021,8 @@ class CoreBridge {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.message = "选择要随本次编辑保存的文件。大附件会增加密码库体积和保存时间。"
-        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
+        guard panel.runModal() == .OK else { result(nil); return }
+        guard let url = panel.url else { result(failure(FileAccessFailure.unavailable)); return }
         guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
         do {
             guard started == generation, attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }

@@ -64,7 +64,11 @@ final class NativeQRCodeImageReader {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.image]
-        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
+        guard panel.runModal() == .OK else { result(nil); return }
+        guard let url = panel.url else {
+            result(FlutterError(code: "qr_image", message: "无法取得所选图片，请重新选择", details: nil))
+            return
+        }
         readQRCodeFile(url, result)
     }
 
