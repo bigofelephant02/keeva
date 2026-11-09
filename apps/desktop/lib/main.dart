@@ -2251,13 +2251,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     retireToAuthentication();
     if (documentEntry != null) return;
     final started = operation;
+    bool current() => mounted && started == operation;
+    setState(() => busy = true);
     try {
       await ref.read(platformServicesProvider).revokeScopedVaultSessions();
-      if (!inspectRecovery || !mounted || started != operation) return;
-      await refreshLockedRecovery();
     } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
+      if (current()) {
+        setState(() {
+          sessionController.requireReopeningAfterConnectionLoss();
+          failure(PlatformException(
+            code: e.code,
+            message: '无法确认密码库已锁定，请重新打开密码库。',
+          ));
+        });
+      }
+      return;
+    } on UnimplementedError {
+      if (current()) setState(sessionController.requireReopeningAfterConnectionLoss);
+      rethrow;
+    } finally {
+      if (current()) setState(() => busy = false);
     }
+    if (inspectRecovery && current()) await refreshLockedRecovery();
   }
 
   Future<void> refreshLockedRecovery() => sessionController.inspectLockedRecovery(
