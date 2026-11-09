@@ -125,6 +125,11 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
 
   @override
   Future<void> close(String attempt) async {
-    await channel.invokeMethod<bool>('endCreationScope', {'attempt': attempt});
+    try {
+      await channel.invokeMethod<bool>('endCreationScope', {'attempt': attempt});
+    } on MissingPluginException {
+      // TODO: Register withdrawal of create-only file grants on this host.
+      throw UnimplementedError('Vault creation scope release is not registered');
+    }
   }
 }

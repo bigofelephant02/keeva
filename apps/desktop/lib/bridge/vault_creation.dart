@@ -151,6 +151,8 @@ class VaultCreationRequest {
       if (error.code != 'core_4')
         _phase = frb.BridgeVaultCreationPhase.needsReconciliation;
       rethrow;
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       _phase = frb.BridgeVaultCreationPhase.needsReconciliation;
       throw _uncertain();
@@ -222,7 +224,7 @@ class VaultCreationRequest {
         request: BigInt.from(request),
       );
     } catch (_) {}
-    await _end(_access, _attempt);
+    await _end(_access, _attempt, granted: true);
   }
 }
 
@@ -300,9 +302,15 @@ class VaultCreationAttempt {
   }
 }
 
-Future<void> _end(VaultCreationAccess access, String attempt) async {
+Future<void> _end(
+  VaultCreationAccess access,
+  String attempt, {
+  required bool granted,
+}) async {
   try {
     await access.close(attempt);
+  } on UnimplementedError {
+    if (granted) rethrow;
   } catch (_) {}
 }
 
@@ -346,6 +354,8 @@ Future<VaultCreationRequest?> prepareVaultCreation({
         title: title,
         password: password,
       );
+    } on UnimplementedError {
+      rethrow;
     } catch (original) {
       if (!isCurrent()) throw _stale();
       if (original == frb.BridgeVaultCreationError.invalidHandle ||
@@ -359,6 +369,8 @@ Future<VaultCreationRequest?> prepareVaultCreation({
           hostHandle: BigInt.from(host),
           registration: BigInt.from(registration),
         );
+      } on UnimplementedError {
+        rethrow;
       } catch (_) {
         if (original is frb.BridgeVaultCreationError) throw _failure(original);
         throw _uncertain();
@@ -399,7 +411,7 @@ Future<VaultCreationRequest?> prepareVaultCreation({
           );
         } catch (_) {}
       }
-      await _end(access, attempt);
+      await _end(access, attempt, granted: host != null);
     }
   }
 }

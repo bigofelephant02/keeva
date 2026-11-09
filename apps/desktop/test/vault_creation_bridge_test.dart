@@ -550,6 +550,13 @@ void main() {
       await request.close();
     },
   );
+  test('a granted destination reports missing platform withdrawal', () async {
+    final request = (await prepare())!;
+    endError = MissingPluginException();
+    await expectLater(request.close(), throwsA(isA<UnimplementedError>()));
+    expect(calls('endCreationScope'), 1);
+  });
+
   test('cancel failure still ends the exact destination scope', () async {
     final request = (await prepare())!;
     api.cancelError = PlatformException(code: 'cancel');

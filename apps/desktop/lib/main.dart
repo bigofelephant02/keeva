@@ -3221,16 +3221,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
       );
     } finally {
-      await creation.close();
-      final abandoned = openedCandidate;
-      if (created == null && abandoned != null) {
-        await openFlow.releaseUnretained(abandoned);
-      }
-      creatingVault = false;
-      if (mounted) {
-        setState(() => editing = false);
-      } else {
-        editing = false;
+      var closed = false;
+      try {
+        await creation.close();
+        closed = true;
+      } finally {
+        final abandoned = openedCandidate;
+        if ((!closed || created == null) && abandoned != null) {
+          await openFlow.releaseUnretained(abandoned);
+        }
+        creatingVault = false;
+        if (mounted) {
+          setState(() => editing = false);
+        } else {
+          editing = false;
+        }
       }
     }
     final result = created;
