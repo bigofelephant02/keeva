@@ -171,9 +171,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     core.BridgeReadError.invalidDatabase => '这不是有效的密码库文件。',
     core.BridgeReadError.resourceLimit => '密码库超出当前可处理范围。',
     core.BridgeReadError.unsupportedFormat => '暂不支持此密码库格式。',
-    core.BridgeDocumentStageError.storageUnavailable => '无法创建文件，请检查可用空间后重试。',
-    core.BridgeDocumentStageError.resourceLimit => '暂时无法创建密码库，请关闭其他应用后重试。',
-    core.BridgeDocumentStageError.invalidArgument => '请检查密码库名称和主密码。',
     _ => '无法完成操作，请重试。',
   };
   Future<bool> _run(

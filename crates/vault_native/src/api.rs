@@ -3242,31 +3242,3 @@ pub fn unlock_document_source(
         super::document_entry::unlock(host_handle, source_handle, &password)
     }
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeDocumentStageError {
-    InvalidArgument,
-    Revoked,
-    ResourceLimit,
-    EncodingFailed,
-    StorageUnavailable,
-    Conflict,
-    CommitUncertain,
-}
-/// Creates a verified encrypted staging candidate, NOT a saved provider document.
-pub fn stage_new_document(
-    host_handle: u64,
-    directory: String,
-    title: String,
-    password: String,
-) -> Result<(), BridgeDocumentStageError> {
-    let password = zeroize::Zeroizing::new(password);
-    #[cfg(all(unix, feature = "local-product"))]
-    {
-        super::document_entry::stage(host_handle, &directory, &title, &password)
-    }
-    #[cfg(not(all(unix, feature = "local-product")))]
-    {
-        let _ = (host_handle, directory, title, password);
-        Err(BridgeDocumentStageError::StorageUnavailable)
-    }
-}

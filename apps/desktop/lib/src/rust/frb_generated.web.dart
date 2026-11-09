@@ -148,9 +148,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeBackupVerification dco_decode_bridge_backup_verification(dynamic raw);
 
   @protected
-  BridgeDocumentStageError dco_decode_bridge_document_stage_error(dynamic raw);
-
-  @protected
   BridgeEditingAuthorization dco_decode_bridge_editing_authorization(
     dynamic raw,
   );
@@ -710,11 +707,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeBackupVerification sse_decode_bridge_backup_verification(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeDocumentStageError sse_decode_bridge_document_stage_error(
     SseDeserializer deserializer,
   );
 
@@ -1425,12 +1417,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_backup_verification(
     BridgeBackupVerification self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_document_stage_error(
-    BridgeDocumentStageError self,
     SseSerializer serializer,
   );
 

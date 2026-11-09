@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 938807338;
+  int get rustContentHash => -1530953456;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -571,13 +571,6 @@ abstract class RustLibApi extends BaseApi {
     required BridgeSafeSaveRequest request,
     required BridgeSafeSavePolicy policy,
     required BigInt expectedRevision,
-  });
-
-  Future<void> crateApiStageNewDocument({
-    required BigInt hostHandle,
-    required String directory,
-    required String title,
-    required String password,
   });
 
   Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
@@ -3676,44 +3669,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiStageNewDocument({
-    required BigInt hostHandle,
-    required String directory,
-    required String title,
-    required String password,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_String(directory, serializer);
-          sse_encode_String(title, serializer);
-          sse_encode_String(password, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 72,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_unit,
-          decodeErrorData: sse_decode_bridge_document_stage_error,
-        ),
-        constMeta: kCrateApiStageNewDocumentConstMeta,
-        argValues: [hostHandle, directory, title, password],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiStageNewDocumentConstMeta => const TaskConstMeta(
-    debugName: "stage_new_document",
-    argNames: ["hostHandle", "directory", "title", "password"],
-  );
-
-  @override
   Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
     required BigInt hostHandle,
     required BigInt sourceHandle,
@@ -3731,7 +3686,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 73,
+            funcId: 72,
             port: port_,
           );
         },
@@ -3772,7 +3727,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 74,
+            funcId: 73,
             port: port_,
           );
         },
@@ -3814,7 +3769,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 75,
+            funcId: 74,
             port: port_,
           );
         },
@@ -3851,7 +3806,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 76,
+            funcId: 75,
             port: port_,
           );
         },
@@ -4177,12 +4132,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       total: dco_decode_u_64(arr[3]),
       verifiedToken: dco_decode_u_64(arr[4]),
     );
-  }
-
-  @protected
-  BridgeDocumentStageError dco_decode_bridge_document_stage_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeDocumentStageError.values[raw as int];
   }
 
   @protected
@@ -5793,15 +5742,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       total: var_total,
       verifiedToken: var_verifiedToken,
     );
-  }
-
-  @protected
-  BridgeDocumentStageError sse_decode_bridge_document_stage_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeDocumentStageError.values[inner];
   }
 
   @protected
@@ -7747,15 +7687,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.name, serializer);
     sse_encode_u_64(self.total, serializer);
     sse_encode_u_64(self.verifiedToken, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_document_stage_error(
-    BridgeDocumentStageError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

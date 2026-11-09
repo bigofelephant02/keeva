@@ -106,100 +106,22 @@ pub(crate) fn unlock_with_mode(
         })
 }
 
-#[cfg(all(unix, feature = "local-product"))]
-pub fn stage(
-    owner: u64,
-    directory: &str,
-    title: &str,
-    password: &str,
-) -> Result<(), crate::api::BridgeDocumentStageError> {
-    use crate::api::BridgeDocumentStageError as StageError;
-    use std::os::fd::AsFd;
-    use vault_storage::authorized::{AuthorizedFileState, NamespaceFence, NamespaceMutation};
-    struct PrivateDirectory;
-    impl NamespaceFence for PrivateDirectory {
-        fn check(&self) -> std::io::Result<()> {
-            Ok(())
-        }
-        fn publish(&self, action: NamespaceMutation<'_>) -> std::io::Result<()> {
-            action.execute()
-        }
-    }
-    if password.is_empty() {
-        return Err(StageError::InvalidArgument);
-    }
-    let host = crate::hosts().get(owner).map_err(|_| StageError::Revoked)?;
-    let ticket = host.new_vault_ticket().map_err(|_| StageError::Revoked)?;
-    let dir = std::fs::File::open(directory).map_err(|_| StageError::StorageUnavailable)?;
-    let fence = PrivateDirectory;
-    let state = AuthorizedFileState::new(dir.as_fd(), "vault.kdbx", &fence)
-        .map_err(|_| StageError::StorageUnavailable)?;
-    let store = vault_storage::creation::NewVaultFile {
-        state: &state,
-        descriptor: dir.as_fd(),
-        name: "vault.kdbx",
-        fence: &fence,
-    };
-    host.create_vault(
-        &ticket,
-        &vault_kdbx::NewKdbxVault,
-        title,
-        crate::UnlockCredentials {
-            password: Some(password),
-            keyfile: None,
-        },
-        &store,
-    )
-    .map_err(|e| match e {
-        vault_application::creation::CreationError::Core(e) => match e {
-            vault_domain::CoreError::ResourceLimit => StageError::ResourceLimit,
-            vault_domain::CoreError::InvalidArgument => StageError::InvalidArgument,
-            vault_domain::CoreError::StaleEpoch => StageError::Revoked,
-            _ => StageError::EncodingFailed,
-        },
-        vault_application::creation::CreationError::Storage(e) => match e {
-            vault_application::storage::StorageError::Conflict => StageError::Conflict,
-            vault_application::storage::StorageError::CommitUncertain => {
-                StageError::CommitUncertain
-            }
-            _ => StageError::StorageUnavailable,
-        },
-    })
-}
-
 #[cfg(all(test, unix, feature = "local-product"))]
 mod tests {
     use super::*;
     #[test]
-    fn new_document_is_independently_readable_and_never_replaces_staged_file() {
+    fn document_unlock_validates_credentials_and_revocation() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         let dir = tempfile::tempdir().unwrap();
         let owner = crate::hosts().create().unwrap();
-        stage(
-            owner,
-            dir.path().to_str().unwrap(),
-            "Synthetic Document",
-            "fixture-only",
-        )
-        .unwrap();
+        let mut db = keepass::db::Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
         let path = dir.path().join("vault.kdbx");
-        let bytes = std::fs::read(&path).unwrap();
-        let db = keepass::Database::open(
-            &mut bytes.as_slice(),
+        db.save(
+            &mut std::fs::File::create(&path).unwrap(),
             keepass::DatabaseKey::new().with_password("fixture-only"),
         )
         .unwrap();
-        assert_eq!(db.meta.database_name.as_deref(), Some("Synthetic Document"));
-        assert!(
-            stage(
-                owner,
-                dir.path().to_str().unwrap(),
-                "Replacement",
-                "other-synthetic"
-            )
-            .is_err()
-        );
-        assert_eq!(std::fs::read(&path).unwrap(), bytes);
         let source = open(owner, path.to_str().unwrap()).unwrap();
         assert!(matches!(
             unlock(owner, source, "wrong-synthetic"),
