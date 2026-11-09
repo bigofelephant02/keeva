@@ -1482,34 +1482,36 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> synchronize() => sessionController.checkConnection(
     isWindowActive: () => mounted && !busy && widget.entryPresentation?.busy != true,
-    onLoss: handleSessionConnectionLoss,
+    onLoss: (loss) => dispatchWindowEvent(switch (loss) {
+      SessionConnectionLoss.retired => VaultWindowEvent.sessionRetired,
+      SessionConnectionLoss.interrupted => VaultWindowEvent.connectionInterrupted,
+    }),
   );
 
-  void handleSessionConnectionLoss(SessionConnectionLoss loss) {
-    final entry = widget.entryPresentation;
-    if (loss == SessionConnectionLoss.retired) {
-      if (entry == null) {
-        retireToAuthentication();
-      } else {
-        entry.onWindowEvent(VaultWindowEvent.systemLock);
-      }
-      return;
-    }
+  void dispatchWindowEvent(VaultWindowEvent event) =>
+      (widget.entryPresentation?.onWindowEvent ?? handleLocalWindowEvent)(event);
 
-    const message = '连接已中断，请重新打开密码库。';
-    if (entry != null) {
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      entry.onWindowEvent(VaultWindowEvent.systemLock);
-      messenger?.showSnackBar(const KToast(content: Text(message)));
-    } else {
-      dismissEditor();
-      setState(() {
-        clearView(
-          revokePending: true,
-          selection: (id: sourceSelection, filename: null),
-        );
-        error = message;
-      });
+  void handleLocalWindowEvent(VaultWindowEvent event) {
+    switch (event) {
+      case VaultWindowEvent.systemLock:
+        retireToAuthentication();
+        unawaited(refreshLockedRecovery());
+      case VaultWindowEvent.sessionRetired:
+        retireToAuthentication();
+      case VaultWindowEvent.detach:
+        unawaited(lock(inspectRecovery: false));
+      case VaultWindowEvent.background:
+        // A system picker can hide the window while a file operation runs.
+        break;
+      case VaultWindowEvent.connectionInterrupted:
+        dismissEditor();
+        setState(() {
+          clearView(
+            revokePending: true,
+            selection: (id: sourceSelection, filename: null),
+          );
+          error = vaultConnectionInterruptedMessage;
+        });
     }
   }
 
@@ -4627,18 +4629,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       busy: unlocked && (busy || leaving),
       canOpenSettings: !busy && !editing && !leaving,
       notices: const [],
-      onWindowEvent: (event) {
-        switch (event) {
-          case VaultWindowEvent.systemLock:
-            retireToAuthentication();
-            unawaited(refreshLockedRecovery());
-          case VaultWindowEvent.detach:
-            unawaited(lock(inspectRecovery: false));
-          case VaultWindowEvent.background:
-            // A system picker can hide the window while a file operation runs.
-            break;
-        }
-      },
+      onWindowEvent: handleLocalWindowEvent,
     );
     final activitySession = sessionController.value.session;
     return VaultSessionSurface(
@@ -4674,7 +4665,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               epoch: activitySession.epoch,
             ),
       idleLockAfter: Duration(minutes: ref.watch(appPreferencesProvider).idleMinutes),
-      onWindowEvent: presentation.onWindowEvent,
+      onWindowEvent: dispatchWindowEvent,
       onResume: () {
         unawaited(synchronize());
         if (ownsSession) unawaited(refreshQuickUnlock());

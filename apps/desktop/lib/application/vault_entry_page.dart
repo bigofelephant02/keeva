@@ -5,6 +5,7 @@ import '../vault_name_label.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'vault_session_surface.dart';
 import 'action_registry.dart';
@@ -78,6 +79,16 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
     if (shouldLock) model.lock();
     password.clear();
     if (shouldLock) creationDialog.close();
+  }
+
+  void handleWindowEvent(VaultWindowEvent event) {
+    final messenger = event == VaultWindowEvent.connectionInterrupted
+        ? ScaffoldMessenger.maybeOf(context)
+        : null;
+    revokeSession(cancelFileWork: event != VaultWindowEvent.background);
+    messenger?.showSnackBar(
+      const KToast(content: Text(vaultConnectionInterruptedMessage)),
+    );
   }
 
   @override
@@ -182,9 +193,7 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
               ],
             ),
         ],
-        onWindowEvent: (event) => revokeSession(
-          cancelFileWork: event != VaultWindowEvent.background,
-        ),
+        onWindowEvent: handleWindowEvent,
         access: access,
       )),
     );

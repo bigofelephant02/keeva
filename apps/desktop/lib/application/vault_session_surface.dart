@@ -13,7 +13,9 @@ import '../platform/contracts.dart' show WindowActivity;
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 
-enum VaultWindowEvent { systemLock, background, detach }
+enum VaultWindowEvent { systemLock, background, detach, sessionRetired, connectionInterrupted }
+
+const vaultConnectionInterruptedMessage = '连接已中断，请重新打开密码库。';
 
 /// Shared window surface for the access and unlocked workspace phases.
 class VaultSessionSurface extends StatefulWidget {
