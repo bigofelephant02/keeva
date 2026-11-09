@@ -99,12 +99,6 @@
                                     <action selector="lockVault:" target="Voe-Tx-rLC" id="KFA-00-003" />
                                 </connections>
                             </menuItem>
-                            <menuItem title="关闭密码库" id="KFI-00-016">
-                                <modifierMask key="keyEquivalentModifierMask" />
-                                <connections>
-                                    <action selector="closeCurrentVault:" target="Voe-Tx-rLC" id="KFA-00-016" />
-                                </connections>
-                            </menuItem>
                             <menuItem title="关闭窗口" keyEquivalent="w" id="KFI-00-004">
                                 <connections>
                                     <action selector="closeWindow:" target="Voe-Tx-rLC" id="KFA-00-004" />

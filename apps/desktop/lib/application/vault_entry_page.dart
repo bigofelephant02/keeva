@@ -157,13 +157,6 @@ class _VaultEntryPageState extends ConsumerState<VaultEntryPage> {
         await model.open();
       },
     ),
-    AppCommand.closeVault: CommandBinding(
-      enabled: () => canChangeVault && model.name != null,
-      execute: () async {
-        back();
-        await model.close(finishSubmittedChanges: true);
-      },
-    ),
     AppCommand.newVault: CommandBinding(
       enabled: () => canChangeVault && widget.canCreate,
       execute: createVault,

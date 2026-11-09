@@ -4,7 +4,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'entry_theme.dart';
 import 'vault_name_label.dart';
 
-enum VaultMenuAction { switchVault, closeVault, createVault }
+enum VaultMenuAction { switchVault, createVault }
 
 class VaultSwitchMenu extends StatelessWidget {
   const VaultSwitchMenu({
@@ -12,14 +12,13 @@ class VaultSwitchMenu extends StatelessWidget {
     required this.name,
     required this.onSelected,
     required this.canSwitch,
-    required this.canClose,
     required this.enabled,
     this.canCreate = false,
     this.showCreate = true,
   });
   final String name;
   final bool canCreate, showCreate;
-  final bool enabled, canSwitch, canClose;
+  final bool enabled, canSwitch;
   final ValueChanged<VaultMenuAction>? onSelected;
 
   @override
@@ -64,15 +63,6 @@ class VaultSwitchMenu extends StatelessWidget {
               Icons.add,
               '新建密码库',
               canCreate,
-            ),
-          if (canClose)
-            item(
-              design,
-              menu,
-              VaultMenuAction.closeVault,
-              Icons.close,
-              '关闭密码库',
-              true,
             ),
         ],
         child: ConstrainedBox(

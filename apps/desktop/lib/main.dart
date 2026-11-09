@@ -1142,16 +1142,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               enabled: () => mounted && !busy && !leaving,
               execute: () => open(),
             ),
-            AppCommand.closeVault: CommandBinding(
-              enabled: () =>
-                  mounted &&
-                  sourceSelection != null &&
-                  !busy &&
-                  !leaving &&
-                  !creatingVault &&
-                  (!editing || workspaceOpen),
-              execute: closeCurrentVault,
-            ),
             AppCommand.newVault: CommandBinding(
               enabled: () =>
                   mounted && !busy && !editing && !leaving && !creatingVault,

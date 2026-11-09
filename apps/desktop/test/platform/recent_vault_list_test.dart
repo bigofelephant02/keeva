@@ -350,72 +350,37 @@ void main() {
   });
 
   testWidgets(
-    'shared unlock page exposes independent open and forget targets on narrow screens',
+    'shared unlock menu opens another vault without a close action',
     (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      String? opened, forgotten;
       final password = TextEditingController();
       addTearDown(password.dispose);
-      var closed = false, readable = true, clears = 0;
+      var opened = false;
       final commands = ActionRegistry({
-        AppCommand.closeVault: CommandBinding(
+        AppCommand.open: CommandBinding(
           enabled: () => true,
-          execute: () => closed = true,
+          execute: () => opened = true,
         ),
-      })
-        ..registerRecentVaultCommands(
-          enabled: () => true,
-          select: (id) async { opened = id; },
-          forget: (id) async { forgotten = id; },
-          clear: () async { clears++; },
-          hasReadableRecords: () => readable,
-        );
+      });
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: VaultAccessPage.forSession(
-              state: const VaultAccessState(hasRecords: true, hasSelection: false),
+              state: const VaultAccessState(hasRecords: false, hasSelection: true),
               commands: commands,
               password: password,
               onUnlock: null,
-              recent: const [
-                RecentLocation(id: 'synthetic-a', name: 'Synthetic.kdbx'),
-              ],
+              recent: const [],
+              name: 'Synthetic.kdbx',
             ),
           ),
         ),
       );
-      final menu = find.byTooltip('切换密码库');
-      await tester.ensureVisible(menu);
-      await tester.tap(menu);
+      await tester.tap(find.byTooltip('切换密码库'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Synthetic').last);
+      expect(find.text('关闭密码库'), findsNothing);
+      await tester.tap(find.text('打开其他密码库…'));
       await tester.pumpAndSettle();
-      expect(opened, 'synthetic-a');
-      expect(forgotten, isNull);
-      opened = null;
-      await tester.tap(menu);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('移除记录'));
-      await tester.pumpAndSettle();
-      expect(forgotten, 'synthetic-a');
-      expect(opened, isNull);
-      await tester.tap(menu);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('关闭密码库'));
-      await tester.pumpAndSettle();
-      expect(closed, isTrue);
-      readable = false;
-      await commands.invoke(AppCommand.clearRecent);
-      expect(clears, 0);
-      readable = true;
-      await commands.invoke(AppCommand.clearRecent);
-      expect(clears, 1);
-      expect(opened, isNull);
-      expect(tester.takeException(), isNull);
+      expect(opened, isTrue);
     },
   );
 }

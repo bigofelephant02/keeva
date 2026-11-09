@@ -14,7 +14,6 @@ enum AppCommand {
   save,
   open,
   clearRecent,
-  closeVault,
   newVault,
   backupList,
   settings,

@@ -225,7 +225,6 @@ extension RecentVaultCommands on ActionRegistry {
     if (window == null) return;
     for (final command in [
       AppCommand.open,
-      AppCommand.closeVault,
       AppCommand.newVault,
       AppCommand.lock,
       AppCommand.clearRecent,

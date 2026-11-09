@@ -43,7 +43,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func openVault(_ sender: Any?) { vaultWindow?.requestAction("openRequested") }
   @objc private func showVaultSettings(_ sender: Any?) { vaultWindow?.requestAction("vaultSettingsRequested") }
   @objc private func lockVault(_ sender: Any?) { vaultWindow?.requestAction("lockRequested") }
-  @objc private func closeCurrentVault(_ sender: Any?) { vaultWindow?.requestAction("closeVaultRequested") }
   @objc private func closeWindow(_ sender: Any?) { editingWindow?.performClose(sender) }
   private func editingSelector(_ action: Selector?) -> Selector? {
     if action == #selector(copySelection(_:)) { return NSSelectorFromString("copy:") }
@@ -126,7 +125,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       #selector(openVault(_:)): "openRequested",
       #selector(showVaultSettings(_:)): "vaultSettingsRequested",
       #selector(lockVault(_:)): "lockRequested",
-      #selector(closeCurrentVault(_:)): "closeVaultRequested"
     ]
     guard let selector = menuItem.action, let name = messages[selector],
           NSApp.modalWindow == nil, let window = vaultWindow else { return false }

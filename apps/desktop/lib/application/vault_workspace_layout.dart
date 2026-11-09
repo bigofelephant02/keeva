@@ -450,7 +450,6 @@ class VaultWorkspaceToolbar extends StatelessWidget
         (AppCommand.newVault, '新建密码库…'),
         (AppCommand.vaultSettings, '当前密码库设置…'),
         if (compact) (AppCommand.lock, '锁定密码库'),
-        (AppCommand.closeVault, '关闭密码库'),
       ])
         if (commands.bindings.containsKey(command)) command: label,
     };

@@ -8,7 +8,6 @@ struct NativeCommandAvailability {
     "openRequested", "newRequested",
     "settingsRequested", "vaultSettingsRequested",
     "toggleSidebarRequested", "lockRequested",
-    "closeVaultRequested"
   ]
   private var enabled: Set<String> = []
   private(set) var documentEdited = false

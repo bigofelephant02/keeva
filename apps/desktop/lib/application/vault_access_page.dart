@@ -168,14 +168,12 @@ class VaultAccessPage extends StatelessWidget {
         name: vaultTitle ?? vaultFileLabel(name ?? recent.firstOrNull?.name ?? '密码库'),
         enabled: canSwitchSelection,
         canSwitch: commands.isEnabled(AppCommand.open),
-        canClose: commands.isEnabled(AppCommand.closeVault),
         canCreate: commands.isEnabled(AppCommand.newVault),
         showCreate: showCreate,
         onSelected: (action) => unawaited(
           commands.invoke(switch (action) {
             VaultMenuAction.switchVault => AppCommand.open,
             VaultMenuAction.createVault => AppCommand.newVault,
-            VaultMenuAction.closeVault => AppCommand.closeVault,
           }),
         ),
       ),

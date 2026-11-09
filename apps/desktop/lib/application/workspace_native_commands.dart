@@ -18,7 +18,6 @@ class WorkspaceNativeCommands {
     'vaultSettingsRequested': AppCommand.vaultSettings,
     'toggleSidebarRequested': AppCommand.toggleSidebar,
     'lockRequested': AppCommand.lock,
-    'closeVaultRequested': AppCommand.closeVault,
   };
   Map<String, bool> availability() => {
     for (final entry in _commands.entries)
@@ -47,7 +46,6 @@ class WorkspaceNativeCommands {
       AppCommand.newEntry,
       AppCommand.vaultSettings,
       AppCommand.toggleSidebar,
-      AppCommand.closeVault,
     };
     if (selectionAction || undoAction || scoped.contains(command)) {
       if (arguments is! Map ||
