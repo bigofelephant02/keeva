@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -52,13 +53,23 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     with WidgetsBindingObserver {
   StreamSubscription<Object?>? _systemLocks;
   Timer? _idleTimer;
+  final _idleElapsed = clock.stopwatch();
 
   bool get _observesIdle => widget.idleLockAfter != null && widget.workspace != null;
 
   void _resetIdleTimer() {
+    _idleElapsed
+      ..stop()
+      ..reset();
+    if (_observesIdle) _idleElapsed.start();
+    _scheduleIdleLock();
+  }
+
+  void _scheduleIdleLock() {
     _idleTimer?.cancel();
     if (!_observesIdle) return;
-    _idleTimer = Timer(widget.idleLockAfter!, () {
+    final remaining = widget.idleLockAfter! - _idleElapsed.elapsed;
+    _idleTimer = Timer(remaining, () {
       if (mounted && _observesIdle) unawaited(widget.commands.invoke(AppCommand.lock));
     });
   }
@@ -131,9 +142,10 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     final observedIdle = oldWidget.idleLockAfter != null && oldWidget.workspace != null;
     if (observedIdle != _observesIdle) _observeIdle(_observesIdle);
     if (observedIdle != _observesIdle ||
-        oldWidget.idleLockAfter != widget.idleLockAfter ||
         oldWidget.workspaceSessionKey != widget.workspaceSessionKey) {
       _resetIdleTimer();
+    } else if (oldWidget.idleLockAfter != widget.idleLockAfter) {
+      _scheduleIdleLock();
     }
     if (oldWidget.workspaceSessionKey != widget.workspaceSessionKey) {
       _navigator = GlobalKey<NavigatorState>();

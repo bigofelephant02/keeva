@@ -60,6 +60,29 @@ void main() {
     expect(locks, 1);
   });
 
+  testWidgets('changing idle preference preserves time since activity', (tester) async {
+    var locks = 0;
+    final commands = ActionRegistry({
+      AppCommand.lock: CommandBinding(enabled: () => true, execute: () { locks++; }),
+    });
+    Future<void> show(int seconds) => tester.pumpWidget(MaterialApp(
+      home: VaultSessionSurface(
+        commands: commands,
+        useMetaForShortcuts: false,
+        accessPage: (_) => const Text('解锁密码库'),
+        workspaceSessionKey: const ValueKey('selected'),
+        workspace: const Text('工作区'),
+        idleLockAfter: Duration(seconds: seconds),
+      ),
+    ));
+
+    await show(10);
+    await tester.pump(const Duration(seconds: 4));
+    await show(5);
+    await tester.pump(const Duration(seconds: 1));
+    expect(locks, 1);
+  });
+
   testWidgets('deep group indentation uses the actual sidebar pane width', (
     tester,
   ) async {
