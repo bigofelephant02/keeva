@@ -417,8 +417,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         cleanupAccess: directories.borrowCleanup,
       );
       if (disposition == null || !current()) return;
-      if (disposition == VaultRecoveryStatus.unsaved) {
-        final saveAccess = recoverySaveAccess;
+      final resumingSave = disposition == VaultRecoveryStatus.unsaved;
+      final saveAccess = resumingSave ? recoverySaveAccess : editingSaveAccess;
+      if (resumingSave) {
         if (recovery is! DocumentRestoreAccess || saveAccess == null) {
           // TODO: Implement recovery writer grants on remaining hosts.
           throw UnimplementedError(
@@ -444,7 +445,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         DocumentEditingAccess access => access,
         _ => null,
       };
-      final saveAccess = editingSaveAccess;
       final VaultUnlockReceipt receipt;
       if (restored != null) {
         receipt = restored;

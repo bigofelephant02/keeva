@@ -1110,9 +1110,6 @@ void main() {
       recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
       ),
-      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-      ),
     );
     addTearDown(model.dispose);
 
