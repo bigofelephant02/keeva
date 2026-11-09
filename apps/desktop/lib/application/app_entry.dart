@@ -46,15 +46,11 @@ class AppEntry extends ConsumerWidget {
                   services: services,
                   runtime: runtime,
                   windowSession: windowRef.read(windowSessionProvider),
-                  onSaveConflict: (isCurrent) async {
-                    final confirmed = await confirmSaveConflictExit(
-                      context,
-                      isCurrent: isCurrent,
-                      sessionChanges: windowRef.read(windowSessionProvider),
-                    );
-                    if (!confirmed || !isCurrent()) return;
-                    await services.requestApplicationExit();
-                  },
+                  confirmConflictExit: (isCurrent) => confirmSaveConflictExit(
+                    context,
+                    isCurrent: isCurrent,
+                    sessionChanges: windowRef.read(windowSessionProvider),
+                  ),
                   preferences: () => ref.read(appPreferencesProvider),
                   readSavePolicy: ref.read(appPreferencesProvider.notifier).readSavePolicy,
                   restoreRecentOnStartup: () => ref

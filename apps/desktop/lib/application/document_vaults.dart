@@ -62,7 +62,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.restoreRecentOnStartup,
     this.recoverySaveAccess,
     this.editingSaveAccess,
-    this.onSaveConflict,
+    this.confirmConflictExit,
+    this.requestApplicationExit,
     WindowSessionController? windowSession,
   }) : _windowSession = windowSession ?? WindowSessionController(),
        _ownsWindowSession = windowSession == null;
@@ -75,7 +76,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required AppPreferences Function() preferences,
     required ReadSavePolicy readSavePolicy,
     required Future<bool> Function() restoreRecentOnStartup,
-    Future<void> Function(bool Function() isCurrent)? onSaveConflict,
+    required Future<bool> Function(bool Function() isCurrent) confirmConflictExit,
   }) {
     SafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
         factory == null ? null : (writer) => factory(writer, readSavePolicy);
@@ -93,14 +94,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       editingSaveAccess: bind(services.documentEditingSaveAccess),
       preferences: preferences,
       restoreRecentOnStartup: restoreRecentOnStartup,
-      onSaveConflict: onSaveConflict,
+      confirmConflictExit: confirmConflictExit,
+      requestApplicationExit: services.requestApplicationExit,
     );
   }
 
   final AppPreferences Function()? preferences;
   final SafeWriteAccess Function(int writer)? recoverySaveAccess;
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
-  final Future<void> Function(bool Function() isCurrent)? onSaveConflict;
+  final Future<bool> Function(bool Function() isCurrent)? confirmConflictExit;
+  final Future<void> Function()? requestApplicationExit;
   final Future<bool> Function()? restoreRecentOnStartup;
   final SensitiveClipboard? clipboard;
   final DocumentEntryMetadataAccess? documentEntryMetadata;
@@ -557,11 +560,19 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<void> _reportSaveConflict(bool Function() isCurrent) async {
     if (!isCurrent()) return;
-    final report = onSaveConflict;
-    if (report == null) {
+    final confirm = confirmConflictExit;
+    if (confirm == null) {
       throw StateError('The document window must handle save conflicts');
     }
-    await report(isCurrent);
+    if (!await confirm(isCurrent) || !isCurrent()) return;
+    final exit = requestApplicationExit;
+    if (exit == null) {
+      // TODO: Supply application termination when composing a new document host.
+      throw UnimplementedError('Application exit is not configured for this host');
+    }
+    // A conflict exit must not run the normal close path that finishes saves.
+    lock();
+    await exit();
   }
 
   void _revokeOpening() {

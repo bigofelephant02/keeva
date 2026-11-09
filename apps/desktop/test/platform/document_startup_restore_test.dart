@@ -997,8 +997,10 @@ void main() {
     addTearDown(model.dispose);
 
     expect(await model.openRecent(location.id), isTrue);
-    expect(await model.unlock('synthetic-password'), isFalse);
-    expect(model.error, contains('待处理的恢复记录'));
+    await expectLater(
+      model.unlock('synthetic-password'),
+      throwsA(isA<UnimplementedError>()),
+    );
     expect(model.unlocked, isFalse);
     expect(core.inspections, 1);
     expect(core.unlocks, 0);
@@ -1049,6 +1051,33 @@ void main() {
     expect(await files.remember(path), id);
     expect((await files.lastOpened())!.id, id);
     expect(stored, jsonEncode([path]));
+  });
+
+  test('document conflict revokes the source before requesting exit', () async {
+    final core = _RecoveryCore(disposition: BridgeRecoveryDisposition.conflict);
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    var exits = 0;
+    late int closedAtConfirmation;
+    final model = DocumentVaults(
+      _RecoveryFiles(),
+      _Runtime(),
+      confirmConflictExit: (isCurrent) async {
+        expect(isCurrent(), isTrue);
+        closedAtConfirmation = core.closed;
+        return true;
+      },
+      requestApplicationExit: () async {
+        expect(core.closed, closedAtConfirmation + 1);
+        expect(core.unlocks, 0);
+        exits++;
+      },
+    );
+    addTearDown(model.dispose);
+
+    expect(await model.openRecent(location.id), isTrue);
+    await model.unlock('synthetic-password');
+    expect(exits, 1);
   });
 
   test('Linux document unlock sends exact recovery and save identities', () async {
