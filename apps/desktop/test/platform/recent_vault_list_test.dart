@@ -47,11 +47,13 @@ VaultOpenFlow<VaultLocation> _flow({
   FutureOr<void> Function(VaultLocation, bool Function())? adopt,
   Future<bool> Function(bool Function())? prepareReplacement,
   int Function()? windowOperation,
+  Future<bool> Function(String?, bool Function()?)? runOpen,
 }) => VaultOpenFlow<VaultLocation>(
   files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
   prepareReplacement: prepareReplacement ?? (_) async => true,
   adopt: adopt ?? (_, _) => fail('unexpected candidate adoption'),
   windowOperation: windowOperation ?? () => 0,
+  runOpen: runOpen ?? (_, _) async => fail('unexpected entry open'),
   currentSelection: retainedSelection,
   retainedSelection: retainedSelection,
   onRememberFailure: onRememberFailure,
@@ -344,7 +346,6 @@ void main() {
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      open: (_, __) async => fail('a failed lookup cannot reopen a vault'),
       onFailure: (failure) => message = failure.message,
     );
 
@@ -357,6 +358,11 @@ void main() {
     final preference = Completer<bool>();
     var reads = 0;
     final flow = _flow(
+      runOpen: (id, current) async {
+        expect(id, latest.id);
+        expect(current?.call(), isTrue);
+        return true;
+      },
       remember: (_) async {},
       onRememberFailure: fail,
       retainedSelection: () => null,
@@ -373,7 +379,6 @@ void main() {
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      open: (_, __) async => fail('a superseded restore cannot reopen a vault'),
       onFailure: (failure) => fail(failure.message),
     );
     await flow.restore(
@@ -381,10 +386,6 @@ void main() {
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      open: (id, current) async {
-        expect(id, latest.id);
-        expect(current(), isTrue);
-      },
       onFailure: (failure) => fail(failure.message),
     );
     preference.complete(true);
@@ -412,7 +413,6 @@ void main() {
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      open: (_, _) async => fail('a retired startup must not reopen'),
       onFailure: (failure) => fail(failure.message),
     );
     operation++;
@@ -437,7 +437,6 @@ void main() {
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      open: (_, __) async => fail('the cancelled manual selection supersedes reopening'),
       onFailure: (failure) => fail(failure.message),
     );
     expect(await flow.open(

@@ -260,6 +260,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     prepareReplacement: (current) => mayLeave(selectionIsCurrent: current),
     adopt: adoptLocation,
     windowOperation: () => operation,
+    runOpen: runOpenVault,
     currentSelection: () => sourceSelection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     onReleased: clearReleasedLocation,
@@ -1635,7 +1636,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       changed: () => setState(() {}),
       onFailure: (failure) => error = failure.message,
       canReopen: () => !busy && !editing && !leaving,
-      open: (id, current) => open(recentID: id, startupIsCurrent: current),
     );
 
   // Temporary translation at the legacy application boundary. New pages use
@@ -1671,16 +1671,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<bool> open({
-    String? recentID,
+  Future<bool> open() => vaultOpenFlow.requestOpen();
+
+  Future<bool> runOpenVault(
+    String? recentId,
     bool Function()? startupIsCurrent,
-  }) async {
+  ) async {
     if (busy || editing || leaving) return false;
     var started = operation;
     bool current() => mounted && started == operation;
     try {
       return await platformCall(() => vaultOpenFlow.open(
-        recentId: recentID,
+        recentId: recentId,
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
         onSelectingChanged: (selecting) {

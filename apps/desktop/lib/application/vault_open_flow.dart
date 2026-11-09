@@ -11,6 +11,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
     required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
     required int Function() windowOperation,
+    required Future<bool> Function(String?, bool Function()?) runOpen,
     required String? Function() currentSelection,
     required String? Function() retainedSelection,
     void Function(String)? onReleased,
@@ -19,6 +20,7 @@ class VaultOpenFlow<T extends VaultLocation> {
        _prepareReplacement = prepareReplacement,
        _adopt = adopt,
        _windowOperation = windowOperation,
+       _runOpen = runOpen,
        _currentSelection = currentSelection,
        _retainedSelection = retainedSelection,
        _onReleased = onReleased,
@@ -28,6 +30,7 @@ class VaultOpenFlow<T extends VaultLocation> {
   final Future<bool> Function(bool Function()) _prepareReplacement;
   final FutureOr<void> Function(T, bool Function()) _adopt;
   final int Function() _windowOperation;
+  final Future<bool> Function(String?, bool Function()?) _runOpen;
   final String? Function() _currentSelection;
   final String? Function() _retainedSelection;
   final void Function(String)? _onReleased;
@@ -169,12 +172,13 @@ class VaultOpenFlow<T extends VaultLocation> {
     }
   }
 
+  Future<bool> requestOpen() => _runOpen(null, null);
+
   Future<void> restore({
     required Future<bool> Function() readPreference,
     required bool Function() active,
     required void Function() changed,
     required bool Function() canReopen,
-    required Future<void> Function(String, bool Function()) open,
     required void Function(PlatformFailure) onFailure,
   }) async {
     final operation = _windowOperation();
@@ -213,7 +217,7 @@ class VaultOpenFlow<T extends VaultLocation> {
         return;
       }
       if (!canRestore()) return;
-      if (location != null) await open(location.id, startupIsCurrent);
+      if (location != null) await _runOpen(location.id, startupIsCurrent);
     } finally {
       if (revision == _revision) {
         _restoring = false;
