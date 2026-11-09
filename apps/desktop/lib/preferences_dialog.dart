@@ -21,6 +21,23 @@ class AppPreferences {
   static const clipboardChoices = [15, 30, 60];
   static const backupChoices = [1, 3, 6, 12];
 
+  /// Older stores may omit keys. A present value must still satisfy the
+  /// current contract, especially for backup and clipboard policy.
+  static AppPreferences decodeStored(Map<String, dynamic> stored) {
+    final defaults = const AppPreferences().toMap();
+    final parsed = parseSnapshot({
+      for (final entry in defaults.entries)
+        entry.key: stored.containsKey(entry.key) ? stored[entry.key] : entry.value,
+    });
+    if (parsed == null) {
+      throw PlatformException(
+        code: 'preferences',
+        message: '无法读取应用设置，请重新打开应用。',
+      );
+    }
+    return parsed;
+  }
+
   static AppPreferences? parseSnapshot(Object? raw, {AppPreferences? expected}) {
     if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
     final values = Map<String, dynamic>.from(raw);

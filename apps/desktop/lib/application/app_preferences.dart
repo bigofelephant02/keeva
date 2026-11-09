@@ -32,7 +32,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     if (disposed) return null;
     final started = revision;
     try {
-      final value = AppPreferences.fromMap(await _storage.read());
+      final value = AppPreferences.decodeStored(await _storage.read());
       if (!disposed && started == revision) state = value;
       return null;
     } on Exception {

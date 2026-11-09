@@ -125,6 +125,14 @@ Future<void> native(String name, [Object? value]) =>
           (_) {},
         );
 void main() {
+  test('stored preferences distinguish absent keys from invalid policy values', () {
+    expect(AppPreferences.decodeStored({'clipboardSeconds': 15}).clipboardSeconds, 15);
+    expect(AppPreferences.decodeStored({}).backupLimit, const AppPreferences().backupLimit);
+    expect(
+      () => AppPreferences.decodeStored({'backupEnabled': 'false'}),
+      throwsA(isA<PlatformException>()),
+    );
+  });
   test('recent file location defaults on and preserves explicit opt-out', () {
     expect(const AppPreferences().restoreRecentVault, isTrue);
     expect(AppPreferences.fromMap({}).restoreRecentVault, isTrue);
