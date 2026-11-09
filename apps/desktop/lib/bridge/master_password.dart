@@ -45,6 +45,8 @@ Future<frb.BridgeSaveState> readSaveState(
   } on frb.BridgeSaveError catch (error) {
     if (error == frb.BridgeSaveError.internal) throw _stateUnavailable();
     throw saveError(error);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {

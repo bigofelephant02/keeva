@@ -3894,6 +3894,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (valid())
           setState(() => this.error = credentialsErrorMessage(error));
         return;
+      } on UnimplementedError {
+        rethrow;
       } catch (_) {
         if (valid()) setState(() => error = '无法授权保存，主密码未更改，请重试');
         return;
@@ -3999,6 +4001,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   error: credentialsErrorMessage(error, staged: staged),
                   canRetry: !retryBlocked,
                 );
+              } on UnimplementedError {
+                rethrow;
               } catch (_) {
                 return CredentialsSaveResult(
                   saved: false,
@@ -4019,6 +4023,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (error.code == 'dirty') dirty = true;
         this.error = credentialsErrorMessage(error);
       });
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       if (valid()) setState(() => error = '无法打开主密码设置，请重试');
     } finally {

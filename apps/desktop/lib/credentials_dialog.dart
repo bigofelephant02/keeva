@@ -116,6 +116,8 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
         setState(
           () => error = credentialsErrorMessage(failure, staged: staged),
         );
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       if (current)
         setState(
