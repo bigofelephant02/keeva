@@ -298,6 +298,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       !sessionController.connectionInterrupted &&
       quickStatusSelection == sourceSelection &&
       identical(quickStatusSession, token);
+  bool get quickAuthenticationAvailable =>
+      ownsSession &&
+      token == null &&
+      quickStatusCurrent &&
+      quickStatus?.available == true &&
+      quickStatus?.state.canAuthenticate == true &&
+      (recovery == VaultRecoveryStatus.none ||
+          recovery == VaultRecoveryStatus.alreadySaved);
+
   QuickUnlockPresentation get quickPresentation => QuickUnlockPresentation(
     configured: quickStatusCurrent && quickStatus?.state.enabled == true,
     canEnable:
@@ -362,7 +371,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
       });
     } on UnimplementedError {
-      if (valid()) rethrow;
+      rethrow;
     } catch (_) {
       if (valid())
         setState(() {
@@ -376,11 +385,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> changeQuickUnlock(bool enabled, {String? presentation}) async {
     if (!mounted || busy || editing || leaving || quickWorking) return;
-    final readContext = ref.read(platformServicesProvider).readQuickUnlockContext;
-    if (readContext == null) {
-      // TODO: Supply biometric context before enabling quick unlock on a host.
-      throw UnimplementedError('Quick unlock context is not configured for this host');
-    }
+    final readContext = ref.read(platformServicesProvider).requireQuickUnlockContext();
     final selection = sourceSelection,
         current = token,
         session = sessionController.value.session,
@@ -425,7 +430,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
       if (!valid()) return;
     } on UnimplementedError {
-      if (valid()) rethrow;
+      rethrow;
     } catch (issue) {
       final failure = quick_bridge.quickUnlockError(issue);
       if (valid() && (failure.code == 'cancelled' || failure.code == 'core_4'))
@@ -491,15 +496,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     await refreshQuickUnlock();
   }
 
-  Future<void> unlockWithTouchId() async {
-    if (!quickStatusCurrent ||
-        quickStatus?.available != true ||
-        quickStatus?.state.canAuthenticate != true ||
-        token != null ||
-        (recovery != VaultRecoveryStatus.none && recovery != VaultRecoveryStatus.alreadySaved) ||
-        busy ||
-        editing)
-      return;
+  Future<void> unlockWithBiometrics() async {
+    if (!quickAuthenticationAvailable || busy || editing || leaving) return;
     try {
       await unlockWithRecovery(quick: true);
     } on PlatformException catch (issue) {
@@ -4632,11 +4630,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
     final entry = documentEntry?.presentation(commands) ?? widget.entryPresentation;
-    final showQuickUnlock =
-        ownsSession && quickStatusCurrent &&
-        quickStatus?.available == true &&
-        quickStatus?.state.canAuthenticate == true &&
-        (recovery == VaultRecoveryStatus.none || recovery == VaultRecoveryStatus.alreadySaved);
     if (ownsSession) {
       final quickStamp =
           '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
@@ -4701,8 +4694,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         password: password,
         unlock: editing ? null : unlock,
         canSwitchSelection: !leaving,
-        quickUnlock: services.readQuickUnlockContext == null ? null : unlockWithTouchId,
-        showQuickUnlock: showQuickUnlock,
+        quickUnlock: services.readQuickUnlockContext == null ? null : unlockWithBiometrics,
+        showQuickUnlock: quickAuthenticationAvailable,
       ),
       busy: unlocked && (busy || leaving),
       canOpenSettings: !busy && !editing && !leaving,

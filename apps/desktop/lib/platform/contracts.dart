@@ -208,6 +208,13 @@ class PlatformServices {
     return storage;
   }
 
+  ReadQuickUnlockContext requireQuickUnlockContext() {
+    final read = readQuickUnlockContext;
+    if (read != null) return read;
+    // TODO: Supply biometric context when bringing up quick unlock on each host.
+    throw UnimplementedError('Quick unlock context is not configured for this host');
+  }
+
   TotpQrImages requireTotpQrImages() {
     final images = totpQrImages;
     if (images != null) return images;
