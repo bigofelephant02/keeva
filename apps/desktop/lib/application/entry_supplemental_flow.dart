@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../attachments_dialog.dart';
 import '../history_dialog.dart';
@@ -36,25 +37,36 @@ HistoryDialog entryHistoryDialog({
   required String id,
   required int revision,
   required List<TextEditingController> controllers,
+  required bool Function() isCurrent,
   Future<HistoryRestoreSaveResult> Function(int, int)? restore,
   Future<HistoryRestoreSaveResult> Function(int, int)? remove,
-}) => HistoryDialog(
-  controllers: controllers,
-  initialRevision: revision,
-  page: (offset, revision) => access.history(id, revision, offset),
-  detail: (index, revision) => access.historyDetail(id, revision, index),
-  field: (index, revision, name) =>
-      access.historyField(id, revision, index, name),
-  refreshRevision: () async => (await access.detail(id)).revision.toInt(),
-  restore: restore,
-  remove: remove,
-  copyField: access.canCopy
-      ? (index, revision, name, isCurrent) => access.copyHistoryField(
-          id,
-          revision,
-          index,
-          name,
-          isSelected: isCurrent,
-        )
-      : null,
-);
+}) {
+  Future<T> read<T>(Future<T> Function() action) async {
+    PlatformException stale() => PlatformException(code: 'core_4');
+    if (!isCurrent()) throw stale();
+    final result = await action();
+    if (!isCurrent()) throw stale();
+    return result;
+  }
+
+  return HistoryDialog(
+    controllers: controllers,
+    initialRevision: revision,
+    page: (offset, revision) => read(() => access.history(id, revision, offset)),
+    detail: (index, revision) => read(() => access.historyDetail(id, revision, index)),
+    field: (index, revision, name) =>
+        read(() => access.historyField(id, revision, index, name)),
+    refreshRevision: () => read(() async => (await access.detail(id)).revision.toInt()),
+    restore: restore,
+    remove: remove,
+    copyField: access.canCopy
+        ? (index, revision, name, fieldIsCurrent) => access.copyHistoryField(
+            id,
+            revision,
+            index,
+            name,
+            isSelected: () => isCurrent() && fieldIsCurrent(),
+          )
+        : null,
+  );
+}

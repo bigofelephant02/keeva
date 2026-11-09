@@ -67,7 +67,7 @@ abstract interface class VaultWorkspaceAccess {
     int revision,
     Map<String, dynamic> options,
   );
-  Future<bool> copyGenerated(String value);
+  Future<bool> copyGenerated(String value, {required bool Function() isCurrent});
   Future<bool> copyHistoryField(
     String id,
     int revision,
@@ -742,12 +742,16 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         generateDraftPassword(session, revision, options, isCurrent: isCurrent),
   );
   @override
-  Future<bool> copyGenerated(String value) async {
+  Future<bool> copyGenerated(
+    String value, {
+    required bool Function() isCurrent,
+  }) async {
     _current();
+    if (!isCurrent()) return false;
     final transport = clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     return await transport.withCopyAuthority((current) async =>
-        current() && active &&
+        current() && active && isCurrent() &&
         await transport.copy(value, lifetimeSeconds: _clipboardLifetime())) == true;
   }
 

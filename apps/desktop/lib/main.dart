@@ -4251,11 +4251,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return;
     final workspace = workspaceAccess;
     if (workspace == null) return;
-    final session = workspace.session;
     final initialRevision = detailRevision!;
     final history = HistoryMutation();
     editing = true;
     bool conflict = false;
+    var historyOpen = true;
     BuildContext? historyContext;
     final controllers = List.generate(256, (_) => TextEditingController());
     historyControllers = controllers;
@@ -4263,18 +4263,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool sameSession() => mounted && started == operation && token == current;
     bool valid() =>
         sameSession() && selected == id && selectionRequest == selection;
-    final access = RustVaultWorkspaceAccess(
-      session,
-      valid,
-      clipboard: workspace.clipboard,
-    );
     final route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialog) {
         historyContext = dialog;
         editorContext = dialog;
-        bool currentHistory() => valid() && dialog.mounted;
+        bool currentHistory() => historyOpen && valid() && dialog.mounted;
         Future<HistoryRestoreSaveResult> applyHistory(
           int index,
           int revision, {
@@ -4328,10 +4323,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
         final editable = canWriteVault;
         return entryHistoryDialog(
-          access: access,
+          access: workspace,
           id: id,
           revision: initialRevision,
           controllers: controllers,
+          isCurrent: currentHistory,
           restore: editable ? (index, revision) => applyHistory(index, revision) : null,
           remove: editable
               ? (index, revision) => applyHistory(index, revision, deleting: true)
@@ -4341,6 +4337,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     try {
       await Navigator.of(context).push(route);
+      historyOpen = false;
       await route.completed;
       if (history.staged && valid() && !conflict) {
         await page(0);
@@ -4409,15 +4406,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
           generatePassword: generatePassword,
           copyGeneratedPassword: access != null && access.canCopy
-              ? (value) async {
-                  if (!mounted ||
-                      !workspaceOpen ||
-                      workspaceInstance != instance ||
-                      !access.active) {
-                    return false;
-                  }
-                  return access.copyGenerated(value);
-                }
+              ? (value) => access.copyGenerated(
+                  value,
+                  isCurrent: () => mounted && workspaceOpen &&
+                      workspaceInstance == instance,
+                )
               : null,
           onGeneratingChanged: (value) {
             if (mounted && workspaceOpen && workspaceInstance == instance) {
