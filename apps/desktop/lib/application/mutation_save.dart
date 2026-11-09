@@ -74,6 +74,8 @@ class MutationSaveCoordinator {
         _block();
       }
       rethrow;
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       if (receipt.pendingRevision == null) _block();
       rethrow;

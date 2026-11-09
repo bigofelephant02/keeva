@@ -11,6 +11,26 @@ BridgeSaveState accepted(int revision) => BridgeSaveState(
 );
 
 void main() {
+  test('a missing mutation interface does not mark the write result uncertain', () async {
+    final coordinator = MutationSaveCoordinator(
+      onUnconfirmed: () => fail('No mutation was submitted'),
+    );
+    final error = UnimplementedError('Synthetic missing mutation interface');
+
+    await expectLater(
+      coordinator.run(
+        staged: false,
+        isCurrent: () => true,
+        submit: () async => throw error,
+        save: (_) async => fail('No mutation was accepted'),
+        onStaged: (_) => fail('No mutation was accepted'),
+      ),
+      throwsA(same(error)),
+    );
+    expect(coordinator.retryBlocked, isFalse);
+    expect(coordinator.receipt.pendingRevision, isNull);
+  });
+
   test(
     'failed save retains the exact accepted revision across run calls',
     () async {
