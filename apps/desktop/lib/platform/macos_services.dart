@@ -196,7 +196,10 @@ Future<void> openMacosPreferencesWindow(MethodChannel channel) async {
 
 Future<void> revokeMacosVaultSessions(MethodChannel channel) async {
   try {
-    await channel.invokeMethod<void>('lock');
+    final revoked = await channel.invokeMethod<Object>('lock');
+    if (revoked != true) {
+      throw PlatformException(code: 'vault_revocation_unconfirmed');
+    }
   } on MissingPluginException {
     // TODO: Register scoped vault session revocation on this host.
     throw UnimplementedError('macOS vault session revocation method is not registered');

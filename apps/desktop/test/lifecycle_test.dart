@@ -25,7 +25,10 @@ void main() {
     var revocations = 0;
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(coreChannel, (call) async {
-      if (call.method == 'lock') revocations++;
+      if (call.method == 'lock') {
+        revocations++;
+        return true;
+      }
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
@@ -174,7 +177,7 @@ void main() {
               );
               return pending.future;
             case 'lock':
-              return null;
+              return true;
             case 'page':
               pages++;
               return null;

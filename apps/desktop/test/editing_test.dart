@@ -299,6 +299,8 @@ class SyntheticCore {
         };
       case 'testUnlockSelection':
         return {'selection': expectedSource};
+      case 'lock':
+        return true;
       case 'prepareRestoreUnlock':
         expectSync(args['selection'], expectedSource);
         restoreUnlockTicket = args['attempt'] as String;

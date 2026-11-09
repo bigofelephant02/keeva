@@ -1419,7 +1419,7 @@ class CoreBridge {
             DispatchQueue.main.async { NSApp.terminate(nil) }
         case "lock":
             let status = sessionLock()
-            if status == KL_OK { result(nil) }
+            if status == KL_OK { result(true) }
             else { result(failure(NativeCoreFailure(status: status))) }
         case "revokeUnlocked":
             guard args["selection"] as? String == selectionID, args["host"] as? UInt64 == host,

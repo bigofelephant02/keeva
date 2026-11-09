@@ -250,6 +250,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     final operation = value.operation;
     bool Function()? sourceIsCurrent;
     bool current() => isCurrent() &&
+        !connectionInterrupted &&
         value.accepts(operation) && selectedSource == selection &&
         (sourceIsCurrent?.call() ?? true);
     if (prepareSource != null) {
@@ -365,10 +366,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required Future<void> Function(VaultUnlockReceipt) onRejected,
     bool restoringSubmittedSave = false,
   }) async {
-    if (!isCurrent() || !value.accepts(operation)) return null;
+    if (!isCurrent() || connectionInterrupted || !value.accepts(operation)) return null;
     final receipt = await authenticate();
     final session = receipt.session;
     bool current() => isCurrent() &&
+        !connectionInterrupted &&
         value.accepts(operation) && selectedSource == session.selection;
     var published = false;
     try {
