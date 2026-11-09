@@ -90,8 +90,8 @@ void main() {
   ProtectedClipboardBinding(
     () => services.clipboard,
     readLifetime: () async {
-      final storage = services.requirePreferenceStorage();
-      return AppPreferences.decodeStored(await storage.read()).clipboardSeconds;
+      final preferences = services.requirePreferenceReader();
+      return AppPreferences.decodeStored(await preferences.read()).clipboardSeconds;
     },
   );
   services = createPlatformServices(defaultTargetPlatform);
