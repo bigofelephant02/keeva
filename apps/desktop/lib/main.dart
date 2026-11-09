@@ -2052,7 +2052,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     await commands.invoke(action);
   }
 
-  Future<Map<String, dynamic>?> saveConfirmedMutation(
+  Future<bool?> saveConfirmedMutation(
     Map<String, dynamic> current,
     Map<String, dynamic> mutation, {
     required bool Function() isCurrent,
@@ -2076,7 +2076,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (!isCurrent() || result == MutationSaveResult.revoked) return null;
         if (result == MutationSaveResult.saved) {
           setState(() => dirty = false);
-          return {'dirty': false, 'authorized': true};
+          return true;
         }
         throw PlatformException(
           code: 'save_unconfirmed',
@@ -2967,7 +2967,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       });
   }
 
-  Future<Map<String, dynamic>> submitStructureMutation(
+  Future<BridgeSaveState> submitStructureMutation(
     Map<String, dynamic> current,
     Map<String, dynamic> mutation,
   ) async {
@@ -4463,7 +4463,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (valid() && conflict) await resolveSaveConflict(started);
   }
 
-  Future<Map<String, dynamic>?> addAttachmentAndSave(
+  Future<bool?> addAttachmentAndSave(
     Map<String, dynamic> current,
     String id,
     int revision,
@@ -4479,7 +4479,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       throw PlatformException(code: 'dirty', message: '密码库状态已改变，请刷新附件列表后重试');
     if (state.revision != BigInt.from(revision))
       throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');
-    return workspace.withStagedEntryAttachment<Map<String, dynamic>>(
+    return workspace.withStagedEntryAttachment<bool>(
       id,
       revision,
       isSelected: isCurrent,
@@ -4507,7 +4507,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             pendingWorkspaceSession = null;
             setState(() => dirty = false);
             unawaited(refreshStructuralHistory());
-            return {'dirty': false, 'authorized': true};
+            return true;
           } on PlatformException catch (error) {
             if (!isCurrent()) return null;
             if (['core_2', 'core_3', 'core_4', 'core_10'].contains(error.code) ||
@@ -4629,11 +4629,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               },
               isCurrent: valid,
             );
-      if (!valid() || result == null) return false;
-      setState(() {
-        dirty = result['dirty'] == true;
-        authorized = result['authorized'] == true;
-      });
+      if (!valid() || result != true) return false;
       changed = true;
       return true;
     }

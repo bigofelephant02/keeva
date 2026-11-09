@@ -71,7 +71,7 @@ frb.BridgeEntryMutation _entry(Map input) {
 /// Translates form commands into bounded typed endpoints. Rust owns mutation
 /// validation, recovery staging, risk classification and mandatory snapshots.
 /// No generic JSON or legacy business MethodChannel request is sent.
-Future<Map<String, dynamic>> mutateVault(
+Future<frb.BridgeSaveState> mutateVault(
   BridgeUnlockState session,
   Map<String, dynamic> input, {
   required SafeWriteAccess access,
@@ -273,9 +273,5 @@ Future<Map<String, dynamic>> mutateVault(
       message: '无法确认修改结果，请重新打开密码库核对',
     );
   }
-  return {
-    'dirty': true,
-    'authorized': true,
-    'revision': state.revision.toInt(),
-  };
+  return state;
 }

@@ -127,7 +127,7 @@ void main() {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null),
   );
-  Future<Map<String, dynamic>> mutate(Map<String, dynamic> command) =>
+  Future<frb.BridgeSaveState> mutate(Map<String, dynamic> command) =>
       mutateVault(session, command, access: macosSafeWriteAccess, isCurrent: () => current);
   for (final kind in [
     'copy_entry',
@@ -145,7 +145,7 @@ void main() {
         if (kind == 'move_entry') 'group': 'target',
         if (['add_tags', 'remove_tags'].contains(kind)) 'tags': ['one', 'two'],
       });
-      expect(result['dirty'], true);
+      expect(result.phase, frb.BridgeSavePhase.dirty);
       expect(api.endpoint, 'entries');
       expect(api.expected, BigInt.from(9));
       expect(api.calls, 1);

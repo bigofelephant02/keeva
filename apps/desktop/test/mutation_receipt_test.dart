@@ -1,6 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/mutation_save.dart';
+import 'package:keeplune/src/rust/api.dart';
+
+BridgeSaveState accepted(int revision) => BridgeSaveState(
+  epoch: BigInt.one,
+  revision: BigInt.from(revision),
+  savedRevision: BigInt.from(revision - 1),
+  phase: BridgeSavePhase.dirty,
+);
 
 void main() {
   test(
@@ -14,7 +22,7 @@ void main() {
         isCurrent: () => true,
         submit: () async {
           mutations++;
-          return {'dirty': true, 'revision': 7};
+          return accepted(7);
         },
         save: (revision) async {
           revisions.add(revision);
@@ -78,7 +86,7 @@ void main() {
       isCurrent: () => current,
       submit: () async {
         mutations++;
-        return {'dirty': true, 'revision': 11};
+        return accepted(11);
       },
       save: (_) async {
         saves++;

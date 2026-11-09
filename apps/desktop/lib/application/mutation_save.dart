@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../src/rust/api.dart' show BridgeSavePhase, BridgeSaveState;
 import 'accepted_mutation_save.dart';
 
 enum MutationSaveResult { saved, revoked, editUnconfirmed }
@@ -24,7 +25,7 @@ class MutationSaveCoordinator {
   Future<MutationSaveResult> run({
     required bool staged,
     required bool Function() isCurrent,
-    required Future<Map<String, dynamic>?> Function() submit,
+    required Future<BridgeSaveState?> Function() submit,
     required Future<void> Function(int revision) save,
     required void Function(bool dirty) onStaged,
   }) async {
@@ -38,14 +39,13 @@ class MutationSaveCoordinator {
         isCurrent: isCurrent,
         execute: () async {
           final result = await submit();
-          final revision = result?['revision'];
-          if (result?['dirty'] != true ||
-              revision is! int ||
-              revision < 1 ||
-              revision > 0x7fffffffffffffff) {
+          if (result == null ||
+              result.phase != BridgeSavePhase.dirty ||
+              result.revision <= BigInt.zero ||
+              result.revision > BigInt.from(0x7fffffffffffffff)) {
             throw _UnconfirmedMutation();
           }
-          return revision;
+          return result.revision.toInt();
         },
         onAccepted: (_) => onStaged(true),
         save: save,

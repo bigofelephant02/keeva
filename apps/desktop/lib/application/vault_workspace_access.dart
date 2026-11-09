@@ -192,19 +192,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   void blockDocumentWrites() => _documentWritesBlocked = true;
 
-  Future<Map<String, dynamic>> mutateDocumentEntry(
-    String id,
-    int revision,
-    String kind, {
-    String? destination,
-    required bool Function() isSelected,
-  }) => mutateStructure(
-    {'kind': kind, 'id': id, if (destination != null) 'group': destination},
-    revision,
-    isCurrent: isSelected,
-  );
-
-  Future<Map<String, dynamic>> mutateStructure(
+  Future<core.BridgeSaveState> mutateStructure(
     Map<String, dynamic> mutation,
     int? revision, {
     required bool Function() isCurrent,
