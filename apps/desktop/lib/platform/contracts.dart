@@ -92,7 +92,6 @@ typedef WindowActivity = ({String selection, int handle, int epoch});
 abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
   Stream<Object?> get systemLockEvents;
   Stream<WindowActivity> get inputActivity;
-  Future<void> revokeSession();
   Future<void> present(Map<String, Object?> state);
   void handleEvents(Future<Object?> Function(String, Object?)? handler);
 }
@@ -125,6 +124,7 @@ class PlatformServices {
     this.systemLockEvents,
     this.workspaceWindow,
     this.applicationExit,
+    this.revokeVaultSessions,
     this.paneWidthStorage,
     this.useMetaForShortcuts = false,
   });
@@ -154,6 +154,7 @@ class PlatformServices {
   final Stream<Object?>? systemLockEvents;
   final WorkspaceWindow? workspaceWindow;
   final Future<void> Function()? applicationExit;
+  final Future<void> Function()? revokeVaultSessions;
   final WorkspacePaneWidthStorage? paneWidthStorage;
   final bool useMetaForShortcuts;
   VaultLocations requireVaultLocations() {
@@ -172,6 +173,15 @@ class PlatformServices {
       throw UnimplementedError('Application exit is not configured for this host');
     }
     await exit();
+  }
+
+  Future<void> revokeScopedVaultSessions() async {
+    final revoke = revokeVaultSessions;
+    if (revoke == null) {
+      // TODO: Register revocation for hosts that lend scoped vault files.
+      throw UnimplementedError('Scoped vault session revocation is not configured');
+    }
+    await revoke();
   }
 
   CoreRuntime requireCoreRuntime() {

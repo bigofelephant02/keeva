@@ -86,6 +86,20 @@ void main() {
     );
   });
 
+  test('scoped vault revocation reports missing methods and actual lock errors', () async {
+    await expectLater(
+      revokeMacosVaultSessions(channel),
+      throwsA(isA<UnimplementedError>()),
+    );
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      throw PlatformException(code: 'core_15');
+    });
+    await expectLater(
+      revokeMacosVaultSessions(channel),
+      throwsA(isA<PlatformException>()),
+    );
+  });
+
   test('macOS exit and window presentation require acknowledgement', () async {
     final window = MacosWorkspaceWindow(channel);
     messenger.setMockMethodCallHandler(channel, (_) async => false);

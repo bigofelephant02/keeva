@@ -145,6 +145,15 @@ Future<void> openMacosPreferencesWindow(MethodChannel channel) async {
   }
 }
 
+Future<void> revokeMacosVaultSessions(MethodChannel channel) async {
+  try {
+    await channel.invokeMethod<void>('lock');
+  } on MissingPluginException {
+    // TODO: Register scoped vault session revocation on this host.
+    throw UnimplementedError('macOS vault session revocation method is not registered');
+  }
+}
+
 Future<void> requestMacosApplicationExit(MethodChannel channel) async {
   final bool? accepted;
   try {
@@ -203,11 +212,6 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
       'entries': widths.entries,
     });
     if (saved != true) throw PlatformException(code: 'window_preferences');
-  }
-
-  @override
-  Future<void> revokeSession() async {
-    await _invokeWindow<void>('lock');
   }
 
   @override

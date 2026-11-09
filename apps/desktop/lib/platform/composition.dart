@@ -114,6 +114,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       useMetaForShortcuts: true,
       workspaceWindow: window,
       applicationExit: () => requestMacosApplicationExit(channel),
+      revokeVaultSessions: () => revokeMacosVaultSessions(channel),
       paneWidthStorage: window,
       systemLockEvents: window.systemLockEvents,
       secureInput: MacosSecureInputAccess(clipboard),

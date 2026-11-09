@@ -32,6 +32,7 @@ PlatformServices syntheticMacosHost() {
     paneWidthStorage: host.paneWidthStorage,
     workspaceWindow: host.workspaceWindow,
     applicationExit: host.applicationExit,
+    revokeVaultSessions: host.revokeVaultSessions,
     useMetaForShortcuts: host.useMetaForShortcuts,
   );
 }

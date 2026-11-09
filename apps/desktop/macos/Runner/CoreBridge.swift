@@ -276,7 +276,7 @@ class CoreBridge {
         return bookmark
     }
 
-    private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
+    private func systemLock() { _ = sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
         if let error = error as? NativeWebsiteFailure {
@@ -374,9 +374,9 @@ class CoreBridge {
         clearClipboard()
         local = nil
     }
-    private func sessionLock() {
+    private func sessionLock() -> UInt32 {
         revokeSessionPresentation()
-        _ = kl_host_lock_sessions(host)
+        return kl_host_lock_sessions(host)
     }
 
     private enum DeferredResult { case pending }
@@ -1245,7 +1245,10 @@ class CoreBridge {
         case "requestQuit":
             result(true)
             DispatchQueue.main.async { NSApp.terminate(nil) }
-        case "lock": sessionLock(); result(nil)
+        case "lock":
+            let status = sessionLock()
+            if status == KL_OK { result(nil) }
+            else { result(failure(NativeCoreFailure(status: status))) }
         case "revokeUnlocked":
             guard args["selection"] as? String == selectionID, args["host"] as? UInt64 == host,
                   let activeSession, args["handle"] as? UInt64 == activeSession.handle,

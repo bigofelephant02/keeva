@@ -2241,12 +2241,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     });
   }
 
-  Future<void> lock() async {
+  Future<void> lock({bool inspectRecovery = true}) async {
     retireToAuthentication();
     final started = operation;
     try {
-      await workspaceWindow?.revokeSession();
-      if (!mounted || started != operation) return;
+      await ref.read(platformServicesProvider).revokeScopedVaultSessions();
+      if (!inspectRecovery || !mounted || started != operation) return;
       await refreshLockedRecovery();
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
@@ -4730,10 +4730,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(refreshLockedRecovery());
       },
       // A system picker may temporarily hide this window without ending file work.
-      onDetach: () {
-        retireToAuthentication();
-        unawaited(workspaceWindow?.revokeSession().catchError((Object _) {}));
-      },
+      onDetach: () => unawaited(lock(inspectRecovery: false)),
     );
     final activitySession = sessionController.value.session;
     return VaultSessionSurface(
