@@ -82,12 +82,11 @@ import 'src/rust/api.dart'
         BridgeEntrySummary;
 
 import 'application/app_entry.dart';
-import 'application/document_vaults.dart' show DocumentVaults, VaultEntryUseCase;
+import 'application/document_vaults.dart' show VaultEntryUseCase, documentVaultFactoryProvider;
 import 'application/vault_access_page.dart';
 import 'application/vault_entry_interaction.dart';
 import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
-import 'platform/document_files.dart';
 
 void main() {
   late final PlatformServices services;
@@ -1291,25 +1290,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   VaultEntryInteraction? _createDocumentEntry() {
     final services = ref.read(platformServicesProvider);
-    final files = services.vaultFiles;
     final createEntry = widget.createEntry;
-    final VaultEntryUseCase model;
-    if (createEntry != null) {
-      model = createEntry();
-    } else if (widget.entryPresentation == null && files is DocumentFiles) {
-      final preferences = ref.read(appPreferencesProvider.notifier);
-      model = DocumentVaults.forWindow(
-        files: files,
-        services: services,
-        windowSession: sessionController,
-        confirmConflictExit: confirmConflictExitForWindow,
-        preferences: () => ref.read(appPreferencesProvider),
-        readSavePolicy: preferences.readSavePolicy,
-        restoreRecentOnStartup: preferences.restoreRecentOnStartup,
-      );
-    } else {
-      return null;
-    }
+    final model = createEntry?.call() ??
+        (widget.entryPresentation == null
+            ? ref.read(documentVaultFactoryProvider)?.call(
+                sessionController,
+                confirmConflictExitForWindow,
+              )
+            : null);
+    if (model == null) return null;
     return VaultEntryInteraction(
       model: model,
       context: context,

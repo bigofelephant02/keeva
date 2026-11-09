@@ -21,13 +21,37 @@ import 'window_session.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../platform/composition.dart';
 import '../platform/contracts.dart';
 import '../src/rust/api.dart' as core;
 
 import '../platform/document_files.dart';
+import 'app_preferences.dart';
 
 export '../bridge/vault_creation.dart' show VaultCreationOutcome;
+
+typedef DocumentVaultFactory = DocumentVaults Function(
+  WindowSessionController window,
+  Future<bool> Function(bool Function() isCurrent) confirmConflictExit,
+);
+
+final documentVaultFactoryProvider = Provider<DocumentVaultFactory?>((ref) {
+  final services = ref.watch(platformServicesProvider);
+  final files = services.vaultFiles;
+  if (files is! DocumentFiles) return null;
+  final preferences = ref.read(appPreferencesProvider.notifier);
+  return (window, confirmConflictExit) => DocumentVaults.forWindow(
+    files: files,
+    services: services,
+    windowSession: window,
+    confirmConflictExit: confirmConflictExit,
+    preferences: () => ref.read(appPreferencesProvider),
+    readSavePolicy: preferences.readSavePolicy,
+    restoreRecentOnStartup: preferences.restoreRecentOnStartup,
+  );
+});
 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
