@@ -1661,6 +1661,9 @@ class CoreBridge {
             activeSession = nil; clearHistoryPresentation(); clearClipboard(); local = nil
             channel?.invokeMethod("sessionRevoked", arguments: nil)
             result(true)
+        case "requestQuit":
+            result(nil)
+            DispatchQueue.main.async { NSApp.terminate(nil) }
         case "lock": sessionLock(); result(nil)
         case "revokeUnlocked":
             guard args["selection"] as? String == selectionID, args["host"] as? UInt64 == host,

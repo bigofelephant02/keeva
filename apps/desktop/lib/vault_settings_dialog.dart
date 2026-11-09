@@ -21,27 +21,6 @@ enum VaultSettingsExit { close, credentials }
 
 enum VaultSettingsLimitMode { unchanged, limited, unlimited }
 
-/// Non-secret form intent only: never retains a revision, accepted mutation,
-/// credentials or a prior history-pruning confirmation.
-class VaultSettingsLimitDraft {
-  const VaultSettingsLimitDraft(this.mode, this.text, this.unit);
-  final VaultSettingsLimitMode mode;
-  final String text;
-  final int unit;
-}
-
-class VaultSettingsDraft {
-  const VaultSettingsDraft({
-    this.name,
-    this.items,
-    this.size,
-    this.recycleEnabled,
-  });
-  final String? name;
-  final VaultSettingsLimitDraft? items, size;
-  final bool? recycleEnabled;
-}
-
 /// Form inputs shared by both session hosts. The host may clear these
 /// controllers immediately when it revokes the current dialog.
 class VaultSettingsInputs {
@@ -70,13 +49,9 @@ class VaultSettingsDialog extends StatefulWidget {
     required this.inputs,
     required this.readOnly,
     required this.apply,
-    this.initialDraft,
-    this.onDraftCaptured,
     this.canChangeCredentials = true,
   });
   final VaultSettingsSnapshot snapshot;
-  final VaultSettingsDraft? initialDraft;
-  final ValueChanged<VaultSettingsDraft>? onDraftCaptured;
   final VaultSettingsInputs inputs;
   final bool readOnly, canChangeCredentials;
   final Future<VaultSettingsSaveResult> Function(BridgeVaultMetadataMutation) apply;
@@ -109,18 +84,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
       sizeUnit = 1048576;
       widget.inputs.size.text = (bytes ~/ BigInt.from(sizeUnit)).toString();
     }
-    final draft = widget.initialDraft;
-    if (draft?.name != null) widget.inputs.name.text = draft!.name!;
-    if (draft?.items case final value?) {
-      itemsMode = value.mode;
-      widget.inputs.items.text = value.text;
-    }
-    if (draft?.size case final value?) {
-      sizeMode = value.mode;
-      sizeUnit = value.unit;
-      widget.inputs.size.text = value.text;
-    }
-    if (draft?.recycleEnabled != null) recycleEnabled = draft!.recycleEnabled;
+
   }
 
   VaultSettingsLimitMode mode(BigInt? value) => value == null
@@ -210,37 +174,6 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
             : null,
       );
     }
-    if (!staged)
-      widget.onDraftCaptured?.call(
-        VaultSettingsDraft(
-          name: widget.inputs.name.text != (widget.snapshot.name ?? '')
-              ? widget.inputs.name.text
-              : null,
-          items:
-              limit(
-                    itemsMode,
-                    widget.inputs.items,
-                    1,
-                    widget.snapshot.historyMaxItems,
-                  ) !=
-                  widget.snapshot.historyMaxItems
-              ? VaultSettingsLimitDraft(itemsMode, widget.inputs.items.text, 1)
-              : null,
-          size:
-              limit(
-                    sizeMode,
-                    widget.inputs.size,
-                    sizeUnit,
-                    widget.snapshot.historyMaxSize,
-                  ) !=
-                  widget.snapshot.historyMaxSize
-              ? VaultSettingsLimitDraft(sizeMode, widget.inputs.size.text, sizeUnit)
-              : null,
-          recycleEnabled: recycleEnabled != widget.snapshot.recycleBinEnabled
-              ? recycleEnabled
-              : null,
-        ),
-      );
     setState(() {
       working = true;
       error = null;

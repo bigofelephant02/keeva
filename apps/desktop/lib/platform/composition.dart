@@ -3,7 +3,6 @@ import 'vault_navigation_store.dart';
 import 'channel_entry_metadata.dart';
 import 'directory_entry_metadata.dart';
 import 'vault_creation_access.dart';
-import 'session_copy_access.dart';
 import 'attachment_export_access.dart';
 import 'preference_storage.dart';
 import 'safe_write_access.dart';
@@ -24,7 +23,6 @@ import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
 import 'recovery_discard_access.dart';
-import 'recovery_copy_access.dart';
 
 const _sessionLockChannel = EventChannel('dev.keeplune/session-lock');
 
@@ -116,7 +114,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       recoveryReadAccess: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
       recoveryCleanupAccess: const ChannelRecoveryDirectoryAccess(channel).borrowCleanup,
       recoveryDiscardAccess: const ChannelRecoveryDiscardAccess(channel),
-      recoveryCopyAccess: const ChannelRecoveryCopyAccess(channel),
       readQuickUnlockContext: (selection) =>
           channel.invokeMapMethod<String, dynamic>(
             'quickUnlockContext', {'selection': selection},
@@ -132,7 +129,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
       safeWriteAccess: macosSafeWriteAccess,
       vaultCreationAccess: const ChannelVaultCreationAccess(channel),
-      sessionCopyAccess: const ChannelSessionCopyAccess(channel),
       attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
       websiteLauncher: const MacosWebsiteLauncher(channel),
       clipboard: clipboard,

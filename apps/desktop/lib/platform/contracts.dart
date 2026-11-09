@@ -4,7 +4,6 @@ import 'editing_authorization_access.dart';
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'vault_creation_access.dart';
-import 'session_copy_access.dart';
 import 'attachment_export_access.dart';
 import 'document_publication.dart';
 import 'safe_write_access.dart';
@@ -14,7 +13,6 @@ import 'document_files.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
 import 'recovery_discard_access.dart';
-import 'recovery_copy_access.dart';
 
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
@@ -105,6 +103,7 @@ abstract interface class WorkspacePaneWidthStorage {
 abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
   Stream<Object?> get systemLockEvents;
   Future<void> revokeSession();
+  Future<void> requestQuit();
   Future<void> present(Map<String, Object?> state);
   void handleEvents(Future<Object?> Function(String, Object?)? handler);
 }
@@ -120,7 +119,6 @@ class PlatformServices {
     this.recoveryReadAccess,
     this.recoveryCleanupAccess,
     this.recoveryDiscardAccess,
-    this.recoveryCopyAccess,
     this.readQuickUnlockContext,
     this.clipboard,
     this.websiteLauncher,
@@ -134,7 +132,6 @@ class PlatformServices {
     this.documentEditingSaveAccess,
     this.attachmentExportAccess,
     this.vaultCreationAccess,
-    this.sessionCopyAccess,
     this.documentEntryMetadata,
     this.entryMetadataStore,
     this.vaultNavigationStore,
@@ -152,7 +149,6 @@ class PlatformServices {
   final RecoveryDirectoryAccess? recoveryReadAccess;
   final RecoveryDirectoryAccess? recoveryCleanupAccess;
   final RecoveryDiscardAccess? recoveryDiscardAccess;
-  final RecoveryCopyAccess? recoveryCopyAccess;
   final Future<Map<String, dynamic>?> Function(String selection)? readQuickUnlockContext;
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
@@ -166,7 +162,6 @@ class PlatformServices {
   final DocumentSaveAccessFactory? documentEditingSaveAccess;
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? vaultCreationAccess;
-  final SessionCopyAccess? sessionCopyAccess;
   final DocumentEntryMetadataAccess? documentEntryMetadata;
   final EntryMetadataStore? entryMetadataStore;
   final VaultNavigationStore? vaultNavigationStore;

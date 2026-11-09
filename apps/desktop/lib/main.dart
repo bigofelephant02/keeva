@@ -30,13 +30,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/editing_authorization.dart' as editing_authorization;
-import 'bridge/recovery_discard.dart' as recovery_discard;
 import 'bridge/vault_creation.dart' as vault_creation;
-import 'bridge/recovery_copy.dart' as recovery_copy;
 import 'bridge/recovery_state.dart';
-import 'bridge/session_copy.dart' as session_copy;
 import 'bridge/quick_unlock.dart' as quick_bridge;
-import 'application/vault_copy_flow.dart';
 import 'application/action_registry.dart';
 import 'application/app_preferences.dart';
 import 'application/entry_shortcuts.dart';
@@ -1331,6 +1327,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return null;
       }
       if (method == 'requestClose') {
+        final approved = conflictQuitSession;
+        conflictQuitSession = null;
+        if (approved != null && identical(approved, sessionController.value)) {
+          return true;
+        }
         final started = operation;
         final presentation = quickActionPresentation;
         if (quickWorking && presentation != null) {
@@ -1383,11 +1384,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     inspector.reset();
   }
 
-  ({String selection, VaultSettingsDraft draft})? pendingVaultSettingsDraft;
+  WindowSession? conflictQuitSession;
   final settingsDialogs = DraftDialogs(allowNested: true);
-
-  Future<T?> showSettingsSubdialog<T>(WidgetBuilder builder) =>
-      settingsDialogs.show<T>(context, builder);
 
   void dismissSettingsDialogs() {
     final editor = editorContext;
@@ -1417,7 +1415,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     quickActionPresentation = null;
     quickDesiredState = null;
     quickError = null;
-    pendingVaultSettingsDraft = null;
+    conflictQuitSession = null;
     mutationBlockedSession = null;
     releaseUndoTextFocus();
     structuralHistory = null;
@@ -1705,7 +1703,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool recheckedConflict = false,
     bool quick = false,
   }) async {
-    recovery_discard.RecoveryDiscardRequest? discardConfirmation;
     final initialOperation = operation;
     try {
       final opened = operation;
@@ -1725,9 +1722,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
       if (disposition == null || !openedCurrent()) return;
       setState(() => recovery = disposition);
-      final copyAccess = services.recoveryCopyAccess;
       final resumeSubmittedSave = recovery == VaultRecoveryStatus.unsaved;
-      var restore = false, preserveCopy = false;
+      var restore = false;
       if (resumeSubmittedSave) {
         // The user already submitted these changes. Resume that save without
         // asking them to choose how to handle an internal recovery record.
@@ -1737,77 +1733,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (!openedCurrent() || allowed != true) return;
         restore = true;
       } else if (recovery == VaultRecoveryStatus.conflict) {
-        // Only a real external-file conflict needs a content decision. Bind a
-        // discard witness before the explicit reload choice, never for case 1.
-        final discardAccess = ref.read(platformServicesProvider).recoveryDiscardAccess;
-        if (discardAccess != null) {
-          try {
-            discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
-              access: discardAccess,
-              selection: selection,
-              isCurrent: openedCurrent,
-            );
-          } on PlatformException {
-            // Preserving a copy and canceling do not require a discard witness.
-          }
-        }
-        if (!openedCurrent()) return;
-        final choice = await showDialog<VaultConflictChoice>(
-          context: context,
-          builder: (dialog) {
-            editorContext = dialog;
-            return SaveConflictDialog(
-              recovering: true,
-              canCopy: copyAccess != null,
-              canReload: discardConfirmation != null,
-            );
-          },
-        );
-        editorContext = null;
-        if (!openedCurrent() || choice == null) return;
-        if (choice == VaultConflictChoice.reload) {
-          try {
-            await discardConfirmation!.execute();
-            if (!openedCurrent()) return;
-            final reopened = await reloadLocation(selection, opened);
-            if (reopened == null || !mounted || opened != operation) return;
-            if (sourceSelection != selection && sourceSelection != reopened.selection) {
-              throw PlatformException(
-                code: 'core_4',
-                message: '文件位置已改变，请重新打开密码库',
-              );
-            }
-            setState(() {
-              adoptLocation(reopened);
-            });
-            ScaffoldMessenger.of(context)
-                .showSnackBar(const KToast(content: Text('已重新载入，请解锁后继续。')));
-          } on PlatformException catch (error) {
-            if (openedCurrent()) setState(() => failure(error));
-          }
-          return;
-        }
-        preserveCopy = choice == VaultConflictChoice.copy;
+        await resolveSaveConflict(opened);
+        return;
       }
       if (quick && recovery != VaultRecoveryStatus.none) {
         throw PlatformException(
           code: 'quick_unlock',
           message: '请使用主密码解锁，以完成上次修改。',
         );
-      }
-      int? copyTicket;
-      if (preserveCopy) {
-        if (copyAccess == null) {
-          // TODO: Supply recovery-copy destination authorization on remaining hosts.
-          throw UnimplementedError('RecoveryCopyAccess is not configured for this host');
-        }
-        discardConfirmation ??= await recovery_discard.prepareRecoveryDiscard(
-          access: ref.read(platformServicesProvider).recoveryDiscardAccess,
-          selection: selection,
-          isCurrent: openedCurrent,
-        );
-        if (!openedCurrent()) return;
-        copyTicket = discardConfirmation.ticket;
       }
       final started = sessionController.advance(),
           secret = quick ? '' : suppliedSecret ?? '';
@@ -1836,25 +1769,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
 
       try {
-        if (preserveCopy) {
-          if (selection == null || copyTicket == null || copyAccess == null) {
-            throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
-          }
-          final prepared = await recovery_copy.prepareSelectedRecoveryCopy(
-            access: copyAccess,
-            selection: selection,
-            confirmationTicket: copyTicket,
-            password: secret,
-            isCurrent: current,
-          );
-          if (!current()) {
-            await prepared.close();
-            return;
-          }
-          setState(() => busy = false);
-          await runRecoveryCopy(prepared);
-          return;
-        }
         if (unlockAccess == null) {
           // TODO: Supply scoped unlock access when bringing up each host.
           throw UnimplementedError('VaultUnlockAccess is not configured for this host');
@@ -1984,21 +1898,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           resumedSaveConflict) {
         await resolveSaveConflict(started);
       }
-      // This tuple is populated only by an unstaged settings-copy conflict. It
-      // represents form input that was never submitted to Rust, not the accepted
-      // candidate just saved above. Reopen it for editing, never apply it here.
-      final retained = pendingVaultSettingsDraft;
-      if (mounted &&
-          started == operation &&
-          token != null &&
-          retained != null &&
-          retained.selection == sourceSelection &&
-          token?['selection'] == retained.selection) {
-        pendingVaultSettingsDraft = null;
-        await showVaultSettings(initialDraft: retained.draft);
-      }
     } finally {
-      await discardConfirmation?.close();
       if (mounted && initialOperation == operation)
         setState(() => busy = false);
     }
@@ -3119,209 +3019,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> resolveSaveConflict(int started) async {
     if (!mounted || started != operation) return;
-    final services = ref.read(platformServicesProvider);
-    final canCopy = services.sessionCopyAccess != null && canWriteVault;
-    final discardAccess = services.recoveryDiscardAccess;
-    if (!canCopy && discardAccess == null) {
-      workspaceAccess?.blockDocumentWrites();
-      setState(() => error = '文件已改变，未覆盖原文件。请锁定并重新解锁密码库核对。');
-      return;
-    }
-    recovery_discard.RecoveryDiscardRequest? discardConfirmation;
-    try {
-      final selection = sourceSelection;
-      if (discardAccess != null) {
-        try {
-          discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
-            access: discardAccess,
-            selection: selection,
-            isCurrent: () =>
-                mounted && started == operation && sourceSelection == selection,
-          );
-        } on PlatformException {
-          // Copying current accepted contents does not require a retirement confirmation.
-        }
-      }
-      if (!mounted ||
-          started != operation ||
-          sourceSelection != selection ||
-          token == null)
-        return;
-      final choice = await showDialog<VaultConflictChoice>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) {
-          editorContext = context;
-          return SaveConflictDialog(
-            canCopy: canCopy,
-            canReload: discardConfirmation != null,
-          );
-        },
-      );
-      editorContext = null;
-      if (!mounted || started != operation || sourceSelection != selection)
-        return;
-      if (choice == VaultConflictChoice.copy && canCopy) {
-        setState(() {
-          busy = false;
-        });
-        await saveConflictCopy();
-      } else if (choice == VaultConflictChoice.reload && discardConfirmation != null) {
-        try {
-          await discardConfirmation.execute();
-          if (!mounted || started != operation || sourceSelection != selection)
-            return;
-          final reopened = await reloadLocation(selection, started);
-          if (reopened == null || !mounted || started != operation) return;
-          setState(() {
-            adoptLocation(reopened);
-          });
-        } on PlatformException catch (e) {
-          if (mounted && started == operation) setState(() => failure(e));
-        }
-      }
-    } finally {
-      await discardConfirmation?.close();
-    }
-  }
-
-  Future<void> saveConflictCopy() async {
-    if (mutationBlocked) {
-      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
-      return;
-    }
-    if (busy ||
-        editing ||
-        !canWriteVault)
-      return;
-    final arguments = {...token!, 'selection': sourceSelection};
-    await runSessionCopy(arguments);
-  }
-
-  Future<void> runSessionCopy(
-    Map<String, dynamic> arguments, {
-    void Function(String selection)? onCopied,
-  }) async {
-    final session = BridgeUnlockState.parse(arguments), started = operation;
-    final access = ref.read(platformServicesProvider).sessionCopyAccess;
-    if (session == null) return;
-    if (access == null) {
-      // TODO: Supply copy destination authorization when bringing up each host.
-      throw UnimplementedError('SessionCopyAccess is not configured for this host');
-    }
-    bool isCurrent() =>
-        mounted && started == operation && sourceSelection == session.selection;
-    session_copy.SessionCopyRequest? request;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final state = await state_bridge.readSessionWriteState(
-        session,
-        isCurrent: () =>
-            isCurrent() &&
-            token?['handle'] == session.handle &&
-            token?['epoch'] == session.epoch,
-      );
-      if (!isCurrent()) return;
-      request = await session_copy.prepareSessionCopy(
-        access: access,
-        session: session,
-        expectedRevision: state.revision,
-        isCurrent: isCurrent,
-      );
-      if (request == null || !isCurrent()) return;
-      final copy = request;
-      final result = await runVaultCopy(
-        run: (reconcile) => copy.run(reconcile: reconcile),
-        readyToCreate: BridgeSessionCopyOutcome.readyToCreate,
-        finish: copy.finish,
-        open: copy.openSavedCopy,
-        regrant: copy.selectCheckScope,
-        copyAvailable: () => copy.copyAvailable,
-        isCurrent: isCurrent,
-        onClosing: () => setState(clearView),
-        presentRetry: showVaultCopyRetry,
-      );
-      await adoptSavedVaultCopy(result, session.selection, started, onCopied: onCopied);
-    } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-    } finally {
-      await request?.close();
-      if (mounted && started == operation) {
-        setState(() => busy = false);
-        await synchronize();
-      }
-    }
-  }
-
-  Future<void> runRecoveryCopy(
-    recovery_copy.RecoveryCopyRequest request,
-  ) async {
-    final started = operation, originalSelection = request.selection;
-    bool isCurrent() =>
-        mounted && started == operation && sourceSelection == originalSelection;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      if (!isCurrent() || !await request.selectDestination() || !isCurrent())
-        return;
-      final result = await runVaultCopy(
-        run: (reconcile) => request.run(reconcile: reconcile),
-        readyToCreate: BridgeRecoveryCopyOutcome.readyToCreate,
-        finish: request.finish,
-        open: request.openSavedCopy,
-        regrant: request.selectCheckScope,
-        copyAvailable: () => request.copyAvailable,
-        isCurrent: isCurrent,
-        onClosing: () => setState(clearView),
-        presentRetry: showVaultCopyRetry,
-      );
-      await adoptSavedVaultCopy(result, originalSelection, started);
-    } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-    } finally {
-      await request.close();
-      if (mounted && started == operation) {
-        setState(() => busy = false);
-        await synchronize();
-      }
-    }
-  }
-
-  Future<VaultCopyChoice?> showVaultCopyRetry(WidgetBuilder builder) async {
-    try {
-      return await showSettingsSubdialog<VaultCopyChoice>((dialog) {
+    final session = sessionController.value;
+    workspaceAccess?.blockDocumentWrites();
+    final shouldQuit = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
         editorContext = dialog;
-        return builder(dialog);
-      });
-    } finally {
-      editorContext = null;
+        return const SaveConflictDialog();
+      },
+    );
+    editorContext = null;
+    if (!mounted || !identical(session, sessionController.value) || shouldQuit != true) return;
+    final window = workspaceWindow;
+    if (window == null) {
+      // TODO: Add application termination to the remaining desktop hosts.
+      throw UnimplementedError('Application exit is not configured for this host');
     }
-  }
-
-  Future<void> adoptSavedVaultCopy(
-    VaultLocation? result,
-    String originalSelection,
-    int started, {
-    void Function(String selection)? onCopied,
-  }) async {
-    if (result == null || !mounted || started != operation) return;
-    final selection = result.selection;
-    if (sourceSelection != originalSelection && sourceSelection != selection) {
-      throw PlatformException(
-        code: 'saved_not_opened',
-        message: '无法确认副本位置，请重新打开密码库核对',
-      );
+    conflictQuitSession = session;
+    try {
+      await window.requestQuit();
+    } catch (_) {
+      if (identical(conflictQuitSession, session)) conflictQuitSession = null;
+      rethrow;
     }
-    setState(() => adoptLocation(result));
-    onCopied?.call(selection);
-    if (!mounted || started != operation || sourceSelection != selection) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));
   }
 
   Future<bool> mayLeave() async {
@@ -3982,336 +3703,160 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (valid() && conflict) await resolveSaveConflict(started);
   }
 
-  Future<void> showVaultSettings({VaultSettingsDraft? initialDraft}) async {
-    recovery_discard.RecoveryDiscardRequest? reloadRetirement;
+  Future<void> showVaultSettings() async {
+    if (mutationBlocked) {
+      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
+      return;
+    }
+    final current = token, started = operation;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null || busy || editing || leaving) return;
+    bool valid() => mounted && operation == started && token == current;
+    // Finish previously submitted changes before taking the settings snapshot.
+    // Failed/conflicting saves retain content and cancel this open attempt.
+    if (!await mayLeave() || !valid()) return;
+    final access = workspaceAccess;
+    if (access == null) return;
+    setState(() => editing = true);
+    final coordinator = mutationCoordinator(current, started);
+    bool staged = false, conflict = false;
+    VaultSettingsExit? exit;
+    VaultSettingsInputs? inputs;
     try {
-      if (mutationBlocked) {
-        setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
+      await refreshEditingState();
+      if (!valid()) return;
+      final snapshot = await access.settings();
+      if (!valid() || !snapshot.matches(BridgeUnlockState.parse(token)!))
         return;
-      }
-      final current = token, started = operation;
-      final session = BridgeUnlockState.parse(current);
-      if (session == null || busy || editing || leaving) return;
-      bool valid() => mounted && operation == started && token == current;
-      // Finish previously submitted changes before taking the settings snapshot.
-      // Failed/conflicting saves retain content and cancel this open attempt.
-      if (!await mayLeave() || !valid()) return;
-      final access = workspaceAccess;
-      if (access == null) return;
-      setState(() => editing = true);
-      final coordinator = mutationCoordinator(current, started);
-      bool staged = false, conflict = false;
-      VaultSettingsExit? exit;
-      bool reloadRequested = false;
-      final originalSelection = sourceSelection;
-      VaultSettingsDraft? capturedDraft = initialDraft;
-      VaultSettingsInputs? inputs;
-      try {
-        await refreshEditingState();
-        if (!valid()) return;
-        final snapshot = await access.settings();
-        if (!valid() || !snapshot.matches(BridgeUnlockState.parse(token)!))
-          return;
-        final form = inputs = VaultSettingsInputs(snapshot);
-        structureControllers = form.controllers;
-        exit = await settingsDialogs.show<VaultSettingsExit>(
-          context,
-          (dialog) {
-            final route = ModalRoute.of(dialog);
-            editorContext = dialog;
-            return VaultSettingsDialog(
-              snapshot: snapshot,
-              initialDraft: initialDraft,
-              onDraftCaptured: (value) => capturedDraft = value,
-              inputs: form,
-              readOnly: !canWriteVault,
-              apply: (mutation) async {
-                if (mutationBlocked)
-                  return const VaultSettingsSaveResult(
-                    saved: false,
-                    staged: false,
-                    error: '无法确认修改结果，请关闭后重新打开密码库核对',
-                  );
+      final form = inputs = VaultSettingsInputs(snapshot);
+      structureControllers = form.controllers;
+      exit = await settingsDialogs.show<VaultSettingsExit>(
+        context,
+        (dialog) {
+          editorContext = dialog;
+          return VaultSettingsDialog(
+            snapshot: snapshot,
+            inputs: form,
+            readOnly: !canWriteVault,
+            apply: (mutation) async {
+              if (mutationBlocked)
+                return const VaultSettingsSaveResult(
+                  saved: false,
+                  staged: false,
+                  error: '无法确认修改结果，请关闭后重新打开密码库核对',
+                );
+              if (!valid() || !dialog.mounted)
+                return VaultSettingsSaveResult(saved: false, staged: staged);
+              try {
+                // Directory access may be revoked by the previous save. Read
+                // Rust's current qualification before retrying the same draft.
+                await refreshEditingState();
                 if (!valid() || !dialog.mounted)
-                  return VaultSettingsSaveResult(saved: false, staged: staged);
-                try {
-                  // Directory access may be revoked by the previous save. Read
-                  // Rust's current qualification before retrying the same draft.
+                  return VaultSettingsSaveResult(
+                    saved: false,
+                    staged: staged,
+                  );
+                if (!authorized) {
+                  final granted = await authorizeWorkspaceEditing(current);
+                  if (!valid() || !dialog.mounted)
+                    return VaultSettingsSaveResult(
+                      saved: false,
+                      staged: staged,
+                    );
+                  if (granted != true)
+                    return VaultSettingsSaveResult(
+                      saved: false,
+                      staged: staged,
+                      error: '尚未授权保存，设置更改已保留',
+                    );
                   await refreshEditingState();
-                  if (!valid() || !dialog.mounted)
-                    return VaultSettingsSaveResult(
-                      saved: false,
-                      staged: staged,
-                    );
-                  if (!authorized) {
-                    final granted = await authorizeWorkspaceEditing(current);
-                    if (!valid() || !dialog.mounted)
-                      return VaultSettingsSaveResult(
-                        saved: false,
-                        staged: staged,
-                      );
-                    if (granted != true)
-                      return VaultSettingsSaveResult(
-                        saved: false,
-                        staged: staged,
-                        error: '尚未授权保存，设置更改已保留',
-                      );
-                    await refreshEditingState();
-                  }
-                  if (!valid() || !dialog.mounted)
-                    return VaultSettingsSaveResult(
-                      saved: false,
-                      staged: staged,
-                    );
-                  final result = await access.saveVaultSettings(
-                    snapshot: snapshot,
-                    mutation: mutation,
-                    coordinator: coordinator,
-                    staged: staged,
-                    isCommandCurrent: () => valid() && dialog.mounted,
-                    saveRevision: (revision) async {
-                      await saveBoundSession(current!, expectedRevision: revision);
-                    },
-                    onStaged: (candidateDirty) {
-                      publishMutationReceipt(coordinator, current);
-                      staged = true;
-                      setState(() {
-                        dirty = candidateDirty;
-                        if (mutation.name case final name?)
-                          sessionController.vaultTitle = name;
-                      });
-                    },
-                  );
-                  if (!valid() || !dialog.mounted)
-                    return VaultSettingsSaveResult(
-                      saved: false,
-                      staged: staged,
-                    );
-                  if (result == MutationSaveResult.saved) {
-                    setState(() => dirty = false);
-                    return const VaultSettingsSaveResult(
-                      saved: true,
-                      staged: true,
-                    );
-                  }
+                }
+                if (!valid() || !dialog.mounted)
                   return VaultSettingsSaveResult(
                     saved: false,
                     staged: staged,
-                    error: staged
-                        ? '修改已保留，尚未写入密码库，请重试保存'
-                        : '无法确认修改结果，请关闭后重新打开密码库核对',
                   );
-                } on PlatformException catch (e) {
-                  if (valid() &&
-                      dialog.mounted &&
-                      !staged &&
-                      e.code == 'core_10') {
-                    final choice = await showSettingsSubdialog<String>(
-                      (prompt) => KAlertDialog(
-                        key: const Key('settings-preaccept-conflict'),
-                        title: const Text('密码库文件已改变'),
-                        content: const Text(
-                          '这些设置尚未应用。取消会保留表单输入；重新载入会放弃本次输入。另存只复制当前已加载内容，解锁副本后可继续编辑这些设置并明确保存。',
-                        ),
-                        actions: [
-                          KTextAction(
-                            onPressed: () => Navigator.pop(prompt, 'cancel'),
-                            child: const Text('取消'),
-                          ),
-                          KTextAction(
-                            onPressed: () => Navigator.pop(prompt, 'reload'),
-                            child: const Text('重新载入'),
-                          ),
-                          KPrimaryAction(
-                            onPressed: () => Navigator.pop(prompt, 'copy'),
-                            child: const Text('另存副本后继续'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (!valid() || !dialog.mounted)
-                      return const VaultSettingsSaveResult(
-                        saved: false,
-                        staged: false,
-                      );
-                    if (choice == 'reload') {
-                      final discard = await showSettingsSubdialog<bool>(
-                        (prompt) => KAlertDialog(
-                          key: const Key('settings-reload-confirm'),
-                          title: const Text('放弃这些设置输入？'),
-                          content: const Text('尚未应用的设置输入将被丢弃，然后重新载入磁盘上的密码库。'),
-                          actions: [
-                            KTextAction(
-                              onPressed: () => Navigator.pop(prompt, false),
-                              child: const Text('继续编辑'),
-                            ),
-                            KPrimaryAction(
-                              onPressed: () => Navigator.pop(prompt, true),
-                              child: const Text('放弃并重新载入'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (!valid() || !dialog.mounted)
-                        return const VaultSettingsSaveResult(
-                          saved: false,
-                          staged: false,
-                        );
-                      if (discard == true) {
-                        try {
-                          final state = await state_bridge
-                              .readSessionWriteState(session, isCurrent: valid);
-                          if (!valid() || !dialog.mounted)
-                            return const VaultSettingsSaveResult(
-                              saved: false,
-                              staged: false,
-                            );
-                          if (state.dirty ||
-                              state.revision !=
-                                  BigInt.from(snapshot.revision)) {
-                            return const VaultSettingsSaveResult(
-                              saved: false,
-                              staged: false,
-                              error: '密码库中出现了其他未保存的修改，请先处理这些修改。设置输入已保留。',
-                            );
-                          }
-                          // A prior successful save may still have a receipt.
-                          // Observe its exact fingerprint before the confirmed
-                          // reload; no record is an ordinary clean-reader case.
-                          try {
-                            reloadRetirement = await recovery_discard
-                                .prepareRecoveryDiscard(
-                                  access: ref.read(platformServicesProvider).recoveryDiscardAccess,
-                                  selection: originalSelection,
-                                  isCurrent: () =>
-                                      mounted &&
-                                      started == operation &&
-                                      sourceSelection == originalSelection,
-                                );
-                          } on PlatformException catch (failure) {
-                            if (failure.code != 'core_11') rethrow;
-                            reloadRetirement = null;
-                          }
-                          if (!valid() || !dialog.mounted)
-                            return const VaultSettingsSaveResult(
-                              saved: false,
-                              staged: false,
-                            );
-                          final rechecked = await state_bridge
-                              .readSessionWriteState(session, isCurrent: valid);
-                          if (!valid() ||
-                              !dialog.mounted ||
-                              rechecked.dirty ||
-                              rechecked.revision != state.revision)
-                            return const VaultSettingsSaveResult(
-                              saved: false,
-                              staged: false,
-                              error: '密码库状态已改变，设置输入已保留。请重试。',
-                            );
-                          reloadRequested = true;
-                          Navigator.pop(dialog, VaultSettingsExit.close);
-                        } on PlatformException {
-                          return const VaultSettingsSaveResult(
-                            saved: false,
-                            staged: false,
-                            error: '无法确认重新载入，请保留输入并重试',
-                          );
-                        }
-                      }
-                    } else if (choice == 'copy' && capturedDraft != null) {
-                      final draft = capturedDraft!;
-                      await runSessionCopy(
-                        {...current!, 'selection': originalSelection},
-                        onCopied: (selection) {
-                          // Only this successful, operation-bound copy may carry the
-                          // non-secret intent to its exact new selection.
-                          if (!mounted ||
-                              started != operation ||
-                              sourceSelection != selection)
-                            return;
-                          pendingVaultSettingsDraft = (
-                            selection: selection,
-                            draft: draft,
-                          );
-                          if (route != null && route.isActive)
-                            route.navigator?.removeRoute(route);
-                        },
-                      );
-                    }
-                    if (valid() && dialog.mounted) editorContext = dialog;
-                    return const VaultSettingsSaveResult(
-                      saved: false,
-                      staged: false,
-                      error: '设置尚未应用，表单输入已保留',
-                    );
-                  }
-                  if (valid() &&
-                      dialog.mounted &&
-                      staged &&
-                      e.code == 'core_10') {
-                    conflict = true;
-                    Navigator.pop(dialog);
-                  }
+                final result = await access.saveVaultSettings(
+                  snapshot: snapshot,
+                  mutation: mutation,
+                  coordinator: coordinator,
+                  staged: staged,
+                  isCommandCurrent: () => valid() && dialog.mounted,
+                  saveRevision: (revision) async {
+                    await saveBoundSession(current!, expectedRevision: revision);
+                  },
+                  onStaged: (candidateDirty) {
+                    publishMutationReceipt(coordinator, current);
+                    staged = true;
+                    setState(() {
+                      dirty = candidateDirty;
+                      if (mutation.name case final name?)
+                        sessionController.vaultTitle = name;
+                    });
+                  },
+                );
+                if (!valid() || !dialog.mounted)
                   return VaultSettingsSaveResult(
                     saved: false,
                     staged: staged,
-                    error: e.message ?? '无法保存设置，请重试',
                   );
-                } catch (_) {
-                  return VaultSettingsSaveResult(
-                    saved: false,
-                    staged: staged,
-                    error: '无法保存设置，请重新打开密码库后重试',
+                if (result == MutationSaveResult.saved) {
+                  setState(() => dirty = false);
+                  return const VaultSettingsSaveResult(
+                    saved: true,
+                    staged: true,
                   );
                 }
-              },
-            );
-          },
-        );
-        if (valid() && staged) {
-          await loadGroups();
-          if (valid()) await page(offset);
-        }
-      } on PlatformException catch (e) {
-        if (valid()) setState(() => failure(e));
-      } finally {
-        editorContext = null;
-        structureControllers = [];
-        inputs?.dispose();
-        if (mounted) {
-          setState(() => editing = false);
-        } else {
-          editing = false;
-        }
+                return VaultSettingsSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: staged
+                      ? '修改已保留，尚未写入密码库，请重试保存'
+                      : '无法确认修改结果，请关闭后重新打开密码库核对',
+                );
+              } on PlatformException catch (e) {
+                if (valid() &&
+                    dialog.mounted &&
+                    staged &&
+                    e.code == 'core_10') {
+                  conflict = true;
+                  Navigator.pop(dialog);
+                }
+                return VaultSettingsSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: e.message ?? '无法保存设置，请重试',
+                );
+              } catch (_) {
+                return VaultSettingsSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: '无法保存设置，请重新打开密码库后重试',
+                );
+              }
+            },
+          );
+        },
+      );
+      if (valid() && staged) {
+        await loadGroups();
+        if (valid()) await page(offset);
       }
-      if (mounted &&
-          started == operation &&
-          sourceSelection == originalSelection &&
-          identical(token, current) &&
-          reloadRequested) {
-        try {
-          if (reloadRetirement != null) {
-            await reloadRetirement!.execute();
-            if (!mounted ||
-                started != operation ||
-                sourceSelection != originalSelection)
-              return;
-          }
-          final reopened = await reloadLocation(originalSelection, started);
-          if (reopened == null || !mounted || started != operation) return;
-          setState(() {
-            adoptLocation(reopened);
-          });
-        } on PlatformException catch (e) {
-          if (mounted && started == operation) setState(() => failure(e));
-        }
-      }
-      if (valid() && conflict) await resolveSaveConflict(started);
-      if (valid() && exit == VaultSettingsExit.credentials)
-        await changeCredentials();
+    } on PlatformException catch (e) {
+      if (valid()) setState(() => failure(e));
     } finally {
-      await reloadRetirement?.close();
+      editorContext = null;
+      structureControllers = [];
+      inputs?.dispose();
+      if (mounted) {
+        setState(() => editing = false);
+      } else {
+        editing = false;
+      }
     }
+    if (valid() && conflict) await resolveSaveConflict(started);
+    if (valid() && exit == VaultSettingsExit.credentials)
+      await changeCredentials();
   }
 
   Future<void> changeCredentials() async {

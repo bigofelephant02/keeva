@@ -133,6 +133,9 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   Future<void> revokeSession() => channel.invokeMethod<void>('lock');
 
   @override
+  Future<void> requestQuit() => channel.invokeMethod<void>('requestQuit');
+
+  @override
   Future<void> present(Map<String, Object?> state) =>
       channel.invokeMethod<void>('interfaceState', state);
 
