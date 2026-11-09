@@ -155,41 +155,6 @@ uint32_t kl_host_lock_all(uint64_t host);
  * the Swift snapshot channel, bounded output. */
 uint32_t kl_host_snapshot(uint64_t host, uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_host_lock_sessions(uint64_t host);
-/* Private automatic-backup directory. root/vault_id are bounded UTF-8 strings;
- * root must already resolve to a private 0700 directory or be creatable by the
- * caller. kl_backup_due writes 1 when today's UTC automatic/high-risk snapshot is
- * missing (a read-only observation, not authority to skip a later create).
- * kl_backup_create now ENSURES the daily point: high_risk=0 returns an existing
- * same-UTC-day Automatic/HighRisk canonical name after checking that snapshot is
- * a regular nonempty bounded file; it does not overwrite bytes/index or rotate.
- * If none exists, it creates and durably indexes one. high_risk=1 ALWAYS creates
- * a fresh point. Caller supplies current encrypted bytes and requested kind;
- * Rust decides daily due/create. Manual backups remain outside this store.
- * Both create APIs serialize index check/create/rotation in this process by
- * directory (dev,inode)+vault ID. This is NOT a cross-process lock or protection
- * against uncooperative external writers. Caller still holds the native grant.
- * payload <=32 MiB and nonempty even on reuse. Require writable non-null output
- * buffer>=256 and out_len before ANY IO; no mutating capacity probe. out_len=0
- * on failure. Existing force-create Storage primitive is unchanged. Corrupt index is INVALID_DATABASE,
- * not silently recreated. Index/temporary files are isolated by vault_id. Legacy
- * index.json is imported only for its owning vault and is left unchanged; named
- * read/verify/restore requests reject another vault's canonical filename. Current
- * limit applies at the next successful snapshot, not while browsing. These
- * functions do not retain a handle or credentials. */
-uint32_t kl_backup_due(const uint8_t *root, size_t root_len,
-    const uint8_t *vault_id, size_t vault_id_len, uint32_t limit, uint64_t now,
-    uint32_t *out_due);
-uint32_t kl_backup_verify(const uint8_t *root, size_t root_len,
-    const uint8_t *vault_id, size_t vault_id_len, uint32_t limit,
-    const uint8_t *name, size_t name_len, const uint8_t *password,
-    size_t password_len, uint8_t *buffer, size_t capacity, size_t *out_len);
-uint32_t kl_backup_list(const uint8_t *root, size_t root_len,
-    const uint8_t *vault_id, size_t vault_id_len, uint32_t limit,
-    uint8_t *buffer, size_t capacity, size_t *out_len);
-uint32_t kl_backup_create(const uint8_t *root, size_t root_len,
-    const uint8_t *vault_id, size_t vault_id_len, uint32_t limit, uint64_t now,
-    uint32_t high_risk, const uint8_t *payload, size_t payload_len,
-    uint8_t *buffer, size_t capacity, size_t *out_len);
 /* V4: non-destructive bounded lifecycle invalidation polling, UTF-8 JSON.
  * No entry fields/paths/bookmarks/credentials occur in these responses. Max 64 KiB.
  * Same buffer/probe/error contract as entries_page; no partial writes. A probe
@@ -412,38 +377,6 @@ uint32_t kl_local_discard_staged_attachment(uint64_t host,uint64_t writer,uint64
     uint64_t epoch,uint64_t registration,const uint8_t *token,size_t token_len);
 uint32_t kl_local_discard_all_staged_attachments(uint64_t host,uint64_t writer,
     uint64_t session,uint64_t epoch,uint64_t registration);
-
-/* Additive scoped automatic-backup operations, local-product only. Same live
- * borrowed scope/callback/namespace-fence and no-retention contract as local IO.
- * FD is not authority. Native supplies the user-selected write grant throughout
- * each synchronous call and rejects stale late results using its generation.
- * No paths or directories are created/resolved, no FD is duplicated/retained.
- * due/list/verify share the private backup value/JSON limits; names are vault-
- * bound. create has the same Rust daily ensure/fresh high-risk semantics as the
- * private create above; a returned daily name can identify a pre-existing point
- * whose bytes differ from today's newly supplied payload. It REQUIRES >=256
- * output capacity before any IO, no mutating probe.
- * If clock rollback plus retention cannot keep a new daily point without
- * discarding a required HighRisk protection point, RESOURCE_LIMIT is returned
- * before snapshot/index publication; no protection point is silently removed.
- * Existing private path APIs remain for private container compatibility only.
- * Scope refusal maps to STALE_EPOCH, IO to STORAGE_UNAVAILABLE, corrupt index to
- * INVALID_DATABASE; index publication/sync uncertainty remains COMMIT_UNCERTAIN
- * even when authority is subsequently revoked. No original vault write/restore
- * is exposed by these calls. Snapshot creation requires retention 1..100.
- * Callers must not blindly retry uncertain IO: a valid encrypted orphan may be
- * left before index publication; inspect the fresh index before another create.
- */
-uint32_t kl_backup_scope_due(KlLocalScope directory, const uint8_t *vault_id,
-    size_t vault_id_len, uint32_t limit, uint64_t now, uint32_t *out_due);
-uint32_t kl_backup_scope_list(KlLocalScope directory, const uint8_t *vault_id,
-    size_t vault_id_len, uint32_t limit, uint8_t *buffer, size_t capacity, size_t *out_len);
-uint32_t kl_backup_scope_create(KlLocalScope directory, const uint8_t *vault_id,
-    size_t vault_id_len, uint32_t limit, uint64_t now, uint32_t high_risk,
-    const uint8_t *payload, size_t payload_len, uint8_t *buffer, size_t capacity, size_t *out_len);
-uint32_t kl_backup_scope_verify(KlLocalScope directory, const uint8_t *vault_id,
-    size_t vault_id_len, uint32_t limit, const uint8_t *name, size_t name_len,
-    const uint8_t *password, size_t password_len, uint8_t *buffer, size_t capacity, size_t *out_len);
 
 typedef struct {
     const uint8_t *name; size_t name_len;

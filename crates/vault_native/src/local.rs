@@ -7,7 +7,6 @@ mod recovery_read;
 pub(super) use output_scope::export_entry_attachment_typed;
 pub(super) use recovery_catalog::query as query_recovery_catalog_typed;
 pub(super) use recovery_read::query_recovery_state_typed;
-mod backup;
 mod restore_unlock;
 pub(super) use restore_unlock::{
     abandon_editing_authorization_typed, abandon_typed as abandon_recovery_unlock_typed,
