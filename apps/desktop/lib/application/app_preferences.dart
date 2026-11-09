@@ -122,8 +122,6 @@ Future<void> runAppPreferences({
       context: context,
       initial: ref.read(appPreferencesProvider),
       save: preferences.save,
-      showBackupOptions: services.safeWriteAccess != null ||
-          services.documentEditingSaveAccess != null,
       onDialogOpened: onDialogOpened,
     );
   } finally {

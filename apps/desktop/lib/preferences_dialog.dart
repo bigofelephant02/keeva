@@ -237,7 +237,6 @@ class PreferencesForm extends StatelessWidget {
     this.onQuickUnlockChanged,
     this.focusNodes,
     this.onPreferenceEdited,
-    this.showBackupOptions = true,
     this.backupLocation,
     this.onChooseBackupLocation,
     this.onUseDefaultBackupLocation,
@@ -253,7 +252,7 @@ class PreferencesForm extends StatelessWidget {
   final BackupLocationSnapshot? backupLocation;
   final VoidCallback? onChooseBackupLocation, onUseDefaultBackupLocation;
   final AppPreferences value;
-  final bool enabled, showBackupOptions;
+  final bool enabled;
   final bool? quickUnlockAvailable;
   final QuickUnlockPresentation? quickUnlock;
   final ValueChanged<bool>? onQuickUnlockChanged;
@@ -371,82 +370,80 @@ class PreferencesForm extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       const Text('只清理由 Keelune 复制且未被替换的内容。修改此选项会立即清除仍属于 Keelune 的复制内容。'),
-      if (showBackupOptions) ...[
-        const Divider(height: KSpace.sectionGap),
-        Text('备份', style: Theme.of(context).textTheme.titleSmall),
-        if (backupLocation case final location?) ...[
-          const SizedBox(height: 12),
-          Text(location.isDefault ? '备份位置：默认位置' : '备份位置：所选文件夹'),
-          const SizedBox(height: 4),
-          if (location.isDefault)
-            const Text('保存在本机，由 Keelune 管理。')
-          else
-            SelectableText(
-              location.path.isEmpty ? '无法读取已选位置' : location.path,
-              key: const Key('backup-location-path'),
-            ),
-          const SizedBox(height: 8),
-          const Text('更改位置不会移动或删除原位置的备份。'),
-          if (!location.available)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  location.isDefault
-                      ? '暂时无法创建备份，请检查存储空间或选择其他备份位置。'
-                      : '备份文件夹暂时不可用，请连接对应磁盘或重新选择文件夹。',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+      const Divider(height: KSpace.sectionGap),
+      Text('备份', style: Theme.of(context).textTheme.titleSmall),
+      if (backupLocation case final location?) ...[
+        const SizedBox(height: 12),
+        Text(location.isDefault ? '备份位置：默认位置' : '备份位置：所选文件夹'),
+        const SizedBox(height: 4),
+        if (location.isDefault)
+          const Text('保存在本机，由 Keelune 管理。')
+        else
+          SelectableText(
+            location.path.isEmpty ? '无法读取已选位置' : location.path,
+            key: const Key('backup-location-path'),
+          ),
+        const SizedBox(height: 8),
+        const Text('更改位置不会移动或删除原位置的备份。'),
+        if (!location.available)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                location.isDefault
+                    ? '暂时无法创建备份，请检查存储空间或选择其他备份位置。'
+                    : '备份文件夹暂时不可用，请连接对应磁盘或重新选择文件夹。',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
+          ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            KTextAction(
+              key: const Key('choose-backup-location'),
+              onPressed: enabled && location.canChange
+                  ? onChooseBackupLocation
+                  : null,
+              child: const Text('更改…'),
+            ),
+            if (!location.isDefault)
               KTextAction(
-                key: const Key('choose-backup-location'),
+                key: const Key('default-backup-location'),
                 onPressed: enabled && location.canChange
-                    ? onChooseBackupLocation
+                    ? onUseDefaultBackupLocation
                     : null,
-                child: const Text('更改…'),
+                child: const Text('使用默认位置'),
               ),
-              if (!location.isDefault)
-                KTextAction(
-                  key: const Key('default-backup-location'),
-                  onPressed: enabled && location.canChange
-                      ? onUseDefaultBackupLocation
-                      : null,
-                  child: const Text('使用默认位置'),
-                ),
-            ],
-          ),
-        ],
-        KSwitchRow(
-          key: const Key('backup-enabled'),
-          focusNode: focusNodes?['backup-enabled'],
-          contentPadding: EdgeInsets.zero,
-          title: const Text('自动备份'),
-          subtitle: const Text('开启后每日首次保存时备份；高风险操作前始终备份。'),
-          value: value.backupEnabled,
-          onChanged: !enabled
-              ? null
-              : (enabled) => change(
-                  value.copyWith(backupEnabled: enabled),
-                  'backup-enabled',
-                ),
+          ],
         ),
-        if (value.backupEnabled)
-          choice<int>(
-            key: 'backup-limit',
-            label: '自动备份份数',
-            selected: value.backupLimit,
-            options: {
-              for (final count in AppPreferences.backupChoices) count: '$count 份',
-            },
-            update: (choice) => value.copyWith(backupLimit: choice),
-          ),
       ],
+      KSwitchRow(
+        key: const Key('backup-enabled'),
+        focusNode: focusNodes?['backup-enabled'],
+        contentPadding: EdgeInsets.zero,
+        title: const Text('自动备份'),
+        subtitle: const Text('开启后每日首次保存时备份；高风险操作前始终备份。'),
+        value: value.backupEnabled,
+        onChanged: !enabled
+            ? null
+            : (enabled) => change(
+                value.copyWith(backupEnabled: enabled),
+                'backup-enabled',
+              ),
+      ),
+      if (value.backupEnabled)
+        choice<int>(
+          key: 'backup-limit',
+          label: '自动备份份数',
+          selected: value.backupLimit,
+          options: {
+            for (final count in AppPreferences.backupChoices) count: '$count 份',
+          },
+          update: (choice) => value.copyWith(backupLimit: choice),
+        ),
       if (quickUnlockAvailable != null) ...[
         const Divider(height: 32),
         Text('快速解锁', style: Theme.of(context).textTheme.titleSmall),
@@ -526,7 +523,6 @@ Future<void> showPreferencesAutosaveDialog({
   required BuildContext context,
   required AppPreferences initial,
   required Future<AppPreferences> Function(AppPreferences) save,
-  bool showBackupOptions = false,
   bool useRootNavigator = true,
   ValueChanged<BuildContext>? onDialogOpened,
 }) => showDialog<void>(
@@ -538,7 +534,6 @@ Future<void> showPreferencesAutosaveDialog({
     return PreferencesAutosaveDialog(
       initial: initial,
       save: save,
-      showBackupOptions: showBackupOptions,
     );
   },
 );
@@ -548,12 +543,10 @@ class PreferencesAutosaveDialog extends StatefulWidget {
     super.key,
     required this.initial,
     required this.save,
-    this.showBackupOptions = false,
   });
 
   final AppPreferences initial;
   final Future<AppPreferences> Function(AppPreferences) save;
-  final bool showBackupOptions;
 
   @override
   State<PreferencesAutosaveDialog> createState() =>
@@ -600,7 +593,6 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
               PreferencesForm(
                 value: value,
                 enabled: !saving,
-                showBackupOptions: widget.showBackupOptions,
                 onChanged: save,
               ),
               const SizedBox(height: KSpace.fieldGap),
