@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../platform/composition.dart';
+import '../platform/contracts.dart';
 import '../platform/preference_storage.dart';
 import '../preferences_dialog.dart';
 import '../src/rust/api.dart' show BridgeSafeSavePolicy;
@@ -56,7 +57,14 @@ class AppPreferencesController extends Notifier<AppPreferences> {
   }
 
   Future<bool> restoreRecentOnStartup() async {
-    await ensureLoaded();
+    try {
+      await ensureLoaded();
+    } on PlatformException catch (failure) {
+      throw PlatformFailure(
+        failure.code,
+        failure.message ?? '无法读取应用设置，请重新打开应用。',
+      );
+    }
     return !disposed && state.restoreRecentVault;
   }
 

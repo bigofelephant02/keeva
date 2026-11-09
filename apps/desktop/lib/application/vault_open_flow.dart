@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
-
 import '../platform/contracts.dart';
 import 'action_registry.dart';
 
@@ -135,7 +133,7 @@ class VaultOpenFlow<T> {
     required void Function() changed,
     required bool Function() canReopen,
     required Future<void> Function(String) open,
-    void Function(PlatformException)? onFailure,
+    required void Function(PlatformFailure) onFailure,
   }) async {
     bool current() => active() && isCurrent();
     final selectionIntent = _selectionIntent;
@@ -149,11 +147,8 @@ class VaultOpenFlow<T> {
       final bool restore;
       try {
         restore = await readPreference();
-      } on PlatformException catch (failure) {
-        if (canRestore()) {
-          if (onFailure == null) rethrow;
-          onFailure(failure);
-        }
+      } on PlatformFailure catch (failure) {
+        if (canRestore()) onFailure(failure);
         return;
       }
       if (!restore || !canRestore()) return;
@@ -162,12 +157,10 @@ class VaultOpenFlow<T> {
         location = await _readLastOpened();
       } on PlatformFailure catch (failure) {
         if (canRestore()) {
-          final issue = PlatformException(
-            code: failure.code,
-            message: '暂时无法读取上次打开的密码库。',
-          );
-          if (onFailure == null) throw issue;
-          onFailure(issue);
+          onFailure(PlatformFailure(
+            failure.code,
+            '暂时无法读取上次打开的密码库。',
+          ));
         }
         return;
       }

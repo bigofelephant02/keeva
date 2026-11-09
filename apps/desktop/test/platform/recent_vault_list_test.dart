@@ -277,6 +277,7 @@ void main() {
       changed: () {},
       canReopen: () => true,
       open: (_) async => fail('a superseded restore cannot reopen a vault'),
+      onFailure: (failure) => fail(failure.message),
     );
     await flow.restore(
       readPreference: () async => true,
@@ -285,6 +286,7 @@ void main() {
       changed: () {},
       canReopen: () => true,
       open: (id) async => expect(id, latest.id),
+      onFailure: (failure) => fail(failure.message),
     );
     preference.complete(true);
     await restoration;
@@ -310,6 +312,7 @@ void main() {
       changed: () {},
       canReopen: () => true,
       open: (_) async => fail('the cancelled manual selection supersedes reopening'),
+      onFailure: (failure) => fail(failure.message),
     );
     await flow.open(
       recentId: null,
