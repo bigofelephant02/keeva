@@ -704,7 +704,11 @@ void main() {
       _ => fail('Unexpected Android document command'),
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final model = DocumentVaults(const AndroidDocumentFiles(), _Runtime());
+    final model = DocumentVaults(
+      const AndroidDocumentFiles(),
+      _Runtime(),
+      restoreRecentOnStartup: () async => true,
+    );
     addTearDown(model.dispose);
 
     expect(await model.open(), isTrue);
@@ -728,7 +732,11 @@ void main() {
   });
 
   test('Android creation requires a create-only destination adapter', () async {
-    final model = DocumentVaults(const AndroidDocumentFiles(), _Runtime());
+    final model = DocumentVaults(
+      const AndroidDocumentFiles(),
+      _Runtime(),
+      restoreRecentOnStartup: () async => true,
+    );
     addTearDown(model.dispose);
 
     await expectLater(
@@ -749,6 +757,7 @@ void main() {
     final model = DocumentVaults(
       files,
       _Runtime(),
+      restoreRecentOnStartup: () async => true,
       windowSession: window,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -773,7 +782,11 @@ void main() {
     RustLib.dispose();
     RustLib.initMock(api: _Core());
     final files = _Files()..accessExpired = true;
-    final model = DocumentVaults(files, _Runtime());
+    final model = DocumentVaults(
+      files,
+      _Runtime(),
+      restoreRecentOnStartup: () async => true,
+    );
     addTearDown(model.dispose);
 
     await model.restoreStartup();
@@ -792,6 +805,7 @@ void main() {
     final model = DocumentVaults(
       _EditingFiles(),
       _Runtime(),
+      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -820,6 +834,7 @@ void main() {
     final model = DocumentVaults(
       _EditingFiles(),
       _Runtime(),
+      restoreRecentOnStartup: () async => true,
       windowSession: controller,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -852,6 +867,7 @@ void main() {
     final model = DocumentVaults(
       files,
       _Runtime(),
+      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (_) => throw StateError('No writer was authorized'),
     );
     addTearDown(model.dispose);
@@ -886,6 +902,7 @@ void main() {
     final model = DocumentVaults(
       files,
       _Runtime(),
+      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -927,6 +944,7 @@ void main() {
     final model = DocumentVaults(
       files,
       _Runtime(),
+      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) =>
           LinuxDocumentSafeWriteAccess(writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
     );
@@ -991,7 +1009,11 @@ void main() {
     final core = _RecoveryCore(disposition: BridgeRecoveryDisposition.none);
     RustLib.dispose();
     RustLib.initMock(api: core);
-    final model = DocumentVaults(_Files(), _Runtime());
+    final model = DocumentVaults(
+      _Files(),
+      _Runtime(),
+      restoreRecentOnStartup: () async => true,
+    );
     addTearDown(model.dispose);
 
     expect(await model.openRecent(location.id), isTrue);
@@ -1008,7 +1030,11 @@ void main() {
     final files = _RecoveryFiles();
     RustLib.dispose();
     RustLib.initMock(api: core);
-    final model = DocumentVaults(files, _Runtime());
+    final model = DocumentVaults(
+      files,
+      _Runtime(),
+      restoreRecentOnStartup: () async => true,
+    );
     addTearDown(model.dispose);
 
     expect(await model.openRecent(location.id), isTrue);
@@ -1027,7 +1053,11 @@ void main() {
     final files = _RecoveryFiles();
     RustLib.dispose();
     RustLib.initMock(api: core);
-    final model = DocumentVaults(files, _Runtime());
+    final model = DocumentVaults(
+      files,
+      _Runtime(),
+      restoreRecentOnStartup: () async => true,
+    );
     addTearDown(model.dispose);
 
     expect(await model.openRecent(location.id), isTrue);
@@ -1077,6 +1107,7 @@ void main() {
     final model = DocumentVaults(
       _RecoveryFiles(),
       _Runtime(),
+      restoreRecentOnStartup: () async => true,
       confirmConflictExit: (isCurrent) async {
         expect(isCurrent(), isTrue);
         closedAtConfirmation = core.closed;
@@ -1151,6 +1182,7 @@ void main() {
     final model = DocumentVaults(
       const LinuxDocumentFiles(),
       _Runtime(),
+      restoreRecentOnStartup: () async => true,
       recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
       ),
@@ -1182,7 +1214,11 @@ void main() {
     final core = _Core()..pendingOpen = Completer<BigInt>();
     RustLib.dispose();
     RustLib.initMock(api: core);
-    final model = DocumentVaults(_Files(), _Runtime());
+    final model = DocumentVaults(
+      _Files(),
+      _Runtime(),
+      restoreRecentOnStartup: () async => true,
+    );
     addTearDown(model.dispose);
 
     final loading = model.restoreStartup();
@@ -1299,6 +1335,7 @@ void main() {
     final model = DocumentVaults(
       _EditingFiles(),
       _Runtime(),
+      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),

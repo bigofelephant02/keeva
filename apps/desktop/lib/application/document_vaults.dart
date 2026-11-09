@@ -61,7 +61,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.attachmentExportAccess,
     this.creationAccess,
     this.preferences,
-    this.restoreRecentOnStartup,
+    required this.restoreRecentOnStartup,
     this.recoverySaveAccess,
     this.editingSaveAccess,
     this.confirmConflictExit,
@@ -106,7 +106,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<bool> Function(bool Function() isCurrent)? confirmConflictExit;
   final Future<void> Function()? requestApplicationExit;
-  final Future<bool> Function()? restoreRecentOnStartup;
+  final Future<bool> Function() restoreRecentOnStartup;
   final GuardedSensitiveClipboard? clipboard;
   final DocumentEntryMetadataAccess? documentEntryMetadata;
   final EntryWebsiteLauncher? websiteLauncher;
@@ -136,7 +136,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<void> restoreStartup() async {
     final generation = _generation;
     await vaultOpenFlow.restore(
-      readPreference: () async => await restoreRecentOnStartup?.call() ?? true,
+      readPreference: restoreRecentOnStartup,
       active: () => !_disposed,
       isCurrent: () => generation == _generation,
       changed: notifyListeners,

@@ -241,6 +241,7 @@ void main() {
     final model = DocumentVaults(
       _CreationFiles(),
       _CreationRuntime(),
+      restoreRecentOnStartup: () async => false,
       creationAccess: const ChannelVaultCreationAccess(channel),
     );
     addTearDown(model.dispose);
