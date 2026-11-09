@@ -113,7 +113,6 @@ class CoreBridge {
     // Window presentation only. Rust owns the history, its cursor and commands.
     private var historyUndoTitle = "撤销"
     private var historyRedoTitle = "重做"
-    private var historyMenuContext = "blocked"
     private var entryActionStamp: UInt64?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
     private final class CreationSelection: @unchecked Sendable {
@@ -503,11 +502,10 @@ class CoreBridge {
     private func clearHistoryPresentation() {
         commandAvailability.clear()
         historyUndoTitle = "撤销"; historyRedoTitle = "重做"
-        historyMenuContext = "blocked"
         entryActionStamp = nil
     }
     func historyMenuEnabled(redo: Bool) -> Bool {
-        historyMenuContext != "blocked" && commandIsEnabled(redo ? "redoRequested" : "undoRequested")
+        commandIsEnabled(redo ? "redoRequested" : "undoRequested")
     }
     func historyMenuTitle(redo: Bool) -> String { redo ? historyRedoTitle : historyUndoTitle }
     private func commandStamp() -> [String: Any] {
@@ -927,16 +925,11 @@ class CoreBridge {
             }
 
             clearHistoryPresentation()
-            commandAvailability.update(args["commandAvailability"], documentEdited: activeSession != nil && args["documentEdited"] as? Bool == true, contextMatches:
+            let commandsAccepted = commandAvailability.update(args["commandAvailability"], documentEdited: activeSession != nil && args["documentEdited"] as? Bool == true, contextMatches:
                 args["handle"] as? UInt64 == activeSession?.handle &&
                 args["epoch"] as? UInt64 == activeSession?.epoch,
                 allowsPendingRevocation: blocked && args["handle"] as? UInt64 == nil && args["epoch"] as? UInt64 == nil)
-            if args["handle"] as? UInt64 == activeSession?.handle,
-               args["epoch"] as? UInt64 == activeSession?.epoch,
-               let context = args["undoContext"] as? String,
-               ["input", "draft", "vault"].contains(context),
-               context == "input" || activeSession != nil {
-                historyMenuContext = context
+            if commandsAccepted {
                 // Localized action names only; never accept unbounded content.
                 if let title = args["undoTitle"] as? String, !title.isEmpty,
                    title.utf8.count <= 96, !title.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) {
