@@ -1,4 +1,5 @@
 import 'content_actions.dart';
+import 'secure_input_access.dart' show InputPrivacyContext;
 
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -7,11 +8,9 @@ import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Window-scoped authority shared by native editing events and secure input.
+/// Window-scoped authority for native clipboard and editing events.
 abstract interface class ClipboardContext {
-  int get revision;
   set onFailure(VoidCallback? callback);
-  Future<String?> contextForInput();
   bool accepts(Object? context);
   void invalidate();
   Future<void> refresh();
@@ -19,7 +18,7 @@ abstract interface class ClipboardContext {
 
 // Captures a Native platform generation at each synchronous copy gesture. No
 // vault projection, session authority or copied text is retained in this relay.
-class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext {
+class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, InputPrivacyContext {
   ClipboardRelay(MethodChannel channel)
     : _channel = channel,
       platformTransport = null;

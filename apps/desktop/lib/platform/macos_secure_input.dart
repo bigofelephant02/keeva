@@ -8,23 +8,22 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_theme.dart';
-import 'protected_clipboard.dart';
 import 'secure_input_access.dart';
 
 /// The pinned macOS engine's editable proxy exposes the unmasked native value.
 class MacosSecureInputAccess implements SecureInputAccess {
-  const MacosSecureInputAccess(this.clipboardContext);
+  const MacosSecureInputAccess(this.privacyContext);
 
-  final ClipboardContext clipboardContext;
+  final InputPrivacyContext privacyContext;
 
   @override
   Widget concealedField(TextField field, {required String label}) => KeyedSubtree(
-    key: ValueKey((clipboardContext, clipboardContext.revision)),
+    key: ValueKey((privacyContext, privacyContext.revision)),
     child: _SecureInput(
       key: field.key,
       field: field,
       label: label,
-      clipboardContext: clipboardContext,
+      privacyContext: privacyContext,
     ),
   );
 
@@ -39,11 +38,11 @@ class _SecureInput extends StatefulWidget {
     super.key,
     required this.field,
     required this.label,
-    required this.clipboardContext,
+    required this.privacyContext,
   });
   final TextField field;
   final String label;
-  final ClipboardContext clipboardContext;
+  final InputPrivacyContext privacyContext;
   @override
   State<_SecureInput> createState() => _SecureInputState();
 }
@@ -64,12 +63,12 @@ class _SecureInputState extends State<_SecureInput> {
   Map<dynamic, dynamic>? _pendingEdit;
   TextEditingController get _controller => widget.field.controller!;
   bool get _current =>
-      mounted && !_revoked && widget.clipboardContext.revision == _birthRevision;
+      mounted && !_revoked && widget.privacyContext.revision == _birthRevision;
 
   @override
   void initState() {
     super.initState();
-    _birthRevision = widget.clipboardContext.revision;
+    _birthRevision = widget.privacyContext.revision;
     _ownsFocus = widget.field.focusNode == null;
     _focus = widget.field.focusNode ?? FocusNode();
     _focus.addListener(_focusChanged);
@@ -88,7 +87,7 @@ class _SecureInputState extends State<_SecureInput> {
   Future<void> _create() async {
     AppKitViewController? view;
     try {
-      final contextToken = await widget.clipboardContext.contextForInput();
+      final contextToken = await widget.privacyContext.contextForInput();
       if (!_current) return;
       if (contextToken == null) throw PlatformException(code: 'secure_input_unavailable');
       final id = platformViewsRegistry.getNextPlatformViewId();

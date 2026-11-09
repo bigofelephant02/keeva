@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 
+/// Revocable platform authority for creating a concealed editor.
+abstract interface class InputPrivacyContext {
+  int get revision;
+  Future<String?> contextForInput();
+}
+
 /// Platform transport for concealed text when the host requires protected input.
 abstract interface class SecureInputAccess {
   Widget concealedField(TextField field, {required String label});
