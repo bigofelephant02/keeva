@@ -36,6 +36,7 @@ PlatformServices syntheticMacosHost() {
     systemLockEvents: host.systemLockEvents,
     paneWidthStorage: host.paneWidthStorage,
     workspaceWindow: host.workspaceWindow,
+    applicationExit: host.applicationExit,
     useMetaForShortcuts: host.useMetaForShortcuts,
   );
 }

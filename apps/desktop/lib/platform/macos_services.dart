@@ -124,6 +124,19 @@ class MacosCoreRuntime implements CoreRuntime {
   );
 }
 
+Future<void> requestMacosApplicationExit(MethodChannel channel) async {
+  final bool? accepted;
+  try {
+    accepted = await channel.invokeMethod<bool>('requestQuit');
+  } on MissingPluginException {
+    // TODO: Register the AppKit application termination capability on this host.
+    throw UnimplementedError('macOS application exit method is not registered');
+  }
+  if (accepted != true) {
+    throw PlatformException(code: 'window_unavailable', message: '无法退出应用，请重试。');
+  }
+}
+
 /// Adapts the AppKit title bar, menus and pointer state to the Flutter window.
 class MacosWorkspaceWindow implements WorkspaceWindow {
   MacosWorkspaceWindow(this.channel);
@@ -170,14 +183,6 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   @override
   Future<void> revokeSession() async {
     await _invokeWindow<void>('lock');
-  }
-
-  @override
-  Future<void> requestQuit() async {
-    final accepted = await _invokeWindow<bool>('requestQuit');
-    if (accepted != true) {
-      throw PlatformException(code: 'window_unavailable', message: '无法退出应用，请重试。');
-    }
   }
 
   @override

@@ -53,12 +53,7 @@ class AppEntry extends ConsumerWidget {
                       sessionChanges: windowRef.read(windowSessionProvider),
                     );
                     if (!confirmed || !isCurrent()) return;
-                    final window = services.workspaceWindow;
-                    if (window == null) {
-                      // TODO: Supply application termination on document hosts.
-                      throw UnimplementedError('Application exit is not configured for this host');
-                    }
-                    await window.requestQuit();
+                    await services.requestApplicationExit();
                   },
                   preferences: () => ref.read(appPreferencesProvider),
                   readSavePolicy: ref.read(appPreferencesProvider.notifier).readSavePolicy,

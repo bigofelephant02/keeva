@@ -95,7 +95,6 @@ abstract interface class WorkspacePaneWidthStorage {
 abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
   Stream<Object?> get systemLockEvents;
   Future<void> revokeSession();
-  Future<void> requestQuit();
   Future<void> present(Map<String, Object?> state);
   void handleEvents(Future<Object?> Function(String, Object?)? handler);
 }
@@ -128,6 +127,7 @@ class PlatformServices {
     this.vaultNavigationStore,
     this.systemLockEvents,
     this.workspaceWindow,
+    this.applicationExit,
     this.paneWidthStorage,
     this.useMetaForShortcuts = false,
   }) : capabilities = Set.unmodifiable(capabilities);
@@ -157,8 +157,18 @@ class PlatformServices {
   final VaultNavigationStore? vaultNavigationStore;
   final Stream<Object?>? systemLockEvents;
   final WorkspaceWindow? workspaceWindow;
+  final Future<void> Function()? applicationExit;
   final WorkspacePaneWidthStorage? paneWidthStorage;
   final bool useMetaForShortcuts;
+  Future<void> requestApplicationExit() async {
+    final exit = applicationExit;
+    if (exit == null) {
+      // TODO: Supply application termination when bringing up each host.
+      throw UnimplementedError('Application exit is not configured for this host');
+    }
+    await exit();
+  }
+
   bool supports(PlatformCapability capability) =>
       capabilities.contains(capability);
 }

@@ -77,11 +77,11 @@ void main() {
   test('macOS exit and window presentation require acknowledgement', () async {
     final window = MacosWorkspaceWindow(channel);
     messenger.setMockMethodCallHandler(channel, (_) async => false);
-    await expectLater(window.requestQuit(), throwsA(isA<PlatformException>()));
+    await expectLater(requestMacosApplicationExit(channel), throwsA(isA<PlatformException>()));
     await expectLater(window.present({}), throwsA(isA<PlatformException>()));
 
     messenger.setMockMethodCallHandler(channel, (_) async => true);
-    await window.requestQuit();
+    await requestMacosApplicationExit(channel);
     await window.present({});
   });
 

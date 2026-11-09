@@ -3022,14 +3022,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     editorContext = null;
     if (!mounted || !identical(session, sessionController.value) || !shouldQuit) return;
-    final window = workspaceWindow;
-    if (window == null) {
-      // TODO: Add application termination to the remaining desktop hosts.
-      throw UnimplementedError('Application exit is not configured for this host');
-    }
     conflictQuitSession = session;
     try {
-      await window.requestQuit();
+      await ref.read(platformServicesProvider).requestApplicationExit();
     } catch (_) {
       if (identical(conflictQuitSession, session)) conflictQuitSession = null;
       rethrow;

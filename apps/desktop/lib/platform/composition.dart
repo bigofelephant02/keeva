@@ -122,6 +122,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       readQuickUnlockContext: (selection) => readMacosQuickUnlockContext(channel, selection),
       useMetaForShortcuts: true,
       workspaceWindow: window,
+      applicationExit: () => requestMacosApplicationExit(channel),
       paneWidthStorage: window,
       systemLockEvents: window.systemLockEvents,
       secureInput: MacosSecureInputAccess(clipboard),
