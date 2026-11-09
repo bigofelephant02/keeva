@@ -137,9 +137,9 @@ Future<QuickUnlockContext> readMacosQuickUnlockContext(
   MethodChannel channel,
   String selection,
 ) async {
-  final Map<String, dynamic>? raw;
+  final Object? reply;
   try {
-    raw = await channel.invokeMapMethod<String, dynamic>(
+    reply = await channel.invokeMethod<Object>(
       'quickUnlockContext',
       {'selection': selection},
     );
@@ -147,6 +147,7 @@ Future<QuickUnlockContext> readMacosQuickUnlockContext(
     // TODO: Register biometric context when implementing quick unlock on a host.
     throw UnimplementedError('Quick unlock context is not registered for this host');
   }
+  final raw = reply is Map ? reply : null;
   final host = raw?['host'], source = raw?['source'], available = raw?['available'];
   const maximum = 0x7fffffffffffffff;
   if (host is! int || host <= 0 || host > maximum ||
@@ -185,9 +186,9 @@ class MacosCoreRuntime implements CoreRuntime {
 }
 
 Future<void> openMacosPreferencesWindow(MethodChannel channel) async {
-  final bool? opened;
+  final Object? opened;
   try {
-    opened = await channel.invokeMethod<bool>('showSettingsWindow');
+    opened = await channel.invokeMethod<Object>('showSettingsWindow');
   } on MissingPluginException {
     // TODO: Register settings window presentation on hosts with a separate window.
     throw UnimplementedError('macOS settings window method is not registered');
