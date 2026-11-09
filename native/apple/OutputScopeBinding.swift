@@ -48,12 +48,14 @@ final class NativeOutputScopeRegistration: @unchecked Sendable {
     // The registration owns the grant until a caller explicitly transfers it
     // to the selected document. Retiring its Rust scope must not revoke the
     // transferred directory capability used to unlock/edit that document.
-    func close(revokeDirectoryGrant: Bool = true) {
+    @discardableResult
+    func close(revokeDirectoryGrant: Bool = true) -> UInt32 {
         mutex.lock()
-        guard !closed else { mutex.unlock(); return }
+        guard !closed else { mutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
         closed = true
         mutex.unlock()
-        _ = kl_output_scope_unregister(host, registration)
+        let status = kl_output_scope_unregister(host, registration)
         if revokeDirectoryGrant { provider.access.shutdown() }
+        return status
     }
 }

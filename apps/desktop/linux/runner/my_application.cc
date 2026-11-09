@@ -114,10 +114,16 @@ void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
       return;
     }
     const auto registration = output_argument(args, "registration");
-    const bool released = registration != 0 &&
-        unregister(host, registration) == KL_OK;
+    const auto status = registration != 0
+        ? unregister(host, registration)
+        : static_cast<uint32_t>(KL_INVALID_ARGUMENT);
     dlclose(library);
-    g_autoptr(FlValue) value = fl_value_new_bool(released);
+    if (status != KL_OK && status != KL_INVALID_HANDLE) {
+      fl_method_call_respond_error(
+          call, "file_access", "无法撤销附件导出授权。", nullptr, nullptr);
+      return;
+    }
+    g_autoptr(FlValue) value = fl_value_new_bool(status == KL_OK);
     fl_method_call_respond_success(call, value, nullptr);
     return;
   }

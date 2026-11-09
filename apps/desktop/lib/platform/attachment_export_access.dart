@@ -72,10 +72,17 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
   @override
   Future<void> close(int host, int registration) async {
     try {
-      await channel.invokeMethod<bool>('closeAttachmentExportScope', {
+      final closed = await channel.invokeMethod<Object>('closeAttachmentExportScope', {
         'host': host,
         'registration': registration,
       });
+      // False is a valid acknowledgement for an already retired scope.
+      if (closed is! bool) {
+        throw PlatformException(
+          code: 'file_access',
+          message: '无法确认附件导出授权已撤销',
+        );
+      }
     } on MissingPluginException {
       // TODO: Register attachment output scope withdrawal on newly supported hosts.
       throw UnimplementedError('Attachment export scope withdrawal is not registered for this host');

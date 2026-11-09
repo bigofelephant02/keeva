@@ -1302,8 +1302,13 @@ class CoreBridge {
         case "closeAttachmentExportScope":
             guard let scope = attachmentExportScope, args["host"] as? UInt64 == host,
                   args["registration"] as? UInt64 == scope.registration else { result(false); return }
-            scope.close(); attachmentExportScope = nil
-            result(true)
+            let status = scope.close()
+            attachmentExportScope = nil
+            if status == KL_OK || status == KL_INVALID_HANDLE {
+                result(status == KL_OK)
+            } else {
+                result(failure(NativeCoreFailure(status: status)))
+            }
         case "selectVaultWriteScope": selectVaultWriteScope(args, result)
         case "adoptEditingAuthorization": adoptEditingAuthorization(args, result)
         case "closeEditingAuthorizationScope": closeEditingAuthorizationScope(args, result)

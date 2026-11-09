@@ -95,7 +95,8 @@ Future<bool> exportEntryAttachment({
     try {
       await access.close(session.host, registration);
     } on Exception {
-      /* Lock or source change may already have withdrawn this scope. */
+      // The output may already exist. A cleanup failure cannot authorize a retry.
+      throw _uncertain();
     }
   }
 }
