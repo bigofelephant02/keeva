@@ -149,7 +149,7 @@ Future<QuickUnlockContext> readMacosQuickUnlockContext(
   if (host is! int || host <= 0 || host > maximum ||
       source is! int || source <= 0 || source > maximum ||
       raw?['selection'] != selection || available is! bool) {
-    throw PlatformException(code: 'core_4');
+    throw PlatformException(code: 'quick_unlock_context_unconfirmed');
   }
   return (host: host, source: source, selection: selection, available: available);
 }

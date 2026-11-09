@@ -62,6 +62,8 @@ Future<QuickVaultStatus> queryQuickUnlock({
         state.source != BigInt.from(context.source))
       throw PlatformException(code: 'core_4');
     return QuickVaultStatus(state, context.available);
+  } on UnimplementedError {
+    rethrow;
   } catch (error) {
     throw quickUnlockError(error);
   }
@@ -100,6 +102,8 @@ Future<void> configureQuickUnlock({
         code: 'quick_unlock',
         message: '暂时无法确认快速解锁状态，请稍后重试。',
       );
+  } on UnimplementedError {
+    rethrow;
   } catch (error) {
     throw quickUnlockError(error);
   }

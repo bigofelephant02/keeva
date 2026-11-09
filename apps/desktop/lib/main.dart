@@ -296,6 +296,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   String? quickStatusSelection,
       quickQueryStamp,
       quickError,
+      quickStatusError,
       quickActionPresentation;
   bool quickWorking = false;
   bool? quickDesiredState;
@@ -324,7 +325,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         !leaving &&
         !quickWorking,
     working: quickWorking,
-    error: quickError,
+    error: quickStatusError ?? quickError,
   );
 
   Future<void> refreshQuickUnlock() async {
@@ -356,6 +357,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         quickStatus = status;
         quickStatusSelection = selection;
         quickStatusSession = current;
+        quickStatusError = null;
         if (quickDesiredState != null) {
           if (status.state.enabled == quickDesiredState) {
             quickError = null;
@@ -373,6 +375,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           quickStatus = null;
           quickStatusSelection = selection;
           quickStatusSession = current;
+          quickStatusError = '暂时无法读取快速解锁状态，请稍后重试。';
         });
     }
   }
@@ -1531,6 +1534,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     quickActionPresentation = null;
     quickDesiredState = null;
     quickError = null;
+    quickStatusError = null;
     mutationBlockedSession = null;
     releaseUndoTextFocus();
     structuralHistory = null;

@@ -1073,7 +1073,9 @@ class CoreBridge {
             UserDefaults.standard.set(["sidebar": sidebar, "entries": entries], forKey: "KeepluneWindowPaneWidths")
             result(true)
         case "quickUnlockContext":
-            guard args["selection"] as? String == selectionID, let selectionID, let source = binding else { result(nil); return }
+            guard args["selection"] as? String == selectionID, let selectionID, let source = binding else {
+                result(FlutterError(code: "core_4", message: "密码库已切换，请重新打开", details: nil)); return
+            }
             let available = NativeBiometricCapability.available()
             result(["host": host, "source": source.source, "selection": selectionID, "available": available])
         case "interfaceState":
