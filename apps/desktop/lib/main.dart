@@ -625,6 +625,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       session,
       current,
       clipboard: services.clipboard,
+      clipboardSeconds: () => ref.read(appPreferencesProvider).clipboardSeconds,
       platformEntryMetadata: entryMetadataRepository,
       vaultNavigationStore: services.vaultNavigationStore,
       websiteLauncher: services.websiteLauncher,
@@ -4854,7 +4855,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (workspaceLoading) return const Center(child: CircularProgressIndicator());
     final instance = workspaceInstance;
     final access = workspaceAccess;
-    final clipboard = access?.clipboard;
     return EntryWorkspace(
           fields: workspaceFields,
           leading: workspaceCreating ? null : entryIcon(size: 40),
@@ -4883,20 +4883,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             recordWorkspaceChange(immediate: true);
           },
           generatePassword: generatePassword,
-          copyGeneratedPassword: clipboard == null
-              ? null
-              : (value) async {
+          copyGeneratedPassword: access != null && access.canCopy
+              ? (value) async {
                   if (!mounted ||
                       !workspaceOpen ||
                       workspaceInstance != instance ||
-                      access?.active != true) {
+                      !access.active) {
                     return false;
                   }
-                  return clipboard.copy(
-                    value,
-                    lifetimeSeconds: ref.read(appPreferencesProvider).clipboardSeconds,
-                  );
-                },
+                  return access.copyGenerated(value);
+                }
+              : null,
           onGeneratingChanged: (value) {
             if (mounted && workspaceOpen && workspaceInstance == instance) {
               setState(() => workspaceGenerating = value);

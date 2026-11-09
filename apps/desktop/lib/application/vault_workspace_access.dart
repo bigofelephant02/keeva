@@ -745,7 +745,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = clipboard;
-    if (transport == null) return false;
+    if (transport == null) _missingPlatformCapability('SensitiveClipboard');
     Future<bool> copy(bool Function() authorityIsCurrent) => copyEntryField(
       session,
       id,
@@ -784,12 +784,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   @override
   Future<bool> copyGenerated(String value) async {
     _current();
-    return clipboard == null
-        ? false
-        : clipboard!.copy(
-            value,
-            lifetimeSeconds: clipboardSeconds?.call() ?? 30,
-          );
+    final transport = clipboard;
+    if (transport == null) _missingPlatformCapability('SensitiveClipboard');
+    return transport.copy(value, lifetimeSeconds: clipboardSeconds?.call() ?? 30);
   }
 
   @override
@@ -801,7 +798,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = clipboard;
-    if (transport == null) return false;
+    if (transport == null) _missingPlatformCapability('SensitiveClipboard');
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       bool current() => active && isSelected() && authorityIsCurrent();
       if (!current()) return false;
@@ -825,7 +822,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = clipboard;
-    if (transport == null) return TotpCopyResult.unavailable;
+    if (transport == null) _missingPlatformCapability('SensitiveClipboard');
     Future<TotpCopyResult> copy(bool Function() authorityIsCurrent) =>
         copyEntryTotp(
           session,
@@ -862,7 +859,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   @override
   Future<bool> exportAttachment(String id, int revision, String name) async {
     final access = attachmentExportAccess;
-    if (access == null) return false;
+    if (access == null) _missingPlatformCapability('AttachmentExportAccess');
     return exportEntryAttachment(
       session: session,
       access: access,
@@ -882,7 +879,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final launcher = websiteLauncher;
-    if (launcher == null) return false;
+    if (launcher == null) _missingPlatformCapability('EntryWebsiteLauncher');
     await openEntryWebsite(
       session,
       id,
@@ -891,6 +888,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       isCurrent: () => active && isSelected(),
     );
     return true;
+  }
+
+  Never _missingPlatformCapability(String name) {
+    // TODO: Wire the missing adapter when bringing up each host.
+    throw UnimplementedError('$name is not configured for this host');
   }
 
   void _current() {
