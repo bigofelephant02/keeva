@@ -282,6 +282,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
   bool creatingVault = false;
+  int? _scopedAuthenticationOperation;
   String? reportedInterfaceState;
   quick_bridge.QuickVaultStatus? quickStatus, quickActionStatus;
   BridgeUnlockState? quickStatusSession;
@@ -1571,7 +1572,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         // A system picker can hide a locked window while selecting a file.
         if (documentEntry != null) {
           retireToAuthentication(cancelFileWork: false);
-        } else if (token != null) {
+        } else if (token != null || _scopedAuthenticationOperation == operation) {
           unawaited(lock(inspectRecovery: false));
         }
     }
@@ -1766,6 +1767,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ),
           quick: quick,
           authenticate: (selection, restoring, isCurrent) async {
+            _scopedAuthenticationOperation = started;
             final receipt = await unlockSelectedVault(
               access: unlockAccess,
               selection: selection,
@@ -1853,6 +1855,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         await resolveSaveConflict(started);
       }
     } finally {
+      if (_scopedAuthenticationOperation == started) {
+        _scopedAuthenticationOperation = null;
+      }
       if (mounted && started == operation)
         setState(() => busy = false);
     }
