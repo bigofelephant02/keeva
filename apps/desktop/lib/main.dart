@@ -1781,7 +1781,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             final saved = await sessionController.resumePublishedSave(
               receipt,
               isCurrent: sameRestoredSession,
-              requireWriter: false,
             );
             if (!saved || !sameRestoredSession()) return;
             resumedSaved = true;

@@ -265,7 +265,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   Future<bool> resumePublishedSave(
     VaultUnlockReceipt receipt, {
     required bool Function() isCurrent,
-    required bool requireWriter,
   }) async {
     final published = value;
     final access = workspace;
@@ -278,7 +277,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     try {
       final state = await readSessionWriteState(receipt.session, isCurrent: current);
       if (!current()) return false;
-      if (!state.dirty || state.needsRecovery || (requireWriter && !state.canSave)) {
+      if (!state.dirty ||
+          state.needsRecovery ||
+          (!state.canSave && access.authorizeWrite == null)) {
         throw PlatformException(
           code: 'core_14',
           message: '恢复状态已改变，请重新打开密码库核对。',
