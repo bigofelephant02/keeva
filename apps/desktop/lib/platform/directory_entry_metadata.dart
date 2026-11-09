@@ -78,13 +78,20 @@ class DirectoryEntryMetadataStore implements DocumentEntryMetadataStore {
     if (!await file.exists()) {
       return {'version': 0, 'favorites': <String>[]};
     }
-    if (await file.length() > _maxBytes) {
-      throw PlatformException(code: 'metadata_invalid');
+    return _readJson(file, maxBytes: _maxBytes, invalidCode: 'metadata_invalid');
+  }
+
+  Future<Object?> _readJson(File file, {
+    required int maxBytes,
+    required String invalidCode,
+  }) async {
+    if (await file.length() > maxBytes) {
+      throw PlatformException(code: invalidCode);
     }
     try {
       return jsonDecode(await file.readAsString());
     } on FormatException {
-      throw PlatformException(code: 'metadata_invalid');
+      throw PlatformException(code: invalidCode);
     }
   }
 
@@ -115,8 +122,11 @@ class DirectoryEntryMetadataStore implements DocumentEntryMetadataStore {
 
   @override
   Future<VaultNavigationLocation?> readNavigation() => _locked((file) async {
-    if (!await file.exists() || await file.length() > 1024) return null;
-    return VaultNavigationLocation.parse(jsonDecode(await file.readAsString()));
+    if (!await file.exists()) return null;
+    final raw = await _readJson(file, maxBytes: 1024, invalidCode: 'navigation_invalid');
+    final location = VaultNavigationLocation.parse(raw);
+    if (location == null) throw PlatformException(code: 'navigation_invalid');
+    return location;
   }, navigation: true);
 
   @override
