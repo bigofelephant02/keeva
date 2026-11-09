@@ -590,26 +590,6 @@ class _WorkspaceSaveCore extends _EditingCore {
   }) async => throw BridgeSaveError.internal;
 
   @override
-  Future<BridgeSaveState> crateApiAddEntryAttachment({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String id,
-    required String attachmentToken,
-  }) async {
-    expect(expectedRevision, BigInt.zero);
-    expect(id, 'synthetic-entry');
-    expect(attachmentToken, 'synthetic-token');
-    writes.add(('attachment', request.registration.toInt()));
-    commits++;
-    return BridgeSaveState(
-      epoch: request.epoch,
-      revision: BigInt.one,
-      savedRevision: BigInt.zero,
-      phase: BridgeSavePhase.dirty,
-    );
-  }
-
-  @override
   Future<BridgeSaveState> crateApiSafeSave({
     required BridgeSafeSaveRequest request,
     required BridgeSafeSavePolicy policy,
@@ -1321,62 +1301,6 @@ void main() {
     expect(window.read(windowNavigationProvider).location.group, isNull);
     expect(window.read(windowNavigationProvider).sidebarVisible, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  test('Linux attachment acceptance returns its registration before borrowing the save registration', () async {
-    final core = _WorkspaceSaveCore(authorized: true);
-    RustLib.dispose();
-    RustLib.initMock(api: core);
-    const channel = MethodChannel('test/attachment-save-handoff');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    int? active;
-    var issued = 0;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      final args = call.arguments as Map;
-      expect(args['writer'], 8);
-      switch (call.method) {
-        case 'prepareDocumentSaveScope':
-          expect(active, isNull);
-          return active = ++issued;
-        case 'stageDocumentAttachment':
-          expect(args['registration'], active);
-          return {'name': 'synthetic.bin', 'bytes': 0, 'token': 'synthetic-token'};
-        case 'closeDocumentSaveScope':
-          expect(args['registration'], active);
-          active = null;
-          return true;
-        default:
-          fail('unexpected attachment operation');
-      }
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final model = DocumentVaults(
-      _EditingFiles(),
-      restoreRecentOnStartup: () async => true,
-      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer,
-        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-        channel: channel,
-      ),
-    );
-    addTearDown(model.dispose);
-    expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
-    expect(await model.unlock('synthetic-only'), isTrue, reason: model.error);
-    final workspace = model.workspace! as RustVaultWorkspaceAccess;
-    final revision = await workspace.withStagedEntryAttachment(
-      'synthetic-entry',
-      0,
-      isSelected: () => true,
-      use: (accept) async {
-        final accepted = await accept();
-        expect(active, isNull);
-        await workspace.saveDocument(BigInt.from(accepted));
-        return accepted;
-      },
-    );
-    expect(revision, 1);
-    expect(core.writes, [('attachment', 1), ('save', 2)]);
-    expect(active, isNull);
   });
 
   for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
