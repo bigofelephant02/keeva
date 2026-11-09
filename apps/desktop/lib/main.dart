@@ -1703,40 +1703,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool recheckedConflict = false,
     bool quick = false,
   }) async {
-    final initialOperation = operation;
+    final selection = sourceSelection;
+    final started = sessionController.advance();
+    final secret = quick ? '' : suppliedSecret ?? '';
     try {
-      final opened = operation;
-      final selection = sourceSelection;
-      bool openedCurrent() =>
-          mounted && opened == operation && sourceSelection == selection;
-      setState(() {
-        busy = true;
-        error = null;
-      });
-      final services = ref.read(platformServicesProvider);
-      final route = await sessionController.prepareAuthentication(
-        selection: selection,
-        operation: opened,
-        readAccess: services.recoveryReadAccess,
-        cleanupAccess: services.recoveryCleanupAccess,
-        isCurrent: openedCurrent,
-        onConflict: () => resolveSaveConflict(opened),
-        onRecoveryStatus: (status) => setState(() => recovery = status),
-        authorizeRecovery: () => authorizeSelectedEditing({'selection': selection}),
-        quick: quick,
-      );
-      if (route == null || !openedCurrent()) return;
-      final resumeSubmittedSave = route == VaultUnlockRoute.resumeSubmittedSave;
-      final started = sessionController.advance(),
-          secret = quick ? '' : suppliedSecret ?? '';
       bool current() =>
           mounted && started == operation && sourceSelection == selection;
       setState(() {
         busy = true;
         error = null;
       });
-      final unlockAccess = ref.read(platformServicesProvider).vaultUnlockAccess;
+      final services = ref.read(platformServicesProvider);
+      final unlockAccess = services.vaultUnlockAccess;
       VaultUnlockReceipt? acceptedUnlock;
+      var authenticationStarted = false, resumeSubmittedSave = false;
       var authenticated = false;
       Map<String, dynamic>? restoredReference;
       var keepRestoredSession = false, resumedSaved = false;
@@ -1744,17 +1724,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       PlatformException? resumeIssue;
 
       try {
-        if (unlockAccess == null) {
-          // TODO: Supply scoped unlock access when bringing up each host.
-          throw UnimplementedError('VaultUnlockAccess is not configured for this host');
-        }
-        final result = await sessionController.authenticateAndPublish(
-          authenticate: () async {
+        final result = await sessionController.unlockAndPublish(
+          selection: selection,
+          operation: started,
+          readAccess: services.recoveryReadAccess,
+          cleanupAccess: services.recoveryCleanupAccess,
+          isCurrent: current,
+          onConflict: () => resolveSaveConflict(started),
+          onRecoveryStatus: (status) => setState(() => recovery = status),
+          authorizeRecovery: () => authorizeSelectedEditing({'selection': selection}),
+          quick: quick,
+          authenticate: (restoring) async {
+            authenticationStarted = true;
+            resumeSubmittedSave = restoring;
+            if (unlockAccess == null) {
+              // TODO: Supply scoped unlock access when bringing up each host.
+              throw UnimplementedError('VaultUnlockAccess is not configured for this host');
+            }
             final receipt = await unlockSelectedVault(
               access: unlockAccess,
               selection: selection,
               password: secret,
-              restore: resumeSubmittedSave,
+              restore: restoring,
               quick: quick,
               isCurrent: current,
             );
@@ -1762,17 +1753,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             if (quick && current()) password.clear();
             return receipt;
           },
-          operation: started,
-          isCurrent: current,
           createWorkspace: (receipt, isCurrent) =>
               createWorkspaceAccess(receipt.session, isCurrent),
-          onRejected: (receipt) => revokePlatformVaultUnlock(unlockAccess, receipt),
-          restoringSubmittedSave: resumeSubmittedSave,
+          onRejected: (receipt) => revokePlatformVaultUnlock(unlockAccess!, receipt),
         );
         if (result == null) return;
         acceptedUnlock = result;
         if (!current()) {
-          await revokeVaultUnlockResult(unlockAccess, result);
+          await revokeVaultUnlockResult(unlockAccess!, result);
           return;
         }
         if (resumeSubmittedSave) {
@@ -1834,6 +1822,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ));
         }
       } on PlatformException catch (issue) {
+        if (!authenticationStarted) rethrow;
         if (keepRestoredSession) {
           // A submitted save has already been recovered. Keep its sole live
           // model on IO/view failure; lock/source changes revoke it separately.
@@ -1882,7 +1871,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         await resolveSaveConflict(started);
       }
     } finally {
-      if (mounted && initialOperation == operation)
+      if (mounted && started == operation)
         setState(() => busy = false);
     }
   }

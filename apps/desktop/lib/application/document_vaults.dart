@@ -2,7 +2,6 @@ import '../platform/directory_entry_metadata.dart';
 import '../bridge/vault_unlock.dart' show unlockDocumentVault;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
-import '../bridge/recovery_state.dart';
 import '../platform/recovery_directory_access.dart';
 import '../bridge/document_restore.dart';
 import '../bridge/session_write_state.dart';
@@ -415,21 +414,20 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       bool current() => !_disposed && generation == _generation &&
           _host == owner && _source == source;
       final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
-      final route = await _windowSession.prepareAuthentication(
+      var resumingSave = false;
+      var authenticationStarted = false;
+      final receipt = await _windowSession.unlockAndPublish(
         selection: selection,
         operation: generation,
         isCurrent: current,
         readAccess: directories.borrowRead,
         cleanupAccess: directories.borrowCleanup,
         onConflict: () => _reportSaveConflict(current),
-      );
-      if (route == null || !current()) return;
-      final resumingSave = route == VaultUnlockRoute.resumeSubmittedSave;
-      final saveAccess = resumingSave ? recoverySaveAccess : editingSaveAccess;
-      final receipt = await _windowSession.authenticateAndPublish(
-        authenticate: () {
+        authenticate: (restoring) {
+          authenticationStarted = true;
+          resumingSave = restoring;
           if (resumingSave) {
-            if (recovery is! DocumentRestoreAccess || saveAccess == null) {
+            if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
               // TODO: Implement recovery writer grants on remaining hosts.
               throw UnimplementedError(
                 'Document recovery save access is not configured for this host',
@@ -450,15 +448,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             selection: selection,
             password: password,
             editingAccess: switch (files) {
-              DocumentEditingAccess access when saveAccess != null => access,
+              DocumentEditingAccess access when editingSaveAccess != null => access,
               _ => null,
             },
             isCurrent: current,
           );
         },
-        restoringSubmittedSave: resumingSave,
-        operation: generation,
-        isCurrent: current,
         onRejected: (_) async {
           if (_host != owner || generation != _generation) return;
           _host = null;
@@ -467,12 +462,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
         createWorkspace: (receipt, sessionCurrent) {
           final writer = receipt.writer;
+          final sessionSaveAccess = resumingSave ? recoverySaveAccess : editingSaveAccess;
           return RustVaultWorkspaceAccess(
             receipt.session,
             sessionCurrent,
-            writeAccess: writer == null || saveAccess == null
+            writeAccess: writer == null || sessionSaveAccess == null
                 ? null
-                : () => saveAccess(writer),
+                : () => sessionSaveAccess(writer),
             onVaultRenamed: (name) {
               if (!sessionCurrent()) return;
               _windowSession.vaultTitle = name;
@@ -487,7 +483,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
       );
       if (receipt == null) {
-        if (!_disposed && generation == _generation) {
+        if (authenticationStarted && !_disposed && generation == _generation) {
           throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
         }
         return;

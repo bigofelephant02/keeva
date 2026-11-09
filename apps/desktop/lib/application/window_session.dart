@@ -106,13 +106,18 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     return value.operation;
   }
 
-  Future<VaultUnlockRoute?> prepareAuthentication({
+  Future<VaultUnlockReceipt?> unlockAndPublish({
     required String? selection,
     required int operation,
     required bool Function() isCurrent,
     required RecoveryDirectoryAccess? readAccess,
     required RecoveryDirectoryAccess? cleanupAccess,
     required Future<void> Function() onConflict,
+    required Future<VaultUnlockReceipt> Function(bool restoring) authenticate,
+    required RustVaultWorkspaceAccess Function(
+      VaultUnlockReceipt receipt, bool Function() isCurrent,
+    ) createWorkspace,
+    required Future<void> Function(VaultUnlockReceipt) onRejected,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
     Future<bool> Function()? authorizeRecovery,
     bool quick = false,
@@ -143,7 +148,16 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         return null;
       }
     }
-    return route;
+    if (!current()) return null;
+    final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
+    return authenticateAndPublish(
+      authenticate: () => authenticate(restoring),
+      operation: operation,
+      isCurrent: current,
+      createWorkspace: createWorkspace,
+      onRejected: onRejected,
+      restoringSubmittedSave: restoring,
+    );
   }
 
   Future<VaultUnlockReceipt?> authenticateAndPublish({
