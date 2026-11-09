@@ -317,7 +317,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           isCurrent: current,
           ownsSelection: true,
           afterAdoption: (retained) async {
-            if (identical(_creationAttempt, creation)) cancelCreation();
+            if (identical(_creationAttempt, creation)) await _finishCreation();
             if (!retained()) return;
             try {
               await _unlock(password, retained);
@@ -486,13 +486,30 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (owner != null) core.closeDocumentHost(hostHandle: owner);
   }
 
+  ({VaultCreationAttempt? attempt, BigInt? host}) _takeCreation() {
+    final attempt = _creationAttempt;
+    final host = _creationHost;
+    _creationAttempt = null;
+    _creationHost = null;
+    return (attempt: attempt, host: host);
+  }
+
+  Future<void> _finishCreation() async {
+    final creation = _takeCreation();
+    try {
+      await creation.attempt?.close();
+    } finally {
+      final host = creation.host;
+      if (host != null) core.closeDocumentHost(hostHandle: host);
+    }
+  }
+
   @override
   void cancelCreation() {
-    final attempt = _creationAttempt;
-    _creationAttempt = null;
+    final creation = _takeCreation();
+    final attempt = creation.attempt;
     if (attempt != null) unawaited(attempt.close());
-    final owner = _creationHost;
-    _creationHost = null;
+    final owner = creation.host;
     if (owner != null) core.closeDocumentHost(hostHandle: owner);
   }
 
