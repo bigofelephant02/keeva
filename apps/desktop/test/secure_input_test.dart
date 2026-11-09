@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:keeplune/protected_clipboard.dart';
 import 'package:keeplune/secure_input.dart';
+import 'package:keeplune/platform/macos_secure_input.dart';
+import 'package:keeplune/platform/secure_input_access.dart';
 
 class InputSlot {
   InputSlot(this.id, {this.type = 'dev.keeplune/secure-input'});
@@ -99,6 +101,10 @@ Widget input(
   bool concealed = true,
   ValueChanged<String>? submitted,
 }) => MaterialApp(
+  builder: (_, child) => SecureInputScope(
+    access: const MacosSecureInputAccess(),
+    child: child!,
+  ),
   home: Scaffold(
     body: Center(
       child: SizedBox(
@@ -299,6 +305,10 @@ void main() {
       var hidden = true;
       await tester.pumpWidget(
         MaterialApp(
+          builder: (_, child) => SecureInputScope(
+            access: const MacosSecureInputAccess(),
+            child: child!,
+          ),
           home: Scaffold(
             body: Center(
               child: SizedBox(
@@ -386,6 +396,10 @@ void main() {
       final generator = FocusNode();
       await tester.pumpWidget(
         MaterialApp(
+          builder: (_, child) => SecureInputScope(
+            access: const MacosSecureInputAccess(),
+            child: child!,
+          ),
           home: Scaffold(
             body: Column(
               children: [

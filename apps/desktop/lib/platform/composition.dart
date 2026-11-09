@@ -17,6 +17,7 @@ import 'core_runtime.dart';
 import 'android_documents.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
+import 'macos_secure_input.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
 import 'recovery_discard_access.dart';
@@ -137,6 +138,7 @@ PlatformServices createPlatformServices(
       useMetaForShortcuts: true,
       workspaceWindow: window,
       systemLockEvents: window.systemLockEvents,
+      secureInput: const MacosSecureInputAccess(),
       totpQrImages: (
         select: () => const MethodChannel('dev.keeplune/core')
             .invokeMethod<String>('selectTotpQrImage'),

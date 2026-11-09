@@ -130,6 +130,7 @@ class KeepluneApp extends StatelessWidget {
     child: Consumer(
       builder: (context, ref, _) => KeeluneAppShell(
         themeMode: ref.watch(appPreferencesProvider).themeMode,
+        secureInput: ref.watch(platformServicesProvider).secureInput,
         home: home,
       ),
     ),
@@ -836,7 +837,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }
           undoFocus = context;
           textUndoFocus = controller != null;
-          secureUndoFocus = nativeSecureInputHasFocus(context);
+          secureUndoFocus = protectedInputHasFocus(context);
           textCanUndo =
               textUndoFocus &&
               Actions.handler(

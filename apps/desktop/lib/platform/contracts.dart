@@ -1,3 +1,4 @@
+import 'secure_input_access.dart';
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
 import 'vault_creation_access.dart';
@@ -115,6 +116,7 @@ class PlatformServices {
     this.clipboard,
     this.websiteLauncher,
     this.totpQrImages,
+    this.secureInput,
     this.preferences,
     this.openPreferencesWindow,
     this.documentPublication,
@@ -145,6 +147,7 @@ class PlatformServices {
   final SensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
   final TotpQrImages? totpQrImages;
+  final SecureInputAccess? secureInput;
   final PreferenceStorage? preferences;
   final Future<void> Function()? openPreferencesWindow;
   final DocumentPublication? documentPublication;

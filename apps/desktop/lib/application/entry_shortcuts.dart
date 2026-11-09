@@ -162,7 +162,7 @@ bool _workspaceFocusAllowsNavigation() {
     return focus == null || (focus.mounted &&
         focus.widget is! EditableText &&
         focus.findAncestorStateOfType<EditableTextState>() == null &&
-        !nativeSecureInputHasFocus(focus));
+        !protectedInputHasFocus(focus));
   } on FlutterError {
     return false;
   }

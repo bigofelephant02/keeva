@@ -3,16 +3,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'platform/secure_input_access.dart';
+
 /// Common application frame for startup, vault access and workspace routes.
 class KeeluneAppShell extends StatelessWidget {
   const KeeluneAppShell({
     super.key,
     required this.home,
     this.themeMode = ThemeMode.system,
+    this.secureInput,
   });
 
   final Widget home;
   final ThemeMode themeMode;
+  final SecureInputAccess? secureInput;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -42,7 +46,7 @@ class KeeluneAppShell extends StatelessWidget {
           platform: host.platform,
           profile: KLayout.profileForWindow(context),
         ),
-        child: child!,
+        child: SecureInputScope(access: secureInput, child: child!),
       );
     },
     home: home,
