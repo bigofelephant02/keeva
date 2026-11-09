@@ -2993,6 +2993,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     required BridgeUnlockState? session,
     required bool Function() isCommandCurrent,
   }) async {
+    if (!mounted || !isCommandCurrent()) return false;
     final window = sessionController.value;
     bool current() =>
         mounted &&
