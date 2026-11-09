@@ -159,6 +159,8 @@ class CoreBridge {
     }
     private struct SavedLocationPresentation { let bookmark: Data?; let vaultName: String?; let vaultNameVerified: Bool }
     private var generation: UInt64 = 0
+    // A new file request can supersede a candidate before the session changes.
+    private var locationIntent = UUID()
     private var displayVaultName: String?
     private var screenLockObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
@@ -402,6 +404,8 @@ class CoreBridge {
 
     private func select(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "操作已失效，请重试", details: nil)); return }
+        let intent = UUID()
+        locationIntent = intent
         do {
             let started = generation
             let panel = NSOpenPanel()
@@ -409,14 +413,15 @@ class CoreBridge {
             panel.message = "选择 KDBX 密码库。"
             panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
             guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-            guard started == generation else { throw FileAccessFailure.revoked }
+            guard started == generation, locationIntent == intent else { throw FileAccessFailure.revoked }
             let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
-            openLocation(url: url, bookmark: bookmark, result: result)
+            openLocation(url: url, bookmark: bookmark, intent: intent, result: result)
         } catch { result(failure(error)) }
     }
 
     private func openLocation(url: URL, bookmark: Data, expectedSource: Data? = nil,
                               selectedWrites: NewLocation? = nil,
+                              intent: UUID,
                               result: @escaping FlutterResult) {
         let fileAccess = NativeFileAccess(backend: SecurityScopedBookmarks())
         do {
@@ -431,11 +436,12 @@ class CoreBridge {
                 result(value)
             }
             work(finish, publish: { payload in
+                guard self.locationIntent == intent else { throw FileAccessFailure.revoked }
                 guard let candidate = payload as? (EncryptedFileRead, OpenPayload) else { throw FileAccessFailure.unavailable }
                 try self.adoptLocation(url: url, bookmark: bookmark,
                     selectedWrites: selectedWrites,
                     fileAccess: fileAccess, capability: capability,
-                    snapshot: candidate.0, metadata: candidate.1, result: finish)
+                    snapshot: candidate.0, metadata: candidate.1, intent: intent, result: finish)
                 return DeferredResult.pending
             }) {
                 let snapshot = try fileAccess.read(capability)
@@ -454,11 +460,13 @@ class CoreBridge {
 
     private func adoptLocation(url: URL, bookmark: Data, selectedWrites: NewLocation?,
                                fileAccess: NativeFileAccess, capability: FileCapability,
-                               snapshot: EncryptedFileRead, metadata: OpenPayload, result: @escaping FlutterResult) throws {
+                               snapshot: EncryptedFileRead, metadata: OpenPayload, intent: UUID,
+                               result: @escaping FlutterResult) throws {
         reset()
         channel?.invokeMethod("sourceChanging", arguments: nil)
         let source = try NativeReadSourceBinding(host: host, access: fileAccess, capability: capability)
         work(result, publish: { payload in
+            guard self.locationIntent == intent else { throw FileAccessFailure.revoked }
             guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
             let selection = UUID().uuidString
             self.selectionID = selection
@@ -790,13 +798,16 @@ class CoreBridge {
               choice.selection == selectionID, choice.generation == generation else {
             result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
         }
+        let intent = UUID()
+        locationIntent = intent
         work(result, publish: { payload in
             guard let bookmark = payload as? Data, self.creationSelection === choice,
+                  self.locationIntent == intent,
                   choice.selection == self.selectionID, choice.generation == self.generation,
                   choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
             choice.transferred = true; self.creationSelection = nil; choice.scope.close()
             self.openLocation(url: choice.location.url, bookmark: bookmark,
-                selectedWrites: choice.location) { value in
+                selectedWrites: choice.location, intent: intent) { value in
                 if value is FlutterError {
                     result(FlutterError(code: "created_not_opened",
                         message: "密码库已创建，请使用“打开密码库”重新打开它", details: nil))
@@ -1068,9 +1079,13 @@ class CoreBridge {
                   value.utf8.count <= 64, let identity = Data(base64Encoded: value), identity.count == 32 else {
                 result(FlutterError(code: "stale", message: "最近记录已失效，请重新选择密码库", details: nil)); return
             }
+            let intent = UUID()
+            locationIntent = intent
             work(result, publish: { payload in
+                guard self.locationIntent == intent else { throw FileAccessFailure.revoked }
                 guard let read = payload as? NativeRecoveryWorkspace.RecentReadSelection else { throw FileAccessFailure.invalidGrant }
-                self.openLocation(url: read.url, bookmark: read.bookmark, expectedSource: identity, result: result)
+                self.openLocation(url: read.url, bookmark: read.bookmark, expectedSource: identity,
+                    intent: intent, result: result)
                 return DeferredResult.pending
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
