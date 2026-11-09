@@ -201,12 +201,21 @@ class VaultCreationRequest {
   Future<VaultLocation> openCreated() async {
     _current();
     if (!created) throw _uncertain();
-    final location = await _access.activate(
-      host: host,
-      request: request,
-      registration: _registration,
-      attempt: _attempt,
-    );
+    final VaultLocation? location;
+    try {
+      location = await _access.activate(
+        host: host,
+        request: request,
+        registration: _registration,
+        attempt: _attempt,
+      );
+    } on PlatformException catch (failure) {
+      if (failure.code == vaultCreatedNotOpenedCode) throw vaultCreatedNotOpened();
+      if (failure.code == 'stale') {
+        throw PlatformException(code: failure.code, message: '创建操作已失效，请重试');
+      }
+      rethrow;
+    }
     // This action deliberately changes the platform source. Main separately
     // checks its operation and permits only this returned selection.
     if (location == null || location.selection == selection) {

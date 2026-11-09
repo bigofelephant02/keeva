@@ -841,7 +841,7 @@ class CoreBridge {
               args["registration"] as? UInt64 == choice.scope.registration,
               let request = args["request"] as? UInt64, request != 0,
               choice.selection == selectionID, choice.generation == generation else {
-            result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
+            result(FlutterError(code: "stale", message: nil, details: nil)); return
         }
         let intent = replaceLocationIntent()
         work(result, publish: { payload in
@@ -853,8 +853,7 @@ class CoreBridge {
             self.openLocation(url: choice.location.url, bookmark: bookmark,
                 selectedWrites: choice.location, intent: intent) { value in
                 if value is FlutterError {
-                    result(FlutterError(code: "created_not_opened",
-                        message: "密码库已创建，请使用“打开密码库”重新打开它", details: nil))
+                    result(FlutterError(code: "created_not_opened", message: nil, details: nil))
                 } else {
                     result(value)
                 }

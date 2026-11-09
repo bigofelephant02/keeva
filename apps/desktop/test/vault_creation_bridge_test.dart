@@ -540,6 +540,28 @@ void main() {
     await request.close();
     expect(api.events, ['prepare', 'create', 'cancel']);
   });
+  test('creation activation codes supply phase-specific feedback without native text', () async {
+    final request = (await prepare())!;
+    expect(await request.createOrCheck(), isTrue);
+    openError = PlatformException(code: 'stale');
+    await expectLater(
+      request.openCreated(),
+      throwsA(isA<PlatformException>()
+          .having((error) => error.code, 'code', 'stale')
+          .having((error) => error.message, 'message', '创建操作已失效，请重试')),
+    );
+
+    openError = PlatformException(code: vaultCreatedNotOpenedCode);
+    await expectLater(
+      request.openCreated(),
+      throwsA(isA<PlatformException>()
+          .having((error) => error.code, 'code', vaultCreatedNotOpenedCode)
+          .having((error) => error.message, 'message', vaultCreatedNotOpened().message)),
+    );
+    expect(request.created, isTrue);
+    expect(api.events, ['prepare', 'create']);
+    await request.close();
+  });
   test(
     'late renew cannot accept another target or open a new source',
     () async {
