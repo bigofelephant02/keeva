@@ -857,7 +857,7 @@ void main() {
     expect(controller.advance(), operation + 2);
   });
 
-  test('missing write scope preserves the unlocked browsing session', () async {
+  test('failed write authorization cannot publish a read-only session', () async {
     final core = _EditingCore();
     RustLib.dispose();
     RustLib.initMock(api: core);
@@ -870,11 +870,9 @@ void main() {
     addTearDown(model.dispose);
 
     expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
-    expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
-    expect(model.unlocked, isTrue);
-    final access = model.workspace! as RustVaultWorkspaceAccess;
-    expect(access.active, isTrue);
-    expect(access.writeAccess, isNull);
+    expect(await model.unlock('synthetic-password'), isFalse);
+    expect(model.unlocked, isFalse);
+    expect(model.workspace, isNull);
   });
 
   test('switching a document vault saves the submitted revision before choosing a file', () async {
@@ -1457,7 +1455,7 @@ void main() {
       final core = _WorkspaceSaveCore(authorized: authorized);
       RustLib.dispose();
       RustLib.initMock(api: core);
-      final files = _EditingFiles()..denyWriteScope = !authorized;
+      final files = _EditingFiles();
       final locks = StreamController<Object?>();
       addTearDown(locks.close);
       const channel = MethodChannel('test/production-document-writer');
@@ -1492,8 +1490,9 @@ void main() {
         vaultFiles: files,
         systemLockEvents: locks.stream,
         preferences: const _Preferences(),
-        documentEditingSaveAccess: (writer, policy) =>
-            LinuxDocumentSafeWriteAccess(writer, policy, channel: channel),
+        documentEditingSaveAccess: authorized
+            ? (writer, policy) => LinuxDocumentSafeWriteAccess(writer, policy, channel: channel)
+            : null,
       );
       await tester.pumpWidget(ProviderScope(
         overrides: [platformServicesProvider.overrideWithValue(services)],

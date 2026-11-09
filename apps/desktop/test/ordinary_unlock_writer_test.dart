@@ -370,7 +370,7 @@ void main() {
         isCurrent: () => current,
       );
       if (claimAccepted) {
-        expect((await result)?.writer, BigInt.from(17));
+        expect((await result).writer, BigInt.from(17));
       } else {
         await expectLater(result, throwsA(failure('core_4')));
       }

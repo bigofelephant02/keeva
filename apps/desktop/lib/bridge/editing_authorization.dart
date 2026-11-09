@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import '../src/rust/api.dart' as frb;
 import '../platform/document_files.dart';
 import '../platform/editing_authorization_access.dart';
-import '../platform/contracts.dart' show PlatformFailure;
 import 'editing_state.dart';
 import 'session_write_state.dart';
 
@@ -205,7 +204,7 @@ Future<frb.BridgeEditingAuthorization> authorizeUnlockVaultEditing({
 
 /// A missing file grant leaves the authenticated session available for browsing.
 /// Once Rust authorization begins, an uncertain result must be reconciled.
-Future<frb.BridgeEditingAuthorization?> authorizeDocumentEditing({
+Future<frb.BridgeEditingAuthorization> authorizeDocumentEditing({
   required DocumentEditingAccess access,
   required BridgeUnlockState session,
   required int source,
@@ -223,14 +222,6 @@ Future<frb.BridgeEditingAuthorization?> authorizeDocumentEditing({
   } on MissingPluginException {
     // TODO: Register the document writer scope when bringing up a new host.
     throw UnimplementedError('Document writer scope is not registered for this host');
-  } on PlatformFailure catch (error) {
-    if (error.code != 'file_access') rethrow;
-    if (!isCurrent()) throw _stale();
-    return null;
-  } on PlatformException catch (error) {
-    if (error.code != 'file_access') rethrow;
-    if (!isCurrent()) throw _stale();
-    return null;
   }
   frb.BridgeEditingAuthorization? authorization;
   try {
