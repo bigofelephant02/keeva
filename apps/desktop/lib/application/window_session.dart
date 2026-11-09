@@ -464,8 +464,29 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   /// Commit a checked file selection and discard the previous workspace.
   void publishSelection(VaultLocation location, {VoidCallback? revokeCapabilities}) {
     _connectionInterrupted = false;
+    _replaceSelection(
+      (id: location.selection, filename: location.name),
+      revokeCapabilities: revokeCapabilities,
+    );
+  }
+
+  /// A source may change before its picker returns a checked selection.
+  void beginSelectionTransfer(String? selection, {VoidCallback? revokeCapabilities}) {
+    _replaceSelection(
+      (id: selection, filename: null),
+      revokeCapabilities: revokeCapabilities,
+    );
+  }
+
+  void clearReleasedCandidate(String selection) {
+    if (selectedSource == selection && selectedFilename == null && value.session == null) {
+      clearSession(selection: (id: null, filename: null));
+    }
+  }
+
+  void _replaceSelection(VaultSelection selection, {VoidCallback? revokeCapabilities}) {
     clearSession(
-      selection: (id: location.selection, filename: location.name),
+      selection: selection,
       revokeCapabilities: revokeCapabilities,
     );
     _resetNavigation?.call();

@@ -1362,7 +1362,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }, onSourceChanging: (selection) {
       if (!mounted) return;
       if (!creatingVault) dismissEditor();
-      setState(() => clearView(selection: (id: selection, filename: null)));
+      setState(() => resetSessionView(() => sessionController.beginSelectionTransfer(
+        selection,
+        revokeCapabilities: invalidateClipboardPresentation,
+      )));
     }, onSelectionReleased: (selection) {
       if (!mounted || token == null || selection != sourceSelection) return;
       dispatchWindowEvent(VaultWindowEvent.selectionReleased);
@@ -1439,14 +1442,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       editorContext = null;
     }
     settingsDialogs.close();
-  }
-
-  void clearView({required VaultSelection selection}) {
-    resetSessionView(() => sessionController.clearSession(
-      selection: selection,
-      revokeCapabilities: invalidateClipboardPresentation,
-    ));
-    navigationController.resetSession();
   }
 
   void invalidateClipboardPresentation() {
@@ -1670,11 +1665,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void clearReleasedLocation(String selection) {
-    if (mounted && sourceSelection == selection && name == null) {
-      setState(() => sessionController.clearSession(
-        selection: (id: null, filename: null),
-      ));
-    }
+    if (mounted) sessionController.clearReleasedCandidate(selection);
   }
 
   Future<bool> open() => vaultOpenFlow.requestOpen();
