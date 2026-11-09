@@ -27,6 +27,7 @@ import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/platform/preference_storage.dart';
+import 'package:keeplune/preferences_dialog.dart' show AppPreferences;
 import 'package:flutter/services.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/android_documents.dart';
@@ -1115,6 +1116,33 @@ void main() {
     expect(await model.openRecent(location.id), isTrue);
     await model.unlock('synthetic-password');
     expect(exits, 1);
+  });
+
+  test('a document conflict reports missing exit before locking the window', () async {
+    final core = _RecoveryCore(disposition: BridgeRecoveryDisposition.conflict);
+    RustLib.dispose();
+    RustLib.initMock(api: core);
+    final window = WindowSessionController();
+    addTearDown(window.dispose);
+    final model = DocumentVaults.forWindow(
+      files: _RecoveryFiles(),
+      services: PlatformServices(),
+      windowSession: window,
+      preferences: () => const AppPreferences(),
+      readSavePolicy: () async => fail('unexpected save policy read'),
+      restoreRecentOnStartup: () async => true,
+      confirmConflictExit: (_) async => true,
+    );
+    addTearDown(model.dispose);
+    expect(await model.openRecent(location.id), isTrue);
+    final operation = window.value.operation;
+
+    await expectLater(
+      model.unlock('synthetic-password'),
+      throwsA(isA<UnimplementedError>()),
+    );
+    expect(window.value.operation, operation);
+    expect(core.unlocks, 0);
   });
 
   test('Linux document unlock sends exact recovery and save identities', () async {

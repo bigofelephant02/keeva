@@ -92,7 +92,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       preferences: preferences,
       restoreRecentOnStartup: restoreRecentOnStartup,
       confirmConflictExit: confirmConflictExit,
-      requestApplicationExit: services.requestApplicationExit,
+      // Check that exit is available before locking the document window.
+      requestApplicationExit: services.applicationExit,
     );
   }
 
