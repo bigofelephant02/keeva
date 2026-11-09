@@ -4686,7 +4686,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final presentationOperation = operation;
       final documentEdited = token != null && (dirty || hasWorkspaceEdits);
       final interfaceState =
-          '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability/${quickPresentation.toMap()}';
+          '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/${token == null}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$commandAvailability/${quickPresentation.toMap()}';
       final window = workspaceWindow;
       if (window != null && interfaceState != reportedInterfaceState) {
         reportedInterfaceState = interfaceState;
@@ -4708,14 +4708,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   'handle': presentationToken?['handle'],
                   'epoch': presentationToken?['epoch'],
                   'entryActionStamp': selectionRequest,
-                  'entryEditAvailable': commands.isEnabled(
-                    AppCommand.entryEditSelection,
-                  ),
-                  'recycleSelectionAvailable': commands.isEnabled(
-                    AppCommand.recycleSelection,
-                  ),
-                  'undoAvailable': undoEnabled(false),
-                  'redoAvailable': undoEnabled(true),
                   'undoTitle': undoTitle(false),
                   'redoTitle': undoTitle(true),
                   'undoContext': textUndoFocus || secureUndoFocus

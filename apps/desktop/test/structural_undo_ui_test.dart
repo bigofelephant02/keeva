@@ -102,7 +102,7 @@ void main() {
   ) async {
     final core = UndoCore();
     await prepare(tester, core);
-    expect(core.reportedInterface?['undoAvailable'], true);
+    expect((core.reportedInterface?['commandAvailability'] as Map?)?['undoRequested'], true);
     expect(core.reportedInterface?['selection'], 'synthetic-source');
     expect(core.reportedInterface?['handle'], 1);
     await undoMenu(tester);

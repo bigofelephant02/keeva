@@ -114,8 +114,6 @@ class CoreBridge {
     private var historyUndoTitle = "撤销"
     private var historyRedoTitle = "重做"
     private var historyMenuContext = "blocked"
-    private var entryEditAvailable = false
-    private var recycleSelectionAvailable = false
     private var entryActionStamp: UInt64?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
     private final class CreationSelection: @unchecked Sendable {
@@ -506,7 +504,6 @@ class CoreBridge {
         commandAvailability.clear()
         historyUndoTitle = "撤销"; historyRedoTitle = "重做"
         historyMenuContext = "blocked"
-        entryEditAvailable = false; recycleSelectionAvailable = false
         entryActionStamp = nil
     }
     func historyMenuEnabled(redo: Bool) -> Bool {
@@ -527,7 +524,7 @@ class CoreBridge {
         guard !interfaceBlocked, entryActionStamp != nil,
               let token = activeSession,
               attachmentSessionIsCurrent(token.handle, token.epoch) else { return false }
-        return recycle ? recycleSelectionAvailable : entryEditAvailable
+        return commandIsEnabled(recycle ? "recycleSelectionRequested" : "entryEditRequested")
     }
     func requestEntryCommand(recycle: Bool) {
         guard entryMenuEnabled(recycle: recycle), let stamp = entryActionStamp,
@@ -955,8 +952,6 @@ class CoreBridge {
                args["epoch"] as? UInt64 == activeSession?.epoch,
                let stamp = args["entryActionStamp"] as? UInt64 {
                 entryActionStamp = stamp
-                entryEditAvailable = args["entryEditAvailable"] as? Bool ?? false
-                recycleSelectionAvailable = args["recycleSelectionAvailable"] as? Bool ?? false
             }
             result(true)
         case "clipboardContext": result(clipboardContext)

@@ -12,6 +12,8 @@ class WorkspaceNativeCommands {
     'redoRequested': AppCommand.redo,
     'findRequested': AppCommand.find,
     'newEntryRequested': AppCommand.newEntry,
+    'entryEditRequested': AppCommand.entryEditSelection,
+    'recycleSelectionRequested': AppCommand.recycleSelection,
     'openRequested': AppCommand.open,
     'newRequested': AppCommand.newVault,
     'settingsRequested': AppCommand.settings,
@@ -32,11 +34,7 @@ class WorkspaceNativeCommands {
     required int entryStamp,
     required bool textUndoFocused,
   }) {
-    final command = switch (event) {
-      'entryEditRequested' => AppCommand.entryEditSelection,
-      'recycleSelectionRequested' => AppCommand.recycleSelection,
-      _ => _commands[event],
-    };
+    final command = _commands[event];
     if (command == null) return null;
     final selectionAction = command == AppCommand.entryEditSelection ||
         command == AppCommand.recycleSelection;

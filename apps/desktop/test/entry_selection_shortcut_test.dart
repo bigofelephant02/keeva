@@ -92,7 +92,7 @@ void main() {
       expect(core.saves, 0);
       expect(find.byKey(const Key('confirm-recycle')), findsNothing);
       expect(core.reportedInterface?['blocked'], false);
-      expect(core.reportedInterface?['entryEditAvailable'], true);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], true);
     },
   );
 
@@ -105,8 +105,8 @@ void main() {
       await tester.tap(find.byKey(const Key('entry-0')));
       await tester.pump();
       await tester.pump();
-      expect(core.reportedInterface?['entryEditAvailable'], false);
-      expect(core.reportedInterface?['recycleSelectionAvailable'], false);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], false);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['recycleSelectionRequested'], false);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
@@ -125,7 +125,7 @@ void main() {
         }),
       );
       await tester.pumpAndSettle();
-      expect(core.reportedInterface?['entryEditAvailable'], true);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], true);
     },
   );
 
@@ -187,7 +187,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      expect(core.reportedInterface?['entryEditAvailable'], true);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], true);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('workspace-save')), findsOneWidget);
@@ -268,8 +268,8 @@ void main() {
             'recycled': true,
           });
         await prepare(tester, core);
-        expect(core.reportedInterface?['entryEditAvailable'], false);
-        expect(core.reportedInterface?['recycleSelectionAvailable'], false);
+        expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], false);
+        expect((core.reportedInterface?['commandAvailability'] as Map?)?['recycleSelectionRequested'], false);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await recycleKey(tester);
         await menu(tester, core, 'recycleSelectionRequested');
@@ -286,8 +286,8 @@ void main() {
       await prepare(tester, core);
       await tester.tap(find.byKey(const Key('filter')));
       await tester.pumpAndSettle();
-      expect(core.reportedInterface?['entryEditAvailable'], false);
-      expect(core.reportedInterface?['recycleSelectionAvailable'], false);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], false);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['recycleSelectionRequested'], false);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await recycleKey(tester);
       await menu(tester, core, 'entryEditRequested');
@@ -311,7 +311,7 @@ void main() {
         ),
       ).requestFocus();
       await tester.pumpAndSettle();
-      expect(core.reportedInterface?['entryEditAvailable'], false);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], false);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('workspace-save')), findsNothing);
@@ -367,8 +367,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('当前密码库设置…'));
     await tester.pumpAndSettle();
-    expect(core.reportedInterface?['entryEditAvailable'], false);
-    expect(core.reportedInterface?['recycleSelectionAvailable'], false);
+    expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], false);
+    expect((core.reportedInterface?['commandAvailability'] as Map?)?['recycleSelectionRequested'], false);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await recycleKey(tester);
     await menu(tester, core, 'recycleSelectionRequested');
@@ -404,8 +404,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('filter')));
       await tester.pumpAndSettle();
-      expect(core.reportedInterface?['entryEditAvailable'], false);
-      expect(core.reportedInterface?['recycleSelectionAvailable'], false);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], false);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['recycleSelectionRequested'], false);
       await menu(tester, core, 'entryEditRequested');
       await menu(tester, core, 'recycleSelectionRequested');
       expect(find.byKey(const Key('workspace-save')), findsNothing);
@@ -420,8 +420,8 @@ void main() {
       );
       await host.event(secret, 'focus', true);
       await tester.pumpAndSettle();
-      expect(core.reportedInterface?['entryEditAvailable'], false);
-      expect(core.reportedInterface?['recycleSelectionAvailable'], false);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['entryEditRequested'], false);
+      expect((core.reportedInterface?['commandAvailability'] as Map?)?['recycleSelectionRequested'], false);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await recycleKey(tester);
       await menu(tester, core, 'recycleSelectionRequested');
