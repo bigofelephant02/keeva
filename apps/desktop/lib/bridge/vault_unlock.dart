@@ -102,6 +102,26 @@ PlatformException _staleUnlock() =>
 PlatformException _unlockFailure() =>
     PlatformException(code: 'unlock', message: '无法解锁密码库，请重试');
 
+Future<frb.BridgeRecoveryUnlock> authenticateSubmittedSave({
+  required BigInt host,
+  required BigInt source,
+  required BigInt registration,
+  required String password,
+  required bool Function() isCurrent,
+}) async {
+  if (!isCurrent()) throw _staleUnlock();
+  try {
+    return await frb.restoreVault(
+      hostHandle: host,
+      sourceHandle: source,
+      registration: registration,
+      password: password,
+    );
+  } on frb.BridgeRecoveryUnlockError catch (error) {
+    throw _recoveryUnlockError(error);
+  }
+}
+
 /// Rust owns the password attempt. Hosts with an existing attempt supply its
 /// registration. For a document source Rust owns registration and claim.
 Future<frb.BridgeVaultUnlock> authenticateVaultPassword({
@@ -207,11 +227,12 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   try {
     if (!isCurrent() || scope.selection != selection) throw _staleUnlock();
     if (restore) {
-      restored = await frb.restoreVault(
-        hostHandle: host,
-        sourceHandle: source,
+      restored = await authenticateSubmittedSave(
+        host: host,
+        source: source,
         registration: BigInt.from(scope.registration!),
         password: password,
+        isCurrent: isCurrent,
       );
       unlocked = recoveredVaultUnlock(restored);
     } else if (quick) {
@@ -277,8 +298,6 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
     );
   } on frb.BridgeQuickUnlockError catch (error) {
     throw quickUnlockError(error);
-  } on frb.BridgeRecoveryUnlockError catch (error) {
-    throw recoveryUnlockError(error);
   } on UnimplementedError {
     rethrow;
   } on PlatformException {
@@ -416,7 +435,7 @@ Future<void> _abandonRustUnlock({
 }
 
 
-PlatformException recoveryUnlockError(frb.BridgeRecoveryUnlockError error) =>
+PlatformException _recoveryUnlockError(frb.BridgeRecoveryUnlockError error) =>
     switch (error) {
       frb.BridgeRecoveryUnlockError.conflict => PlatformException(
         code: 'core_10',

@@ -7,8 +7,8 @@ import 'safe_save.dart';
 import 'session_write_state.dart';
 import 'vault_unlock.dart'
     show
+        authenticateSubmittedSave,
         recoveredVaultUnlock,
-        recoveryUnlockError,
         verifyRecoveryWriter,
         verifyVaultUnlockSession;
 
@@ -31,13 +31,13 @@ Future<RestoredDocument> restoreDocumentAndSave({
   core.BridgeRecoveryUnlock? accepted;
   late final RestoredDocument restored;
   try {
-    if (!isCurrent()) throw stale();
     final registrationHandle = BigInt.from(registration);
-    final receipt = await core.restoreVault(
-      hostHandle: host,
-      sourceHandle: source,
+    final receipt = await authenticateSubmittedSave(
+      host: host,
+      source: source,
       registration: registrationHandle,
       password: password,
+      isCurrent: isCurrent,
     );
     final unlock = recoveredVaultUnlock(receipt);
     final session = verifyVaultUnlockSession(
@@ -67,8 +67,6 @@ Future<RestoredDocument> restoreDocumentAndSave({
       unlock: unlock,
       writer: receipt.writer.toInt(),
     );
-  } on core.BridgeRecoveryUnlockError catch (error) {
-    throw recoveryUnlockError(error);
   } catch (_) {
     if (accepted != null) {
       try {

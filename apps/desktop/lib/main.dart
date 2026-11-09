@@ -1722,8 +1722,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
       if (disposition == null || !openedCurrent()) return;
       setState(() => recovery = disposition);
-      final resumeSubmittedSave = recovery == VaultRecoveryStatus.unsaved;
-      var restore = false;
+      final resumeSubmittedSave = disposition == VaultRecoveryStatus.unsaved;
+      if (quick && resumeSubmittedSave) {
+        throw PlatformException(
+          code: 'quick_unlock',
+          message: '请使用主密码解锁，以完成上次修改。',
+        );
+      }
       if (resumeSubmittedSave) {
         // The user already submitted these changes. Resume that save without
         // asking them to choose how to handle an internal recovery record.
@@ -1731,16 +1736,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           'selection': selection,
         });
         if (!openedCurrent() || allowed != true) return;
-        restore = true;
-      } else if (recovery == VaultRecoveryStatus.conflict) {
+      } else if (disposition == VaultRecoveryStatus.conflict) {
         await resolveSaveConflict(opened);
         return;
-      }
-      if (quick && recovery != VaultRecoveryStatus.none) {
-        throw PlatformException(
-          code: 'quick_unlock',
-          message: '请使用主密码解锁，以完成上次修改。',
-        );
       }
       final started = sessionController.advance(),
           secret = quick ? '' : suppliedSecret ?? '';
@@ -1777,7 +1775,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           access: unlockAccess,
           selection: selection,
           password: secret,
-          restore: restore,
+          restore: resumeSubmittedSave,
           quick: quick,
           isCurrent: current,
         );
