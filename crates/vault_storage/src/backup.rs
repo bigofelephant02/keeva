@@ -228,7 +228,7 @@ impl<'a> BackupWorkspace<'a> {
         kind: BackupKind,
         bytes: &[u8],
     ) -> Result<BackupDescriptor, BackupError> {
-        self.validate_snapshot_input(kind, bytes)?;
+        self.validate_snapshot_input(bytes)?;
         let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
         self.create_snapshot_locked(now, kind, bytes, false)
     }
@@ -245,7 +245,7 @@ impl<'a> BackupWorkspace<'a> {
         kind: BackupKind,
         bytes: &[u8],
     ) -> Result<BackupDescriptor, BackupError> {
-        self.validate_snapshot_input(kind, bytes)?;
+        self.validate_snapshot_input(bytes)?;
         let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
         if kind == BackupKind::Automatic {
             let index = self.load_index()?;
@@ -261,12 +261,8 @@ impl<'a> BackupWorkspace<'a> {
         self.create_snapshot_locked(now, kind, bytes, true)
     }
 
-    fn validate_snapshot_input(&self, kind: BackupKind, bytes: &[u8]) -> Result<(), BackupError> {
-        if self.limit == 0
-            || kind == BackupKind::Manual
-            || bytes.is_empty()
-            || bytes.len() > MAX_BACKUP_BYTES
-        {
+    fn validate_snapshot_input(&self, bytes: &[u8]) -> Result<(), BackupError> {
+        if self.limit == 0 || bytes.is_empty() || bytes.len() > MAX_BACKUP_BYTES {
             return Err(BackupError::ResourceLimit);
         }
         Ok(())
@@ -276,10 +272,7 @@ impl<'a> BackupWorkspace<'a> {
         index
             .entries()
             .iter()
-            .filter(|entry| {
-                matches!(entry.kind, BackupKind::Automatic | BackupKind::HighRisk)
-                    && entry.unix_seconds / 86_400 == now / 86_400
-            })
+            .filter(|entry| entry.unix_seconds / 86_400 == now / 86_400)
             .max_by_key(|entry| (entry.unix_seconds, entry.sequence))
     }
     // Caller holds operation_lock across the complete index RMW and rotation.
@@ -614,7 +607,7 @@ mod tests {
     }
 
     #[test]
-    fn ensure_still_validates_payload_limit_and_manual_requests_when_daily_exists() {
+    fn ensure_still_validates_payload_and_limit_when_daily_exists() {
         let (dir, workspace) = workspace();
         workspace
             .ensure_snapshot(1, BackupKind::Automatic, b"ciphertext")
@@ -622,14 +615,6 @@ mod tests {
         let before = directory_bytes(dir.path());
         assert!(matches!(
             workspace.ensure_snapshot(2, BackupKind::Automatic, b""),
-            Err(BackupError::ResourceLimit)
-        ));
-        assert!(matches!(
-            workspace.ensure_snapshot(2, BackupKind::Manual, b"manual"),
-            Err(BackupError::ResourceLimit)
-        ));
-        assert!(matches!(
-            workspace.create_snapshot(2, BackupKind::Manual, b"manual"),
             Err(BackupError::ResourceLimit)
         ));
         let disabled = BackupWorkspace::open(dir.path(), workspace.vault_id(), 0).unwrap();

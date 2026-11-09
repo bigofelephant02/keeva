@@ -1,8 +1,7 @@
 //! Automatic backup retention policy, independent of file paths or platform IO.
 //!
-//! Manual backups never enter this selector. The caller supplies already
-//! created encrypted backup points; this module returns the sequence numbers to
-//! keep. Retention prioritises the newest high-risk protection point, the
+//! The caller supplies encrypted backup points and receives the sequence
+//! numbers to keep. Retention prioritises the newest high-risk protection point, the
 //! newest overall point, recent daily points, then older weekly points, and
 //! finally recency. It never keeps more than the configured limit.
 use crate::CoreError;
@@ -15,7 +14,6 @@ pub const MAX_LIMIT: usize = 100;
 pub enum BackupKind {
     Automatic,
     HighRisk,
-    Manual,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,17 +24,13 @@ pub struct BackupPoint {
 }
 
 /// Return the sequence numbers to retain, newest-first priority resolved by
-/// `rank`. Manual points and zero limits are excluded.
+/// `rank`. A zero limit retains no points.
 pub fn rotation_keep(points: &[BackupPoint], limit: usize, now: u64) -> Vec<u64> {
     let limit = limit.min(MAX_LIMIT);
     if limit == 0 {
         return Vec::new();
     }
-    let mut candidates: Vec<BackupPoint> = points
-        .iter()
-        .copied()
-        .filter(|point| point.kind != BackupKind::Manual)
-        .collect();
+    let mut candidates = points.to_vec();
     candidates.sort_unstable_by_key(|point| (point.unix_seconds, point.sequence));
     if candidates.is_empty() {
         return Vec::new();
@@ -114,7 +108,6 @@ impl BackupIndex {
 
     pub fn add(&mut self, descriptor: BackupDescriptor) -> Result<(), CoreError> {
         if descriptor.vault_id != self.vault_id
-            || descriptor.kind == BackupKind::Manual
             || self
                 .entries
                 .iter()
@@ -185,7 +178,6 @@ impl BackupIndex {
         let mut sequences = std::collections::BTreeSet::new();
         for entry in &index.entries {
             if entry.vault_id != index.vault_id
-                || entry.kind == BackupKind::Manual
                 || !sequences.insert(entry.sequence)
             {
                 return Err(CoreError::InvalidDatabase);
@@ -221,7 +213,6 @@ impl BackupDescriptor {
         let kind = match self.kind {
             BackupKind::Automatic => 'a',
             BackupKind::HighRisk => 'h',
-            BackupKind::Manual => 'm',
         };
         let name = format!(
             "keeplune-backup-{}-{}-{}-{}.kdbx",
@@ -296,15 +287,8 @@ mod tests {
     }
 
     #[test]
-    fn zero_limit_and_manual_backups_are_never_retained() {
-        let points = [
-            automatic(1, 10),
-            BackupPoint {
-                sequence: 2,
-                unix_seconds: 11 * 86_400,
-                kind: BackupKind::Manual,
-            },
-        ];
+    fn zero_limit_retains_no_backups() {
+        let points = [automatic(1, 10)];
         assert!(rotation_keep(&points, 0, 12 * 86_400).is_empty());
         assert_eq!(rotation_keep(&points, 12, 12 * 86_400), vec![1]);
     }
@@ -437,16 +421,8 @@ mod tests {
                 })
                 .is_err()
         );
-        assert!(
-            index
-                .add(BackupDescriptor {
-                    vault_id: "0123456789abcdef".into(),
-                    unix_seconds: 3,
-                    kind: BackupKind::Manual,
-                    sequence: 3,
-                })
-                .is_err()
-        );
+        let manual = br#"{"version":1,"vault_id":"0123456789abcdef","limit":12,"entries":[{"vault_id":"0123456789abcdef","unix_seconds":3,"kind":"Manual","sequence":3}]}"#;
+        assert!(BackupIndex::decode(manual).is_err());
         assert!(BackupIndex::decode(b"not json").is_err());
         let tampered = br#"{"version":1,"vault_id":"0123456789abcdef","limit":12,"entries":[{"vault_id":"0123456789abcdef","unix_seconds":1,"kind":"Automatic","sequence":1},{"vault_id":"0123456789abcdef","unix_seconds":1,"kind":"Automatic","sequence":1}]}"#;
         assert!(BackupIndex::decode(tampered).is_err());
