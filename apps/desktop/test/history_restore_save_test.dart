@@ -270,7 +270,7 @@ void main() {
       await confirmRestore(tester, settle: false);
       await nativeEvent(
         tester,
-        const MethodCall('sourceChanging', 'replacement-source'),
+        const MethodCall('sourceInvalidated'),
       );
       core.saveCompletion!.complete(null);
       await tester.pumpAndSettle();

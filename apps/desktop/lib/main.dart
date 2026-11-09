@@ -1438,11 +1438,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return null;
       }
       return null;
-    }, onSourceChanging: (selection) {
+    }, onSourceInvalidated: () {
       if (!mounted) return;
       if (!creatingVault) dismissEditor();
-      setState(() => resetSessionView(() => sessionController.beginSelectionTransfer(
-        selection,
+      setState(() => resetSessionView(() => sessionController.invalidateSelection(
         revokeCapabilities: invalidateClipboardPresentation,
       )));
     }, onSelectionReleased: (selection) {

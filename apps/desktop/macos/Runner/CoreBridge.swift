@@ -604,7 +604,7 @@ class CoreBridge {
             result(value)
         }
         let status = reset(preservingLocationIntent: true)
-        channel?.invokeMethod("sourceChanging", arguments: nil)
+        channel?.invokeMethod("sourceInvalidated", arguments: nil)
         guard status == KL_OK else {
             finish(failure(NativeCoreFailure(status: status)))
             return
@@ -720,7 +720,7 @@ class CoreBridge {
             guard allowed else { completion(false); return }
             let status = self.reset()
             if status != KL_OK {
-                channel.invokeMethod("sourceChanging", arguments: nil)
+                channel.invokeMethod("sourceInvalidated", arguments: nil)
                 channel.invokeMethod("lockRevocationFailed", arguments: nil)
             }
             completion(status == KL_OK)

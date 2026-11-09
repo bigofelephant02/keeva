@@ -1954,7 +1954,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('sourceChanging', 'replacement-source'),
+              const MethodCall('sourceInvalidated'),
             ),
             (_) {},
           );
@@ -2098,7 +2098,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('sourceChanging', 'new-selection'),
+              const MethodCall('sourceInvalidated'),
             ),
             (_) {},
           );
@@ -4517,7 +4517,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('sourceChanging', 'next-source'),
+              const MethodCall('sourceInvalidated'),
             ),
             (_) {},
           );

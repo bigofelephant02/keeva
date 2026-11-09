@@ -552,10 +552,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _replaceSelection(selection, revokeCapabilities: revokeCapabilities);
   }
 
-  /// A source may change before its picker returns a checked selection.
-  void beginSelectionTransfer(String? selection, {VoidCallback? revokeCapabilities}) {
+  /// Retire a source whose host authorization has been revoked.
+  void invalidateSelection({VoidCallback? revokeCapabilities}) {
     _replaceSelection(
-      (id: selection, filename: null),
+      (id: null, filename: null),
       revokeCapabilities: revokeCapabilities,
     );
   }
