@@ -223,6 +223,7 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   final MethodChannel channel;
   final _systemLocks = StreamController<Object?>.broadcast(sync: true);
   final _inputActivity = StreamController<WindowActivity>.broadcast(sync: true);
+  Object? _eventRegistration;
 
   @override
   Stream<Object?> get systemLockEvents => _systemLocks.stream;
@@ -270,15 +271,17 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   }
 
   @override
-  void handleEvents(
+  void Function() handleEvents(
     Future<Object?> Function(String, Object?)? handler, {
     void Function(String?)? onSourceChanging,
     void Function(String)? onSelectionReleased,
     Future<bool> Function()? onCloseRequested,
     void Function(Object?)? onPreferencesChanged,
   }) {
+    final registration = Object();
+    _eventRegistration = registration;
     channel.setMethodCallHandler(
-      handler == null ? null : (call) async {
+      (call) async {
         if (call.method == 'locked') {
           _systemLocks.add(null);
           return null;
@@ -326,8 +329,16 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
           }
           return null;
         }
+        if (handler == null) {
+          throw MissingPluginException('Window event ${call.method} is unavailable during startup');
+        }
         return handler(call.method, call.arguments);
       },
     );
+    return () {
+      if (!identical(_eventRegistration, registration)) return;
+      _eventRegistration = null;
+      channel.setMethodCallHandler(null);
+    };
   }
 }

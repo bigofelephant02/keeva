@@ -1232,6 +1232,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       };
   late final WorkspaceWindow? workspaceWindow =
       ref.read(platformServicesProvider).workspaceWindow;
+  void Function()? _detachWindowEvents;
 
   Future<void> initializePublishedWorkspace(
     RustVaultWorkspaceAccess access, {
@@ -1353,7 +1354,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           context,
         ).showSnackBar(const KToast(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
     };
-    workspaceWindow?.handleEvents((method, arguments) async {
+    _detachWindowEvents = workspaceWindow?.handleEvents((method, arguments) async {
       if (method == 'quickUnlockRequested' && mounted) {
         final args = arguments;
         if (args is Map &&
@@ -1474,7 +1475,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     entrySelection.clear();
     inspector.reset();
     if (ownsSession) {
-      workspaceWindow?.handleEvents(null);
+      _detachWindowEvents?.call();
       clipboardContext?.invalidate();
       clipboardContext?.onFailure = null;
     }
