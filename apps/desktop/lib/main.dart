@@ -1037,7 +1037,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           (entry?.canChangeVault ?? true),
       open: entry?.open ?? open,
       hasOpenFeedback: () => (entry == null ? error : entry.model.error) != null,
-      canCreate: () => entry?.canCreate ?? true,
       create: entry?.createVault ?? newVault,
       canLock: () => mounted && (entry?.canLock ?? (token != null || busy)),
       lock: lock,
@@ -1309,7 +1308,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   VaultEntryInteraction? _createDocumentEntry() {
-    final services = ref.read(platformServicesProvider);
     final createEntry = widget.createEntry;
     final model = createEntry?.call() ??
         (widget.entryPresentation == null
@@ -1326,7 +1324,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       creationDialog: creationDialog,
       isCreating: () => creatingVault,
       setCreating: (creating) => creatingVault = creating,
-      canCreate: createEntry != null || services.vaultCreationAccess != null,
       changed: () {
         if (!mounted) return;
         setState(() {});

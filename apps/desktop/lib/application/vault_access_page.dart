@@ -58,14 +58,13 @@ class VaultAccessPresentation {
     required this.canReselect,
     required this.password,
     required this.unlock,
-    this.showCreate = true,
     this.canSwitchSelection = true,
     this.quickUnlock,
     this.showQuickUnlock = false,
   });
 
   final String? selection, name, vaultTitle, error;
-  final bool restoring, busy, canReselect, showCreate, canSwitchSelection;
+  final bool restoring, busy, canReselect, canSwitchSelection;
   final bool showQuickUnlock;
   final TextEditingController password;
   final ValueChanged<String>? unlock;
@@ -89,7 +88,6 @@ class VaultAccessPresentation {
       name: visibleName,
       vaultTitle: requireReopen ? null : vaultTitle,
       selection: requireReopen ? null : selection,
-      showCreate: showCreate,
       busy: busy,
       canSwitchSelection: !busy && canSwitchSelection,
       feedback: passwordError != null
@@ -126,7 +124,6 @@ class VaultAccessPage extends StatelessWidget {
     this.unlockControls,
     required this.onOpen,
     required this.onCreate,
-    this.showCreate = true,
     this.feedback,
     this.title = '解锁密码库',
     this.focusKey,
@@ -140,7 +137,6 @@ class VaultAccessPage extends StatelessWidget {
     String? name,
     String? vaultTitle,
     String? selection,
-    bool showCreate = true,
     bool busy = false,
     bool canSwitchSelection = true,
     Widget? feedback,
@@ -151,7 +147,6 @@ class VaultAccessPage extends StatelessWidget {
   }) {
     return VaultAccessPage(
       state: state,
-      showCreate: showCreate,
       onOpen: commands.callback(AppCommand.open),
       onCreate: commands.callback(AppCommand.newVault),
       feedback: feedback,
@@ -171,7 +166,6 @@ class VaultAccessPage extends StatelessWidget {
         enabled: canSwitchSelection,
         canSwitch: commands.isEnabled(AppCommand.open),
         canCreate: commands.isEnabled(AppCommand.newVault),
-        showCreate: showCreate,
         onSelected: (action) => unawaited(
           commands.invoke(switch (action) {
             VaultMenuAction.switchVault => AppCommand.open,
@@ -186,7 +180,6 @@ class VaultAccessPage extends StatelessWidget {
   final Widget selector;
   final Widget? feedback, unlockControls;
   final VoidCallback? onOpen, onCreate;
-  final bool showCreate;
   final String title;
   final Key? focusKey;
 
@@ -267,15 +260,13 @@ class VaultAccessPage extends StatelessWidget {
                           disabledFill: design.navigation,
                           onPressed: onOpen,
                         ),
-                        if (showCreate) ...[
-                          const SizedBox(height: KSpace.md),
-                          KButton(
-                            '新建密码库',
-                            icon: Icons.add,
-                            kind: KButtonKind.quiet,
-                            onPressed: onCreate,
-                          ),
-                        ],
+                        const SizedBox(height: KSpace.md),
+                        KButton(
+                          '新建密码库',
+                          icon: Icons.add,
+                          kind: KButtonKind.quiet,
+                          onPressed: onCreate,
+                        ),
                       ],
                     ],
                   ],

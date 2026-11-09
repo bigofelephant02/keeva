@@ -14,10 +14,9 @@ class VaultSwitchMenu extends StatelessWidget {
     required this.canSwitch,
     required this.enabled,
     this.canCreate = false,
-    this.showCreate = true,
   });
   final String name;
-  final bool canCreate, showCreate;
+  final bool canCreate;
   final bool enabled, canSwitch;
   final ValueChanged<VaultMenuAction>? onSelected;
 
@@ -55,15 +54,14 @@ class VaultSwitchMenu extends StatelessWidget {
             '打开其他密码库…',
             canSwitch,
           ),
-          if (showCreate)
-            item(
-              design,
-              menu,
-              VaultMenuAction.createVault,
-              Icons.add,
-              '新建密码库',
-              canCreate,
-            ),
+          item(
+            design,
+            menu,
+            VaultMenuAction.createVault,
+            Icons.add,
+            '新建密码库',
+            canCreate,
+          ),
         ],
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: design.metrics.target),

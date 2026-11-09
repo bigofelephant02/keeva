@@ -44,14 +44,12 @@ class VaultEntryInteraction {
     required this.isCreating,
     required this.setCreating,
     required this.changed,
-    required this.canCreate,
   });
 
   final VaultEntryUseCase model;
   final BuildContext context;
   final TextEditingController password;
   final VoidCallback changed;
-  final bool canCreate;
   final VaultCreationDialogFlow creationDialog;
   final bool Function() isCreating;
   final ValueChanged<bool> setCreating;
@@ -152,7 +150,6 @@ class VaultEntryInteraction {
     canReselect: model.canReselect,
     password: password,
     unlock: submit,
-    showCreate: canCreate,
   );
 
   VaultEntryPresentation presentation(ActionRegistry commands) => VaultEntryPresentation(

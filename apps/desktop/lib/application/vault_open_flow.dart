@@ -365,7 +365,6 @@ Map<AppCommand, CommandBinding> vaultEntryCommands({
   required bool Function() canChangeSelection,
   required Future<bool> Function() open,
   required bool Function() hasOpenFeedback,
-  required bool Function() canCreate,
   required FutureOr<void> Function() create,
   required bool Function() canLock,
   required FutureOr<void> Function() lock,
@@ -380,7 +379,7 @@ Map<AppCommand, CommandBinding> vaultEntryCommands({
     },
   ),
   AppCommand.newVault: CommandBinding(
-    enabled: () => canChangeSelection() && canCreate(),
+    enabled: canChangeSelection,
     execute: create,
   ),
   AppCommand.lock: CommandBinding(enabled: canLock, execute: lock),
