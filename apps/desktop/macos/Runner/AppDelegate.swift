@@ -5,6 +5,23 @@ import FlutterMacOS
 class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private var vaultWindow: MainFlutterWindow? { NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first }
   private var settingsHost: SettingsWindowHost?
+  private var terminationPending = false
+  private var requestedExit: FlutterResult?
+
+  func requestApplicationTermination(_ result: @escaping FlutterResult) {
+    guard requestedExit == nil, !terminationPending else { result(false); return }
+    requestedExit = result
+    DispatchQueue.main.async { [weak self] in
+      guard self?.requestedExit != nil, self?.terminationPending == false else { return }
+      NSApp.terminate(nil)
+    }
+  }
+
+  private func completeRequestedExit(_ allowed: Bool) {
+    let result = requestedExit
+    requestedExit = nil
+    result?(allowed)
+  }
   override func applicationWillFinishLaunching(_ notification: Notification) {
     super.applicationWillFinishLaunching(notification)
     // AppKit uses NSBackspaceCharacter for this menu equivalent (not the
@@ -132,9 +149,17 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
 
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     let window = vaultWindow
-    guard window != nil || settingsHost != nil else { return .terminateNow }
+    guard window != nil || settingsHost != nil else {
+      completeRequestedExit(true)
+      return .terminateNow
+    }
+    terminationPending = true
     func finish(_ allowed: Bool) {
-      DispatchQueue.main.async { sender.reply(toApplicationShouldTerminate: allowed) }
+      DispatchQueue.main.async {
+        self.terminationPending = false
+        self.completeRequestedExit(allowed)
+        sender.reply(toApplicationShouldTerminate: allowed)
+      }
     }
     func closeVault(_ settingsReady: Bool) {
       guard settingsReady, let window else { finish(settingsReady); return }

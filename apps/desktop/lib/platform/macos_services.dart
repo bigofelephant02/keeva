@@ -210,9 +210,9 @@ Future<void> revokeMacosVaultSessions(MethodChannel channel) async {
 }
 
 Future<void> requestMacosApplicationExit(MethodChannel channel) async {
-  final bool? accepted;
+  final Object? accepted;
   try {
-    accepted = await channel.invokeMethod<bool>('requestQuit');
+    accepted = await channel.invokeMethod<Object>('requestQuit');
   } on MissingPluginException {
     // TODO: Register the AppKit application termination capability on this host.
     throw UnimplementedError('macOS application exit method is not registered');

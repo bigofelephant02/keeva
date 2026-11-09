@@ -3007,12 +3007,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> resolveSaveConflict(int started) =>
-      sessionController.resolveSaveConflict(
+  Future<void> resolveSaveConflict(int started) async {
+    try {
+      await sessionController.resolveSaveConflict(
         isCurrent: () => mounted && started == operation,
         confirmExit: confirmConflictExitForWindow,
         exit: () => ref.read(platformServicesProvider).requestApplicationExit(),
       );
+    } on PlatformException catch (error) {
+      if (mounted && started == operation) setState(() => failure(error));
+    }
+  }
 
   Future<bool> mayLeave({bool Function()? selectionIsCurrent}) async {
     if (busy || editing || leaving || selectionIsCurrent?.call() == false) return false;

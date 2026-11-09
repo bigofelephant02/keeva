@@ -1431,8 +1431,10 @@ class CoreBridge {
             recoveryCleanupCapability = nil
             respondScopeWithdrawal(capability.scope.close(), result)
         case "requestQuit":
-            result(true)
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+            guard let delegate = NSApp.delegate as? AppDelegate else {
+                result(FlutterMethodNotImplemented); return
+            }
+            delegate.requestApplicationTermination(result)
         case "lock":
             let status = sessionLock()
             if status == KL_OK { result(true) }
