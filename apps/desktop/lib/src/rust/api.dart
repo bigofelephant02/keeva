@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -513,14 +513,6 @@ Future<BridgeRecoveryState> queryRecoveryState({
 }) => RustLib.instance.api.crateApiQueryRecoveryState(
   hostHandle: hostHandle,
   sourceHandle: sourceHandle,
-  registration: registration,
-);
-
-Future<BridgeRecoveryCatalogPage> queryRecoveryCatalog({
-  required BigInt hostHandle,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiQueryRecoveryCatalog(
-  hostHandle: hostHandle,
   registration: registration,
 );
 
@@ -1735,79 +1727,6 @@ enum BridgeReadOnlyReason {
   noStorageSource,
   readOnlySource,
   writePermissionRequired,
-}
-
-enum BridgeRecoveryCatalogError {
-  invalidArgument,
-  invalidHandle,
-  staleEpoch,
-  resourceLimit,
-  storageUnavailable,
-  internal,
-  recoveryRequired,
-}
-
-class BridgeRecoveryCatalogItem {
-  final Uint8List sourceId;
-  final String name;
-  final bool unavailable;
-
-  const BridgeRecoveryCatalogItem({
-    required this.sourceId,
-    required this.name,
-    required this.unavailable,
-  });
-
-  @override
-  int get hashCode => sourceId.hashCode ^ name.hashCode ^ unavailable.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryCatalogItem &&
-          runtimeType == other.runtimeType &&
-          sourceId == other.sourceId &&
-          name == other.name &&
-          unavailable == other.unavailable;
-}
-
-class BridgeRecoveryCatalogPage {
-  final BigInt host;
-  final BigInt registration;
-  final BigInt generation;
-  final BigInt offset;
-  final BigInt? nextOffset;
-  final List<BridgeRecoveryCatalogItem> items;
-
-  const BridgeRecoveryCatalogPage({
-    required this.host,
-    required this.registration,
-    required this.generation,
-    required this.offset,
-    this.nextOffset,
-    required this.items,
-  });
-
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      registration.hashCode ^
-      generation.hashCode ^
-      offset.hashCode ^
-      nextOffset.hashCode ^
-      items.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryCatalogPage &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          registration == other.registration &&
-          generation == other.generation &&
-          offset == other.offset &&
-          nextOffset == other.nextOffset &&
-          items == other.items;
 }
 
 enum BridgeRecoveryCleanupError {

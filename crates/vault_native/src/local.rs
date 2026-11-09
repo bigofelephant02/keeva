@@ -2,10 +2,8 @@
 use super::*;
 mod attachments;
 mod output_scope;
-mod recovery_catalog;
 mod recovery_read;
 pub(super) use output_scope::export_entry_attachment_typed;
-pub(super) use recovery_catalog::query as query_recovery_catalog_typed;
 pub(super) use recovery_read::query_recovery_state_typed;
 mod restore_unlock;
 pub(super) use restore_unlock::{
@@ -16,7 +14,6 @@ pub(super) use restore_unlock::{
 pub(super) fn clear_source_registrations(owner: Option<u64>) {
     output_scope::clear(owner);
     recovery_read::clear(owner);
-    recovery_catalog::clear(owner);
     vault_creation::clear(owner);
     restore_unlock::clear(owner);
 }
@@ -116,7 +113,6 @@ static CONTEXTS: Mutex<BTreeMap<u64, Arc<Context>>> = Mutex::new(BTreeMap::new()
 pub(super) fn drain() {
     output_scope::clear(None);
     recovery_read::clear(None);
-    recovery_catalog::clear(None);
     vault_creation::clear(None);
     restore_unlock::clear(None);
     creation::drain();
@@ -126,7 +122,6 @@ pub(super) fn drain() {
 pub(super) fn remove_host(host: u64) {
     output_scope::clear(Some(host));
     recovery_read::clear(Some(host));
-    recovery_catalog::clear(Some(host));
     vault_creation::clear(Some(host));
     restore_unlock::clear(Some(host));
     creation::remove_host(host);

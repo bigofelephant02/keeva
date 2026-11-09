@@ -2261,44 +2261,6 @@ pub fn query_recovery_state(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeRecoveryCatalogError {
-    InvalidArgument,
-    InvalidHandle,
-    StaleEpoch,
-    ResourceLimit,
-    StorageUnavailable,
-    Internal,
-    RecoveryRequired,
-}
-pub struct BridgeRecoveryCatalogItem {
-    pub source_id: Vec<u8>,
-    pub name: String,
-    pub unavailable: bool,
-}
-pub struct BridgeRecoveryCatalogPage {
-    pub host: u64,
-    pub registration: u64,
-    pub generation: u64,
-    pub offset: u64,
-    pub next_offset: Option<u64>,
-    pub items: Vec<BridgeRecoveryCatalogItem>,
-}
-pub fn query_recovery_catalog(
-    host_handle: u64,
-    registration: u64,
-) -> Result<BridgeRecoveryCatalogPage, BridgeRecoveryCatalogError> {
-    #[cfg(all(unix, feature = "local-product"))]
-    {
-        super::local::query_recovery_catalog_typed(host_handle, registration)
-    }
-    #[cfg(not(all(unix, feature = "local-product")))]
-    {
-        let _ = (host_handle, registration);
-        Err(BridgeRecoveryCatalogError::InvalidHandle)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeVaultCreationError {
     InvalidArgument,
     InvalidHandle,

@@ -229,21 +229,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw);
 
   @protected
-  BridgeRecoveryCatalogError dco_decode_bridge_recovery_catalog_error(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeRecoveryCatalogItem dco_decode_bridge_recovery_catalog_item(
-    dynamic raw,
-  );
-
-  @protected
-  BridgeRecoveryCatalogPage dco_decode_bridge_recovery_catalog_page(
-    dynamic raw,
-  );
-
-  @protected
   BridgeRecoveryCleanupError dco_decode_bridge_recovery_cleanup_error(
     dynamic raw,
   );
@@ -380,11 +365,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeReadOnlyReason> dco_decode_list_bridge_read_only_reason(
-    dynamic raw,
-  );
-
-  @protected
-  List<BridgeRecoveryCatalogItem> dco_decode_list_bridge_recovery_catalog_item(
     dynamic raw,
   );
 
@@ -717,21 +697,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeRecoveryCatalogError sse_decode_bridge_recovery_catalog_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCatalogItem sse_decode_bridge_recovery_catalog_item(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCatalogPage sse_decode_bridge_recovery_catalog_page(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeRecoveryCleanupError sse_decode_bridge_recovery_cleanup_error(
     SseDeserializer deserializer,
   );
@@ -910,11 +875,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeReadOnlyReason> sse_decode_list_bridge_read_only_reason(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeRecoveryCatalogItem> sse_decode_list_bridge_recovery_catalog_item(
     SseDeserializer deserializer,
   );
 
@@ -1323,24 +1283,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_bridge_recovery_catalog_error(
-    BridgeRecoveryCatalogError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_catalog_item(
-    BridgeRecoveryCatalogItem self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_catalog_page(
-    BridgeRecoveryCatalogPage self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_bridge_recovery_cleanup_error(
     BridgeRecoveryCleanupError self,
     SseSerializer serializer,
@@ -1562,12 +1504,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bridge_read_only_reason(
     List<BridgeReadOnlyReason> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_recovery_catalog_item(
-    List<BridgeRecoveryCatalogItem> self,
     SseSerializer serializer,
   );
 

@@ -9,7 +9,6 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCES=['native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swift',
          'native/apple/ReadSourceBinding.swift','native/apple/LocalWriteBinding.swift',
          'native/apple/RecoveryWorkspace.swift','native/apple/RecoveryReadScopeBinding.swift',
-         'native/apple/RecoveryCatalogScopeBinding.swift',
          'foundation/harness/recovery_read_scope_smoke.swift']
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

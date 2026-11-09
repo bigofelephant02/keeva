@@ -292,69 +292,6 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             return try Self.readLocation(directory: directory, name: Self.locationName(identity), sourceID: identity)?.location
         }
     }
-    struct RecoveryCandidate: Sendable {
-        let sourceID: Data
-        let filename: String
-    }
-    struct RecoveryCandidatePage: Sendable {
-        let items: [RecoveryCandidate]
-        let next: Int?
-    }
-    // Enumerate locators only. Rust must verify each actual private record before
-    // presenting it as recoverable. No bookmark resolution or original-file IO.
-    func recoveryCandidatePage(offset: Int, limit: Int = 20) throws -> RecoveryCandidatePage {
-        guard offset >= 0, offset <= 8192, limit > 0, limit <= 20 else { throw FileAccessFailure.resourceLimit }
-        let active = try recoveryAccess.withDirectory(recovery) { lease in try lease.withDescriptor { directory in
-            try Self.directoryNames(directory).compactMap { name -> Data? in
-                guard name.hasPrefix("recovery-"), name.hasSuffix(".klr") else { return nil }
-                return Self.hexIdentity(String(name.dropFirst(9).dropLast(4)))
-            }
-        } }
-        return try withSources { _, directory in
-            let locations = try Self.directoryNames(directory).compactMap { name -> Data? in
-                guard name.hasSuffix(".location") else { return nil }
-                return Self.hexIdentity(String(name.dropLast(9)))
-            }
-            let identities = Array(Set(active + locations)).sorted { $0.lexicographicallyPrecedes($1) }
-            let end = min(identities.count, offset + limit)
-            let items = identities.dropFirst(offset).prefix(limit).map { identity -> RecoveryCandidate in
-                // Damaged or missing display metadata cannot hide a valid draft.
-                let location = try? Self.readLocation(directory: directory, name: Self.locationName(identity), sourceID: identity)
-                return RecoveryCandidate(sourceID: identity, filename: location?.location.filename ?? "未命名密码库")
-            }
-            return RecoveryCandidatePage(items: items, next: end < identities.count ? end : nil)
-        }
-    }
-    private static func hexIdentity(_ text: String) -> Data? {
-        let bytes = Array(text.utf8)
-        guard bytes.count == 64, bytes.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
-        var output = Data()
-        for index in stride(from: 0, to: bytes.count, by: 2) {
-            func nibble(_ value: UInt8) -> UInt8 { value <= 57 ? value - 48 : value - 87 }
-            output.append(nibble(bytes[index]) * 16 + nibble(bytes[index + 1]))
-        }
-        return output.contains(where: { $0 != 0 }) ? output : nil
-    }
-    private static func directoryNames(_ directory: Int32) throws -> [String] {
-        let fd = openat(directory, ".", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-        guard let stream = fdopendir(fd) else { Darwin.close(fd); throw FileAccessFailure.unavailable }
-        defer { closedir(stream) }
-        var names: [String] = []
-        while true {
-            errno = 0
-            guard let entry = readdir(stream) else {
-                guard errno == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-                return names
-            }
-            let name = withUnsafePointer(to: &entry.pointee.d_name) {
-                $0.withMemoryRebound(to: CChar.self, capacity: Int(NAME_MAX) + 1) { String(cString: $0) }
-            }
-            if name == "." || name == ".." { continue }
-            guard names.count < 4096 else { throw FileAccessFailure.resourceLimit }
-            names.append(name)
-        }
-    }
     private static let recentMagic = Data("KLREC001".utf8)
     private static func readLastOpenedID(directory: Int32) throws -> Data? {
         let fd = openat(directory, "recent.index", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)

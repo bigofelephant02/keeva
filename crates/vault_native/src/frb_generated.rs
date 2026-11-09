@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1792787629;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 590970113;
 
 // Section: executor
 
@@ -1704,42 +1704,6 @@ fn wire__crate__api__query_history_field_impl(
         },
     )
 }
-fn wire__crate__api__query_recovery_catalog_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "query_recovery_catalog",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_host_handle = <u64>::sse_decode(&mut deserializer);
-            let api_registration = <u64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, crate::api::BridgeRecoveryCatalogError>((move || {
-                    let output_ok =
-                        crate::api::query_recovery_catalog(api_host_handle, api_registration)?;
-                    std::result::Result::Ok(output_ok)
-                })(
-                ))
-            }
-        },
-    )
-}
 fn wire__crate__api__query_recovery_state_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -3018,57 +2982,6 @@ impl SseDecode for crate::api::BridgeReadOnlyReason {
     }
 }
 
-impl SseDecode for crate::api::BridgeRecoveryCatalogError {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <i32>::sse_decode(deserializer);
-        return match inner {
-            0 => crate::api::BridgeRecoveryCatalogError::InvalidArgument,
-            1 => crate::api::BridgeRecoveryCatalogError::InvalidHandle,
-            2 => crate::api::BridgeRecoveryCatalogError::StaleEpoch,
-            3 => crate::api::BridgeRecoveryCatalogError::ResourceLimit,
-            4 => crate::api::BridgeRecoveryCatalogError::StorageUnavailable,
-            5 => crate::api::BridgeRecoveryCatalogError::Internal,
-            6 => crate::api::BridgeRecoveryCatalogError::RecoveryRequired,
-            _ => unreachable!("Invalid variant for BridgeRecoveryCatalogError: {}", inner),
-        };
-    }
-}
-
-impl SseDecode for crate::api::BridgeRecoveryCatalogItem {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_sourceId = <Vec<u8>>::sse_decode(deserializer);
-        let mut var_name = <String>::sse_decode(deserializer);
-        let mut var_unavailable = <bool>::sse_decode(deserializer);
-        return crate::api::BridgeRecoveryCatalogItem {
-            source_id: var_sourceId,
-            name: var_name,
-            unavailable: var_unavailable,
-        };
-    }
-}
-
-impl SseDecode for crate::api::BridgeRecoveryCatalogPage {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_host = <u64>::sse_decode(deserializer);
-        let mut var_registration = <u64>::sse_decode(deserializer);
-        let mut var_generation = <u64>::sse_decode(deserializer);
-        let mut var_offset = <u64>::sse_decode(deserializer);
-        let mut var_nextOffset = <Option<u64>>::sse_decode(deserializer);
-        let mut var_items = <Vec<crate::api::BridgeRecoveryCatalogItem>>::sse_decode(deserializer);
-        return crate::api::BridgeRecoveryCatalogPage {
-            host: var_host,
-            registration: var_registration,
-            generation: var_generation,
-            offset: var_offset,
-            next_offset: var_nextOffset,
-            items: var_items,
-        };
-    }
-}
-
 impl SseDecode for crate::api::BridgeRecoveryCleanupError {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3713,20 +3626,6 @@ impl SseDecode for Vec<crate::api::BridgeReadOnlyReason> {
     }
 }
 
-impl SseDecode for Vec<crate::api::BridgeRecoveryCatalogItem> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut len_ = <i32>::sse_decode(deserializer);
-        let mut ans_ = Vec::with_capacity(len_ as usize);
-        for idx_ in 0..len_ {
-            ans_.push(<crate::api::BridgeRecoveryCatalogItem>::sse_decode(
-                deserializer,
-            ));
-        }
-        return ans_;
-    }
-}
-
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3941,21 +3840,20 @@ fn pde_ffi_dispatcher_primary_impl(
         38 => wire__crate__api__query_group_page_impl(port, ptr, rust_vec_len, data_len),
         39 => wire__crate__api__query_history_detail_impl(port, ptr, rust_vec_len, data_len),
         40 => wire__crate__api__query_history_field_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__query_recovery_catalog_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__query_recovery_state_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__query_save_state_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__query_session_write_state_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__query_structural_history_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__query_vault_creation_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__query_vault_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__query_vault_settings_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__quick_unlock_vault_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__restore_vault_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__unlock_document_source_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__query_recovery_state_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__query_save_state_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__query_session_write_state_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__query_structural_history_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__query_vault_creation_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__query_vault_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__query_vault_settings_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__quick_unlock_vault_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__restore_vault_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__unlock_document_source_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4942,79 +4840,6 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeReadOnlyReason>
     for crate::api::BridgeReadOnlyReason
 {
     fn into_into_dart(self) -> crate::api::BridgeReadOnlyReason {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecoveryCatalogError {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        match self {
-            Self::InvalidArgument => 0.into_dart(),
-            Self::InvalidHandle => 1.into_dart(),
-            Self::StaleEpoch => 2.into_dart(),
-            Self::ResourceLimit => 3.into_dart(),
-            Self::StorageUnavailable => 4.into_dart(),
-            Self::Internal => 5.into_dart(),
-            Self::RecoveryRequired => 6.into_dart(),
-            _ => unreachable!(),
-        }
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::BridgeRecoveryCatalogError
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryCatalogError>
-    for crate::api::BridgeRecoveryCatalogError
-{
-    fn into_into_dart(self) -> crate::api::BridgeRecoveryCatalogError {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecoveryCatalogItem {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.source_id.into_into_dart().into_dart(),
-            self.name.into_into_dart().into_dart(),
-            self.unavailable.into_into_dart().into_dart(),
-        ]
-        .into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::BridgeRecoveryCatalogItem
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryCatalogItem>
-    for crate::api::BridgeRecoveryCatalogItem
-{
-    fn into_into_dart(self) -> crate::api::BridgeRecoveryCatalogItem {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecoveryCatalogPage {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.host.into_into_dart().into_dart(),
-            self.registration.into_into_dart().into_dart(),
-            self.generation.into_into_dart().into_dart(),
-            self.offset.into_into_dart().into_dart(),
-            self.next_offset.into_into_dart().into_dart(),
-            self.items.into_into_dart().into_dart(),
-        ]
-        .into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::BridgeRecoveryCatalogPage
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryCatalogPage>
-    for crate::api::BridgeRecoveryCatalogPage
-{
-    fn into_into_dart(self) -> crate::api::BridgeRecoveryCatalogPage {
         self
     }
 }
@@ -6260,48 +6085,6 @@ impl SseEncode for crate::api::BridgeReadOnlyReason {
     }
 }
 
-impl SseEncode for crate::api::BridgeRecoveryCatalogError {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(
-            match self {
-                crate::api::BridgeRecoveryCatalogError::InvalidArgument => 0,
-                crate::api::BridgeRecoveryCatalogError::InvalidHandle => 1,
-                crate::api::BridgeRecoveryCatalogError::StaleEpoch => 2,
-                crate::api::BridgeRecoveryCatalogError::ResourceLimit => 3,
-                crate::api::BridgeRecoveryCatalogError::StorageUnavailable => 4,
-                crate::api::BridgeRecoveryCatalogError::Internal => 5,
-                crate::api::BridgeRecoveryCatalogError::RecoveryRequired => 6,
-                _ => {
-                    unimplemented!("");
-                }
-            },
-            serializer,
-        );
-    }
-}
-
-impl SseEncode for crate::api::BridgeRecoveryCatalogItem {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <Vec<u8>>::sse_encode(self.source_id, serializer);
-        <String>::sse_encode(self.name, serializer);
-        <bool>::sse_encode(self.unavailable, serializer);
-    }
-}
-
-impl SseEncode for crate::api::BridgeRecoveryCatalogPage {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <u64>::sse_encode(self.host, serializer);
-        <u64>::sse_encode(self.registration, serializer);
-        <u64>::sse_encode(self.generation, serializer);
-        <u64>::sse_encode(self.offset, serializer);
-        <Option<u64>>::sse_encode(self.next_offset, serializer);
-        <Vec<crate::api::BridgeRecoveryCatalogItem>>::sse_encode(self.items, serializer);
-    }
-}
-
 impl SseEncode for crate::api::BridgeRecoveryCleanupError {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6858,16 +6641,6 @@ impl SseEncode for Vec<crate::api::BridgeReadOnlyReason> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::BridgeReadOnlyReason>::sse_encode(item, serializer);
-        }
-    }
-}
-
-impl SseEncode for Vec<crate::api::BridgeRecoveryCatalogItem> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(self.len() as _, serializer);
-        for item in self {
-            <crate::api::BridgeRecoveryCatalogItem>::sse_encode(item, serializer);
         }
     }
 }
