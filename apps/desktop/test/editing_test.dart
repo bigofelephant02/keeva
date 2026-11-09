@@ -2343,12 +2343,8 @@ void main() {
       expect(find.byKey(const Key('password')), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
       expect(
-        tester
-                .widget<TextField>(find.byKey(const Key('password')))
-                .controller!
-                .text ==
-            'synthetic-latest',
-        true,
+        tester.widget<TextField>(find.byKey(const Key('password'))).controller!.text,
+        isEmpty,
       );
     },
   );
@@ -2627,7 +2623,7 @@ void main() {
     },
   );
   testWidgets(
-    'saved cleanup failure keeps authentication and retries without discarding',
+    'saved cleanup failure clears the password and allows retry without discarding',
     (tester) async {
       final core = SyntheticCore()
         ..recoveryDisposition = 2
@@ -2639,8 +2635,9 @@ void main() {
       final input = tester
           .widget<TextField>(find.byKey(const Key('password')))
           .controller!;
-      expect(input.text, 'synthetic-latest');
+      expect(input.text, isEmpty);
       core.failSavedCleanup = false;
+      await tester.enterText(find.byKey(const Key('password')), 'synthetic-latest');
       await tester.tap(find.byKey(const Key('unlock')));
       await tester.pumpAndSettle();
       expect(core.savedCleanupCalls, 2);
@@ -2654,7 +2651,7 @@ void main() {
     final core = SyntheticCore()
       ..recoveryDisposition = 2
       ..savedCleanupCompletion = Completer<Object?>();
-    await lockedRecovery(tester, core, expectPrompt: false);
+    await lockedRecovery(tester, core, expectPrompt: false, settle: false);
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
     expect(core.savedCleanupCalls, 1);
@@ -2685,7 +2682,7 @@ void main() {
       final core = SyntheticCore()
         ..recoveryDisposition = 2
         ..savedCleanupCompletion = Completer<Object?>();
-      await lockedRecovery(tester, core, expectPrompt: false);
+      await lockedRecovery(tester, core, expectPrompt: false, settle: false);
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
             coreChannel.name,
@@ -2716,8 +2713,8 @@ void main() {
       );
       expect(
         find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('copy.kdbx'),
+          of: find.byKey(const Key('locked-vault-menu')),
+          matching: find.text('copy'),
         ),
         findsOneWidget,
       );
@@ -2798,7 +2795,8 @@ void main() {
         ..savedCopyHandoffFailed = true;
       await lockedRecovery(tester, core);
       await tester.tap(find.text('保留修改另存'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(core.recoveryFinishCalls, 2);
       expect(core.recoveryCopyRuns, 1);
       expect(core.savedCopyOpens, 0);
@@ -2901,11 +2899,15 @@ void main() {
         );
       await lockedRecovery(tester, core);
       await tester.tap(find.text('保留修改另存'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(core.recoveryCopies, 1);
       expect(core.recoveryCopyRuns, 2);
       await tester.tap(find.text('重试保存'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('保存未完成'), findsOneWidget);
       expect(core.saveAsChecks, 1);
       expect(core.recoveryCopyRuns, 2);
@@ -2941,9 +2943,9 @@ void main() {
     );
     expect(
       find.descendant(
-        of: find.byType(AppBar),
-        matching: find.text('synthetic.kdbx'),
-      ),
+          of: find.byKey(const Key('locked-vault-menu')),
+          matching: find.text('synthetic'),
+        ),
       findsOneWidget,
     );
   });
@@ -2961,8 +2963,8 @@ void main() {
       expect(core.discards + core.authorizations + core.unlocks, 0);
       expect(
         find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('synthetic.kdbx'),
+          of: find.byKey(const Key('locked-vault-menu')),
+          matching: find.text('synthetic'),
         ),
         findsOneWidget,
       );
@@ -4130,7 +4132,7 @@ void main() {
       expect(find.byTooltip('查看'), findsWidgets);
       expect(
         tester
-            .widget<TextButton>(find.byKey(const Key('edit-entry-workspace')))
+            .widget<KButton>(find.byKey(const Key('edit-entry-workspace')))
             .onPressed,
         isNull,
       );
@@ -4141,7 +4143,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(
         tester
-            .widget<TextButton>(find.byKey(const Key('edit-entry-workspace')))
+            .widget<KButton>(find.byKey(const Key('edit-entry-workspace')))
             .onPressed,
         isNull,
       );
@@ -4173,7 +4175,7 @@ void main() {
       expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
       expect(
         tester
-            .widget<TextButton>(find.byKey(const Key('edit-entry-workspace')))
+            .widget<KButton>(find.byKey(const Key('edit-entry-workspace')))
             .onPressed,
         isNull,
       );
@@ -6670,9 +6672,14 @@ void main() {
     final core = SyntheticCore();
     await prepare(tester, core);
     expect(find.bySemanticsLabel('收藏'), findsWidgets);
-    expect(find.bySemanticsLabel('附件'), findsWidgets);
-    expect(find.bySemanticsLabel('历史记录'), findsWidgets);
-    expect(find.bySemanticsLabel('锁定'), findsWidgets);
+    expect(find.bySemanticsLabel('更多条目操作'), findsWidgets);
+    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('附件…'), findsWidgets);
+    expect(find.bySemanticsLabel('历史记录…'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('锁定密码库'), findsWidgets);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('撤销草稿修改'), findsWidgets);
@@ -6702,7 +6709,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('open')), findsOneWidget);
+    expect(find.byKey(const Key('unlock')), findsOneWidget);
+    expect(find.byKey(const Key('filter')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

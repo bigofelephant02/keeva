@@ -3074,15 +3074,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final saved = await saveCurrentSession(
       session,
       isCurrent: stillCurrent,
+      // An accepted save receipt is pinned to its original Rust revision.
+      // A later observation must not widen what a retry is allowed to write.
       expectedRevision:
-          expectedRevision ??
           (identical(current, pendingWorkspaceSession)
               ? pendingWorkspaceSave?.pendingRevision
               : null) ??
           (identical(current, pendingCredentialSession)
               ? pendingCredentialSave?.pendingRevision
               : null) ??
-          pendingStructuralUndo?.pendingRevision,
+          pendingStructuralUndo?.pendingRevision ??
+          expectedRevision,
     );
     if (!stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');
