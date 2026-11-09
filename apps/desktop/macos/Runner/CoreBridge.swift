@@ -1357,7 +1357,7 @@ class CoreBridge {
                 try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
                 if presentation.vaultNameVerified { self.displayVaultName = presentation.vaultName }
                 if let bookmark = presentation.bookmark { self.readBookmark = bookmark }
-                return true
+                return presentation.bookmark != nil
             }) {
                 try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
                 // Optional bookmark IO must not turn an accepted save into failure.

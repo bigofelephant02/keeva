@@ -270,19 +270,21 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
   if (!isCurrent()) throw _revoked();
   // Atomic replacement may invalidate the old file bookmark even when the
   // title cannot be read. Native separately proves this exact saved revision.
+  bool refreshed;
   try {
-    await access.refresh(
+    refreshed = await access.refresh(
       session,
       writer: scope.request.writer.toInt(),
       revision: saved.revision.toInt(),
       name: name,
       nameVerified: nameVerified,
     );
-  } on UnimplementedError {
-    rethrow;
-  } catch (_) {
-    // Optional bookmark/title refresh cannot turn the confirmed write into a
-    // save failure or cause the same transaction to be executed again.
+  } on Exception {
+    refreshed = false;
+  }
+  if (!refreshed && kDebugMode) {
+    // The write is confirmed. Only future access to its location is affected.
+    debugPrint('[save] stage=location_refresh unavailable');
   }
   if (missingMetadata case (final error, final stack)) {
     Error.throwWithStackTrace(error, stack);

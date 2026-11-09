@@ -30,7 +30,8 @@ abstract interface class SafeWriteAccess {
 
 /// Refreshes a persisted file locator after an atomic replacement.
 abstract interface class SavedLocationRefresh {
-  Future<void> refresh(
+  /// False means the save was confirmed but its file locator could not be refreshed.
+  Future<bool> refresh(
     BridgeUnlockState session, {
     required int writer,
     required int revision,
@@ -95,7 +96,7 @@ class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
   }
 
   @override
-  Future<void> refresh(
+  Future<bool> refresh(
     BridgeUnlockState session, {
     required int writer,
     required int revision,
@@ -103,7 +104,7 @@ class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
     required bool nameVerified,
   }) async {
     try {
-      await channel.invokeMethod<bool>('refreshSavedLocation', {
+      final reply = await channel.invokeMethod<Object>('refreshSavedLocation', {
         'host': session.host,
         'writer': writer,
         'handle': session.handle,
@@ -112,6 +113,10 @@ class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
         'vaultName': name,
         'vaultNameVerified': nameVerified,
       });
+      if (reply is! bool) {
+        throw PlatformException(code: 'saved_location_refresh_unconfirmed');
+      }
+      return reply;
     } on MissingPluginException {
       // TODO: Register bookmark refresh on hosts that persist scoped locators.
       throw UnimplementedError('Saved location refresh is not registered for this host');
