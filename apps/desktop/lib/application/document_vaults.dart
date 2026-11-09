@@ -374,9 +374,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     bool current() => isCurrent() && _adoptedSource == adopted;
     try {
       final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
-      var resumingSave = false;
       var authenticationStarted = false;
-      final receipt = await _windowSession.unlockAndPublish(
+      final result = await _windowSession.unlockAndPublish(
         selection: selection,
         operation: generation,
         isCurrent: current,
@@ -385,8 +384,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         onConflict: () => _reportSaveConflict(current),
         authenticate: (restoring) {
           authenticationStarted = true;
-          resumingSave = restoring;
-          if (resumingSave) {
+          if (restoring) {
             if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
               // TODO: Implement recovery writer grants on remaining hosts.
               throw UnimplementedError(
@@ -419,14 +417,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           _adoptedSource = null;
           core.closeDocumentHost(hostHandle: owner);
         },
-        createWorkspace: (receipt, sessionCurrent) {
+        createWorkspace: (receipt, sessionCurrent, restoring) {
           final writer = receipt.writer;
           final readPreferences = preferences;
           final metadataAccess = documentEntryMetadata;
           final metadata = metadataAccess == null
               ? null
               : _DocumentWorkspaceMetadata(metadataAccess, sessionCurrent);
-          final sessionSaveAccess = resumingSave ? recoverySaveAccess : editingSaveAccess;
+          final sessionSaveAccess = restoring ? recoverySaveAccess : editingSaveAccess;
           return RustVaultWorkspaceAccess(
             receipt.session,
             sessionCurrent,
@@ -451,18 +449,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           );
         },
       );
-      if (receipt == null) {
+      if (result == null) {
         if (authenticationStarted && !_disposed && generation == _generation) {
           throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
         }
         return;
       }
       final recoveredWorkspace = workspace;
-      if (resumingSave && recoveredWorkspace is RustVaultWorkspaceAccess) {
+      if (result.resumesSubmittedSave && recoveredWorkspace is RustVaultWorkspaceAccess) {
         bool sameSession() => current() && identical(workspace, recoveredWorkspace);
         try {
           await _windowSession.resumePublishedSave(
-            receipt,
+            result.receipt,
             isCurrent: current,
             requireWriter: true,
             save: (revision, saveCurrent) async {

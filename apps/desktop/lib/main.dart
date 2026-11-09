@@ -1756,17 +1756,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             if (quick && current()) password.clear();
             return receipt;
           },
-          createWorkspace: (receipt, isCurrent) =>
+          createWorkspace: (receipt, isCurrent, _) =>
               createWorkspaceAccess(receipt.session, isCurrent),
           onRejected: (receipt) => revokePlatformVaultUnlock(unlockAccess!, receipt),
         );
         if (result == null) return;
-        acceptedUnlock = result;
+        final receipt = result.receipt;
+        acceptedUnlock = receipt;
         if (!current()) {
-          await revokeVaultUnlockResult(unlockAccess!, result);
+          await revokeVaultUnlockResult(unlockAccess!, receipt);
           return;
         }
-        if (resumeSubmittedSave) {
+        if (result.resumesSubmittedSave) {
           setState(() {
             dirty = true;
             authorized = false;
@@ -1777,7 +1778,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               current() && identical(token, restoredReference);
           try {
             final saved = await sessionController.resumePublishedSave(
-              result,
+              receipt,
               isCurrent: sameRestoredSession,
               requireWriter: false,
               save: (revision, _) => saveBoundSession(
