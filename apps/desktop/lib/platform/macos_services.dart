@@ -151,9 +151,13 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
 
   final MethodChannel channel;
   final _systemLocks = StreamController<Object?>.broadcast(sync: true);
+  final _inputActivity = StreamController<WindowActivity>.broadcast(sync: true);
 
   @override
   Stream<Object?> get systemLockEvents => _systemLocks.stream;
+
+  @override
+  Stream<WindowActivity> get inputActivity => _inputActivity.stream;
 
   Future<T?> _invokeWindow<T>(String method, [Object? arguments]) async {
     try {
@@ -205,6 +209,18 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
       handler == null ? null : (call) async {
         if (call.method == 'locked') {
           _systemLocks.add(null);
+          return null;
+        }
+        if (call.method == 'windowActivity') {
+          final raw = call.arguments;
+          if (raw is Map) {
+            final selection = raw['selection'];
+            final handle = raw['handle'], epoch = raw['epoch'];
+            if (selection is String && selection.isNotEmpty &&
+                handle is int && handle > 0 && epoch is int && epoch > 0) {
+              _inputActivity.add((selection: selection, handle: handle, epoch: epoch));
+            }
+          }
           return null;
         }
         return handler(call.method, call.arguments);

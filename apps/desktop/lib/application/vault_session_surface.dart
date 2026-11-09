@@ -9,6 +9,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import '../adaptive_page_surface.dart';
 import '../entry_theme.dart';
 import '../keelune_theme.dart';
+import '../platform/contracts.dart' show WindowActivity;
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 
@@ -25,6 +26,8 @@ class VaultSessionSurface extends StatefulWidget {
     this.workspaceNotices = const [],
     this.appBar,
     this.systemLockEvents,
+    this.inputActivity,
+    this.activitySession,
     this.idleLockAfter,
     this.onSystemLock,
     this.onBackground,
@@ -42,6 +45,8 @@ class VaultSessionSurface extends StatefulWidget {
   final PreferredSizeWidget? appBar;
 
   final Stream<Object?>? systemLockEvents;
+  final Stream<WindowActivity>? inputActivity;
+  final WindowActivity? activitySession;
   final Duration? idleLockAfter;
   final VoidCallback? onSystemLock, onBackground, onResume, onDetach;
 
@@ -52,14 +57,19 @@ class VaultSessionSurface extends StatefulWidget {
 class VaultSessionSurfaceState extends State<VaultSessionSurface>
     with WidgetsBindingObserver {
   StreamSubscription<Object?>? _systemLocks;
+  StreamSubscription<WindowActivity>? _inputActivity;
   int _systemLockSubscription = 0;
   Timer? _idleTimer;
   final _idleElapsed = clock.stopwatch();
 
   bool get _observesIdle => widget.idleLockAfter != null && widget.workspace != null;
 
-  void recordPlatformActivity() {
-    if (_observesIdle) _resetIdleTimer();
+  void _subscribeToActivity() {
+    _inputActivity = widget.inputActivity?.listen((activity) {
+      if (mounted && _observesIdle && activity == widget.activitySession) {
+        _resetIdleTimer();
+      }
+    });
   }
 
   void _resetIdleTimer() {
@@ -115,6 +125,7 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _subscribe();
+    _subscribeToActivity();
     if (_observesIdle) _observeIdle(true);
     _resetIdleTimer();
     if (widget.workspaceBusy) _focusLockShortcut();
@@ -169,6 +180,10 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
       unawaited(_systemLocks?.cancel());
       _subscribe();
     }
+    if (oldWidget.inputActivity != widget.inputActivity) {
+      unawaited(_inputActivity?.cancel());
+      _subscribeToActivity();
+    }
     if (oldWidget.workspaceBusy != widget.workspaceBusy) {
       if (widget.workspaceBusy) {
         final current = FocusManager.instance.primaryFocus;
@@ -202,6 +217,7 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     _idleTimer?.cancel();
     _systemLockSubscription++;
     unawaited(_systemLocks?.cancel());
+    unawaited(_inputActivity?.cancel());
     _shortcutFocus.dispose();
     super.dispose();
   }
