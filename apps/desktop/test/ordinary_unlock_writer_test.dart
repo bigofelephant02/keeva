@@ -721,4 +721,13 @@ void main() {
       expect(calls('abandon-token'), 0);
     },
   );
+
+  test('a missing scope closure revokes the activated receipt', () async {
+    endError = MissingPluginException();
+    await expectLater(unlock(), throwsA(isA<UnimplementedError>()));
+    expect(calls('native:end'), 1);
+    expect(calls('abandon-writer'), 1);
+    expect(calls('abandon-token'), 1);
+    expect(calls('native:revoke'), 1);
+  });
 }

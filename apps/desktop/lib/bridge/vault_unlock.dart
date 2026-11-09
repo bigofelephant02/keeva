@@ -234,7 +234,7 @@ Future<void> _endUnlockScope(
     await access.endScope(
       selection: selection, ticket: ticket, restoring: restoring, registration: registration,
     );
-  } catch (_) {
+  } on Exception {
     // A source/lock transition may already have closed this exact attempt.
   }
 }
@@ -272,7 +272,18 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   frb.BridgeEditingAuthorization? ordinaryWriter;
   final ordinaryRegistration = scope.existingGrantRegistration;
   final host = BigInt.from(scope.host), source = BigInt.from(scope.source);
-  var published = false;
+  var published = false, scopeEndRequested = false;
+  Future<void> endScope() async {
+    scopeEndRequested = true;
+    await _endUnlockScope(
+      access,
+      selection: selection,
+      ticket: attempt,
+      restoring: restore,
+      registration: restore ? scope.registration : ordinaryRegistration ?? 0,
+    );
+  }
+
   try {
     if (!isCurrent() || scope.selection != selection) throw _staleUnlock();
     if (restore) {
@@ -338,6 +349,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
     );
     if (!isCurrent()) throw _staleUnlock();
     if (accepted != true) throw _staleUnlock();
+    await endScope();
     published = true;
     return VaultUnlockReceipt(
       session,
@@ -354,56 +366,56 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   } catch (_) {
     throw _unlockFailure();
   } finally {
-    if (!published && ordinaryWriter != null) {
-      await abandonUnlockVaultEditing(
-        host: ordinaryWriter.host,
-        handle: ordinaryWriter.sessionHandle,
-        epoch: ordinaryWriter.epoch,
-        writer: ordinaryWriter.writer,
-        authority: ordinaryWriter.authority,
-      );
-    }
-    await _endUnlockScope(
-      access,
-      selection: selection,
-      ticket: attempt,
-      restoring: restore,
-      registration: restore ? scope.registration : ordinaryRegistration ?? 0,
-    );
-    if (!published &&
-        unlocked != null &&
-        unlocked.host == host &&
-        unlocked.source == source &&
-        unlocked.sessionHandle > BigInt.zero &&
-        unlocked.epoch > BigInt.zero) {
-      if (unlocked.sessionHandle <= BigInt.from(0x7fffffffffffffff) &&
-          unlocked.epoch <= BigInt.from(0x7fffffffffffffff)) {
-        await revokeVaultUnlockResult(
-          access,
-          VaultUnlockReceipt(
-            BridgeUnlockState(
-              selection: selection,
-              host: unlocked.host.toInt(),
-              handle: unlocked.sessionHandle.toInt(),
-              epoch: unlocked.epoch.toInt(),
-              editable: unlocked.editable,
-            ),
-            writer: restored != null &&
-                    restored.writer > BigInt.zero &&
-                    restored.writer <= _maximumHandle
-                ? restored.writer.toInt()
-                : null,
-          ),
+    try {
+      if (!published && ordinaryWriter != null) {
+        await abandonUnlockVaultEditing(
+          host: ordinaryWriter.host,
+          handle: ordinaryWriter.sessionHandle,
+          epoch: ordinaryWriter.epoch,
+          writer: ordinaryWriter.writer,
+          authority: ordinaryWriter.authority,
         );
-      } else {
-        await _abandonRustUnlock(
-          host: unlocked.host,
-          handle: unlocked.sessionHandle,
-          epoch: unlocked.epoch,
-          writer: restored != null && restored.writer > BigInt.zero
-              ? restored.writer
-              : null,
-        );
+      }
+    } finally {
+      try {
+        if (!scopeEndRequested) await endScope();
+      } finally {
+          if (!published &&
+              unlocked != null &&
+              unlocked.host == host &&
+              unlocked.source == source &&
+              unlocked.sessionHandle > BigInt.zero &&
+              unlocked.epoch > BigInt.zero) {
+            if (unlocked.sessionHandle <= BigInt.from(0x7fffffffffffffff) &&
+                unlocked.epoch <= BigInt.from(0x7fffffffffffffff)) {
+              await revokeVaultUnlockResult(
+                access,
+                VaultUnlockReceipt(
+                  BridgeUnlockState(
+                    selection: selection,
+                    host: unlocked.host.toInt(),
+                    handle: unlocked.sessionHandle.toInt(),
+                    epoch: unlocked.epoch.toInt(),
+                    editable: unlocked.editable,
+                  ),
+                  writer: restored != null &&
+                          restored.writer > BigInt.zero &&
+                          restored.writer <= _maximumHandle
+                      ? restored.writer.toInt()
+                      : null,
+                ),
+              );
+            } else {
+              await _abandonRustUnlock(
+                host: unlocked.host,
+                handle: unlocked.sessionHandle,
+                epoch: unlocked.epoch,
+                writer: restored != null && restored.writer > BigInt.zero
+                    ? restored.writer
+                    : null,
+              );
+            }
+          }
       }
     }
   }

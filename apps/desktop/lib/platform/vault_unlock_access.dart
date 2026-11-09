@@ -152,7 +152,7 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
     required String ticket,
     required bool restoring,
     int? registration,
-  }) => channel.invokeMethod<void>(
+  }) => _invoke<void>(
     restoring ? 'endRestoreUnlockScope' : 'endUnlockEditingScope',
     {'selection': selection, 'ticket': ticket, 'registration': registration},
   );
