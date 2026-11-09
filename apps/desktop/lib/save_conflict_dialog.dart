@@ -3,13 +3,16 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_theme.dart';
 
+enum VaultConflictChoice { reload, copy }
+
 class SaveConflictDialog extends StatelessWidget {
   const SaveConflictDialog({
     super.key,
     required this.canCopy,
     required this.canReload,
+    this.recovering = false,
   });
-  final bool canCopy, canReload;
+  final bool canCopy, canReload, recovering;
 
   @override
   Widget build(BuildContext context) => EntryTheme(
@@ -31,10 +34,15 @@ class SaveConflictDialog extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('修改尚未保存', style: d.typography.dialogTitle),
+                  Text(
+                    recovering ? '密码库文件已改变' : '修改尚未保存',
+                    style: d.typography.dialogTitle,
+                  ),
                   const SizedBox(height: 12),
                   Text(switch ((canCopy, canReload)) {
-                    (true, true) => '你可以将修改保存为新文件，也可以放弃修改，重新打开密码库。',
+                    (true, true) => recovering
+                        ? '文件已被其他应用更新。可以将本次修改另存为副本，保留两边的内容；重新载入会放弃本次修改，打开磁盘上的文件。'
+                        : '你可以将修改保存为新文件，也可以放弃修改，重新打开密码库。',
                     (true, false) => '你可以将这次修改保存为新文件。',
                     (false, true) => '你可以放弃修改，重新打开密码库。',
                     (false, false) => '文件已改变，当前修改仍保留。请重新打开密码库核对。',
@@ -49,19 +57,23 @@ class SaveConflictDialog extends StatelessWidget {
                         '取消',
                         kind: KButtonKind.quiet,
                         autofocus: !d.profile.touch,
-                        onPressed: () => Navigator.pop(context, 'cancel'),
+                        onPressed: () => Navigator.pop(context),
                       ),
-                      if (canReload)
+                      if (canReload || recovering)
                         KButton(
-                          '放弃修改并重新打开',
+                          recovering ? '重新载入' : '放弃修改并重新打开',
                           kind: KButtonKind.quiet,
-                          onPressed: () => Navigator.pop(context, 'reload'),
+                          onPressed: canReload
+                              ? () => Navigator.pop(context, VaultConflictChoice.reload)
+                              : null,
                         ),
-                      if (canCopy)
+                      if (canCopy || recovering)
                         KButton(
-                          '另存为新文件…',
+                          recovering ? '保留修改另存' : '另存为新文件…',
                           kind: KButtonKind.tonal,
-                          onPressed: () => Navigator.pop(context, 'copy'),
+                          onPressed: canCopy
+                              ? () => Navigator.pop(context, VaultConflictChoice.copy)
+                              : null,
                         ),
                     ],
                   ),

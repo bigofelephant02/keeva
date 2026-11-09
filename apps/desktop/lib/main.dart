@@ -1753,39 +1753,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           // Preserving a copy and canceling do not require a discard witness.
         }
         if (!openedCurrent()) return;
-        final choice = await showDialog<String>(
+        final choice = await showDialog<VaultConflictChoice>(
           context: context,
           builder: (dialog) {
             editorContext = dialog;
-            return KAlertDialog(
-              title: const Text('密码库文件已改变'),
-              content: const Text(
-                '文件已被其他应用更新。可以将本次修改另存为副本，保留两边的内容；重新载入会放弃本次修改，打开磁盘上的文件。',
-              ),
-              actions: [
-                KTextAction(
-                  onPressed: () => Navigator.pop(dialog, 'cancel'),
-                  child: const Text('取消'),
-                ),
-                KTextAction(
-                  onPressed: discardConfirmation == null
-                      ? null
-                      : () => Navigator.pop(dialog, 'reload'),
-                  child: const Text('重新载入'),
-                ),
-                KPrimaryAction(
-                  onPressed: copyAccess == null
-                      ? null
-                      : () => Navigator.pop(dialog, 'copy'),
-                  child: const Text('保留修改另存'),
-                ),
-              ],
+            return SaveConflictDialog(
+              recovering: true,
+              canCopy: copyAccess != null,
+              canReload: discardConfirmation != null,
             );
           },
         );
         editorContext = null;
-        if (!openedCurrent() || choice == null || choice == 'cancel') return;
-        if (choice == 'reload') {
+        if (!openedCurrent() || choice == null) return;
+        if (choice == VaultConflictChoice.reload) {
           try {
             await discardConfirmation!.execute();
             if (!openedCurrent()) return;
@@ -1807,7 +1788,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }
           return;
         }
-        preserveCopy = choice == 'copy';
+        preserveCopy = choice == VaultConflictChoice.copy;
       }
       if (quick && recovery != VaultRecoveryStatus.none) {
         throw PlatformException(
@@ -3168,7 +3149,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           sourceSelection != selection ||
           token == null)
         return;
-      final choice = await showDialog<String>(
+      final choice = await showDialog<VaultConflictChoice>(
         context: context,
         barrierDismissible: false,
         builder: (context) {
@@ -3182,12 +3163,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       editorContext = null;
       if (!mounted || started != operation || sourceSelection != selection)
         return;
-      if (choice == 'copy' && canCopy) {
+      if (choice == VaultConflictChoice.copy && canCopy) {
         setState(() {
           busy = false;
         });
         await saveConflictCopy();
-      } else if (choice == 'reload' && discardConfirmation != null) {
+      } else if (choice == VaultConflictChoice.reload && discardConfirmation != null) {
         try {
           await discardConfirmation.execute();
           if (!mounted || started != operation || sourceSelection != selection)
