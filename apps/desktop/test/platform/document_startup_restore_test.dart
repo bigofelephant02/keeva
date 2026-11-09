@@ -1281,6 +1281,7 @@ void main() {
 
     final shell = find.byType(VaultSessionSurface);
     final lockedShell = tester.state<VaultSessionSurfaceState>(shell);
+    final draftScope = ProviderScope.containerOf(tester.element(shell), listen: false);
     final entry = find.byType(VaultEntryPage);
     final window = ProviderScope.containerOf(tester.element(entry), listen: false);
     final navigation = window.read(windowNavigationProvider.notifier);
@@ -1288,6 +1289,10 @@ void main() {
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
     expect(tester.state<VaultSessionSurfaceState>(shell), same(lockedShell));
+    expect(
+      ProviderScope.containerOf(tester.element(shell), listen: false),
+      same(draftScope),
+    );
     final workspace = find.byType(VaultWindow);
     expect(workspace, findsOneWidget);
     expect(find.byKey(const Key('list-to-groups')), findsNothing);
@@ -1550,12 +1555,18 @@ void main() {
       expect(active, isEmpty);
       expect(find.byType(VaultWindow), findsOneWidget);
       expect(find.text('Saved synthetic entry'), findsWidgets);
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      final title = find.byKey(const Key('workspace-Title'));
+      await tester.enterText(title, 'Unsubmitted synthetic entry');
       locks.add(null);
       await tester.pumpAndSettle();
       expect(find.byType(VaultWindow), findsOneWidget);
       expect(find.byType(VaultWorkspaceBody), findsNothing);
       await unlock();
       expect(find.byType(VaultWindow), findsOneWidget);
+      expect(title, findsNothing);
+      expect(find.text('Unsubmitted synthetic entry'), findsNothing);
       expect(core.saves, 1);
       expect(find.text('Saved synthetic entry'), findsWidgets);
     });

@@ -143,17 +143,10 @@ class _PreferenceVaultWindow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final entry = entryPresentation;
-    // Retire inherited content when its Rust session changes. The entry and
-    // the session surface retain their own identity across that transition.
-    final contentKey = entry == null
-        ? null
-        : ObjectKey(ref.watch(windowSessionProvider.select((window) => window.session)));
     return VaultWindow(
-      key: contentKey,
       listDensity: ref.watch(appPreferencesProvider).listDensity,
       inheritSession: true,
-      entryPresentation: entry,
+      entryPresentation: entryPresentation,
     );
   }
 }
@@ -1253,6 +1246,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   RustVaultWorkspaceAccess? initializedEntryWorkspace;
+  ProviderSubscription<BridgeUnlockState?>? _inheritedSessionSubscription;
 
   void initializeEntryWorkspace() {
     if (widget.entryPresentation?.busy == true) return;
@@ -1279,7 +1273,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
     });
-    if (!ownsSession) return;
+    if (!ownsSession) {
+      _inheritedSessionSubscription = ref.listenManual(
+        windowSessionProvider.select((controller) => controller.value.session),
+        (previous, current) {
+          if (identical(previous, current)) return;
+          dismissEditor();
+          setState(() {
+            initializedEntryWorkspace = null;
+            resetSessionView(() {});
+            busy = false;
+            leaving = false;
+            error = null;
+          });
+          if (current != null) {
+            // Read the entry's latest busy state after the next rebuild.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && identical(sessionController.value.session, current)) {
+                initializeEntryWorkspace();
+              }
+            });
+          }
+        },
+      );
+      return;
+    }
     clipboardContext?.invalidate();
     unawaited(clipboardContext?.refresh());
     clipboardContext?.onFailure = () {
@@ -1397,6 +1415,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   @override
   void dispose() {
+    _inheritedSessionSubscription?.close();
     draftDialogs.close(afterFrame: true);
     creationDialog.close(afterFrame: true);
     settingsDialogs.close(afterFrame: true);
@@ -4593,7 +4612,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     final activitySession = sessionController.value.session;
     return VaultSessionSurface(
-      key: presentation.surfaceKey,
       appBar: unlocked || services.hasSystemAppMenu
           ? null
           : PreferredSize(
