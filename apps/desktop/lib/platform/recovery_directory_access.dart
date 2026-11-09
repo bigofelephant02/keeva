@@ -75,7 +75,7 @@ class ChannelRecoveryDirectoryAccess {
     );
     if (scope == null) {
       if (forCleanup) throw _invalidScope();
-      return null;
+      throw PlatformException(code: 'recovery_unavailable');
     }
     final registration = scope['registration'];
     final host = scope['host'], source = scope['source'];

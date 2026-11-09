@@ -143,11 +143,8 @@ class CoreBridge {
     }
     private var creationSelection: CreationSelection?
     private struct OpenPayload {
-        let workspace: NativeRecoveryWorkspace?
-        let id: Data?
-        var readOnlyNotice: String? {
-            workspace == nil ? "当前以只读方式打开，暂时无法检查此前未保存的修改。请检查本机存储空间与权限，然后重新打开以恢复编辑。" : nil
-        }
+        let workspace: NativeRecoveryWorkspace
+        let id: Data
     }
     private struct UnlockPayload { let token: KlSessionToken; let local: NativeLocalWriteBinding?; let vaultName: String? }
     // A restored token is claimed on the worker before MainActor publication.
@@ -422,7 +419,7 @@ class CoreBridge {
     }
 
     private func openLocation(url: URL, bookmark: Data, expectedSource: Data? = nil,
-                              selectedWrites: NewLocation? = nil, requireMetadata: Bool = false,
+                              selectedWrites: NewLocation? = nil,
                               result: @escaping FlutterResult) {
         let fileAccess = NativeFileAccess(backend: SecurityScopedBookmarks())
         do {
@@ -438,23 +435,18 @@ class CoreBridge {
             }
             work(finish, publish: { payload in
                 guard let candidate = payload as? (EncryptedFileRead, OpenPayload) else { throw FileAccessFailure.unavailable }
-                try self.adoptLocation(url: url, bookmark: bookmark, expectedSource: expectedSource,
-                    selectedWrites: selectedWrites, requireMetadata: requireMetadata,
+                try self.adoptLocation(url: url, bookmark: bookmark,
+                    selectedWrites: selectedWrites,
                     fileAccess: fileAccess, capability: capability,
                     snapshot: candidate.0, metadata: candidate.1, result: finish)
                 return DeferredResult.pending
             }) {
                 let snapshot = try fileAccess.read(capability)
                 // Verify the bookmark still names the recent record before replacing any selection.
-                do {
-                    let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                    let id = try workspace.sourceIdentity(forVaultAt: url)
-                    if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
-                    return (snapshot, OpenPayload(workspace: workspace, id: id))
-                } catch {
-                    if requireMetadata || expectedSource != nil { throw error }
-                    return (snapshot, OpenPayload(workspace: nil, id: nil))
-                }
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                let id = try workspace.sourceIdentity(forVaultAt: url)
+                if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
+                return (snapshot, OpenPayload(workspace: workspace, id: id))
             }
         } catch {
             fileAccess.shutdown()
@@ -463,8 +455,8 @@ class CoreBridge {
         }
     }
 
-    private func adoptLocation(url: URL, bookmark: Data, expectedSource: Data?, selectedWrites: NewLocation?,
-                               requireMetadata: Bool, fileAccess: NativeFileAccess, capability: FileCapability,
+    private func adoptLocation(url: URL, bookmark: Data, selectedWrites: NewLocation?,
+                               fileAccess: NativeFileAccess, capability: FileCapability,
                                snapshot: EncryptedFileRead, metadata: OpenPayload, result: @escaping FlutterResult) throws {
         reset()
         channel?.invokeMethod("sourceChanging", arguments: nil)
@@ -479,25 +471,15 @@ class CoreBridge {
             self.writeCapability = selectedWrites?.capability
             self.workspace = value.workspace; self.sourceID = value.id
             self.channel?.invokeMethod("sourceChanging", arguments: selection)
-            var opened: [String: Any] = ["name": url.lastPathComponent, "selection": selection]
-            if let notice = value.readOnlyNotice { opened["readOnlyNotice"] = notice }
-            return opened
+            return ["name": url.lastPathComponent, "selection": selection]
         }) {
             _ = try source.publishInitialSnapshot(snapshot)
-            // File errors stay file errors. Only app-private metadata may
-            // degrade an explicit selection to the ordinary reader.
-            do {
-                guard let workspace = metadata.workspace, let id = metadata.id else { return metadata }
-                let previous = try workspace.location(sourceID: id)
-                try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
-                    writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
-                try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
-                return OpenPayload(workspace: workspace, id: id)
-            } catch {
-                // Creation requires metadata and recent opens require an identity match.
-                if requireMetadata || expectedSource != nil { throw error }
-                return OpenPayload(workspace: nil, id: nil)
-            }
+            let workspace = metadata.workspace, id = metadata.id
+            let previous = try workspace.location(sourceID: id)
+            try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
+                writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
+            try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
+            return metadata
         }
     }
 
@@ -819,7 +801,7 @@ class CoreBridge {
                   choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
             choice.transferred = true; self.creationSelection = nil; choice.scope.close()
             self.openLocation(url: choice.location.url, bookmark: bookmark,
-                selectedWrites: choice.location, requireMetadata: true) { value in
+                selectedWrites: choice.location) { value in
                 if value is FlutterError {
                     result(FlutterError(code: "created_not_opened",
                         message: "密码库已创建，请使用“打开密码库”重新打开它", details: nil))
@@ -1021,9 +1003,7 @@ class CoreBridge {
             }
             recoveryReadScope?.close(); recoveryReadScope = nil
             guard let workspace, let sourceID else {
-                // Read-only fallback still refreshes the selected original.
-                // A file-access failure must not unlock an older cache.
-                work(result) { _ = try source.refresh(); return NSNull() }
+                result(FlutterError(code: "recovery_unavailable", message: "无法检查此前保留的修改，请重新打开密码库", details: nil))
                 return
             }
             work(result, publish: { payload in

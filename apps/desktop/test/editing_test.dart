@@ -49,7 +49,7 @@ class SyntheticCore {
       missingCredentialRevision = false;
   Map? credentialArguments;
   Completer<Object?>? credentialCompletion;
-  bool readOnly = false, metadataUnavailable = false, cancelAttachment = false;
+  bool readOnly = false, cancelAttachment = false;
   int attachmentExports = 0, attachmentAdds = 0;
   Completer<Object?>? attachmentCompletion;
   final List<Map<String, dynamic>> attachmentItems = [
@@ -272,9 +272,7 @@ class SyntheticCore {
           'name': openedVaultName,
           'selection': expectedSource,
           'recovery': recoveryDisposition,
-          if (metadataUnavailable)
-            'readOnlyNotice':
-                '当前以只读方式打开，暂时无法检查此前未保存的修改。请检查本机存储空间与权限，然后重新打开以恢复编辑。',
+
         };
       case 'testUnlockSelection':
         return {'selection': expectedSource};
@@ -296,7 +294,7 @@ class SyntheticCore {
           'host': 2,
           'source': 1,
           'selection': expectedSource,
-          'requestEditable': !metadataUnavailable,
+          'requestEditable': true,
           'ticket': ordinaryUnlockTicket,
           'unlockAttempt': 73,
           if (existingUnlockGrant) 'existingGrantRegistration': 62,
@@ -375,14 +373,13 @@ class SyntheticCore {
           'host': 2,
           'handle': 1,
           'epoch': 1,
-          'editable': !readOnly && !metadataUnavailable,
+          'editable': !readOnly,
           'selection': expectedSource,
           'vaultName': unlockVaultName,
           if (args['restore'] == true) ...{'writer': 17, 'authority': 23},
         };
       case 'prepareRecoveryReadScope':
         expectSync(args['selection'], expectedSource);
-        if (metadataUnavailable) return null;
         return {
           'host': 2,
           'source': 1,
@@ -3160,69 +3157,6 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets(
-    'unavailable recovery metadata keeps browsing read only until explicit reopen',
-    (tester) async {
-      final core = SyntheticCore()..metadataUnavailable = true;
-      await prepare(tester, core);
-      expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
-      expect(find.byTooltip('查看'), findsWidgets);
-      expect(
-        tester
-            .widget<KButton>(find.byKey(const Key('edit-entry-workspace')))
-            .onPressed,
-        isNull,
-      );
-      expect(find.byKey(const Key('new-group')), findsNothing);
-      expect(core.authorizations, 0);
-      core.metadataUnavailable = false;
-      // Availability changing alone cannot promote the existing read-only token.
-      await tester.pump(const Duration(seconds: 2));
-      expect(
-        tester
-            .widget<KButton>(find.byKey(const Key('edit-entry-workspace')))
-            .onPressed,
-        isNull,
-      );
-      await tester.tap(find.text('重新打开'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('read-only-notice')), findsNothing);
-      expect(find.byKey(const Key('password')), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const Key('password')),
-        'synthetic-only',
-      );
-      await tester.tap(find.byKey(const Key('unlock')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Synthetic title'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('edit-entry-workspace')), findsWidgets);
-      expect(core.unlocks, 2);
-      expect(core.saves, 0);
-    },
-  );
-  testWidgets(
-    'cancelled retry preserves read-only notice and locking removes it',
-    (tester) async {
-      final core = SyntheticCore()..metadataUnavailable = true;
-      await prepare(tester, core);
-      core.openCompletion = Completer<Object?>()..complete(null);
-      await tester.tap(find.text('重新打开'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
-      expect(
-        tester
-            .widget<KButton>(find.byKey(const Key('edit-entry-workspace')))
-            .onPressed,
-        isNull,
-      );
-      await tester.tap(find.byKey(const Key('lock')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('read-only-notice')), findsNothing);
-      expect(core.saves, 0);
-      expect(core.discards, 0);
-    },
-  );
   testWidgets('readonly attachment view allows export but not mutations', (
     tester,
   ) async {
@@ -5258,10 +5192,8 @@ void main() {
   testWidgets(
     'new vault confirms credentials, switches source and unlocks without persisting password',
     (tester) async {
-      final core = SyntheticCore()..metadataUnavailable = true;
+      final core = SyntheticCore();
       await prepare(tester, core);
-      expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
-      core.metadataUnavailable = false;
       await openVaultCreation(tester);
       await tester.pumpAndSettle();
       await tester.enterText(

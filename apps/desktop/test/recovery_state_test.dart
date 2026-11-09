@@ -135,9 +135,9 @@ void main() {
       },
     );
   }
-  test('no private platform location does not dispatch a Rust query', () async {
+  test('missing private scope blocks inspection without dispatching a Rust query', () async {
     unavailable = true;
-    expect(await read(), VaultRecoveryStatus.none);
+    await expectLater(read(), throwsA(isA<PlatformException>()));
     expect(api.calls, 0);
     expect(closed, isEmpty);
   });
