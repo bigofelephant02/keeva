@@ -159,7 +159,7 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
 
   @override
   Future<void> revoke(BridgeUnlockState session) =>
-      channel.invokeMethod<void>('revokeUnlocked', {
+      _invoke<void>('revokeUnlocked', {
         'selection': session.selection,
         'host': session.host,
         'handle': session.handle,

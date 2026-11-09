@@ -152,6 +152,28 @@ void main() {
     expect(controller.value.session, isNull);
     expect(rejected, 3);
   });
+  test('a rejected unlock surfaces a missing platform revocation', () async {
+    final controller = WindowSessionController()
+      ..clearSession(selection: (id: session.selection, filename: null));
+    addTearDown(controller.dispose);
+
+    await expectLater(
+      controller.authenticateAndPublish(
+        operation: controller.advance(),
+        isCurrent: () => true,
+        authenticate: () async {
+          controller.clearSession(revokePending: true);
+          return const VaultUnlockReceipt(session, vaultName: 'Synthetic');
+        },
+        createWorkspace: (_, _) => throw StateError('stale workspace published'),
+        onRejected: (_) async => throw UnimplementedError('synthetic revocation'),
+      ),
+      throwsA(isA<UnimplementedError>()),
+    );
+    expect(api.abandoned, 1);
+    expect(controller.value.session, isNull);
+  });
+
   test(
     'epoch mismatch and inconsistent save/restrictions refuse results',
     () async {

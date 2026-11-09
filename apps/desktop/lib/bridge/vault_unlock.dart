@@ -415,8 +415,11 @@ Future<void> revokeVaultUnlockResult(
   VaultUnlockAccess access,
   VaultUnlockReceipt result,
 ) async {
-  await abandonVaultUnlockReceipt(result);
-  await revokePlatformVaultUnlock(access, result);
+  try {
+    await abandonVaultUnlockReceipt(result);
+  } finally {
+    await revokePlatformVaultUnlock(access, result);
+  }
 }
 
 Future<void> abandonVaultUnlockReceipt(VaultUnlockReceipt result) {
@@ -438,7 +441,7 @@ Future<void> revokePlatformVaultUnlock(
   final session = result.session;
   try {
     await access.revoke(session);
-  } catch (_) {
+  } on Exception {
     /* A later source change may already have revoked the view. */
   }
 }

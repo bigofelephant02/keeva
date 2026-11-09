@@ -244,11 +244,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       return published ? receipt : null;
     } finally {
       if (!published) {
-        await abandonVaultUnlockReceipt(receipt);
         try {
-          await onRejected(receipt);
-        } catch (_) {
-          // A revoked host may have already returned this exact grant.
+          await abandonVaultUnlockReceipt(receipt);
+        } finally {
+          try {
+            await onRejected(receipt);
+          } on Exception {
+            // A revoked host may have already returned this exact grant.
+          }
         }
       }
     }
