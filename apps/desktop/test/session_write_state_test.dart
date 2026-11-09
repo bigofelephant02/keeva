@@ -102,12 +102,12 @@ void main() {
       ..clearSession(selection: (id: session.selection, filename: null));
     addTearDown(controller.dispose);
     var rejected = 0;
-    Future<bool> confirm() => controller.confirmAndPublish(
-      const VaultUnlockReceipt(session, vaultName: 'Synthetic'),
+    Future<VaultUnlockReceipt?> confirm() => controller.authenticateAndPublish(
+      authenticate: () async => const VaultUnlockReceipt(session, vaultName: 'Synthetic'),
       operation: controller.advance(),
       isCurrent: () => current,
-      createWorkspace: RustVaultWorkspaceAccess.new,
-      onRejected: () async {
+      createWorkspace: (receipt, current) => RustVaultWorkspaceAccess(receipt.session, current),
+      onRejected: (_) async {
         rejected++;
         expect(api.abandoned, rejected);
       },
@@ -121,16 +121,16 @@ void main() {
     });
 
     api.completing = () => controller.clearSession(revokePending: true);
-    expect(await confirm(), isFalse);
+    expect(await confirm(), isNull);
     expect(controller.value.session, isNull);
 
     api.completing = () => controller.clearSession(selection: (id: 'other-source', filename: null));
-    expect(await confirm(), isFalse);
+    expect(await confirm(), isNull);
     expect(controller.value.session, isNull);
 
     controller.clearSession(selection: (id: session.selection, filename: null));
     api.completing = null;
-    expect(await confirm(), isTrue);
+    expect(await confirm(), isNotNull);
     expect(controller.value.session, same(session));
     expect(published, isTrue);
     expect(rejected, 2);

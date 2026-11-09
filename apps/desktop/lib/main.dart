@@ -1761,25 +1761,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           // TODO: Supply scoped unlock access when bringing up each host.
           throw UnimplementedError('VaultUnlockAccess is not configured for this host');
         }
-        final result = await unlockSelectedVault(
-          access: unlockAccess,
-          selection: selection,
-          password: secret,
-          restore: resumeSubmittedSave,
-          quick: quick,
-          isCurrent: current,
-        );
-        authenticated = true;
-        if (quick) password.clear();
-        final published = await sessionController.confirmAndPublish(
-          result,
+        final result = await sessionController.authenticateAndPublish(
+          authenticate: () async {
+            final receipt = await unlockSelectedVault(
+              access: unlockAccess,
+              selection: selection,
+              password: secret,
+              restore: resumeSubmittedSave,
+              quick: quick,
+              isCurrent: current,
+            );
+            authenticated = true;
+            if (quick && current()) password.clear();
+            return receipt;
+          },
           operation: started,
           isCurrent: current,
-          createWorkspace: createWorkspaceAccess,
-          onRejected: () => revokePlatformVaultUnlock(unlockAccess, result),
+          createWorkspace: (receipt, isCurrent) =>
+              createWorkspaceAccess(receipt.session, isCurrent),
+          onRejected: (receipt) => revokePlatformVaultUnlock(unlockAccess, receipt),
           restoringSubmittedSave: resumeSubmittedSave,
         );
-        if (!published) return;
+        if (result == null) return;
         acceptedUnlock = result;
         if (!current()) {
           await revokeVaultUnlockResult(unlockAccess, result);

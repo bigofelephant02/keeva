@@ -1,6 +1,5 @@
 import '../platform/directory_entry_metadata.dart';
-import '../bridge/vault_unlock.dart'
-    show VaultUnlockReceipt, unlockDocumentVault;
+import '../bridge/vault_unlock.dart' show unlockDocumentVault;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../bridge/recovery_state.dart';
@@ -402,7 +401,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       throw UnimplementedError('Document recovery read access is not configured for this host');
     }
     final owner = _host ??= core.createDocumentHost();
-    VaultUnlockReceipt? restored;
     try {
       if (_source == null) {
         final source = await core.openDocumentSource(
@@ -430,68 +428,74 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }
       final resumingSave = route == VaultUnlockRoute.resumeSubmittedSave;
       final saveAccess = resumingSave ? recoverySaveAccess : editingSaveAccess;
-      if (resumingSave) {
-        if (recovery is! DocumentRestoreAccess || saveAccess == null) {
-          // TODO: Implement recovery writer grants on remaining hosts.
-          throw UnimplementedError(
-            'Document recovery save access is not configured for this host',
+      final receipt = await _windowSession.authenticateAndPublish(
+        authenticate: () {
+          if (resumingSave) {
+            if (recovery is! DocumentRestoreAccess || saveAccess == null) {
+              // TODO: Implement recovery writer grants on remaining hosts.
+              throw UnimplementedError(
+                'Document recovery save access is not configured for this host',
+              );
+            }
+            return unlockRecoveredDocument(
+              host: owner,
+              source: source,
+              selection: selection,
+              password: password,
+              access: recovery,
+              isCurrent: current,
+            );
+          }
+          return unlockDocumentVault(
+            host: owner,
+            source: source,
+            selection: selection,
+            password: password,
+            editingAccess: switch (files) {
+              DocumentEditingAccess access when saveAccess != null => access,
+              _ => null,
+            },
+            isCurrent: current,
           );
-        }
-        restored = await unlockRecoveredDocument(
-          host: owner,
-          source: source,
-          selection: selection,
-          password: password,
-          access: recovery,
-          isCurrent: current,
-        );
-      }
-      final receipt = restored ?? await unlockDocumentVault(
-        host: owner,
-        source: source,
-        selection: selection,
-        password: password,
-        editingAccess: switch (files) {
-          DocumentEditingAccess access when saveAccess != null => access,
-          _ => null,
         },
-        isCurrent: current,
-      );
-      final writer = receipt.writer;
-      final published = await _windowSession.confirmAndPublish(
-        receipt,
         restoringSubmittedSave: resumingSave,
         operation: generation,
         isCurrent: current,
-        onRejected: () async {
+        onRejected: (_) async {
           if (_host != owner || generation != _generation) return;
           _host = null;
           _source = null;
           core.closeDocumentHost(hostHandle: owner);
         },
-        createWorkspace: (session, sessionCurrent) => RustVaultWorkspaceAccess(
-          session,
-          sessionCurrent,
-          writeAccess: writer == null || saveAccess == null
-              ? null
-              : () => saveAccess(writer),
-          onVaultRenamed: (name) {
-            if (!sessionCurrent()) return;
-            _windowSession.vaultTitle = name;
-            notifyListeners();
-          },
-          clipboard: clipboard,
-          documentEntryMetadata: documentEntryMetadata,
-          websiteLauncher: websiteLauncher,
-          attachmentExportAccess: attachmentExportAccess,
-          clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
-        ),
+        createWorkspace: (receipt, sessionCurrent) {
+          final writer = receipt.writer;
+          return RustVaultWorkspaceAccess(
+            receipt.session,
+            sessionCurrent,
+            writeAccess: writer == null || saveAccess == null
+                ? null
+                : () => saveAccess(writer),
+            onVaultRenamed: (name) {
+              if (!sessionCurrent()) return;
+              _windowSession.vaultTitle = name;
+              notifyListeners();
+            },
+            clipboard: clipboard,
+            documentEntryMetadata: documentEntryMetadata,
+            websiteLauncher: websiteLauncher,
+            attachmentExportAccess: attachmentExportAccess,
+            clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
+          );
+        },
       );
-      if (!published && !_disposed && generation == _generation) {
-        throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
+      if (receipt == null) {
+        if (!_disposed && generation == _generation) {
+          throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
+        }
+        return;
       }
       final recoveredWorkspace = workspace;
-      if (published && resumingSave && recoveredWorkspace is RustVaultWorkspaceAccess) {
+      if (resumingSave && recoveredWorkspace is RustVaultWorkspaceAccess) {
         bool sameSession() => current() && identical(workspace, recoveredWorkspace);
         try {
           await _windowSession.resumePublishedSave(

@@ -104,49 +104,53 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     return value.operation;
   }
 
-  Future<bool> confirmAndPublish(
-    VaultUnlockReceipt receipt, {
+  Future<VaultUnlockReceipt?> authenticateAndPublish({
+    required Future<VaultUnlockReceipt> Function() authenticate,
     required int operation,
     required bool Function() isCurrent,
-    required WorkspaceAccessFactory createWorkspace,
-    required Future<void> Function() onRejected,
+    required RustVaultWorkspaceAccess Function(
+      VaultUnlockReceipt receipt, bool Function() isCurrent,
+    ) createWorkspace,
+    required Future<void> Function(VaultUnlockReceipt) onRejected,
     bool restoringSubmittedSave = false,
   }) async {
+    if (!isCurrent() || !value.accepts(operation)) return null;
+    final receipt = await authenticate();
     final session = receipt.session;
     bool current() => isCurrent() &&
         value.accepts(operation) && selectedSource == session.selection;
     var published = false;
     try {
-      if (!current()) return false;
+      if (!current()) return null;
       // An accepted recovery must finish its pending save before the regular
       // session readback. Its caller still checks the recovery revision.
       if (!restoringSubmittedSave) {
         try {
           await readSessionWriteState(session, isCurrent: current);
         } on PlatformException {
-          if (!current()) return false;
+          if (!current()) return null;
           rethrow;
         }
       }
-      if (!current()) return false;
+      if (!current()) return null;
       final next = value.withSession(session);
       final access = createWorkspace(
-        session,
+        receipt,
         () => current() && identical(value, next),
       );
-      if (!current()) return false;
+      if (!current()) return null;
       vaultTitle = receipt.vaultName;
       _workspace = (window: next, access: access);
       value = next;
-      if (!identical(value, next)) return false;
+      if (!identical(value, next)) return null;
       published = current();
       if (!published) clearSession();
-      return published;
+      return published ? receipt : null;
     } finally {
       if (!published) {
         await abandonVaultUnlockReceipt(receipt);
         try {
-          await onRejected();
+          await onRejected(receipt);
         } catch (_) {
           // A revoked host may have already returned this exact grant.
         }
