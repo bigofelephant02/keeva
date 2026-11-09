@@ -89,7 +89,11 @@ Future<DraftAttachment?> stageDraftAttachment({
   if (isCurrent() && attachment != null) return attachment;
   final token = raw['token'];
   if (token is String && token.isNotEmpty && !(alreadyOwned?.call(token) ?? false)) {
-    unawaited(access.discard(token).catchError((Object _) {}));
+    try {
+      await access.discard(token);
+    } on Exception {
+      // The grant may already have been retired.
+    }
   }
   if (!isCurrent()) return null;
   throw PlatformException(
@@ -191,7 +195,10 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     _grant = null;
     _staging = null;
     if (grant != null) {
-      unawaited(grant.writer.releaseStaging(grant.session, tokens).catchError((Object _) {}));
+      unawaited(grant.writer.releaseStaging(grant.session, tokens).catchError(
+        (Object _) {},
+        test: (error) => error is Exception,
+      ));
     } else if (tokens.isNotEmpty) {
       discard?.call(tokens);
     }

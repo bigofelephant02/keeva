@@ -119,6 +119,8 @@ Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
     return WorkspaceCommitReceipt(revision, result.entryId);
   } on frb.BridgeSaveError catch (error) {
     throw saveError(error);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {
@@ -151,6 +153,8 @@ Future<int> addEntryAttachment(
     return _accepted(state, session, expectedRevision);
   } on frb.BridgeSaveError catch (error) {
     throw saveError(error);
+  } on UnimplementedError {
+    rethrow;
   } on PlatformException {
     rethrow;
   } catch (_) {

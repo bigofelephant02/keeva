@@ -20,6 +20,12 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
       });
 
   @override
-  Future<void> discard(String token) =>
-      channel.invokeMethod<void>('discardStagedAttachment', {'token': token});
+  Future<void> discard(String token) async {
+    try {
+      await channel.invokeMethod<void>('discardStagedAttachment', {'token': token});
+    } on MissingPluginException {
+      // TODO: Register staging withdrawal on hosts with native attachment input.
+      throw UnimplementedError('Attachment staging withdrawal is not registered for this host');
+    }
+  }
 }
