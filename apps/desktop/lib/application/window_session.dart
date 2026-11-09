@@ -64,6 +64,7 @@ typedef RecoveredSaveOutcome = ({PlatformException? failure, bool conflict});
 
 typedef PublishedVaultUnlock = ({
   VaultUnlockReceipt receipt,
+  RustVaultWorkspaceAccess workspace,
   RecoveredSaveOutcome? recoveredSave,
   bool Function() isCurrent,
 });
@@ -268,11 +269,20 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           identical(published.session, receipt.session) &&
           access != null &&
           identical(workspace, access);
-      final recoveredSave = restoring && access != null
+      if (access == null || !publishedIsCurrent()) {
+        await _rejectUnlock(receipt, onRejected);
+        return null;
+      }
+      final recoveredSave = restoring
           ? await _resumePublishedSave(access, publishedIsCurrent, onRecoverySaveStarted)
           : null;
+      if (!publishedIsCurrent()) {
+        await _rejectUnlock(receipt, onRejected);
+        return null;
+      }
       return (
         receipt: receipt,
+        workspace: access,
         recoveredSave: recoveredSave,
         isCurrent: publishedIsCurrent,
       );
@@ -324,16 +334,21 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       if (!published) clearSession();
       return published ? receipt : null;
     } finally {
-      if (!published) {
-        try {
-          await abandonVaultUnlockReceipt(receipt);
-        } finally {
-          try {
-            await onRejected(receipt);
-          } on Exception {
-            // A revoked host may have already returned this exact grant.
-          }
-        }
+      if (!published) await _rejectUnlock(receipt, onRejected);
+    }
+  }
+
+  Future<void> _rejectUnlock(
+    VaultUnlockReceipt receipt,
+    Future<void> Function(VaultUnlockReceipt) onRejected,
+  ) async {
+    try {
+      await abandonVaultUnlockReceipt(receipt);
+    } finally {
+      try {
+        await onRejected(receipt);
+      } on Exception {
+        // A revoked host may have already returned this exact grant.
       }
     }
   }

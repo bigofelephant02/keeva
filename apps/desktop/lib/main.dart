@@ -1788,10 +1788,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }
         }
         if (!result.isCurrent()) return;
-        final access = workspaceAccess;
-        if (access == null) return;
         await initializePublishedWorkspace(
-          access,
+          result.workspace,
           onEditingReadFailure: keepRestoredSession
               ? (issue) => resumeIssue ??= issue
               : null,
