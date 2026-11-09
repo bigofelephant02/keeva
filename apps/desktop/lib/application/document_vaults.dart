@@ -1,3 +1,4 @@
+import '../platform/directory_entry_metadata.dart';
 import '../bridge/vault_unlock.dart'
     show VaultUnlockReceipt, authenticateVaultPassword, verifyVaultUnlockSession;
 import 'package:flutter/services.dart';
@@ -52,7 +53,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.files,
     this.runtime, {
     this.clipboard,
-    this.entryMetadataDirectory,
+    this.documentEntryMetadata,
     this.websiteLauncher,
     this.attachmentExportAccess,
     this.creationAccess,
@@ -88,7 +89,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       runtime,
       windowSession: windowSession,
       clipboard: services.clipboard,
-      entryMetadataDirectory: services.entryMetadataDirectory,
+      documentEntryMetadata: services.documentEntryMetadata,
       websiteLauncher: services.websiteLauncher,
       attachmentExportAccess: services.attachmentExportAccess,
       creationAccess: services.vaultCreationAccess,
@@ -104,7 +105,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final DocumentSafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<bool> Function()? restoreRecentOnStartup;
   final SensitiveClipboard? clipboard;
-  final Future<String> Function()? entryMetadataDirectory;
+  final DocumentEntryMetadataAccess? documentEntryMetadata;
   final EntryWebsiteLauncher? websiteLauncher;
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? creationAccess;
@@ -584,7 +585,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             notifyListeners();
           },
           clipboard: clipboard,
-          entryMetadataDirectory: entryMetadataDirectory,
+          documentEntryMetadata: documentEntryMetadata,
           websiteLauncher: websiteLauncher,
           attachmentExportAccess: attachmentExportAccess,
           clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,

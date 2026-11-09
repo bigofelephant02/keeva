@@ -12,13 +12,12 @@ import '../bridge/mutations.dart';
 import '../bridge/structural_undo.dart';
 import '../bridge/master_password.dart';
 import '../platform/safe_write_access.dart';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 
 import 'vault_navigation_location.dart';
 
-import '../bridge/directory_entry_metadata.dart';
+import '../platform/directory_entry_metadata.dart';
 import '../bridge/local_entry_metadata.dart';
 import '../bridge/website.dart';
 import '../bridge/vault_settings.dart';
@@ -120,7 +119,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.session,
     this.isCurrent, {
     this.clipboard,
-    this.entryMetadataDirectory,
+    this.documentEntryMetadata,
     this.platformEntryMetadata,
     this.vaultNavigationStore,
     this.websiteLauncher,
@@ -131,27 +130,26 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.onWriteAuthorizationChanged,
     this.onVaultRenamed,
   }) : _writeAccess = writeAccess;
-  final Future<String> Function()? entryMetadataDirectory;
+  final DocumentEntryMetadataAccess? documentEntryMetadata;
   final LocalEntryMetadataRepository? platformEntryMetadata;
-  final ChannelVaultNavigationStore? vaultNavigationStore;
+  final VaultNavigationStore? vaultNavigationStore;
   Future<LocalEntryMetadataRepository>? _metadataRepository;
-  Future<DirectoryEntryMetadataStore>? _directoryStore;
+  Future<DocumentEntryMetadataStore>? _directoryStore;
 
   @override
   bool get canManageEntryMetadata =>
-      platformEntryMetadata != null || entryMetadataDirectory != null;
+      platformEntryMetadata != null || documentEntryMetadata != null;
 
-  Future<DirectoryEntryMetadataStore> _openDirectoryStore() async {
+  Future<DocumentEntryMetadataStore> _openDirectoryStore() async {
     final page = await groups(0);
     final root = page.groups.firstWhere(
       (group) => group.depth == 0 && group.parent == null,
     );
-    final directory = Directory(await entryMetadataDirectory!());
     _current();
-    return DirectoryEntryMetadataStore(directory, root.id, isCurrent);
+    return documentEntryMetadata!.open(root.id, isCurrent);
   }
 
-  Future<DirectoryEntryMetadataStore> _store() =>
+  Future<DocumentEntryMetadataStore> _store() =>
       _directoryStore ??= _openDirectoryStore();
 
   Future<LocalEntryMetadataRepository> _metadata() async =>
@@ -162,7 +160,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     _current();
     final store = vaultNavigationStore;
     if (store != null) return _read(() => store.read(session));
-    return entryMetadataDirectory != null ? (await _store()).readNavigation() : null;
+    return documentEntryMetadata != null ? (await _store()).readNavigation() : null;
   }
 
   @override
@@ -171,7 +169,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     final store = vaultNavigationStore;
     if (store != null) {
       await store.write(session, location);
-    } else if (entryMetadataDirectory != null) {
+    } else if (documentEntryMetadata != null) {
       await (await _store()).writeNavigation(location);
     }
   }

@@ -1,6 +1,7 @@
 import 'protected_clipboard.dart';
 import 'vault_navigation_store.dart';
-import '../bridge/local_entry_metadata.dart';
+import 'channel_entry_metadata.dart';
+import 'directory_entry_metadata.dart';
 import 'vault_creation_access.dart';
 import 'session_copy_access.dart';
 import 'attachment_export_access.dart';
@@ -64,8 +65,8 @@ PlatformServices createPlatformServices(
       clipboard: ClipboardRelay.forTransport(
         const ChannelSensitiveClipboard(MethodChannel('dev.keeplune/content')),
       ),
-      entryMetadataDirectory: () => _entryMetadataDirectory(
-        const MethodChannel('dev.keeplune/content'),
+      documentEntryMetadata: DirectoryEntryMetadataAccess(
+        () => _entryMetadataDirectory(const MethodChannel('dev.keeplune/content')),
       ),
       preferences: const ChannelPreferenceStorage(
         MethodChannel('dev.keeplune/content'),
@@ -96,8 +97,8 @@ PlatformServices createPlatformServices(
       clipboard: ClipboardRelay.forTransport(
         const ChannelSensitiveClipboard(MethodChannel('dev.keeplune/content')),
       ),
-      entryMetadataDirectory: () => _entryMetadataDirectory(
-        const MethodChannel('dev.keeplune/linux-documents'),
+      documentEntryMetadata: DirectoryEntryMetadataAccess(
+        () => _entryMetadataDirectory(const MethodChannel('dev.keeplune/linux-documents')),
       ),
       preferences: const JsonPreferenceStorage(
         MethodChannel('dev.keeplune/linux-documents'),

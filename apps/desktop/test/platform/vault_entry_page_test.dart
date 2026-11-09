@@ -11,6 +11,7 @@ import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/platform/directory_entry_metadata.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/preference_storage.dart';
@@ -155,7 +156,7 @@ void main() {
       locations: UnsupportedLocations(),
       runtime: UnsupportedRuntime(),
       preferences: const ChannelPreferenceStorage(channel),
-      entryMetadataDirectory: () async => '/synthetic/metadata',
+      documentEntryMetadata: DirectoryEntryMetadataAccess(() async => '/synthetic/metadata'),
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
     );
     await tester.pumpWidget(ProviderScope(

@@ -3,7 +3,12 @@ import 'package:flutter/services.dart';
 import '../application/vault_navigation_location.dart';
 import '../bridge/editing_state.dart';
 
-class ChannelVaultNavigationStore {
+abstract interface class VaultNavigationStore {
+  Future<VaultNavigationLocation?> read(BridgeUnlockState session);
+  Future<void> write(BridgeUnlockState session, VaultNavigationLocation location);
+}
+
+class ChannelVaultNavigationStore implements VaultNavigationStore {
   const ChannelVaultNavigationStore(this.channel);
 
   final MethodChannel channel;
@@ -16,6 +21,7 @@ class ChannelVaultNavigationStore {
     'selection': session.selection,
   };
 
+  @override
   Future<VaultNavigationLocation?> read(BridgeUnlockState session) async =>
       VaultNavigationLocation.parse(
         await channel.invokeMapMethod<String, dynamic>(
@@ -24,6 +30,7 @@ class ChannelVaultNavigationStore {
         ),
       );
 
+  @override
   Future<void> write(
     BridgeUnlockState session,
     VaultNavigationLocation location,

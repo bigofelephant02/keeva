@@ -1,3 +1,4 @@
+import 'directory_entry_metadata.dart';
 import 'secure_input_access.dart';
 import 'editing_authorization_access.dart';
 import 'vault_navigation_store.dart';
@@ -126,7 +127,7 @@ class PlatformServices {
     this.attachmentExportAccess,
     this.vaultCreationAccess,
     this.sessionCopyAccess,
-    this.entryMetadataDirectory,
+    this.documentEntryMetadata,
     this.entryMetadataStore,
     this.vaultNavigationStore,
     this.systemLockEvents,
@@ -158,9 +159,9 @@ class PlatformServices {
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? vaultCreationAccess;
   final SessionCopyAccess? sessionCopyAccess;
-  final Future<String> Function()? entryMetadataDirectory;
+  final DocumentEntryMetadataAccess? documentEntryMetadata;
   final EntryMetadataStore? entryMetadataStore;
-  final ChannelVaultNavigationStore? vaultNavigationStore;
+  final VaultNavigationStore? vaultNavigationStore;
   final Stream<Object?>? systemLockEvents;
   final WorkspaceWindow? workspaceWindow;
   final WorkspacePaneWidthStorage? paneWidthStorage;

@@ -4,12 +4,40 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../application/vault_navigation_location.dart';
-import 'editing_state.dart';
-import 'local_entry_metadata.dart';
+import '../bridge/editing_state.dart';
+import '../bridge/local_entry_metadata.dart';
+
+abstract interface class DocumentEntryMetadataStore implements EntryMetadataStore {
+  Future<VaultNavigationLocation?> readNavigation();
+  Future<void> writeNavigation(VaultNavigationLocation location);
+}
+
+abstract interface class DocumentEntryMetadataAccess {
+  Future<DocumentEntryMetadataStore> open(
+    String vaultId,
+    bool Function() isCurrent,
+  );
+}
+
+class DirectoryEntryMetadataAccess implements DocumentEntryMetadataAccess {
+  const DirectoryEntryMetadataAccess(this.directoryPath);
+
+  final Future<String> Function() directoryPath;
+
+  @override
+  Future<DocumentEntryMetadataStore> open(
+    String vaultId,
+    bool Function() isCurrent,
+  ) async {
+    final directory = Directory(await directoryPath());
+    if (!isCurrent()) throw PlatformException(code: 'metadata_stale');
+    return DirectoryEntryMetadataStore(directory, vaultId, isCurrent);
+  }
+}
 
 /// Local presentation metadata. The directory is supplied by the host and the
 /// vault key is the root UUID obtained from the authorized Rust session.
-class DirectoryEntryMetadataStore implements EntryMetadataStore {
+class DirectoryEntryMetadataStore implements DocumentEntryMetadataStore {
   DirectoryEntryMetadataStore(this.directory, this.vaultId, this.isCurrent);
 
   final Directory directory;
@@ -86,11 +114,13 @@ class DirectoryEntryMetadataStore implements EntryMetadataStore {
         return next;
       });
 
+  @override
   Future<VaultNavigationLocation?> readNavigation() => _locked((file) async {
     if (!await file.exists() || await file.length() > 1024) return null;
     return VaultNavigationLocation.parse(jsonDecode(await file.readAsString()));
   }, navigation: true);
 
+  @override
   Future<void> writeNavigation(VaultNavigationLocation location) => _locked(
     (file) => _replace(file, utf8.encode(jsonEncode(location.toMap()))),
     navigation: true,

@@ -103,7 +103,7 @@ Future<void> runAppPreferences({
       context: context,
       ref: ref,
       isCurrent: () => isCurrent() && (canShowForm?.call() ?? true),
-      showRestoreNavigation: services.entryMetadataDirectory != null ||
+      showRestoreNavigation: services.documentEntryMetadata != null ||
           services.entryMetadataStore != null ||
           services.vaultNavigationStore != null,
       showBackupOptions: services.safeWriteAccess != null ||
