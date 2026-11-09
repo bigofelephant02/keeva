@@ -3,9 +3,31 @@ import 'package:flutter/services.dart';
 import '../bridge/editing_state.dart';
 import '../src/rust/api.dart' show BridgeEditingAuthorization;
 
+sealed class EditingAuthorizationSelection {
+  const EditingAuthorizationSelection();
+}
+
+final class EditingDirectoryGrant extends EditingAuthorizationSelection {
+  const EditingDirectoryGrant();
+}
+
+final class EditingSessionScope extends EditingAuthorizationSelection {
+  const EditingSessionScope({
+    required this.source,
+    required this.registration,
+    required this.ticket,
+    this.previousWriter,
+    this.previousAuthority,
+  });
+
+  final int source, registration;
+  final String ticket;
+  final int? previousWriter, previousAuthority;
+}
+
 /// Owns the system file picker and the lifetime of its borrowed write scope.
 abstract interface class EditingAuthorizationAccess {
-  Future<Map<String, dynamic>?> select(
+  Future<EditingAuthorizationSelection?> select(
     String selection,
     BridgeUnlockState? session,
   );
@@ -23,17 +45,66 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
   final MethodChannel channel;
 
   @override
-  Future<Map<String, dynamic>?> select(
+  Future<EditingAuthorizationSelection?> select(
     String selection,
     BridgeUnlockState? session,
-  ) => channel.invokeMapMethod<String, dynamic>('selectVaultWriteScope', {
-    'selection': selection,
-    if (session != null) ...{
-      'host': session.host,
-      'handle': session.handle,
-      'epoch': session.epoch,
-    },
-  });
+  ) async {
+    final raw = await channel.invokeMapMethod<String, dynamic>(
+      'selectVaultWriteScope',
+      {
+        'selection': selection,
+        if (session != null) ...{
+          'host': session.host,
+          'handle': session.handle,
+          'epoch': session.epoch,
+        },
+      },
+    );
+    if (raw == null) return null;
+    if (session == null) {
+      if (raw['selection'] != selection || raw['grantOnly'] != true) throw _stale();
+      return const EditingDirectoryGrant();
+    }
+    final registration = raw['registration'];
+    if (!_positive(registration)) {
+      throw PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
+    }
+    final scopeRegistration = registration as int;
+    final source = raw['source'], ticket = raw['ticket'];
+    final previousWriter = raw['previousWriter'];
+    final previousAuthority = raw['previousAuthority'];
+    if (raw['selection'] != selection ||
+        raw['host'] != session.host ||
+        raw['handle'] != session.handle ||
+        raw['epoch'] != session.epoch ||
+        !_positive(source) ||
+        ticket is! String ||
+        ticket.isEmpty ||
+        ((previousWriter != null || previousAuthority != null) &&
+            (!_positive(previousWriter) || !_positive(previousAuthority)))) {
+      try {
+        await close(scopeRegistration, complete: false);
+      } catch (_) {
+        // The source may already have retired this exact registration.
+      }
+      throw _stale();
+    }
+    return EditingSessionScope(
+      source: source as int,
+      registration: scopeRegistration,
+      ticket: ticket,
+      previousWriter: previousWriter as int?,
+      previousAuthority: previousAuthority as int?,
+    );
+  }
+
+  static bool _positive(Object? value) =>
+      value is int && value > 0 && value <= 0x7fffffffffffffff;
+
+  static PlatformException _stale() => PlatformException(
+    code: 'core_4',
+    message: '本次授权已失效，请重新打开密码库核对；保留的修改不会被清空',
+  );
 
   @override
   Future<bool> adopt(

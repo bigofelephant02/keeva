@@ -72,59 +72,44 @@ Future<bool> authorizeVaultEditing({
   if (!isCurrent()) throw _stale();
   final scope = await access.select(selection, session);
   if (scope == null) return false;
-  if (session == null) {
-    if (!isCurrent() ||
-        scope['selection'] != selection ||
-        scope['grantOnly'] != true)
-      throw _stale();
+  if (scope is EditingDirectoryGrant) {
+    if (session != null || !isCurrent()) throw _stale();
     return true;
   }
-  if (!_positive(scope['registration']))
-    throw PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
-  final registration = scope['registration'] as int;
+  final grant = scope as EditingSessionScope;
+  final registration = grant.registration;
   frb.BridgeEditingAuthorization? value;
   bool validReceipt = false, completed = false;
   try {
-    if (!isCurrent() ||
-        scope['selection'] != selection ||
-        scope['host'] != session.host ||
-        scope['handle'] != session.handle ||
-        scope['epoch'] != session.epoch ||
-        !_positive(scope['source']) ||
-        scope['ticket'] is! String ||
-        (scope['ticket'] as String).isEmpty)
-      throw _stale();
-    final previousWriter = scope['previousWriter'],
-        previousAuthority = scope['previousAuthority'];
-    if ((previousWriter != null || previousAuthority != null) &&
-        (!_positive(previousWriter) || !_positive(previousAuthority)))
-      throw _stale();
+    if (!isCurrent() || session == null) throw _stale();
+    final previousWriter = grant.previousWriter;
+    final previousAuthority = grant.previousAuthority;
     try {
       value = await frb.authorizeVaultEditing(
         hostHandle: BigInt.from(session.host),
-        sourceHandle: BigInt.from(scope['source'] as int),
+        sourceHandle: BigInt.from(grant.source),
         registration: BigInt.from(registration),
         sessionHandle: BigInt.from(session.handle),
         epoch: BigInt.from(session.epoch),
         expectedRevision: before!.revision,
         previousWriter: previousWriter == null
             ? null
-            : BigInt.from(previousWriter as int),
+            : BigInt.from(previousWriter),
         previousAuthority: previousAuthority == null
             ? null
-            : BigInt.from(previousAuthority as int),
+            : BigInt.from(previousAuthority),
       );
       validReceipt = _matchesAuthorization(
         value,
         session: session,
-        source: scope['source'] as int,
+        source: grant.source,
         registration: registration,
         revision: before.revision,
-        previousWriter: previousWriter as int?,
+        previousWriter: previousWriter,
       );
       if (!validReceipt) throw _uncertain();
       if (!isCurrent()) throw const _AuthorizationCanceled();
-      final adopted = await access.adopt(selection, scope['ticket'] as String, value);
+      final adopted = await access.adopt(selection, grant.ticket, value);
       if (!adopted || !isCurrent()) throw const _AuthorizationCanceled();
       await _confirmAuthorization(value);
       if (!isCurrent()) throw const _AuthorizationCanceled();
@@ -137,6 +122,8 @@ Future<bool> authorizeVaultEditing({
       throw _editingError(error);
     } on _AuthorizationCanceled {
       throw _stale();
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       throw _uncertain();
     }
