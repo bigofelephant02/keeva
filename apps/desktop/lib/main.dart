@@ -1199,7 +1199,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> initializePublishedWorkspace(
     RustVaultWorkspaceAccess access, {
-    Future<void> Function()? prepareEditing,
+    void Function(PlatformException)? onEditingReadFailure,
   }) {
     final started = operation;
     bool current() => mounted &&
@@ -1210,7 +1210,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       isCurrent: current,
       prepare: () async {
         await loadEntryMetadata();
-        if (current()) await prepareEditing?.call();
+        if (!current() || (access.writeAccess == null && access.authorizeWrite == null)) return;
+        try {
+          await refreshEditingState();
+        } on PlatformException catch (failure) {
+          if (!current()) return;
+          if (onEditingReadFailure == null) rethrow;
+          onEditingReadFailure(failure);
+        }
       },
       loadGroups: loadGroups,
       loadEntries: () => page(0, started: started),
@@ -1223,9 +1230,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void initState() {
     super.initState();
     FocusManager.instance.addListener(undoFocusChanged);
-    final published = ownsSession ? null : workspaceAccess;
-    if (published case final access?) {
-      unawaited(initializePublishedWorkspace(access));
+    if (workspaceAccess case final access?) {
+      unawaited(initializePublishedWorkspace(
+        access,
+        onEditingReadFailure: (issue) => setState(() => failure(issue)),
+      ));
     }
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
@@ -1793,14 +1802,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (access == null) return;
         await initializePublishedWorkspace(
           access,
-          prepareEditing: () async {
-            try {
-              await refreshEditingState();
-            } on PlatformException catch (issue) {
-              if (!keepRestoredSession) rethrow;
-              resumeIssue ??= issue;
-            }
-          },
+          onEditingReadFailure: keepRestoredSession
+              ? (issue) => resumeIssue ??= issue
+              : null,
         );
         if (result.isCurrent() && resumeIssue != null) {
           setState(() => error = state_bridge.submittedSaveFailureMessage(
