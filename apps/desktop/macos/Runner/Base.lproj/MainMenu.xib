@@ -94,21 +94,6 @@
                                     <action selector="openRecentVault:" target="Voe-Tx-rLC" id="KFA-V1-RECENT" />
                                 </connections>
                             </menuItem>
-                            <menuItem title="恢复未保存的修改…" id="KFI-00-010A">
-                                <connections>
-                                    <action selector="recoverDrafts:" target="Voe-Tx-rLC" id="KFA-00-010A" />
-                                </connections>
-                            </menuItem>
-                            <menuItem title="保存" keyEquivalent="s" id="KFI-00-002">
-                                <connections>
-                                    <action selector="saveVault:" target="Voe-Tx-rLC" id="KFA-00-002" />
-                                </connections>
-                            </menuItem>
-                            <menuItem title="浏览密码库备份…" id="KFI-BBK-001">
-                                <connections>
-                                    <action selector="browseVaultBackups:" target="Voe-Tx-rLC" id="KFA-BBK-001" />
-                                </connections>
-                            </menuItem>
                             <menuItem title="当前密码库设置…" id="KFI-VST-001">
                                 <connections>
                                     <action selector="showVaultSettings:" target="Voe-Tx-rLC" id="KFA-VST-001" />
@@ -232,18 +217,6 @@
                                 <modifierMask key="keyEquivalentModifierMask" />
                                 <connections>
                                     <action selector="arrangeInFront:" target="-1" id="DRN-fu-gQh" />
-                                </connections>
-                            </menuItem>
-                        </items>
-                    </menu>
-                </menuItem>
-                <menuItem title="帮助" id="EPT-qC-fAb">
-                    <modifierMask key="keyEquivalentModifierMask" />
-                    <menu key="submenu" title="帮助" systemMenu="help" id="rJ0-wn-3NY">
-                        <items>
-                            <menuItem title="Keelune 使用说明" id="KFI-00-011">
-                                <connections>
-                                    <action selector="showHelp:" target="Voe-Tx-rLC" id="KFA-00-011" />
                                 </connections>
                             </menuItem>
                         </items>

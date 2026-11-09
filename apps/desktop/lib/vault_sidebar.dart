@@ -75,8 +75,6 @@ class VaultSidebarPane extends StatelessWidget {
             ? null
             : (group, row) => _groupDragSurface(group, row, commands, dragScope),
       ),
-      if (!groups.any((group) => group.parent == null))
-        _vaultActionsMenu(commands),
     ],
     footer: footer,
   );
@@ -258,42 +256,6 @@ class VaultRecentEntriesItem extends StatelessWidget {
   );
 }
 
-Map<AppCommand, String> _vaultActions(ActionRegistry commands) => {
-  for (final (command, label) in [
-    (AppCommand.settings, '设置…'),
-    (AppCommand.vaultSettings, '当前密码库设置…'),
-    (AppCommand.open, '打开密码库…'),
-    (AppCommand.openRecent, '切换密码库…'),
-    (AppCommand.newVault, '新建密码库…'),
-    (AppCommand.closeVault, '关闭当前密码库'),
-    (AppCommand.save, '保存'),
-    (AppCommand.backupList, '浏览备份…'),
-    (AppCommand.recoveries, '恢复未保存的修改…'),
-    (AppCommand.undo, '撤销'),
-    (AppCommand.redo, '重做'),
-  ])
-    if (commands.bindings.containsKey(command)) command: label,
-};
-
-Widget _vaultActionsMenu(ActionRegistry commands) {
-  final actions = _vaultActions(commands);
-  return KMenu<AppCommand>(
-    key: const Key('workspace-vault-actions'),
-    tooltip: '密码库操作',
-    enabled: actions.keys.any(commands.isEnabled),
-    icon: const Icon(Icons.more_horiz),
-    itemBuilder: (_) => [
-      for (final action in actions.entries)
-        KMenuItem(
-          value: action.key,
-          enabled: commands.isEnabled(action.key),
-          child: Text(action.value),
-        ),
-    ],
-    onSelected: (command) => unawaited(commands.invoke(command)),
-  );
-}
-
 Widget? vaultSidebarGroupActions({
   required ActionRegistry commands,
   required String id,
@@ -304,8 +266,7 @@ Widget? vaultSidebarGroupActions({
   required int depth,
   required bool selected,
 }) {
-  final vaultActions = root ? _vaultActions(commands) : const <AppCommand, String>{};
-  if (vaultActions.isEmpty && (!writable || (depth > 1 && !selected))) return null;
+  if (!writable || (depth > 1 && !selected)) return null;
   final actions = <Object, String>{
     if (writable) ...{
       if (!recycleBin && !recycled)
@@ -320,11 +281,9 @@ Widget? vaultSidebarGroupActions({
       } else if (!root)
         GroupOperation.trash: '移入回收站',
     },
-    ...vaultActions,
   };
 
   bool enabled(Object action) => switch (action) {
-    AppCommand() => commands.isEnabled(action),
     GroupEditorRequest() => commands.isArgumentEnabled(groupEditorCommand, action),
     GroupOperation() => commands.isArgumentEnabled(
       groupOperationCommand,
@@ -333,9 +292,9 @@ Widget? vaultSidebarGroupActions({
     _ => false,
   };
 
-  final label = root && !writable ? '密码库操作' : '分组操作';
+  const label = '分组操作';
   return KMenu<Object>(
-    key: root ? const Key('workspace-vault-actions') : null,
+    key: root ? const Key('workspace-root-group-actions') : null,
     tooltip: label,
     icon: Icon(Icons.more_vert, semanticLabel: label),
     iconSize: 16,
@@ -349,9 +308,7 @@ Widget? vaultSidebarGroupActions({
         ),
     ],
     onSelected: (action) {
-      if (action is AppCommand) {
-        unawaited(commands.invoke(action));
-      } else if (action is GroupEditorRequest) {
+      if (action is GroupEditorRequest) {
         unawaited(commands.invokeArgument(groupEditorCommand, action));
       } else if (action is GroupOperation) {
         unawaited(commands.invokeArgument(

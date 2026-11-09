@@ -26,6 +26,7 @@ enum PlatformCapability {
   documentEntry,
   documentCreation,
   nativeWindowChrome,
+  systemAppMenu,
 }
 
 class PlatformFailure implements Exception {

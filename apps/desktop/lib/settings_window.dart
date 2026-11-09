@@ -23,8 +23,7 @@ AppPreferences? _preferences(Object? raw) {
 Map<String, dynamic>? _settingsSnapshot(Object? raw) {
   if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
   final snapshot = Map<String, dynamic>.from(raw);
-  if (snapshot['canBrowseBackups'] is! bool ||
-      snapshot['quickUnlockAvailable'] is! bool ||
+  if (snapshot['quickUnlockAvailable'] is! bool ||
       snapshot['presentation'] is! String ||
       (snapshot['presentation'] as String).isEmpty ||
       (snapshot['presentation'] as String).length > 128 ||
@@ -68,7 +67,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   String? locationError;
   int locationRevision = 0;
   BackupLocationSnapshot? deferredLocation;
-  bool saving = false, canBrowseBackups = false;
+  bool saving = false;
   bool? quickUnlockAvailable;
   QuickUnlockPresentation? quickUnlock;
   String? presentation;
@@ -130,7 +129,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   }) {
     bool reject() {
       setState(() {
-        canBrowseBackups = false;
         quickUnlock = null;
       });
       return false;
@@ -156,7 +154,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         actionError = null;
       }
       latestSnapshot = snapshot;
-      canBrowseBackups = snapshot['canBrowseBackups'] as bool;
       quickUnlockAvailable = snapshot['quickUnlockAvailable'] as bool;
       quickUnlock = QuickUnlockPresentation.parse(snapshot['quickUnlock']);
       presentation = snapshot['presentation'] as String;
@@ -399,7 +396,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       if (!current()) return;
       if (raw == null ||
           raw['presentation'] != origin ||
-          raw['canBrowseBackups'] is! bool ||
           raw['quickUnlockAvailable'] is! bool ||
           raw['accent'] is! int ||
           _preferences(raw['preferences']) == null)
@@ -474,20 +470,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
             quickUnlock?.configured != enabled)
           setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
       }
-    }
-  }
-
-  Future<void> browseBackups() async {
-    if (!canBrowseBackups || saving || changingLocation) return;
-    try {
-      final accepted = await settingsWindowChannel.invokeMethod<bool>(
-        'vaultAction',
-        'browseBackups',
-      );
-      if (mounted && accepted != true)
-        setState(() => actionError = '当前无法打开该操作，请先解锁密码库并完成正在进行的操作。');
-    } catch (_) {
-      if (mounted) setState(() => actionError = '无法打开该操作，请重试');
     }
   }
 
@@ -570,8 +552,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                         quickUnlock: quickUnlock,
                         onQuickUnlockChanged: (enabled) =>
                             unawaited(changeQuickUnlock(enabled)),
-                        canBrowseBackups: canBrowseBackups,
-                        onBrowseBackups: browseBackups,
                       ),
                     ),
                   ),

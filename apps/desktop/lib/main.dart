@@ -31,7 +31,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'bridge/backup_browser.dart';
 import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_discard.dart' as recovery_discard;
 import 'bridge/vault_creation.dart' as vault_creation;
@@ -68,7 +67,6 @@ import 'settings_window.dart';
 import 'vault_settings_dialog.dart';
 import 'bridge/vault_settings.dart';
 import 'bridge/vault_unlock.dart';
-import 'help_dialog.dart';
 import 'recovery_picker.dart';
 import 'recent_vault_picker.dart';
 import 'protected_clipboard.dart';
@@ -1160,16 +1158,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   mounted && !busy && !editing && !leaving && !creatingVault,
               execute: newVault,
             ),
-            AppCommand.backupList: CommandBinding(
-              enabled: () => mounted && !busy && !editing && !leaving &&
-                  (workspaceAccess?.backupReadAccess != null ||
-                      ref.read(platformServicesProvider).backupReadAccess != null),
-              execute: showBackupList,
-            ),
-            AppCommand.help: CommandBinding(
-              enabled: () => mounted && !busy && !editing && !leaving,
-              execute: showHelp,
-            ),
             if (ref.read(platformServicesProvider).recoveryCatalogAccess != null)
               AppCommand.recoveries: CommandBinding(
                 enabled: () => mounted && !busy && !editing && !leaving,
@@ -1226,21 +1214,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   canWriteVault &&
                   !busy &&
                   !leaving &&
-                  (workspaceOpen
-                      ? !workspaceSaving &&
-                            !draftDialogs.isOpen &&
-                            !workspaceGenerating &&
-                            !selectingWorkspaceAttachment &&
-                            !workspaceLoading &&
-                            !workspaceSubmissionBlocked
-                      : dirty && !editing),
-              execute: () async {
-                if (workspaceOpen) {
-                  await saveEntryWorkspace();
-                } else {
-                  await save();
-                }
-              },
+                  workspaceOpen &&
+                  !workspaceSaving &&
+                  !draftDialogs.isOpen &&
+                  !workspaceGenerating &&
+                  !selectingWorkspaceAttachment &&
+                  !workspaceLoading &&
+                  !workspaceSubmissionBlocked,
+              execute: saveEntryWorkspace,
             ),
           },
           captureContext: () => (operation, token, selectionRequest),
@@ -1739,70 +1720,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> showBackupList() async {
-    if (busy || editing || leaving) return;
-    final access = workspaceAccess?.backupReadAccess ??
-        ref.read(platformServicesProvider).backupReadAccess;
-    if (access == null) return;
-    final started = operation, selection = sourceSelection;
-    final session = token;
-    final workspace = workspaceAccess;
-    bool isCurrent() =>
-        mounted &&
-        started == operation &&
-        selection == sourceSelection &&
-        identical(session, token);
-    setState(() => editing = true);
-    try {
-      if (workspace != null) {
-        final ready = await prepareBackupBrowser(
-          isCurrent: isCurrent,
-          onBusyChanged: (preparing) => setState(() {
-            busy = preparing;
-            if (preparing) error = null;
-          }),
-          prepare: () {
-            requireConfirmedMutationState();
-            return workspace.prepareBackupRevision(
-              isCommandCurrent: isCurrent,
-              save: (revision) async {
-                await saveBoundSession(session!, expectedRevision: revision.toInt());
-                if (isCurrent()) setState(() => dirty = false);
-              },
-            );
-          },
-          presentRetry: (builder) => showBackupDialog<bool>(
-            context: context,
-            builder: builder,
-          ),
-        );
-        if (!ready) return;
-      }
-      await browseBackups(
-        access: access,
-        selection: selection,
-        session: workspace?.session,
-        isCurrent: isCurrent,
-        present: <T>(builder) => showBackupDialog<T>(
-          context: context,
-          builder: builder,
-        ),
-        restore: workspace?.writeAccess == null || workspace?.onBackupRestored == null
-            ? null
-            : restoreBackup,
-        unavailableRestoreHint: workspace == null
-            ? '解锁当前密码库后，可重新浏览并恢复备份。'
-            : workspace.writeAccess == null
-            ? '可以校验备份内容。'
-            : null,
-      );
-    } on PlatformException catch (e) {
-      if (isCurrent()) setState(() => failure(e));
-    } finally {
-      if (mounted && started == operation) setState(() => editing = false);
-    }
-  }
-
   Future<T?> showBackupDialog<T>({
     required BuildContext context,
     required WidgetBuilder builder,
@@ -1852,100 +1769,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
       },
     );
-  }
-
-  Future<void> restoreBackup(
-    BackupReadScope scope,
-    BridgeBackupVerification verification,
-    String password,
-  ) async {
-    if (busy || leaving || workspaceOpen) return;
-    final request = operation, selection = sourceSelection, session = token;
-    final workspace = workspaceAccess;
-    final reopenRestored = workspace?.onBackupRestored;
-    if (workspace == null || reopenRestored == null) return;
-    bool isCurrent() =>
-        mounted &&
-        request == operation &&
-        selection == sourceSelection &&
-        identical(session, token);
-    try {
-      requireConfirmedMutationState();
-    } on PlatformException catch (error) {
-      if (isCurrent()) setState(() => failure(error));
-      backupDialogs.close();
-      return;
-    }
-    Future<bool> reopen({required bool uncertain}) async {
-      backupDialogs.close();
-      return reopenRestored(uncertain: uncertain);
-    }
-
-    bool restored = false, restoring = false;
-    try {
-      restored = await confirmAndRestoreBackup(
-        session: workspace.session,
-        requireWriter: workspace.authorizeWrite == null,
-        isCurrent: isCurrent,
-        present: (builder) => showBackupDialog<bool>(
-          context: context,
-          builder: builder,
-        ),
-        onPreparationFailure: (error) {
-          setState(() => failure(error));
-          backupDialogs.close();
-        },
-        restore: (revision) {
-          restoring = true;
-          setState(() => busy = true);
-          return workspace.restoreBackup(
-            scope,
-            verification,
-            password,
-            revision,
-            isCommandCurrent: isCurrent,
-          );
-        },
-      );
-      if (!restored || !isCurrent()) return;
-      await finishRestoredBackup(
-        context: context,
-        reopen: () => reopen(uncertain: false),
-      );
-    } on PlatformException catch (e) {
-      if (!mounted || request != operation) return;
-      if (restored || e.code == 'core_15') {
-        await reopen(uncertain: true);
-        return;
-      }
-      if (!isCurrent()) return;
-      await showBackupDialog<void>(
-        context: context,
-        builder: (dialog) => backupRestoreFailureDialog(dialog, e),
-      );
-    } finally {
-      if (restoring && mounted && request == operation) setState(() => busy = false);
-    }
-  }
-
-  Future<void> showHelp() async {
-    if (busy || editing || leaving) return;
-    final started = operation;
-    setState(() {
-      editing = true;
-    });
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
-        editorContext = context;
-        return const HelpDialog();
-      },
-    );
-    editorContext = null;
-    if (mounted && started == operation)
-      setState(() {
-        editing = false;
-      });
   }
 
   Future<void> showRecoveries() async {
@@ -6092,6 +5915,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
       },
     ),
+    showAppActions: !services.supports(PlatformCapability.systemAppMenu),
     paneWidthStorage: services.paneWidthStorage ?? workspaceWindow,
     onEditorBack: () => unawaited(closeEntryWorkspace()),
     sidebar: (_, layout, onEntries) => sidebarPane(

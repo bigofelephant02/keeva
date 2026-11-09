@@ -142,6 +142,7 @@ class VaultWorkspaceBody extends StatefulWidget {
     this.preferredListWidth = VaultWorkspaceLayout.defaultListWidth,
     this.toolbarTitle,
     this.toolbarCommands,
+    this.showAppActions = false,
     this.notices = const [],
     this.onBack,
     this.onEditorBack,
@@ -165,6 +166,7 @@ class VaultWorkspaceBody extends StatefulWidget {
     required WidgetBuilder inspector,
     WorkspacePaneWidthStorage? paneWidthStorage,
     bool showToolbar = true,
+    bool showAppActions = false,
     List<Widget> notices = const [],
     VoidCallback? onEditorBack,
   }) {
@@ -182,6 +184,7 @@ class VaultWorkspaceBody extends StatefulWidget {
           editorOpen: editorOpen,
           toolbarTitle: title,
           toolbarCommands: showToolbar ? commands : null,
+          showAppActions: showAppActions,
           notices: notices,
           paneWidthStorage: paneWidthStorage,
           onBack: back,
@@ -236,6 +239,7 @@ class VaultWorkspaceBody extends StatefulWidget {
   final WorkspacePaneBuilder sidebar, entries, detail;
   final String? toolbarTitle;
   final ActionRegistry? toolbarCommands;
+  final bool showAppActions;
   final List<Widget> notices;
   final VoidCallback? onBack, onEditorBack;
   final WorkspacePaneWidthStorage? paneWidthStorage;
@@ -353,6 +357,8 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
             VaultWorkspaceToolbar(
               title: widget.toolbarTitle ?? '密码库',
               commands: commands,
+              showAppActions: widget.showAppActions,
+              compact: layout.narrow,
               returnFrom: returnFrom,
               onBack: layout.narrow && widget.editorOpen
                   ? widget.onEditorBack
@@ -421,12 +427,15 @@ class VaultWorkspaceToolbar extends StatelessWidget
     required this.commands,
     this.returnFrom,
     this.onBack,
+    this.showAppActions = false,
+    this.compact = false,
   });
 
   final String title;
   final NavigationPane? returnFrom;
   final ActionRegistry commands;
   final VoidCallback? onBack;
+  final bool showAppActions, compact;
 
   @override
   Size get preferredSize => const Size.fromHeight(48);
@@ -434,6 +443,18 @@ class VaultWorkspaceToolbar extends StatelessWidget
   @override
   Widget build(BuildContext context) {
     final lock = commands.callback(AppCommand.lock);
+    final actions = {
+      for (final (command, label) in [
+        if (compact) (AppCommand.settings, '设置…'),
+        (AppCommand.open, '打开密码库…'),
+        (AppCommand.openRecent, '切换密码库…'),
+        (AppCommand.newVault, '新建密码库…'),
+        (AppCommand.vaultSettings, '当前密码库设置…'),
+        if (compact) (AppCommand.lock, '锁定密码库'),
+        (AppCommand.closeVault, '关闭密码库'),
+      ])
+        if (commands.bindings.containsKey(command)) command: label,
+    };
     return SizedBox(
       height: preferredSize.height,
       child: Column(
@@ -473,7 +494,7 @@ class VaultWorkspaceToolbar extends StatelessWidget
                     icon: const Icon(Icons.add),
                     onPressed: commands.callback(AppCommand.newEntry),
                   ),
-                  Semantics(
+                  if (!compact || !showAppActions) Semantics(
                     container: true,
                     button: true,
                     label: '锁定密码库',
@@ -487,6 +508,28 @@ class VaultWorkspaceToolbar extends StatelessWidget
                       onPressed: lock,
                     ),
                   ),
+                  if (showAppActions && !compact)
+                    KIconButton(
+                      tooltip: '设置',
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: commands.callback(AppCommand.settings),
+                    ),
+                  if (showAppActions && actions.isNotEmpty)
+                    KMenu<AppCommand>(
+                      key: const Key('workspace-vault-actions'),
+                      tooltip: '更多操作',
+                      icon: const Icon(Icons.more_horiz),
+                      enabled: actions.keys.any(commands.isEnabled),
+                      itemBuilder: (_) => [
+                        for (final action in actions.entries)
+                          KMenuItem(
+                            value: action.key,
+                            enabled: commands.isEnabled(action.key),
+                            child: Text(action.value),
+                          ),
+                      ],
+                      onSelected: (command) => unawaited(commands.invoke(command)),
+                    ),
                 ],
               ),
             ),

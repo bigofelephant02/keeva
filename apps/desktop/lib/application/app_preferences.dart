@@ -57,10 +57,9 @@ class AppPreferencesController extends Notifier<AppPreferences> {
 }
 
 /// Presents the same Flutter form from any in-window workspace.
-Future<AppCommand?> _openWorkspacePreferences({
+Future<void> _openWorkspacePreferences({
   required BuildContext context,
   required WidgetRef ref,
-  required bool canBrowseBackups,
   required bool Function() isCurrent,
   required bool showRestoreNavigation,
   required bool showBackupOptions,
@@ -69,9 +68,8 @@ Future<AppCommand?> _openWorkspacePreferences({
 }) async {
   final preferences = ref.read(appPreferencesProvider.notifier);
   await preferences.loaded;
-  if (!context.mounted || !isCurrent()) return null;
+  if (!context.mounted || !isCurrent()) return;
 
-  AppCommand? requested;
   await showPreferencesAutosaveDialog(
     context: context,
     initial: ref.read(appPreferencesProvider),
@@ -80,14 +78,9 @@ Future<AppCommand?> _openWorkspacePreferences({
     showBackupOptions: showBackupOptions,
     useRootNavigator: useRootNavigator,
     onDialogOpened: onDialogOpened,
-    onBrowseBackups: canBrowseBackups
-        ? () => requested = AppCommand.backupList
-        : null,
   );
-  return requested;
 }
 
-/// Runs the standard settings command, including actions selected in the form.
 Future<void> runAppPreferences({
   required BuildContext context,
   required WidgetRef ref,
@@ -106,13 +99,11 @@ Future<void> runAppPreferences({
     return;
   }
 
-  AppCommand? requested;
   onOpenChanged(true);
   try {
-    requested = await _openWorkspacePreferences(
+    await _openWorkspacePreferences(
       context: context,
       ref: ref,
-      canBrowseBackups: commands.isEnabled(AppCommand.backupList),
       isCurrent: () => isCurrent() && (canShowForm?.call() ?? true),
       showRestoreNavigation: services.entryMetadataDirectory != null ||
           services.entryMetadataStore != null ||
@@ -125,5 +116,4 @@ Future<void> runAppPreferences({
   } finally {
     onOpenChanged(false);
   }
-  if (requested != null && isCurrent()) await commands.invoke(requested);
 }

@@ -109,7 +109,10 @@ PlatformServices createPlatformServices(
     final window = MacosWorkspaceWindow(const MethodChannel('dev.keeplune/core'));
     return PlatformServices(
       capabilities: {
-        if (nativeWindowChrome) PlatformCapability.nativeWindowChrome,
+        if (nativeWindowChrome) ...{
+          PlatformCapability.nativeWindowChrome,
+          PlatformCapability.systemAppMenu,
+        },
         PlatformCapability.vaultLocations,
         PlatformCapability.recentLocations,
         PlatformCapability.coreRuntime,

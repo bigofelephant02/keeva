@@ -8,13 +8,10 @@ class WorkspaceNativeCommands {
   final ActionRegistry registry;
 
   static const _commands = <String, AppCommand>{
-    'helpRequested': AppCommand.help,
-    'recoveryRequested': AppCommand.recoveries,
     'undoRequested': AppCommand.undo,
     'redoRequested': AppCommand.redo,
     'findRequested': AppCommand.find,
     'newEntryRequested': AppCommand.newEntry,
-    'saveRequested': AppCommand.save,
     'openRequested': AppCommand.open,
     'openRecentRequested': AppCommand.openRecent,
     'newRequested': AppCommand.newVault,
@@ -23,7 +20,6 @@ class WorkspaceNativeCommands {
     'toggleSidebarRequested': AppCommand.toggleSidebar,
     'lockRequested': AppCommand.lock,
     'closeVaultRequested': AppCommand.closeVault,
-    'backupListRequested': AppCommand.backupList,
   };
   Map<String, bool> availability() => {
     for (final entry in _commands.entries)
@@ -50,11 +46,9 @@ class WorkspaceNativeCommands {
     const scoped = {
       AppCommand.find,
       AppCommand.newEntry,
-      AppCommand.save,
       AppCommand.vaultSettings,
       AppCommand.toggleSidebar,
       AppCommand.closeVault,
-      AppCommand.backupList,
     };
     if (selectionAction || undoAction || scoped.contains(command)) {
       if (arguments is! Map ||

@@ -4,12 +4,11 @@ import Foundation
 // decides whether a vault operation is valid. Never retain arguments or values.
 struct NativeCommandAvailability {
   static let names: Set<String> = [
-    "helpRequested", "recoveryRequested",
     "undoRequested", "redoRequested", "findRequested", "newEntryRequested",
-    "saveRequested", "openRequested", "openRecentRequested", "newRequested",
+    "openRequested", "openRecentRequested", "newRequested",
     "settingsRequested", "vaultSettingsRequested",
     "toggleSidebarRequested", "lockRequested",
-    "backupListRequested", "closeVaultRequested"
+    "closeVaultRequested"
   ]
   private var enabled: Set<String> = []
   private(set) var documentEdited = false

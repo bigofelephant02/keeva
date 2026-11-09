@@ -181,8 +181,6 @@ class PreferencesForm extends StatelessWidget {
     this.showRestoreOptions = true,
     this.showRestoreNavigation = true,
     this.showBackupOptions = true,
-    this.canBrowseBackups = false,
-    this.onBrowseBackups,
     this.backupLocation,
     this.onChooseBackupLocation,
     this.onUseDefaultBackupLocation,
@@ -198,13 +196,12 @@ class PreferencesForm extends StatelessWidget {
   final BackupLocationSnapshot? backupLocation;
   final VoidCallback? onChooseBackupLocation, onUseDefaultBackupLocation;
   final AppPreferences value;
-  final bool enabled, canUseVaultActions, canBrowseBackups;
+  final bool enabled, canUseVaultActions;
   final bool showRestoreOptions, showRestoreNavigation, showBackupOptions;
   final bool? quickUnlockAvailable;
   final QuickUnlockPresentation? quickUnlock;
   final ValueChanged<bool>? onQuickUnlockChanged;
   final ValueChanged<AppPreferences> onChanged;
-  final VoidCallback? onBrowseBackups;
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -335,7 +332,7 @@ class PreferencesForm extends StatelessWidget {
       const Text('只清理由 Keelune 复制且未被替换的内容。修改此选项会立即清除仍属于 Keelune 的复制内容。'),
       const SizedBox(height: 24),
       const Divider(height: 24),
-      if (showBackupOptions || onBrowseBackups != null) ...[
+      if (showBackupOptions) ...[
         Text('备份', style: Theme.of(context).textTheme.titleSmall),
         if (backupLocation case final location?) ...[
           const SizedBox(height: 12),
@@ -420,14 +417,6 @@ class PreferencesForm extends StatelessWidget {
                         );
                     },
             ),
-        ],
-        if (onBrowseBackups != null) ...[
-          const SizedBox(height: 12),
-          KTextAction(
-            key: const Key('settings-browse-backups'),
-            onPressed: enabled && canBrowseBackups ? onBrowseBackups : null,
-            child: const Text('浏览备份…'),
-          ),
         ],
       ],
       if (quickUnlockAvailable != null) ...[
@@ -521,7 +510,6 @@ Future<void> showPreferencesAutosaveDialog({
   required bool showRestoreNavigation,
   bool showBackupOptions = false,
   bool useRootNavigator = true,
-  VoidCallback? onBrowseBackups,
   ValueChanged<BuildContext>? onDialogOpened,
 }) => showDialog<void>(
   context: context,
@@ -529,19 +517,11 @@ Future<void> showPreferencesAutosaveDialog({
   barrierDismissible: false,
   builder: (dialog) {
     onDialogOpened?.call(dialog);
-    void closeAndInvoke(VoidCallback action) {
-      Navigator.pop(dialog);
-      action();
-    }
-
     return PreferencesAutosaveDialog(
       initial: initial,
       save: save,
       showRestoreNavigation: showRestoreNavigation,
       showBackupOptions: showBackupOptions,
-      onBrowseBackups: onBrowseBackups == null
-          ? null
-          : () => closeAndInvoke(onBrowseBackups),
     );
   },
 );
@@ -553,13 +533,11 @@ class PreferencesAutosaveDialog extends StatefulWidget {
     required this.save,
     required this.showRestoreNavigation,
     this.showBackupOptions = false,
-    this.onBrowseBackups,
   });
 
   final AppPreferences initial;
   final Future<AppPreferences> Function(AppPreferences) save;
   final bool showRestoreNavigation, showBackupOptions;
-  final VoidCallback? onBrowseBackups;
 
   @override
   State<PreferencesAutosaveDialog> createState() =>
@@ -608,8 +586,6 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
                 enabled: !saving,
                 showRestoreNavigation: widget.showRestoreNavigation,
                 showBackupOptions: widget.showBackupOptions,
-                onBrowseBackups: widget.onBrowseBackups,
-                canBrowseBackups: !saving && error == null,
                 onChanged: save,
               ),
               const SizedBox(height: 16),
