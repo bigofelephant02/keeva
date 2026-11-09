@@ -123,6 +123,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   int get _generation => _windowSession.value.operation;
   late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     files: files,
+    adopt: _adopt,
     currentSelection: () => sourceSelection,
     retainedSelection: () => _document?.id,
     onRememberFailure: (message) {
@@ -217,7 +218,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         isCurrent: current,
         prepare: () => _finishSubmittedChanges(generation),
         onPrepared: cancelCreation,
-        adopt: _adopt,
       );
     });
     return ran && finished;
@@ -323,7 +323,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         location.selection,
         read: files.refresh,
         isCurrent: current,
-        adopt: _adopt,
         afterAdoption: (retained) async {
           if (identical(_creationAttempt, creation)) cancelCreation();
           if (!retained()) return;
@@ -353,7 +352,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           document.id,
           read: files.refresh,
           isCurrent: () => !_disposed && generation == _generation,
-          adopt: _adopt,
           remember: false,
           afterAdoption: (retained) => _unlock(password, generation, retained),
         );

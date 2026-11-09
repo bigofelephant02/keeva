@@ -251,6 +251,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ref.read(platformServicesProvider).requireVaultLocations();
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     files: vaultLocations,
+    adopt: adoptLocation,
     currentSelection: () => sourceSelection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     onReleased: clearReleasedLocation,
@@ -1689,7 +1690,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             vaultReselectionAvailable = false;
           });
         },
-        adopt: adoptLocation,
       ));
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
@@ -3247,7 +3247,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       result.location,
       isCurrent: () => currentIntent() &&
           (sourceSelection == originalSelection || sourceSelection == selection),
-      adopt: adoptLocation,
       afterAdoption: (_) => unlockWithRecovery(suppliedSecret: result.password),
     );
   }

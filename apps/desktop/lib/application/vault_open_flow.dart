@@ -8,17 +8,20 @@ import 'action_registry.dart';
 class VaultOpenFlow<T extends VaultLocation> {
   VaultOpenFlow({
     required VaultSelectionAccess<T> files,
+    required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
     required String? Function() currentSelection,
     required String? Function() retainedSelection,
     void Function(String)? onReleased,
     required void Function(String) onRememberFailure,
   }) : _files = files,
+       _adopt = adopt,
        _currentSelection = currentSelection,
        _retainedSelection = retainedSelection,
        _onReleased = onReleased,
        _onRememberFailure = onRememberFailure;
 
   final VaultSelectionAccess<T> _files;
+  final FutureOr<void> Function(T, bool Function()) _adopt;
   final String? Function() _currentSelection;
   final String? Function() _retainedSelection;
   final void Function(String)? _onReleased;
@@ -47,7 +50,6 @@ class VaultOpenFlow<T extends VaultLocation> {
     Future<bool> Function()? prepare,
     void Function()? onPrepared,
     bool Function()? startupIsCurrent,
-    required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
   }) async {
     final bool Function()? current;
     if (startupIsCurrent == null) {
@@ -67,19 +69,18 @@ class VaultOpenFlow<T extends VaultLocation> {
             () => _files.reopen(recentId, currentSelection: selection),
           );
     if (selected == null) return current();
-    return adoptSelection(selected, isCurrent: current, adopt: adopt);
+    return adoptSelection(selected, isCurrent: current);
   }
 
   Future<bool> adoptSelection(
     T selected, {
     required bool Function() isCurrent,
-    required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
     bool remember = true,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
     try {
       if (!isCurrent()) return false;
-      await adopt(selected, isCurrent);
+      await _adopt(selected, isCurrent);
       if (remember) await _rememberAdoptedSelection(selected, isCurrent);
     } finally {
       await releaseUnretained(selected);
@@ -112,7 +113,6 @@ class VaultOpenFlow<T extends VaultLocation> {
     String? selection, {
     required Future<T> Function(String) read,
     required bool Function() isCurrent,
-    required FutureOr<void> Function(T, bool Function() isCurrent) adopt,
     bool remember = true,
     Future<void> Function(bool Function() isCurrent)? afterAdoption,
   }) async {
@@ -128,7 +128,6 @@ class VaultOpenFlow<T extends VaultLocation> {
     return adoptSelection(
       selected,
       isCurrent: isCurrent,
-      adopt: adopt,
       remember: remember,
       afterAdoption: afterAdoption,
     );
