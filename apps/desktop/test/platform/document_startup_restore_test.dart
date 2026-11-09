@@ -1074,7 +1074,7 @@ void main() {
           return stored;
         case 'writeLastOpened':
           stored = call.arguments as String;
-          return null;
+          return stored;
         default:
           fail('unexpected recent storage call');
       }
@@ -1165,7 +1165,7 @@ void main() {
           return recent;
         case 'writeLastOpened':
           recent = call.arguments as String;
-          return null;
+          return recent;
       }
       calls.add(call.method);
       const source = {'host': 1, 'source': 2};

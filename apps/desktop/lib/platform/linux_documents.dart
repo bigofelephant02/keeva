@@ -56,8 +56,17 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
 
   static const _channel = MethodChannel('dev.keeplune/linux-documents');
   static final _history = LastOpenedFile(
-    () => _channel.invokeMethod<String>('readLastOpened'),
-    (value) => _channel.invokeMethod<void>('writeLastOpened', value),
+    () async {
+      final reply = await _channel.invokeMethod<Object>('readLastOpened');
+      if (reply == null || reply is String) return reply as String?;
+      throw const FormatException('Invalid startup locator response');
+    },
+    (value) async {
+      final reply = await _channel.invokeMethod<Object>('writeLastOpened', value);
+      if (reply != value) {
+        throw const PlatformFailure('invalid', '无法确认上次打开位置是否已保存。');
+      }
+    },
   );
 
   String _name(String path) => File(path).uri.pathSegments.last;
