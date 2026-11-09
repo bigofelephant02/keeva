@@ -20,6 +20,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     private data class Refresh(val id: String, val previous: Selection)
     private val selections = mutableMapOf<String, Selection>()
     private val retiringSelections = mutableMapOf<String, Selection>()
+    private val pendingStartupGrantReleases = mutableSetOf<Uri>()
     // Accessed on the UI thread, like the published selections.
     private val pendingReads = mutableMapOf<Uri, Int>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
@@ -111,8 +112,14 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 val old = history()
                 val record = Recent(old.firstOrNull { it.uri == uri }?.id ?: UUID.randomUUID().toString(), uri)
                 store(record)
-                old.filter { it.uri != uri }.forEach { releaseUnrecordedGrant(it.uri) }
-                result.success(true)
+                pendingStartupGrantReleases.addAll(old.map { it.uri }.filter { it != uri })
+                pendingStartupGrantReleases.remove(uri)
+                pendingStartupGrantReleases.removeAll { releaseUnrecordedGrant(it) }
+                if (pendingStartupGrantReleases.isEmpty()) {
+                    result.success(true)
+                } else {
+                    result.error("startup_grant_cleanup", "已记住当前密码库，但暂时无法释放旧文件授权。", null)
+                }
             } catch (_: Exception) { result.error("recent", "未能保存最近记录", null) }
             "reopen" -> try {
                 val item = history().firstOrNull()?.takeIf { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()
