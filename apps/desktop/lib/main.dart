@@ -1910,24 +1910,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<bool?> saveConfirmedMutation(
     Map<String, dynamic> current,
-    Future<BridgeSaveState> Function() submit, {
+    Future<BridgeSaveState> Function(void Function(BridgeSaveState)) submit, {
     required bool Function() isCurrent,
   }) async {
     final coordinator = mutationCoordinator(current, operation);
     var staged = false;
+    void onStaged(bool candidateDirty) {
+      publishMutationReceipt(coordinator, current);
+      staged = true;
+      setState(() => dirty = candidateDirty);
+    }
     while (isCurrent()) {
       String? problem;
       try {
         final result = await coordinator.run(
           staged: staged,
           isCurrent: isCurrent,
-          submit: submit,
+          submit: () => submit((result) {
+            if (isCurrent()) coordinator.recordAccepted(result, onStaged);
+          }),
           save: (revision) => saveBoundSession(current, expectedRevision: revision),
-          onStaged: (candidateDirty) {
-            publishMutationReceipt(coordinator, current);
-            staged = true;
-            setState(() => dirty = candidateDirty);
-          },
+          onStaged: onStaged,
         );
         if (!isCurrent() || result == MutationSaveResult.revoked) return null;
         if (result == MutationSaveResult.saved) {
@@ -3397,11 +3400,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       try {
         final result = await saveConfirmedMutation(
           current!,
-          () => submitGroupMutation(current!, BridgeGroupMutation(
+          (onCommitted) => submitGroupMutation(current!, BridgeGroupMutation(
             kind: BridgeGroupMutationKind.move,
             id: id,
             parent: target['parent'] == null ? null : dropTarget,
-          )),
+          ), onCommitted: onCommitted),
           isCurrent: valid,
         );
         if (!valid() || result == null) return;
@@ -4163,7 +4166,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       revision,
       () => saveConfirmedMutation(
         current,
-        () => submitVaultMutation(
+        (onCommitted) => submitVaultMutation(
           current,
           (workspace, isCurrent) => workspace.mutateEntryContent(
             BridgeEntryContentMutation(
@@ -4173,6 +4176,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             revision,
             isCurrent: isCurrent,
+            onCommitted: onCommitted,
           ),
         ),
         isCurrent: currentDialog,

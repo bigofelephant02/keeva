@@ -189,9 +189,15 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     core.BridgeEntryContentMutation mutation,
     int revision, {
     required bool Function() isCurrent,
-  }) => _mutate(revision, isCurrent, (access, _, current) => mutateVaultEntryContent(
-    session, mutation, access: access, expectedRevision: revision, isCurrent: current,
-  ));
+    void Function(core.BridgeSaveState)? onCommitted,
+  }) => _mutate(
+    revision,
+    isCurrent,
+    (access, _, current) => mutateVaultEntryContent(
+      session, mutation, access: access, expectedRevision: revision, isCurrent: current,
+    ),
+    onCommitted: onCommitted,
+  );
 
   Future<core.BridgeSaveState> emptyRecycleBin({
     int? expectedRevision,
