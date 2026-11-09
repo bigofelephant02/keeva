@@ -4,8 +4,8 @@ import '../application/vault_navigation_location.dart';
 import '../bridge/editing_state.dart';
 
 abstract interface class VaultNavigationStore {
-  Future<VaultNavigationLocation?> read(BridgeUnlockState session);
-  Future<void> write(BridgeUnlockState session, VaultNavigationLocation location);
+  Future<VaultNavigationLocation?> readLocation(BridgeUnlockState session);
+  Future<void> writeLocation(BridgeUnlockState session, VaultNavigationLocation location);
 }
 
 class ChannelVaultNavigationStore implements VaultNavigationStore {
@@ -31,7 +31,7 @@ class ChannelVaultNavigationStore implements VaultNavigationStore {
   }
 
   @override
-  Future<VaultNavigationLocation?> read(BridgeUnlockState session) async {
+  Future<VaultNavigationLocation?> readLocation(BridgeUnlockState session) async {
     final raw = await _invoke<Object>('navigationLocation', _identity(session));
     if (raw == null) return null;
     final location = VaultNavigationLocation.parse(raw);
@@ -40,7 +40,7 @@ class ChannelVaultNavigationStore implements VaultNavigationStore {
   }
 
   @override
-  Future<void> write(
+  Future<void> writeLocation(
     BridgeUnlockState session,
     VaultNavigationLocation location,
   ) async {

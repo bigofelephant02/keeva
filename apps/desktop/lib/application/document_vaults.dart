@@ -1,3 +1,8 @@
+import '../bridge/editing_state.dart';
+import '../bridge/group_queries.dart';
+import '../bridge/local_entry_metadata.dart';
+import '../platform/vault_navigation_store.dart';
+import 'vault_navigation_location.dart';
 import '../platform/directory_entry_metadata.dart';
 import '../bridge/vault_unlock.dart' show unlockDocumentVault;
 import 'package:flutter/services.dart';
@@ -461,6 +466,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
         createWorkspace: (receipt, sessionCurrent) {
           final writer = receipt.writer;
+          final metadataAccess = documentEntryMetadata;
+          final metadata = metadataAccess == null
+              ? null
+              : _DocumentWorkspaceMetadata(metadataAccess, sessionCurrent);
           final sessionSaveAccess = resumingSave ? recoverySaveAccess : editingSaveAccess;
           return RustVaultWorkspaceAccess(
             receipt.session,
@@ -474,7 +483,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               notifyListeners();
             },
             clipboard: clipboard,
-            documentEntryMetadata: documentEntryMetadata,
+            platformEntryMetadata: metadata == null
+                ? null
+                : LocalEntryMetadataRepository(metadata),
+            vaultNavigationStore: metadata,
             websiteLauncher: websiteLauncher,
             attachmentExportAccess: attachmentExportAccess,
             clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
@@ -618,4 +630,52 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (_ownsWindowSession) _windowSession.dispose();
     super.dispose();
   }
+}
+
+/// Binds both presentation stores to the same authorized document root.
+class _DocumentWorkspaceMetadata implements EntryMetadataStore, VaultNavigationStore {
+  _DocumentWorkspaceMetadata(this.access, this.isCurrent);
+
+  final DocumentEntryMetadataAccess access;
+  final bool Function() isCurrent;
+  Future<DocumentEntryMetadataStore>? _pendingStore;
+
+  Future<DocumentEntryMetadataStore> _open(BridgeUnlockState session) async {
+    final page = await readGroupPage(session, 0);
+    if (!isCurrent()) throw PlatformException(code: 'metadata_stale');
+    final root = page.groups.firstWhere(
+      (group) => group.depth == 0 && group.parent == null,
+    );
+    return access.open(root.id, isCurrent);
+  }
+
+  Future<DocumentEntryMetadataStore> _store(BridgeUnlockState session) async {
+    final pending = _pendingStore ??= _open(session);
+    try {
+      final store = await pending;
+      if (!isCurrent()) throw PlatformException(code: 'metadata_stale');
+      return store;
+    } catch (_) {
+      if (identical(_pendingStore, pending)) _pendingStore = null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Object?> read(BridgeUnlockState session) async =>
+      (await _store(session)).read(session);
+
+  @override
+  Future<Object?> write(BridgeUnlockState session, EntryMetadata value) async =>
+      (await _store(session)).write(session, value);
+
+  @override
+  Future<VaultNavigationLocation?> readLocation(BridgeUnlockState session) async =>
+      (await _store(session)).readNavigation();
+
+  @override
+  Future<void> writeLocation(
+    BridgeUnlockState session,
+    VaultNavigationLocation location,
+  ) async => (await _store(session)).writeNavigation(location);
 }

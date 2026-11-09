@@ -15,7 +15,6 @@ import 'package:flutter/services.dart';
 
 import 'vault_navigation_location.dart';
 
-import '../platform/directory_entry_metadata.dart';
 import '../bridge/local_entry_metadata.dart';
 import '../bridge/website.dart';
 import '../bridge/vault_settings.dart';
@@ -117,7 +116,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.session,
     this.isCurrent, {
     this.clipboard,
-    this.documentEntryMetadata,
     this.platformEntryMetadata,
     this.vaultNavigationStore,
     this.websiteLauncher,
@@ -128,70 +126,35 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.onWriteAuthorizationChanged,
     this.onVaultRenamed,
   }) : _writeAccess = writeAccess;
-  final DocumentEntryMetadataAccess? documentEntryMetadata;
   final LocalEntryMetadataRepository? platformEntryMetadata;
   final VaultNavigationStore? vaultNavigationStore;
-  LocalEntryMetadataRepository? _metadataRepository;
-  Future<DocumentEntryMetadataStore>? _directoryStore;
 
   @override
-  bool get canManageEntryMetadata =>
-      platformEntryMetadata != null || documentEntryMetadata != null;
+  bool get canManageEntryMetadata => platformEntryMetadata != null;
 
-  Future<DocumentEntryMetadataStore> _openDirectoryStore() async {
-    final access = documentEntryMetadata;
-    if (access == null) _missingPlatformCapability('DocumentEntryMetadataAccess');
-    final page = await groups(0);
-    final root = page.groups.firstWhere(
-      (group) => group.depth == 0 && group.parent == null,
-    );
-    _current();
-    return access.open(root.id, isCurrent);
-  }
-
-  Future<DocumentEntryMetadataStore> _store() async {
-    final pending = _directoryStore ??= _openDirectoryStore();
-    try {
-      return await pending;
-    } catch (_) {
-      if (identical(_directoryStore, pending)) _directoryStore = null;
-      rethrow;
-    }
-  }
-
-  Future<LocalEntryMetadataRepository> _metadata() async {
-    final platform = platformEntryMetadata;
-    if (platform != null) return platform;
-    final store = await _store();
-    _current();
-    return _metadataRepository ??= LocalEntryMetadataRepository(store);
-  }
+  LocalEntryMetadataRepository _metadata() =>
+      platformEntryMetadata ?? _missingPlatformCapability('EntryMetadataStore');
 
   @override
   Future<VaultNavigationLocation?> navigationLocation() async {
     _current();
     final store = vaultNavigationStore;
-    if (store != null) return _read(() => store.read(session));
-    if (documentEntryMetadata == null) _missingPlatformCapability('VaultNavigationStore');
-    return _read(() async => (await _store()).readNavigation());
+    if (store == null) _missingPlatformCapability('VaultNavigationStore');
+    return _read(() => store.readLocation(session));
   }
 
   @override
   Future<void> rememberNavigation(VaultNavigationLocation location) async {
     _current();
     final store = vaultNavigationStore;
-    if (store != null) {
-      await store.write(session, location);
-    } else {
-      if (documentEntryMetadata == null) _missingPlatformCapability('VaultNavigationStore');
-      await (await _store()).writeNavigation(location);
-    }
+    if (store == null) _missingPlatformCapability('VaultNavigationStore');
+    await store.writeLocation(session, location);
   }
 
   @override
   Future<EntryMetadata> entryMetadata({String? toggle}) async {
     _current();
-    final repository = await _metadata();
+    final repository = _metadata();
     return toggle == null
         ? repository.read(session, isCurrent)
         : repository.change(session, isCurrent, toggle: toggle);
