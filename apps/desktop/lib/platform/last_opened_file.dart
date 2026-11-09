@@ -14,11 +14,15 @@ class LastOpenedFile {
     await _pending;
     final value = await read();
     if (value == null) return null;
-    final paths = jsonDecode(value);
+    final decoded = jsonDecode(value);
+    if (decoded is String && decoded.isNotEmpty) return decoded;
+
+    // Older releases stored up to ten locations in this same record.
+    final paths = decoded;
     if (paths is! List ||
         paths.length > _legacyLimit ||
         paths.any((path) => path is! String || path.isEmpty)) {
-      throw const FormatException('Invalid recent file history');
+      throw const FormatException('Invalid startup file locator');
     }
     final result = paths.cast<String>();
     if (result.toSet().length != result.length) {
@@ -28,7 +32,7 @@ class LastOpenedFile {
   }
 
   Future<void> remember(String path) {
-    final result = _pending.then((_) => write(jsonEncode([path])));
+    final result = _pending.then((_) => write(jsonEncode(path)));
     _pending = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
     return result;
   }

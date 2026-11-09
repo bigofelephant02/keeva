@@ -1085,7 +1085,7 @@ void main() {
     expect((await files.reopen(id)).encryptedPath, path);
     await files.remember(path);
     expect((await files.lastOpened())!.id, id);
-    expect(stored, jsonEncode([path]));
+    expect(stored, jsonEncode(path));
   });
 
   test('document conflict revokes the source before requesting exit', () async {
