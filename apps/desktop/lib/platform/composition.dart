@@ -54,7 +54,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       runtime: AndroidDocumentRuntime(),
       secureInput: UnsupportedSecureInput(platform.name),
-      documentFiles: const AndroidDocumentFiles(),
+      vaultFiles: const AndroidDocumentFiles(),
       // TODO: Bind a Rust-controlled writer once SAF supports the required
       // conditional publication and recovery guarantees for this provider.
       websiteLauncher: const ChannelWebsiteLauncher(
@@ -76,7 +76,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       runtime: LinuxDocumentRuntime(),
       secureInput: UnsupportedSecureInput(platform.name),
-      documentFiles: const LinuxDocumentFiles(),
+      vaultFiles: const LinuxDocumentFiles(),
       paneWidthStorage: const LinuxWorkspacePaneWidths(),
       vaultCreationAccess: const ChannelVaultCreationAccess(
         MethodChannel('dev.keeplune/linux-documents'),
@@ -104,7 +104,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     final clipboard = ClipboardRelay(channel);
     return PlatformServices(
       hasSystemAppMenu: true,
-      locations: const MacosVaultLocations(channel),
+      vaultFiles: const MacosVaultLocations(channel),
       runtime: MacosCoreRuntime(),
       vaultUnlockAccess: const ChannelVaultUnlockAccess(channel),
       editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(channel),

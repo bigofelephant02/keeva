@@ -1236,7 +1236,7 @@ void main() {
     addTearDown(locks.close);
     final services = PlatformServices(
       runtime: _Runtime(),
-      documentFiles: _EditingFiles(),
+      vaultFiles: _EditingFiles(),
       systemLockEvents: locks.stream,
       preferences: const _Preferences(),
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
@@ -1362,7 +1362,7 @@ void main() {
       final content = createPlatformServices(platform);
       final services = PlatformServices(
         runtime: _Runtime(),
-        documentFiles: _RecoveryFiles(),
+        vaultFiles: _RecoveryFiles(),
         clipboard: content.clipboard,
         websiteLauncher: content.websiteLauncher,
       );
@@ -1458,7 +1458,7 @@ void main() {
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       final services = PlatformServices(
         runtime: _Runtime(),
-        documentFiles: files,
+        vaultFiles: files,
         systemLockEvents: locks.stream,
         preferences: const _Preferences(),
         documentEditingSaveAccess: (writer, policy) =>

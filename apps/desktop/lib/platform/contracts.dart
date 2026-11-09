@@ -8,7 +8,6 @@ import 'attachment_export_access.dart';
 import 'safe_write_access.dart';
 import 'preference_storage.dart';
 import 'content_actions.dart';
-import 'document_files.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
 
@@ -105,9 +104,8 @@ abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
 class PlatformServices {
   PlatformServices({
     this.hasSystemAppMenu = false,
-    this.locations,
+    this.vaultFiles,
     this.runtime,
-    this.documentFiles,
     this.vaultUnlockAccess,
     this.editingAuthorizationAccess,
     this.recoveryReadAccess,
@@ -135,9 +133,8 @@ class PlatformServices {
     this.useMetaForShortcuts = false,
   });
   final bool hasSystemAppMenu;
-  final VaultSelectionAccess<VaultLocation>? locations;
+  final VaultSelectionAccess<VaultLocation>? vaultFiles;
   final CoreRuntime? runtime;
-  final DocumentFiles? documentFiles;
   final VaultUnlockAccess? vaultUnlockAccess;
   final EditingAuthorizationAccess? editingAuthorizationAccess;
   final RecoveryDirectoryAccess? recoveryReadAccess;
@@ -163,11 +160,11 @@ class PlatformServices {
   final Future<void> Function()? revokeVaultSessions;
   final WorkspacePaneWidthStorage? paneWidthStorage;
   final bool useMetaForShortcuts;
-  VaultSelectionAccess<VaultLocation> requireVaultLocations() {
-    final access = locations;
+  VaultSelectionAccess<VaultLocation> requireVaultFiles() {
+    final access = vaultFiles;
     if (access == null) {
       // TODO: Supply scoped vault file selection when bringing up this host.
-      throw UnimplementedError('VaultLocations is not configured for this host');
+      throw UnimplementedError('VaultSelectionAccess is not configured for this host');
     }
     return access;
   }

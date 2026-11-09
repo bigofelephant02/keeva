@@ -246,7 +246,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   GroupLocationNode? groupLocationNode(String id) => groupList.locationNode(id);
 
   VaultSelectionAccess<VaultLocation> get vaultLocations =>
-      ref.read(platformServicesProvider).requireVaultLocations();
+      ref.read(platformServicesProvider).requireVaultFiles();
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     files: vaultLocations,
     prepareReplacement: (current) => mayLeave(selectionIsCurrent: current),

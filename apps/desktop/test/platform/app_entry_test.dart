@@ -47,7 +47,7 @@ void main() {
     final pending = Completer<void>();
     final runtime = CountingRuntime(pending: pending.future);
     final services = PlatformServices(
-      locations: const MacosVaultLocations(MethodChannel('test/vault-locations')),
+      vaultFiles: const MacosVaultLocations(MethodChannel('test/vault-locations')),
       preferences: _StartupPreferences(),
       runtime: runtime,
     );
@@ -80,7 +80,7 @@ void main() {
     final runtime = CountingRuntime(pending: pending.future);
     final services = PlatformServices(
       runtime: runtime,
-      documentFiles: EmptyDocuments(),
+      vaultFiles: EmptyDocuments(),
       preferences: _StartupPreferences(),
     );
     await tester.pumpWidget(ProviderScope(

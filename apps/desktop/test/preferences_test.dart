@@ -70,7 +70,7 @@ Widget preferencesFixtureApp() {
     overrides: [
       platformServicesProvider.overrideWithValue(PlatformServices(
         hasSystemAppMenu: host.hasSystemAppMenu,
-        locations: host.locations,
+        vaultFiles: host.vaultFiles,
         runtime: host.runtime,
         vaultUnlockAccess: host.vaultUnlockAccess,
         entryMetadataStore: host.entryMetadataStore,

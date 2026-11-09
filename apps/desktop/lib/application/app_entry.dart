@@ -10,7 +10,7 @@ import 'vault_entry_page.dart';
 import 'window_session.dart';
 import 'vault_window_scope.dart';
 import '../platform/composition.dart';
-import '../platform/contracts.dart';
+import '../platform/document_files.dart';
 
 /// Shared entry routing by declared capability, never by operating system.
 class AppEntry extends ConsumerWidget {
@@ -23,14 +23,13 @@ class AppEntry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ref.watch(platformServicesProvider);
-    final files = services.documentFiles;
     final runtime = ref.watch(sharedCoreRuntimeProvider);
-    if (files == null) services.requireVaultLocations();
+    final files = services.requireVaultFiles();
     return BridgeBootstrap(
       key: ObjectKey(runtime),
       initialize: runtime.initialize,
       child: VaultWindowScope(
-        child: files == null
+        child: files is! DocumentFiles
           ? buildWindow(null)
           : Consumer(
               builder: (context, windowRef, _) => VaultEntryPage(

@@ -270,8 +270,8 @@ void main() {
   test('unimplemented host never reports success or empty records', () async {
     final services = createPlatformServices(TargetPlatform.iOS);
     expect(services.hasSystemAppMenu, isFalse);
-    expect(services.locations, isNull);
-    expect(services.requireVaultLocations, throwsA(isA<UnimplementedError>()));
+    expect(services.vaultFiles, isNull);
+    expect(services.requireVaultFiles, throwsA(isA<UnimplementedError>()));
     expect(services.runtime, isNull);
     expect(services.requireCoreRuntime, throwsA(isA<UnimplementedError>()));
   });
