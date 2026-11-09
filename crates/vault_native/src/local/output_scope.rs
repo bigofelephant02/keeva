@@ -390,8 +390,7 @@ mod tests;
 /// # Safety
 /// Owned output provider ABI1, borrowed basename and writable registration.
 /// This registration binds one confirmed private-recovery copy, never a session.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_recovery_copy_output_scope_register(
+pub(super) unsafe fn kl_recovery_copy_output_scope_register(
     owner: u64,
     source: u64,
     request: u64,

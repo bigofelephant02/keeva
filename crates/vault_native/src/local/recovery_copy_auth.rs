@@ -97,8 +97,7 @@ fn get(owner: u64, source: u64, id: u64) -> Result<Arc<Registration>, Status> {
 /// # Safety
 /// ID and fingerprint are 32 borrowed bytes. Owned provider synchronously invokes
 /// exactly one same-thread action with a writable private-directory lease.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_recovery_copy_scope_register(
+pub(super) unsafe fn kl_recovery_copy_scope_register(
     owner: u64,
     source: u64,
     id: *const u8,
@@ -180,8 +179,7 @@ pub unsafe extern "C" fn kl_recovery_copy_scope_register(
         Ok(())
     })
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn kl_recovery_copy_scope_unregister(owner: u64, registration: u64) -> u32 {
+pub(super) fn kl_recovery_copy_scope_unregister(owner: u64, registration: u64) -> u32 {
     guard(|| {
         let r = {
             let mut ports = PORTS.lock().map_err(|_| Status::Internal)?;
@@ -454,8 +452,7 @@ mod tests;
 /// # Safety
 /// Owned synchronous provider and aligned writable output. Confirmation is an
 /// opaque Rust observation, never a caller-provided fingerprint or model.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_recovery_copy_scope_register_discard(
+pub(super) unsafe fn kl_recovery_copy_scope_register_discard(
     owner: u64,
     source: u64,
     confirmation: u64,
