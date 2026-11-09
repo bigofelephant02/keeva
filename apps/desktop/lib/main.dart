@@ -1785,7 +1785,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           isCurrent: current,
           onConflict: () => resolveSaveConflict(started),
           onRecoveryStatus: (status) => setState(() => recovery = status),
-          authorizeRecovery: (selection, isCurrent) => authorizeSelectedEditing(
+          prepareRecoveryWrite: (selection, isCurrent) => authorizeSelectedEditing(
             selection: selection,
             session: null,
             isCommandCurrent: isCurrent,

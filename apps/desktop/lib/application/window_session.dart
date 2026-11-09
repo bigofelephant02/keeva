@@ -238,7 +238,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       bool Function() isCurrent,
     )? prepareSource,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
-    Future<bool> Function(String selection, bool Function() isCurrent)? authorizeRecovery,
+    required Future<bool> Function(String selection, bool Function() isCurrent) prepareRecoveryWrite,
     bool quick = false,
     void Function(bool Function() isCurrent)? onRecoverySaveStarted,
   }) async {
@@ -279,7 +279,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             message: '请使用主密码解锁，以完成上次修改。',
           );
         }
-        if (authorizeRecovery != null && (!await authorizeRecovery(selection, current) || !current())) {
+        if (!await prepareRecoveryWrite(selection, current) || !current()) {
           return null;
         }
       }

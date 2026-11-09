@@ -390,6 +390,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     ({BigInt host, BigInt source, String selection})? adopted;
     late final BigInt owner, source;
     late final DocumentRecoveryDirectoryAccess directories;
+    DocumentRestoreAccess? restoreAccess;
     void closePreparedSource() {
       if (adopted == null || _adoptedSource != adopted) return;
       _adoptedSource = null;
@@ -426,20 +427,25 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         onConflict: () => _reportSaveConflict(
           () => isCurrent() && adopted != null && _adoptedSource == adopted,
         ),
+        prepareRecoveryWrite: (_, current) async {
+          if (!current()) return false;
+          if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
+            // TODO: Implement recovery writer grants on remaining hosts.
+            throw UnimplementedError(
+              'Document recovery save access is not configured for this host',
+            );
+          }
+          restoreAccess = recovery;
+          return true;
+        },
         authenticate: (selection, restoring, isCurrent) {
           if (restoring) {
-            if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
-              // TODO: Implement recovery writer grants on remaining hosts.
-              throw UnimplementedError(
-                'Document recovery save access is not configured for this host',
-              );
-            }
             return unlockRecoveredDocument(
               host: owner,
               source: source,
               selection: selection,
               password: password,
-              access: recovery,
+              access: restoreAccess!,
               isCurrent: isCurrent,
             );
           }
