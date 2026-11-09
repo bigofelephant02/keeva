@@ -281,7 +281,7 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
     Future<Object?> Function(String, Object?)? handler, {
     void Function(String?)? onSourceChanging,
     void Function(String)? onSelectionReleased,
-    Future<bool> Function()? onCloseRequested,
+    Future<bool> Function(bool conflictExit)? onCloseRequested,
     void Function(Object?)? onPreferencesChanged,
   }) {
     final registration = Object();
@@ -317,7 +317,11 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
             // TODO: Register the shared close handler when composing the window.
             throw UnimplementedError('Window close handler is not registered');
           }
-          return onCloseRequested();
+          final conflictExit = call.arguments;
+          if (conflictExit is! bool) {
+            throw PlatformException(code: 'invalid_window_close_request');
+          }
+          return onCloseRequested(conflictExit);
         }
         if (call.method == 'preferencesChanged') {
           onPreferencesChanged?.call(call.arguments);

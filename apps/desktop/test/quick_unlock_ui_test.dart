@@ -360,7 +360,7 @@ void main() {
             .handlePlatformMessage(
               coreChannel.name,
               const StandardMethodCodec().encodeMethodCall(
-                const MethodCall('requestClose'),
+                const MethodCall('requestClose', false),
               ),
               (data) {
                 if (data != null)

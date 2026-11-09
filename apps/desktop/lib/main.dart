@@ -1455,10 +1455,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     unawaited(restoreStartupVault());
   }
 
-  Future<bool> requestWindowClose() async {
+  Future<bool> requestWindowClose(bool conflictExit) async {
     if (!mounted) return false;
-    if (sessionController.consumeConflictExitApproval()) {
-      return true;
+    if (conflictExit) {
+      return sessionController.consumeConflictExitApproval();
     }
     final started = operation;
     final presentation = quickActionPresentation;

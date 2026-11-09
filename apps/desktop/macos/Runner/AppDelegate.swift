@@ -154,6 +154,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       return .terminateNow
     }
     terminationPending = true
+    let conflictExit = requestedExit != nil
     func finish(_ allowed: Bool) {
       DispatchQueue.main.async {
         self.terminationPending = false
@@ -163,7 +164,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     }
     func closeVault(_ settingsReady: Bool) {
       guard settingsReady, let window else { finish(settingsReady); return }
-      window.requestTermination(finish)
+      window.requestTermination(conflictExit: conflictExit, finish)
     }
     if let settingsHost {
       settingsHost.flush(closeVault)

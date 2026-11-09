@@ -705,14 +705,14 @@ class CoreBridge {
         guard commandIsEnabled(name) else { return }
         channel?.invokeMethod(name, arguments: commandStamp())
     }
-    func requestClose(_ completion: @escaping (Bool) -> Void) {
+    func requestClose(conflictExit: Bool, _ completion: @escaping (Bool) -> Void) {
         guard !closePending, let channel else { completion(false); return }
         let started = generation
         let intent = locationIntent
         let handle = activeSession?.handle
         let epoch = activeSession?.epoch
         closePending = true
-        channel.invokeMethod("requestClose", arguments: nil) { value in
+        channel.invokeMethod("requestClose", arguments: conflictExit) { value in
             self.closePending = false
             let allowed = value as? Bool == true &&
                 self.generation == started && self.locationIntent === intent &&

@@ -1149,14 +1149,14 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
   core.saves = 0;
 }
 
-Future<Object?> requestWindowCloseFromNative() {
+Future<Object?> requestWindowCloseFromNative({bool conflictExit = false}) {
   final reply = Completer<Object?>();
   unawaited(
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           coreChannel.name,
           const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('requestClose'),
+            MethodCall('requestClose', conflictExit),
           ),
           (bytes) => reply.complete(
             bytes == null
@@ -2258,6 +2258,12 @@ void main() {
     await tester.tap(find.text('退出应用'));
     await tester.pumpAndSettle();
     expect(core.quitRequests, 1);
+    final approved = requestWindowCloseFromNative(conflictExit: true);
+    await tester.pumpAndSettle();
+    expect(await approved, isTrue);
+    final repeated = requestWindowCloseFromNative(conflictExit: true);
+    await tester.pumpAndSettle();
+    expect(await repeated, isFalse);
     expect(core.saves, 1);
     expect(core.dirty, isTrue);
     expect(core.discards + core.reloads, 0);

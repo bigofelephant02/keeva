@@ -73,10 +73,10 @@ class MainFlutterWindow: NSWindow {
     return super.performKeyEquivalent(with: event)
   }
   private var closingApproved = false
-  func requestTermination(_ completion: @escaping (Bool) -> Void) {
+  func requestTermination(conflictExit: Bool = false, _ completion: @escaping (Bool) -> Void) {
     if closingApproved { completion(true); return }
     guard let core else { completion(false); return }
-    core.requestClose(completion)
+    core.requestClose(conflictExit: conflictExit, completion)
   }
   override func close() {
     if closingApproved { super.close(); return }
