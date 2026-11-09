@@ -108,8 +108,13 @@ void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
   if (!prepare) {
     auto unregister = reinterpret_cast<decltype(&kl_output_scope_unregister)>(
         dlsym(library, "kl_output_scope_unregister"));
+    if (unregister == nullptr) {
+      dlclose(library);
+      fl_method_call_respond_not_implemented(call, nullptr);
+      return;
+    }
     const auto registration = output_argument(args, "registration");
-    const bool released = unregister != nullptr && registration != 0 &&
+    const bool released = registration != 0 &&
         unregister(host, registration) == KL_OK;
     dlclose(library);
     g_autoptr(FlValue) value = fl_value_new_bool(released);
