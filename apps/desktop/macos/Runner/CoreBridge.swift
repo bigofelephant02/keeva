@@ -1055,8 +1055,7 @@ class CoreBridge {
         case "setWindowPaneWidths":
             guard Set(args.keys) == Set(["sidebar", "entries"]),
                   let sidebar = args["sidebar"] as? Double, let entries = args["entries"] as? Double,
-                  sidebar.isFinite, entries.isFinite,
-                  (180.0...360.0).contains(sidebar), (260.0...480.0).contains(entries) else {
+                  sidebar.isFinite, entries.isFinite else {
                 result(FlutterError(code: "window_preferences", message: "无法保存窗口布局", details: nil)); return
             }
             UserDefaults.standard.set(["sidebar": sidebar, "entries": entries], forKey: "KeepluneWindowPaneWidths")

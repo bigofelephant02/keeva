@@ -14,7 +14,10 @@ class VaultWorkspaceLayout {
 
   static const dividerWidth = 6.0;
   static const defaultListWidth = 312.0;
+  static const minimumSidebarWidth = 180.0;
+  static const maximumSidebarWidth = 360.0;
   static const minimumListWidth = 260.0;
+  static const maximumListWidth = 480.0;
   static const minimumDetailWidth = 320.0;
 
   final double width, sidebarWidth;
@@ -71,7 +74,7 @@ class VaultWorkspaceLayout {
               (sidebarVisible ? sidebarWidth + dividerWidth : 0) -
               dividerWidth -
               minimumDetailWidth)
-          .clamp(minimumListWidth, 480.0)
+          .clamp(minimumListWidth, maximumListWidth)
           .toDouble();
 
   double listPaneWidth(double preferred, {required bool sidebarVisible}) {
@@ -272,12 +275,18 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
       final widths = await widget.paneWidthStorage?.readPaneWidths();
       if (!mounted || revision != _resizeRevision || widths == null) return;
       setState(() {
-        sidebarWidth = widths.sidebar.clamp(180.0, 360.0).toDouble();
+        sidebarWidth = widths.sidebar.clamp(
+          VaultWorkspaceLayout.minimumSidebarWidth,
+          VaultWorkspaceLayout.maximumSidebarWidth,
+        ).toDouble();
         listWidth = widths.entries
-            .clamp(VaultWorkspaceLayout.minimumListWidth, 480.0)
+            .clamp(
+              VaultWorkspaceLayout.minimumListWidth,
+              VaultWorkspaceLayout.maximumListWidth,
+            )
             .toDouble();
       });
-    } catch (_) {
+    } on Exception {
       // Optional window preferences cannot block the workspace.
     }
   }
@@ -285,7 +294,7 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
   Future<void> _persistWidths() async {
     try {
       await widget.paneWidthStorage?.writePaneWidths((sidebar: sidebarWidth, entries: listWidth));
-    } catch (_) {
+    } on Exception {
       // Keep the widths chosen for this window.
     }
   }
@@ -333,7 +342,10 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
             : null,
         detail: visible.detail ? widget.detail(context, layout) : null,
         sidebarDivider: _divider('sidebar-divider', (delta) {
-          sidebarWidth = (sidebarWidth + delta).clamp(180.0, 360.0).toDouble();
+          sidebarWidth = (sidebarWidth + delta).clamp(
+            VaultWorkspaceLayout.minimumSidebarWidth,
+            VaultWorkspaceLayout.maximumSidebarWidth,
+          ).toDouble();
         }),
         detailDivider: _divider('entry-detail-divider', (delta) {
           const minimum = VaultWorkspaceLayout.minimumListWidth;
