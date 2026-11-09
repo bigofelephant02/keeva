@@ -22,8 +22,9 @@ bool _basename(Object? value) =>
     utf8.encode(value).length <= 255 &&
     !value.contains(RegExp(r'[/\\\x00-\x1f]'));
 
-VaultCreationScope? _decodeScope(Map<String, dynamic>? raw) {
+VaultCreationScope? _decodeScope(Object? raw) {
   if (raw == null) return null;
+  if (raw is! Map) throw _invalidScope();
   final host = raw['host'], registration = raw['registration'];
   final selection = raw['selection'], ticket = raw['ticket'];
   if (!_positive(host) ||
@@ -31,7 +32,7 @@ VaultCreationScope? _decodeScope(Map<String, dynamic>? raw) {
       !_basename(raw['basename']) ||
       (selection != null && selection is! String) ||
       ticket is! String || ticket.isEmpty) {
-    throw PlatformException(code: 'core_1', message: '无法确认新建密码库的文件授权，请重新选择位置');
+    throw _invalidScope();
   }
   return (
     host: host as int,
@@ -40,6 +41,13 @@ VaultCreationScope? _decodeScope(Map<String, dynamic>? raw) {
     ticket: ticket,
   );
 }
+
+PlatformException _invalidScope() => PlatformException(
+  code: 'core_1',
+  message: '无法确认新建密码库的文件授权，请重新选择位置',
+);
+
+const vaultCreatedNotOpenedCode = 'created_not_opened';
 
 /// Lends a destination to a Rust-owned create-only transaction.
 abstract interface class VaultCreationAccess {
@@ -56,7 +64,7 @@ abstract interface class VaultCreationAccess {
     required String attempt,
   });
 
-  Future<VaultLocation?> activate({
+  Future<VaultLocation> activate({
     required int host,
     required int request,
     required int registration,
@@ -71,9 +79,9 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
 
   final MethodChannel channel;
 
-  Future<Map<String, dynamic>?> _invoke(String method, Map<String, Object?> args) async {
+  Future<Object?> _invoke(String method, Map<String, Object?> args) async {
     try {
-      return await channel.invokeMapMethod<String, dynamic>(method, args);
+      return await channel.invokeMethod<Object>(method, args);
     } on MissingPluginException {
       // TODO: Register create-only destination methods when bringing up a host.
       throw UnimplementedError('Vault creation platform method $method is not registered');
@@ -109,19 +117,21 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
   );
 
   @override
-  Future<VaultLocation?> activate({
+  Future<VaultLocation> activate({
     required int host,
     required int request,
     required int registration,
     required String attempt,
-  }) async => VaultLocation.parse(
-    await _invoke('activateCreatedVault', {
+  }) async {
+    final location = VaultLocation.parse(await _invoke('activateCreatedVault', {
       'host': host,
       'request': request,
       'registration': registration,
       'attempt': attempt,
-    }),
-  );
+    }));
+    if (location == null) throw PlatformException(code: vaultCreatedNotOpenedCode);
+    return location;
+  }
 
   @override
   Future<void> close(String attempt) async {

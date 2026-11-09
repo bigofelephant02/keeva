@@ -7,7 +7,7 @@ import '../platform/vault_creation_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'reconcile_output.dart';
 
-const vaultCreatedNotOpenedCode = 'created_not_opened';
+export '../platform/vault_creation_access.dart' show vaultCreatedNotOpenedCode;
 
 enum VaultCreationOutcome {
   opened,
@@ -201,7 +201,7 @@ class VaultCreationRequest {
   Future<VaultLocation> openCreated() async {
     _current();
     if (!created) throw _uncertain();
-    final VaultLocation? location;
+    final VaultLocation location;
     try {
       location = await _access.activate(
         host: host,
@@ -218,7 +218,7 @@ class VaultCreationRequest {
     }
     // This action deliberately changes the platform source. Main separately
     // checks its operation and permits only this returned selection.
-    if (location == null || location.selection == selection) {
+    if (location.selection == selection) {
       throw vaultCreatedNotOpened();
     }
     return location;

@@ -117,7 +117,7 @@ class MacosVaultCreationAccess extends ChannelVaultCreationAccess {
   const MacosVaultCreationAccess(super.channel);
 
   @override
-  Future<PreparedVaultLocation?> activate({
+  Future<PreparedVaultLocation> activate({
     required int host,
     required int request,
     required int registration,
@@ -129,7 +129,7 @@ class MacosVaultCreationAccess extends ChannelVaultCreationAccess {
       registration: registration,
       attempt: attempt,
     );
-    return location == null ? null : MacosVaultLocations(channel)._candidate(location);
+    return MacosVaultLocations(channel)._candidate(location);
   }
 }
 
