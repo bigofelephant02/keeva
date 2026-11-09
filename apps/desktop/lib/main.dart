@@ -1651,13 +1651,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       clearView(selection: (id: location.selection, filename: location.name));
       error = null;
     });
-    try {
-      await vaultLocations.rememberOpened(location.selection);
-    } on PlatformFailure {
-      if (mounted && started == operation && sourceSelection == location.selection) {
-        setState(() => error = '未能记住本次打开的密码库。');
-      }
-    }
+    await vaultOpenFlow.rememberAdoptedSelection(
+      location,
+      isCurrent: () => mounted && started == operation,
+      remember: vaultLocations.rememberOpened,
+      onFailure: (message) => setState(() => error = message),
+    );
   }
 
   Future<void> Function(String) bindLocationRelease(VaultLocations locations) =>

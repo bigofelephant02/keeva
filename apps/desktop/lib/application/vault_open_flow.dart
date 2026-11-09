@@ -70,6 +70,24 @@ class VaultOpenFlow<T> {
     return isCurrent();
   }
 
+  Future<R?> rememberAdoptedSelection<R>(
+    T selected, {
+    required bool Function() isCurrent,
+    required Future<R> Function(String) remember,
+    required void Function(String message) onFailure,
+  }) async {
+    final id = _selectionId(selected);
+    bool current() => isCurrent() && _retainedSelection() == id;
+    if (!current()) return null;
+    try {
+      final result = await remember(id);
+      return current() ? result : null;
+    } on Exception {
+      if (current()) onFailure('未能记住本次打开的密码库。');
+      return null;
+    }
+  }
+
   /// Re-read the exact current selection without consulting recent records.
   Future<T> _reload(String? selection, Future<T> Function(String) read) async {
     if (selection == null || selection.isEmpty) {

@@ -708,8 +708,7 @@ void main() {
 
     expect(await model.open(), isTrue);
     expect(model.name, document.name);
-    expect(model.error, isNull);
-    expect(model.recentError, '未能保存最近记录');
+    expect(model.error, '未能记住本次打开的密码库。');
   });
 
   test('Android creation requires a create-only destination adapter', () async {

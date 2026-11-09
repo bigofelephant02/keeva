@@ -127,12 +127,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     release: files.release,
   );
   bool get restoring => vaultOpenFlow.restoring;
-  String? get recentError => _recentWriteError ?? vaultOpenFlow.error;
-  String? _recentWriteError;
   bool _disposed = false;
 
   Future<void> restoreStartup() async {
-    _recentWriteError = null;
     final generation = _generation;
     await vaultOpenFlow.restore(
       readPreference: () async => await restoreRecentOnStartup?.call() ?? true,
@@ -261,19 +258,19 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (previous != null && previous.id != selected.id) {
         await releaseRetiredVaultSelection(() => files.release(previous.id));
       }
-      if (!remember || generation != _generation) return;
-      try {
-        final id = await files.remember(selected.id);
-        if (_disposed || generation != _generation) return;
-        _activeRecentId = id;
-        _recentWriteError = null;
-      } on UnimplementedError {
-        rethrow;
-      } catch (_) {
-        if (!_disposed && generation == _generation) {
-          _recentWriteError = '未能保存最近记录';
+      if (!remember) return;
+      final id = await vaultOpenFlow.rememberAdoptedSelection(
+        selected,
+        isCurrent: () => !_disposed && generation == _generation &&
+            identical(_document, selected),
+        remember: files.remember,
+        onFailure: (message) {
+          error = message;
           notifyListeners();
-        }
+        },
+      );
+      if (id != null && !_disposed && generation == _generation && identical(_document, selected)) {
+        _activeRecentId = id;
       }
     } finally {
       if (candidate != null && _openingHost == candidate) {
