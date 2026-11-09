@@ -18,7 +18,6 @@ enum VaultWindowEvent {
   background,
   detach,
   sessionRetired,
-  selectionReleased,
   connectionInterrupted,
 }
 

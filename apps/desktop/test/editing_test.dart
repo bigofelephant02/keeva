@@ -1419,7 +1419,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              MethodCall('selectionReleased', selection),
+              MethodCall('sourceInvalidated', {'selection': selection, 'preserveTransfer': false}),
             ),
             (_) {},
           );
@@ -1954,7 +1954,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              MethodCall('sourceInvalidated', core.expectedSource),
+              MethodCall('sourceInvalidated', {'selection': core.expectedSource, 'preserveTransfer': true}),
             ),
             (_) {},
           );
@@ -2098,7 +2098,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              MethodCall('sourceInvalidated', core.expectedSource),
+              MethodCall('sourceInvalidated', {'selection': core.expectedSource, 'preserveTransfer': true}),
             ),
             (_) {},
           );
@@ -4517,7 +4517,7 @@ void main() {
           .handlePlatformMessage(
             coreChannel.name,
             const StandardMethodCodec().encodeMethodCall(
-              MethodCall('sourceInvalidated', core.expectedSource),
+              MethodCall('sourceInvalidated', {'selection': core.expectedSource, 'preserveTransfer': true}),
             ),
             (_) {},
           );

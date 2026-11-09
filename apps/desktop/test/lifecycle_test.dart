@@ -125,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('打开其他密码库…'));
     await tester.pump();
-    await nativeEvent(tester, const MethodCall('sourceInvalidated', 'original'));
+    await nativeEvent(tester, const MethodCall('sourceInvalidated', {'selection': 'original', 'preserveTransfer': true}));
     pending.completeError(PlatformException(code: 'core_9', message: '候选文件超出限制'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('password')), findsNothing);

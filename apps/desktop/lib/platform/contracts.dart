@@ -103,8 +103,7 @@ abstract interface class WorkspaceWindow implements WorkspacePaneWidthStorage {
   /// The returned callback detaches only this registration.
   void Function() handleEvents(
     Future<Object?> Function(String, Object?)? handler, {
-    void Function(String)? onSourceInvalidated,
-    void Function(String)? onSelectionReleased,
+    void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,
     void Function(Object?)? onPreferencesChanged,
   });

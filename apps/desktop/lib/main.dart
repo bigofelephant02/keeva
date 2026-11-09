@@ -1438,15 +1438,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return null;
       }
       return null;
-    }, onSourceInvalidated: (retiredSelection) {
+    }, onSourceInvalidated: (retiredSelection, preserveTransfer) {
       if (!mounted || sourceSelection != retiredSelection) return;
+      if (!preserveTransfer) {
+        retireToAuthentication(retainSelection: false);
+        return;
+      }
       if (!creatingVault) dismissEditor();
       setState(() => resetSessionView(() => sessionController.invalidateSelection(
         revokeCapabilities: invalidateClipboardPresentation,
       )));
-    }, onSelectionReleased: (selection) {
-      if (!mounted || token == null || selection != sourceSelection) return;
-      dispatchWindowEvent(VaultWindowEvent.selectionReleased);
     }, onCloseRequested: requestWindowClose, onPreferencesChanged: (snapshot) {
       if (mounted) {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
@@ -1593,8 +1594,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       case VaultWindowEvent.sessionRetired:
       case VaultWindowEvent.connectionInterrupted:
         retireToAuthentication();
-      case VaultWindowEvent.selectionReleased:
-        retireToAuthentication(retainSelection: false);
       case VaultWindowEvent.detach:
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:

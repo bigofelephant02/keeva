@@ -280,8 +280,7 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
   @override
   void Function() handleEvents(
     Future<Object?> Function(String, Object?)? handler, {
-    void Function(String)? onSourceInvalidated,
-    void Function(String)? onSelectionReleased,
+    void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,
     void Function(Object?)? onPreferencesChanged,
   }) {
@@ -298,19 +297,13 @@ class MacosWorkspaceWindow implements WorkspaceWindow {
           return null;
         }
         if (call.method == 'sourceInvalidated') {
-          final selection = call.arguments;
-          if (selection is! String || selection.isEmpty) {
+          final payload = call.arguments;
+          final selection = payload is Map ? payload['selection'] : null;
+          final preserveTransfer = payload is Map ? payload['preserveTransfer'] : null;
+          if (selection is! String || selection.isEmpty || preserveTransfer is! bool) {
             throw PlatformException(code: 'invalid_vault_selection');
           }
-          onSourceInvalidated?.call(selection);
-          return null;
-        }
-        if (call.method == 'selectionReleased') {
-          final selection = call.arguments;
-          if (selection is! String || selection.isEmpty) {
-            throw PlatformException(code: 'invalid_vault_selection');
-          }
-          onSelectionReleased?.call(selection);
+          onSourceInvalidated?.call(selection, preserveTransfer);
           return null;
         }
         if (call.method == 'requestClose') {

@@ -606,7 +606,7 @@ class CoreBridge {
         let previousSelection = selectionID
         let status = reset(preservingLocationIntent: true)
         if let previousSelection {
-            channel?.invokeMethod("sourceInvalidated", arguments: previousSelection)
+            channel?.invokeMethod("sourceInvalidated", arguments: ["selection": previousSelection, "preserveTransfer": true])
         }
         guard status == KL_OK else {
             finish(failure(NativeCoreFailure(status: status)))
@@ -725,7 +725,7 @@ class CoreBridge {
             let status = self.reset()
             if status != KL_OK {
                 if let previousSelection {
-                    channel.invokeMethod("sourceInvalidated", arguments: previousSelection)
+                    channel.invokeMethod("sourceInvalidated", arguments: ["selection": previousSelection, "preserveTransfer": false])
                 }
                 channel.invokeMethod("lockRevocationFailed", arguments: nil)
             }
@@ -1270,7 +1270,7 @@ class CoreBridge {
                 result(false); return
             }
             let status = reset()
-            channel?.invokeMethod("selectionReleased", arguments: selection)
+            channel?.invokeMethod("sourceInvalidated", arguments: ["selection": selection, "preserveTransfer": false])
             if status == KL_OK { result(true) }
             else { result(failure(NativeCoreFailure(status: status))) }
         case "rememberOpenedSelection":
