@@ -396,7 +396,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       final DraftAttachment? attachment;
       try {
         attachment = await stageDraftAttachment(
-          access: staging, session: session, isCurrent: current,
+          access: staging, isCurrent: current,
         );
       } on UnimplementedError {
         rethrow;

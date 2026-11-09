@@ -72,18 +72,11 @@ Future<List<DraftAttachment>?> readMoreDraftAttachments({
 /// Retire a picker result that never became part of the current draft.
 Future<DraftAttachment?> stageDraftAttachment({
   required AttachmentStagingAccess access,
-  required BridgeUnlockState session,
   required bool Function() isCurrent,
   bool Function(String token)? alreadyOwned,
 }) async {
   if (!isCurrent()) return null;
-  final Map<String, dynamic>? raw;
-  try {
-    raw = await access.select(session);
-  } on MissingPluginException {
-    // TODO: Register a native attachment picker on hosts with editable sessions.
-    throw UnimplementedError('Attachment staging picker is not registered for this host');
-  }
+  final raw = await access.select();
   if (raw == null) return null;
   final attachment = DraftAttachment.parse(raw, staged: true);
   if (isCurrent() && attachment != null) return attachment;
@@ -154,7 +147,6 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   final void Function(Iterable<String>)? discard;
   final Set<String> _ownedTokens = {};
   ({AttachmentWriteAccess writer, BridgeUnlockState session})? _grant;
-  AttachmentStagingAccess? _staging;
 
   AttachmentWriteAccess? get writer => _grant?.writer;
 
@@ -177,7 +169,7 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     try {
       final staging = await grant.writer.attachmentStaging(session);
       if (!_current(instance, editing: true) || _grant != grant) return null;
-      return _staging = staging;
+      return staging;
     } catch (_) {
       if (_grant == grant && _ownedTokens.isEmpty) _release();
       rethrow;
@@ -189,7 +181,6 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     final grant = _grant;
     _ownedTokens.clear();
     _grant = null;
-    _staging = null;
     if (grant != null) {
       unawaited(grant.writer.releaseStaging(grant.session, tokens).catchError(
         (Object _) {},

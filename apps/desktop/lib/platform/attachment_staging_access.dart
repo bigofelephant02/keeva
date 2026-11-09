@@ -4,7 +4,7 @@ import '../bridge/editing_state.dart';
 
 /// The platform picks and reads the file. Dart receives only opaque metadata.
 abstract interface class AttachmentStagingAccess {
-  Future<Map<String, dynamic>?> select(BridgeUnlockState session);
+  Future<Map<String, dynamic>?> select();
   Future<void> discard(String token);
 }
 
@@ -14,11 +14,17 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   final BridgeUnlockState owner;
 
   @override
-  Future<Map<String, dynamic>?> select(BridgeUnlockState session) =>
-      channel.invokeMapMethod<String, dynamic>('stageAttachment', {
-        'handle': session.handle,
-        'epoch': session.epoch,
+  Future<Map<String, dynamic>?> select() async {
+    try {
+      return await channel.invokeMapMethod<String, dynamic>('stageAttachment', {
+        'handle': owner.handle,
+        'epoch': owner.epoch,
       });
+    } on MissingPluginException {
+      // TODO: Register attachment selection on hosts with native attachment input.
+      throw UnimplementedError('Attachment staging picker is not registered for this host');
+    }
+  }
 
   @override
   Future<void> discard(String token) async {

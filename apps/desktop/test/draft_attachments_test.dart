@@ -21,7 +21,7 @@ class _Picker implements AttachmentStagingAccess {
   final discarded = <String>[];
 
   @override
-  Future<Map<String, dynamic>?> select(BridgeUnlockState session) => result.future;
+  Future<Map<String, dynamic>?> select() => result.future;
 
   @override
   Future<void> discard(String token) async => discarded.add(token);
@@ -48,7 +48,7 @@ void main() {
       session: session, writer: 4, registration: 5, channel: channel,
     );
     final attachment = await stageDraftAttachment(
-      access: access, session: session, isCurrent: () => true,
+      access: access, isCurrent: () => true,
     );
     await access.discard(attachment!.token!);
     const identity = {'host': 1, 'handle': 2, 'epoch': 3, 'writer': 4, 'registration': 5};
@@ -63,9 +63,6 @@ void main() {
       var current = true;
       final selection = stageDraftAttachment(
         access: picker,
-        session: const BridgeUnlockState(
-          host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
-        ),
         isCurrent: () => current,
       );
       current = !revoked;

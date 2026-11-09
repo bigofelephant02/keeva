@@ -2038,7 +2038,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
       final attachment = await stageDraftAttachment(
         access: staging,
-        session: access.session,
         isCurrent: currentDraft,
         alreadyOwned: ownsToken,
       );
