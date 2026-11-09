@@ -454,6 +454,15 @@ class CoreBridge {
         return status
     }
 
+    private func finishPendingSelectionRevocation() throws {
+        guard let selection = pendingSelectionRevocation else { return }
+        guard openCandidate == nil, creationSelection == nil else {
+            throw FileAccessFailure.revoked
+        }
+        let status = revokeHostSources(selection)
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+    }
+
     // Locking hides the session but keeps the selected source, read bookmark,
     // and write authorization available for a same-file
     // unlock. Closing the library uses reset() instead.
@@ -525,8 +534,9 @@ class CoreBridge {
               args["selection"] as? String == selectionID else {
             result(FlutterError(code: "stale", message: "操作已失效，请重试", details: nil)); return
         }
-        let intent = replaceLocationIntent()
         do {
+            try finishPendingSelectionRevocation()
+            let intent = replaceLocationIntent()
             let started = generation
             let panel = NSOpenPanel()
             panel.title = "打开密码库"
@@ -917,6 +927,7 @@ class CoreBridge {
         }
         let started = generation, selection = selectionID
         do {
+            try finishPendingSelectionRevocation()
             guard creationSelection == nil else { throw FileAccessFailure.revoked }
             guard let selected = try NativeDestinationPanel.choose(suggestedFilename: filename,
                 title: "新建密码库", message: "选择保存位置并填写文件名。现有文件不会被覆盖。",
@@ -1327,13 +1338,10 @@ class CoreBridge {
                 result(true); return
             }
             if selection == pendingSelectionRevocation {
-                guard openCandidate == nil, creationSelection == nil else {
-                    result(failure(FileAccessFailure.revoked))
-                    return
-                }
-                let status = revokeHostSources(selection)
-                if status == KL_OK { result(true) }
-                else { result(failure(NativeCoreFailure(status: status))) }
+                do {
+                    try finishPendingSelectionRevocation()
+                    result(true)
+                } catch { result(failure(error)) }
                 return
             }
             guard selection == selectionID else {
@@ -1367,6 +1375,8 @@ class CoreBridge {
                   value.utf8.count <= 64, let identity = Data(base64Encoded: value), identity.count == 32 else {
                 result(FlutterError(code: "stale", message: "最近记录已失效，请重新选择密码库", details: nil)); return
             }
+            do { try finishPendingSelectionRevocation() }
+            catch { result(failure(error)); return }
             let intent = replaceLocationIntent()
             work(result, publish: { payload in
                 guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
