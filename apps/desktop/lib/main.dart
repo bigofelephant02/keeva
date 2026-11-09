@@ -1770,7 +1770,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           isCurrent: current,
         );
         authenticated = true;
-        final session = result.session;
         if (quick) password.clear();
         final published = await sessionController.confirmAndPublish(
           result,
@@ -1796,16 +1795,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           bool sameRestoredSession() =>
               current() && identical(token, restoredReference);
           try {
-            await state_bridge.resumeSubmittedVaultSave(
-              session,
+            final saved = await sessionController.resumePublishedSave(
+              result,
               isCurrent: sameRestoredSession,
               requireWriter: false,
-              save: (revision) => saveBoundSession(
+              save: (revision, _) => saveBoundSession(
                 restoredReference!,
                 expectedRevision: revision,
               ),
             );
-            if (!sameRestoredSession()) return;
+            if (!saved || !sameRestoredSession()) return;
             resumedSaved = true;
             setState(() {
               dirty = false;

@@ -154,6 +154,38 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
+  /// Keep recovery writes bound to the exact workspace that was published.
+  Future<bool> resumePublishedSave(
+    VaultUnlockReceipt receipt, {
+    required bool Function() isCurrent,
+    required bool requireWriter,
+    required Future<void> Function(int revision, bool Function() isCurrent) save,
+  }) async {
+    final published = value;
+    final access = workspace;
+    bool current() => isCurrent() &&
+        identical(value, published) &&
+        identical(published.session, receipt.session) &&
+        access != null &&
+        identical(workspace, access);
+    if (!current()) return false;
+    try {
+      final state = await readSessionWriteState(receipt.session, isCurrent: current);
+      if (!current()) return false;
+      if (!state.dirty || state.needsRecovery || (requireWriter && !state.canSave)) {
+        throw PlatformException(
+          code: 'core_14',
+          message: '恢复状态已改变，请重新打开密码库核对。',
+        );
+      }
+      await save(state.revision.toInt(), current);
+      return current();
+    } on PlatformException {
+      if (!current()) return false;
+      rethrow;
+    }
+  }
+
   bool publish(BridgeUnlockState session, {required int operation}) {
     final next = value.publish(session, operation: operation);
     if (next == null) return false;

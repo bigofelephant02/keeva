@@ -56,24 +56,6 @@ Future<frb.BridgeSessionWriteState> readCleanSessionWriteState(
   return state;
 }
 
-/// Resume only the candidate Rust recovered for this session. A caller that
-/// can renew its writer must still save the same revision after renewal.
-Future<void> resumeSubmittedVaultSave(
-  BridgeUnlockState session, {
-  required bool Function() isCurrent,
-  required bool requireWriter,
-  required Future<void> Function(int revision) save,
-}) async {
-  final state = await readSessionWriteState(session, isCurrent: isCurrent);
-  if (!isCurrent()) {
-    throw PlatformException(code: 'core_4', message: '恢复操作已失效，请重新打开密码库。');
-  }
-  if (!state.dirty || state.needsRecovery || (requireWriter && !state.canSave)) {
-    throw PlatformException(code: 'core_14', message: '恢复状态已改变，请重新打开密码库核对。');
-  }
-  await save(state.revision.toInt());
-}
-
 String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}) {
   if (saved) {
     return '上次修改已保存，但暂时无法刷新界面。${issue.message ?? '请稍后重试。'}';

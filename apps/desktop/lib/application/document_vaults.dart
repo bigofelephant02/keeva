@@ -523,14 +523,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (published && resumingSave && recoveredWorkspace is RustVaultWorkspaceAccess) {
         bool sameSession() => current() && identical(workspace, recoveredWorkspace);
         try {
-          await resumeSubmittedVaultSave(
-            receipt.session,
-            isCurrent: sameSession,
+          await _windowSession.resumePublishedSave(
+            receipt,
+            isCurrent: current,
             requireWriter: true,
-            save: (revision) async {
+            save: (revision, saveCurrent) async {
               await recoveredWorkspace.saveWorkspace(
                 expectedRevision: revision,
-                isCommandCurrent: sameSession,
+                isCommandCurrent: saveCurrent,
               );
             },
           );
