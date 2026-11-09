@@ -32,7 +32,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private func entryCommandWindow() -> MainFlutterWindow? {
     guard let window = NSApp.keyWindow as? MainFlutterWindow,
           NSApp.modalWindow == nil, window.attachedSheet == nil,
-          window.secureInputEditor == nil, window.searchInputEditor == nil,
+          window.secureInputEditor == nil,
           !(window.firstResponder is NSTextView) else { return nil }
     return window
   }
@@ -57,7 +57,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
         if name == "selectAll" { NSApp.sendAction(native, to: editor, from: sender) }
         return
       }
-      if let editor = window.searchInputEditor { NSApp.sendAction(native, to: editor, from: sender); return }
       window.requestEditingCommand(name)
     } else { NSApp.sendAction(native, to: nil, from: sender) }
   }
@@ -72,7 +71,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     if let window = editingWindow as? MainFlutterWindow {
       // A disabled secure editor must never fall through to a vault command.
       if window.secureInputEditor != nil { return }
-      if let editor = window.searchInputEditor ?? (window.firstResponder as? NSTextView) {
+      if let editor = window.firstResponder as? NSTextView {
         if nativeHistoryEnabled(editor, redo: redo) { NSApp.sendAction(selector, to: editor, from: sender) }
         return
       }
@@ -90,7 +89,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       menuItem.title = redo ? "重做" : "撤销"
       if let window = editingWindow as? MainFlutterWindow {
         if window.secureInputEditor != nil { return false }
-        if let editor = window.searchInputEditor ?? (window.firstResponder as? NSTextView) {
+        if let editor = window.firstResponder as? NSTextView {
           return nativeHistoryEnabled(editor, redo: redo)
         }
         menuItem.title = window.historyMenuTitle(redo: redo)
@@ -107,9 +106,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     if let selector = editingSelector(menuItem.action) {
       if let window = editingWindow as? MainFlutterWindow {
         if window.secureInputEditor != nil { return selector == NSSelectorFromString("selectAll:") }
-        if let editor = window.searchInputEditor {
-          return selector == NSSelectorFromString("selectAll:") || editor.selectedRange().length > 0
-        }
         if selector == NSSelectorFromString("selectAll:"), window.canSearch { return true }
         guard let editor = window.firstResponder as? NSTextView else { return false }
         return selector == NSSelectorFromString("selectAll:") || editor.selectedRange().length > 0

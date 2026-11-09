@@ -5,7 +5,7 @@ private final class SecureInputFocusOwner {
     weak var view: NSView?
 }
 
-// AppKit owns named search and concealed editing surfaces. Password controls
+// AppKit owns concealed editing surfaces. Password controls
 // remain NSSecureTextField with a secure accessibility value.
 // No Flutter runtime swizzling, private engine pointers or credential storage.
 final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
@@ -14,13 +14,12 @@ final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
         init(_ value: NativeSecureInputView) { self.value = value }
     }
     private let messenger: FlutterBinaryMessenger
-    private let searching: Bool
     private let context: () -> String?
     private let focusOwner = SecureInputFocusOwner()
     private var views: [WeakView] = []
 
-    init(messenger: FlutterBinaryMessenger, searching: Bool = false, context: @escaping () -> String?) {
-        self.searching = searching; self.messenger = messenger; self.context = context
+    init(messenger: FlutterBinaryMessenger, context: @escaping () -> String?) {
+        self.messenger = messenger; self.context = context
     }
     func createArgsCodec() -> (FlutterMessageCodec & NSObjectProtocol)? {
         FlutterStandardMessageCodec.sharedInstance()
@@ -30,19 +29,12 @@ final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
         let birth = data["context"] as? String ?? ""
         let label = data["label"] as? String ?? "密码"
         let view = NativeSecureInputView(id: viewId, label: String(label.prefix(4096)),
-            context: birth, searching: searching, currentContext: context, focusOwner: focusOwner, messenger: messenger)
+            context: birth, currentContext: context, focusOwner: focusOwner, messenger: messenger)
         views.removeAll { $0.value == nil }
         views.append(WeakView(view))
         return view
     }
     func revokeAll() { views.forEach { $0.value?.revoke(notify: true) } }
-    func focusSearch(in window: NSWindow) -> Bool {
-        guard searching, let view = views.compactMap({ $0.value }).first(where: {
-            $0.window === window && $0.isCurrent && $0.field.isEnabled && !$0.field.isHiddenOrHasHiddenAncestor
-        }) else { return false }
-        view.field.selectText(nil)
-        return view.field.currentEditor() === window.firstResponder
-    }
     func editor(in window: NSWindow) -> NSTextView? {
         views.compactMap { $0.value }.first(where: {
             $0.window === window && $0.isCurrent && $0.field.currentEditor() === window.firstResponder
@@ -51,15 +43,6 @@ final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
 }
 
 private protocol InputFocusReporting: AnyObject { var onFocus: (() -> Void)? { get set } }
-
-private final class FocusReportingSearchField: NSSearchField, InputFocusReporting {
-    var onFocus: (() -> Void)?
-    override func becomeFirstResponder() -> Bool {
-        let accepted = super.becomeFirstResponder()
-        if accepted { onFocus?() }
-        return accepted
-    }
-}
 
 private final class FocusReportingSecureTextField: NSSecureTextField, InputFocusReporting {
     var onFocus: (() -> Void)?
@@ -72,7 +55,6 @@ private final class FocusReportingSecureTextField: NSSecureTextField, InputFocus
 
 private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
     let field: NSTextField
-    private let searching: Bool
     private var inputHeight: NSLayoutConstraint?
     private let lifecycle: NativeSecureInputLifecycle
     private let currentContext: () -> String?
@@ -85,38 +67,24 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
     private var selectionBeforeEnd: NSRange?
     var isCurrent: Bool { lifecycle.accepts(currentContext()) }
 
-    init(id: Int64, label: String, context: String, searching: Bool, currentContext: @escaping () -> String?,
+    init(id: Int64, label: String, context: String, currentContext: @escaping () -> String?,
          focusOwner: SecureInputFocusOwner, messenger: FlutterBinaryMessenger) {
-        self.searching = searching
-        field = searching ? FocusReportingSearchField(frame: .zero) : FocusReportingSecureTextField(frame: .zero)
+        field = FocusReportingSecureTextField(frame: .zero)
         lifecycle = NativeSecureInputLifecycle(context: context)
         self.currentContext = currentContext
         self.focusOwner = focusOwner
-        channel = FlutterMethodChannel(name: "dev.keeplune/\(searching ? "search-input" : "secure-input")/\(id)", binaryMessenger: messenger)
+        channel = FlutterMethodChannel(name: "dev.keeplune/secure-input/\(id)", binaryMessenger: messenger)
         super.init(frame: .zero)
-        field.font = NSFont.systemFont(ofSize: searching ? 14 : 16)
-        field.isBordered = false; field.drawsBackground = searching
-        if let search = field as? NSSearchField {
-            search.isBezeled = true
-            search.bezelStyle = .roundedBezel
-            search.maximumRecents = 0
-            search.recentsAutosaveName = nil
-            search.recentSearches = []
-            search.placeholderString = label
-            search.toolTip = "搜索标题、用户名、网址或分组"
-            search.setAccessibilityIdentifier("keeplune-search")
-            search.sendsSearchStringImmediately = true
-            search.sendsWholeSearchString = false
-            search.target = self; search.action = #selector(searchAction(_:))
-        }
-        field.focusRingType = searching ? .default : .none; field.textColor = .labelColor
+        field.font = NSFont.systemFont(ofSize: 16)
+        field.isBordered = false; field.drawsBackground = false
+        field.focusRingType = .none; field.textColor = .labelColor
         field.setAccessibilityLabel(label)
         field.delegate = self
         (field as? InputFocusReporting)?.onFocus = { [weak self] in self?.beganFocus() }
         field.isEnabled = false
         field.translatesAutoresizingMaskIntoConstraints = false
         addSubview(field)
-        let height = field.heightAnchor.constraint(equalToConstant: searching ? 34 : 24)
+        let height = field.heightAnchor.constraint(equalToConstant: 24)
         inputHeight = height
         NSLayoutConstraint.activate([
             field.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -154,10 +122,8 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
                         result(FlutterError(code: "invalid", message: nil, details: nil)); return
                     }
                     self.field.font = NSFont.systemFont(ofSize: size)
-                    if self.searching {
-                        self.inputHeight?.constant = size + 20
-                    } else if let lineHeight = args["lineHeight"] as? Double,
-                              lineHeight.isFinite, lineHeight >= size, lineHeight <= 256 {
+                    if let lineHeight = args["lineHeight"] as? Double,
+                       lineHeight.isFinite, lineHeight >= size, lineHeight <= 256 {
                         self.inputHeight?.constant = lineHeight
                     }
                 }
@@ -230,7 +196,6 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
             if window?.firstResponder === editor { window?.makeFirstResponder(nil) }
         }
         field.stringValue = ""; field.isEnabled = false
-        (field as? NSSearchField)?.recentSearches = []
         if notify { channel.invokeMethod("revoked", arguments: nil) }
     }
     private func beganFocus() {
@@ -266,9 +231,6 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
             self.channel.invokeMethod("focus", arguments: false)
         }
     }
-    @objc private func searchAction(_ sender: NSSearchField) {
-        controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: sender))
-    }
     func controlTextDidChange(_ obj: Notification) {
         guard lifecycle.edited(current: currentContext()) else { revoke(notify: true); return }
         let text = (field.currentEditor() as? NSTextView)?.string ?? field.stringValue
@@ -277,10 +239,6 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
         guard isCurrent else { revoke(notify: true); return true }
         switch NSStringFromSelector(commandSelector) {
-        case "moveDown:":
-            if searching { channel.invokeMethod("navigate", arguments: 1); return true }; return false
-        case "moveUp:":
-            if searching { channel.invokeMethod("navigate", arguments: -1); return true }; return false
         case "insertNewline:": channel.invokeMethod("submitted", arguments: nil); return true
         case "insertTab:": channel.invokeMethod("traverse", arguments: true); return true
         case "insertBacktab:": channel.invokeMethod("traverse", arguments: false); return true

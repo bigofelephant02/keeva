@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'application/entry_order.dart';
-import 'secure_input.dart';
 import 'application/vault_navigation_location.dart';
 
 class EntryListHeader extends StatelessWidget {
@@ -59,6 +58,8 @@ class EntryListHeader extends StatelessWidget {
         border: OutlineInputBorder(),
       ),
     );
+    final searchField = Semantics(label: '搜索条目', child: input);
+    final navigate = onNavigate;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -70,7 +71,19 @@ class EntryListHeader extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
           child: Row(
             children: [
-              Expanded(child: platformSearchField(input, onNavigate: onNavigate)),
+              Expanded(
+                child: navigate == null
+                    ? searchField
+                    : CallbackShortcuts(
+                        bindings: {
+                          const SingleActivator(LogicalKeyboardKey.arrowUp):
+                              () => navigate(-1),
+                          const SingleActivator(LogicalKeyboardKey.arrowDown):
+                              () => navigate(1),
+                        },
+                        child: searchField,
+                      ),
+              ),
               const SizedBox(width: 8),
               KMenu<EntryOrder>(
                 tooltip: '排序：${sort.order.label}',

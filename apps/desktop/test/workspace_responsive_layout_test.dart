@@ -14,7 +14,8 @@ import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/entry_list_row.dart';
 import 'package:keeplune/entry_avatar.dart';
 import 'package:keeplune/application/workspace_entry_query.dart';
-import 'package:keeplune/secure_input.dart';
+import 'package:keeplune/application/entry_order.dart';
+import 'package:keeplune/entry_list_header.dart';
 import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -279,6 +280,8 @@ void main() {
     final entries = <Map<String, dynamic>>[{'id': 'first'}, {'id': 'last'}];
     String? selected;
     var workspaceMoves = 0;
+    final search = TextEditingController();
+    addTearDown(search.dispose);
     final listFocus = FocusNode();
     addTearDown(listFocus.dispose);
     void move(int delta) {
@@ -296,7 +299,14 @@ void main() {
           },
         ),
         child: Column(children: [
-          platformSearchField(const TextField(), onNavigate: move),
+          EntryListHeader(
+            section: VaultNavigationSection.all,
+            search: search,
+            onSearch: (_) {},
+            sort: const EntryListSort(),
+            onSort: null,
+            onNavigate: move,
+          ),
           Focus(focusNode: listFocus, child: const SizedBox()),
         ]),
       )),

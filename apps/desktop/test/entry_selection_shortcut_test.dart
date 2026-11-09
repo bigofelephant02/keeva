@@ -418,7 +418,7 @@ void main() {
     },
   );
   testWidgets(
-    'native search first responder never falls through to entry actions',
+    'Flutter search focus never falls through to entry actions',
     (tester) async {
       final host = InputHost()..install();
       addTearDown(host.uninstall);
@@ -444,10 +444,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('entry-0')));
       await tester.pumpAndSettle();
-      final search = host.slots.lastWhere(
-        (s) => s.type == 'dev.keeplune/search-input',
-      );
-      await host.event(search, 'focus', true);
+      await tester.tap(find.byKey(const Key('filter')));
       await tester.pumpAndSettle();
       expect(core.reportedInterface?['entryEditAvailable'], false);
       expect(core.reportedInterface?['recycleSelectionAvailable'], false);
@@ -456,7 +453,6 @@ void main() {
       expect(find.byKey(const Key('workspace-save')), findsNothing);
       expect(find.byKey(const Key('confirm-recycle')), findsNothing);
       expect(core.mutations, 0);
-      await host.event(search, 'focus', false);
       await tester.tap(find.byKey(const Key('entry-0')));
       await tester.pumpAndSettle();
       await menu(tester, core, 'entryEditRequested');

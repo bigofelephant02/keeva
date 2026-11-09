@@ -3,8 +3,6 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var core: CoreBridge?
-  private var searchInputs: NativeSecureInputFactory?
-  var searchInputEditor: NSTextView? { searchInputs?.editor(in: self) }
   private var secureInputs: NativeSecureInputFactory?
   var secureInputEditor: NSTextView? { secureInputs?.editor(in: self) }
   private var presentationTimer: Timer?
@@ -100,11 +98,8 @@ class MainFlutterWindow: NSWindow {
     let inputs = NativeSecureInputFactory(messenger: messenger) { [weak self] in self?.core?.inputPrivacyContext }
     secureInputs = inputs
     flutterViewController.registrar(forPlugin: "KeepluneSecureInput").register(inputs, withId: "dev.keeplune/secure-input")
-    let searches = NativeSecureInputFactory(messenger: messenger, searching: true) { [weak self] in self?.core?.inputPrivacyContext }
-    searchInputs = searches
-    flutterViewController.registrar(forPlugin: "KeepluneSearchInput").register(searches, withId: "dev.keeplune/search-input")
-    core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs, weak searches] in
-      inputs?.revokeAll(); searches?.revokeAll()
+    core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs] in
+      inputs?.revokeAll()
     })
     let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }
     RunLoop.main.add(timer, forMode: .common); presentationTimer = timer
