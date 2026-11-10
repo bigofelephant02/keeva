@@ -3,9 +3,6 @@ import 'package:flutter/services.dart';
 import '../platform/recovery_directory_access.dart';
 import '../src/rust/api.dart' as frb;
 
-const _maxInteger = 0x7fffffffffffffff;
-bool _identity(BigInt value) =>
-    value > BigInt.zero && value <= BigInt.from(_maxInteger);
 PlatformException _invalidScope() =>
     PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
 PlatformException _uncertain() =>
@@ -31,10 +28,7 @@ Future<void> cleanupSavedRecovery({
     if (!isCurrent()) {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
     }
-    if (!_identity(lease.host) ||
-        !_identity(lease.source) ||
-        !_identity(lease.registration))
-      throw _invalidScope();
+    if (!lease.hasValidIdentity) throw _invalidScope();
     await _cleanupWithScope(lease, isCurrent);
   } on UnimplementedError {
     missingCleanup = true;
@@ -53,21 +47,19 @@ Future<void> _cleanupWithScope(
   RecoveryDirectoryLease lease,
   bool Function() isCurrent,
 ) async {
-  final host = lease.host,
-      source = lease.source,
-      registration = lease.registration;
   try {
     final result = await frb.cleanupSavedRecovery(
-      hostHandle: host,
-      sourceHandle: source,
-      registration: registration,
+      hostHandle: lease.host,
+      sourceHandle: lease.source,
+      registration: lease.registration,
     );
     if (!isCurrent() ||
-        result.host != host ||
-        result.source != source ||
-        result.registration != registration ||
-        result.sourceEpoch <= BigInt.zero ||
-        result.sourceEpoch > BigInt.from(_maxInteger)) {
+        !lease.matchesReceipt(
+          host: result.host,
+          source: result.source,
+          registration: result.registration,
+          sourceEpoch: result.sourceEpoch,
+        )) {
       throw _uncertain();
     }
   } on frb.BridgeRecoveryCleanupError catch (error) {

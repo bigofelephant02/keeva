@@ -4,8 +4,6 @@ import '../src/rust/api.dart' as frb;
 import '../platform/recovery_directory_access.dart';
 import 'recovery_cleanup.dart';
 
-const _maxInteger = 0x7fffffffffffffff;
-
 PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
 PlatformException _unavailable() => PlatformException(
@@ -102,17 +100,8 @@ Future<VaultRecoveryStatus> readRecoveryState({
   var missingQuery = false;
   try {
     if (!isCurrent()) throw _stale();
-    final maximum = BigInt.from(_maxInteger);
-    if ([lease.host, lease.source, lease.registration]
-        .any((identity) => identity <= BigInt.zero || identity > maximum)) {
-      throw _unavailable();
-    }
-    status = await _queryRecoveryDisposition(
-      host: lease.host,
-      source: lease.source,
-      registration: lease.registration,
-      isCurrent: isCurrent,
-    );
+    if (!lease.hasValidIdentity) throw _unavailable();
+    status = await _queryRecoveryDisposition(lease, isCurrent);
   } on UnimplementedError {
     missingQuery = true;
     rethrow;
@@ -130,19 +119,17 @@ Future<VaultRecoveryStatus> readRecoveryState({
   return status;
 }
 
-Future<VaultRecoveryStatus> _queryRecoveryDisposition({
-  required BigInt host,
-  required BigInt source,
-  required BigInt registration,
-  required bool Function() isCurrent,
-}) async {
+Future<VaultRecoveryStatus> _queryRecoveryDisposition(
+  RecoveryDirectoryLease lease,
+  bool Function() isCurrent,
+) async {
   if (!isCurrent()) throw _stale();
   frb.BridgeRecoveryState result;
   try {
     result = await frb.queryRecoveryState(
-      hostHandle: host,
-      sourceHandle: source,
-      registration: registration,
+      hostHandle: lease.host,
+      sourceHandle: lease.source,
+      registration: lease.registration,
     );
   } on frb.BridgeRecoveryStateError catch (error) {
     throw switch (error) {
@@ -157,11 +144,12 @@ Future<VaultRecoveryStatus> _queryRecoveryDisposition({
     throw _unavailable();
   }
   if (!isCurrent()) throw _stale();
-  if (result.host != host ||
-      result.source != source ||
-      result.registration != registration ||
-      result.sourceEpoch <= BigInt.zero ||
-      result.sourceEpoch > BigInt.from(_maxInteger)) {
+  if (!lease.matchesReceipt(
+    host: result.host,
+    source: result.source,
+    registration: result.registration,
+    sourceEpoch: result.sourceEpoch,
+  )) {
     throw _unavailable();
   }
   return switch (result.disposition) {

@@ -17,6 +17,24 @@ class RecoveryDirectoryLease {
 
   final BigInt host, source, registration;
   final Future<void> Function() release;
+
+  static final _maximum = BigInt.from(0x7fffffffffffffff);
+  static bool _validIdentity(BigInt value) =>
+      value > BigInt.zero && value <= _maximum;
+
+  bool get hasValidIdentity =>
+      _validIdentity(host) && _validIdentity(source) && _validIdentity(registration);
+
+  bool matchesReceipt({
+    required BigInt host,
+    required BigInt source,
+    required BigInt registration,
+    required BigInt sourceEpoch,
+  }) =>
+      host == this.host &&
+      source == this.source &&
+      registration == this.registration &&
+      _validIdentity(sourceEpoch);
 }
 
 /// Binds document-provider directory grants to the exact Rust source.
