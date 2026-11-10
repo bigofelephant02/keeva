@@ -32,7 +32,6 @@ class VaultSessionSurface extends StatefulWidget {
     this.workspace,
     this.workspaceSessionKey,
     this.workspaceBusy = false,
-    this.workspaceNotices = const [],
     this.appBar,
     this.systemLockEvents,
     this.inputActivity,
@@ -48,7 +47,6 @@ class VaultSessionSurface extends StatefulWidget {
   final Widget? workspace;
   final Key? workspaceSessionKey;
   final bool workspaceBusy;
-  final List<Widget> workspaceNotices;
   final PreferredSizeWidget? appBar;
 
   final Stream<Object?>? systemLockEvents;
@@ -255,34 +253,27 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
         appBar: widget.appBar,
         child: content == null
             ? Builder(builder: widget.accessPage)
-            : Column(
-                children: [
-                  ...widget.workspaceNotices,
-                  Expanded(
-                    child: IgnorePointer(
-                      ignoring: widget.workspaceBusy,
-                      child: ExcludeFocus(
-                        excluding: widget.workspaceBusy,
-                        child: NavigatorPopHandler(
-                          enabled: !widget.workspaceBusy,
-                          onPopWithResult: (_) =>
-                              navigator.currentState?.maybePop(),
-                          child: Navigator(
-                            key: navigator,
-                            pages: [
-                              MaterialPage<void>(
-                                key: const ValueKey('vault-workspace'),
-                                child: content,
-                              ),
-                            ],
-                            onDidRemovePage: (_) {},
-                          ),
-                        ),
+            : IgnorePointer(
+              ignoring: widget.workspaceBusy,
+              child: ExcludeFocus(
+                excluding: widget.workspaceBusy,
+                child: NavigatorPopHandler(
+                  enabled: !widget.workspaceBusy,
+                  onPopWithResult: (_) =>
+                      navigator.currentState?.maybePop(),
+                  child: Navigator(
+                    key: navigator,
+                    pages: [
+                      MaterialPage<void>(
+                        key: const ValueKey('vault-workspace'),
+                        child: content,
                       ),
-                    ),
+                    ],
+                    onDidRemovePage: (_) {},
                   ),
-                ],
+                ),
               ),
+            ),
       ),
     );
     return VaultPageShortcuts(

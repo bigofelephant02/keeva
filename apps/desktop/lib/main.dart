@@ -4541,6 +4541,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     title: title,
     commands: commands,
     notices: [
+      if (documentEntry?.error case final message?)
+        VaultWorkspaceNotice(
+          message,
+          key: Key(error == null || showPasswordError ? 'error' : 'vault-access-error'),
+          error: true,
+          actions: [
+            if (documentEntry?.canReselect == true)
+              (label: '重新选择密码库', run: commands.callback(AppCommand.open)),
+          ],
+        ),
       if (error != null && !showPasswordError)
         VaultWorkspaceNotice(
           error!,
@@ -4692,21 +4702,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
       commands: commands,
       workspaceBusy: unlocked && (windowEntryBusy || leaving),
-      workspaceNotices: [
-        if (entry?.error case final message?)
-          VaultWorkspaceNotice(
-            message,
-            key: const Key('error'),
-            error: true,
-            actions: [
-              if (entry?.canReselect == true)
-                (
-                  label: '重新选择密码库',
-                  run: commands.callback(AppCommand.open),
-                ),
-            ],
-          ),
-      ],
       systemLockEvents: services.systemLockEvents,
       inputActivity: workspaceWindow?.inputActivity,
       activitySession: activitySession == null
