@@ -48,12 +48,8 @@ abstract interface class VaultUnlockAccess {
   });
   Future<bool> activate(
     BridgeVaultUnlock receipt, {
-    required String selection,
-    required String ticket,
-    int? unlockAttempt,
-    int? registration,
-    int? writer,
-    int? authority,
+    required VaultUnlockScope scope,
+    ({int writer, int authority})? writeGrant,
   });
   Future<void> endOrdinaryScope({
     required String selection,
@@ -180,26 +176,28 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
   @override
   Future<bool> activate(
     BridgeVaultUnlock receipt, {
-    required String selection,
-    required String ticket,
-    int? unlockAttempt,
-    int? registration,
-    int? writer,
-    int? authority,
-  }) =>
-      _acknowledge('activateUnlocked', {
-        'selection': selection,
-        'ticket': ticket,
+    required VaultUnlockScope scope,
+    ({int writer, int authority})? writeGrant,
+  }) {
+      final registration = switch (scope) {
+        OrdinaryUnlockScope() => writeGrant == null ? null : scope.existingGrantRegistration,
+        RecoveryUnlockScope() => scope.registration,
+      };
+      return _acknowledge('activateUnlocked', {
+        'selection': scope.selection,
+        'ticket': scope.ticket,
         'host': receipt.host.toInt(),
         'source': receipt.source.toInt(),
         'handle': receipt.sessionHandle.toInt(),
         'epoch': receipt.epoch.toInt(),
         'editable': receipt.editable,
-        if (unlockAttempt != null) 'unlockAttempt': unlockAttempt,
+        if (scope case OrdinaryUnlockScope(:final unlockAttempt))
+          'unlockAttempt': unlockAttempt,
         if (registration != null) 'registration': registration,
-        if (writer != null) 'writer': writer,
-        if (authority != null) 'authority': authority,
+        if (writeGrant != null) 'writer': writeGrant.writer,
+        if (writeGrant != null) 'authority': writeGrant.authority,
       });
+  }
 
   @override
   Future<void> endOrdinaryScope({

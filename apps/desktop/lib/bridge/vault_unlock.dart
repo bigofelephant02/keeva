@@ -303,7 +303,6 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
     throw PlatformException(code: 'unlock', message: '无法准备解锁，请重新打开密码库');
   }
   frb.BridgeVaultUnlock? unlocked;
-  frb.BridgeRecoveryUnlock? restored;
   VerifiedRecoveryAuthority? recoveryAuthority;
   frb.BridgeEditingAuthorization? ordinaryWriter;
   final ordinary = scope is OrdinaryUnlockScope ? scope : null;
@@ -326,7 +325,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
         restore != (recovery != null)) throw _staleUnlock();
     if (recovery != null) {
       final registration = BigInt.from(recovery.registration);
-      restored = await authenticateSubmittedSave(
+      final restored = await authenticateSubmittedSave(
         host: host,
         source: source,
         registration: registration,
@@ -376,15 +375,14 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
       );
       if (!isCurrent()) throw _staleUnlock();
     }
+    final writer = recoveryAuthority?.writer ?? ordinaryWriter?.writer;
+    final authority = recoveryAuthority?.authority ?? ordinaryWriter?.authority;
     final accepted = await access.activate(
       unlocked,
-      selection: selection,
-      ticket: scope.ticket,
-      unlockAttempt: ordinary?.unlockAttempt,
-      registration: restored?.registration.toInt() ??
-          (ordinaryWriter == null ? null : ordinaryRegistration),
-      writer: (recoveryAuthority?.writer ?? ordinaryWriter?.writer)?.toInt(),
-      authority: (recoveryAuthority?.authority ?? ordinaryWriter?.authority)?.toInt(),
+      scope: scope,
+      writeGrant: writer == null || authority == null
+          ? null
+          : (writer: writer.toInt(), authority: authority.toInt()),
     );
     if (!isCurrent()) throw _staleUnlock();
     if (accepted != true) throw _staleUnlock();
@@ -394,7 +392,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
     return VaultUnlockReceipt(
       session,
       vaultName: unlocked.vaultName,
-      writer: (recoveryAuthority?.writer ?? ordinaryWriter?.writer)?.toInt(),
+      writer: writer?.toInt(),
       authority: ordinaryWriter?.authority.toInt(),
     );
   } on frb.BridgeQuickUnlockError catch (error) {
