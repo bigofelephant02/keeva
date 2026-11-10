@@ -182,7 +182,7 @@ Widget productionWorkspace(RustVaultWorkspaceAccess access) {
   return ProviderScope(
     overrides: [
       documentVaultFactoryProvider.overrideWithValue(
-        (_, _, _) => _PublishedEntry(),
+        (_, _, _, _) => _PublishedEntry(),
       ),
       windowSessionProvider.overrideWith((_) {
         final controller = WindowSessionController();

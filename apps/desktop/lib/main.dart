@@ -1274,6 +1274,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       sessionController,
       confirmConflictExitForWindow,
       initializeDocumentWorkspace,
+      (current) => mayLeave(selectionIsCurrent: current, reportEntryFailure: true),
     );
     if (model == null) return null;
     return VaultEntryInteraction(
@@ -2954,7 +2955,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<bool> mayLeave({bool Function()? selectionIsCurrent}) async {
+  Future<bool> mayLeave({
+    bool Function()? selectionIsCurrent,
+    bool reportEntryFailure = false,
+  }) async {
     if (busy || editing || leaving || selectionIsCurrent?.call() == false) return false;
     final started = operation, selection = sourceSelection, current = token;
     bool isCurrent() =>
@@ -2972,9 +2976,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           dirty = state.dirty;
           authorized = state.canSave && !state.needsRecovery;
         }),
-        saveRevision: (revision) => save(expectedRevision: revision),
+        saveRevision: reportEntryFailure
+            ? (revision) async {
+                if (current == null || !isCurrent()) return false;
+                await saveBoundSession(
+                  current,
+                  expectedRevision: revision,
+                  isCommandCurrent: isCurrent,
+                );
+                if (!isCurrent()) return false;
+                setState(() => dirty = pendingWorkspaceSave != null);
+                return true;
+              }
+            : (revision) => save(expectedRevision: revision),
       );
     } on PlatformException catch (e) {
+      if (reportEntryFailure) rethrow;
       if (isCurrent()) setState(() => failure(e));
       return false;
     } finally {

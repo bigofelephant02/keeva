@@ -1601,10 +1601,11 @@ void main() {
           platformServicesProvider.overrideWithValue(
             PlatformServices(secureInput: const SyntheticSecureInput()),
           ),
-          documentVaultFactoryProvider.overrideWithValue((window, _, _) {
+          documentVaultFactoryProvider.overrideWithValue((window, _, _, prepareReplacement) {
             return model = DocumentVaults(
               files,
               windowSession: window,
+              prepareReplacement: prepareReplacement,
               restoreRecentOnStartup: () => preferences.future,
             );
           }),

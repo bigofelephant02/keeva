@@ -89,7 +89,7 @@ Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
   overrides: [
     windowSessionProvider.overrideWith((_) => WindowSessionController()
       ..clearSession(selection: (id: entry.name, filename: entry.name))),
-    documentVaultFactoryProvider.overrideWithValue((window, _, _) {
+    documentVaultFactoryProvider.overrideWithValue((window, _, _, _) {
       entry.window = window;
       return entry;
     }),
