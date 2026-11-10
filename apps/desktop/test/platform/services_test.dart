@@ -7,6 +7,7 @@ import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/macos_services.dart';
 import 'package:keeplune/platform/preference_storage.dart';
 import 'package:keeplune/platform/session_lock_events.dart';
+import 'package:keeplune/platform/vault_creation_access.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -290,7 +291,9 @@ void main() {
     expect(await adapter.release('old'), isFalse);
   });
   test('macOS creation returns the same prepared location contract as opening', () async {
-    const creation = MacosVaultCreationAccess(channel);
+    final creation = ChannelVaultCreationAccess(
+      channel, bindLocation: adapter.prepareCandidate,
+    );
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
@@ -314,8 +317,8 @@ void main() {
       'registration': 103,
       'attempt': 'creation-attempt',
     });
-    expect(location?.name, 'Created.kdbx');
-    await location!.adopt();
+    expect(location.name, 'Created.kdbx');
+    await (location as PreparedVaultLocation).adopt();
     expect(calls.last.method, 'adoptSelection');
     expect(calls.last.arguments, {'selection': 'created'});
   });

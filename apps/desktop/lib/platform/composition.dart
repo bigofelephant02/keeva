@@ -106,9 +106,10 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     const channel = MethodChannel('dev.keeplune/core');
     final window = MacosWorkspaceWindow(channel);
     final clipboard = ClipboardRelay(channel);
+    const files = MacosVaultLocations(channel);
     return PlatformServices(
       hasSystemAppMenu: true,
-      vaultFiles: const MacosVaultLocations(channel),
+      vaultFiles: files,
       runtime: const MacosCoreRuntime(channel),
       vaultUnlockAccess: const ChannelVaultUnlockAccess(channel),
       editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(channel),
@@ -124,7 +125,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       secureInput: MacosSecureInputAccess(clipboard),
       totpQrImages: channelTotpQrImages(channel),
       safeWriteAccess: (readPolicy) => MacosSafeWriteAccess(channel, readPolicy),
-      vaultCreationAccess: const MacosVaultCreationAccess(channel),
+      vaultCreationAccess: ChannelVaultCreationAccess(
+        channel, bindLocation: files.prepareCandidate,
+      ),
       attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
       websiteLauncher: const ChannelWebsiteLauncher(channel),
       clipboard: clipboard,

@@ -76,9 +76,10 @@ abstract interface class VaultCreationAccess {
 }
 
 class ChannelVaultCreationAccess implements VaultCreationAccess {
-  const ChannelVaultCreationAccess(this.channel);
+  const ChannelVaultCreationAccess(this.channel, {this.bindLocation});
 
   final MethodChannel channel;
+  final VaultLocation Function(VaultLocation)? bindLocation;
 
   Future<Object?> _invoke(String method, Map<String, Object?> args) async {
     try {
@@ -131,7 +132,7 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
       'attempt': attempt,
     }));
     if (location == null) throw PlatformException(code: vaultCreatedNotOpenedCode);
-    return location;
+    return bindLocation?.call(location) ?? location;
   }
 
   @override
