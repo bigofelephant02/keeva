@@ -262,6 +262,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       bool Function() canDispatch,
     ) run, {
     bool Function()? isCommandCurrent,
+    bool requireCleanRevision = false,
     void Function(core.BridgeSaveState)? onCommitted,
   }) async {
     bool current() => active && isCurrent();
@@ -269,7 +270,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     if (!canDispatch()) throw PlatformException(code: 'core_4', message: '操作已失效');
     final access = _requireWriteAccess()();
     return withWriteAccess(session, access, () async {
-      final confirmed = await _authorizeMutation(revision, canDispatch);
+      final confirmed = await _authorizeMutation(
+        revision,
+        canDispatch,
+        requireCleanRevision: requireCleanRevision,
+      );
       if (!canDispatch()) throw PlatformException(code: 'core_4', message: '操作已失效');
       final result = await run(access, confirmed, current, canDispatch);
       if (current()) onCommitted?.call(result);
@@ -337,25 +342,21 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return coordinator.run(
       staged: staged,
       isCurrent: current,
-      submit: () async {
-        if (await documentCleanRevision() != BigInt.from(snapshot.revision)) {
-          throw PlatformException(code: 'core_10');
-        }
-        return _mutate(
-          snapshot.revision,
-          sessionCurrent,
-          (access, confirmed, stillCurrent, dispatch) => mutateVaultMetadata(
-            session,
-            mutation,
-            access: access,
-            expectedRevision: confirmed,
-            isCurrent: stillCurrent,
-            canDispatch: dispatch,
-          ),
-          isCommandCurrent: isCommandCurrent,
-          onCommitted: (result) => coordinator.recordAccepted(result, onStaged),
-        );
-      },
+      submit: () => _mutate(
+        snapshot.revision,
+        sessionCurrent,
+        (access, confirmed, stillCurrent, dispatch) => mutateVaultMetadata(
+          session,
+          mutation,
+          access: access,
+          expectedRevision: confirmed,
+          isCurrent: stillCurrent,
+          canDispatch: dispatch,
+        ),
+        isCommandCurrent: isCommandCurrent,
+        requireCleanRevision: true,
+        onCommitted: (result) => coordinator.recordAccepted(result, onStaged),
+      ),
       save: saveRevision,
       onStaged: onStaged,
     );
@@ -519,10 +520,24 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return state.revision;
   }
 
-  Future<int> _authorizeMutation(int? revision, bool Function() current) async {
+  Future<int> _authorizeMutation(
+    int? revision,
+    bool Function() current, {
+    bool requireCleanRevision = false,
+  }) async {
     final authorize = authorizeWrite;
     // Scoped writers obtained during unlock already carry their file grant.
     if (authorize == null) {
+      if (requireCleanRevision) {
+        final state = await readCleanSessionWriteState(
+          session,
+          isCurrent: current,
+          expectedRevision: revision == null ? null : BigInt.from(revision),
+          requireWriter: true,
+          conflictMessage: '密码库状态已改变，请重新打开后重试。',
+        );
+        return state.revision.toInt();
+      }
       if (revision != null) return revision;
       return (await readVaultSettings(session)).revision;
     }
