@@ -241,8 +241,6 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
 
 int _unlockAttempt = 0;
 
-enum _ScopedUnlockMode { password, quick, recovery }
-
 Future<VaultUnlockReceipt> unlockVaultWithPassword({
   required VaultUnlockAccess access,
   required String? selection,
@@ -250,7 +248,9 @@ Future<VaultUnlockReceipt> unlockVaultWithPassword({
   required bool Function() isCurrent,
 }) => _unlockScopedVault(
   access: access, selection: selection, password: password,
-  isCurrent: isCurrent, mode: _ScopedUnlockMode.password,
+  isCurrent: isCurrent,
+  prepare: access.prepareOrdinary,
+  cancelPreparation: access.cancelOrdinaryPreparation,
 );
 
 Future<VaultUnlockReceipt> unlockVaultWithBiometrics({
@@ -259,7 +259,10 @@ Future<VaultUnlockReceipt> unlockVaultWithBiometrics({
   required bool Function() isCurrent,
 }) => _unlockScopedVault(
   access: access, selection: selection, password: '',
-  isCurrent: isCurrent, mode: _ScopedUnlockMode.quick,
+  isCurrent: isCurrent,
+  prepare: access.prepareOrdinary,
+  cancelPreparation: access.cancelOrdinaryPreparation,
+  quick: true,
 );
 
 Future<VaultUnlockReceipt> unlockVaultForRecovery({
@@ -269,27 +272,29 @@ Future<VaultUnlockReceipt> unlockVaultForRecovery({
   required bool Function() isCurrent,
 }) => _unlockScopedVault(
   access: access, selection: selection, password: password,
-  isCurrent: isCurrent, mode: _ScopedUnlockMode.recovery,
+  isCurrent: isCurrent,
+  prepare: access.prepareRecovery,
+  cancelPreparation: access.cancelRecoveryPreparation,
 );
 
 /// The platform supplies file capabilities; Rust authenticates and owns sessions.
-Future<VaultUnlockReceipt> _unlockScopedVault({
+Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
   required VaultUnlockAccess access,
   required String? selection,
   required String password,
   required bool Function() isCurrent,
-  required _ScopedUnlockMode mode,
+  required Future<S> Function(String, String) prepare,
+  required Future<void> Function({
+    required String selection,
+    required String ticket,
+  }) cancelPreparation,
+  bool quick = false,
 }) async {
   if (!isCurrent() || selection == null || _unlockAttempt == _maximum) {
     throw _staleUnlock();
   }
-  final restore = mode == _ScopedUnlockMode.recovery;
   final attempt = 'vault-unlock-${++_unlockAttempt}';
-  final Future<VaultUnlockScope> Function(String, String) prepare =
-      restore ? access.prepareRecovery : access.prepareOrdinary;
-  final cancelPreparation =
-      restore ? access.cancelRecoveryPreparation : access.cancelOrdinaryPreparation;
-  final VaultUnlockScope scope;
+  final S scope;
   try {
     scope = await prepare(selection, attempt);
   } catch (failure) {
@@ -309,8 +314,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
   final ordinary = scope is OrdinaryUnlockScope ? scope : null;
   final recovery = scope is RecoveryUnlockScope ? scope : null;
   final ordinaryRegistration = ordinary?.existingGrantRegistration;
-  final scopeMatches = scope.selection == selection && scope.ticket == attempt &&
-      restore == (recovery != null);
+  final scopeMatches = scope.selection == selection && scope.ticket == attempt;
   final host = BigInt.from(scope.host), source = BigInt.from(scope.source);
   var published = false, scopeEndRequested = false;
   Future<void> endScope() async {
@@ -336,7 +340,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
       unlocked = recoveredVaultUnlock(restored);
       recoveryAuthority = verifyRecoveryAuthority(restored, registration: registration);
     } else if (ordinary != null) {
-      unlocked = mode == _ScopedUnlockMode.quick
+      unlocked = quick
           ? await frb.quickUnlockVault(
               hostHandle: host,
               sourceHandle: source,
