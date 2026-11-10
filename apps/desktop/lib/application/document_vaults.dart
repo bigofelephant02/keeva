@@ -281,6 +281,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _openingHost = null;
       candidate = null;
       commit(revokeCapabilities: revokeCapabilities);
+    } on core.BridgeReadError catch (failure) {
+      if (failure != core.BridgeReadError.notFound) rethrow;
+      throw const PlatformFailure(
+        'file_access',
+        '文件已无法访问，请重新选择密码库。',
+        details: {'canReselect': true},
+      );
     } finally {
       if (candidate != null && _openingHost == candidate) {
         _openingHost = null;

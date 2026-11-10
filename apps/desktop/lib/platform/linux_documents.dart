@@ -84,9 +84,6 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
 
   @override
   Future<SelectedDocument> refresh(String selectionId) async {
-    if (await FileSystemEntity.type(selectionId) != FileSystemEntityType.file) {
-      throw const PlatformFailure('file_access', '文件已无法访问，请重新选择密码库。');
-    }
     final file = File(selectionId);
     return SelectedDocument(selectionId, _name(file.path), file.path);
   }
