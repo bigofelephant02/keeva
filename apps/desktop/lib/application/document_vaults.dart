@@ -516,7 +516,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (result == null || !result.isCurrent()) return;
       if (result.recoveredSave case final resume?) {
         if (resume.message case final message?) error = message;
-        if (resume.conflict) await _reportSaveConflict(result.isCurrent);
       }
     } catch (_) {
       closePreparedSource();

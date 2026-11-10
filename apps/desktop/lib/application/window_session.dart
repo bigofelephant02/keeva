@@ -409,6 +409,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             : null;
         if (!publishedIsCurrent()) return null;
         handedOff = true;
+        if (recoveredSave?.conflict == true) {
+          // Confirmation may revoke this published session before exiting.
+          await onConflict(publishedIsCurrent);
+          if (!publishedIsCurrent()) return null;
+        }
         return (
           receipt: receipt,
           workspace: access,

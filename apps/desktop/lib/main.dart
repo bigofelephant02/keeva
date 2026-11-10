@@ -1730,7 +1730,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ) => createWorkspaceAccess(receipt.session, current);
       bool Function()? restoredSessionIsCurrent;
       var keepRestoredSession = false, resumedSaved = false;
-      var resumedSaveConflict = false;
       PlatformException? resumeIssue;
 
       try {
@@ -1765,7 +1764,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         final recoveredSave = result.isCurrent() ? result.recoveredSave : null;
         if (recoveredSave case final resume?) {
           resumeIssue = resume.failure;
-          resumedSaveConflict = resume.conflict;
           if (resume.saved) {
             resumedSaved = true;
             unawaited(refreshStructuralHistory());
@@ -1808,9 +1806,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
       } finally {
         if (current()) setState(() => busy = false);
-      }
-      if (restoredSessionIsCurrent?.call() == true && resumedSaveConflict) {
-        await resolveSaveConflict(started);
       }
     } finally {
       if (mounted && started == operation)
