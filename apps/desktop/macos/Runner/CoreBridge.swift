@@ -1429,8 +1429,7 @@ class CoreBridge {
                 return DeferredResult.pending
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                guard try workspace.lastOpenedLocation()?.sourceID == identity else { throw FileAccessFailure.notFound }
-                return try workspace.recentReadSelection(sourceID: identity, publication: intent.publish)
+                return try workspace.reopenLastOpened(sourceID: identity, publication: intent.publish)
             }
 
         case "prepareCreationScope": prepareCreationScope(args, result)

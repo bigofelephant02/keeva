@@ -210,7 +210,17 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     // Read-only reopening. Pending save journals remain for explicit recovery.
     func recentReadSelection(sourceID: Data, publication: LocationPublication? = nil) throws -> RecentReadSelection {
         guard let snapshot = try location(sourceID: sourceID) else { throw FileAccessFailure.notFound }
+        return try readSelection(snapshot, publication: publication)
+    }
+
+    func reopenLastOpened(sourceID: Data, publication: LocationPublication?) throws -> RecentReadSelection {
+        guard let snapshot = try lastOpenedSnapshot(expectedSource: sourceID) else { throw FileAccessFailure.notFound }
+        return try readSelection(snapshot, publication: publication)
+    }
+
+    private func readSelection(_ snapshot: LocationSnapshot, publication: LocationPublication?) throws -> RecentReadSelection {
         let location = snapshot.location
+        let sourceID = location.sourceID
         do {
             let read = try SecurityScopedBookmarks().resolve(location.readBookmark)
             guard !read.stale, read.url.lastPathComponent == location.filename else { throw FileAccessFailure.staleBookmark }
@@ -301,9 +311,14 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         }
     }
     func lastOpenedLocation() throws -> VaultLocation? {
+        try lastOpenedSnapshot()?.location
+    }
+
+    private func lastOpenedSnapshot(expectedSource: Data? = nil) throws -> LocationSnapshot? {
         try withSources { _, directory in
-            guard let identity = try Self.readLastOpenedID(directory: directory) else { return nil }
-            return try Self.readLocation(directory: directory, name: Self.locationName(identity), sourceID: identity)?.location
+            guard let identity = try Self.readLastOpenedID(directory: directory),
+                  expectedSource == nil || expectedSource == identity else { return nil }
+            return try Self.readLocation(directory: directory, name: Self.locationName(identity), sourceID: identity)
         }
     }
     private static let recentMagic = Data("KLREC001".utf8)
