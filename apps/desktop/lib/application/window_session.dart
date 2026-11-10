@@ -349,6 +349,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   Future<bool> finishSubmittedChanges({
     required bool Function() isCurrent,
+    int? expectedRevision,
     void Function(BridgeSessionWriteState)? onObserved,
     Future<bool> Function(int revision)? saveRevision,
     Future<void> Function(bool Function() isCurrent)? onSaveConflict,
@@ -360,6 +361,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     if (access == null) return false;
     return access.finishSubmittedChanges(
       isCommandCurrent: () => !_disposed && isCurrent() && identical(value, window),
+      expectedRevision: expectedRevision,
       onObserved: onObserved,
       saveRevision: saveRevision,
       onSaveConflict: onSaveConflict,

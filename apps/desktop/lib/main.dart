@@ -2842,14 +2842,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent() && identical(current, token) && identical(workspaceAccess, access);
     if (access == null || !stillCurrent())
       throw PlatformException(code: 'core_4', message: '请重新解锁密码库');
-    final finished = await access.finishSubmittedChanges(
-      isCommandCurrent: stillCurrent,
-      onObserved: (state) {
-        observeWriteState(state);
-        if (state.revision != BigInt.from(observedRevision)) {
-          throw PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试');
-        }
-      },
+    final finished = await sessionController.finishSubmittedChanges(
+      isCurrent: stillCurrent,
+      expectedRevision: observedRevision,
+      onObserved: observeWriteState,
       saveRevision: (revision) async {
         await saveBoundSession(
           current,

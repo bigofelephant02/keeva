@@ -565,6 +565,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   /// is clean. Input that has not been submitted never reaches this flow.
   Future<bool> finishSubmittedChanges({
     required bool Function() isCommandCurrent,
+    int? expectedRevision,
     void Function(core.BridgeSessionWriteState)? onObserved,
     Future<bool> Function(int revision)? saveRevision,
     Future<void> Function(bool Function() isCurrent)? onSaveConflict,
@@ -575,6 +576,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     if (!current()) return false;
     onObserved?.call(state);
     if (!current()) return false;
+    if (expectedRevision != null && state.revision != BigInt.from(expectedRevision)) {
+      throw PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试');
+    }
     if (state.needsRecovery) {
       throw PlatformException(
         code: 'core_14',
