@@ -66,17 +66,23 @@ void main() {
           : true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final access = ChannelAttachmentStagingAccess.document(
-      session: session, writer: 4, registration: 5, channel: channel,
+    messenger.setMockMethodCallHandler(coreChannel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
+    final scope = SafeWriteScope.fromPlatform(
+      session: session, host: 1, handle: 2, epoch: 3, writer: 4, registration: 5,
     );
+    final access = ChannelAttachmentStagingAccess.document(channel, scope.request);
     final attachment = await stageDraftAttachment(
       access: access, isCurrent: () => true,
     );
     await access.discard(attachment!.token!);
     const identity = {'host': 1, 'handle': 2, 'epoch': 3, 'writer': 4, 'registration': 5};
-    expect(calls.map((call) => call.method), ['stageDocumentAttachment', 'discardDocumentAttachment']);
+    expect(calls.map((call) => call.method), ['stageDocumentAttachment', 'syntheticDiscardStagedAttachments']);
     expect(calls.first.arguments, identity);
-    expect(calls.last.arguments, {...identity, 'token': 'opaque'});
+    expect(calls.last.arguments, {'handle': 2, 'epoch': 3, 'tokens': ['opaque']});
   });
 
   for (final revoked in [false, true]) {

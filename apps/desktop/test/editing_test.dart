@@ -193,9 +193,6 @@ class SyntheticCore {
         stagedAttachmentTokens.remove(args['token']);
         dirty = true;
         return {'dirty': true, 'authorized': true};
-      case 'discardStagedAttachment':
-        stagedAttachmentTokens.remove(args['token']);
-        return true;
       case 'syntheticDiscardStagedAttachments':
         stagedAttachmentTokens.removeWhere((args['tokens'] as List).contains);
         return null;

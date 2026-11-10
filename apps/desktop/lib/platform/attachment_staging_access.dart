@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-import '../bridge/editing_state.dart';
+import '../src/rust/api.dart' as rust;
 
 /// The platform picks and reads the file. Dart receives only opaque metadata.
 abstract interface class AttachmentStagingAccess {
@@ -10,31 +10,26 @@ abstract interface class AttachmentStagingAccess {
 }
 
 class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
-  ChannelAttachmentStagingAccess(MethodChannel channel, BridgeUnlockState owner)
-      : this._(channel, 'stageAttachment', 'discardStagedAttachment', {
-          'handle': owner.handle,
-          'epoch': owner.epoch,
-        });
+  ChannelAttachmentStagingAccess(this.channel, this.request)
+      : _selectMethod = 'stageAttachment',
+        _identity = {
+          'handle': request.sessionHandle.toInt(),
+          'epoch': request.epoch.toInt(),
+        };
 
-  ChannelAttachmentStagingAccess.document({
-    required MethodChannel channel,
-    required BridgeUnlockState session,
-    required int writer,
-    required int registration,
-  }) : this._(channel, 'stageDocumentAttachment', 'discardDocumentAttachment', {
-         'host': session.host,
-         'handle': session.handle,
-         'epoch': session.epoch,
-         'writer': writer,
-         'registration': registration,
-       });
-
-  const ChannelAttachmentStagingAccess._(
-    this.channel, this._selectMethod, this._discardMethod, this._identity,
-  );
+  ChannelAttachmentStagingAccess.document(this.channel, this.request)
+      : _selectMethod = 'stageDocumentAttachment',
+        _identity = {
+          'host': request.hostHandle.toInt(),
+          'handle': request.sessionHandle.toInt(),
+          'epoch': request.epoch.toInt(),
+          'writer': request.writer.toInt(),
+          'registration': request.registration.toInt(),
+        };
 
   final MethodChannel channel;
-  final String _selectMethod, _discardMethod;
+  final rust.BridgeSafeSaveRequest request;
+  final String _selectMethod;
   final Map<String, int> _identity;
 
   @override
@@ -51,14 +46,16 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   @override
   Future<void> discard(String token) async {
     try {
-      final reply = await channel.invokeMethod<Object>(_discardMethod, {
-        ..._identity,
-        'token': token,
-      });
-      if (reply is! bool) throw PlatformException(code: 'attachment_unavailable');
-    } on MissingPluginException {
-      // TODO: Register staging withdrawal on hosts with native attachment input.
-      throw UnimplementedError('Attachment staging withdrawal is not registered for this host');
+      await rust.discardStagedAttachments(request: request, tokens: [token]);
+    } on rust.BridgeSaveError catch (error) {
+      switch (error) {
+        case rust.BridgeSaveError.invalidHandle:
+        case rust.BridgeSaveError.locked:
+        case rust.BridgeSaveError.staleEpoch:
+          return;
+        default:
+          throw PlatformException(code: 'attachment_unavailable');
+      }
     }
   }
 }

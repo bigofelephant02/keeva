@@ -1466,16 +1466,6 @@ class CoreBridge {
                 result(true)
             } catch { result(failure(error)) }
         case "stageAttachment": stageAttachment(args, result)
-        case "discardStagedAttachment":
-            guard let token = args["token"] as? String, !token.isEmpty,
-                  let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
-                result(FlutterError(code: "invalid", message: "附件暂存标识无效", details: nil)); return
-            }
-            guard activeSession?.handle == handle, activeSession?.epoch == epoch, let local else {
-                result(false); return
-            }
-            do { try local.discardStagedAttachment(token); result(true) }
-            catch { result(failure(error)) }
         case "prepareAttachmentExportScope": prepareAttachmentExportScope(args, result)
         case "closeAttachmentExportScope":
             guard let scope = attachmentExportScope, args["host"] as? UInt64 == host,

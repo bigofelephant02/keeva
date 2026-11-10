@@ -404,7 +404,7 @@ void claim_document_scope(FlMethodCall* call, const char* symbol) {
 }
 
 // GTK grants a local file; Rust owns the session-bound staged bytes and token.
-void attachment_input(FlMethodCall* call, GtkWindow* window, bool select) {
+void attachment_input(FlMethodCall* call, GtkWindow* window) {
   auto* args = fl_method_call_get_args(call);
   if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
     fl_method_call_respond_error(call, "attachment_unavailable", nullptr, nullptr, nullptr);
@@ -421,30 +421,6 @@ void attachment_input(FlMethodCall* call, GtkWindow* window, bool select) {
     fl_method_call_respond_error(call, "stale", nullptr, nullptr, nullptr);
     return;
   }
-  if (!select) {
-    auto discard = reinterpret_cast<decltype(&kl_local_discard_staged_attachment)>(
-        dlsym(library, "kl_local_discard_staged_attachment"));
-    if (discard == nullptr) {
-      dlclose(library);
-      fl_method_call_respond_not_implemented(call, nullptr);
-      return;
-    }
-    const auto* token = string_argument(args, "token");
-    const auto status = token != nullptr && strlen(token) == 64
-        ? discard(host, writer, handle, epoch, registration,
-                  reinterpret_cast<const uint8_t*>(token), 64)
-        : static_cast<uint32_t>(KL_INVALID_ARGUMENT);
-    dlclose(library);
-    if (status != KL_OK && status != KL_INVALID_HANDLE &&
-        status != KL_LOCKED && status != KL_STALE_EPOCH) {
-      fl_method_call_respond_error(call, "attachment_unavailable", nullptr, nullptr, nullptr);
-      return;
-    }
-    g_autoptr(FlValue) result = fl_value_new_bool(status == KL_OK);
-    fl_method_call_respond_success(call, result, nullptr);
-    return;
-  }
-
   auto stage = reinterpret_cast<decltype(&kl_local_stage_attachment)>(
       dlsym(library, "kl_local_stage_attachment"));
   if (stage == nullptr) {
@@ -682,9 +658,8 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
     creation_output(call, GTK_WINDOW(user_data), method);
     return;
   }
-  const bool stage_attachment = g_strcmp0(method, "stageDocumentAttachment") == 0;
-  if (stage_attachment || g_strcmp0(method, "discardDocumentAttachment") == 0) {
-    attachment_input(call, GTK_WINDOW(user_data), stage_attachment);
+  if (g_strcmp0(method, "stageDocumentAttachment") == 0) {
+    attachment_input(call, GTK_WINDOW(user_data));
     return;
   }
   const bool prepare_export = g_strcmp0(method, "prepareAttachmentExportScope") == 0;
