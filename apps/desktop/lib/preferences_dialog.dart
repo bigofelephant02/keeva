@@ -567,6 +567,19 @@ class PreferencesAutosaveDialog extends StatefulWidget {
       _PreferencesAutosaveDialogState();
 }
 
+Future<({AppPreferences? value, String? error})> savePreferencesForPresentation(
+  AppPreferences next,
+  Future<AppPreferences> Function(AppPreferences) save,
+) async {
+  try {
+    return (value: await save(next), error: null);
+  } on PlatformException catch (failure) {
+    return (value: null, error: failure.message ?? AppPreferences.saveUnconfirmedMessage);
+  } on Exception {
+    return (value: null, error: AppPreferences.saveUnconfirmedMessage);
+  }
+}
+
 class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
   final pendingWork = SettingsPendingWork();
   late AppPreferences value = widget.initial;
@@ -619,14 +632,11 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
       error = null;
     });
     try {
-      final saved = await widget.save(next);
-      if (mounted) setState(() => value = saved);
-    } on Exception catch (failure) {
-      if (mounted) {
-        setState(() => error =
-            (failure is PlatformException ? failure.message : null) ??
-            '无法保存设置，请重试');
-      }
+      final result = await savePreferencesForPresentation(next, widget.save);
+      if (mounted) setState(() {
+        value = result.value ?? value;
+        error = result.error;
+      });
     } finally {
       if (mounted) setState(() => saving = false);
     }

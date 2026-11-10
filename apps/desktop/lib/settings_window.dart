@@ -227,30 +227,34 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       actionError = null;
     });
     try {
-      final saved = await AppPreferences.confirmSave(
+      final result = await savePreferencesForPresentation(
         next,
-        isCurrent: current,
-        write: () async {
-          final raw = await widget.access.save(
-            next.toMap(),
-            presentation: origin,
-            operation: operation,
-          );
-          if (!_matchesWriteReceipt(raw, origin, operation)) return null;
-          return raw['preferences'];
-        },
-        readBack: () async {
-          final snapshot = await readConfirmationSnapshot(origin, current);
-          if (snapshot == null || !current()) return null;
-          accept(snapshot, updatePreferences: false);
-          return _matchesWriteReceipt(snapshot.preferenceWrite, origin, operation)
-              ? snapshot.storedPreferences
-              : null;
-        },
+        (expected) => AppPreferences.confirmSave(
+          expected,
+          isCurrent: current,
+          write: () async {
+            final raw = await widget.access.save(
+              expected.toMap(),
+              presentation: origin,
+              operation: operation,
+            );
+            if (!_matchesWriteReceipt(raw, origin, operation)) return null;
+            return raw['preferences'];
+          },
+          readBack: () async {
+            final snapshot = await readConfirmationSnapshot(origin, current);
+            if (snapshot == null || !current()) return null;
+            accept(snapshot, updatePreferences: false);
+            return _matchesWriteReceipt(snapshot.preferenceWrite, origin, operation)
+                ? snapshot.storedPreferences
+                : null;
+          },
+        ),
       );
-      if (current()) setState(() => value = saved);
-    } on Exception {
-      if (current()) setState(() => saveError = AppPreferences.saveUnconfirmedMessage);
+      if (current()) setState(() {
+        value = result.value ?? value;
+        saveError = result.error;
+      });
     } finally {
       if (current()) {
         final beforeEnable = FocusManager.instance.primaryFocus;
