@@ -78,9 +78,9 @@ import 'src/rust/api.dart'
         BridgeEntrySummary;
 
 import 'application/app_entry.dart';
-import 'application/document_vaults.dart' show documentVaultFactoryProvider;
+import 'application/document_vaults.dart' show VaultEntryUseCase, documentVaultFactoryProvider;
 import 'application/vault_access_page.dart';
-import 'application/vault_entry_interaction.dart';
+import 'application/vault_creation_form_session.dart';
 import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
 import 'vault_name_label.dart' show vaultFileLabel;
@@ -658,11 +658,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  VaultEntryInteraction? documentEntry;
-  bool get entryBusy => documentEntry?.model.busy ?? false;
-  VaultOpening get openingFlow => documentEntry?.model.vaultOpenFlow ?? vaultOpenFlow;
+  VaultEntryUseCase? documentEntry;
+  bool get entryBusy => documentEntry.busy ?? false;
+  VaultOpening get openingFlow => documentEntry.vaultOpenFlow ?? vaultOpenFlow;
   bool get windowEntryBusy =>
-      busy || (documentEntry?.model.busy ?? vaultOpenFlow.opening);
+      busy || (documentEntry.busy ?? vaultOpenFlow.opening);
   bool get entryRestoring => openingFlow.restoring;
   bool navigationChosen = false;
   bool groupReadFailed = false;
@@ -1028,7 +1028,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return vaultEntryCommands(
       canChangeSelection: canChangeVaultFromWindow,
       open: open,
-      hasOpenFeedback: () => entry?.model.error != null || error != null,
+      hasOpenFeedback: () => entry?.error != null || error != null,
       create: newVault,
       canLock: () => mounted && (token != null || windowEntryBusy),
       lock: lock,
@@ -1278,31 +1278,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  VaultEntryInteraction? _createDocumentEntry() {
-    final model = ref.read(documentVaultFactoryProvider)?.call(
-      sessionController,
-      confirmConflictExitForWindow,
-      initializeDocumentWorkspace,
-      prepareVaultReplacement,
-    );
-    if (model == null) return null;
-    return VaultEntryInteraction(
-      model: model,
-      context: context,
-      password: password,
-      creationDialog: creationDialog,
-      isCreating: () => creatingVault,
-      changed: () {
-        if (!mounted) return;
-        setState(() {});
-      },
-    );
+  void _onDocumentEntryChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void initState() {
     super.initState();
-    documentEntry = _createDocumentEntry();
+    documentEntry = ref.read(documentVaultFactoryProvider)?.call(
+      sessionController,
+      confirmConflictExitForWindow,
+      initializeDocumentWorkspace,
+      prepareVaultReplacement,
+    );
     FocusManager.instance.addListener(undoFocusChanged);
     if (workspaceAccess case final access?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1327,7 +1315,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         });
       },
     );
-    documentEntry?.listen();
+    documentEntry?.addListener(_onDocumentEntryChanged);
     clipboardContext?.invalidate();
     unawaited(clipboardContext?.refresh());
     clipboardContext?.onFailure = () {
@@ -1418,6 +1406,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   @override
   void dispose() {
     _sessionViewSubscription?.close();
+    documentEntry?.removeListener(_onDocumentEntryChanged);
     documentEntry?.dispose();
     draftDialogs.close(afterFrame: true);
     creationDialog.close(afterFrame: true);
@@ -1693,7 +1682,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> unlock(String secret) async {
     if (windowEntryBusy || editing) return;
     await sessionController.submitPassword(() async {
-      final model = documentEntry?.model;
+      final model = documentEntry;
       if (model == null) {
         await unlockScopedWithPassword(secret);
       } else {
@@ -2190,7 +2179,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         sessionController.submittingPassword;
     final entry = documentEntry;
     if (entry != null) {
-      entry.revokeSession(sessionActive: sessionActive);
+      final shouldLock = sessionActive || entry.busy ||
+          entry.vaultOpenFlow.restoring || creatingVault;
+      try {
+        if (shouldLock) entry.lock();
+      } finally {
+        password.clear();
+        if (shouldLock) creationDialog.close();
+      }
       return;
     }
     dismissEditor();
@@ -2920,7 +2916,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         confirmExit: confirmConflictExitForWindow,
         exit: () {
           final services = ref.read(platformServicesProvider);
-          final entry = documentEntry?.model;
+          final entry = documentEntry;
           if (entry != null && services.applicationExit != null) {
             entry.revokeForConflictExit();
           }
@@ -3087,12 +3083,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> newVault() async {
-    final entry = documentEntry;
+    final model = documentEntry;
     if (!canChangeVaultFromWindow()) return;
-    entry?.back();
+    if (model != null) password.clear();
     setState(() => creatingVault = true);
     try {
-      final model = entry?.model;
       final VaultCreationFormSession? form;
       if (model == null) {
         form = await prepareScopedVaultCreation();
@@ -4647,7 +4642,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
-    final entry = documentEntry?.model;
+    final entry = documentEntry;
     if (services.readQuickUnlockContext != null) {
       final quickStamp =
           '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$windowEntryBusy/$editing/$leaving';
@@ -4781,11 +4776,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         requireReopen: sessionController.connectionInterrupted,
       ),
     );
-    final interaction = documentEntry;
     return PopScope(
       canPop: !creatingVault && !entryBusy,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) interaction?.back();
+        if (!didPop && documentEntry != null && !entryBusy) password.clear();
       },
       child: surface,
     );

@@ -6,54 +6,7 @@ import '../vault_creation_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'document_vaults.dart';
 import 'vault_open_flow.dart';
-
-/// Owns document entry interaction for the lifetime of the shared window.
-class VaultEntryInteraction {
-  VaultEntryInteraction({
-    required this.model,
-    required this.context,
-    required this.password,
-    required this.creationDialog,
-    required this.isCreating,
-    required this.changed,
-  });
-
-  final VaultEntryUseCase model;
-  final BuildContext context;
-  final TextEditingController password;
-  final VoidCallback changed;
-  final VaultCreationDialogFlow creationDialog;
-  final bool Function() isCreating;
-  bool _disposed = false;
-  bool get mounted => !_disposed && context.mounted;
-
-  void listen() => model.addListener(changed);
-
-  void revokeSession({required bool sessionActive}) {
-    if (!mounted) return;
-    final shouldLock = sessionActive || model.busy ||
-        model.vaultOpenFlow.restoring || isCreating();
-    try {
-      if (shouldLock) model.lock();
-    } finally {
-      password.clear();
-      if (shouldLock) creationDialog.close();
-    }
-  }
-
-  void dispose() {
-    _disposed = true;
-    model.removeListener(changed);
-    model.dispose();
-  }
-
-  void back() {
-    if (model.busy) return;
-    password.clear();
-  }
-}
 
 typedef VaultCreationFormSession = ({
   VaultCreationSubmit submit,
