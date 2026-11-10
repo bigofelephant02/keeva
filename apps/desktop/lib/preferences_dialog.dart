@@ -7,6 +7,21 @@ import 'platform/backup_location_access.dart';
 
 export 'platform/backup_location_access.dart' show BackupLocationSnapshot;
 
+const backupLocationCancelRefreshError =
+    '已取消选择，但无法刷新备份位置状态。请重新打开设置核对。';
+
+BackupLocationSnapshot confirmCancelledBackupLocation(
+  BackupLocationSnapshot original,
+  BackupLocationSnapshot? refreshed,
+) {
+  if (refreshed == null ||
+      refreshed.isDefault != original.isDefault ||
+      refreshed.path != original.path) {
+    throw const FormatException('cancel cannot change location identity');
+  }
+  return refreshed;
+}
+
 class AppPreferences {
   final String appearance, listDensity;
   final int idleMinutes, clipboardSeconds, backupLimit;
@@ -531,17 +546,30 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
     if (access != null) updateLocation(access.read);
   }
 
-  Future<void> updateLocation(Future<BackupLocationSnapshot?> Function() action) async {
+  Future<void> updateLocation(
+    Future<BackupLocationSnapshot?> Function() action,
+  ) async {
     if (saving || changingLocation) return;
+    final original = backupLocation;
+    var cancelled = false;
     setState(() {
       changingLocation = true;
       locationError = null;
     });
     try {
-      final location = await action();
-      if (mounted && location != null) setState(() => backupLocation = location);
+      var location = await action();
+      if (!mounted) return;
+      if (location == null && original != null) {
+        cancelled = true;
+        final refreshed = await widget.backupLocationAccess!.read();
+        if (!mounted) return;
+        location = confirmCancelledBackupLocation(original, refreshed);
+      }
+      if (location != null) setState(() => backupLocation = location);
     } on Exception {
-      if (mounted) setState(() => locationError = '无法确认当前备份位置，请重试。');
+      if (mounted) setState(() => locationError = cancelled
+          ? backupLocationCancelRefreshError
+          : '无法确认当前备份位置，请重试。');
     } finally {
       if (mounted) setState(() => changingLocation = false);
     }

@@ -350,12 +350,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       if (snapshot == null || snapshot['presentation'] != origin)
         throw const FormatException('invalid settings snapshot');
       final response = BackupLocationSnapshot.parse(snapshot['backupLocation'])!;
-      final latest = events == snapshotEvents ? response : deferredLocation;
-      if (latest == null ||
-          latest.isDefault != original.isDefault ||
-          latest.path != original.path) {
-        throw const FormatException('cancel cannot change location identity');
-      }
+      final latest = confirmCancelledBackupLocation(
+        original,
+        events == snapshotEvents ? response : deferredLocation,
+      );
       // Only availability/capabilities for the same location are refreshed.
       // Neither the path nor preferences are adopted from a cancel response.
       setState(() {
@@ -371,7 +369,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
             available: original.available,
             canChange: false,
           );
-          locationError = '已取消选择，但无法刷新备份位置状态。请重新打开设置核对后再更改位置。';
+          locationError = backupLocationCancelRefreshError;
         });
     }
   }

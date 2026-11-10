@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/platform/settings_window_access.dart';
+import 'package:keeplune/platform/backup_location_access.dart' show BackupLocationAccess;
 
 import 'settings_window_test.dart' show SettingsBackend, mount, tap, pushed;
 
@@ -107,7 +108,43 @@ class LocationBackend extends SettingsBackend {
   }
 }
 
+class _CancelledLocationPicker implements BackupLocationAccess {
+  var snapshot = BackupLocationSnapshot.parse(location())!;
+
+  @override
+  Future<BackupLocationSnapshot> read() async => snapshot;
+
+  @override
+  Future<BackupLocationSnapshot?> choose() async {
+    snapshot = BackupLocationSnapshot.parse(location(isDefault: false))!;
+    return null;
+  }
+
+  @override
+  Future<BackupLocationSnapshot> useDefault() async =>
+      throw StateError('Unexpected reset');
+}
+
 void main() {
+  testWidgets('inline settings reject a changed path after picker cancellation', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: PreferencesAutosaveDialog(
+        initial: const AppPreferences(),
+        save: (value) async => value,
+        backupLocationAccess: _CancelledLocationPicker(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final choose = find.byKey(const Key('choose-backup-location'));
+    await tester.ensureVisible(choose);
+    await tester.tap(choose);
+    await tester.pumpAndSettle();
+
+    expect(find.text('备份位置：默认位置'), findsOneWidget);
+    expect(find.text('/Volumes/Synthetic/Backups'), findsNothing);
+    expect(find.text(backupLocationCancelRefreshError), findsOneWidget);
+  });
+
   test('location snapshots reject missing fields, wrong types, relative paths and hidden authority', () {
     expect(BackupLocationSnapshot.parse(location()), isNotNull);
     for (final key in ['isDefault', 'path', 'available', 'canChange']) {
