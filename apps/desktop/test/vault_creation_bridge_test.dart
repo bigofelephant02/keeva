@@ -570,7 +570,9 @@ void main() {
       };
       await expectLater(request.renewScope(), throwsA(failure('core_4')));
       expect(calls('activateCreatedVault'), 0);
+      expect(calls('endCreationScope'), 1);
       await request.close();
+      expect(calls('endCreationScope'), 1);
     },
   );
   test('a granted destination reports missing platform withdrawal', () async {

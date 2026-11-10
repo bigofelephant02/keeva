@@ -182,11 +182,22 @@ class VaultCreationRequest {
 
   Future<void> renewScope() async {
     _current();
-    final scope = await _access.renew(host: host, request: request, attempt: _attempt);
-    _current();
+    final VaultCreationScope? scope;
+    try {
+      scope = await _access.renew(host: host, request: request, attempt: _attempt);
+    } on PlatformException catch (failure) {
+      if (failure.code != 'core_1') rethrow;
+      await close();
+      throw _uncertain();
+    }
+    if (_closed || !_isCurrent()) {
+      await close();
+      throw _stale();
+    }
     if (scope == null) throw PlatformException(code: 'cancelled');
     if (scope.host != host || scope.selection != selection || scope.ticket != _attempt) {
-      throw _stale();
+      await close();
+      throw _uncertain();
     }
     _registration = scope.registration;
     // A renewed scope must obtain its own full same-candidate Created proof.
@@ -308,8 +319,15 @@ class VaultCreationAttempt {
       final request = _request;
       if (!current() || !canOpen() || request == null) return null;
       if (_renewScope) {
-        await request.renewScope();
-        _renewScope = false;
+        try {
+          await request.renewScope();
+          _renewScope = false;
+        } finally {
+          if (request._closed && identical(_request, request)) {
+            _request = null;
+            _renewScope = false;
+          }
+        }
       }
       return await request.createAndOpen(canOpen: () => current() && canOpen());
     } on PlatformException catch (failure) {
