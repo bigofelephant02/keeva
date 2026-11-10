@@ -2009,10 +2009,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
       if (attachment == null) return;
       if (!currentDraft() || !draftAttachmentsController.add(instance, attachment)) {
-        final token = attachment.token!;
-        if (!ownsToken(token)) {
-          await staging.discard([token]);
-        }
+        await discardUnclaimedAttachment(
+          staging,
+          attachment.token,
+          alreadyOwned: ownsToken,
+        );
       }
     } on PlatformException catch (e) {
       if (currentDraft()) setState(() => workspaceError = e.message ?? '无法添加附件');

@@ -76,19 +76,37 @@ Future<DraftAttachment?> stageDraftAttachment({
   bool Function(String token)? alreadyOwned,
 }) async {
   if (!isCurrent()) return null;
-  final raw = await access.select();
+  final Map<Object?, Object?>? raw;
+  try {
+    raw = await access.select();
+  } on UnimplementedError {
+    rethrow;
+  } catch (error) {
+    if (error is PlatformException && error.code == 'attachment_unavailable') rethrow;
+    throw PlatformException(
+      code: 'attachment_unavailable',
+      message: '无法读取所选附件，请重新选择文件后重试',
+    );
+  }
   if (raw == null) return null;
   final attachment = DraftAttachment.parse(raw, staged: true);
   if (isCurrent() && attachment != null) return attachment;
-  final token = raw['token'];
-  if (token is String && token.isNotEmpty && !(alreadyOwned?.call(token) ?? false)) {
-    await access.discard([token]);
-  }
+  await discardUnclaimedAttachment(access, raw['token'], alreadyOwned: alreadyOwned);
   if (!isCurrent()) return null;
   throw PlatformException(
     code: 'attachment_unavailable',
     message: '无法读取附件信息，请重新选择文件',
   );
+}
+
+Future<void> discardUnclaimedAttachment(
+  AttachmentStagingAccess access,
+  Object? token, {
+  bool Function(String token)? alreadyOwned,
+}) async {
+  if (token is String && token.isNotEmpty && !(alreadyOwned?.call(token) ?? false)) {
+    await access.discard([token]);
+  }
 }
 
 /// Metadata and opaque native tokens only; attachment bytes stay outside Dart.

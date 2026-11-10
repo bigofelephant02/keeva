@@ -374,22 +374,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return withWriteAccess(session, access, () async {
       final staging = await access.attachmentStaging(session);
       if (!current()) return null;
-      final DraftAttachment? attachment;
-      try {
-        attachment = await stageDraftAttachment(
-          access: staging, isCurrent: current,
-        );
-      } on UnimplementedError {
-        rethrow;
-      } catch (error) {
-        if (error is PlatformException && error.code == 'attachment_unavailable') {
-          rethrow;
-        }
-        throw PlatformException(
-          code: 'attachment_unavailable',
-          message: '无法读取所选附件，请重新选择文件后重试',
-        );
-      }
+      final attachment = await stageDraftAttachment(
+        access: staging,
+        isCurrent: current,
+      );
       if (attachment == null) return null;
       final token = attachment.token!;
       var accepted = false;
@@ -408,7 +396,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         });
       } finally {
         if (!accepted) {
-          await staging.discard([token]);
+          await discardUnclaimedAttachment(staging, token);
         }
       }
     });
