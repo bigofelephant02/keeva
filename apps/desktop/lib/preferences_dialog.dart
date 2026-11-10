@@ -23,6 +23,15 @@ BackupLocationSnapshot confirmCancelledBackupLocation(
   return refreshed;
 }
 
+BackupLocationSnapshot suspendBackupLocationChanges(
+  BackupLocationSnapshot confirmed,
+) => BackupLocationSnapshot(
+  isDefault: confirmed.isDefault,
+  path: confirmed.path,
+  available: confirmed.available,
+  canChange: false,
+);
+
 class AppPreferences {
   final String appearance, listDensity;
   final int idleMinutes, clipboardSeconds, backupLimit;
@@ -579,9 +588,14 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
       }
       if (location != null) setState(() => backupLocation = location);
     } on Exception {
-      if (mounted) setState(() => locationError = cancelled
-          ? backupLocationCancelRefreshError
-          : '无法确认当前备份位置，请重试。');
+      if (mounted) setState(() {
+        if (cancelled && original != null) {
+          backupLocation = suspendBackupLocationChanges(original);
+        }
+        locationError = cancelled
+            ? backupLocationCancelRefreshError
+            : '无法确认当前备份位置，请重试。';
+      });
     } finally {
       if (mounted) setState(() => changingLocation = false);
     }

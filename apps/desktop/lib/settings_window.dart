@@ -330,12 +330,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       } on Exception {
         if (current())
           setState(() {
-            backupLocation = BackupLocationSnapshot(
-              isDefault: original.isDefault,
-              path: original.path,
-              available: original.available,
-              canChange: false,
-            );
+            backupLocation = suspendBackupLocationChanges(original);
             locationError = '暂时无法读取当前备份位置；上方保留的是上次确认的位置，本次更改结果未确认。';
           });
       }
@@ -372,12 +367,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     } on Exception {
       if (current())
         setState(() {
-          backupLocation = BackupLocationSnapshot(
-            isDefault: original.isDefault,
-            path: original.path,
-            available: original.available,
-            canChange: false,
-          );
+          backupLocation = suspendBackupLocationChanges(original);
           locationError = backupLocationCancelRefreshError;
         });
     }
