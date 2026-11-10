@@ -255,7 +255,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<core.BridgeSaveState> _mutate(
     int? revision,
     bool Function() isCurrent,
-    Future<core.BridgeSaveState> Function(SafeWriteAccess, int?, bool Function()) run, {
+    Future<core.BridgeSaveState> Function(SafeWriteAccess, int, bool Function()) run, {
     bool Function()? isCommandCurrent,
     void Function(core.BridgeSaveState)? onCommitted,
   }) async {
@@ -513,10 +513,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return state.revision;
   }
 
-  Future<int?> _authorizeMutation(int? revision, bool Function() current) async {
+  Future<int> _authorizeMutation(int? revision, bool Function() current) async {
     final authorize = authorizeWrite;
     // Scoped writers obtained during unlock already carry their file grant.
-    if (authorize == null) return revision;
+    if (authorize == null) {
+      if (revision != null) return revision;
+      return (await readVaultSettings(session)).revision;
+    }
     final state = await authorizeCleanSessionWrite(
       session,
       isCurrent: current,

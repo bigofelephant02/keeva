@@ -15,7 +15,7 @@ Future<frb.BridgeSaveState> mutateVaultEntries(
   BridgeUnlockState session,
   List<frb.BridgeEntryMutation> operations, {
   required SafeWriteAccess access,
-  int? expectedRevision,
+  required int expectedRevision,
   required bool Function() isCurrent,
   bool Function()? isCommandCurrent,
 }) => _submitMutation(
@@ -56,7 +56,7 @@ Future<frb.BridgeSaveState> mutateVaultEntryContent(
 Future<frb.BridgeSaveState> emptyVaultRecycleBin(
   BridgeUnlockState session, {
   required SafeWriteAccess access,
-  int? expectedRevision,
+  required int expectedRevision,
   required bool Function() isCurrent,
   bool Function()? isCommandCurrent,
 }) => _submitMutation(
@@ -76,7 +76,7 @@ Future<frb.BridgeSaveState> mutateVaultGroup(
   BridgeUnlockState session,
   frb.BridgeGroupMutation mutation, {
   required SafeWriteAccess access,
-  int? expectedRevision,
+  required int expectedRevision,
   required bool Function() isCurrent,
   bool Function()? isCommandCurrent,
 }) => _submitMutation(
@@ -117,7 +117,7 @@ Future<frb.BridgeSaveState> mutateVaultMetadata(
 Future<frb.BridgeSaveState> _submitMutation(
   BridgeUnlockState session, {
   required SafeWriteAccess access,
-  required int? expectedRevision,
+  required int expectedRevision,
   required bool Function() isCurrent,
   required bool Function()? isCommandCurrent,
   required Future<frb.BridgeSaveState> Function(
@@ -131,31 +131,8 @@ Future<frb.BridgeSaveState> _submitMutation(
     isCurrent: canDispatch,
     access: access,
   );
-  BigInt revision;
-  if (expectedRevision != null) {
-    if (expectedRevision < 0) throw _invalid();
-    revision = BigInt.from(expectedRevision);
-  } else {
-    try {
-      final state = await frb.queryVaultSettings(
-        hostHandle: BigInt.from(session.host),
-        sessionHandle: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-      );
-      if (state.epoch != BigInt.from(session.epoch) ||
-          state.revision < BigInt.zero ||
-          state.revision > BigInt.from(_maximum))
-        throw _invalid();
-      revision = state.revision;
-    } on UnimplementedError {
-      rethrow;
-    } catch (_) {
-      throw PlatformException(
-        code: 'mutation_unavailable',
-        message: '无法确认当前密码库状态，请重新打开后重试',
-      );
-    }
-  }
+  if (expectedRevision < 0 || expectedRevision > _maximum) throw _invalid();
+  final revision = BigInt.from(expectedRevision);
   if (!canDispatch()) throw _revoked();
   final policy = await readSafeWritePolicy(access, canDispatch);
   if (!canDispatch()) throw _revoked();

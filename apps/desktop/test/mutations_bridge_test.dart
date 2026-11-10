@@ -138,6 +138,7 @@ void main() {
         session,
         operations,
         access: macosSafeWriteAccess,
+        expectedRevision: 9,
         isCurrent: () => current,
       );
   for (final kind in frb.BridgeEntryMutationKind.values) {
@@ -168,6 +169,7 @@ void main() {
         session,
         mutation,
         access: macosSafeWriteAccess,
+        expectedRevision: 9,
         isCurrent: () => current,
       );
   for (final kind in frb.BridgeGroupMutationKind.values) {
@@ -259,6 +261,7 @@ void main() {
     await emptyVaultRecycleBin(
       session,
       access: macosSafeWriteAccess,
+      expectedRevision: 9,
       isCurrent: () => current,
     );
     expect(api.endpoint, 'empty');
