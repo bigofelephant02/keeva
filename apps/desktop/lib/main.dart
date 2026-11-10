@@ -660,7 +660,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   VaultEntryUseCase? documentEntry;
   late final Future<void> Function(String) _submitPassword;
   late final Future<void> Function()? _confirmHostLock;
-  late final bool Function() _retireSelection;
+  late final VoidCallback _retireSelection;
   late final Future<VaultCreationFormSession?> Function() _prepareCreation;
   late final VaultOpening openingFlow;
   bool get entryBusy => documentEntry?.busy ?? false;
@@ -1302,22 +1302,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     _confirmHostLock = entry == null
         ? () => ref.read(platformServicesProvider).revokeScopedVaultSessions()
         : null;
-    _retireSelection = entry == null
-        ? () {
-            sessionController.retireSession(
-              retainSelection: true,
-              revokeCapabilities: invalidateClipboardPresentation,
-            );
-            return true;
-          }
-        : () {
-            if (!sessionController.hasActiveAuthentication &&
-                !entry.busy && !openingFlow.restoring && !creatingVault) {
-              return false;
-            }
-            entry.lock();
-            return true;
-          };
+    _retireSelection = entry?.lock ?? () {
+      sessionController.retireSession(
+        retainSelection: true,
+        revokeCapabilities: invalidateClipboardPresentation,
+      );
+    };
     _submitPassword = entry == null
         ? _unlockScopedWithPassword
         : (secret) async { await entry.unlock(secret); };
@@ -2171,12 +2161,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void retireToAuthentication() {
-    var retired = true;
     try {
-      retired = _retireSelection();
+      _retireSelection();
     } finally {
       password.clear();
-      if (retired) creationDialog.close();
+      creationDialog.close();
     }
   }
 
