@@ -44,7 +44,6 @@ class _FailingClose implements SafeWriteAccess {
 class SaveApi extends SyntheticRustApi {
   int calls = 0, revisionReads = 0;
   BigInt? expected;
-  Object? beforeSaveReadError;
   frb.BridgeSaveError? failure;
   Future<frb.BridgeSaveState> Function()? complete;
   frb.BridgeSafeSavePolicy? policy;
@@ -59,7 +58,6 @@ class SaveApi extends SyntheticRustApi {
     expect(hostHandle, BigInt.from(2));
     expect(sessionHandle, BigInt.one);
     expect(epoch, BigInt.one);
-    if (calls == 0 && beforeSaveReadError != null) throw beforeSaveReadError!;
     return frb.BridgeSessionWriteState(
       epoch: epoch,
       revision: BigInt.from(4),
@@ -266,13 +264,7 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
   Future<frb.BridgeSaveState> save() =>
-      safeSaveVault(session, access: macosSafeWriteAccess, isCurrent: () => current);
-  test('missing revision query fails before writing', () async {
-    api.beforeSaveReadError = UnimplementedError('Synthetic missing query');
-    await expectLater(save(), throwsA(isA<UnimplementedError>()));
-    expect(api.calls, 0);
-  });
-
+      safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess, isCurrent: () => current);
   for (final revisionChanged in [false, true]) {
     test('workspace rechecks the revision after renewing write access: changed=$revisionChanged', () async {
       final rust = RecoverySaveApi();
@@ -507,7 +499,7 @@ void main() {
       );
     });
     await expectLater(
-      safeSaveVault(session, access: access, isCurrent: () => current),
+      safeSaveVault(session, expectedRevision: 4, access: access, isCurrent: () => current),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
     );
     expect(api.calls, 0);

@@ -2811,7 +2811,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> saveBoundSession(
     BridgeUnlockState current, {
-    int? expectedRevision,
+    required int expectedRevision,
     bool Function()? isCommandCurrent,
   }) async {
     requireConfirmedMutationState();
@@ -2825,9 +2825,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final receipt = pendingWorkspaceSave;
     final pendingRevision = receipt?.pendingRevision;
     final latest = latestKnownMutationRevision;
-    if (expectedRevision != null &&
-        ((pendingRevision != null && pendingRevision != expectedRevision) ||
-            (latest != null && expectedRevision < latest))) {
+    if ((pendingRevision != null && pendingRevision != expectedRevision) ||
+        (latest != null && expectedRevision < latest)) {
       throw PlatformException(
         code: 'core_4',
         message: '修改版本已更新，请刷新后重试',
@@ -2835,7 +2834,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final saved = await access.saveWorkspace(
       isCommandCurrent: stillCurrent,
-      expectedRevision: expectedRevision ?? pendingRevision,
+      expectedRevision: expectedRevision,
     );
     if (!stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');

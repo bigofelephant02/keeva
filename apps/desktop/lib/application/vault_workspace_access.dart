@@ -610,7 +610,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   Future<core.BridgeSaveState> saveWorkspace({
-    int? expectedRevision,
+    required int expectedRevision,
     bool Function()? isCommandCurrent,
   }) {
     final access = _requireWriteAccess();
