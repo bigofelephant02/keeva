@@ -96,7 +96,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.editingSaveAccess,
     this.resolveConflict,
     this.initializeWorkspace,
-    this.prepareReplacement,
+    required this.prepareReplacement,
     required WindowSessionController windowSession,
   }) : _windowSession = windowSession;
   /// Binds one window's vault workflow to the platform's file capabilities.
@@ -108,7 +108,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required ReadSavePolicy readSavePolicy,
     required Future<void> Function(bool Function() isCurrent) resolveConflict,
     Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace,
-    Future<bool> Function(bool Function())? prepareReplacement,
+    required Future<bool> Function(bool Function()) prepareReplacement,
   }) {
     SafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
         factory == null ? null : (writer) => factory(writer, readSavePolicy);
@@ -135,7 +135,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<void> Function(bool Function() isCurrent)? resolveConflict;
   final Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace;
-  final Future<bool> Function(bool Function())? prepareReplacement;
+  final Future<bool> Function(bool Function()) prepareReplacement;
   final GuardedSensitiveClipboard? clipboard;
   final DocumentEntryMetadataAccess? documentEntryMetadata;
   final EntryWebsiteLauncher? websiteLauncher;
@@ -150,11 +150,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   int get _generation => _windowSession.value.operation;
   late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     files: files,
-    prepareReplacement: prepareReplacement ?? (current) =>
-        _windowSession.finishSubmittedChanges(
-          isCurrent: current,
-          onSaveConflict: resolveConflict,
-        ),
+    prepareReplacement: prepareReplacement,
     adopt: _adopt,
     publishSelection: _windowSession.publishSelection,
     windowOperation: () => _generation,

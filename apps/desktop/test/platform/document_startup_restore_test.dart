@@ -736,9 +736,11 @@ void main() {
       _ => fail('Unexpected Android document command'),
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final window = _testWindowSession();
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
 
@@ -763,9 +765,11 @@ void main() {
   });
 
   test('Android creation requires a create-only destination adapter', () async {
+    final window = _testWindowSession();
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
 
@@ -787,6 +791,7 @@ void main() {
     final model = DocumentVaults(
       files,
       windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: false, retentionLimit: 5),
@@ -811,9 +816,11 @@ void main() {
     RustLib.dispose();
     RustLib.initMock(api: _Core());
     final files = _Files()..accessExpired = true;
+    final window = _testWindowSession();
     final model = DocumentVaults(
       files,
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
 
@@ -840,6 +847,7 @@ void main() {
     final model = DocumentVaults(
       _EditingFiles(),
       windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -868,6 +876,7 @@ void main() {
     final model = DocumentVaults(
       _EditingFiles(),
       windowSession: controller,
+      prepareReplacement: (current) => controller.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -896,9 +905,11 @@ void main() {
     RustLib.dispose();
     RustLib.initMock(api: core);
     final files = _EditingFiles()..denyWriteScope = true;
+    final window = _testWindowSession();
     final model = DocumentVaults(
       files,
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (_) => throw StateError('No writer was authorized'),
     );
     addTearDown(model.dispose);
@@ -928,9 +939,11 @@ void main() {
       }
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final window = _testWindowSession();
     final model = DocumentVaults(
       files,
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -969,9 +982,11 @@ void main() {
       return call.method == 'prepareDocumentSaveScope' ? 5 : true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final window = _testWindowSession();
     final model = DocumentVaults(
       files,
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) =>
           LinuxDocumentSafeWriteAccess(writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
     );
@@ -1038,9 +1053,11 @@ void main() {
     final core = _RecoveryCore(disposition: BridgeRecoveryDisposition.none);
     RustLib.dispose();
     RustLib.initMock(api: core);
+    final window = _testWindowSession();
     final model = DocumentVaults(
       _Files(),
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
 
@@ -1058,9 +1075,11 @@ void main() {
     final files = _RecoveryFiles();
     RustLib.dispose();
     RustLib.initMock(api: core);
+    final window = _testWindowSession();
     final model = DocumentVaults(
       files,
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
 
@@ -1080,9 +1099,11 @@ void main() {
     final files = _RecoveryFiles();
     RustLib.dispose();
     RustLib.initMock(api: core);
+    final window = _testWindowSession();
     final model = DocumentVaults(
       files,
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
 
@@ -1136,6 +1157,7 @@ void main() {
     model = DocumentVaults(
       _RecoveryFiles(),
       windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       resolveConflict: (current) => window.resolveSaveConflict(
         isCurrent: current,
         confirmExit: (isCurrent) async {
@@ -1168,6 +1190,7 @@ void main() {
       files: _RecoveryFiles(),
       services: PlatformServices(),
       windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       clipboardSeconds: () => const AppPreferences().clipboardSeconds,
       readSavePolicy: () async => fail('unexpected save policy read'),
       resolveConflict: (current) => window.resolveSaveConflict(
@@ -1242,9 +1265,11 @@ void main() {
       }
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final window = _testWindowSession();
     final model = DocumentVaults(
       const LinuxDocumentFiles(),
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
       ),
@@ -1276,9 +1301,11 @@ void main() {
     final core = _Core()..pendingOpen = Completer<BigInt>();
     RustLib.dispose();
     RustLib.initMock(api: core);
+    final window = _testWindowSession();
     final model = DocumentVaults(
       _Files(),
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
 
@@ -1403,9 +1430,11 @@ void main() {
       }
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final window = _testWindowSession();
     final model = DocumentVaults(
       _EditingFiles(),
-      windowSession: _testWindowSession(),
+      windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),

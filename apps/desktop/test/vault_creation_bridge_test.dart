@@ -238,6 +238,7 @@ void main() {
     final model = DocumentVaults(
       _CreationFiles(),
       windowSession: window,
+      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       creationAccess: const ChannelVaultCreationAccess(channel),
     );
     addTearDown(model.dispose);
