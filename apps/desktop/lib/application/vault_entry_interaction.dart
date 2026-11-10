@@ -87,17 +87,12 @@ VaultCreationFormSession bindScopedVaultCreation({
         if (!isCurrent() || !formCurrent()) return null;
         return (outcome: submission.outcome, error: submission.message);
       }
-      final selection = location.selection;
-      bool current() {
-        if (!isCurrent() || !formCurrent()) return false;
-        final selected = openFlow.currentSelection;
-        // The scoped host may retire the old selection before publishing the new one.
-        return selected == null || selected == originalSelection || selected == selection;
-      }
+      bool current() => isCurrent() && formCurrent();
       final bool adopted;
       try {
         adopted = await openFlow.adoptCreated(
           location,
+          originalSelection: originalSelection,
           resolve: (created) async => created,
           isCurrent: current,
           finishTransfer: creation.close,

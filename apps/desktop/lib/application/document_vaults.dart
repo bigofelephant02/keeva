@@ -330,6 +330,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     String password,
     bool Function() current,
   ) async {
+    final originalSelection = selectedSource;
     _retryPendingHostClosures();
     final owner = _creationHost ??= core.createDocumentHost();
     final creation = _creationAttempt ??= VaultCreationAttempt(
@@ -360,6 +361,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       try {
         final adopted = await vaultOpenFlow.adoptCreated(
           location,
+          originalSelection: originalSelection,
           resolve: (created) => files.refresh(created.selection),
           isCurrent: current,
           finishTransfer: () async {

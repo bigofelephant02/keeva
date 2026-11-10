@@ -175,18 +175,25 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   /// Transfers an already created file without retrying its creation.
   Future<bool> adoptCreated(
     VaultLocation location, {
+    required String? originalSelection,
     required bool Function() isCurrent,
     required Future<T> Function(VaultLocation) resolve,
     required Future<void> Function() finishTransfer,
     required Future<void> Function(bool Function() isCurrent) afterAdoption,
   }) async {
     final selection = location.selection;
+    bool current() {
+      if (!isCurrent()) return false;
+      final selected = currentSelection;
+      // The host can retire the previous selection during authorization transfer.
+      return selected == null || selected == originalSelection || selected == selection;
+    }
     final bool adopted;
     try {
       adopted = await reloadAndAdopt(
         selection,
         read: (_) => resolve(location),
-        isCurrent: isCurrent,
+        isCurrent: current,
         ownsSelection: true,
       );
     } on UnimplementedError {
@@ -194,7 +201,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     } catch (_) {
       throw vaultCreatedNotOpened();
     }
-    bool retained() => isCurrent() && _retainedSelection() == selection;
+    bool retained() => current() && _retainedSelection() == selection;
     if (!adopted || !retained()) return false;
     await finishTransfer();
     if (!retained()) return false;

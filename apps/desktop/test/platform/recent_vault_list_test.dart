@@ -362,6 +362,7 @@ void main() {
     );
     final result = flow.adoptCreated(
       _location('created'),
+      originalSelection: null,
       isCurrent: () => current,
       resolve: (created) async => created,
       finishTransfer: () {
