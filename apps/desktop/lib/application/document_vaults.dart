@@ -190,7 +190,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   String? get selectedSource => _windowSession.selectedSource;
   @visibleForTesting
   String? get name => _windowSession.vaultTitle ?? _windowSession.selectedFilename;
-  bool get unlocked => _windowSession.value.session != null;
+  bool get unlocked => _windowSession.workspace != null;
   @visibleForTesting
   VaultWorkspaceAccess? get workspace => _windowSession.workspace;
 
@@ -270,7 +270,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (!isCurrent()) return;
       final previousHost = _adoptedSource?.host;
-      final revokeClipboard = unlocked;
+      final revokeClipboard = _windowSession.value.session != null;
       final revokeCapabilities = revokeClipboard ? _revokeClipboard : null;
       try {
         if (previousHost != null) _closeHost(previousHost);

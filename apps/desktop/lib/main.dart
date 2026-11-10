@@ -663,11 +663,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool navigationChosen = false;
   bool groupReadFailed = false;
 
-  RustVaultWorkspaceAccess? get workspaceAccess {
-    if (!mounted) return null;
-    final published = sessionController.workspace;
-    return published?.active == true ? published : null;
-  }
+  RustVaultWorkspaceAccess? get workspaceAccess =>
+      mounted ? sessionController.workspace : null;
 
   int advanceKeepingWorkspace() => sessionController.advance(
     createWorkspace: (session, current) =>

@@ -233,7 +233,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   RustVaultWorkspaceAccess? get workspace {
     final bound = _workspace;
-    return !_disposed && bound != null && identical(value, bound.window) ? bound.access : null;
+    if (_disposed || bound == null || !identical(value, bound.window)) return null;
+    return bound.access.active ? bound.access : null;
   }
 
   Future<void> initializeWorkspaceOnce(
@@ -243,8 +244,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     final window = value;
     bool current() => !_disposed &&
         identical(value, window) &&
-        identical(workspace, access) &&
-        access.active;
+        identical(workspace, access);
     if (!current() || identical(_initializedWorkspace, access)) return;
     _initializedWorkspace = access;
     try {
