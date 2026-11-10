@@ -66,8 +66,9 @@ VaultOpenFlow<VaultLocation> _flow({
 }) => VaultOpenFlow<VaultLocation>(
   files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
   prepareReplacement: prepareReplacement ?? (_) async => true,
-  adopt: (location, current, _, _) =>
+  adopt: (location, current, _) =>
       (adopt ?? (_, _) => fail('unexpected candidate adoption'))(location, current),
+  publishSelection: (_, {refreshing = false, revokeCapabilities}) {},
   windowOperation: windowOperation ?? () => 0,
   canOpen: () => true,
   onOpenFailure: (failure) => throw failure,
@@ -89,7 +90,8 @@ void main() {
         wasOwned: false,
       ),
       prepareReplacement: (_) async => true,
-      adopt: (_, _, _, _) => fail('unexpected adoption'),
+      adopt: (_, _, _) => fail('unexpected adoption'),
+      publishSelection: (_, {refreshing = false, revokeCapabilities}) {},
       windowOperation: () => 0,
       canOpen: () => true,
       onOpenFailure: (failure) => throw failure,
@@ -504,10 +506,11 @@ void main() {
         (id) async => released.add(id),
       ),
       prepareReplacement: (_) async => true,
-      adopt: (_, _, committing, _) {
+      adopt: (_, _, committing) {
         committing();
         retained = null;
       },
+      publishSelection: (_, {refreshing = false, revokeCapabilities}) {},
       windowOperation: () => 0,
       canOpen: () => true,
       onOpenFailure: (failure) => throw failure,

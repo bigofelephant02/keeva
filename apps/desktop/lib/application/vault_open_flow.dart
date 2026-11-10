@@ -4,6 +4,13 @@ import '../bridge/vault_creation.dart' show vaultCreatedNotOpened;
 import '../platform/contracts.dart';
 import 'action_registry.dart';
 
+typedef CommitVaultSelection = void Function({void Function()? revokeCapabilities});
+typedef PublishVaultSelection = void Function(
+  VaultLocation location, {
+  bool refreshing,
+  void Function()? revokeCapabilities,
+});
+
 abstract interface class VaultOpening {
   bool get opening;
   bool get restoring;
@@ -26,9 +33,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required FutureOr<void> Function(
       T,
       bool Function() isCurrent,
-      void Function() committing,
-      bool refreshing,
+      CommitVaultSelection commit,
     ) adopt,
+    required PublishVaultSelection publishSelection,
     required int Function() windowOperation,
     required bool Function() canOpen,
     required void Function(Object) onOpenFailure,
@@ -43,6 +50,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   }) : _files = files,
        _prepareReplacement = prepareReplacement,
        _adopt = adopt,
+       _publishSelection = publishSelection,
        _windowOperation = windowOperation,
        _canOpen = canOpen,
        _onOpenFailure = onOpenFailure,
@@ -57,7 +65,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
 
   final VaultSelectionAccess<T> _files;
   final Future<bool> Function(bool Function()) _prepareReplacement;
-  final FutureOr<void> Function(T, bool Function(), void Function(), bool) _adopt;
+  final FutureOr<void> Function(T, bool Function(), CommitVaultSelection) _adopt;
+  final PublishVaultSelection _publishSelection;
   final int Function() _windowOperation;
   final bool Function() _canOpen;
   final void Function(Object) _onOpenFailure;
@@ -148,7 +157,14 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     String? replaced;
     // Capture the old grant at the ownership transfer, before notifying
     // listeners that may retire the newly published selection.
-    void committing() => replaced = _retainedSelection();
+    void commit({void Function()? revokeCapabilities}) {
+      replaced = _retainedSelection();
+      _publishSelection(
+        selected,
+        refreshing: refreshing,
+        revokeCapabilities: revokeCapabilities,
+      );
+    }
     try {
       if (!isCurrent()) return false;
       if (refreshing && _retainedSelection() != id) {
@@ -159,7 +175,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         if (!isCurrent()) return false;
       }
       try {
-        await _adopt(selected, isCurrent, committing, refreshing);
+        await _adopt(selected, isCurrent, commit);
       } finally {
         final previous = replaced;
         if (previous != null && previous != id) {

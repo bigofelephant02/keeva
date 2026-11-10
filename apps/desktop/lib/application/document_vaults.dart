@@ -154,6 +154,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     prepareReplacement: prepareReplacement ?? (current) =>
         _windowSession.finishSubmittedChanges(isCurrent: current),
     adopt: _adopt,
+    publishSelection: _windowSession.publishSelection,
     windowOperation: () => _generation,
     canOpen: () => !_disposed && !busy,
     onOpeningChanged: () {
@@ -247,8 +248,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<void> _adopt(
     SelectedDocument selected,
     bool Function() isCurrent,
-    void Function() committing,
-    bool refreshing,
+    CommitVaultSelection commit,
   ) async {
     BigInt? candidate;
     try {
@@ -265,7 +265,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (!isCurrent()) return;
       final previousHost = _adoptedSource?.host;
       final revokeClipboard = unlocked;
-      committing();
       final revokeCapabilities = revokeClipboard ? _revokeClipboard : null;
       try {
         if (previousHost != null) _closeHost(previousHost);
@@ -281,11 +280,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _adoptedSource = (host: candidate, source: source, selection: selected.id);
       _openingHost = null;
       candidate = null;
-      _windowSession.publishSelection(
-        selected,
-        refreshing: refreshing,
-        revokeCapabilities: revokeCapabilities,
-      );
+      commit(revokeCapabilities: revokeCapabilities);
     } finally {
       if (candidate != null && _openingHost == candidate) {
         _openingHost = null;

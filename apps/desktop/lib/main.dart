@@ -237,6 +237,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     files: vaultLocations,
     prepareReplacement: prepareVaultReplacement,
     adopt: adoptLocation,
+    publishSelection: sessionController.publishSelection,
     windowOperation: () => operation,
     canOpen: canStartWindowEntryAction,
     advanceSelection: advanceKeepingWorkspace,
@@ -1677,17 +1678,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void adoptLocation(
     VaultLocation location,
     bool Function() isCurrent,
-    void Function() committing,
-    bool refreshing,
+    CommitVaultSelection commit,
   ) {
     if (!isCurrent()) return;
     setState(() {
-      committing();
-      sessionController.publishSelection(
-        location,
-        refreshing: refreshing,
-        revokeCapabilities: invalidateClipboardPresentation,
-      );
+      commit(revokeCapabilities: invalidateClipboardPresentation);
       error = null;
     });
   }
