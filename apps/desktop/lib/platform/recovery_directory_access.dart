@@ -6,6 +6,8 @@ typedef RecoveryDirectoryAccess = Future<RecoveryDirectoryLease> Function(
   String selection,
 );
 
+bool isRecoveryScopeHandle(Object? value) => value is int && value > 0;
+
 /// Both a released and an already retired scope confirm withdrawal.
 void requireRecoveryWithdrawalReceipt(Object? reply) {
   if (reply is! bool) {
@@ -77,12 +79,7 @@ class DocumentRecoveryDirectoryAccess {
 
   Future<RecoveryDirectoryLease> borrowRead(String selection) async {
     final registration = await access.openRecoveryRead(selection, host, source);
-    return RecoveryDirectoryLease(
-      host: host,
-      source: source,
-      registration: BigInt.from(registration),
-      release: () => access.closeRecoveryRead(host, registration),
-    );
+    return _lease(registration, access.closeRecoveryRead);
   }
 
   Future<RecoveryDirectoryLease> borrowCleanup(
@@ -90,13 +87,18 @@ class DocumentRecoveryDirectoryAccess {
     String selection,
   ) async {
     final registration = await cleanup.openRestoreScope(selection, host, source);
-    return RecoveryDirectoryLease(
-      host: host,
-      source: source,
-      registration: BigInt.from(registration),
-      release: () => cleanup.closeRestoreScope(host, registration),
-    );
+    return _lease(registration, cleanup.closeRestoreScope);
   }
+
+  RecoveryDirectoryLease _lease(
+    int registration,
+    Future<void> Function(BigInt, int) close,
+  ) => RecoveryDirectoryLease(
+    host: host,
+    source: source,
+    registration: BigInt.from(registration),
+    release: () => close(host, registration),
+  );
 }
 
 class ChannelRecoveryDirectoryAccess {
@@ -137,7 +139,7 @@ class ChannelRecoveryDirectoryAccess {
     if (scope is! Map) throw invalidReply();
     final registration = scope['registration'];
     final host = scope['host'], source = scope['source'];
-    if (!_positive(registration)) throw invalidReply();
+    if (!isRecoveryScopeHandle(registration)) throw invalidReply();
     Future<void> release() async {
       try {
         final reply = await channel.invokeMethod<Object>(closeMethod, {
@@ -150,7 +152,7 @@ class ChannelRecoveryDirectoryAccess {
       }
     }
 
-    if (!_positive(host) || !_positive(source)) {
+    if (!isRecoveryScopeHandle(host) || !isRecoveryScopeHandle(source)) {
       await release();
       if (forCleanup) throw _invalidScope();
       throw _stale();
@@ -167,8 +169,6 @@ class ChannelRecoveryDirectoryAccess {
     );
   }
 
-  bool _positive(Object? value) =>
-      value is int && value > 0 && value <= 0x7fffffffffffffff;
 }
 
 PlatformException _invalidScope() =>

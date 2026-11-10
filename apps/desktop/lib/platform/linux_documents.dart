@@ -13,7 +13,8 @@ import 'attachment_staging_access.dart';
 import 'contracts.dart';
 import 'document_files.dart';
 import 'preference_storage.dart';
-import 'recovery_directory_access.dart' show requireRecoveryWithdrawalReceipt;
+import 'recovery_directory_access.dart'
+    show isRecoveryScopeHandle, requireRecoveryWithdrawalReceipt;
 import 'safe_write_access.dart';
 
 class LinuxWorkspacePaneWidths implements WorkspacePaneWidthStorage {
@@ -175,10 +176,10 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
       'host': host.toInt(),
       'source': source.toInt(),
     });
-    if (registration is! int || registration <= 0) {
+    if (!isRecoveryScopeHandle(registration)) {
       throw PlatformException(code: invalidCode, message: invalidMessage);
     }
-    return registration;
+    return registration as int;
   }
 
   @override
