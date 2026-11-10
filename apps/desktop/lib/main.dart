@@ -1912,10 +1912,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onStaged: onStaged,
         );
         if (!isCurrent() || result == MutationSaveResult.revoked) return null;
-        if (result == MutationSaveResult.saved) {
-          setState(() => dirty = pendingWorkspaceSave != null);
-          return true;
-        }
+        if (result == MutationSaveResult.saved) return true;
         throw PlatformException(
           code: 'save_unconfirmed',
           message: '无法确认保存结果，请重新打开密码库核对',
@@ -2844,7 +2841,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (latestAfterSave == null || savedRevision > latestAfterSave) {
       latestKnownMutationRevision = savedRevision;
     }
-    clearSavedMutation(receipt);
+    setState(() {
+      clearSavedMutation(receipt);
+      dirty = pendingWorkspaceSave != null;
+    });
     unawaited(refreshStructuralHistory());
   }
 
@@ -2880,9 +2880,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           expectedRevision: revision,
           isCommandCurrent: stillCurrent,
         );
-        if (!stillCurrent()) return false;
-        setState(() => dirty = pendingWorkspaceSave != null);
-        return true;
+        return stillCurrent();
       },
     );
     if (!finished) throw PlatformException(code: 'core_4', message: '操作已失效');
@@ -2956,9 +2954,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               expectedRevision: revision,
               isCommandCurrent: isCurrent,
             );
-            if (!isCurrent()) return false;
-            setState(() => dirty = pendingWorkspaceSave != null);
-            return true;
+            return isCurrent();
           } finally {
             if (mounted && started == operation) setState(() => busy = false);
           }
@@ -3749,7 +3745,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     staged: staged,
                   );
                 if (result == MutationSaveResult.saved) {
-                  setState(() => dirty = pendingWorkspaceSave != null);
                   return const VaultSettingsSaveResult(
                     saved: true,
                     staged: true,
@@ -3907,7 +3902,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 }
                 if (saved) {
                   credentialsSaved = true;
-                  setState(() => dirty = pendingWorkspaceSave != null);
                   return const CredentialsSaveResult(saved: true, staged: true);
                 }
                 return CredentialsSaveResult(
@@ -4034,7 +4028,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               ),
             );
             if (!saved || !isCurrent()) return null;
-            setState(() => dirty = pendingWorkspaceSave != null);
             return true;
           } on PlatformException catch (error) {
             if (!isCurrent()) return null;
