@@ -1288,7 +1288,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     documentEntry = ref.read(documentVaultFactoryProvider)?.call(
       sessionController,
       runWindowSaveConflict,
-      initializeDocumentWorkspace,
+      initializePublishedWorkspace,
       prepareVaultReplacement,
     );
     FocusManager.instance.addListener(undoFocusChanged);
@@ -1727,7 +1727,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       late final unlockAccess = services.requireVaultUnlockAccess();
       Future<void> revokePresentation(VaultUnlockReceipt receipt) =>
           revokePlatformVaultUnlock(unlockAccess, receipt);
-      VaultUnlockReceipt? acceptedUnlock;
       bool Function()? restoredSessionIsCurrent;
       var keepRestoredSession = false, resumedSaved = false;
       var resumedSaveConflict = false;
@@ -1761,14 +1760,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
         );
         if (result == null) return;
-        final receipt = result.receipt;
-        acceptedUnlock = receipt;
-        if (!result.isCurrent()) {
-          acceptedUnlock = null;
-          await sessionController.rejectUnlock(receipt, revokePresentation);
-          return;
-        }
-        if (result.recoveredSave case final resume?) {
+        final recoveredSave = result.isCurrent() ? result.recoveredSave : null;
+        if (recoveredSave case final resume?) {
           resumeIssue = resume.failure;
           resumedSaveConflict = resume.conflict;
           if (resume.saved) {
@@ -1780,12 +1773,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             });
           }
         }
-        if (!result.isCurrent()) return;
-        await initializePublishedWorkspace(
-          result.workspace,
-          onEditingReadFailure: keepRestoredSession
-              ? (issue) => resumeIssue ??= issue
-              : null,
+        await sessionController.initializeUnlockWorkspace(
+          result,
+          initialize: (access) => initializePublishedWorkspace(
+            access,
+            onEditingReadFailure: keepRestoredSession
+                ? (issue) => resumeIssue ??= issue
+                : null,
+          ),
+          onRejected: revokePresentation,
         );
         if (result.isCurrent() && resumeIssue != null) {
           setState(() => error = state_bridge.submittedSaveFailureMessage(
@@ -1804,16 +1800,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ));
           }
         } else {
-          var reportedIssue = issue;
-          if (acceptedUnlock != null) {
-            try {
-              await sessionController.rejectUnlock(acceptedUnlock, revokePresentation);
-            } on PlatformException catch (revocationIssue) {
-              reportedIssue = revocationIssue;
-            }
-          }
-          if (current() && reportedIssue.code != 'cancelled') {
-            setState(() => failure(reportedIssue));
+          if (current() && issue.code != 'cancelled') {
+            setState(() => failure(issue));
           }
         }
       } finally {

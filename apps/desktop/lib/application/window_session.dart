@@ -190,6 +190,27 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
+  /// An ordinary unlock is usable only after its workspace initializes. A
+  /// recovery unlock may already own submitted changes that must stay live.
+  Future<void> initializeUnlockWorkspace(
+    PublishedVaultUnlock unlock, {
+    required Future<void> Function(RustVaultWorkspaceAccess) initialize,
+    required Future<void> Function(VaultUnlockReceipt) onRejected,
+  }) async {
+    if (!unlock.isCurrent()) {
+      await rejectUnlock(unlock.receipt, onRejected);
+      return;
+    }
+    try {
+      await initialize(unlock.workspace);
+    } on PlatformException {
+      if (unlock.recoveredSave == null) {
+        await rejectUnlock(unlock.receipt, onRejected);
+      }
+      rethrow;
+    }
+  }
+
   int advance({WorkspaceAccessFactory? createWorkspace}) {
     final next = value.advance();
     final session = next.session;

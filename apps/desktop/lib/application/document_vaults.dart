@@ -518,8 +518,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       closePreparedSource();
       rethrow;
     }
-    if (result != null && result.isCurrent()) {
-      await initializeWorkspace?.call(result.workspace);
+    final initialize = initializeWorkspace;
+    if (result != null && initialize != null) {
+      await _windowSession.initializeUnlockWorkspace(
+        result,
+        initialize: initialize,
+        onRejected: (_) async {
+          if (isCurrent()) closePreparedSource();
+        },
+      );
     }
   }
 
