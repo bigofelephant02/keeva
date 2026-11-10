@@ -469,11 +469,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
                       vertical: 12,
                     ),
                     child: PreferencesSaveStatus(
-                      status: changingLocation
-                          ? '正在更改备份位置…'
-                          : saving
-                          ? '正在保存…'
-                          : '更改会自动保存',
+                      saving: saving,
+                      changingLocation: changingLocation,
                       error: saveError ?? locationError ?? actionError,
                       errorActionLabel: saveError != null ? '重试保存' : '关闭',
                       errorAction: saving || changingLocation

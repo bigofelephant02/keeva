@@ -484,16 +484,23 @@ class PreferencesForm extends StatelessWidget {
 class PreferencesSaveStatus extends StatelessWidget {
   const PreferencesSaveStatus({
     super.key,
-    required this.status,
+    required this.saving,
+    required this.changingLocation,
     this.error,
     this.errorAction,
     this.errorActionLabel = '重试保存',
   });
 
-  final String status;
+  final bool saving, changingLocation;
   final String? error;
   final VoidCallback? errorAction;
   final String errorActionLabel;
+
+  String get status {
+    if (changingLocation) return '正在更改备份位置…';
+    if (saving) return '正在保存…';
+    return '更改会自动保存';
+  }
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -652,7 +659,8 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
                 ),
               const SizedBox(height: KSpace.fieldGap),
               PreferencesSaveStatus(
-                status: saving ? '正在保存…' : '更改会自动保存',
+                saving: saving,
+                changingLocation: changingLocation,
                 error: error,
                 errorAction: saving || changingLocation ? null : () => save(value),
               ),
