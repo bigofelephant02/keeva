@@ -330,12 +330,12 @@ class CoreBridge {
 
     // Atomic replacement changes the file identity behind the read bookmark.
     // This only renews platform location metadata under the existing write grant.
-    private static func refreshSavedBookmark(_ local: NativeLocalWriteBinding, host: UInt64,
-        handle: UInt64, epoch: UInt64, revision: UInt64, workspace: NativeRecoveryWorkspace?,
-        identity: Data?, url: URL?, writes: NativeWriteDirectoryAccess?, grant: WriteDirectoryCapability?) throws -> Data {
-        try checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
+    private static func refreshSavedBookmark(_ local: NativeLocalWriteBinding, revision: UInt64,
+        workspace: NativeRecoveryWorkspace?, identity: Data?, url: URL?,
+        writes: NativeWriteDirectoryAccess?, grant: WriteDirectoryCapability?,
+        checkCurrent: () throws -> Void) throws -> Data {
         guard let workspace, let identity, let url, let writes, let grant else { throw FileAccessFailure.unavailable }
-        let bookmark = try writes.withDirectory(grant) { lease in
+        return try writes.withDirectory(grant) { lease in
             try lease.withDescriptor { _ in () }
             guard let previous = try workspace.location(sourceID: identity),
                   previous.location.filename == url.lastPathComponent,
@@ -346,7 +346,7 @@ class CoreBridge {
             guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
                 throw FileAccessFailure.staleBookmark
             }
-            try checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
+            try checkCurrent()
             try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
                 readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
                 lastOpened: previous.location.lastOpened), replacing: previous.version,
@@ -354,8 +354,6 @@ class CoreBridge {
             try lease.withDescriptor { _ in () }
             return bookmark
         }
-        try checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
-        return bookmark
     }
 
     private func systemLock() {
@@ -1498,18 +1496,21 @@ class CoreBridge {
             }
             let workspace = self.workspace, identity = sourceID, url = vaultURL
             let writes = writeAccess, grant = writeCapability, host = self.host
+            func checkCurrent() throws {
+                try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
+            }
             work(result, publish: { payload in
                 guard self.local === local else { throw FileAccessFailure.revoked }
-                try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
+                try checkCurrent()
                 guard let bookmark = payload as? Data else { return false }
                 self.readBookmark = bookmark
                 return true
             }) {
-                try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
+                try checkCurrent()
                 // Optional bookmark IO must not turn an accepted save into failure.
-                let bookmark = try? Self.refreshSavedBookmark(local, host: host, handle: handle, epoch: epoch,
-                    revision: revision, workspace: workspace, identity: identity, url: url, writes: writes, grant: grant)
-                try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
+                let bookmark = try? Self.refreshSavedBookmark(local, revision: revision, workspace: workspace,
+                    identity: identity, url: url, writes: writes, grant: grant, checkCurrent: checkCurrent)
+                try checkCurrent()
                 return bookmark as Any? ?? NSNull()
             }
         case "prepareCleanupRecoveryScope":
