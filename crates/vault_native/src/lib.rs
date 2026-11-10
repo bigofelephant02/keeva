@@ -444,28 +444,60 @@ pub unsafe extern "C" fn kl_vault_unlock(
     password_len: usize,
     out_token: *mut KlSessionToken,
 ) -> u32 {
-    guard(|| {
-        if out_token.is_null() {
-            return Err(Status::InvalidArgument);
-        }
-        unsafe {
-            out_token.write(KlSessionToken::default());
-        }
-        let host = host(host_handle)?;
-        let encrypted = unsafe { bytes(encrypted, encrypted_len, MAX_DATABASE_BYTES)? };
-        let password = unsafe { bytes(password, password_len, MAX_PASSWORD_BYTES)? };
-        let password = std::str::from_utf8(password).map_err(|_| Status::InvalidArgument)?;
-        let token = host
-            .unlock(&KdbxCodec, encrypted, password)
-            .map_err(Status::from)?;
-        unsafe {
-            out_token.write(KlSessionToken {
-                handle: token.handle,
-                epoch: token.epoch,
-            });
-        }
-        Ok(())
-    })
+    unsafe {
+        kl_vault_unlock_with_keyfile(
+            host_handle,
+            encrypted,
+            encrypted_len,
+            password,
+            password_len,
+            std::ptr::null(),
+            0,
+            1,
+            out_token,
+        )
+    }
+}
+
+fn validate_unlock_credential_flags(
+    flags: u32,
+    password: *const u8,
+    password_len: usize,
+    keyfile: *const u8,
+    keyfile_len: usize,
+) -> Result<(), Status> {
+    if flags == 0
+        || flags & !3 != 0
+        || (flags & 1 == 0 && (!password.is_null() || password_len != 0))
+        || (flags & 2 == 0 && (!keyfile.is_null() || keyfile_len != 0))
+    {
+        return Err(Status::InvalidArgument);
+    }
+    Ok(())
+}
+
+/// The caller validates flags and upholds the borrowed C input contract.
+unsafe fn read_unlock_credentials<'a>(
+    flags: u32,
+    password: *const u8,
+    password_len: usize,
+    keyfile: *const u8,
+    keyfile_len: usize,
+) -> Result<UnlockCredentials<'a>, Status> {
+    let password = if flags & 1 != 0 {
+        Some(
+            std::str::from_utf8(unsafe { bytes(password, password_len, MAX_PASSWORD_BYTES)? })
+                .map_err(|_| Status::InvalidArgument)?,
+        )
+    } else {
+        None
+    };
+    let keyfile = if flags & 2 != 0 {
+        Some(unsafe { bytes(keyfile, keyfile_len, MAX_KEYFILE_BYTES)? })
+    } else {
+        None
+    };
+    Ok(UnlockCredentials { password, keyfile })
 }
 
 /// # Safety
@@ -490,33 +522,21 @@ pub unsafe extern "C" fn kl_vault_unlock_with_keyfile(
         unsafe {
             out_token.write(KlSessionToken::default());
         }
-        if credential_flags == 0
-            || credential_flags & !3 != 0
-            || (credential_flags & 1 == 0 && (!password.is_null() || password_len != 0))
-            || (credential_flags & 2 == 0 && (!keyfile.is_null() || keyfile_len != 0))
-        {
-            return Err(Status::InvalidArgument);
-        }
+        validate_unlock_credential_flags(
+            credential_flags, password, password_len, keyfile, keyfile_len,
+        )?;
         let host = host(host_handle)?;
         let encrypted = unsafe { bytes(encrypted, encrypted_len, MAX_DATABASE_BYTES)? };
-        let password = if credential_flags & 1 != 0 {
-            Some(
-                std::str::from_utf8(unsafe { bytes(password, password_len, MAX_PASSWORD_BYTES)? })
-                    .map_err(|_| Status::InvalidArgument)?,
-            )
-        } else {
-            None
-        };
-        let keyfile = if credential_flags & 2 != 0 {
-            Some(unsafe { bytes(keyfile, keyfile_len, MAX_KEYFILE_BYTES)? })
-        } else {
-            None
+        let credentials = unsafe {
+            read_unlock_credentials(
+                credential_flags, password, password_len, keyfile, keyfile_len,
+            )?
         };
         let token = host
             .unlock_with_credentials(
                 &KdbxCodec,
                 encrypted,
-                UnlockCredentials { password, keyfile },
+                credentials,
             )
             .map_err(Status::from)?;
         unsafe {
@@ -550,29 +570,17 @@ pub unsafe extern "C" fn kl_source_unlock(
         unsafe {
             out_token.write(KlSessionToken::default());
         }
-        if credential_flags == 0
-            || credential_flags & !3 != 0
-            || (credential_flags & 1 == 0 && (!password.is_null() || password_len != 0))
-            || (credential_flags & 2 == 0 && (!keyfile.is_null() || keyfile_len != 0))
-        {
-            return Err(Status::InvalidArgument);
-        }
+        validate_unlock_credential_flags(
+            credential_flags, password, password_len, keyfile, keyfile_len,
+        )?;
         let host = host(host_handle)?;
-        let password = if credential_flags & 1 != 0 {
-            Some(
-                std::str::from_utf8(unsafe { bytes(password, password_len, MAX_PASSWORD_BYTES)? })
-                    .map_err(|_| Status::InvalidArgument)?,
-            )
-        } else {
-            None
-        };
-        let keyfile = if credential_flags & 2 != 0 {
-            Some(unsafe { bytes(keyfile, keyfile_len, MAX_KEYFILE_BYTES)? })
-        } else {
-            None
+        let credentials = unsafe {
+            read_unlock_credentials(
+                credential_flags, password, password_len, keyfile, keyfile_len,
+            )?
         };
         let token = host
-            .unlock_source(&KdbxCodec, source, UnlockCredentials { password, keyfile })
+            .unlock_source(&KdbxCodec, source, credentials)
             .map_err(Status::from)?;
         unsafe {
             out_token.write(KlSessionToken {
