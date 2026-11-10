@@ -97,6 +97,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   BackupLocationSnapshot? deferredLocation;
   bool? quickUnlockAvailable;
   QuickUnlockPresentation? quickUnlock;
+  Object? quickUnlockRequest;
   String? presentation;
   String? loadError, actionError;
   int revision = 0, snapshotEvents = 0;
@@ -152,6 +153,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         locationState.reset();
         pendingWork.reset();
         deferredLocation = null;
+        quickUnlockRequest = null;
         actionError = null;
       }
       latestSnapshot = snapshot;
@@ -172,18 +174,19 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     });
   }
 
-  Future<void> load() async {
+  Future<void> load({bool Function()? isCurrent}) async {
     final started = revision, events = snapshotEvents;
+    bool current() => mounted && (isCurrent?.call() ?? true);
     try {
       final raw = await widget.access.read();
-      if (!mounted) return;
+      if (!current()) return;
       final snapshot = _settingsSnapshot(raw);
       if (events == snapshotEvents && snapshot != null) {
         accept(snapshot, updatePreferences: started == revision);
       }
       if (value == null) setState(() => loadError = '无法读取设置，请重试');
     } on Exception {
-      if (mounted && value == null) setState(() => loadError = '无法读取设置，请重试');
+      if (current() && value == null) setState(() => loadError = '无法读取设置，请重试');
     }
   }
 
@@ -348,27 +351,34 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         !state.allowsChange(enabled, available: quickUnlockAvailable == true))
       return;
     final waiting = state.pendingChange();
+    final request = Object();
+    quickUnlockRequest = request;
     setState(() {
       actionError = null;
       quickUnlock = waiting;
     });
-    bool current() => mounted && presentation == origin;
+    bool current() => mounted && presentation == origin &&
+        identical(quickUnlockRequest, request);
     try {
-      final accepted = await widget.access.changeQuickUnlock(enabled, presentation: origin);
-      if (accepted) return;
-    } on Exception {
-      // The reply may be lost after the main window has begun the operation.
-    }
-    if (!current()) return;
-    await load();
-    if (!current()) return;
-    if (identical(quickUnlock, waiting)) {
-      setState(() {
-        quickUnlock = null;
-        actionError = '无法确认快速解锁状态，请重新打开设置。';
-      });
-    } else if (quickUnlock?.working != true && quickUnlock?.configured != enabled) {
-      setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
+      try {
+        final accepted = await widget.access.changeQuickUnlock(enabled, presentation: origin);
+        if (accepted) return;
+      } on Exception {
+        // The reply may be lost after the main window has begun the operation.
+      }
+      if (!current()) return;
+      await load(isCurrent: current);
+      if (!current()) return;
+      if (identical(quickUnlock, waiting)) {
+        setState(() {
+          quickUnlock = null;
+          actionError = '无法确认快速解锁状态，请重新打开设置。';
+        });
+      } else if (quickUnlock?.working != true && quickUnlock?.configured != enabled) {
+        setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
+      }
+    } finally {
+      if (identical(quickUnlockRequest, request)) quickUnlockRequest = null;
     }
   }
 
