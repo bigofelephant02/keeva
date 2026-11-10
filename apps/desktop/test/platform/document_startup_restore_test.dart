@@ -33,6 +33,7 @@ import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune/src/rust/frb_generated.dart';
 
 import '../flutter_test_config.dart';
+import '../synthetic_macos_host.dart' show SyntheticSecureInput;
 
 const location = (id: 'synthetic-id', name: 'Synthetic.kdbx');
 final document = SelectedDocument(
@@ -544,6 +545,24 @@ class _WorkspaceSaveCore extends _EditingCore {
   final writes = <(String, int)>[];
 
   @override
+  Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required String password,
+    required bool requestEditable,
+  }) async {
+    expect(requestEditable, authorized);
+    return BridgeVaultUnlock(
+      host: hostHandle,
+      source: sourceHandle,
+      sessionHandle: BigInt.one,
+      epoch: BigInt.one,
+      editable: authorized,
+      vaultName: 'Synthetic',
+    );
+  }
+
+  @override
   Future<BridgeEntryPage> crateApiQueryEntryPage({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -664,6 +683,15 @@ class _RejectPublicationCore extends _EditingCore {
   bool reject = true;
 
   @override
+  Future<void> crateApiAbandonVaultUnlock({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    expect((hostHandle, sessionHandle, epoch), (BigInt.one, BigInt.one, BigInt.one));
+  }
+
+  @override
   Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -700,7 +728,7 @@ void main() {
 
     expect(await model.open(), isTrue);
     expect(model.name, document.name);
-    expect(model.error, '未能记住本次打开的密码库。');
+    expect(model.error, '未能保存最近记录');
   });
 
   test('a missing Android document release reports an unimplemented capability', () async {
@@ -754,7 +782,7 @@ void main() {
 
     expect(await model.unlock('synthetic-only'), isFalse);
     expect(model.workspace, isNull);
-    expect(model.error, '解锁操作已失效，请重试');
+    expect(model.error, '密码库状态已改变，请重新打开');
     expect(core.closed, 2);
     core.reject = false;
     expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
@@ -1246,6 +1274,7 @@ void main() {
     addTearDown(locks.close);
     final services = PlatformServices(
       runtime: _Runtime(),
+      secureInput: const SyntheticSecureInput(),
       vaultFiles: _EditingFiles(),
       systemLockEvents: locks.stream,
       preferences: const _Preferences(),
@@ -1253,7 +1282,7 @@ void main() {
     );
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
-      child: const MaterialApp(
+      child: const KeepluneApp(
         home: AppEntry(
           buildWindow: buildVaultWindow,
         ),
@@ -1376,7 +1405,9 @@ void main() {
       final content = createPlatformServices(platform);
       final services = PlatformServices(
         runtime: _Runtime(),
+        secureInput: const SyntheticSecureInput(),
         vaultFiles: _RecoveryFiles(),
+        preferences: const _Preferences(),
         clipboard: content.clipboard,
         websiteLauncher: content.websiteLauncher,
       );
@@ -1472,6 +1503,7 @@ void main() {
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       final services = PlatformServices(
         runtime: _Runtime(),
+        secureInput: const SyntheticSecureInput(),
         vaultFiles: files,
         systemLockEvents: locks.stream,
         preferences: const _Preferences(),
@@ -1481,7 +1513,7 @@ void main() {
       );
       await tester.pumpWidget(ProviderScope(
         overrides: [platformServicesProvider.overrideWithValue(services)],
-        child: const MaterialApp(home: AppEntry(
+        child: const KeepluneApp(home: AppEntry(
           buildWindow: buildVaultWindow,
         )),
       ));
@@ -1567,10 +1599,11 @@ void main() {
         files,
         restoreRecentOnStartup: () => preferences.future,
       );
-      await tester.pumpWidget(KeepluneApp(
-        home: VaultWindow(
-          createEntry: () => model,
-        ),
+      await tester.pumpWidget(ProviderScope(
+        overrides: [platformServicesProvider.overrideWithValue(
+          PlatformServices(secureInput: const SyntheticSecureInput()),
+        )],
+        child: KeepluneApp(home: VaultWindow(createEntry: () => model)),
       ));
       await tester.pump();
       expect(files.reopened, 0);
