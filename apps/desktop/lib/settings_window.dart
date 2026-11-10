@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 
 import 'keelune_theme.dart';
+import 'application/settings_pending_work.dart';
 import 'preferences_dialog.dart';
 
 import 'platform/settings_window_access.dart';
@@ -84,7 +85,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   AppPreferences? value;
   BackupLocationSnapshot? backupLocation;
   bool changingLocation = false;
-  Future<void>? pendingLocation;
   String? locationError;
   int locationRevision = 0;
   BackupLocationSnapshot? deferredLocation;
@@ -95,7 +95,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   String? loadError, saveError, actionError;
   int revision = 0, snapshotEvents = 0;
   _SettingsSnapshot? latestSnapshot;
-  Future<void>? pendingSave;
+  final pendingWork = SettingsPendingWork();
   FocusNode? lastFormFocus;
   final formFocus = {
     for (final key in const [
@@ -115,10 +115,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   void initState() {
     super.initState();
     widget.access.listen(
-      flush: () async {
-        await pendingSave;
-        await pendingLocation;
-      },
+      flush: pendingWork.flush,
       changed: (raw) {
         if (!mounted) return;
         final snapshot = _settingsSnapshot(raw);
@@ -147,8 +144,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         locationRevision++;
         saving = false;
         changingLocation = false;
-        pendingSave = null;
-        pendingLocation = null;
+        pendingWork.reset();
         deferredLocation = null;
         saveError = null;
         locationError = null;
@@ -189,13 +185,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
 
   Future<void> save(AppPreferences next) {
     if (changingLocation) return Future<void>.value();
-    if (saving) return pendingSave ?? Future<void>.value();
-    late final Future<void> work;
-    work = persist(next).whenComplete(() {
-      if (pendingSave == work) pendingSave = null;
-    });
-    pendingSave = work;
-    return work;
+    return pendingWork.run(() => persist(next));
   }
 
   void restoreSavedFocus(
@@ -273,12 +263,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   Future<void> changeBackupLocation({bool useDefault = false}) {
     if (saving || changingLocation || backupLocation?.canChange != true)
       return Future<void>.value();
-    late final Future<void> work;
-    work = performLocationChange(useDefault).whenComplete(() {
-      if (identical(pendingLocation, work)) pendingLocation = null;
-    });
-    pendingLocation = work;
-    return work;
+    return pendingWork.run(() => performLocationChange(useDefault));
   }
 
   Future<void> performLocationChange(bool useDefault) async {

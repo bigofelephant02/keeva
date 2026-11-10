@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 
 import 'platform/backup_location_access.dart';
+import 'application/settings_pending_work.dart';
 
 export 'platform/backup_location_access.dart' show BackupLocationSnapshot;
 
@@ -545,6 +546,7 @@ class PreferencesAutosaveDialog extends StatefulWidget {
 }
 
 class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
+  final pendingWork = SettingsPendingWork();
   late AppPreferences value = widget.initial;
   bool saving = false, changingLocation = false;
   String? error, locationError;
@@ -559,8 +561,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
 
   Future<void> updateLocation(
     Future<BackupLocationSnapshot?> Function() action,
-  ) async {
-    if (saving || changingLocation) return;
+  ) => pendingWork.run(() async {
     final original = backupLocation;
     var cancelled = false;
     setState(() {
@@ -584,10 +585,9 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
     } finally {
       if (mounted) setState(() => changingLocation = false);
     }
-  }
+  });
 
-  Future<void> save(AppPreferences next) async {
-    if (saving || changingLocation) return;
+  Future<void> save(AppPreferences next) => pendingWork.run(() async {
     setState(() {
       value = next;
       saving = true;
@@ -605,7 +605,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
     } finally {
       if (mounted) setState(() => saving = false);
     }
-  }
+  });
 
   @override
   Widget build(BuildContext context) => PopScope(
