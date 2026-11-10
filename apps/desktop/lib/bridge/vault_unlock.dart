@@ -148,30 +148,24 @@ Future<frb.BridgeVaultUnlock> authenticateVaultPassword({
       password: password,
       requestEditable: requestEditable,
     );
-  } on frb.BridgeUnlockError catch (error) {
-    throw vaultAuthenticationFailure(error) ?? switch (error) {
-      frb.BridgeUnlockError.locked ||
-      frb.BridgeUnlockError.staleEpoch ||
-      frb.BridgeUnlockError.invalidHandle ||
-      frb.BridgeUnlockError.conflict ||
-      frb.BridgeUnlockError.notFound => _staleUnlock(),
-      _ => _unlockFailure(),
-    };
-  } on frb.BridgeReadError catch (error) {
-    throw vaultAuthenticationFailure(error) ?? switch (error) {
-      frb.BridgeReadError.locked ||
-      frb.BridgeReadError.staleEpoch ||
-      frb.BridgeReadError.invalidHandle ||
-      frb.BridgeReadError.conflict ||
-      frb.BridgeReadError.notFound => _staleUnlock(),
-      _ => _unlockFailure(),
-    };
   } on UnimplementedError {
     rethrow;
   } on PlatformException {
     rethrow;
-  } catch (_) {
-    throw _unlockFailure();
+  } catch (error) {
+    throw vaultAuthenticationFailure(error) ?? switch (error) {
+      frb.BridgeUnlockError.locked ||
+      frb.BridgeReadError.locked ||
+      frb.BridgeUnlockError.staleEpoch ||
+      frb.BridgeReadError.staleEpoch ||
+      frb.BridgeUnlockError.invalidHandle ||
+      frb.BridgeReadError.invalidHandle ||
+      frb.BridgeUnlockError.conflict ||
+      frb.BridgeReadError.conflict ||
+      frb.BridgeUnlockError.notFound ||
+      frb.BridgeReadError.notFound => _staleUnlock(),
+      _ => _unlockFailure(),
+    };
   }
 }
 
