@@ -5,27 +5,15 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'last_opened_file.dart';
 import '../bridge/editing_state.dart';
 import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSaveRequest;
 import 'attachment_staging_access.dart';
 import 'contracts.dart';
-import 'core_runtime.dart';
 import 'document_files.dart';
 import 'preference_storage.dart';
 import 'safe_write_access.dart';
-
-class LinuxDocumentRuntime implements CoreRuntime {
-  @override
-  Future<void> initialize() {
-    final library = File(Platform.resolvedExecutable).parent.uri
-        .resolve('lib/libvault_native.so')
-        .toFilePath();
-    return initializeRustRuntime(ExternalLibrary.open(library));
-  }
-}
 
 class LinuxWorkspacePaneWidths implements WorkspacePaneWidthStorage {
   const LinuxWorkspacePaneWidths();

@@ -81,7 +81,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     // TODO: Bind a Rust-controlled writer once SAF supports conditional publication and recovery.
     return _documentServices(
       platform: platform,
-      runtime: AndroidDocumentRuntime(),
+      runtime: DynamicRustRuntime(() => 'libvault_native.so'),
       files: const AndroidDocumentFiles(),
       metadataChannel: _contentChannel,
       preferences: const ChannelPreferenceStorage(_contentChannel),
@@ -90,7 +90,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.linux) {
     return _documentServices(
       platform: platform,
-      runtime: LinuxDocumentRuntime(),
+      runtime: DynamicRustRuntime(() => File(Platform.resolvedExecutable)
+          .parent.uri.resolve('lib/libvault_native.so').toFilePath()),
       files: const LinuxDocumentFiles(),
       metadataChannel: _linuxDocumentChannel,
       preferences: const JsonPreferenceStorage(_linuxDocumentChannel),
@@ -136,3 +137,5 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     secureInput: UnsupportedSecureInput(platform.name),
   );
 }
+import 'dart:io';
+

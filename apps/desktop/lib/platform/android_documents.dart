@@ -1,15 +1,7 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'document_files.dart';
 import 'contracts.dart';
-import 'core_runtime.dart';
-
-class AndroidDocumentRuntime implements CoreRuntime {
-  @override
-  Future<void> initialize() =>
-      initializeRustRuntime(ExternalLibrary.open('libvault_native.so'));
-}
 
 class AndroidDocumentFiles implements DocumentFiles {
   const AndroidDocumentFiles();
