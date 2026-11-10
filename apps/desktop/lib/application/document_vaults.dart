@@ -419,18 +419,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     void closePreparedSource(({BigInt host, BigInt source, String selection}) prepared) {
       if (_adoptedSource != prepared) return;
       _adoptedSource = null;
-      try {
-        _closeHost(prepared.host);
-      } catch (_) {
-        // Clearing the failed session changes the controller's state before
-        // rejectUnlock can mark an unconfirmed revocation.
-        if (!_disposed && selectedSource == prepared.selection) {
-          _windowSession.requireReopeningAfterConnectionLoss();
-        }
-        rethrow;
-      } finally {
-        _windowSession.clearFailedUnlockSource(prepared.host.toInt());
-      }
+      _windowSession.withdrawFailedUnlockSource(
+        host: prepared.host.toInt(),
+        selection: prepared.selection,
+        closeSource: () => _closeHost(prepared.host),
+      );
     }
     final UnlockedWorkspaceFactory bindWorkspace = (receipt, sessionCurrent, route) {
       final saveAccess = route == VaultUnlockRoute.resumeSubmittedSave

@@ -612,9 +612,22 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   /// A failed document source may only clear the session owned by that host.
-  void clearFailedUnlockSource(int host) {
-    if (!_disposed && value.session?.host == host) {
-      clearSession(preserveVaultTitle: true);
+  void withdrawFailedUnlockSource({
+    required int host,
+    required String selection,
+    required VoidCallback closeSource,
+  }) {
+    try {
+      closeSource();
+    } catch (_) {
+      if (!_disposed && selectedSource == selection) {
+        requireReopeningAfterConnectionLoss();
+      }
+      rethrow;
+    } finally {
+      if (!_disposed && value.session?.host == host) {
+        clearSession(preserveVaultTitle: true);
+      }
     }
   }
 
