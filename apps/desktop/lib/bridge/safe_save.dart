@@ -162,13 +162,12 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
   required SafeWriteAccess access,
-  int? expectedRevision,
+  required int expectedRevision,
   Future<bool> Function(int revision)? renewAuthorization,
 }) async {
   if (!isCurrent()) throw _revoked();
   if (expectedRevision < 0 || expectedRevision > _maxTransportInteger)
     throw _unconfirmed();
-  if (!isCurrent()) throw _revoked();
   late SafeWriteScope scope;
   try {
     scope = await prepareSafeWriteScope(
