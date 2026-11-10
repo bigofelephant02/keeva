@@ -1,5 +1,5 @@
 //! Typed new-vault candidates and sealed create-only output capabilities.
-use super::output_scope::{KlOutputScopePort, OutputInvocation, OwnedOutputPort};
+use super::output_scope::{KlOutputScopePort, OutputInvocation, OutputRevocation, OwnedOutputPort};
 use super::*;
 use crate::api::{
     BridgeVaultCreationError as Error, BridgeVaultCreationPhase as Phase,
@@ -19,7 +19,7 @@ struct Registration {
     owner: u64,
     request_id: u64,
     request: Arc<Request>,
-    active: Mutex<bool>,
+    revocation: OutputRevocation,
     verified: std::sync::atomic::AtomicBool,
     port: OwnedOutputPort,
 }
@@ -46,9 +46,7 @@ fn creation_error(e: CreationError) -> Status {
     }
 }
 fn validate(r: &Registration) -> Result<(), Status> {
-    if !*r.active.lock().map_err(|_| Status::Internal)? {
-        return Err(Status::StaleEpoch);
-    }
+    r.revocation.check()?;
     if !Arc::ptr_eq(
         &hosts().get(r.owner).map_err(Status::from)?,
         &r.request.host,
@@ -74,7 +72,7 @@ fn get(owner: u64, registration: u64) -> Result<Arc<Registration>, Status> {
     Ok(r)
 }
 fn retire(r: &Registration) {
-    *r.active.lock().unwrap_or_else(|p| p.into_inner()) = false;
+    r.revocation.retire();
 }
 pub(super) fn clear(owner: Option<u64>) {
     let removed = {
@@ -174,7 +172,7 @@ pub unsafe extern "C" fn kl_creation_scope_register(
             owner,
             request_id,
             request,
-            active: Mutex::new(true),
+            revocation: OutputRevocation::new(),
             verified: std::sync::atomic::AtomicBool::new(false),
             port: unsafe { OwnedOutputPort::retain(port) },
         });
@@ -331,17 +329,7 @@ unsafe extern "C" fn check(raw: *mut c_void) -> u32 {
 unsafe extern "C" fn publish(raw: *mut c_void, action: Action, context: *mut c_void) -> u32 {
     guard(|| {
         let l = unsafe { &*raw.cast::<Lease<'_>>() };
-        let active = l.reg.active.lock().map_err(|_| Status::Internal)?;
-        if !*active {
-            return Err(Status::StaleEpoch);
-        }
-        raw_status(unsafe {
-            l.original.callbacks.publish.expect("validated scope")(
-                l.original.callbacks.context,
-                action,
-                context,
-            )
-        })
+        unsafe { l.reg.revocation.publish(l.original, action, context) }
     })
 }
 unsafe extern "C" fn denied(raw: *mut c_void) {

@@ -87,18 +87,53 @@ impl OutputInvocation {
     }
 }
 
+pub(super) struct OutputRevocation(Mutex<bool>);
+
+impl OutputRevocation {
+    pub(super) fn new() -> Self {
+        Self(Mutex::new(true))
+    }
+
+    pub(super) fn retire(&self) {
+        *self.0.lock().unwrap_or_else(|p| p.into_inner()) = false;
+    }
+
+    pub(super) fn check(&self) -> Result<(), Status> {
+        if !*self.0.lock().map_err(|_| Status::Internal)? {
+            return Err(Status::StaleEpoch);
+        }
+        Ok(())
+    }
+
+    /// Keep withdrawal serialized with the platform's final publication.
+    /// The original scope and action context must be live for this call.
+    pub(super) unsafe fn publish(
+        &self,
+        original: KlLocalScope,
+        action: Action,
+        context: *mut c_void,
+    ) -> Result<(), Status> {
+        let active = self.0.lock().map_err(|_| Status::Internal)?;
+        if !*active {
+            return Err(Status::StaleEpoch);
+        }
+        let publish = original.callbacks.publish.ok_or(Status::InvalidArgument)?;
+        raw_status(unsafe { publish(original.callbacks.context, action, context) })
+    }
+}
+
 struct Registration {
     owner: u64,
     host: Arc<CoreHost>,
     token: SessionToken,
     name: String,
     port: OwnedOutputPort,
-    active: Mutex<bool>,
+    revocation: OutputRevocation,
     claimed: AtomicBool,
 }
 impl Registration {
     fn retire(&self) {
-        *self.active.lock().unwrap_or_else(|p| p.into_inner()) = false;
+        self.revocation.retire();
     }
 }
 impl Drop for Registration {
@@ -124,9 +159,7 @@ pub(super) fn clear(owner: Option<u64>) {
     }
 }
 fn validate(r: &Registration) -> Result<u64, Status> {
-    if !*r.active.lock().map_err(|_| Status::Internal)? {
-        return Err(Status::StaleEpoch);
-    }
+    r.revocation.check()?;
     if !Arc::ptr_eq(&hosts().get(r.owner).map_err(Status::from)?, &r.host) {
         return Err(Status::InvalidHandle);
     }
@@ -188,7 +221,7 @@ pub unsafe extern "C" fn kl_output_scope_register(
             token,
             name,
             port: unsafe { OwnedOutputPort::retain(port) },
-            active: Mutex::new(true),
+            revocation: OutputRevocation::new(),
             claimed: AtomicBool::new(false),
         });
         validate(&r)?;
@@ -251,9 +284,7 @@ struct Lease<'a> {
 unsafe extern "C" fn lease_check(raw: *mut c_void) -> u32 {
     guard(|| {
         let p = unsafe { &*raw.cast::<Lease<'_>>() };
-        if !*p.reg.active.lock().map_err(|_| Status::Internal)? {
-            return Err(Status::StaleEpoch);
-        }
+        p.reg.revocation.check()?;
         raw_status(unsafe {
             p.original.callbacks.check.ok_or(Status::InvalidArgument)?(p.original.callbacks.context)
         })
@@ -262,18 +293,7 @@ unsafe extern "C" fn lease_check(raw: *mut c_void) -> u32 {
 unsafe extern "C" fn lease_publish(raw: *mut c_void, action: Action, context: *mut c_void) -> u32 {
     guard(|| {
         let p = unsafe { &*raw.cast::<Lease<'_>>() };
-        let active = p.reg.active.lock().map_err(|_| Status::Internal)?;
-        if !*active {
-            return Err(Status::StaleEpoch);
-        }
-        raw_status(unsafe {
-            p.original
-                .callbacks
-                .publish
-                .ok_or(Status::InvalidArgument)?(
-                p.original.callbacks.context, action, context
-            )
-        })
+        unsafe { p.reg.revocation.publish(p.original, action, context) }
     })
 }
 unsafe extern "C" fn lease_denied(raw: *mut c_void) {
