@@ -94,7 +94,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.clipboardSeconds,
     this.recoverySaveAccess,
     this.editingSaveAccess,
-    this.resolveConflict,
+    required this.resolveConflict,
     this.initializeWorkspace,
     required this.prepareReplacement,
     required WindowSessionController windowSession,
@@ -133,7 +133,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final FutureOr<int> Function()? clipboardSeconds;
   final SafeWriteAccess Function(int writer)? recoverySaveAccess;
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
-  final Future<void> Function(bool Function() isCurrent)? resolveConflict;
+  final Future<void> Function(bool Function() isCurrent) resolveConflict;
   final Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace;
   final Future<bool> Function(bool Function()) prepareReplacement;
   final GuardedSensitiveClipboard? clipboard;
@@ -513,7 +513,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           ),
         );
       },
-      onConflict: _reportSaveConflict,
+      onConflict: resolveConflict,
       initialize: initializeWorkspace,
       onRecoveredSave: (resume) {
         if (resume.message case final message?) error = message;
@@ -531,14 +531,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     remember: false,
     refreshing: true,
   );
-
-  Future<void> _reportSaveConflict(bool Function() isCurrent) {
-    final resolve = resolveConflict;
-    if (resolve == null) {
-      throw StateError('The vault window must handle save conflicts');
-    }
-    return resolve(isCurrent);
-  }
 
   void _closeHost(BigInt host) {
     _pendingHostClosures.add(host);

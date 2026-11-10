@@ -740,6 +740,7 @@ void main() {
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
@@ -769,6 +770,7 @@ void main() {
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
@@ -791,6 +793,7 @@ void main() {
     final model = DocumentVaults(
       files,
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -820,6 +823,7 @@ void main() {
     final model = DocumentVaults(
       files,
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
@@ -847,6 +851,7 @@ void main() {
     final model = DocumentVaults(
       _EditingFiles(),
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -876,6 +881,7 @@ void main() {
     final model = DocumentVaults(
       _EditingFiles(),
       windowSession: controller,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => controller.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -909,6 +915,7 @@ void main() {
     final model = DocumentVaults(
       files,
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (_) => throw StateError('No writer was authorized'),
     );
@@ -943,6 +950,7 @@ void main() {
     final model = DocumentVaults(
       files,
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -986,6 +994,7 @@ void main() {
     final model = DocumentVaults(
       files,
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) =>
           LinuxDocumentSafeWriteAccess(writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
@@ -1057,6 +1066,7 @@ void main() {
     final model = DocumentVaults(
       _Files(),
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
@@ -1079,6 +1089,7 @@ void main() {
     final model = DocumentVaults(
       files,
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
@@ -1103,6 +1114,7 @@ void main() {
     final model = DocumentVaults(
       files,
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
@@ -1269,6 +1281,7 @@ void main() {
     final model = DocumentVaults(
       const LinuxDocumentFiles(),
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -1305,6 +1318,7 @@ void main() {
     final model = DocumentVaults(
       _Files(),
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
     );
     addTearDown(model.dispose);
@@ -1434,6 +1448,7 @@ void main() {
     final model = DocumentVaults(
       _EditingFiles(),
       windowSession: window,
+      resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -1672,10 +1687,11 @@ void main() {
               preferences: _Preferences(preferences.future),
             ),
           ),
-          documentVaultFactoryProvider.overrideWithValue((window, _, _, prepareReplacement) {
+          documentVaultFactoryProvider.overrideWithValue((window, resolveConflict, _, prepareReplacement) {
             return model = DocumentVaults(
               files,
               windowSession: window,
+              resolveConflict: resolveConflict,
               prepareReplacement: prepareReplacement,
             );
           }),
