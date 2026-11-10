@@ -74,8 +74,8 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
   }
 
   @override
-  Future<bool> release(String selection) async =>
-      decodeSelectionRelease(await _call<Object>('closeSelection', {'selection': selection}));
+  Future<void> release(String selection) async =>
+      confirmSelectionRelease(await _call<Object>('closeSelection', {'selection': selection}));
 
   @override
   Future<String?> lastOpened() async =>

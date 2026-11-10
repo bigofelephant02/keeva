@@ -328,7 +328,6 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       }
       return;
     }
-    // Both acknowledgements prove this selection is no longer owned.
     if (current()) {
       _onReleased?.call(id);
     }

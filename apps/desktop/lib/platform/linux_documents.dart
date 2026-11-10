@@ -121,9 +121,8 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
   }
 
   @override
-  Future<bool> release(String id) async {
+  Future<void> release(String id) async {
     // The selection owns no persistent grant. Borrowed file scopes close independently.
-    return false;
   }
 
   @override

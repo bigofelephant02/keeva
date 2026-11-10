@@ -61,11 +61,10 @@ abstract class PreparedVaultLocation extends VaultLocation {
 }
 
 /// Both boolean replies confirm the exact selection is no longer owned.
-bool decodeSelectionRelease(Object? reply) {
+void confirmSelectionRelease(Object? reply) {
   if (reply is! bool) {
     throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
   }
-  return reply;
 }
 
 String? decodeLastOpenedSelection(Object? reply) {
@@ -84,9 +83,9 @@ abstract interface class VaultSelectionAccess<T extends VaultLocation> {
   Future<String?> lastOpened();
 
   /// Release access to the exact selection without deleting user files.
-  /// False means the selection has already been retired.
+  /// An already retired selection is treated as released.
   /// A cleanup failure is reported as an exception.
-  Future<bool> release(String selection);
+  Future<void> release(String selection);
 }
 
 abstract interface class CoreRuntime {

@@ -24,14 +24,12 @@ class _PreparedLocation extends PreparedVaultLocation {
 
 class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
   _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record, this.retire, {
-    this.wasOwned = true,
   });
 
   final Future<VaultLocation?> Function() pick;
   final Future<VaultLocation> Function(String) read;
   final Future<String?> Function() readLastOpened;
   final Future<void> Function(String) record, retire;
-  final bool wasOwned;
 
   @override
   Future<VaultLocation?> choose({String? currentSelection}) => pick();
@@ -46,9 +44,8 @@ class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
   Future<void> remember(String selection) => record(selection);
 
   @override
-  Future<bool> release(String selection) async {
+  Future<void> release(String selection) async {
     await retire(selection);
-    return wasOwned;
   }
 }
 
@@ -89,7 +86,6 @@ void main() {
         () async => null,
         (_) async => fail('unexpected remember'),
         (_) async {},
-        wasOwned: false,
       ),
       prepareReplacement: (_) async => true,
       adopt: (_, _, _) => fail('unexpected adoption'),

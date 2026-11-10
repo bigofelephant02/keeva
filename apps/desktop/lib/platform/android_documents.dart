@@ -71,6 +71,6 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<bool> release(String id) async =>
-      decodeSelectionRelease(await _invoke('release', {'id': id}));
+  Future<void> release(String id) async =>
+      confirmSelectionRelease(await _invoke('release', {'id': id}));
 }

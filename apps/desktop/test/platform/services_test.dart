@@ -281,13 +281,13 @@ void main() {
       {'selection': 'reopened'},
     ]);
   });
-  test('close preserves stale rejection and exact selection', () async {
+  test('release accepts an already retired exact selection', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'closeSelection');
       expect(call.arguments, {'selection': 'old'});
       return false;
     });
-    expect(await adapter.release('old'), isFalse);
+    await adapter.release('old');
   });
   test('macOS creation returns the same prepared location contract as opening', () async {
     final creation = ChannelVaultCreationAccess(
