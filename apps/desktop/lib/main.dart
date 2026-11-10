@@ -2174,7 +2174,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           retainSelection: retainSelection,
           revokeCapabilities: invalidateClipboardPresentation,
         );
-        if (!retainSelection) navigationController.resetSession();
       }
     } finally {
       password.clear();
@@ -2184,24 +2183,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> lock({bool inspectRecovery = true}) async {
     retireToAuthentication();
-    if (documentEntry != null) return;
+    if (!mounted) return;
     final started = operation;
     bool current() => mounted && started == operation;
-    setState(() => busy = true);
-    try {
-      var confirmed = true;
-      await sessionController.confirmLockRevocation(
-        ref.read(platformServicesProvider).revokeScopedVaultSessions,
-        onFailure: (issue) {
-          confirmed = false;
-          if (current()) setState(() => failure(issue));
-        },
-      );
-      if (!confirmed) return;
-    } finally {
-      if (current()) setState(() => busy = false);
+    final services = ref.read(platformServicesProvider);
+    if (documentEntry == null) {
+      setState(() => busy = true);
+      try {
+        await sessionController.confirmLockRevocation(
+          services.revokeScopedVaultSessions,
+          onFailure: (issue) {
+            if (current()) setState(() => failure(issue));
+          },
+        );
+      } finally {
+        if (current()) setState(() => busy = false);
+      }
     }
-    if (inspectRecovery && current()) await refreshLockedRecovery();
+    if (inspectRecovery && current() && services.recoveryReadAccess != null) {
+      await refreshLockedRecovery();
+    }
   }
 
   Future<void> refreshLockedRecovery() => sessionController.inspectLockedRecovery(

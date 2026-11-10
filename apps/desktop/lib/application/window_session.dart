@@ -670,7 +670,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         selection: retainSelection ? null : (id: null, filename: null),
         revokeCapabilities: revokeCapabilities,
       );
-      if (retainSelection) _resetNavigation?.call();
+      _resetNavigation?.call();
     }
   }
 
