@@ -1351,7 +1351,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           if (current != null) scheduleEntryWorkspaceInitialization();
         },
       );
-      documentEntry?.start();
+      documentEntry?.listen();
     }
     clipboardContext?.invalidate();
     unawaited(clipboardContext?.refresh());
@@ -1419,7 +1419,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
       }
     });
-    if (ownsSession) unawaited(restoreStartupVault());
+    final restoreStartup = documentEntry?.model.restoreStartup ??
+        (widget.entryPresentation == null ? restoreStartupVault : null);
+    if (restoreStartup != null) unawaited(restoreStartup());
   }
 
   Future<bool> requestWindowClose(bool conflictExit) async {

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import '../bridge/vault_creation.dart' show VaultCreationAttempt, nextVaultCreationOutcome;
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/vault_creation_access.dart' show VaultCreationAccess;
@@ -58,10 +56,7 @@ class VaultEntryInteraction {
   bool get mounted => !_disposed && context.mounted;
   bool get canPop => !isCreating() && !model.busy;
 
-  void start() {
-    model.addListener(changed);
-    unawaited(model.restoreStartup());
-  }
+  void listen() => model.addListener(changed);
 
   bool get hasActiveUnlock => model.unlocked || authentication != null;
 
