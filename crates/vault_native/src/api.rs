@@ -2462,5 +2462,24 @@ pub fn unlock_document_source(
     request_editable: bool,
 ) -> Result<BridgeVaultUnlock, BridgeReadError> {
     let password = zeroize::Zeroizing::new(password);
-    super::document_entry::unlock(host_handle, source_handle, &password, request_editable)
+    super::typed_unlock::attempts::unlock_and_claim(
+        host_handle,
+        source_handle,
+        &password,
+        request_editable,
+    )
+    .map_err(|error| match error {
+        BridgeUnlockError::InvalidArgument => BridgeReadError::InvalidArgument,
+        BridgeUnlockError::InvalidHandle => BridgeReadError::InvalidHandle,
+        BridgeUnlockError::Locked => BridgeReadError::Locked,
+        BridgeUnlockError::StaleEpoch => BridgeReadError::StaleEpoch,
+        BridgeUnlockError::AuthenticationFailed => BridgeReadError::AuthenticationFailed,
+        BridgeUnlockError::InvalidDatabase => BridgeReadError::InvalidDatabase,
+        BridgeUnlockError::InvalidKeyFile => BridgeReadError::InvalidKeyFile,
+        BridgeUnlockError::UnsupportedFormat => BridgeReadError::UnsupportedFormat,
+        BridgeUnlockError::Conflict => BridgeReadError::Conflict,
+        BridgeUnlockError::NotFound => BridgeReadError::NotFound,
+        BridgeUnlockError::ResourceLimit => BridgeReadError::ResourceLimit,
+        BridgeUnlockError::Internal => BridgeReadError::Internal,
+    })
 }

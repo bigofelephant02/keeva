@@ -1,5 +1,5 @@
 //! Document-provider entry adapter. Only encrypted staging files cross platforms.
-use crate::api::{BridgeReadError as Error, BridgeUnlockError, BridgeVaultUnlock};
+use crate::api::BridgeReadError as Error;
 use std::io::Read;
 
 fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
@@ -76,32 +76,10 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     result
 }
 
-pub(crate) fn unlock(
-    owner: u64,
-    source: u64,
-    password: &str,
-    request_editable: bool,
-) -> Result<BridgeVaultUnlock, Error> {
-    crate::typed_unlock::attempts::unlock_and_claim(owner, source, password, request_editable)
-        .map_err(|error| match error {
-            BridgeUnlockError::InvalidArgument => Error::InvalidArgument,
-            BridgeUnlockError::InvalidHandle => Error::InvalidHandle,
-            BridgeUnlockError::Locked => Error::Locked,
-            BridgeUnlockError::StaleEpoch => Error::StaleEpoch,
-            BridgeUnlockError::AuthenticationFailed => Error::AuthenticationFailed,
-            BridgeUnlockError::InvalidDatabase => Error::InvalidDatabase,
-            BridgeUnlockError::InvalidKeyFile => Error::InvalidKeyFile,
-            BridgeUnlockError::UnsupportedFormat => Error::UnsupportedFormat,
-            BridgeUnlockError::Conflict => Error::Conflict,
-            BridgeUnlockError::NotFound => Error::NotFound,
-            BridgeUnlockError::ResourceLimit => Error::ResourceLimit,
-            BridgeUnlockError::Internal => Error::Internal,
-        })
-}
-
 #[cfg(all(test, unix, feature = "local-product"))]
 mod tests {
     use super::*;
+    use crate::api::unlock_document_source;
     #[test]
     fn document_unlock_validates_credentials_and_revocation() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
@@ -117,13 +95,13 @@ mod tests {
         .unwrap();
         let source = open(owner, path.to_str().unwrap()).unwrap();
         assert!(matches!(
-            unlock(owner, source, "wrong-synthetic", false),
+            unlock_document_source(owner, source, "wrong-synthetic".to_owned(), false),
             Err(Error::AuthenticationFailed)
         ));
-        let token = unlock(owner, source, "fixture-only", false).unwrap();
+        let token = unlock_document_source(owner, source, "fixture-only".to_owned(), false).unwrap();
         assert!(!token.editable);
         assert_eq!(crate::kl_host_destroy(owner), 0);
-        assert!(unlock(owner, source, "fixture-only", false).is_err());
+        assert!(unlock_document_source(owner, source, "fixture-only".to_owned(), false).is_err());
     }
     #[test]
     fn invalid_document_does_not_create_a_source() {

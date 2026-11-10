@@ -800,7 +800,8 @@ fn typed_document_recovery_cold_reopen_after_process_exit() {
     crate::api::cleanup_saved_recovery(owner, source, reg).unwrap();
     assert_eq!(fs::read(&path).unwrap(), before);
     assert_eq!(kl_restore_scope_unregister(owner, reg), 0);
-    let unlocked = crate::document_entry::unlock(owner, source, PASSWORD, false).unwrap();
+    let unlocked =
+        crate::api::unlock_document_source(owner, source, PASSWORD.to_owned(), false).unwrap();
     assert_eq!(unlocked.vault_name.as_deref(), Some("Recovered Synthetic"));
     assert_eq!(crate::kl_host_destroy(owner), 0);
 }
