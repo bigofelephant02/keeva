@@ -21,7 +21,6 @@ abstract interface class VaultOpening {
     required bool Function() active,
     required void Function() changed,
     required bool Function() canReopen,
-    required void Function(PlatformFailure) onFailure,
   });
 }
 
@@ -385,7 +384,6 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required bool Function() active,
     required void Function() changed,
     required bool Function() canReopen,
-    required void Function(PlatformFailure) onFailure,
   }) async {
     final operation = _windowOperation();
     final selectionIntent = _selectionIntent;
@@ -406,7 +404,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       try {
         restore = await readPreference();
       } on PlatformFailure catch (failure) {
-        if (canRestore()) onFailure(failure);
+        if (canRestore()) _onOpenFailure(failure);
         return;
       }
       if (!restore || !canRestore()) return;
@@ -415,7 +413,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         locator = await _files.lastOpened();
       } on PlatformFailure catch (failure) {
         if (canRestore()) {
-          onFailure(PlatformFailure(
+          _onOpenFailure(PlatformFailure(
             failure.code,
             '暂时无法读取上次打开的密码库。',
           ));

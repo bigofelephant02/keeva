@@ -32,7 +32,6 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
     required bool Function() active,
     required void Function() changed,
     required bool Function() canReopen,
-    required void Function(PlatformFailure) onFailure,
   }) async {}
   @override
   bool busy = false;

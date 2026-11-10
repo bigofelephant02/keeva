@@ -812,7 +812,6 @@ void main() {
       readPreference: () async => true,
       active: () => true,
       changed: () {},
-      onFailure: (failure) => throw failure,
       canReopen: () => !model.busy,
     );
     expect(model.canReselect, isTrue);
@@ -1270,7 +1269,6 @@ void main() {
       readPreference: () async => true,
       active: () => true,
       changed: () {},
-      onFailure: (failure) => throw failure,
       canReopen: () => !model.busy,
     );
     await Future<void>.delayed(Duration.zero);

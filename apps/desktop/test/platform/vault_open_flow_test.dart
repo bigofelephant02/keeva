@@ -60,6 +60,7 @@ VaultOpenFlow<VaultLocation> _flow({
   FutureOr<void> Function(VaultLocation, bool Function())? adopt,
   Future<bool> Function(bool Function())? prepareReplacement,
   int Function()? windowOperation,
+  void Function(Object)? onOpenFailure,
 }) => VaultOpenFlow<VaultLocation>(
   files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
   prepareReplacement: prepareReplacement ?? (_) async => true,
@@ -70,7 +71,7 @@ VaultOpenFlow<VaultLocation> _flow({
   publishSelection: (_, {required refreshing, revokeCapabilities}) {},
   windowOperation: windowOperation ?? () => 0,
   canOpen: () => true,
-  onOpenFailure: (failure) => throw failure,
+  onOpenFailure: onOpenFailure ?? (failure) => throw failure,
   currentSelection: retainedSelection,
   retainedSelection: retainedSelection,
   onRememberFailure: onRememberFailure,
@@ -551,6 +552,7 @@ void main() {
       choose: () async => null,
       reopen: (id) async => _location(id),
       readLastOpened: () async => throw const PlatformFailure('storage', 'synthetic'),
+      onOpenFailure: (failure) => message = (failure as PlatformFailure).message,
     );
 
     await flow.restore(
@@ -558,7 +560,6 @@ void main() {
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      onFailure: (failure) => message = failure.message,
     );
 
     expect(message, '暂时无法读取上次打开的密码库。');
@@ -590,14 +591,12 @@ void main() {
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      onFailure: (failure) => fail(failure.message),
     );
     await flow.restore(
       readPreference: () async => true,
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      onFailure: (failure) => fail(failure.message),
     );
     preference.complete(true);
     await restoration;
@@ -624,7 +623,6 @@ void main() {
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      onFailure: (failure) => fail(failure.message),
     );
     operation++;
     preference.complete(true);
@@ -648,7 +646,6 @@ void main() {
       active: () => true,
       changed: () {},
       canReopen: () => true,
-      onFailure: (failure) => fail(failure.message),
     );
     expect(await flow.open(
       isCurrent: () => true,

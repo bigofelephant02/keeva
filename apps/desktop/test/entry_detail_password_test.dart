@@ -185,7 +185,6 @@ class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase, Vault
     required bool Function() active,
     required void Function() changed,
     required bool Function() canReopen,
-    required void Function(PlatformFailure) onFailure,
   }) async {}
 
   @override

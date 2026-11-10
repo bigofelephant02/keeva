@@ -1410,7 +1410,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
       active: () => mounted,
       changed: () => setState(() {}),
-      onFailure: (failure) => error = failure.message,
       canReopen: canStartWindowEntryAction,
     ));
   }
