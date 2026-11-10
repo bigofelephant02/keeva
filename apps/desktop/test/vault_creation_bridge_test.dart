@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/vault_creation_access.dart';
 import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/bridge/vault_creation.dart';
@@ -232,8 +233,11 @@ void main() {
     scope['selection'] = null;
     api.runError = frb.BridgeVaultCreationError.commitUncertain;
     api.reconcilePhase = frb.BridgeVaultCreationPhase.readyToCreate;
+    final window = WindowSessionController();
+    addTearDown(window.dispose);
     final model = DocumentVaults(
       _CreationFiles(),
+      windowSession: window,
       creationAccess: const ChannelVaultCreationAccess(channel),
     );
     addTearDown(model.dispose);

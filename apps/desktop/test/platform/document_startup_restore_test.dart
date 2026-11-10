@@ -716,6 +716,12 @@ class _RejectPublicationCore extends _EditingCore {
   }
 }
 
+WindowSessionController _testWindowSession() {
+  final window = WindowSessionController();
+  addTearDown(window.dispose);
+  return window;
+}
+
 void main() {
   test('Android temporary access opens a vault without advertising a recent record', () async {
     RustLib.dispose();
@@ -732,6 +738,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
+      windowSession: _testWindowSession(),
     );
     addTearDown(model.dispose);
 
@@ -758,6 +765,7 @@ void main() {
   test('Android creation requires a create-only destination adapter', () async {
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
+      windowSession: _testWindowSession(),
     );
     addTearDown(model.dispose);
 
@@ -805,6 +813,7 @@ void main() {
     final files = _Files()..accessExpired = true;
     final model = DocumentVaults(
       files,
+      windowSession: _testWindowSession(),
     );
     addTearDown(model.dispose);
 
@@ -889,6 +898,7 @@ void main() {
     final files = _EditingFiles()..denyWriteScope = true;
     final model = DocumentVaults(
       files,
+      windowSession: _testWindowSession(),
       editingSaveAccess: (_) => throw StateError('No writer was authorized'),
     );
     addTearDown(model.dispose);
@@ -920,6 +930,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       files,
+      windowSession: _testWindowSession(),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -960,6 +971,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       files,
+      windowSession: _testWindowSession(),
       editingSaveAccess: (writer) =>
           LinuxDocumentSafeWriteAccess(writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
     );
@@ -1028,6 +1040,7 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       _Files(),
+      windowSession: _testWindowSession(),
     );
     addTearDown(model.dispose);
 
@@ -1047,6 +1060,7 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       files,
+      windowSession: _testWindowSession(),
     );
     addTearDown(model.dispose);
 
@@ -1068,6 +1082,7 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       files,
+      windowSession: _testWindowSession(),
     );
     addTearDown(model.dispose);
 
@@ -1229,6 +1244,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       const LinuxDocumentFiles(),
+      windowSession: _testWindowSession(),
       recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
       ),
@@ -1262,6 +1278,7 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       _Files(),
+      windowSession: _testWindowSession(),
     );
     addTearDown(model.dispose);
 
@@ -1388,6 +1405,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       _EditingFiles(),
+      windowSession: _testWindowSession(),
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),

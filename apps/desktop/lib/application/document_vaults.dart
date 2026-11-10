@@ -97,9 +97,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.resolveConflict,
     this.initializeWorkspace,
     this.prepareReplacement,
-    WindowSessionController? windowSession,
-  }) : _windowSession = windowSession ?? WindowSessionController(),
-       _ownsWindowSession = windowSession == null;
+    required WindowSessionController windowSession,
+  }) : _windowSession = windowSession;
   /// Binds one window's vault workflow to the platform's file capabilities.
   factory DocumentVaults.forWindow({
     required DocumentFiles files,
@@ -148,7 +147,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final _pendingHostClosures = <BigInt>{};
   VaultCreationAttempt? _creationAttempt;
   final WindowSessionController _windowSession;
-  final bool _ownsWindowSession;
   int get _generation => _windowSession.value.operation;
   late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     files: files,
@@ -677,7 +675,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (selection != null) {
         unawaited(vaultOpenFlow.releaseUnretainedSelection(selection));
       }
-      if (_ownsWindowSession) _windowSession.dispose();
       super.dispose();
     }
   }
