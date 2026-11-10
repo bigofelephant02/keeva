@@ -474,29 +474,25 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           restoreAccess = recovery;
           return true;
         },
-        authenticate: (selection, restoring, isCurrent) {
-          if (restoring) {
-            return unlockRecoveredDocument(
-              host: owner,
-              source: source,
-              selection: selection,
-              password: password,
-              access: restoreAccess!,
-              isCurrent: isCurrent,
-            );
-          }
-          return unlockDocumentVault(
-            host: owner,
-            source: source,
-            selection: selection,
-            password: password,
-            editingAccess: switch (files) {
-              DocumentEditingAccess access when editingSaveAccess != null => access,
-              _ => null,
-            },
-            isCurrent: isCurrent,
-          );
-        },
+        authenticate: (selection, isCurrent) => unlockDocumentVault(
+          host: owner,
+          source: source,
+          selection: selection,
+          password: password,
+          editingAccess: switch (files) {
+            DocumentEditingAccess access when editingSaveAccess != null => access,
+            _ => null,
+          },
+          isCurrent: isCurrent,
+        ),
+        authenticateRecovery: (selection, isCurrent) => unlockRecoveredDocument(
+          host: owner,
+          source: source,
+          selection: selection,
+          password: password,
+          access: restoreAccess!,
+          isCurrent: isCurrent,
+        ),
         onRejected: (_) async {
           if (isCurrent()) closePreparedSource();
         },

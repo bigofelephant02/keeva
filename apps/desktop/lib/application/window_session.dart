@@ -68,6 +68,11 @@ typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
   bool Function(),
 );
 
+typedef VaultAuthentication = Future<VaultUnlockReceipt> Function(
+  String selection,
+  bool Function() isCurrent,
+);
+
 enum SessionConnectionLoss { retired, interrupted }
 
 /// Owns the current reference and generation for one vault window.
@@ -206,11 +211,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required RecoveryDirectoryAccess? readAccess,
     required RecoveryDirectoryAccess? cleanupAccess,
     required Future<void> Function() onConflict,
-    required Future<VaultUnlockReceipt> Function(
-      String selection,
-      bool restoring,
-      bool Function() isCurrent,
-    ) authenticate,
+    required VaultAuthentication authenticate,
+    required VaultAuthentication authenticateRecovery,
     required RustVaultWorkspaceAccess Function(
       VaultUnlockReceipt receipt,
       bool Function() isCurrent,
@@ -269,6 +271,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       }
       if (!current()) return null;
       final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
+      final authenticateSelected = restoring ? authenticateRecovery : authenticate;
       var authenticationStarted = false;
       var recoveryAuthenticationConflict = false;
       final VaultUnlockReceipt? receipt;
@@ -277,7 +280,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           authenticate: () async {
             authenticationStarted = true;
             try {
-              return await authenticate(selection, restoring, current);
+              return await authenticateSelected(selection, current);
             } on PlatformException catch (failure) {
               recoveryAuthenticationConflict = restoring && failure.code == 'core_10';
               rethrow;

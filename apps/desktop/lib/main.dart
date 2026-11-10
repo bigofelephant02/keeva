@@ -1747,12 +1747,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             isCommandCurrent: isCurrent,
           ),
           quick: quick,
-          authenticate: (selection, restoring, isCurrent) => unlockSelectedVault(
+          authenticate: (selection, isCurrent) => unlockSelectedVault(
             access: unlockAccess,
             selection: selection,
             password: secret,
-            restore: restoring,
             quick: quick,
+            isCurrent: isCurrent,
+          ),
+          authenticateRecovery: (selection, isCurrent) => unlockSelectedVault(
+            access: unlockAccess,
+            selection: selection,
+            password: secret,
+            restore: true,
             isCurrent: isCurrent,
           ),
           createWorkspace: (receipt, isCurrent, _) =>
