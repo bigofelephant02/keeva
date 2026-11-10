@@ -63,6 +63,7 @@ PlatformServices _documentServices({
   VaultCreationAccess? creation,
   AttachmentExportAccess? attachmentExport,
 }) => PlatformServices(
+  settingsPresentation: const SettingsPresentation.inline(),
   systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
   runtime: runtime,
   secureInput: UnsupportedSecureInput(platform.name),
@@ -133,8 +134,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       clipboard: clipboard,
       vaultNavigationStore: const ChannelVaultNavigationStore(channel),
       entryMetadataStore: const PlatformEntryMetadataStore(channel),
-      settingsInSeparateWindow: true,
-      openPreferencesWindow: () => openMacosPreferencesWindow(channel),
+      settingsPresentation: SettingsPresentation.window(() => openMacosPreferencesWindow(channel)),
       preferences: const ChannelPreferenceReader(channel),
     );
   }

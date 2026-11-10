@@ -147,6 +147,14 @@ abstract interface class WorkspaceWindow {
   });
 }
 
+class SettingsPresentation {
+  const SettingsPresentation.inline() : openWindow = null;
+  const SettingsPresentation.window(Future<void> Function() open)
+    : openWindow = open;
+
+  final Future<void> Function()? openWindow;
+}
+
 class PlatformServices {
   PlatformServices({
     this.hasSystemAppMenu = false,
@@ -163,8 +171,7 @@ class PlatformServices {
     this.secureInput,
     this.preferences,
     this.backupLocationAccess,
-    this.settingsInSeparateWindow = false,
-    this.openPreferencesWindow,
+    this.settingsPresentation = const SettingsPresentation.inline(),
     this.safeWriteAccess,
     this.documentRecoverySaveAccess,
     this.documentEditingSaveAccess,
@@ -194,8 +201,7 @@ class PlatformServices {
   final SecureInputAccess? secureInput;
   final PreferenceReader? preferences;
   final BackupLocationAccess? backupLocationAccess;
-  final bool settingsInSeparateWindow;
-  final Future<void> Function()? openPreferencesWindow;
+  final SettingsPresentation settingsPresentation;
   final SessionSaveAccessFactory? safeWriteAccess;
   final DocumentSaveAccessFactory? documentRecoverySaveAccess;
   final DocumentSaveAccessFactory? documentEditingSaveAccess;
@@ -257,15 +263,6 @@ class PlatformServices {
       throw UnimplementedError('VaultUnlockAccess is not configured for this host');
     }
     return access;
-  }
-
-  Future<void> presentPreferencesWindow() async {
-    final open = openPreferencesWindow;
-    if (open == null) {
-      // TODO: Supply presentation on hosts that use a separate settings window.
-      throw UnimplementedError('Settings window presentation is not configured for this host');
-    }
-    await open();
   }
 
   VaultSelectionAccess<VaultLocation> requireVaultFiles() {

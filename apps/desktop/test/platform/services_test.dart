@@ -57,10 +57,10 @@ void main() {
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(core, null));
-    await createPlatformServices(TargetPlatform.macOS).openPreferencesWindow!();
+    await createPlatformServices(TargetPlatform.macOS).settingsPresentation.openWindow!();
     expect(calls, ['showSettingsWindow']);
-    expect(createPlatformServices(TargetPlatform.linux).openPreferencesWindow, isNull);
-    expect(createPlatformServices(TargetPlatform.android).openPreferencesWindow, isNull);
+    expect(createPlatformServices(TargetPlatform.linux).settingsPresentation.openWindow, isNull);
+    expect(createPlatformServices(TargetPlatform.android).settingsPresentation.openWindow, isNull);
   });
 
   test('macOS window layout distinguishes empty storage and failed writes', () async {

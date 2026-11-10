@@ -112,8 +112,8 @@ Future<void> runAppPreferences({
 }) async {
   final services = ref.read(platformServicesProvider);
   if (!isCurrent()) return;
-  if (services.settingsInSeparateWindow) {
-    await services.presentPreferencesWindow();
+  if (services.settingsPresentation.openWindow case final open?) {
+    await open();
     return;
   }
   if (!canOpenInline()) return;

@@ -1110,7 +1110,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             AppCommand.settings: CommandBinding(
               enabled: () {
                 if (!mounted) return false;
-                return ref.read(platformServicesProvider).settingsInSeparateWindow ||
+                return ref.read(platformServicesProvider).settingsPresentation.openWindow != null ||
                     canOpenInlinePreferences();
               },
               execute: showPreferences,
