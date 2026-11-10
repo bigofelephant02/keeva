@@ -2895,35 +2895,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() => dirty = pendingWorkspaceSave != null);
   }
 
-  Future<bool> save({int? expectedRevision}) async {
-    if (busy || editing || token == null) return false;
-    final started = operation;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      await saveBoundSession(token!, expectedRevision: expectedRevision);
-      if (!mounted || started != operation) return false;
-      setState(() => dirty = pendingWorkspaceSave != null);
-      return true;
-    } on PlatformException catch (e) {
-      if (mounted && started == operation) {
-        if (e.code == 'core_10') {
-          await resolveSaveConflict(started);
-        } else {
-          setState(() => failure(e));
-        }
-      }
-      return false;
-    } finally {
-      if (mounted && started == operation)
-        setState(() {
-          busy = false;
-        });
-    }
-  }
-
   Future<bool> confirmConflictExitForWindow(bool Function() isCurrent) async {
     BuildContext? opened;
     try {
@@ -2976,19 +2947,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           dirty = state.dirty;
           authorized = state.canSave && !state.needsRecovery;
         }),
-        saveRevision: reportEntryFailure
-            ? (revision) async {
-                if (current == null || !isCurrent()) return false;
-                await saveBoundSession(
-                  current,
-                  expectedRevision: revision,
-                  isCommandCurrent: isCurrent,
-                );
-                if (!isCurrent()) return false;
-                setState(() => dirty = pendingWorkspaceSave != null);
-                return true;
-              }
-            : (revision) => save(expectedRevision: revision),
+        saveRevision: (revision) async {
+          if (current == null || !isCurrent()) return false;
+          setState(() {
+            busy = true;
+            error = null;
+          });
+          try {
+            await saveBoundSession(
+              current,
+              expectedRevision: revision,
+              isCommandCurrent: isCurrent,
+            );
+            if (!isCurrent()) return false;
+            setState(() => dirty = pendingWorkspaceSave != null);
+            return true;
+          } on PlatformException catch (issue) {
+            if (reportEntryFailure || issue.code != 'core_10') rethrow;
+            if (isCurrent()) await resolveSaveConflict(started);
+            return false;
+          } finally {
+            if (mounted && started == operation) setState(() => busy = false);
+          }
+        },
       );
     } on PlatformException catch (e) {
       if (reportEntryFailure) rethrow;
