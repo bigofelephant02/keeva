@@ -4,7 +4,7 @@ import '../bridge/local_entry_metadata.dart';
 import '../platform/vault_navigation_store.dart';
 import 'vault_navigation_location.dart';
 import '../platform/directory_entry_metadata.dart';
-import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, unlockDocumentVault;
+import '../bridge/vault_unlock.dart' show unlockDocumentVault;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../platform/recovery_directory_access.dart';
@@ -422,10 +422,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       DocumentRestoreScopeAccess access => access,
       _ => null,
     };
-    ({BigInt host, BigInt source, String selection})? adopted;
-    void closePreparedSource() {
-      final prepared = adopted;
-      if (prepared == null || _adoptedSource != prepared) return;
+    void closePreparedSource(({BigInt host, BigInt source, String selection}) prepared) {
+      if (_adoptedSource != prepared) return;
       _adoptedSource = null;
       try {
         _closeHost(prepared.host);
@@ -439,9 +437,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       } finally {
         _windowSession.clearFailedUnlockSource(prepared.host.toInt());
       }
-    }
-    Future<void> rejectPreparedUnlock(VaultUnlockReceipt _) async {
-      if (isCurrent()) closePreparedSource();
     }
     UnlockedWorkspaceFactory bindWorkspace(SafeWriteAccess Function(int)? saveAccess) =>
         (receipt, sessionCurrent) {
@@ -483,14 +478,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         final owner = prepared.host, source = prepared.source;
         final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
-        adopted = prepared;
         return (
           isCurrent: () => _adoptedSource == prepared,
           readRecovery: directories.borrowRead,
           cleanupRecovery: cleanup == null
               ? null
               : (selection) => directories.borrowCleanup(cleanup, selection),
-          closeOnFailure: closePreparedSource,
+          closeOnFailure: () => closePreparedSource(prepared),
+          rejectUnlock: (_) async {
+            if (isCurrent()) closePreparedSource(prepared);
+          },
           prepareRecoveryAuthentication: (selection, current) async {
             if (!current()) return null;
             if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
@@ -523,7 +520,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         );
       },
       onConflict: _reportSaveConflict,
-      onRejected: rejectPreparedUnlock,
       createWorkspace: bindWorkspace(editingSaveAccess),
       createRecoveryWorkspace: bindWorkspace(recoverySaveAccess),
       initialize: initializeWorkspace,

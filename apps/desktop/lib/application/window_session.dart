@@ -80,6 +80,7 @@ typedef PreparedUnlockSource = ({
   RecoveryDirectoryAccess? readRecovery,
   RecoveryDirectoryAccess? cleanupRecovery,
   void Function()? closeOnFailure,
+  Future<void> Function(VaultUnlockReceipt) rejectUnlock,
   VaultAuthentication authenticate,
   Future<Future<VaultUnlockReceipt> Function()?> Function(
     String selection,
@@ -333,7 +334,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required Future<void> Function(bool Function() isCurrent) onConflict,
     required UnlockedWorkspaceFactory createWorkspace,
     required UnlockedWorkspaceFactory createRecoveryWorkspace,
-    required Future<void> Function(VaultUnlockReceipt) onRejected,
     required Future<void> Function(RustVaultWorkspaceAccess)? initialize,
     void Function(RecoveredSaveOutcome)? onRecoveredSave,
     required FutureOr<PreparedUnlockSource?> Function(
@@ -403,7 +403,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           operation: operation,
           isCurrent: current,
           createWorkspace: restoring ? createRecoveryWorkspace : createWorkspace,
-          onRejected: onRejected,
+          onRejected: source.rejectUnlock,
           restoringSubmittedSave: restoring,
         );
       } on PlatformException catch (failure) {
@@ -460,15 +460,17 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           isCurrent: publishedIsCurrent,
         );
       } finally {
-        if (!handedOff) await rejectUnlock(receipt, onRejected);
+        if (!handedOff) await rejectUnlock(receipt, source.rejectUnlock);
       }
     }
 
     final PublishedVaultUnlock? unlock;
+    final PreparedUnlockSource source;
     try {
-      final source = await prepareSource(selection, current);
-      preparedSource = source;
-      if (source == null || !current()) return null;
+      final candidate = await prepareSource(selection, current);
+      preparedSource = candidate;
+      if (candidate == null || !current()) return null;
+      source = candidate;
       unlock = await run(source);
     } catch (_) {
       preparedSource?.closeOnFailure?.call();
@@ -483,7 +485,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       await _initializeUnlockWorkspace(
         unlock,
         initialize: initialize,
-        onRejected: onRejected,
+        onRejected: source.rejectUnlock,
       );
     }
     return unlock;

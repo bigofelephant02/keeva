@@ -1764,6 +1764,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             readRecovery: services.recoveryReadAccess,
             cleanupRecovery: services.recoveryCleanupAccess,
             closeOnFailure: null,
+            rejectUnlock: revokePresentation,
             authenticate: authenticate,
             prepareRecoveryAuthentication: authenticateRecovery == null
                 ? null
@@ -1782,7 +1783,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onRecoveryStatus: (status) => setState(() => recovery = status),
           createWorkspace: bindWorkspace,
           createRecoveryWorkspace: bindWorkspace,
-          onRejected: revokePresentation,
           onRecoverySaveStarted: (isCurrent) {
             restoredSessionIsCurrent = isCurrent;
             keepRestoredSession = true;
