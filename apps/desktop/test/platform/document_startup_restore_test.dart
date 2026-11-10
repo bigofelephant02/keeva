@@ -1604,7 +1604,7 @@ void main() {
           platformServicesProvider.overrideWithValue(
             PlatformServices(secureInput: const SyntheticSecureInput()),
           ),
-          documentVaultFactoryProvider.overrideWithValue((_, _) => model),
+          documentVaultFactoryProvider.overrideWithValue((_, _, _) => model),
         ],
         child: const KeepluneApp(home: VaultWindow()),
       ));

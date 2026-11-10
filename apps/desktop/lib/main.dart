@@ -1253,21 +1253,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   ProviderSubscription<BridgeUnlockState?>? _inheritedSessionSubscription;
-  bool _entryInitializationScheduled = false;
 
-  void scheduleEntryWorkspaceInitialization() {
-    if (ownsSession || _entryInitializationScheduled) return;
-    _entryInitializationScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _entryInitializationScheduled = false;
-      if (mounted) unawaited(initializeEntryWorkspace());
-    });
-  }
-
-  Future<void> initializeEntryWorkspace() async {
-    if (entryBusy) return;
-    final access = workspaceAccess;
-    if (access == null) return;
+  Future<void> initializeDocumentWorkspace(RustVaultWorkspaceAccess access) async {
     final started = operation;
     void report(PlatformException issue) {
       if (mounted && started == operation && identical(access, workspaceAccess)) {
@@ -1285,6 +1272,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final model = ref.read(documentVaultFactoryProvider)?.call(
       sessionController,
       confirmConflictExitForWindow,
+      initializeDocumentWorkspace,
     );
     if (model == null) return null;
     return VaultEntryInteraction(
@@ -1296,7 +1284,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       changed: () {
         if (!mounted) return;
         setState(() {});
-        if (!entryBusy) scheduleEntryWorkspaceInitialization();
       },
     );
   }
@@ -1306,7 +1293,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     super.initState();
     documentEntry = _createDocumentEntry();
     FocusManager.instance.addListener(undoFocusChanged);
-    scheduleEntryWorkspaceInitialization();
+    if (workspaceAccess case final access?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(workspaceAccess, access)) {
+          unawaited(initializeDocumentWorkspace(access));
+        }
+      });
+    }
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
     });
@@ -1322,7 +1315,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             leaving = false;
             error = null;
           });
-          if (current != null) scheduleEntryWorkspaceInitialization();
         },
       );
       documentEntry?.listen();

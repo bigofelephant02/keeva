@@ -34,6 +34,7 @@ export '../bridge/vault_creation.dart' show VaultCreationOutcome;
 typedef DocumentVaultFactory = VaultEntryUseCase Function(
   WindowSessionController window,
   Future<bool> Function(bool Function() isCurrent) confirmConflictExit,
+  Future<void> Function(RustVaultWorkspaceAccess) initializeWorkspace,
 );
 
 final documentVaultFactoryProvider = Provider<DocumentVaultFactory?>((ref) {
@@ -41,11 +42,12 @@ final documentVaultFactoryProvider = Provider<DocumentVaultFactory?>((ref) {
   final files = services.vaultFiles;
   if (files is! DocumentFiles) return null;
   final preferences = ref.read(appPreferencesProvider.notifier);
-  return (window, confirmConflictExit) => DocumentVaults.forWindow(
+  return (window, confirmConflictExit, initializeWorkspace) => DocumentVaults.forWindow(
     files: files,
     services: services,
     windowSession: window,
     confirmConflictExit: confirmConflictExit,
+    initializeWorkspace: initializeWorkspace,
     clipboardSeconds: preferences.readClipboardLifetime,
     readSavePolicy: preferences.readSavePolicy,
     restoreRecentOnStartup: preferences.restoreRecentOnStartup,
@@ -89,6 +91,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.editingSaveAccess,
     this.confirmConflictExit,
     this.requestApplicationExit,
+    this.initializeWorkspace,
     WindowSessionController? windowSession,
   }) : _windowSession = windowSession ?? WindowSessionController(),
        _ownsWindowSession = windowSession == null;
@@ -101,6 +104,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required ReadSavePolicy readSavePolicy,
     required Future<bool> Function() restoreRecentOnStartup,
     required Future<bool> Function(bool Function() isCurrent) confirmConflictExit,
+    Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace,
   }) {
     SafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
         factory == null ? null : (writer) => factory(writer, readSavePolicy);
@@ -118,6 +122,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       clipboardSeconds: clipboardSeconds,
       restoreRecentOnStartup: restoreRecentOnStartup,
       confirmConflictExit: confirmConflictExit,
+      initializeWorkspace: initializeWorkspace,
       // Check that exit is available before locking the document window.
       requestApplicationExit: services.applicationExit,
     );
@@ -128,6 +133,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<bool> Function(bool Function() isCurrent)? confirmConflictExit;
   final Future<void> Function()? requestApplicationExit;
+  final Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace;
   final Future<bool> Function() restoreRecentOnStartup;
   final GuardedSensitiveClipboard? clipboard;
   final DocumentEntryMetadataAccess? documentEntryMetadata;
@@ -429,8 +435,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _windowSession.clearFailedUnlockSource(owner.toInt());
       }
     }
+    final PublishedVaultUnlock? result;
     try {
-      final result = await _windowSession.unlockAndPublish(
+      result = await _windowSession.unlockAndPublish(
         isCurrent: isCurrent,
         prepareSource: (selection, current) async {
           if (refreshSource && !await vaultOpenFlow.reloadAndAdopt(
@@ -530,6 +537,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     } catch (_) {
       closePreparedSource();
       rethrow;
+    }
+    if (result != null && result.isCurrent()) {
+      await initializeWorkspace?.call(result.workspace);
     }
   }
 

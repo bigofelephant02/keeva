@@ -89,7 +89,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 
 Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
   overrides: [
-    documentVaultFactoryProvider.overrideWithValue((_, _) => entry),
+    documentVaultFactoryProvider.overrideWithValue((_, _, _) => entry),
     platformServicesProvider.overrideWithValue(
       services ?? PlatformServices(secureInput: const SyntheticSecureInput()),
     ),
