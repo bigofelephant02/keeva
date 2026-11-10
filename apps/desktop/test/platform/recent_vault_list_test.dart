@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/vault_access_page.dart';
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/platform/secure_input_access.dart';
+
+import '../synthetic_macos_host.dart' show SyntheticSecureInput;
 
 VaultLocation _location(String id) => VaultLocation(selection: id, name: id);
 
@@ -697,12 +700,15 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: VaultAccessPage.forSession(
-              state: const VaultAccessState(hasSelection: true),
-              commands: commands,
-              password: password,
-              onUnlock: null,
-              name: 'Synthetic.kdbx',
+            body: SecureInputScope(
+              access: const SyntheticSecureInput(),
+              child: VaultAccessPage.forSession(
+                state: const VaultAccessState(hasSelection: true),
+                commands: commands,
+                password: password,
+                onUnlock: null,
+                name: 'Synthetic.kdbx',
+              ),
             ),
           ),
         ),

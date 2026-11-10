@@ -257,6 +257,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     try {
       if (!isCurrent()) return;
       _retryPendingHostClosures();
+      // A superseded open must release its Rust host before replacing the slot.
+      _revokeOpening();
       candidate = core.createDocumentHost();
       _openingHost = candidate;
       final source = await core.openDocumentSource(

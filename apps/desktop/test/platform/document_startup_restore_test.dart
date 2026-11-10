@@ -14,7 +14,6 @@ import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/application/document_vaults.dart';
-import 'package:keeplune/application/vault_open_flow.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/draft_history.dart';
 import 'package:keeplune/application/draft_save.dart';
@@ -704,7 +703,7 @@ void main() {
     expect(model.error, '未能记住本次打开的密码库。');
   });
 
-  test('a missing Android document release surfaces through shared cleanup', () async {
+  test('a missing Android document release reports an unimplemented capability', () async {
     const channel = MethodChannel('dev.keeplune/documents');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (_) async {
@@ -714,7 +713,7 @@ void main() {
     const files = AndroidDocumentFiles();
 
     await expectLater(
-      releaseRetiredVaultSelection(() => files.release(document.id)),
+      files.release(document.id),
       throwsA(isA<UnimplementedError>()),
     );
   });
