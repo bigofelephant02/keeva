@@ -345,15 +345,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         saving ||
         changingLocation ||
         state == null ||
-        state.working ||
-        (enabled ? !state.canEnable : !state.canDisable))
+        !state.allowsChange(enabled, available: quickUnlockAvailable == true))
       return;
-    final waiting = QuickUnlockPresentation(
-      configured: state.configured,
-      canEnable: false,
-      canDisable: false,
-      working: true,
-    );
+    final waiting = state.pendingChange();
     setState(() {
       actionError = null;
       quickUnlock = waiting;

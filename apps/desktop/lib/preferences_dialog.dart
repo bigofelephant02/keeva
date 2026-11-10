@@ -253,6 +253,17 @@ class QuickUnlockPresentation {
   });
   final bool configured, canEnable, canDisable, working;
   final String? error;
+
+  bool allowsChange(bool enabled, {required bool available}) =>
+      !working && (enabled ? available && canEnable : canDisable);
+
+  QuickUnlockPresentation pendingChange() => QuickUnlockPresentation(
+    configured: configured,
+    canEnable: false,
+    canDisable: false,
+    working: true,
+  );
+
   static QuickUnlockPresentation? parse(Object? raw) {
     if (raw is! Map ||
         raw['configured'] is! bool ||
@@ -522,11 +533,11 @@ class PreferencesForm extends StatelessWidget {
           value: quickUnlock?.configured == true,
           onChanged:
               enabled &&
-                  quickUnlock?.working != true &&
                   onQuickUnlockChanged != null &&
-                  (quickUnlock?.configured == true
-                      ? quickUnlock?.canDisable == true
-                      : quickUnlockAvailable! && quickUnlock?.canEnable == true)
+                  quickUnlock?.allowsChange(
+                    quickUnlock?.configured != true,
+                    available: quickUnlockAvailable!,
+                  ) == true
               ? onQuickUnlockChanged
               : null,
         ),
