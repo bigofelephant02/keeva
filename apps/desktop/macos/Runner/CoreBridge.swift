@@ -1730,7 +1730,7 @@ class CoreBridge {
                 return true
             }) {
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
-                let local = try restoreScope.adopt(token: token, writer: writer, authority: authority)
+                let local = try restoreScope.adoptRecovery(token: token, writer: writer, authority: authority)
                 let owned = RestoredUnlockPublication(host: self.host,
                     payload: UnlockPayload(token: token, local: local))
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }

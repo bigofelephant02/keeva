@@ -66,40 +66,41 @@ final class NativeRestoreScopeRegistration: @unchecked Sendable {
         mutex.unlock()
         return kl_restore_scope_unregister(host, registration)
     }
-    func adopt(token: KlSessionToken, writer: UInt64, authority: UInt64) throws -> NativeLocalWriteBinding {
-        mutex.lock(); let available = !closed; mutex.unlock()
-        guard available else { throw FileAccessFailure.revoked }
-        // Install observers without taking context ownership. Rust still owns
-        // the exact restored receipt until the one-use claim succeeds.
-        let candidate = try NativeLocalWriteBinding.adoptEditing(host: host, token: token,
-            context: writer, authority: authority, previous: nil,
-            vaultAccess: provider.vaultAccess, vault: provider.vault,
+    private func requireOpen() throws {
+        mutex.lock(); defer { mutex.unlock() }
+        guard !closed else { throw FileAccessFailure.revoked }
+    }
+
+    private func makeCandidate(token: KlSessionToken, writer: UInt64, authority: UInt64,
+                               previous: NativeLocalWriteBinding?) throws -> NativeLocalWriteBinding {
+        try NativeLocalWriteBinding.adoptEditing(host: host, token: token, context: writer, authority: authority,
+            previous: previous, vaultAccess: provider.vaultAccess, vault: provider.vault,
             recoveryAccess: provider.recoveryAccess, recovery: provider.recovery)
+    }
+
+    func adoptRecovery(token: KlSessionToken, writer: UInt64, authority: UInt64) throws -> NativeLocalWriteBinding {
+        try requireOpen()
+        // Install observers while Rust still owns the exact restored receipt.
+        let candidate = try makeCandidate(token: token, writer: writer, authority: authority, previous: nil)
         let code = kl_restore_scope_unlock_claim(host, source, registration, token, writer, authority)
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         candidate.claimEditingOwnership()
         return candidate
     }
     func checkEditing(token: KlSessionToken, writer: UInt64, authority: UInt64) throws {
-        mutex.lock(); let available = !closed; mutex.unlock()
-        guard available else { throw FileAccessFailure.revoked }
+        try requireOpen()
         let code = kl_restore_scope_editing_check(host, source, registration, token, writer, authority)
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }
     func claimEditing(token: KlSessionToken, writer: UInt64, authority: UInt64) throws {
-        mutex.lock(); let available = !closed; mutex.unlock()
-        guard available else { throw FileAccessFailure.revoked }
+        try requireOpen()
         let code = kl_restore_scope_editing_claim(host, source, registration, token, writer, authority)
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }
     func adoptEditing(token: KlSessionToken, writer: UInt64, authority: UInt64,
                       previous: NativeLocalWriteBinding?) throws -> NativeLocalWriteBinding {
-        mutex.lock(); let available = !closed; mutex.unlock()
-        guard available else { throw FileAccessFailure.revoked }
         try checkEditing(token: token, writer: writer, authority: authority)
-        return try NativeLocalWriteBinding.adoptEditing(host: host, token: token, context: writer, authority: authority,
-            previous: previous, vaultAccess: provider.vaultAccess, vault: provider.vault,
-            recoveryAccess: provider.recoveryAccess, recovery: provider.recovery)
+        return try makeCandidate(token: token, writer: writer, authority: authority, previous: previous)
     }
 
 }
