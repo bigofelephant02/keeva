@@ -287,13 +287,14 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
   final attempt = 'vault-unlock-${++_unlockAttempt}';
   final Future<VaultUnlockScope> Function(String, String) prepare =
       restore ? access.prepareRecovery : access.prepareOrdinary;
-  final closeScope = restore ? access.endRecoveryScope : access.endOrdinaryScope;
+  final cancelPreparation =
+      restore ? access.cancelRecoveryPreparation : access.cancelOrdinaryPreparation;
   final VaultUnlockScope scope;
   try {
     scope = await prepare(selection, attempt);
   } catch (failure) {
     try {
-      await closeScope(selection: selection, ticket: attempt);
+      await cancelPreparation(selection: selection, ticket: attempt);
     } on Exception {
       if (failure is! UnimplementedError) rethrow;
     } on UnimplementedError {
@@ -308,21 +309,21 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
   final ordinary = scope is OrdinaryUnlockScope ? scope : null;
   final recovery = scope is RecoveryUnlockScope ? scope : null;
   final ordinaryRegistration = ordinary?.existingGrantRegistration;
+  final scopeMatches = scope.selection == selection && scope.ticket == attempt &&
+      restore == (recovery != null);
   final host = BigInt.from(scope.host), source = BigInt.from(scope.source);
   var published = false, scopeEndRequested = false;
   Future<void> endScope() async {
     scopeEndRequested = true;
-    await closeScope(
-      selection: selection,
-      ticket: attempt,
-      registration: restore ? recovery?.registration : ordinaryRegistration,
-      registrationKnown: true,
-    );
+    if (scopeMatches) {
+      await access.endScope(scope);
+    } else {
+      await cancelPreparation(selection: selection, ticket: attempt);
+    }
   }
 
   try {
-    if (!isCurrent() || scope.selection != selection || scope.ticket != attempt ||
-        restore != (recovery != null)) throw _staleUnlock();
+    if (!isCurrent() || !scopeMatches) throw _staleUnlock();
     if (recovery != null) {
       final registration = BigInt.from(recovery.registration);
       final restored = await authenticateSubmittedSave(

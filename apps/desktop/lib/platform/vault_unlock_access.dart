@@ -51,18 +51,15 @@ abstract interface class VaultUnlockAccess {
     required VaultUnlockScope scope,
     ({int writer, int authority})? writeGrant,
   });
-  Future<void> endOrdinaryScope({
+  Future<void> cancelOrdinaryPreparation({
     required String selection,
     required String ticket,
-    int? registration,
-    bool registrationKnown = false,
   });
-  Future<void> endRecoveryScope({
+  Future<void> cancelRecoveryPreparation({
     required String selection,
     required String ticket,
-    int? registration,
-    bool registrationKnown = false,
   });
+  Future<void> endScope(VaultUnlockScope scope);
   Future<void> revoke(BridgeUnlockState session);
 }
 
@@ -200,33 +197,34 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
   }
 
   @override
-  Future<void> endOrdinaryScope({
+  Future<void> cancelOrdinaryPreparation({
     required String selection,
     required String ticket,
-    int? registration,
-    bool registrationKnown = false,
-  }) => _endScope('endUnlockEditingScope', selection, ticket, registration, registrationKnown);
+  }) => _endScope('endUnlockEditingScope', {'selection': selection, 'ticket': ticket});
 
   @override
-  Future<void> endRecoveryScope({
+  Future<void> cancelRecoveryPreparation({
     required String selection,
     required String ticket,
-    int? registration,
-    bool registrationKnown = false,
-  }) => _endScope('endRestoreUnlockScope', selection, ticket, registration, registrationKnown);
+  }) => _endScope('endRestoreUnlockScope', {'selection': selection, 'ticket': ticket});
 
-  Future<void> _endScope(
-    String method,
-    String selection,
-    String ticket,
-    int? registration,
-    bool registrationKnown,
-  ) async {
+  @override
+  Future<void> endScope(VaultUnlockScope scope) {
+    final (method, registration) = switch (scope) {
+      OrdinaryUnlockScope(:final existingGrantRegistration) =>
+        ('endUnlockEditingScope', existingGrantRegistration),
+      RecoveryUnlockScope(:final registration) => ('endRestoreUnlockScope', registration),
+    };
+    return _endScope(method, {
+      'selection': scope.selection,
+      'ticket': scope.ticket,
+      'registration': registration,
+    });
+  }
+
+  Future<void> _endScope(String method, Map<String, Object?> arguments) async {
     // False means this exact attempt is already absent.
-    await _acknowledge(
-      method,
-      {'selection': selection, 'ticket': ticket, if (registrationKnown) 'registration': registration},
-    );
+    await _acknowledge(method, arguments);
   }
 
   @override
