@@ -3089,13 +3089,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       } else {
         final model = entry.model;
         try {
-          await creationDialog.show(context, (title, password, formCurrent) async {
+          await showCreationForm((title, password, formCurrent) async {
             final outcome = await model.create(
               title,
               password,
-              formIsCurrent: () => mounted && formCurrent(),
+              formIsCurrent: formCurrent,
             );
-            if (!mounted || !formCurrent()) return null;
             return (outcome: outcome, error: model.error);
           });
         } finally {
@@ -3107,6 +3106,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (mounted) setState(() {});
     }
   }
+
+  Future<void> showCreationForm(VaultCreationSubmit submit) =>
+      creationDialog.show(context, (title, password, formCurrent) async {
+        bool current() => mounted && formCurrent();
+        if (!current()) return null;
+        final result = await submit(title, password, current);
+        return current() ? result : null;
+      });
 
   Future<void> createScopedVault() async {
     final access = ref.read(platformServicesProvider).vaultCreationAccess;
@@ -3123,9 +3130,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (currentIntent == null || !currentIntent()) return;
       started = advanceKeepingWorkspace();
       editing = true;
-      await runVaultCreationDialog(
-        context: context,
-        dialogFlow: creationDialog,
+      await runScopedVaultCreation(
+        showForm: showCreationForm,
         access: access,
         openFlow: openFlow,
         isCurrent: currentIntent,
