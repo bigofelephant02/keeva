@@ -688,12 +688,25 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _clearSessionAndNavigation(selection: selection, revokeCapabilities: revokeCapabilities);
   }
 
-  /// Retire a source whose host authorization has been revoked.
-  void invalidateSelection({VoidCallback? revokeCapabilities}) {
+  /// Returns true when the matching source and its pending operations retired.
+  bool invalidateSelection(
+    String selection, {
+    required bool preserveTransfer,
+    VoidCallback? revokeCapabilities,
+  }) {
+    if (selectedSource != selection) return false;
+    if (!preserveTransfer) {
+      retireSession(
+        retainSelection: false,
+        revokeCapabilities: revokeCapabilities,
+      );
+      return true;
+    }
     _clearSessionAndNavigation(
       selection: (id: null, filename: null),
       revokeCapabilities: revokeCapabilities,
     );
+    return false;
   }
 
   void clearReleasedCandidate(String selection) {

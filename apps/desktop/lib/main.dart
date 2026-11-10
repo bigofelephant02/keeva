@@ -660,7 +660,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   VaultEntryUseCase? documentEntry;
   late final Future<void> Function(String) _submitPassword;
   late final Future<void> Function()? _confirmHostLock;
-  late final bool Function(bool retainSelection) _retireSelection;
+  late final bool Function() _retireSelection;
   late final Future<VaultCreationFormSession?> Function() _prepareCreation;
   late final VaultOpening openingFlow;
   bool get entryBusy => documentEntry?.busy ?? false;
@@ -1303,14 +1303,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ? () => ref.read(platformServicesProvider).revokeScopedVaultSessions()
         : null;
     _retireSelection = entry == null
-        ? (retainSelection) {
+        ? () {
             sessionController.retireSession(
-              retainSelection: retainSelection,
+              retainSelection: true,
               revokeCapabilities: invalidateClipboardPresentation,
             );
             return true;
           }
-        : (_) {
+        : () {
             if (!sessionController.hasActiveAuthentication &&
                 !entry.busy && !openingFlow.restoring && !creatingVault) {
               return false;
@@ -1401,14 +1401,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
       if (command != null) await commands.invoke(command);
     }, onSourceInvalidated: (retiredSelection, preserveTransfer) {
-      if (!mounted || sourceSelection != retiredSelection) return;
-      if (!preserveTransfer) {
-        retireToAuthentication(retainSelection: false);
-        return;
-      }
-      sessionController.invalidateSelection(
+      if (!mounted) return;
+      final retired = sessionController.invalidateSelection(
+        retiredSelection,
+        preserveTransfer: preserveTransfer,
         revokeCapabilities: invalidateClipboardPresentation,
       );
+      if (retired) {
+        password.clear();
+        creationDialog.close();
+      }
     }, onCloseRequested: requestWindowClose, onPreferencesChanged: (snapshot) {
       if (mounted) {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
@@ -2185,10 +2187,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  void retireToAuthentication({bool retainSelection = true}) {
+  void retireToAuthentication() {
     var retired = true;
     try {
-      retired = _retireSelection(retainSelection);
+      retired = _retireSelection();
     } finally {
       password.clear();
       if (retired) creationDialog.close();
