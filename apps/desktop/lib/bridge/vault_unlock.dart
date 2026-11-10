@@ -79,11 +79,8 @@ BridgeUnlockState verifyVaultUnlockSession(
   required String selection,
   required bool requestEditable,
 }) {
-  if (receipt.host != host ||
-      receipt.source != source ||
-      receipt.sessionHandle <= BigInt.zero ||
+  if (!_matchesUnlockReceipt(receipt, host, source) ||
       receipt.sessionHandle > _maximumHandle ||
-      receipt.epoch <= BigInt.zero ||
       receipt.epoch > _maximumHandle ||
       (receipt.editable && !requestEditable)) {
     throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
@@ -96,6 +93,16 @@ BridgeUnlockState verifyVaultUnlockSession(
     selection: selection,
   );
 }
+
+bool _matchesUnlockReceipt(
+  frb.BridgeVaultUnlock receipt,
+  BigInt host,
+  BigInt source,
+) =>
+    receipt.host == host &&
+    receipt.source == source &&
+    receipt.sessionHandle > BigInt.zero &&
+    receipt.epoch > BigInt.zero;
 
 PlatformException _staleUnlock() =>
     PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
@@ -185,21 +192,23 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
     password: password,
     requestEditable: editingAccess != null,
   );
-  final session = verifyVaultUnlockSession(
-    result,
-    host: host,
-    source: source,
-    selection: selection,
-    requestEditable: editingAccess != null,
-  );
+  BridgeUnlockState? verifiedSession;
   frb.BridgeEditingAuthorization? authorization;
-  VaultUnlockReceipt receipt() => VaultUnlockReceipt(
+  VaultUnlockReceipt receipt(BridgeUnlockState session) => VaultUnlockReceipt(
     session,
     vaultName: result.vaultName,
     writer: authorization?.writer.toInt(),
     authority: authorization?.authority.toInt(),
   );
   try {
+    final session = verifyVaultUnlockSession(
+      result,
+      host: host,
+      source: source,
+      selection: selection,
+      requestEditable: editingAccess != null,
+    );
+    verifiedSession = session;
     if (!isCurrent()) throw _staleUnlock();
     if (editingAccess != null && session.editable) {
       authorization = await authorizeDocumentEditing(
@@ -210,9 +219,18 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
       );
     }
     if (!isCurrent()) throw _staleUnlock();
-    return receipt();
+    return receipt(session);
   } catch (_) {
-    await abandonVaultUnlockReceipt(receipt());
+    final session = verifiedSession;
+    if (session != null) {
+      await abandonVaultUnlockReceipt(receipt(session));
+    } else if (_matchesUnlockReceipt(result, host, source)) {
+      await _abandonRustUnlock(
+        host: host,
+        handle: result.sessionHandle,
+        epoch: result.epoch,
+      );
+    }
     rethrow;
   }
 }
@@ -401,12 +419,9 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
       } finally {
           if (!published &&
               unlocked != null &&
-              unlocked.host == host &&
-              unlocked.source == source &&
-              unlocked.sessionHandle > BigInt.zero &&
-              unlocked.epoch > BigInt.zero) {
-            if (unlocked.sessionHandle <= BigInt.from(0x7fffffffffffffff) &&
-                unlocked.epoch <= BigInt.from(0x7fffffffffffffff)) {
+              _matchesUnlockReceipt(unlocked, host, source)) {
+            if (unlocked.sessionHandle <= _maximumHandle &&
+                unlocked.epoch <= _maximumHandle) {
               await revokeVaultUnlockResult(
                 access,
                 VaultUnlockReceipt(
