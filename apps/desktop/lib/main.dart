@@ -84,7 +84,6 @@ import 'application/document_vaults.dart'
 import 'application/vault_access_page.dart';
 import 'application/vault_entry_binding.dart';
 import 'application/scoped_vault_source.dart';
-import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
 import 'vault_name_label.dart' show vaultFileLabel;
 
@@ -140,7 +139,6 @@ class _PreferenceVaultWindow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return VaultWindow(
       listDensity: ref.watch(appPreferencesProvider).listDensity,
-      inheritSession: true,
     );
   }
 }
@@ -149,27 +147,20 @@ Widget buildVaultWindow() => const _PreferenceVaultWindow();
 
 class VaultWindow extends StatelessWidget {
   final String listDensity;
-  final bool inheritSession;
   const VaultWindow({
     super.key,
     this.listDensity = 'standard',
-    this.inheritSession = false,
   });
   @override
-  Widget build(BuildContext context) {
-    final content = ProviderScope(
-      overrides: [
-        draftHistoryProvider.overrideWith(DraftHistoryController.new),
-        draftFormProvider.overrideWith(DraftFormController.new),
-        draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
-        draftAttachmentsProvider.overrideWith(DraftAttachmentsController.new),
-      ],
-      child: _VaultWindowBody(
-        listDensity: listDensity,
-      ),
-    );
-    return inheritSession ? content : VaultWindowScope(child: content);
-  }
+  Widget build(BuildContext context) => ProviderScope(
+    overrides: [
+      draftHistoryProvider.overrideWith(DraftHistoryController.new),
+      draftFormProvider.overrideWith(DraftFormController.new),
+      draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
+      draftAttachmentsProvider.overrideWith(DraftAttachmentsController.new),
+    ],
+    child: _VaultWindowBody(listDensity: listDensity),
+  );
 }
 
 class _VaultWindowBody extends ConsumerStatefulWidget {

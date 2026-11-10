@@ -208,7 +208,7 @@ Widget productionWorkspace(RustVaultWorkspaceAccess access) {
     ],
     child: Theme(
       data: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
-      child: const VaultWindow(inheritSession: true),
+      child: const VaultWindow(),
     ),
   );
 }

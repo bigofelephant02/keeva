@@ -22,6 +22,7 @@ import 'package:keeplune/entry_templates.dart';
 import 'package:keeplune/entry_detail_layout.dart' show EntryDetailHeader;
 import 'package:keeplune/vault_detail_field.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
+import 'package:keeplune/application/vault_window_scope.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/platform/preference_storage.dart';
@@ -1705,7 +1706,7 @@ void main() {
             );
           }),
         ],
-        child: const KeepluneApp(home: VaultWindow()),
+        child: const KeepluneApp(home: VaultWindowScope(child: VaultWindow())),
       ));
       await tester.pump();
       expect(files.reopened, 0);

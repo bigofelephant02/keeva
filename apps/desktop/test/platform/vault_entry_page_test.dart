@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_open_flow.dart';
+import 'package:keeplune/application/vault_window_scope.dart';
 import 'package:keeplune/vault_creation_fields.dart' show VaultCreationSubmission;
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
@@ -111,7 +112,7 @@ Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
       services ?? PlatformServices(secureInput: const SyntheticSecureInput()),
     ),
   ],
-  child: const KeepluneApp(home: VaultWindow()),
+  child: const KeepluneApp(home: VaultWindowScope(child: VaultWindow())),
 );
 
 void main() {
