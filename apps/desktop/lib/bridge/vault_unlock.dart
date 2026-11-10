@@ -246,23 +246,41 @@ Future<VaultUnlockReceipt> unlockVaultWithPassword({
   required String? selection,
   required String password,
   required bool Function() isCurrent,
-}) => _unlockScopedVault(
-  access: access, selection: selection, password: password,
+}) => _unlockScopedVault<OrdinaryUnlockScope>(
+  access: access, selection: selection,
   isCurrent: isCurrent,
   prepare: access.prepareOrdinary,
   cancelPreparation: access.cancelOrdinaryPreparation,
+  authenticate: (scope, host, source) async => (
+    unlock: await authenticateVaultPassword(
+      host: host,
+      source: source,
+      registeredAttempt: BigInt.from(scope.unlockAttempt),
+      password: password,
+      requestEditable: scope.requestEditable,
+    ),
+    verifyRecovery: null,
+  ),
 );
 
 Future<VaultUnlockReceipt> unlockVaultWithBiometrics({
   required VaultUnlockAccess access,
   required String? selection,
   required bool Function() isCurrent,
-}) => _unlockScopedVault(
-  access: access, selection: selection, password: '',
+}) => _unlockScopedVault<OrdinaryUnlockScope>(
+  access: access, selection: selection,
   isCurrent: isCurrent,
   prepare: access.prepareOrdinary,
   cancelPreparation: access.cancelOrdinaryPreparation,
-  quick: true,
+  authenticate: (scope, host, source) async => (
+    unlock: await frb.quickUnlockVault(
+      hostHandle: host,
+      sourceHandle: source,
+      unlockAttempt: BigInt.from(scope.unlockAttempt),
+      requestEditable: scope.requestEditable,
+    ),
+    verifyRecovery: null,
+  ),
 );
 
 Future<VaultUnlockReceipt> unlockVaultForRecovery({
@@ -270,25 +288,43 @@ Future<VaultUnlockReceipt> unlockVaultForRecovery({
   required String? selection,
   required String password,
   required bool Function() isCurrent,
-}) => _unlockScopedVault(
-  access: access, selection: selection, password: password,
+}) => _unlockScopedVault<RecoveryUnlockScope>(
+  access: access, selection: selection,
   isCurrent: isCurrent,
   prepare: access.prepareRecovery,
   cancelPreparation: access.cancelRecoveryPreparation,
+  authenticate: (scope, host, source) async {
+    final registration = BigInt.from(scope.registration);
+    final restored = await authenticateSubmittedSave(
+      host: host,
+      source: source,
+      registration: registration,
+      password: password,
+      isCurrent: isCurrent,
+    );
+    return (
+      unlock: recoveredVaultUnlock(restored),
+      verifyRecovery: () => verifyRecoveryAuthority(restored, registration: registration),
+    );
+  },
 );
+
+typedef _ScopedAuthentication = ({
+  frb.BridgeVaultUnlock unlock,
+  VerifiedRecoveryAuthority Function()? verifyRecovery,
+});
 
 /// The platform supplies file capabilities; Rust authenticates and owns sessions.
 Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
   required VaultUnlockAccess access,
   required String? selection,
-  required String password,
   required bool Function() isCurrent,
   required Future<S> Function(String, String) prepare,
   required Future<void> Function({
     required String selection,
     required String ticket,
   }) cancelPreparation,
-  bool quick = false,
+  required Future<_ScopedAuthentication> Function(S, BigInt, BigInt) authenticate,
 }) async {
   if (!isCurrent() || selection == null || _unlockAttempt == _maximum) {
     throw _staleUnlock();
@@ -312,7 +348,6 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
   VerifiedRecoveryAuthority? recoveryAuthority;
   frb.BridgeEditingAuthorization? ordinaryWriter;
   final ordinary = scope is OrdinaryUnlockScope ? scope : null;
-  final recovery = scope is RecoveryUnlockScope ? scope : null;
   final ordinaryRegistration = ordinary?.existingGrantRegistration;
   final scopeMatches = scope.selection == selection && scope.ticket == attempt;
   final host = BigInt.from(scope.host), source = BigInt.from(scope.source);
@@ -328,35 +363,9 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
 
   try {
     if (!isCurrent() || !scopeMatches) throw _staleUnlock();
-    if (recovery != null) {
-      final registration = BigInt.from(recovery.registration);
-      final restored = await authenticateSubmittedSave(
-        host: host,
-        source: source,
-        registration: registration,
-        password: password,
-        isCurrent: isCurrent,
-      );
-      unlocked = recoveredVaultUnlock(restored);
-      recoveryAuthority = verifyRecoveryAuthority(restored, registration: registration);
-    } else if (ordinary != null) {
-      unlocked = quick
-          ? await frb.quickUnlockVault(
-              hostHandle: host,
-              sourceHandle: source,
-              unlockAttempt: BigInt.from(ordinary.unlockAttempt),
-              requestEditable: ordinary.requestEditable,
-            )
-          : await authenticateVaultPassword(
-              host: host,
-              source: source,
-              registeredAttempt: BigInt.from(ordinary.unlockAttempt),
-              password: password,
-              requestEditable: ordinary.requestEditable,
-            );
-    } else {
-      throw _staleUnlock();
-    }
+    final authentication = await authenticate(scope, host, source);
+    unlocked = authentication.unlock;
+    recoveryAuthority = authentication.verifyRecovery?.call();
     if (!isCurrent()) throw _staleUnlock();
     final session = verifyVaultUnlockSession(
       unlocked,
