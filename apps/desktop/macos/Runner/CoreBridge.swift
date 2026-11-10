@@ -289,12 +289,9 @@ class CoreBridge {
         if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
         clearClipboard()
-        recoveryCleanupCapability = nil
-        unlockEditingSelection?.close(); unlockEditingSelection = nil
-        restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
-        recoveryReadScope?.close(); recoveryReadScope = nil
-        editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
-        attachmentRead?.shutdown(); attachmentExportScope?.close()
+        closeSessionScopes()
+        closeRestoreUnlockScope()
+        closeAttachmentScopes()
         creationSelection?.close()
         access?.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
     }
@@ -366,7 +363,7 @@ class CoreBridge {
     private enum FlutterUnlockScopeError: Error { case recoveryPermission }
 
     private func retireUnlockScopes() {
-        restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
+        closeRestoreUnlockScope()
         unlockEditingSelection?.close(); unlockEditingSelection = nil
     }
 
@@ -508,6 +505,15 @@ class CoreBridge {
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
     }
 
+    private func closeRestoreUnlockScope() {
+        restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
+    }
+
+    private func closeAttachmentScopes() {
+        attachmentRead?.shutdown(); attachmentRead = nil
+        attachmentExportScope?.close(); attachmentExportScope = nil
+    }
+
     private func clearSessionPresentation() {
         revokePrivacyContext()
         interfaceBlocked = false
@@ -516,8 +522,7 @@ class CoreBridge {
         clearHistoryPresentation()
         activeSession = nil
         displayVaultName = nil
-        attachmentRead?.shutdown(); attachmentRead = nil
-        attachmentExportScope?.close(); attachmentExportScope = nil
+        closeAttachmentScopes()
     }
 
     // Locking hides the session but keeps the selected source, read bookmark,
@@ -528,7 +533,7 @@ class CoreBridge {
         closeSessionScopes()
         if invalidatePending {
             generation += 1
-            restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
+            closeRestoreUnlockScope()
             creationSelection?.close(); creationSelection = nil
         }
         clearSessionPresentation()
