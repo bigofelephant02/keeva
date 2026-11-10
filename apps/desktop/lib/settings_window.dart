@@ -89,9 +89,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   AppPreferences? get value => saveState.value;
   bool get saving => saveState.saving;
   String? get saveError => saveState.error;
-  BackupLocationSnapshot? backupLocation;
-  bool changingLocation = false;
-  String? locationError;
+  final locationState = PreferencesBackupLocationState();
+  BackupLocationSnapshot? get backupLocation => locationState.location;
+  bool get changingLocation => locationState.changing;
+  String? get locationError => locationState.error;
   int locationRevision = 0;
   BackupLocationSnapshot? deferredLocation;
   bool? quickUnlockAvailable;
@@ -129,7 +130,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
           snapshotEvents++;
           if (changingLocation) deferredLocation = snapshot.backupLocation;
         } else {
-          setState(() => locationError = '无法读取最新设置状态，请重新打开设置核对。');
+          setState(() => locationState.error = '无法读取最新设置状态，请重新打开设置核对。');
         }
       },
     );
@@ -148,10 +149,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         revision++;
         locationRevision++;
         saveState.reset();
-        changingLocation = false;
+        locationState.reset();
         pendingWork.reset();
         deferredLocation = null;
-        locationError = null;
         actionError = null;
       }
       latestSnapshot = snapshot;
@@ -165,8 +165,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
               saveError == null))
         saveState.value = snapshot.preferences;
       if (!changingLocation || locationAcknowledgment != null) {
-        backupLocation = snapshot.backupLocation;
-        locationError = locationAcknowledgment?.warning;
+        locationState.location = snapshot.backupLocation;
+        locationState.error = locationAcknowledgment?.warning;
       }
       loadError = null;
     });
@@ -281,32 +281,20 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     bool current() =>
         mounted && started == locationRevision && presentation == origin;
     deferredLocation = null;
-    setState(() {
-      changingLocation = true;
-      locationError = null;
-    });
-    try {
-      await runBackupLocationAction(
-        action: () => action(presentation: origin, operation: operation),
-        original: original,
-        readAfterCancellation: () => readCancelledLocation(origin, current),
-        isCurrent: current,
-        accept: (raw) {
-          final snapshot = _settingsSnapshot(raw);
-          if (snapshot == null || !_locationReceipt(snapshot, origin, operation)) {
-            throw const FormatException('invalid backup location acknowledgment');
-          }
-          accept(snapshot, locationAcknowledgment: (warning: null));
-        },
-        acceptCancellation: (location, warning) => setState(() {
-          backupLocation = location;
-          locationError = warning;
-        }),
-        reconcileFailure: () => reconcileLocationChange(original, origin, operation, current),
-      );
-    } finally {
-      if (current()) setState(() => changingLocation = false);
-    }
+    await locationState.run(
+      action: () => action(presentation: origin, operation: operation),
+      readAfterCancellation: () => readCancelledLocation(origin, current),
+      isCurrent: current,
+      update: setState,
+      accept: (raw) {
+        final snapshot = _settingsSnapshot(raw);
+        if (snapshot == null || !_locationReceipt(snapshot, origin, operation)) {
+          throw const FormatException('invalid backup location acknowledgment');
+        }
+        accept(snapshot, locationAcknowledgment: (warning: null));
+      },
+      reconcileFailure: () => reconcileLocationChange(original, origin, operation, current),
+    );
   }
 
   Future<BackupLocationSnapshot?> readCancelledLocation(
@@ -344,8 +332,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     } on Exception {
       if (current()) {
         setState(() {
-          backupLocation = suspendBackupLocationChanges(original);
-          locationError = '暂时无法读取当前备份位置；上方保留的是上次确认的位置，本次更改结果未确认。';
+          locationState.location = suspendBackupLocationChanges(original);
+          locationState.error = '暂时无法读取当前备份位置；上方保留的是上次确认的位置，本次更改结果未确认。';
         });
       }
     }
@@ -461,7 +449,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
                           ? () => save(value!)
                           : () => setState(() {
                               actionError = null;
-                              locationError = null;
+                              locationState.error = null;
                             }),
                     ),
                   ),

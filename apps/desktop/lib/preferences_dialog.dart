@@ -13,32 +13,52 @@ export 'platform/backup_location_access.dart' show BackupLocationSnapshot;
 const backupLocationCancelRefreshError =
     '已取消选择，但无法刷新备份位置状态。请重新打开设置核对。';
 
-Future<void> runBackupLocationAction<T extends Object>({
-  required Future<T?> Function() action,
-  required BackupLocationSnapshot? original,
-  required Future<BackupLocationSnapshot?> Function() readAfterCancellation,
-  required bool Function() isCurrent,
-  required void Function(T) accept,
-  required void Function(BackupLocationSnapshot, String?) acceptCancellation,
-  required FutureOr<void> Function() reconcileFailure,
-}) async {
-  try {
-    final result = await action();
-    if (!isCurrent()) return;
-    if (result != null) {
-      accept(result);
-    } else if (original != null) {
-      final refreshed = await _refreshCancelledBackupLocation(
-        original,
-        readAfterCancellation,
-        isCurrent,
-      );
-      if (refreshed != null && isCurrent()) {
-        acceptCancellation(refreshed.location, refreshed.error);
+class PreferencesBackupLocationState {
+  BackupLocationSnapshot? location;
+  bool changing = false;
+  String? error;
+
+  void reset() {
+    changing = false;
+    error = null;
+  }
+
+  Future<void> run<T extends Object>({
+    required Future<T?> Function() action,
+    required Future<BackupLocationSnapshot?> Function() readAfterCancellation,
+    required bool Function() isCurrent,
+    required void Function(VoidCallback) update,
+    required void Function(T) accept,
+    required FutureOr<void> Function() reconcileFailure,
+  }) async {
+    final original = location;
+    update(() {
+      changing = true;
+      error = null;
+    });
+    try {
+      final result = await action();
+      if (!isCurrent()) return;
+      if (result != null) {
+        accept(result);
+      } else if (original != null) {
+        final refreshed = await _refreshCancelledBackupLocation(
+          original,
+          readAfterCancellation,
+          isCurrent,
+        );
+        if (refreshed != null && isCurrent()) {
+          update(() {
+            location = refreshed.location;
+            error = refreshed.error;
+          });
+        }
       }
+    } on Exception {
+      if (isCurrent()) await reconcileFailure();
+    } finally {
+      if (isCurrent()) update(() => changing = false);
     }
-  } on Exception {
-    if (isCurrent()) await reconcileFailure();
   }
 }
 
@@ -647,9 +667,10 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
   late final saveState = PreferencesSaveState(widget.initial);
   AppPreferences get value => saveState.value!;
   bool get saving => saveState.saving;
-  bool changingLocation = false;
-  String? locationError;
-  BackupLocationSnapshot? backupLocation;
+  final locationState = PreferencesBackupLocationState();
+  bool get changingLocation => locationState.changing;
+  String? get locationError => locationState.error;
+  BackupLocationSnapshot? get backupLocation => locationState.location;
 
   @override
   void initState() {
@@ -660,31 +681,16 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
 
   Future<void> updateLocation(
     Future<BackupLocationSnapshot?> Function() action,
-  ) => pendingWork.run(() async {
-    final original = backupLocation;
-    setState(() {
-      changingLocation = true;
-      locationError = null;
-    });
-    try {
-      await runBackupLocationAction(
-        action: action,
-        original: original,
-        readAfterCancellation: widget.backupLocationAccess!.read,
-        isCurrent: () => mounted,
-        accept: (location) => setState(() => backupLocation = location),
-        acceptCancellation: (location, warning) => setState(() {
-          backupLocation = location;
-          locationError = warning;
-        }),
-        reconcileFailure: () {
-          setState(() => locationError = '无法确认当前备份位置，请重试。');
-        },
-      );
-    } finally {
-      if (mounted) setState(() => changingLocation = false);
-    }
-  });
+  ) => pendingWork.run(() => locationState.run(
+    action: action,
+    readAfterCancellation: widget.backupLocationAccess!.read,
+    isCurrent: () => mounted,
+    update: setState,
+    accept: (location) => setState(() => locationState.location = location),
+    reconcileFailure: () {
+      setState(() => locationState.error = '无法确认当前备份位置，请重试。');
+    },
+  ));
 
   Future<void> save(AppPreferences next) => pendingWork.run(() => saveState.run(
     next,
