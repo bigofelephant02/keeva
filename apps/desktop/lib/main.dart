@@ -240,6 +240,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     windowOperation: () => operation,
     canOpen: canStartWindowEntryAction,
     advanceSelection: advanceKeepingWorkspace,
+    onOpeningChanged: () {
+      if (mounted) setState(() {});
+    },
     onSelectingChanged: (selecting) => setState(() {
       busy = selecting;
       if (selecting) {
@@ -653,6 +656,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Object? _passwordSubmission;
   bool get ownsSession => documentEntry == null;
   bool get entryBusy => documentEntry?.model.busy ?? false;
+  bool get windowEntryBusy =>
+      busy || (documentEntry?.model.busy ?? vaultOpenFlow.opening);
   bool get entryRestoring =>
       documentEntry?.model.restoring ?? vaultOpenFlow.restoring;
   bool navigationChosen = false;
@@ -1009,7 +1014,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   bool canStartWindowEntryAction() =>
-      mounted && !busy && !entryBusy && !editing && !leaving && !creatingVault;
+      mounted && !windowEntryBusy && !editing && !leaving && !creatingVault;
 
   bool canChangeVaultFromWindow() =>
       canStartWindowEntryAction() && (ownsSession || !workspaceOpen);
@@ -1021,7 +1026,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       open: open,
       hasOpenFeedback: () => (entry == null ? error : entry.model.error) != null,
       create: newVault,
-      canLock: () => mounted && (token != null || busy || entryBusy),
+      canLock: () => mounted && (token != null || windowEntryBusy),
       lock: lock,
     );
   }
@@ -1506,7 +1511,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> synchronize() => sessionController.checkConnection(
-    isWindowActive: () => mounted && !busy && !entryBusy,
+    isWindowActive: () => mounted && !windowEntryBusy,
     onLoss: (loss) => dispatchWindowEvent(switch (loss) {
       SessionConnectionLoss.retired => VaultWindowEvent.sessionRetired,
       SessionConnectionLoss.interrupted => VaultWindowEvent.connectionInterrupted,
@@ -1699,7 +1704,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> unlock(String secret) async {
-    if (busy || entryBusy || editing || _passwordSubmission != null) return;
+    if (windowEntryBusy || editing || _passwordSubmission != null) return;
     final submission = Object();
     _passwordSubmission = submission;
     try {
@@ -4651,7 +4656,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final WorkspaceWindowPresentation presentation = (
         selection: sourceSelection,
         session: session == null ? null : (handle: session.handle, epoch: session.epoch),
-        blocked: busy || editing || leaving,
+        blocked: windowEntryBusy || editing || leaving,
         documentEdited: session != null && (dirty || hasWorkspaceEdits),
         vaultName: session == null ? null : (vaultTitle ?? vaultFileLabel(name ?? '密码库')),
         commandAvailability: nativeCommands.availability(),
@@ -4686,12 +4691,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       name: name,
       vaultTitle: vaultTitle,
       restoring: entryRestoring,
-      busy: entry?.busy ?? busy,
+      busy: windowEntryBusy,
       error: entry == null ? error : creatingVault ? null : entry.error,
       canReselect: entry?.canReselect ?? vaultReselectionAvailable,
       password: password,
       unlock: editing ? null : unlock,
-      canSwitchSelection: entry != null || !leaving,
+      canSwitchSelection: !leaving,
       quickUnlock: entry == null && services.readQuickUnlockContext != null
           ? unlockWithBiometrics
           : null,
@@ -4718,7 +4723,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               ),
             ),
       commands: commands,
-      workspaceBusy: entry?.busy ?? (unlocked && (busy || leaving)),
+      workspaceBusy: unlocked && (windowEntryBusy || leaving),
       workspaceNotices: [
         if (entry?.error case final message?)
           VaultWorkspaceNotice(
