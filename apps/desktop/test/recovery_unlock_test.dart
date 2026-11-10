@@ -287,12 +287,13 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null),
     );
-    await revokeVaultUnlockResult(
-      ChannelVaultUnlockAccess(channel),
+    await abandonVaultUnlockReceipt(
       const VaultUnlockReceipt(
         BridgeUnlockState(host: 2, handle: 7, epoch: 4, editable: true, selection: 'synthetic'),
         writer: 19,
       ),
+      revokePresentation: (receipt) =>
+          revokePlatformVaultUnlock(ChannelVaultUnlockAccess(channel), receipt),
     );
     expect(calls.map((c) => c.method), [
       'abandonRecoveryUnlock',

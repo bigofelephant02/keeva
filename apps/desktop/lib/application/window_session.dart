@@ -550,11 +550,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   ) async {
     final window = value;
     try {
-      try {
-        await abandonVaultUnlockReceipt(receipt);
-      } finally {
-        await onRejected(receipt);
-      }
+      await abandonVaultUnlockReceipt(receipt, revokePresentation: onRejected);
     } catch (_) {
       if (!_disposed &&
           identical(value, window) &&

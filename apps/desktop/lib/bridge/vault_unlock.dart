@@ -428,29 +428,24 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
   }
 }
 
-/// First post-unlock queries may still fail. Revoke only this exact returned
-/// session and its matching platform presentation, never a newer UI session.
-Future<void> revokeVaultUnlockResult(
-  VaultUnlockAccess access,
-  VaultUnlockReceipt result,
-) async {
-  try {
-    await abandonVaultUnlockReceipt(result);
-  } finally {
-    await revokePlatformVaultUnlock(access, result);
-  }
-}
-
-Future<void> abandonVaultUnlockReceipt(VaultUnlockReceipt result) {
+/// Retire the exact Rust result before clearing its platform presentation.
+Future<void> abandonVaultUnlockReceipt(
+  VaultUnlockReceipt result, {
+  Future<void> Function(VaultUnlockReceipt)? revokePresentation,
+}) async {
   final session = result.session;
   final writer = result.writer, authority = result.authority;
-  return _abandonRustUnlock(
-    host: BigInt.from(session.host),
-    handle: BigInt.from(session.handle),
-    epoch: BigInt.from(session.epoch),
-    writer: writer == null ? null : BigInt.from(writer),
-    authority: authority == null ? null : BigInt.from(authority),
-  );
+  try {
+    await _abandonRustUnlock(
+      host: BigInt.from(session.host),
+      handle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      writer: writer == null ? null : BigInt.from(writer),
+      authority: authority == null ? null : BigInt.from(authority),
+    );
+  } finally {
+    if (revokePresentation != null) await revokePresentation(result);
+  }
 }
 
 /// Retire only the session returned for the expected Rust host and source.
@@ -465,8 +460,7 @@ Future<void> abandonUnpublishedUnlock(
   if (presentation != null &&
       receipt.sessionHandle <= _maximumHandle &&
       receipt.epoch <= _maximumHandle) {
-    await revokeVaultUnlockResult(
-      presentation.access,
+    await abandonVaultUnlockReceipt(
       VaultUnlockReceipt(
         BridgeUnlockState(
           selection: presentation.selection,
@@ -477,6 +471,7 @@ Future<void> abandonUnpublishedUnlock(
         ),
         writer: verifiedRecoveryWriter?.toInt(),
       ),
+      revokePresentation: (result) => revokePlatformVaultUnlock(presentation.access, result),
     );
     return;
   }

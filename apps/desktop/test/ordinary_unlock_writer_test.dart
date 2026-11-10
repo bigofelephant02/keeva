@@ -696,7 +696,11 @@ void main() {
   }
   test('post-publication read failure uses the ordinary owner rather than recovery owner', () async {
     final result = await unlock();
-    await revokeVaultUnlockResult(ChannelVaultUnlockAccess(channel), result);
+    await abandonVaultUnlockReceipt(
+      result,
+      revokePresentation: (receipt) =>
+          revokePlatformVaultUnlock(ChannelVaultUnlockAccess(channel), receipt),
+    );
     expect(calls('abandon-writer'), 1);
     expect(calls('abandon-token'), 1);
     expect(calls('native:revoke'), 1);
@@ -704,7 +708,11 @@ void main() {
   test('late post-publication cleanup keeps the subsequently unlocked Native token', () async {
     final result = await unlock();
     newerNativeToken = true;
-    await revokeVaultUnlockResult(ChannelVaultUnlockAccess(channel), result);
+    await abandonVaultUnlockReceipt(
+      result,
+      revokePresentation: (receipt) =>
+          revokePlatformVaultUnlock(ChannelVaultUnlockAccess(channel), receipt),
+    );
     expect(newerNativeToken, true);
     expect(calls('abandon-writer'), 1);
     expect(calls('abandon-token'), 1);
