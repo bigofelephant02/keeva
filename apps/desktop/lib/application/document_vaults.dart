@@ -16,7 +16,8 @@ import '../platform/content_actions.dart';
 import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
-import 'vault_creation_form_session.dart' show VaultCreationFormSession, submitCreatedVault;
+import 'vault_creation_form_session.dart'
+    show VaultCreationFormSession, prepareVaultCreationSelection, submitCreatedVault;
 import 'window_session.dart';
 
 import 'dart:async';
@@ -309,13 +310,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     await _run((currentOperation) async {
       bool active() => currentOperation() && (formIsCurrent?.call() ?? true);
       final attempt = _creationAttempt;
-      final resume = attempt?.isCurrent;
-      final canResume = resume?.call() == true;
       try {
-        if (attempt != null && !canResume) await _finishCreation();
-        final current = await vaultOpenFlow.prepareSelectionChange(
+        final current = await prepareVaultCreationSelection(
+          openFlow: vaultOpenFlow,
           isCurrent: active,
-          resume: canResume ? resume : null,
+          previous: attempt == null
+              ? null
+              : (attempt: attempt, retire: _finishCreation),
         );
         if (current == null || !current()) return;
         outcome = await _createWithDestination(access, title, password, current);

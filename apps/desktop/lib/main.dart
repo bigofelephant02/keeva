@@ -3080,7 +3080,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     var started = operation;
     bool current() => mounted && started == operation;
     try {
-      final currentIntent = await openFlow.prepareSelectionChange(isCurrent: current);
+      final currentIntent = await prepareVaultCreationSelection(
+        openFlow: openFlow,
+        isCurrent: current,
+      );
       if (currentIntent == null || !currentIntent()) return null;
       started = advanceKeepingWorkspace();
       final form = bindScopedVaultCreation(

@@ -14,6 +14,23 @@ typedef VaultCreationFormSession = ({
   Future<void> Function() close,
 });
 
+/// A retry can reuse the selection intent only while its destination is live.
+Future<bool Function()?> prepareVaultCreationSelection<T extends VaultLocation>({
+  required VaultOpenFlow<T> openFlow,
+  required bool Function() isCurrent,
+  ({VaultCreationAttempt attempt, Future<void> Function() retire})? previous,
+}) async {
+  final resume = previous?.attempt.isCurrent;
+  final canResume = resume?.call() == true;
+  if (previous != null && !canResume) {
+    await previous.retire();
+  }
+  return openFlow.prepareSelectionChange(
+    isCurrent: isCurrent,
+    resume: canResume ? resume : null,
+  );
+}
+
 /// Runs the same creation-to-selection transfer for every file authority.
 Future<({VaultCreationOutcome outcome, String? error})?> submitCreatedVault<T extends VaultLocation>({
   required VaultCreationAttempt attempt,
