@@ -1412,21 +1412,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ));
   }
 
-  Future<bool> requestWindowClose(bool conflictExit) async {
-    if (!mounted) return false;
-    if (conflictExit) {
-      return sessionController.consumeConflictExitApproval();
-    }
-    final started = operation;
-    final presentation = quickActionPresentation;
-    if (quickWorking && presentation != null) {
-      await cancelQuickUnlockSetting(presentation);
-      if (!mounted || started != operation) return false;
-    }
-    if (workspaceOpen) await closeEntryWorkspace();
-    if (!mounted || started != operation || workspaceOpen) return false;
-    return await mayLeave();
-  }
+  Future<bool> requestWindowClose(bool conflictExit) =>
+      sessionController.approveWindowClose(
+        conflictExit: conflictExit,
+        isWindowActive: () => mounted,
+        prepareClose: (current) async {
+          final presentation = quickActionPresentation;
+          if (quickWorking && presentation != null) {
+            await cancelQuickUnlockSetting(presentation);
+            if (!current()) return false;
+          }
+          if (workspaceOpen) await closeEntryWorkspace();
+          if (!current() || workspaceOpen) return false;
+          return mayLeave(selectionIsCurrent: current);
+        },
+      );
 
   @override
   void dispose() {

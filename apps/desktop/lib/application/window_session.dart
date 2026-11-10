@@ -331,6 +331,18 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     return identical(approved, value);
   }
 
+  Future<bool> approveWindowClose({
+    required bool conflictExit,
+    required bool Function() isWindowActive,
+    required Future<bool> Function(bool Function() isCurrent) prepareClose,
+  }) async {
+    final operation = value.operation;
+    bool current() => !_disposed && isWindowActive() && value.accepts(operation);
+    if (!current()) return false;
+    if (conflictExit) return consumeConflictExitApproval();
+    return await prepareClose(current) && current();
+  }
+
   Future<bool> finishSubmittedChanges({
     required bool Function() isCurrent,
     void Function(BridgeSessionWriteState)? onObserved,
