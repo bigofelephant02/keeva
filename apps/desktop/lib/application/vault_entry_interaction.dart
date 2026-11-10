@@ -55,15 +55,19 @@ class VaultEntryInteraction {
   }
 }
 
-/// Runs creation for a window whose existing host owns the selected source.
-Future<void> runScopedVaultCreation({
-  required Future<void> Function(VaultCreationSubmit) showForm,
+typedef VaultCreationFormSession = ({
+  VaultCreationSubmit submit,
+  Future<void> Function() close,
+});
+
+/// Binds creation to the source and intent accepted by the window.
+VaultCreationFormSession bindScopedVaultCreation({
   required VaultCreationAccess access,
   required VaultOpenFlow<VaultLocation> openFlow,
   required bool Function() isCurrent,
   required Future<void> Function(String password) onAdopted,
   required ValueChanged<PlatformException> onFailure,
-}) async {
+}) {
   final originalSelection = openFlow.currentSelection;
   final creation = VaultCreationAttempt(
     access: access,
@@ -71,8 +75,8 @@ Future<void> runScopedVaultCreation({
     isCurrent: () => isCurrent() && openFlow.currentSelection == originalSelection,
   );
 
-  try {
-    await showForm((title, password, formCurrent) async {
+  return (
+    submit: (title, password, formCurrent) async {
       final submission = await creation.submit(
         title: title,
         password: password,
@@ -109,12 +113,13 @@ Future<void> runScopedVaultCreation({
       return adopted && formCurrent()
           ? (outcome: VaultCreationOutcome.opened, error: null)
           : null;
-    });
-  } finally {
-    try {
-      await creation.close();
-    } on PlatformException catch (failure) {
-      if (isCurrent()) onFailure(failure);
-    }
-  }
+    },
+    close: () async {
+      try {
+        await creation.close();
+      } on PlatformException catch (failure) {
+        if (isCurrent()) onFailure(failure);
+      }
+    },
+  );
 }

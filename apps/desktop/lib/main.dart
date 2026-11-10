@@ -3087,22 +3087,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     entry?.back();
     setState(() => creatingVault = true);
     try {
-      if (entry == null) {
-        await createScopedVault();
+      final model = entry?.model;
+      final VaultCreationFormSession? form;
+      if (model == null) {
+        form = await prepareScopedVaultCreation();
       } else {
-        final model = entry.model;
-        try {
-          await showCreationForm((title, password, formCurrent) async {
+        form = (
+          submit: (title, password, formCurrent) async {
             final outcome = await model.create(
               title,
               password,
               formIsCurrent: formCurrent,
             );
             return (outcome: outcome, error: model.error);
-          });
-        } finally {
-          model.cancelCreation();
-        }
+          },
+          close: () async {
+            model.cancelCreation();
+          },
+        );
+      }
+      if (form == null) return;
+      final started = operation;
+      try {
+        if (mounted) await showCreationForm(form.submit);
+      } on PlatformFailure catch (issue) {
+        if (mounted && started == operation) setState(() => failure(PlatformException(
+          code: issue.code, message: issue.message, details: issue.details,
+        )));
+      } on PlatformException catch (issue) {
+        if (mounted && started == operation) setState(() => failure(issue));
+      } finally {
+        await form.close();
       }
     } finally {
       creatingVault = false;
@@ -3118,23 +3133,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return current() ? result : null;
       });
 
-  Future<void> createScopedVault() async {
+  Future<VaultCreationFormSession?> prepareScopedVaultCreation() async {
     final access = ref.read(platformServicesProvider).vaultCreationAccess;
     if (access == null) {
       // TODO: Implement the create-only destination contract on remaining hosts.
       throw UnimplementedError('VaultCreationAccess is not configured for this host');
     }
     final openFlow = vaultOpenFlow;
-    if (openFlow.opening) return;
+    if (openFlow.opening) return null;
     var started = operation;
     bool current() => mounted && started == operation;
     try {
       final currentIntent = await openFlow.prepareSelectionChange(isCurrent: current);
-      if (currentIntent == null || !currentIntent()) return;
+      if (currentIntent == null || !currentIntent()) return null;
       started = advanceKeepingWorkspace();
-      editing = true;
-      await runScopedVaultCreation(
-        showForm: showCreationForm,
+      final form = bindScopedVaultCreation(
         access: access,
         openFlow: openFlow,
         isCurrent: currentIntent,
@@ -3144,15 +3157,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
         onFailure: (error) => setState(() => failure(error)),
       );
+      editing = true;
+      return (
+        submit: form.submit,
+        close: () async {
+          try {
+            await form.close();
+          } finally {
+            if (current()) setState(() => editing = false);
+          }
+        },
+      );
     } on PlatformFailure catch (issue) {
       if (current()) setState(() => failure(PlatformException(
         code: issue.code, message: issue.message, details: issue.details,
       )));
     } on PlatformException catch (issue) {
       if (current()) setState(() => failure(issue));
-    } finally {
-      if (current()) setState(() => editing = false);
     }
+    return null;
   }
 
   Future<void> loadGroups({bool more = false}) async {
