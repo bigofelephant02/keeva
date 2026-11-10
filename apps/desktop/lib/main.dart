@@ -1564,7 +1564,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         retireToAuthentication();
       case VaultWindowEvent.lockUnconfirmed:
         retireToAuthentication();
-        setState(() => error = '无法确认密码库已锁定，请重新打开密码库。');
+        setState(() => error = sessionController.unconfirmedLock().message);
       case VaultWindowEvent.detach:
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:
@@ -2234,16 +2234,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() => busy = true);
     try {
       await ref.read(platformServicesProvider).revokeScopedVaultSessions();
-    } on PlatformException catch (e) {
-      if (current()) {
-        setState(() {
-          sessionController.requireReopeningAfterConnectionLoss();
-          failure(PlatformException(
-            code: e.code,
-            message: '无法确认密码库已锁定，请重新打开密码库。',
-          ));
-        });
-      }
+    } on PlatformException {
+      if (current()) setState(() => failure(sessionController.unconfirmedLock()));
       return;
     } on UnimplementedError {
       if (current()) setState(sessionController.requireReopeningAfterConnectionLoss);

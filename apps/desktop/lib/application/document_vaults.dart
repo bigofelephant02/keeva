@@ -655,12 +655,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _windowSession.requireReopeningAfterConnectionLoss();
       rethrow;
     } catch (_) {
-      _windowSession.requireReopeningAfterConnectionLoss();
-      const message = '无法确认密码库已锁定，请重新打开密码库。';
-      error = message;
-      if (requireConfirmation) {
-        throw PlatformException(code: 'vault_revocation_unconfirmed', message: message);
-      }
+      final failure = _windowSession.unconfirmedLock();
+      error = failure.message;
+      if (requireConfirmation) throw failure;
     } finally {
       _operationBusy = false;
       notifyListeners();

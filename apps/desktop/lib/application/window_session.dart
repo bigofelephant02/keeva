@@ -100,6 +100,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _connectionInterrupted = true;
   }
 
+  PlatformException unconfirmedLock() {
+    requireReopeningAfterConnectionLoss();
+    return PlatformException(
+      code: 'vault_revocation_unconfirmed',
+      message: '无法确认密码库已锁定，请重新打开密码库。',
+    );
+  }
+
   String? _vaultTitle;
   String? get vaultTitle => _vaultTitle;
 
