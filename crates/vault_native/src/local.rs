@@ -320,33 +320,6 @@ unsafe fn text<'a>(pointer: *const u8, length: usize, maximum: usize) -> Result<
     std::str::from_utf8(unsafe { bytes(pointer, length, maximum)? })
         .map_err(|_| Status::InvalidArgument)
 }
-unsafe fn credentials<'a>(
-    p: *const u8,
-    pl: usize,
-    k: *const u8,
-    kl: usize,
-    flags: u32,
-) -> Result<UnlockCredentials<'a>, Status> {
-    if flags == 0
-        || flags & !3 != 0
-        || (flags & 1 == 0 && (!p.is_null() || pl != 0))
-        || (flags & 2 == 0 && (!k.is_null() || kl != 0))
-    {
-        return Err(Status::InvalidArgument);
-    }
-    Ok(UnlockCredentials {
-        password: if flags & 1 != 0 {
-            Some(unsafe { text(p, pl, MAX_PASSWORD_BYTES)? })
-        } else {
-            None
-        },
-        keyfile: if flags & 2 != 0 {
-            Some(unsafe { bytes(k, kl, MAX_KEYFILE_BYTES)? })
-        } else {
-            None
-        },
-    })
-}
 fn register(c: Context) -> Result<(u64, u64), Status> {
     let authority = c
         .host
@@ -386,7 +359,8 @@ pub unsafe extern "C" fn kl_local_source_unlock(
         unsafe {
             out.write(KlSessionToken::default());
         }
-        let creds = unsafe { credentials(p, pl, k, kl, flags)? };
+        validate_unlock_credential_flags(flags, p, pl, k, kl)?;
+        let creds = unsafe { read_unlock_credentials(flags, p, pl, k, kl)? };
         let token = host(host_handle)?
             .unlock_source(&vault_kdbx::EditableKdbxCodec, source, creds)
             .map_err(Status::from)?;
@@ -1376,7 +1350,8 @@ pub unsafe extern "C" fn kl_local_restore(
         if token_out.is_null() || out.is_null() || authority.is_null() {
             return Err(Status::InvalidArgument);
         }
-        let creds = unsafe { credentials(p, pl, k, kl, flags)? };
+        validate_unlock_credential_flags(flags, p, pl, k, kl)?;
+        let creds = unsafe { read_unlock_credentials(flags, p, pl, k, kl)? };
         let name = unsafe { text(name, len, 255)? }.to_owned();
         let id = unsafe { identity(id)? };
         let host = host(host_handle)?;
