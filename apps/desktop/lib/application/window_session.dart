@@ -529,7 +529,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         onRejected: source.rejectUnlock,
       );
     }
-    return unlock;
+    return unlock.isCurrent() ? unlock : null;
   }
 
   Future<VaultUnlockReceipt?> authenticateAndPublish({

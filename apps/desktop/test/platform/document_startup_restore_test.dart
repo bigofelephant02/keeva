@@ -1202,6 +1202,7 @@ void main() {
       files: _RecoveryFiles(),
       services: PlatformServices(),
       windowSession: window,
+      initializeWorkspace: (_) async => fail('conflict must not initialize a workspace'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
       clipboardSeconds: () => const AppPreferences().clipboardSeconds,
       readSavePolicy: () async => fail('unexpected save policy read'),

@@ -107,7 +107,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required FutureOr<int> Function() clipboardSeconds,
     required ReadSavePolicy readSavePolicy,
     required Future<void> Function(bool Function() isCurrent) resolveConflict,
-    Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace,
+    required Future<void> Function(RustVaultWorkspaceAccess) initializeWorkspace,
     required Future<bool> Function(bool Function()) prepareReplacement,
   }) {
     SafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
