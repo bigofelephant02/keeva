@@ -685,13 +685,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       return;
     }
     _connectionInterrupted = false;
-    _replaceSelection(selection, revokeCapabilities: revokeCapabilities);
+    _clearSessionAndNavigation(selection: selection, revokeCapabilities: revokeCapabilities);
   }
 
   /// Retire a source whose host authorization has been revoked.
   void invalidateSelection({VoidCallback? revokeCapabilities}) {
-    _replaceSelection(
-      (id: null, filename: null),
+    _clearSessionAndNavigation(
+      selection: (id: null, filename: null),
       revokeCapabilities: revokeCapabilities,
     );
   }
@@ -702,9 +702,16 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
-  void _replaceSelection(VaultSelection selection, {VoidCallback? revokeCapabilities}) {
+  void _clearSessionAndNavigation({
+    VaultSelection? selection,
+    bool revokePending = false,
+    bool preserveVaultTitle = false,
+    VoidCallback? revokeCapabilities,
+  }) {
     clearSession(
       selection: selection,
+      revokePending: revokePending,
+      preserveVaultTitle: preserveVaultTitle,
       revokeCapabilities: revokeCapabilities,
     );
     _resetNavigation?.call();
@@ -732,13 +739,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       }
     } finally {
       if (!retainSelection) _connectionInterrupted = false;
-      clearSession(
+      _clearSessionAndNavigation(
         revokePending: true,
         preserveVaultTitle: retainSelection,
         selection: retainSelection ? null : (id: null, filename: null),
         revokeCapabilities: revokeCapabilities,
       );
-      _resetNavigation?.call();
     }
     if (revocationFailure case final failure?) {
       onSourceRevocationFailure?.call(failure);
