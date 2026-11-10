@@ -50,7 +50,7 @@ void main() {
                 if (mode == 'failed')
                   throw PlatformException(
                     code: 'stale',
-                    message: '最近记录已失效，请重新选择密码库',
+                    message: '无法重新打开上次使用的密码库，请重新选择文件',
                   );
                 return {
                   'name': 'synthetic.kdbx',
@@ -73,6 +73,18 @@ void main() {
                   'selection': 'manual-selection',
                   'recovery': 0,
                 };
+              case 'prepareRecoveryReadScope':
+                return {
+                  'host': 2,
+                  'source': 1,
+                  'registration': 67,
+                  'selection': (call.arguments as Map)['selection'],
+                };
+              case 'closeRecoveryReadScope':
+              case 'endUnlockEditingScope':
+                return true;
+              case 'syntheticRecoveryState':
+                return 0;
               case 'prepareUnlock':
                 return {
                   'host': 2,
@@ -113,7 +125,7 @@ void main() {
         expect(find.text('manual'), findsOneWidget);
       }
       expect(unlocks, 0);
-      expect(opened, ['default', 'enabled', 'failed', 'unavailable', 'replacement-unavailable'].contains(mode) ? 1 : 0);
+      expect(opened, ['default', 'enabled', 'failed', 'replacement-unavailable'].contains(mode) ? 1 : 0);
       if (mode == 'enabled' || mode == 'default') {
         expect(find.text('解锁密码库'), findsOneWidget);
         expect(
@@ -164,7 +176,7 @@ void main() {
       }
       if (mode == 'failed') {
         expect(find.text('打开密码库'), findsOneWidget);
-        expect(find.text('最近记录已失效，请重新选择密码库'), findsOneWidget);
+        expect(find.text('无法重新打开上次使用的密码库，请重新选择文件'), findsOneWidget);
       }
       await tester.pumpWidget(const SizedBox.shrink());
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

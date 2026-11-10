@@ -1366,7 +1366,7 @@ class CoreBridge {
                   args["selection"] is NSNull || args["selection"] is String,
                   args["selection"] as? String == selectionID, let value = args["id"] as? String,
                   value.utf8.count <= 64, let identity = Data(base64Encoded: value), identity.count == 32 else {
-                result(FlutterError(code: "stale", message: "最近记录已失效，请重新选择密码库", details: nil)); return
+                result(FlutterError(code: "stale", message: "无法重新打开上次使用的密码库，请重新选择文件", details: nil)); return
             }
             do { try finishPendingSelectionRevocation() }
             catch { result(failure(error)); return }

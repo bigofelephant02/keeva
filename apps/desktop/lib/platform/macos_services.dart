@@ -13,7 +13,7 @@ import 'vault_creation_access.dart';
 class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
   const MacosVaultLocations(this.channel);
   final MethodChannel channel;
-  Future<T?> call<T>(String method, [Object? arguments]) async {
+  Future<T?> _call<T>(String method, [Object? arguments]) async {
     try {
       return await channel.invokeMethod<T>(method, arguments);
     } on PlatformException catch (e) {
@@ -45,7 +45,7 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
 
   @override
   Future<VaultLocation?> choose({String? currentSelection}) async {
-    final raw = await call<Object>('open', {'selection': currentSelection});
+    final raw = await _call<Object>('open', {'selection': currentSelection});
     return raw == null ? null : _decodeCandidate(raw);
   }
 
@@ -54,18 +54,18 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
     String id, {
     String? currentSelection,
   }) async {
-    if (id.isEmpty) throw const PlatformFailure('invalid', '最近记录已失效，请重新选择密码库');
-    final raw = await call<Object>('reopenLastOpened', {
+    if (id.isEmpty) throw const PlatformFailure('invalid', '无法重新打开上次使用的密码库，请重新选择文件');
+    final raw = await _call<Object>('reopenLastOpened', {
       'selection': currentSelection,
       'id': id,
     });
-    if (raw == null) throw const PlatformFailure('invalid', '最近记录已失效，请重新选择密码库');
+    if (raw == null) throw const PlatformFailure('invalid', '无法重新打开上次使用的密码库，请重新选择文件');
     return _decodeCandidate(raw);
   }
 
   @override
   Future<void> remember(String selection) async {
-    final saved = await call<Object>('rememberOpenedSelection', {'selection': selection});
+    final saved = await _call<Object>('rememberOpenedSelection', {'selection': selection});
     if (saved is! bool) {
       throw const PlatformFailure('invalid', '无法确认是否已记住本次打开的密码库。');
     }
@@ -76,14 +76,14 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
 
   @override
   Future<bool> release(String selection) async {
-    final closed = await call<Object>('closeSelection', {'selection': selection});
+    final closed = await _call<Object>('closeSelection', {'selection': selection});
     if (closed is! bool) throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
     return closed;
   }
 
   @override
   Future<String?> lastOpened() async {
-    final raw = await call<Object>('lastOpenedVault');
+    final raw = await _call<Object>('lastOpenedVault');
     if (raw == null) return null;
     if (raw is! String || raw.isEmpty) {
       throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
@@ -103,7 +103,7 @@ class _MacosPreparedVaultLocation extends PreparedVaultLocation {
 
   @override
   Future<void> adopt() async {
-    final accepted = await adapter.call<Object>('adoptSelection', {'selection': selection});
+    final accepted = await adapter._call<Object>('adoptSelection', {'selection': selection});
     if (accepted == false) {
       throw const PlatformFailure('stale', '文件选择已失效，请重新打开密码库。');
     }
