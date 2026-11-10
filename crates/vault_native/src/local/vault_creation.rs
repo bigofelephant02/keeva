@@ -118,7 +118,8 @@ pub(super) fn clear(owner: Option<u64>) {
 /// # Safety
 /// Complete synchronous ABI1 output provider and copied UTF8 basename<=255.
 /// request=0 captures a new generation before asynchronous encoding; nonzero
-/// rebinds the same candidate/name, with target identity checked on every IO.
+/// rebinds the same candidate/name and retires the prior Rust registration.
+/// Target identity is checked on every IO.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_creation_scope_register(
     owner: u64,

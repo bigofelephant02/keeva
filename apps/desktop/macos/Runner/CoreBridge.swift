@@ -143,11 +143,11 @@ class CoreBridge {
             self.location = location; self.scope = scope
         }
         @discardableResult
-        func close() -> UInt32 {
+        func close(replacedByRust: Bool = false) -> UInt32 {
             mutex.lock()
             guard !closed else { mutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
             closed = true; mutex.unlock()
-            let status = scope.close()
+            let status = scope.close(replacedByRust: replacedByRust)
             if !transferred { location.access.shutdown() }
             return status
         }
@@ -1016,19 +1016,13 @@ class CoreBridge {
             }
             do {
                 guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
-                // Register the same candidate first. Closing its last scope
-                // would cancel it, so replacement must precede old-scope release.
+                // Rust retires the previous registration as part of renewal.
                 let scope = try NativeCreationScopeRegistration(host: host, request: request, name: location.url.lastPathComponent,
                     access: location.access, capability: location.capability)
                 let replacement = CreationSelection(attempt: choice.attempt, selection: choice.selection,
                     generation: choice.generation, location: location, scope: scope)
                 creationSelection = replacement
-                let status = choice.close()
-                guard status == KL_OK || status == KL_INVALID_HANDLE else {
-                    result(FlutterError(code: "creation_retirement_unconfirmed",
-                        message: "无法确认原保存授权已撤销，请先检查保存位置。", details: nil))
-                    return
-                }
+                choice.close(replacedByRust: true)
                 result(creationTransport(replacement))
             } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
