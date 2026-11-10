@@ -488,6 +488,9 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     // Platform transfer only. Rust owns staged bytes, limits and token lifetime.
     func stageAttachment(name: String, data: Data) throws -> String {
         let identity = try prepareSaveScopePort().scopeIdentity
+        return try stageAttachment(name: name, data: data, identity: identity)
+    }
+    func stageAttachment(name: String, data: Data, identity: NativeSaveScopeIdentity) throws -> String {
         let name = Array(name.utf8)
         var token = [UInt8](repeating: 0, count: 65)
         let status = name.withUnsafeBufferPointer { name in
@@ -558,5 +561,13 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         return registration
     }
 
+    func existingSaveScopeIdentity(registration: UInt64) throws -> NativeSaveScopeIdentity {
+        saveScopeMutex.lock(); defer { saveScopeMutex.unlock() }
+        guard let scope = saveScopeRegistration, !scope.isWithdrawn,
+              scope.scopeIdentity.registration == registration else {
+            throw FileAccessFailure.revoked
+        }
+        return scope.scopeIdentity
+    }
 
 }

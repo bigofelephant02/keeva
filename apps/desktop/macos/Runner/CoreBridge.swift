@@ -1087,6 +1087,10 @@ class CoreBridge {
     private func stageAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard let local, let handle = args["handle"] as? UInt64,
               let epoch = args["epoch"] as? UInt64,
+              args["host"] as? UInt64 == host,
+              args["writer"] as? UInt64 == local.writerHandle,
+              let registration = args["registration"] as? UInt64,
+              registration != 0,
               local.acceptsSession(handle: handle, epoch: epoch),
               attachmentSessionIsCurrent(handle, epoch) else {
             result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
@@ -1102,6 +1106,7 @@ class CoreBridge {
         guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
         do {
             guard started == generation, attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }
+            let identity = try local.existingSaveScopeIdentity(registration: registration)
             let reads = NativeFileAccess()
             let grant = try reads.openBookmark(SecurityScopedBookmarks.bookmarkForReadSelection(url))
             attachmentRead = reads
@@ -1113,7 +1118,7 @@ class CoreBridge {
                 defer { reads.shutdown() }
                 var data = try reads.read(grant).bytes
                 defer { data.resetBytes(in: 0..<data.count) }
-                let token = try local.stageAttachment(name: url.lastPathComponent, data: data)
+                let token = try local.stageAttachment(name: url.lastPathComponent, data: data, identity: identity)
                 return ["token": token, "name": url.lastPathComponent, "bytes": data.count]
             }
         } catch { result(failure(error)) }

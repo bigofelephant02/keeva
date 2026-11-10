@@ -5,32 +5,27 @@ import '../src/rust/api.dart' as rust;
 /// The platform picks and reads the file. Dart receives only opaque metadata.
 abstract interface class AttachmentStagingAccess {
   Future<Map<Object?, Object?>?> select();
-  /// False from the host means the exact owner has already been retired.
+  /// Revokes the token against the original Rust grant.
   Future<void> discard(String token);
 }
 
 class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   ChannelAttachmentStagingAccess(this.channel, this.request)
-      : _selectMethod = 'stageAttachment',
-        _identity = {
-          'handle': request.sessionHandle.toInt(),
-          'epoch': request.epoch.toInt(),
-        };
+      : _selectMethod = 'stageAttachment';
 
   ChannelAttachmentStagingAccess.document(this.channel, this.request)
-      : _selectMethod = 'stageDocumentAttachment',
-        _identity = {
-          'host': request.hostHandle.toInt(),
-          'handle': request.sessionHandle.toInt(),
-          'epoch': request.epoch.toInt(),
-          'writer': request.writer.toInt(),
-          'registration': request.registration.toInt(),
-        };
+      : _selectMethod = 'stageDocumentAttachment';
 
   final MethodChannel channel;
   final rust.BridgeSafeSaveRequest request;
   final String _selectMethod;
-  final Map<String, int> _identity;
+  Map<String, int> get _identity => {
+    'host': request.hostHandle.toInt(),
+    'handle': request.sessionHandle.toInt(),
+    'epoch': request.epoch.toInt(),
+    'writer': request.writer.toInt(),
+    'registration': request.registration.toInt(),
+  };
 
   @override
   Future<Map<Object?, Object?>?> select() async {
