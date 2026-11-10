@@ -223,18 +223,20 @@ class CoreBridge {
         }
     }
     private struct UnlockPayload { let token: KlSessionToken; let local: NativeLocalWriteBinding? }
-    // A restored token is claimed on the worker before MainActor publication.
-    // If the work result is revoked or discarded, release that exact token;
-    // another source/session can never be closed by a late payload destructor.
-    private final class RestoredUnlockPublication: @unchecked Sendable {
+    // Owns only the exact Rust token claimed for this publication.
+    // A discarded result closes that token unless presentation took ownership.
+    private final class ClaimedUnlockPublication: @unchecked Sendable {
         let host: UInt64
         let payload: UnlockPayload
-        private var transferred = false
+        private var ownsToken = true
         init(host: UInt64, payload: UnlockPayload) { self.host = host; self.payload = payload }
-        func transfer() { transferred = true }
-        deinit {
-            if !transferred { _ = kl_session_close_token(host, payload.token) }
+        func transfer() { ownsToken = false }
+        func revoke() {
+            guard ownsToken else { return }
+            ownsToken = false
+            _ = kl_session_close_token(host, payload.token)
         }
+        deinit { revoke() }
     }
     private var generation: UInt64 = 0
     // A new file request can supersede a candidate before the session changes.
@@ -564,6 +566,11 @@ class CoreBridge {
                 }
             }
         }
+    }
+
+    private func publishClaimedUnlock(_ claim: ClaimedUnlockPublication) throws {
+        try publishUnlocked(claim.payload)
+        claim.transfer()
     }
 
     private func publishUnlocked(_ value: UnlockPayload) throws {
@@ -1661,7 +1668,7 @@ class CoreBridge {
                 guard choice.ticket == ticket, choice.selection == selection, choice.source == source,
                       args["unlockAttempt"] as? UInt64 == choice.attempt.registration,
                       choice.generation == generation else { result(false); return }
-                var claimed = false
+                var claimed: ClaimedUnlockPublication?
                 do {
                     let editing: (scope: NativeRestoreScopeRegistration,
                                   candidate: NativeLocalWriteBinding,
@@ -1682,19 +1689,19 @@ class CoreBridge {
                         editing = nil
                     }
                     try choice.attempt.claim(token: token)
-                    claimed = true
+                    let publication = ClaimedUnlockPublication(host: host,
+                        payload: UnlockPayload(token: token, local: editing?.candidate))
+                    claimed = publication
                     if let editing {
                         try editing.scope.claimEditing(token: token, writer: editing.writer,
                             authority: editing.authority)
                         editing.candidate.claimEditingOwnership()
                     }
-                    try publishUnlocked(UnlockPayload(token: token, local: editing?.candidate))
+                    try publishClaimedUnlock(publication)
                     unlockEditingSelection = nil; choice.close()
                     result(true)
                 } catch {
-                    // Only a successful claim proves that this caller token is
-                    // ours to close. Epoch-safe close cannot touch a later token.
-                    if claimed { _ = kl_session_close_token(host, token) }
+                    claimed?.revoke()
                     unlockEditingSelection = nil; choice.close()
                     result(failure(error))
                 }
@@ -1716,22 +1723,19 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
             }
             work(result, publish: { payload in
-                guard let owned = payload as? RestoredUnlockPublication,
+                guard let owned = payload as? ClaimedUnlockPublication,
                       self.restoreUnlockSelection === choice,
                       self.selectionID == selection,
                       self.binding?.source == source,
                       self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
-                try self.publishUnlocked(owned.payload)
-                // Scope close no longer owns this claimed receipt. Transfer the
-                // token only after synchronous Native presentation succeeds.
-                owned.transfer()
+                try self.publishClaimedUnlock(owned)
                 restoreScope.close()
                 self.restoreUnlockSelection = nil
                 return true
             }) {
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 let local = try restoreScope.adoptRecovery(token: token, writer: writer, authority: authority)
-                let owned = RestoredUnlockPublication(host: self.host,
+                let owned = ClaimedUnlockPublication(host: self.host,
                     payload: UnlockPayload(token: token, local: local))
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 return owned
