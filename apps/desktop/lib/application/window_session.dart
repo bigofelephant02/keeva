@@ -177,15 +177,17 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required Future<void> Function()? inspectRecovery,
   }) async {
     retire();
-    final operation = value.operation;
-    bool current() => !_disposed && isWindowActive() && value.accepts(operation);
+    final locked = value;
+    bool current() => !_disposed && isWindowActive() && identical(value, locked);
     if (!current()) return;
     if (revoke != null) {
       onRevoking(true);
       try {
-        await confirmLockRevocation(revoke, onFailure: (failure) {
-          if (current()) onFailure(failure);
-        });
+        await _confirmLockRevocation(
+          revoke,
+          isCurrent: current,
+          onFailure: onFailure,
+        );
       } finally {
         if (current()) onRevoking(false);
       }
@@ -195,13 +197,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   /// Confirm host revocation without applying a late failure to a new selection.
   /// Synchronous host closures keep their result synchronous.
-  FutureOr<void> confirmLockRevocation(
+  FutureOr<void> _confirmLockRevocation(
     FutureOr<void> Function() revoke, {
+    required bool Function() isCurrent,
     required void Function(PlatformException) onFailure,
   }) {
-    final operation = value.operation;
     void failed(Object issue, StackTrace stack) {
-      final current = !_disposed && value.accepts(operation);
+      final current = isCurrent();
       if (issue is UnimplementedError) {
         if (current) requireReopeningAfterConnectionLoss();
         Error.throwWithStackTrace(issue, stack);
@@ -824,8 +826,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         if (onSourceRevocationFailure == null) {
           closeSource();
         } else {
-          confirmLockRevocation(
+          final retiring = value;
+          _confirmLockRevocation(
             closeSource,
+            isCurrent: () => !_disposed && identical(value, retiring),
             onFailure: (failure) => revocationFailure = failure,
           );
         }

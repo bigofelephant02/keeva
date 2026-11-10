@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/window_session.dart';
@@ -72,6 +74,33 @@ void main() {
     expect(revoked, isTrue);
     expect(updates.single.operation, operation + 1);
     expect(updates.single.session, isNull);
+  });
+
+  test('late lock failure cannot invalidate a replacement selection', () async {
+    final controller = WindowSessionController();
+    addTearDown(controller.dispose);
+    controller.publishSelection(const VaultLocation(
+      selection: 'old-selection',
+      name: 'Original.kdbx',
+    ));
+    final revocation = Completer<void>();
+    final lock = controller.finishLock(
+      retire: () => controller.retireSession(retainSelection: true),
+      isWindowActive: () => true,
+      revoke: () => revocation.future,
+      onRevoking: (_) {},
+      onFailure: (_) => fail('The retired selection cannot report a failure'),
+      inspectRecovery: null,
+    );
+    final operation = controller.value.operation;
+    controller.publishSelection(const VaultLocation(
+      selection: 'new-selection',
+      name: 'Replacement.kdbx',
+    ));
+    expect(controller.value.operation, operation);
+    revocation.completeError(StateError('Synthetic revocation failure'));
+    await lock;
+    expect(controller.canAuthenticateSelection, isTrue);
   });
 
   test('selection replacement publishes its new file label with no old session', () {
