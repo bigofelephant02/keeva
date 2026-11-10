@@ -26,33 +26,18 @@ class ChannelPreferenceReader implements PreferenceReader {
   const ChannelPreferenceReader(this.channel);
   final MethodChannel channel;
 
-  Future<Map<String, dynamic>> _snapshot(
-    String method,
-    String message, [
-    Map<String, dynamic>? arguments,
-  ]) async {
+  @override
+  Future<Map<String, dynamic>> read() async {
+    const method = 'preferences';
     final reply = await _requirePreferenceStorage(
       method,
-      () => channel.invokeMethod<Object>(method, arguments),
+      () => channel.invokeMethod<Object>(method),
     );
     if (reply is! Map || reply.keys.any((key) => key is! String)) {
-      throw PlatformException(code: 'preferences', message: message);
+      throw PlatformException(code: 'preferences', message: '无法读取应用设置。');
     }
     return Map<String, dynamic>.from(reply);
   }
-
-  @override
-  Future<Map<String, dynamic>> read() =>
-      _snapshot('preferences', '无法读取应用设置。');
-}
-
-class ChannelPreferenceStorage extends ChannelPreferenceReader
-    implements PreferenceStorage {
-  const ChannelPreferenceStorage(super.channel);
-
-  @override
-  Future<Map<String, dynamic>> write(Map<String, dynamic> value) =>
-      _snapshot('setPreferences', '无法确认设置是否已保存，请重试。', value);
 }
 
 /// For hosts that supply private, atomic storage for an opaque payload.

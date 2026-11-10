@@ -48,20 +48,15 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                 "entryMetadataDirectory" -> result.success(
                     java.io.File(activity.filesDir, "entry-metadata").absolutePath
                 )
-                "preferences" -> try {
-                    val data = org.json.JSONObject(preferences.getString("value", "{}"))
-                    result.success(data.keys().asSequence().associateWith { data.get(it) })
+                "readPreferences" -> try {
+                    result.success(preferences.getString("value", null))
                 } catch (_: Exception) { result.error("preferences", "无法读取设置。", null) }
-                "setPreferences" -> try {
-                    val value = call.arguments as? Map<*, *> ?: throw IllegalArgumentException()
-                    require(value.size <= 16 && value.keys.all { it is String } &&
-                        value.values.all { it is String || it is Boolean || it is Int })
-                    val encoded = org.json.JSONObject(value).toString()
+                "writePreferences" -> try {
+                    val encoded = call.arguments as? String ?: throw IllegalArgumentException()
                     require(encoded.length <= 4096)
                     check(preferences.edit().putString("value", encoded).commit())
-                    // The currently owned clipboard is cleared when its policy changes.
                     clearOwned()
-                    result.success(value)
+                    result.success(encoded)
                 } catch (_: Exception) { result.error("preferences", "无法保存设置，请重试。", null) }
                 "clearSensitiveClipboard" -> {
                     result.success(clearOwned())

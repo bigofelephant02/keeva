@@ -33,7 +33,7 @@ void main() {
 
   test('preference storage distinguishes no record from a missing provider', () async {
     const json = JsonPreferenceStorage(channel);
-    const native = ChannelPreferenceStorage(channel);
+    const native = ChannelPreferenceReader(channel);
     messenger.setMockMethodCallHandler(channel, (_) async => null);
     expect(await json.read(), isEmpty);
     await expectLater(native.read(), throwsA(isA<PlatformException>()));
@@ -44,10 +44,9 @@ void main() {
     await expectLater(native.read(), throwsA(isA<PlatformException>()));
 
     messenger.setMockMethodCallHandler(channel, null);
-    for (final storage in [json, native]) {
-      await expectLater(storage.read(), throwsA(isA<UnimplementedError>()));
-      await expectLater(storage.write({}), throwsA(isA<UnimplementedError>()));
-    }
+    await expectLater(json.read(), throwsA(isA<UnimplementedError>()));
+    await expectLater(json.write({}), throwsA(isA<UnimplementedError>()));
+    await expectLater(native.read(), throwsA(isA<UnimplementedError>()));
   });
 
   test('only the native window host opens a separate settings window', () async {

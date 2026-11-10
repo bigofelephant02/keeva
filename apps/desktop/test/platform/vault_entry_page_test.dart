@@ -162,12 +162,12 @@ void main() {
   ) async {
     const channel = MethodChannel('test/preferences');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (_) async => <String, dynamic>{});
+    messenger.setMockMethodCallHandler(channel, (_) async => '{}');
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final entry = Entry()..name = 'Synthetic.kdbx';
     final services = PlatformServices(
       secureInput: const SyntheticSecureInput(),
-      preferences: const ChannelPreferenceStorage(channel),
+      preferences: const JsonPreferenceStorage(channel),
       documentEntryMetadata: DirectoryEntryMetadataAccess(() async => '/synthetic/metadata'),
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
     );

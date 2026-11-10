@@ -86,7 +86,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       runtime: DynamicRustRuntime(() => 'libvault_native.so'),
       files: const AndroidDocumentFiles(),
       metadataChannel: _contentChannel,
-      preferences: const ChannelPreferenceStorage(_contentChannel),
+      preferences: const JsonPreferenceStorage(_contentChannel),
     );
   }
   if (platform == TargetPlatform.linux) {

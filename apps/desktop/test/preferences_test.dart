@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,9 +34,11 @@ class PreferencesBackend {
     switch (call.method) {
       case 'preferences':
         return pendingRead?.future ?? preferences;
-      case 'setPreferences':
+      case 'readPreferences':
+        return jsonEncode(await (pendingRead?.future ?? Future.value(preferences)));
+      case 'writePreferences':
         writes++;
-        final value = Map<String, dynamic>.from(call.arguments as Map);
+        final value = jsonDecode(call.arguments as String) as Map<String, dynamic>;
         expect(value.keys.toSet(), {
           'appearance',
           'listDensity',
@@ -48,9 +51,9 @@ class PreferencesBackend {
         });
         if (fail)
           throw PlatformException(code: 'preferences', message: '无法保存设置，请重试');
-        if (pending != null) return pending!.future;
+        if (pending != null) return jsonEncode(await pending!.future);
         preferences = value;
-        return preferences;
+        return call.arguments;
       case 'adoptSelection':
       case 'rememberOpenedSelection':
         return true;
@@ -76,7 +79,7 @@ Widget preferencesFixtureApp() {
         runtime: host.runtime,
         vaultUnlockAccess: host.vaultUnlockAccess,
         entryMetadataStore: host.entryMetadataStore,
-        preferences: const ChannelPreferenceStorage(coreChannel),
+        preferences: const JsonPreferenceStorage(coreChannel),
         safeWriteAccess: host.safeWriteAccess,
         workspaceWindow: host.workspaceWindow,
       )),
