@@ -415,7 +415,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     };
     ({BigInt host, BigInt source, String selection})? adopted;
     late final BigInt owner, source;
-    late final DocumentRecoveryDirectoryAccess directories;
     DocumentRestoreAccess? restoreAccess;
     void closePreparedSource() {
       final prepared = adopted;
@@ -475,16 +474,21 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (prepared == null || prepared.selection != selection) {
           throw StateError('Document unlock requires an adopted Rust source');
         }
-        adopted = prepared;
         owner = prepared.host;
         source = prepared.source;
-        directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
-        return () => _adoptedSource == prepared;
+        final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
+        adopted = prepared;
+        return (
+          isCurrent: () => _adoptedSource == prepared,
+          readRecovery: directories.borrowRead,
+          cleanupRecovery: cleanup == null
+              ? null
+              : (selection) => directories.borrowCleanup(cleanup, selection),
+          closeOnFailure: closePreparedSource,
+        );
       },
-      readAccess: (selection) => directories.borrowRead(selection),
-      cleanupAccess: cleanup == null
-          ? null
-          : (selection) => directories.borrowCleanup(cleanup, selection),
+      readAccess: null,
+      cleanupAccess: null,
       onConflict: _reportSaveConflict,
       prepareRecoveryWrite: (_, current) async {
         if (!current()) return false;
@@ -523,7 +527,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       onRecoveredSave: (resume) {
         if (resume.message case final message?) error = message;
       },
-      onPublicationFailure: closePreparedSource,
     );
   }
 
