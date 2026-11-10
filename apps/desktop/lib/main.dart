@@ -1603,6 +1603,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (retained != null && entries.any((entry) => entry['id'] == retained)) {
         await selectRefreshedEntry(retained);
       }
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       if (currentSession()) presentationFailureGeneration++;
     } finally {
