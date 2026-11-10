@@ -17,12 +17,53 @@ abstract interface class DocumentEntryMetadataAccess {
     String vaultId,
     bool Function() isCurrent,
   );
+  Future<void> writeNavigation(
+    Future<DocumentEntryMetadataStore> Function() open,
+    VaultNavigationLocation location,
+  );
+  Future<void> clearNavigation();
 }
 
 class DirectoryEntryMetadataAccess implements DocumentEntryMetadataAccess {
-  const DirectoryEntryMetadataAccess(this.directoryPath);
+  DirectoryEntryMetadataAccess(this.directoryPath);
 
   final Future<String> Function() directoryPath;
+  Future<void> _navigationWrites = Future.value();
+
+  Future<void> _serializeNavigation(Future<void> Function() action) {
+    final result = _navigationWrites.then((_) => action());
+    _navigationWrites = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
+  @override
+  Future<void> writeNavigation(
+    Future<DocumentEntryMetadataStore> Function() open,
+    VaultNavigationLocation location,
+  ) => _serializeNavigation(() async {
+    await (await open()).writeNavigation(location);
+  });
+
+  @override
+  Future<void> clearNavigation() => _serializeNavigation(() async {
+    final directory = Directory(await directoryPath());
+    try {
+      if (!await directory.exists()) return;
+      final recordName = RegExp(
+        r'^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\.navigation\.json$',
+      );
+      await for (final entry in directory.list(followLinks: false)) {
+        if (entry is File && recordName.hasMatch(entry.uri.pathSegments.last)) {
+          await entry.delete();
+        }
+      }
+    } on FileSystemException {
+      throw PlatformException(
+        code: 'navigation_unavailable',
+        message: '无法清除上次浏览位置，请重试。',
+      );
+    }
+  });
 
   @override
   Future<DocumentEntryMetadataStore> open(

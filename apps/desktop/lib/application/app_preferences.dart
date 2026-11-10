@@ -91,13 +91,20 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     await ensureLoaded();
     final port = _storage;
     final started = ++revision;
+    final navigation = ref.read(platformServicesProvider).documentEntryMetadata;
+    if (value.restoreNavigation && !state.restoreNavigation) {
+      await navigation?.clearNavigation();
+    }
     final saved = await AppPreferences.confirmSave(
       value,
       isCurrent: () => !disposed && started == revision,
       write: () => port.write(value.toMap()),
       readBack: port.read,
     );
-    if (!disposed && started == revision) state = saved;
+    if (!disposed && started == revision) {
+      state = saved;
+      if (!saved.restoreNavigation) await navigation?.clearNavigation();
+    }
     return saved;
   }
 }

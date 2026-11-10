@@ -697,5 +697,5 @@ class _DocumentWorkspaceMetadata implements EntryMetadataStore, VaultNavigationS
   Future<void> writeLocation(
     BridgeUnlockState session,
     VaultNavigationLocation location,
-  ) async => (await _store(session)).writeNavigation(location);
+  ) => access.writeNavigation(() => _store(session), location);
 }
