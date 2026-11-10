@@ -43,8 +43,7 @@ abstract interface class VaultUnlockAccess {
   Future<RecoveryUnlockScope> prepareRecovery(String selection, String attempt);
   Future<bool> adoptWriter(
     BridgeEditingAuthorization receipt, {
-    required String selection,
-    required String ticket,
+    required OrdinaryUnlockScope scope,
   });
   Future<bool> activate(
     BridgeVaultUnlock receipt, {
@@ -154,12 +153,11 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
   @override
   Future<bool> adoptWriter(
     BridgeEditingAuthorization receipt, {
-    required String selection,
-    required String ticket,
+    required OrdinaryUnlockScope scope,
   }) =>
       _acknowledge('adoptUnlockEditing', {
-        'selection': selection,
-        'ticket': ticket,
+        'selection': scope.selection,
+        'ticket': scope.ticket,
         'host': receipt.host.toInt(),
         'source': receipt.source.toInt(),
         'registration': receipt.registration.toInt(),

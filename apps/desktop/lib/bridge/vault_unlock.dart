@@ -361,17 +361,16 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
       selection: selection,
       requestEditable: scope.requestEditable,
     );
-    if (!restore && unlocked.editable && ordinaryRegistration != null) {
+    if (ordinary != null && unlocked.editable && ordinaryRegistration != null) {
       ordinaryWriter = await authorizeUnlockVaultEditing(
         adopt: (receipt) => access.adoptWriter(
           receipt,
-          selection: selection,
-          ticket: scope.ticket,
+          scope: ordinary,
         ),
         session: session,
-        source: unlocked.source.toInt(),
+        source: ordinary.source,
         registration: ordinaryRegistration,
-        ticket: attempt,
+        ticket: ordinary.ticket,
         isCurrent: isCurrent,
       );
       if (!isCurrent()) throw _staleUnlock();
