@@ -99,7 +99,7 @@ void main() {
               .defaultBinaryMessenger
               .setMockMethodCallHandler(channel, null),
         );
-        final future = unlockSelectedVault(
+        final future = unlockVaultWithPassword(
           access: ChannelVaultUnlockAccess(channel),
           selection: 'synthetic',
           password: mode == 'empty-password' ? '' : 'synthetic-only',

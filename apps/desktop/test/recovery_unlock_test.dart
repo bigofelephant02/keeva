@@ -119,11 +119,10 @@ void main() {
               .defaultBinaryMessenger
               .setMockMethodCallHandler(channel, null),
         );
-        final result = unlockSelectedVault(
+        final result = unlockVaultForRecovery(
           access: ChannelVaultUnlockAccess(channel),
           selection: 'synthetic',
           password: 'synthetic-only',
-          restore: true,
           isCurrent: () => current,
         );
         if (mode == 'success') {
@@ -204,12 +203,11 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
     await expectLater(
-      unlockSelectedVault(
+      unlockVaultForRecovery(
         access: ChannelVaultUnlockAccess(channel),
         selection: 'synthetic',
         password: 'synthetic-only',
         isCurrent: () => true,
-        restore: true,
       ),
       throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'invalid')),
     );
@@ -263,11 +261,10 @@ void main() {
         () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, null),
       );
-      final result = await unlockSelectedVault(
+      final result = await unlockVaultForRecovery(
         access: ChannelVaultUnlockAccess(channel),
         selection: 'synthetic',
         password: 'synthetic-only',
-        restore: true,
         isCurrent: () => true,
       );
       expect(result.session.handle, 7);

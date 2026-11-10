@@ -225,20 +225,49 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
 
 int _unlockAttempt = 0;
 
-/// The platform supplies file capabilities; Rust authenticates and owns sessions.
-Future<VaultUnlockReceipt> unlockSelectedVault({
+enum _ScopedUnlockMode { password, quick, recovery }
+
+Future<VaultUnlockReceipt> unlockVaultWithPassword({
   required VaultUnlockAccess access,
   required String? selection,
   required String password,
   required bool Function() isCurrent,
-  bool restore = false,
-  bool quick = false,
+}) => _unlockScopedVault(
+  access: access, selection: selection, password: password,
+  isCurrent: isCurrent, mode: _ScopedUnlockMode.password,
+);
+
+Future<VaultUnlockReceipt> unlockVaultWithBiometrics({
+  required VaultUnlockAccess access,
+  required String? selection,
+  required bool Function() isCurrent,
+}) => _unlockScopedVault(
+  access: access, selection: selection, password: '',
+  isCurrent: isCurrent, mode: _ScopedUnlockMode.quick,
+);
+
+Future<VaultUnlockReceipt> unlockVaultForRecovery({
+  required VaultUnlockAccess access,
+  required String? selection,
+  required String password,
+  required bool Function() isCurrent,
+}) => _unlockScopedVault(
+  access: access, selection: selection, password: password,
+  isCurrent: isCurrent, mode: _ScopedUnlockMode.recovery,
+);
+
+/// The platform supplies file capabilities; Rust authenticates and owns sessions.
+Future<VaultUnlockReceipt> _unlockScopedVault({
+  required VaultUnlockAccess access,
+  required String? selection,
+  required String password,
+  required bool Function() isCurrent,
+  required _ScopedUnlockMode mode,
 }) async {
-  if (!isCurrent() ||
-      selection == null ||
-      (restore && quick) ||
-      _unlockAttempt == _maximum)
+  if (!isCurrent() || selection == null || _unlockAttempt == _maximum) {
     throw _staleUnlock();
+  }
+  final restore = mode == _ScopedUnlockMode.recovery;
   final attempt = 'vault-unlock-${++_unlockAttempt}';
   final Future<VaultUnlockScope> Function(String, String) prepare =
       restore ? access.prepareRecovery : access.prepareOrdinary;
@@ -292,7 +321,7 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       verifyRecoveryWriter(restored, registration: registration);
       verifiedRecoveryWriter = restored.writer;
     } else if (ordinary != null) {
-      unlocked = quick
+      unlocked = mode == _ScopedUnlockMode.quick
           ? await frb.quickUnlockVault(
               hostHandle: host,
               sourceHandle: source,

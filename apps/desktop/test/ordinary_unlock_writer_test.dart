@@ -325,7 +325,7 @@ void main() {
     RustLib.dispose();
     RustLib.initMock(api: SyntheticRustApi());
   });
-  Future<VaultUnlockReceipt> unlock() => unlockSelectedVault(
+  Future<VaultUnlockReceipt> unlock() => unlockVaultWithPassword(
     access: ChannelVaultUnlockAccess(channel),
     selection: 'synthetic',
     password: 'synthetic-only',
@@ -399,11 +399,9 @@ void main() {
           api.confirmError = PlatformException(code: 'confirm-ack');
         if (mode == 'cancelled')
           api.unlockError = frb.BridgeQuickUnlockError.cancelled;
-        final work = unlockSelectedVault(
+        final work = unlockVaultWithBiometrics(
           access: ChannelVaultUnlockAccess(channel),
           selection: 'synthetic',
-          password: '',
-          quick: true,
           isCurrent: () => current,
         );
         if (mode == 'success') {
