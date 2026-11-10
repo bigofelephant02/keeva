@@ -598,24 +598,57 @@ class PreferencesAutosaveDialog extends StatefulWidget {
       _PreferencesAutosaveDialogState();
 }
 
-Future<({AppPreferences? value, String? error})> savePreferencesForPresentation(
-  AppPreferences next,
-  Future<AppPreferences> Function(AppPreferences) save,
-) async {
-  try {
-    return (value: await save(next), error: null);
-  } on PlatformException catch (failure) {
-    return (value: null, error: failure.message ?? AppPreferences.saveUnconfirmedMessage);
-  } on Exception {
-    return (value: null, error: AppPreferences.saveUnconfirmedMessage);
+class PreferencesSaveState {
+  PreferencesSaveState([this.value]);
+
+  AppPreferences? value;
+  bool saving = false;
+  String? error;
+
+  void reset() {
+    saving = false;
+    error = null;
+  }
+
+  Future<void> run(
+    AppPreferences next, {
+    required Future<AppPreferences> Function(AppPreferences) save,
+    required bool Function() isCurrent,
+    required void Function(VoidCallback) update,
+    VoidCallback? onStarted,
+    VoidCallback? onFinished,
+  }) async {
+    update(() {
+      value = next;
+      saving = true;
+      error = null;
+      onStarted?.call();
+    });
+    try {
+      final saved = await save(next);
+      if (isCurrent()) update(() => value = saved);
+    } on PlatformException catch (failure) {
+      if (isCurrent()) {
+        update(() => error = failure.message ?? AppPreferences.saveUnconfirmedMessage);
+      }
+    } on Exception {
+      if (isCurrent()) update(() => error = AppPreferences.saveUnconfirmedMessage);
+    } finally {
+      if (isCurrent()) {
+        update(() => saving = false);
+        onFinished?.call();
+      }
+    }
   }
 }
 
 class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
   final pendingWork = SettingsPendingWork();
-  late AppPreferences value = widget.initial;
-  bool saving = false, changingLocation = false;
-  String? error, locationError;
+  late final saveState = PreferencesSaveState(widget.initial);
+  AppPreferences get value => saveState.value!;
+  bool get saving => saveState.saving;
+  bool changingLocation = false;
+  String? locationError;
   BackupLocationSnapshot? backupLocation;
 
   @override
@@ -653,22 +686,12 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
     }
   });
 
-  Future<void> save(AppPreferences next) => pendingWork.run(() async {
-    setState(() {
-      value = next;
-      saving = true;
-      error = null;
-    });
-    try {
-      final result = await savePreferencesForPresentation(next, widget.save);
-      if (mounted) setState(() {
-        value = result.value ?? value;
-        error = result.error;
-      });
-    } finally {
-      if (mounted) setState(() => saving = false);
-    }
-  });
+  Future<void> save(AppPreferences next) => pendingWork.run(() => saveState.run(
+    next,
+    save: widget.save,
+    isCurrent: () => mounted,
+    update: setState,
+  ));
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -708,7 +731,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
               PreferencesSaveStatus(
                 saving: saving,
                 changingLocation: changingLocation,
-                error: error,
+                error: saveState.error,
                 errorAction: () => save(value),
               ),
             ],

@@ -85,17 +85,19 @@ class SettingsWindowApp extends StatefulWidget {
 }
 
 class _SettingsWindowAppState extends State<SettingsWindowApp> {
-  AppPreferences? value;
+  final saveState = PreferencesSaveState();
+  AppPreferences? get value => saveState.value;
+  bool get saving => saveState.saving;
+  String? get saveError => saveState.error;
   BackupLocationSnapshot? backupLocation;
   bool changingLocation = false;
   String? locationError;
   int locationRevision = 0;
   BackupLocationSnapshot? deferredLocation;
-  bool saving = false;
   bool? quickUnlockAvailable;
   QuickUnlockPresentation? quickUnlock;
   String? presentation;
-  String? loadError, saveError, actionError;
+  String? loadError, actionError;
   int revision = 0, snapshotEvents = 0;
   _SettingsSnapshot? latestSnapshot;
   final pendingWork = SettingsPendingWork();
@@ -145,11 +147,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       if (reopened) {
         revision++;
         locationRevision++;
-        saving = false;
+        saveState.reset();
         changingLocation = false;
         pendingWork.reset();
         deferredLocation = null;
-        saveError = null;
         locationError = null;
         actionError = null;
       }
@@ -162,7 +163,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
               !saving &&
               (!changingLocation || locationAcknowledgment != null) &&
               saveError == null))
-        value = snapshot.preferences;
+        saveState.value = snapshot.preferences;
       if (!changingLocation || locationAcknowledgment != null) {
         backupLocation = snapshot.backupLocation;
         locationError = locationAcknowledgment?.warning;
@@ -220,48 +221,38 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     final started = ++revision, operation = 'preferences-$revision';
     final previousFocus = lastFormFocus;
     bool current() => mounted && started == revision && presentation == origin;
-    setState(() {
-      value = next;
-      saving = true;
-      saveError = null;
-      actionError = null;
-    });
-    try {
-      final result = await savePreferencesForPresentation(
-        next,
-        (expected) => AppPreferences.confirmSave(
-          expected,
-          isCurrent: current,
-          write: () async {
-            final raw = await widget.access.save(
-              expected.toMap(),
-              presentation: origin,
-              operation: operation,
-            );
-            if (!_matchesWriteReceipt(raw, origin, operation)) return null;
-            return raw['preferences'];
-          },
-          readBack: () async {
-            final snapshot = await readConfirmationSnapshot(origin, current);
-            if (snapshot == null || !current()) return null;
-            accept(snapshot, updatePreferences: false);
-            return _matchesWriteReceipt(snapshot.preferenceWrite, origin, operation)
-                ? snapshot.storedPreferences
-                : null;
-          },
-        ),
-      );
-      if (current()) setState(() {
-        value = result.value ?? value;
-        saveError = result.error;
-      });
-    } finally {
-      if (current()) {
-        final beforeEnable = FocusManager.instance.primaryFocus;
-        setState(() => saving = false);
-        restoreSavedFocus(previousFocus, started, beforeEnable);
-      }
-    }
+    await saveState.run(
+      next,
+      isCurrent: current,
+      update: setState,
+      onStarted: () => actionError = null,
+      onFinished: () => restoreSavedFocus(
+        previousFocus,
+        started,
+        FocusManager.instance.primaryFocus,
+      ),
+      save: (expected) => AppPreferences.confirmSave(
+        expected,
+        isCurrent: current,
+        write: () async {
+          final raw = await widget.access.save(
+            expected.toMap(),
+            presentation: origin,
+            operation: operation,
+          );
+          if (!_matchesWriteReceipt(raw, origin, operation)) return null;
+          return raw['preferences'];
+        },
+        readBack: () async {
+          final snapshot = await readConfirmationSnapshot(origin, current);
+          if (snapshot == null || !current()) return null;
+          accept(snapshot, updatePreferences: false);
+          return _matchesWriteReceipt(snapshot.preferenceWrite, origin, operation)
+              ? snapshot.storedPreferences
+              : null;
+        },
+      ),
+    );
   }
 
   Future<_SettingsSnapshot?> readConfirmationSnapshot(
