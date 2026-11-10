@@ -5,7 +5,8 @@ use std::io::Read;
 fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
-    #[cfg(target_os = "linux")]
+    // A FIFO can block open before the regular-file check on any Unix host.
+    #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NONBLOCK);
