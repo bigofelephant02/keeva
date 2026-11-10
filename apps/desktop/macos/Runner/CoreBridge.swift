@@ -293,7 +293,8 @@ class CoreBridge {
         closeRestoreUnlockScope()
         closeAttachmentScopes()
         closeCreationScope()
-        access?.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
+        closeSourceCapabilities()
+        _ = kl_host_destroy(host)
     }
     private func applyAppearance() {
         switch preferences?.appearance {
@@ -482,9 +483,7 @@ class CoreBridge {
         clearSessionPresentation()
         closeCreationScope()
         clearClipboard()
-        access?.shutdown(); access = nil; binding = nil
-        writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
-        workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
+        closeSourceCapabilities()
         vaultURL = nil; readCapability = nil; readBookmark = nil; local = nil; selectionID = nil
         let status = revokeHostSources(retiringSelection)
         if let previousSelection,
@@ -494,6 +493,12 @@ class CoreBridge {
             ])
         }
         return status
+    }
+
+    private func closeSourceCapabilities() {
+        access?.shutdown(); access = nil; binding = nil
+        writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
+        workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
     }
 
     private func revokeHostSources(_ selection: String?) -> UInt32 {
