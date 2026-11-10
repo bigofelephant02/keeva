@@ -292,7 +292,7 @@ class CoreBridge {
         closeSessionScopes()
         closeRestoreUnlockScope()
         closeAttachmentScopes()
-        creationSelection?.close()
+        closeCreationScope()
         access?.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
     }
     private func applyAppearance() {
@@ -478,9 +478,9 @@ class CoreBridge {
         if !transferring { replaceLocationIntent() }
         closeSessionScopes()
         generation += 1
-        restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
+        closeRestoreUnlockScope()
         clearSessionPresentation()
-        creationSelection?.close(); creationSelection = nil
+        closeCreationScope()
         clearClipboard()
         access?.shutdown(); access = nil; binding = nil
         writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
@@ -522,6 +522,10 @@ class CoreBridge {
         restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
     }
 
+    private func closeCreationScope() {
+        creationSelection?.close(); creationSelection = nil
+    }
+
     private func closeAttachmentScopes() {
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportScope?.close(); attachmentExportScope = nil
@@ -547,7 +551,7 @@ class CoreBridge {
         if invalidatePending {
             generation += 1
             closeRestoreUnlockScope()
-            creationSelection?.close(); creationSelection = nil
+            closeCreationScope()
         }
         clearSessionPresentation()
         clearClipboard()
