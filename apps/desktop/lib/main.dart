@@ -2163,27 +2163,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         sessionController.authenticating ||
         sessionController.submittingPassword;
     final entry = documentEntry;
-    if (entry != null) {
-      final shouldLock = sessionActive || entry.busy ||
-          entry.vaultOpenFlow.restoring || creatingVault;
-      try {
-        if (shouldLock) entry.lock();
-      } finally {
-        password.clear();
-        if (shouldLock) creationDialog.close();
+    final shouldRetire = entry == null || sessionActive || entry.busy ||
+        entry.vaultOpenFlow.restoring || creatingVault;
+    try {
+      if (!shouldRetire) return;
+      if (entry != null) {
+        entry.lock();
+      } else {
+        sessionController.retireSession(
+          retainSelection: retainSelection,
+          revokeCapabilities: invalidateClipboardPresentation,
+        );
+        if (!retainSelection) navigationController.resetSession();
       }
-      return;
+    } finally {
+      password.clear();
+      if (shouldRetire) creationDialog.close();
     }
-    dismissEditor();
-    setState(() {
-      sessionController.retireSession(
-        retainSelection: retainSelection,
-        revokeCapabilities: invalidateClipboardPresentation,
-      );
-      if (!retainSelection) navigationController.resetSession();
-      busy = false;
-      error = null;
-    });
   }
 
   Future<void> lock({bool inspectRecovery = true}) async {
