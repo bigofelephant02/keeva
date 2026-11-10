@@ -1244,6 +1244,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return sessionController.initializeWorkspaceOnce(access, (sessionIsCurrent) {
       final started = operation;
       bool current() => mounted && sessionIsCurrent();
+      if (current()) password.clear();
       return navigationController.initializeWorkspace(
         access: access,
         groups: groupList,
@@ -1769,18 +1770,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             isCommandCurrent: isCurrent,
           ),
           quick: quick,
-          authenticate: (selection, restoring, isCurrent) async {
-            final receipt = await unlockSelectedVault(
-              access: unlockAccess,
-              selection: selection,
-              password: secret,
-              restore: restoring,
-              quick: quick,
-              isCurrent: isCurrent,
-            );
-            if (quick && isCurrent()) password.clear();
-            return receipt;
-          },
+          authenticate: (selection, restoring, isCurrent) => unlockSelectedVault(
+            access: unlockAccess,
+            selection: selection,
+            password: secret,
+            restore: restoring,
+            quick: quick,
+            isCurrent: isCurrent,
+          ),
           createWorkspace: (receipt, isCurrent, _) =>
               createWorkspaceAccess(receipt.session, isCurrent),
           onRejected: revokePresentation,

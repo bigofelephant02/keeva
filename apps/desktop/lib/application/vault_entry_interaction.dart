@@ -86,7 +86,6 @@ class VaultEntryInteraction {
     } finally {
       if (mounted && identical(authentication, attempt)) {
         authentication = null;
-        if (model.unlocked) password.clear();
       }
     }
   }
