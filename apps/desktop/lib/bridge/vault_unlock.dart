@@ -240,12 +240,15 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
       _unlockAttempt == _maximum)
     throw _staleUnlock();
   final attempt = 'vault-unlock-${++_unlockAttempt}';
+  final Future<VaultUnlockScope> Function(String, String) prepare =
+      restore ? access.prepareRecovery : access.prepareOrdinary;
+  final closeScope = restore ? access.endRecoveryScope : access.endOrdinaryScope;
   final VaultUnlockScope scope;
   try {
-    scope = await access.prepare(selection, attempt, restoring: restore);
+    scope = await prepare(selection, attempt);
   } catch (failure) {
     try {
-      await access.endScope(selection: selection, ticket: attempt, restoring: restore);
+      await closeScope(selection: selection, ticket: attempt);
     } on Exception {
       if (failure is! UnimplementedError) rethrow;
     } on UnimplementedError {
@@ -265,10 +268,9 @@ Future<VaultUnlockReceipt> unlockSelectedVault({
   var published = false, scopeEndRequested = false;
   Future<void> endScope() async {
     scopeEndRequested = true;
-    await access.endScope(
+    await closeScope(
       selection: selection,
       ticket: attempt,
-      restoring: restore,
       registration: restore ? recovery?.registration : ordinaryRegistration,
       registrationKnown: true,
     );

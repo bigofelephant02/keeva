@@ -39,7 +39,8 @@ final class RecoveryUnlockScope extends VaultUnlockScope {
 
 /// Transports the native file scope and the Rust receipts for an unlock.
 abstract interface class VaultUnlockAccess {
-  Future<VaultUnlockScope> prepare(String selection, String attempt, {required bool restoring});
+  Future<OrdinaryUnlockScope> prepareOrdinary(String selection, String attempt);
+  Future<RecoveryUnlockScope> prepareRecovery(String selection, String attempt);
   Future<bool> adoptWriter(
     BridgeEditingAuthorization receipt, {
     required String selection,
@@ -54,10 +55,15 @@ abstract interface class VaultUnlockAccess {
     int? writer,
     int? authority,
   });
-  Future<void> endScope({
+  Future<void> endOrdinaryScope({
     required String selection,
     required String ticket,
-    required bool restoring,
+    int? registration,
+    bool registrationKnown = false,
+  });
+  Future<void> endRecoveryScope({
+    required String selection,
+    required String ticket,
     int? registration,
     bool registrationKnown = false,
   });
@@ -86,51 +92,68 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
   }
 
   @override
-  Future<VaultUnlockScope> prepare(String selection, String attempt, {required bool restoring}) async {
+  Future<OrdinaryUnlockScope> prepareOrdinary(String selection, String attempt) async {
+    final reply = await _prepare('prepareUnlock', selection, attempt);
+    final unlockAttempt = reply.raw['unlockAttempt'];
+    final existingGrant = reply.raw['existingGrantRegistration'];
+    if (!_positive(unlockAttempt) ||
+        reply.raw['registration'] != null ||
+        (existingGrant != null && (!reply.editable || !_positive(existingGrant)))) {
+      throw _invalidScope();
+    }
+    return OrdinaryUnlockScope(
+      reply.host, reply.source, selection, attempt,
+      requestEditable: reply.editable,
+      unlockAttempt: unlockAttempt as int,
+      existingGrantRegistration: existingGrant as int?,
+    );
+  }
+
+  @override
+  Future<RecoveryUnlockScope> prepareRecovery(String selection, String attempt) async {
+    final reply = await _prepare('prepareRestoreUnlock', selection, attempt);
+    final registration = reply.raw['registration'];
+    if (!_positive(registration) || !reply.editable ||
+        reply.raw['unlockAttempt'] != null ||
+        reply.raw['existingGrantRegistration'] != null) {
+      throw _invalidScope();
+    }
+    return RecoveryUnlockScope(reply.host, reply.source, selection, attempt, registration as int);
+  }
+
+  Future<({Map<dynamic, dynamic> raw, int host, int source, bool editable})> _prepare(
+    String method,
+    String selection,
+    String attempt,
+  ) async {
     final Object? reply;
     try {
       reply = await channel.invokeMethod<Object>(
-        restoring ? 'prepareRestoreUnlock' : 'prepareUnlock',
+        method,
         {'selection': selection, 'attempt': attempt},
       );
     } on MissingPluginException {
       // TODO: Register scoped unlock methods on new hosts.
       throw UnimplementedError('Vault unlock scope provider is not registered for this host');
     }
-    final raw = reply is Map ? reply : null;
-    final host = raw?['host'], source = raw?['source'];
-    final ticket = raw?['ticket'], editable = raw?['requestEditable'];
-    final unlockAttempt = raw?['unlockAttempt'];
-    final registration = raw?['registration'];
-    final existingGrant = raw?['existingGrantRegistration'];
+    if (reply is! Map) throw _invalidScope();
+    final host = reply['host'], source = reply['source'];
+    final ticket = reply['ticket'], editable = reply['requestEditable'];
     if (!_positive(host) ||
         !_positive(source) ||
-        raw?['selection'] != selection ||
+        reply['selection'] != selection ||
         editable is! bool ||
         ticket is! String ||
         ticket.isEmpty ||
         ticket.length > 256 ||
-        ticket != attempt ||
-        (restoring
-            ? !_positive(registration) ||
-                editable != true ||
-                unlockAttempt != null ||
-                existingGrant != null
-            : !_positive(unlockAttempt) ||
-                registration != null ||
-                (existingGrant != null &&
-                    (editable != true || !_positive(existingGrant))))) {
-      throw PlatformException(code: 'invalid', message: '无法确认密码库文件，请重新打开');
+        ticket != attempt) {
+      throw _invalidScope();
     }
-    return restoring
-        ? RecoveryUnlockScope(host as int, source as int, selection, ticket, registration as int)
-        : OrdinaryUnlockScope(
-            host as int, source as int, selection, ticket,
-            requestEditable: editable,
-            unlockAttempt: unlockAttempt as int,
-            existingGrantRegistration: existingGrant as int?,
-          );
+    return (raw: reply, host: host as int, source: source as int, editable: editable);
   }
+
+  PlatformException _invalidScope() =>
+      PlatformException(code: 'invalid', message: '无法确认密码库文件，请重新打开');
 
   static bool _positive(Object? value) =>
       value is int && value > 0 && value <= 0x7fffffffffffffff;
@@ -179,16 +202,31 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
       });
 
   @override
-  Future<void> endScope({
+  Future<void> endOrdinaryScope({
     required String selection,
     required String ticket,
-    required bool restoring,
     int? registration,
     bool registrationKnown = false,
-  }) async {
+  }) => _endScope('endUnlockEditingScope', selection, ticket, registration, registrationKnown);
+
+  @override
+  Future<void> endRecoveryScope({
+    required String selection,
+    required String ticket,
+    int? registration,
+    bool registrationKnown = false,
+  }) => _endScope('endRestoreUnlockScope', selection, ticket, registration, registrationKnown);
+
+  Future<void> _endScope(
+    String method,
+    String selection,
+    String ticket,
+    int? registration,
+    bool registrationKnown,
+  ) async {
     // False means this exact attempt is already absent.
     await _acknowledge(
-      restoring ? 'endRestoreUnlockScope' : 'endUnlockEditingScope',
+      method,
       {'selection': selection, 'ticket': ticket, if (registrationKnown) 'registration': registration},
     );
   }
