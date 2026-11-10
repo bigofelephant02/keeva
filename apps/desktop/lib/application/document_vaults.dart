@@ -222,24 +222,25 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<bool> _run(
-    Future<void> Function(int generation) action,
+    Future<void> Function(bool Function() isCurrent) action,
   ) async {
     if (_disposed || busy) return false;
     final generation = _generation;
+    bool current() => !_disposed && generation == _generation;
     _setOperationBusy(true);
     try {
-      if (generation != _generation) return false;
-      await action(generation);
-      return generation == _generation;
+      if (!current()) return false;
+      await action(current);
+      return current();
     } on UnimplementedError {
       rethrow;
     } catch (e) {
-      if (generation == _generation) {
+      if (current()) {
         _reportOperationFailure(e);
       }
       return false;
     } finally {
-      if (generation == _generation) {
+      if (current()) {
         _setOperationBusy(false);
       }
     }
@@ -308,9 +309,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       throw UnimplementedError('VaultCreationAccess is not configured for this host');
     }
     var outcome = VaultCreationOutcome.retry;
-    await _run((generation) async {
-      bool active() =>
-          !_disposed && generation == _generation && (formIsCurrent?.call() ?? true);
+    await _run((currentOperation) async {
+      bool active() => currentOperation() && (formIsCurrent?.call() ?? true);
       final attempt = _creationAttempt;
       final resume = attempt?.isCurrent;
       final canResume = resume?.call() == true;
@@ -393,11 +393,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<bool> unlock(String password) async {
     if (selectedSource == null || _windowSession.connectionInterrupted) return false;
-    final completed = await _run((generation) async {
+    final completed = await _run((current) async {
       if (selectedSource == null || _windowSession.connectionInterrupted) return;
       await _unlock(
         password,
-        () => !_disposed && generation == _generation,
+        current,
         refreshSource: _refreshUnlockSource,
       );
     });
