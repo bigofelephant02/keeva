@@ -61,7 +61,6 @@ abstract interface class VaultEntryUseCase implements Listenable {
   bool get busy;
   String? get error;
   bool get canReselect;
-  bool get unlocked;
   Future<bool> open();
   Future<VaultCreationOutcome> create(
     String title,

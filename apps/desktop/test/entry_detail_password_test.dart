@@ -168,8 +168,6 @@ class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   bool get busy => false;
   @override
-  bool get unlocked => true;
-  @override
   bool get canReselect => false;
   @override
   String? get error => null;

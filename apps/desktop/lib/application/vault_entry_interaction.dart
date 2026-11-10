@@ -32,9 +32,9 @@ class VaultEntryInteraction {
 
   void listen() => model.addListener(changed);
 
-  void revokeSession({required bool passwordPending}) {
+  void revokeSession({required bool sessionActive}) {
     if (!mounted) return;
-    final shouldLock = passwordPending || model.unlocked || model.busy ||
+    final shouldLock = sessionActive || model.busy ||
         model.restoring || isCreating();
     try {
       if (shouldLock) model.lock();
@@ -58,7 +58,6 @@ class VaultEntryInteraction {
   bool get canChangeVault =>
       mounted && !model.busy && !isCreating();
   bool get canOpenSettings => !model.restoring && canChangeVault;
-  bool get canLock => mounted && (model.unlocked || model.busy);
 }
 
 /// Runs creation for a window whose existing host owns the selected source.

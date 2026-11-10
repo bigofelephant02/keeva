@@ -1020,7 +1020,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       open: open,
       hasOpenFeedback: () => (entry == null ? error : entry.model.error) != null,
       create: newVault,
-      canLock: () => mounted && (entry?.canLock ?? (token != null || busy)),
+      canLock: () => mounted && (token != null || busy || entryBusy),
       lock: lock,
     );
   }
@@ -1530,8 +1530,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         // A system picker can hide a locked window while selecting a file.
         if (token != null ||
             sessionController.authenticating ||
-            _passwordSubmission != null ||
-            documentEntry?.model.unlocked == true) {
+            _passwordSubmission != null) {
           unawaited(lock(inspectRecovery: false));
         } else {
           password.clear();
@@ -2188,11 +2187,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void retireToAuthentication({bool retainSelection = true}) {
-    final passwordPending = _passwordSubmission != null;
+    final sessionActive = token != null ||
+        sessionController.authenticating ||
+        _passwordSubmission != null;
     _passwordSubmission = null;
     final entry = documentEntry;
     if (entry != null) {
-      entry.revokeSession(passwordPending: passwordPending);
+      entry.revokeSession(sessionActive: sessionActive);
       return;
     }
     dismissEditor();

@@ -29,7 +29,6 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   bool canReselect = false;
   String? name;
   late WindowSessionController window;
-  @override
   bool unlocked = false;
   int creates = 0, locks = 0, unlocks = 0;
   bool rejectPassword = false;
