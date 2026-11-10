@@ -273,6 +273,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   WindowSession? _conflictExitApproval;
+  WindowSession? _conflictExitIntent;
 
   Future<void> resolveSaveConflict({
     required bool Function() isCurrent,
@@ -282,21 +283,23 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }) async {
     final session = value;
     bool current() => !_disposed && isCurrent() && identical(session, value);
-    if (!current()) return;
-    workspace?.blockDocumentWrites();
-    if (!await confirmExit(current) || !current()) return;
-    // A confirmed conflict exit may bypass saving only for this exact session.
-    _conflictExitApproval = session;
+    if (!current() || identical(_conflictExitIntent, session)) return;
+    _conflictExitIntent = session;
     try {
+      workspace?.blockDocumentWrites();
+      if (!await confirmExit(current) || !current()) return;
       if (exit == null) {
         // TODO: Supply application termination when bringing up each host.
         throw UnimplementedError('Application exit is not configured for this host');
       }
+      // A confirmed conflict exit may bypass saving only for this exact session
+      // while the corresponding platform termination request is in progress.
+      _conflictExitApproval = session;
       revokeBeforeExit?.call();
       await exit();
-    } catch (_) {
+    } finally {
       if (identical(_conflictExitApproval, session)) _conflictExitApproval = null;
-      rethrow;
+      if (identical(_conflictExitIntent, session)) _conflictExitIntent = null;
     }
   }
 
