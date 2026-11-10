@@ -2525,27 +2525,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     recordWorkspaceChange(immediate: true);
   }
 
-  void addWorkspaceTag(String raw) {
-    final tag = raw.trim();
-    if (tag.isEmpty ||
-        tag.length > 128 ||
-        tag.contains(';') ||
-        workspaceTags.contains(tag) ||
-        workspaceTags.length >= 64) {
-      return;
-    }
-    setState(() => workspaceTags = [...workspaceTags, tag]);
-    recordWorkspaceChange(immediate: true);
-  }
-
-  void removeWorkspaceTag(String tag) {
-    if (!workspaceTags.contains(tag)) return;
-    setState(
-      () => workspaceTags = workspaceTags.where((item) => item != tag).toList(),
-    );
-    recordWorkspaceChange(immediate: true);
-  }
-
   Future<void> addWorkspaceTotp() {
     final started = operation, instance = workspaceInstance;
     final fields = workspaceFields;

@@ -174,14 +174,6 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     );
   }
 
-  void chooseTag(String tag) {
-    chooseLocation(
-      const VaultNavigationLocation(VaultNavigationSection.all),
-      showContent: false,
-      tagFilter: tag.isEmpty ? null : tag,
-    );
-  }
-
   void clearTag() {
     if (state.tagFilter != null) {
       state = state.copyWith(clearTagFilter: true);
