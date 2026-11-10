@@ -687,11 +687,22 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   void retireSession({
     required bool retainSelection,
     VoidCallback? closeSource,
+    void Function(PlatformException)? onSourceRevocationFailure,
     VoidCallback? revokeCapabilities,
   }) {
     _passwordSubmission = null;
+    PlatformException? revocationFailure;
     try {
-      closeSource?.call();
+      if (closeSource != null) {
+        if (onSourceRevocationFailure == null) {
+          closeSource();
+        } else {
+          confirmLockRevocation(
+            closeSource,
+            onFailure: (failure) => revocationFailure = failure,
+          );
+        }
+      }
     } finally {
       if (!retainSelection) _connectionInterrupted = false;
       clearSession(
@@ -701,6 +712,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         revokeCapabilities: revokeCapabilities,
       );
       _resetNavigation?.call();
+    }
+    if (revocationFailure case final failure?) {
+      onSourceRevocationFailure?.call(failure);
     }
   }
 
