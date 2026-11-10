@@ -181,10 +181,28 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     _ownedTokens.clear();
     _grant = null;
     if (grant != null) {
-      unawaited(grant.writer.releaseStaging(grant.session, tokens).catchError(
+      unawaited(_releaseGrant(grant.writer, grant.session, tokens).catchError(
         (Object _) {},
         test: (error) => error is Exception,
       ));
+    }
+  }
+
+  Future<void> _releaseGrant(
+    AttachmentWriteAccess writer,
+    BridgeUnlockState session,
+    List<String> tokens,
+  ) async {
+    try {
+      await discardWorkspaceAttachmentTokens(
+        session,
+        tokens,
+        access: writer,
+        // The editor may already be gone. Rust checks the original grant.
+        isCurrent: () => true,
+      );
+    } finally {
+      await writer.close(session);
     }
   }
 

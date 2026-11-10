@@ -332,10 +332,6 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   }
 
   @override
-  Future<void> releaseStaging(BridgeUnlockState session, Iterable<String> tokens) =>
-      close(session);
-
-  @override
   Future<void> close(BridgeUnlockState session) {
     if (_owner != null && _owner != _identity(session)) {
       return Future<void>.error(PlatformException(

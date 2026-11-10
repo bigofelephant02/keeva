@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/draft_attachments.dart';
 import 'package:keeplune/application/draft_lifecycle.dart';
+import 'synthetic_macos_host.dart' show coreChannel;
 
 const item = DraftAttachment(
   name: 'synthetic.bin',
@@ -38,11 +39,16 @@ void main() {
     const channel = MethodChannel('test/draft-staging-withdrawal');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'discardStagedAttachment');
-      discarded.add((call.arguments as Map)['token'] as String);
-      return true;
+      expect(call.method, 'saveScopeIdentity');
+      return {'host': 1, 'handle': 2, 'epoch': 3, 'writer': 4, 'registration': 5};
+    });
+    messenger.setMockMethodCallHandler(coreChannel, (call) async {
+      expect(call.method, 'syntheticDiscardStagedAttachments');
+      discarded.addAll((call.arguments as Map)['tokens'].cast<String>());
+      return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
     return MacosSafeWriteAccess(
       channel,
       () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),

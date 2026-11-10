@@ -82,9 +82,6 @@ typedef DocumentSaveAccessFactory = SafeWriteAccess Function(
 
 abstract interface class AttachmentWriteAccess implements SafeWriteAccess {
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session);
-
-  /// Retires the staged files and any temporary authority that owns them.
-  Future<void> releaseStaging(BridgeUnlockState session, Iterable<String> tokens);
 }
 
 typedef SessionSaveAccessFactory = SafeWriteAccess Function(
@@ -166,9 +163,4 @@ class MacosSafeWriteAccess extends ChannelSafeWriteAccess
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async =>
       ChannelAttachmentStagingAccess(channel, session);
 
-  @override
-  Future<void> releaseStaging(BridgeUnlockState session, Iterable<String> tokens) async {
-    final staging = ChannelAttachmentStagingAccess(channel, session);
-    await Future.wait(tokens.map(staging.discard));
-  }
 }
