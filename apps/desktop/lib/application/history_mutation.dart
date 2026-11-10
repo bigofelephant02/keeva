@@ -18,7 +18,6 @@ class HistoryMutation {
     required Future<int> Function(void Function(int) recordAccepted) execute,
     required Future<void> Function(int) save,
     required void Function() onAccepted,
-    required void Function() onSaved,
     required void Function() onConflict,
     void Function()? onUnconfirmed,
   }) async {
@@ -52,7 +51,6 @@ class HistoryMutation {
       );
       if (!isCurrent()) return failed();
       if (saved) {
-        onSaved();
         return const HistoryRestoreSaveResult(saved: true, staged: true);
       }
       return failed(staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试');

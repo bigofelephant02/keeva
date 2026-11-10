@@ -324,7 +324,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSessionCurrent,
     required bool Function() isCommandCurrent,
     required void Function(bool dirty) onStaged,
-    Future<void> Function(int revision)? saveRevision,
+    required Future<void> Function(int revision) saveRevision,
   }) {
     bool sessionCurrent() => isSessionCurrent() && snapshot.matches(session);
     bool current() => active && sessionCurrent() && isCommandCurrent();
@@ -350,8 +350,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
           onCommitted: (result) => coordinator.recordAccepted(result, onStaged),
         );
       },
-      save: saveRevision ??
-          (revision) => saveDocument(BigInt.from(revision), isCommandCurrent: current),
+      save: saveRevision,
       onStaged: onStaged,
     );
   }
@@ -442,7 +441,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isCommandCurrent,
     required Future<String?> Function(bool staged) prepare,
     required void Function() onAccepted,
-    required void Function() onSaved,
+    required Future<void> Function(int revision) saveRevision,
     required void Function() onConflict,
     void Function()? onUnconfirmed,
   }) {
@@ -457,12 +456,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         id, revision, index, deleting: deleting, isSelected: current,
         recordAccepted: recordAccepted,
       ),
-      save: (accepted) => saveDocument(
-        BigInt.from(accepted),
-        isCommandCurrent: current,
-      ),
+      save: saveRevision,
       onAccepted: onAccepted,
-      onSaved: onSaved,
       onConflict: onConflict,
       onUnconfirmed: onUnconfirmed,
     );

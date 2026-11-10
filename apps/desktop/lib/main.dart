@@ -4271,10 +4271,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               setState(() => dirty = true);
             }
           },
-          onSaved: () {
-            clearSavedMutation(history.receipt);
-            setState(() => dirty = pendingWorkspaceSave != null);
-          },
+          saveRevision: (accepted) => saveBoundSession(
+            current,
+            expectedRevision: accepted,
+            isCommandCurrent: currentHistory,
+          ),
           onConflict: () {
             conflict = true;
             Navigator.pop(dialog, false);
