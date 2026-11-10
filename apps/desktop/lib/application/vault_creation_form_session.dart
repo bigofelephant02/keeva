@@ -18,6 +18,9 @@ typedef VaultCreationFormSession = ({
   Future<void> Function() close,
 });
 
+bool shouldRetireCreationDestination(VaultCreationOutcome outcome) =>
+    outcome != VaultCreationOutcome.opened && !outcome.keepsDestination;
+
 class VaultCreationDestination {
   VaultCreationDestination({
     required VaultCreationAccess access,
@@ -123,17 +126,30 @@ VaultCreationFormSession bindScopedVaultCreation({
   required ValueChanged<PlatformException> onFailure,
 }) {
   final originalSelection = openFlow.currentSelection;
-  final creation = VaultCreationDestination(
-    access: access,
-    originalSelection: originalSelection,
-    isCurrent: () => isCurrent() && openFlow.currentSelection == originalSelection,
-  );
+  VaultCreationDestination? destination;
+  bool closed = false;
+
+  Future<void> finish(VaultCreationDestination creation) async {
+    try {
+      await creation.finish();
+    } finally {
+      if (identical(destination, creation)) destination = null;
+    }
+  }
 
   return (
     submit: (title, password, formCurrent) async {
-      bool current() => isCurrent() && formCurrent();
+      bool current() => !closed && isCurrent() && formCurrent();
+      if (!current()) return null;
+      final creation = destination ??= VaultCreationDestination(
+        access: access,
+        originalSelection: originalSelection,
+        isCurrent: () =>
+            !closed && isCurrent() && openFlow.currentSelection == originalSelection,
+      );
+      VaultCreationSubmission? result;
       try {
-        return await submitCreatedVault(
+        result = await submitCreatedVault(
           destination: creation,
           openFlow: openFlow,
           session: session,
@@ -141,20 +157,37 @@ VaultCreationFormSession bindScopedVaultCreation({
           password: password,
           canOpen: formCurrent,
           isCurrent: current,
-          finishTransfer: creation.finish,
+          finishTransfer: () => finish(creation),
           afterAdoption: (_) => onAdopted(password),
         );
       } on PlatformException catch (failure) {
         if (!current()) return null;
-        return (
+        result = (
           outcome: nextVaultCreationOutcome(creation.attempt, failure: failure),
           error: failure.message ?? '无法打开新建的密码库。',
         );
       }
+      if (result == null || result.outcome == VaultCreationOutcome.opened) return result;
+      if (!current()) return null;
+      if (identical(destination, creation) && shouldRetireCreationDestination(result.outcome)) {
+        try {
+          await finish(creation);
+        } on PlatformException catch (failure) {
+          if (!current()) return null;
+          return (
+            outcome: nextVaultCreationOutcome(null, failure: failure),
+            error: failure.message ?? '无法确认创建操作已取消。',
+          );
+        }
+      }
+      return current() ? result : null;
     },
     close: () async {
+      closed = true;
+      final creation = destination;
+      if (creation == null) return;
       try {
-        await creation.finish();
+        await finish(creation);
       } on PlatformException catch (failure) {
         if (isCurrent()) onFailure(failure);
       }

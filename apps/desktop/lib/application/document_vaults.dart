@@ -16,7 +16,7 @@ import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import 'vault_creation_form_session.dart'
     show VaultCreationDestination, VaultCreationSubmission, VaultCreationFormSession,
-        prepareVaultCreationSelection, submitCreatedVault;
+        prepareVaultCreationSelection, shouldRetireCreationDestination, submitCreatedVault;
 import 'window_session.dart';
 
 import 'dart:async';
@@ -337,7 +337,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       } on PlatformException catch (failure) {
         if (!active()) return;
         final outcome = nextVaultCreationOutcome(_creation?.attempt, failure: failure);
-        if (!outcome.keepsDestination) cancelCreation();
+        if (shouldRetireCreationDestination(outcome)) cancelCreation();
         result = (
           outcome: outcome,
           error: vaultFileFailureFeedback(failure)?.message ?? _message(failure),
@@ -400,7 +400,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
       );
       if (result != null && result.outcome != VaultCreationOutcome.opened && current()) {
-        if (identical(_creation?.attempt, creation) && !result.outcome.keepsDestination) {
+        if (identical(_creation?.attempt, creation) &&
+            shouldRetireCreationDestination(result.outcome)) {
           await _finishCreation();
         }
         if (!current()) return null;
