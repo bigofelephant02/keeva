@@ -146,30 +146,39 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
   }
 
   @override
-  Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) async {
-    final registration = await _invokeScope<int>(
-      'prepareDocumentRecoveryReadScope',
-      {'selection': selection, 'host': host.toInt(), 'source': source.toInt()},
-    );
-    if (registration == null || registration <= 0) {
-      throw PlatformException(code: 'recovery_unavailable');
-    }
-    return registration;
-  }
+  Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) =>
+      _openRecoveryScope(
+        'prepareDocumentRecoveryReadScope', selection, host, source,
+        invalidCode: 'recovery_unavailable',
+      );
 
   @override
   Future<void> closeRecoveryRead(BigInt host, int registration) =>
       _closeRecoveryScope('closeDocumentRecoveryReadScope', host, registration);
 
   @override
-  Future<int> openRestoreScope(String selection, BigInt host, BigInt source) async {
-    final registration = await _invokeScope<int>('prepareDocumentRestoreScope', {
+  Future<int> openRestoreScope(String selection, BigInt host, BigInt source) =>
+      _openRecoveryScope(
+        'prepareDocumentRestoreScope', selection, host, source,
+        invalidCode: 'core_1',
+        invalidMessage: '无法确认密码库恢复目录授权。',
+      );
+
+  Future<int> _openRecoveryScope(
+    String method,
+    String selection,
+    BigInt host,
+    BigInt source, {
+    required String invalidCode,
+    String? invalidMessage,
+  }) async {
+    final registration = await _invokeScope<Object>(method, {
       'selection': selection,
       'host': host.toInt(),
       'source': source.toInt(),
     });
-    if (registration == null || registration <= 0) {
-      throw PlatformException(code: 'core_1', message: '无法确认密码库恢复目录授权。');
+    if (registration is! int || registration <= 0) {
+      throw PlatformException(code: invalidCode, message: invalidMessage);
     }
     return registration;
   }
