@@ -646,12 +646,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     try {
       await abandonVaultUnlockReceipt(receipt, revokePresentation: onRejected);
     } catch (_) {
-      if (!_disposed &&
-          identical(value, window) &&
-          selectedSource == receipt.session.selection &&
-          (window.session == null || identical(window.session, receipt.session))) {
-        requireReopeningAfterConnectionLoss();
-      }
+      _markSourceRevocationFailure(
+        window,
+        receipt.session.selection,
+        (session) => identical(session, receipt.session),
+      );
       rethrow;
     } finally {
       if (!_disposed && identical(value.session, receipt.session)) {
@@ -666,17 +665,31 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required String selection,
     required VoidCallback closeSource,
   }) {
+    final window = value;
+    bool ownsSource(BridgeUnlockState session) =>
+        session.host == host && session.selection == selection;
     try {
       closeSource();
     } catch (_) {
-      if (!_disposed && selectedSource == selection) {
-        requireReopeningAfterConnectionLoss();
-      }
+      _markSourceRevocationFailure(window, selection, ownsSource);
       rethrow;
     } finally {
-      if (!_disposed && value.session?.host == host) {
+      final session = value.session;
+      if (!_disposed && session != null && ownsSource(session)) {
         clearSession(preserveVaultTitle: true);
       }
+    }
+  }
+
+  void _markSourceRevocationFailure(
+    WindowSession window,
+    String selection,
+    bool Function(BridgeUnlockState) ownsSource,
+  ) {
+    final session = window.session;
+    if (!_disposed && identical(value, window) && selectedSource == selection &&
+        (session == null || ownsSource(session))) {
+      requireReopeningAfterConnectionLoss();
     }
   }
 
