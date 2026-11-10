@@ -81,6 +81,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   final void Function(String) _onRememberFailure;
 
   final _pendingReleases = <String>{};
+  final _releasesInProgress = <String, Future<void>>{};
   int _revision = 0;
   int _selectionIntent = 0;
   bool _restoring = true;
@@ -295,11 +296,22 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   Future<void> releaseUnretained(T selected) =>
       releaseUnretainedSelection(selected.selection);
 
-  Future<void> releaseUnretainedSelection(String id) async {
-    if (_retainedSelection() == id) return;
+  Future<void> releaseUnretainedSelection(String id) {
+    if (_retainedSelection() == id) return Future.value();
     final operation = _windowOperation();
-    bool current() => _windowOperation() == operation && _retainedSelection() != id;
     _pendingReleases.add(id);
+    return _releasesInProgress.putIfAbsent(
+      id,
+      () => Future<void>.microtask(() => _releaseSelection(id, operation))
+          .whenComplete(() {
+            _releasesInProgress.remove(id);
+          }),
+    );
+  }
+
+  Future<void> _releaseSelection(String id, int operation) async {
+    if (_retainedSelection() == id) return;
+    bool current() => _windowOperation() == operation && _retainedSelection() != id;
     try {
       await _files.release(id);
       _pendingReleases.remove(id);
