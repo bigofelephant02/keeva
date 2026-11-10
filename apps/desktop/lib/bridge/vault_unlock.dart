@@ -413,33 +413,16 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
       try {
         if (!scopeEndRequested) await endScope();
       } finally {
-          if (!published &&
-              unlocked != null &&
-              _matchesUnlockReceipt(unlocked, host, source)) {
-            if (unlocked.sessionHandle <= _maximumHandle &&
-                unlocked.epoch <= _maximumHandle) {
-              await revokeVaultUnlockResult(
-                access,
-                VaultUnlockReceipt(
-                  BridgeUnlockState(
-                    selection: selection,
-                    host: unlocked.host.toInt(),
-                    handle: unlocked.sessionHandle.toInt(),
-                    epoch: unlocked.epoch.toInt(),
-                    editable: unlocked.editable,
-                  ),
-                  writer: verifiedRecoveryWriter?.toInt(),
-                ),
-              );
-            } else {
-              await _abandonRustUnlock(
-                host: unlocked.host,
-                handle: unlocked.sessionHandle,
-                epoch: unlocked.epoch,
-                writer: verifiedRecoveryWriter,
-              );
-            }
+          if (!published && unlocked != null) {
+            await abandonUnpublishedUnlock(
+              unlocked,
+              host: host,
+              source: source,
+              verifiedRecoveryWriter: verifiedRecoveryWriter,
+              presentation: (access: access, selection: selection),
+            );
           }
+        }
       }
     }
   }
@@ -470,18 +453,38 @@ Future<void> abandonVaultUnlockReceipt(VaultUnlockReceipt result) {
   );
 }
 
-/// An unpublishable receipt can retire its own session without trusting any
-/// unverified writer fields or converting Rust handles to platform integers.
+/// Retire only the session returned for the expected Rust host and source.
 Future<void> abandonUnpublishedUnlock(
   frb.BridgeVaultUnlock receipt, {
   required BigInt host,
   required BigInt source,
+  BigInt? verifiedRecoveryWriter,
+  ({VaultUnlockAccess access, String selection})? presentation,
 }) async {
   if (!_matchesUnlockReceipt(receipt, host, source)) return;
+  if (presentation != null &&
+      receipt.sessionHandle <= _maximumHandle &&
+      receipt.epoch <= _maximumHandle) {
+    await revokeVaultUnlockResult(
+      presentation.access,
+      VaultUnlockReceipt(
+        BridgeUnlockState(
+          selection: presentation.selection,
+          host: host.toInt(),
+          handle: receipt.sessionHandle.toInt(),
+          epoch: receipt.epoch.toInt(),
+          editable: receipt.editable,
+        ),
+        writer: verifiedRecoveryWriter?.toInt(),
+      ),
+    );
+    return;
+  }
   await _abandonRustUnlock(
     host: host,
     handle: receipt.sessionHandle,
     epoch: receipt.epoch,
+    writer: verifiedRecoveryWriter,
   );
 }
 
