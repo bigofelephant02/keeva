@@ -620,7 +620,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final entryList = WorkspaceEntryListState();
   int get offset => entryList.offset;
   int get total => entryList.total;
-  int get searchRequest => entryList.request;
   WindowSessionController get sessionController =>
       ref.read(windowSessionProvider);
   // Late callbacks may inspect these after unmount; never read a disposed ref.
