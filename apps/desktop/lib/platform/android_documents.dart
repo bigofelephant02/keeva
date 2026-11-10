@@ -7,7 +7,7 @@ class AndroidDocumentFiles implements DocumentFiles {
   const AndroidDocumentFiles();
   static const _channel = MethodChannel('dev.keeplune/documents');
   Future<Map<Object?, Object?>?> _call(String method, [Object? args]) async {
-    final reply = await _invoke(method, () => _channel.invokeMethod<Object>(method, args));
+    final reply = await _invoke(method, args);
     if (reply == null) return null;
     if (reply is! Map<Object?, Object?>) {
       throw const PlatformFailure('invalid', '无法确认所选文件，请重新选择');
@@ -15,9 +15,9 @@ class AndroidDocumentFiles implements DocumentFiles {
     return reply;
   }
 
-  Future<T> _invoke<T>(String method, Future<T> Function() invoke) async {
+  Future<Object?> _invoke(String method, [Object? arguments]) async {
     try {
-      return await invoke();
+      return await _channel.invokeMethod<Object>(method, arguments);
     } on MissingPluginException {
       // TODO: Register document file methods on the Android host.
       throw UnimplementedError('Android document method $method is not registered');
@@ -44,10 +44,7 @@ class AndroidDocumentFiles implements DocumentFiles {
 
   @override
   Future<void> remember(String selectionId) async {
-    final saved = await _invoke(
-      'remember',
-      () => _channel.invokeMethod<Object>('remember', {'id': selectionId}),
-    );
+    final saved = await _invoke('remember', {'id': selectionId});
     if (saved != true) {
       throw const PlatformFailure('invalid', '未能保存上次打开的密码库');
     }
@@ -55,10 +52,7 @@ class AndroidDocumentFiles implements DocumentFiles {
 
   @override
   Future<String?> lastOpened() async {
-    final id = await _invoke(
-      'lastOpened',
-      () => _channel.invokeMethod<Object>('lastOpened'),
-    );
+    final id = await _invoke('lastOpened');
     if (id == null) return null;
     if (id is! String || id.trim().isEmpty) {
       throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
@@ -67,16 +61,15 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<SelectedDocument> reopen(String id, {String? currentSelection}) async {
-    final raw = await _call('reopen', {'id': id});
-    if (raw == null)
-      throw const PlatformFailure('file_access', '文件访问已失效，请重新选择密码库。');
-    return _decode(raw);
-  }
+  Future<SelectedDocument> reopen(String id, {String? currentSelection}) =>
+      _readSelection('reopen', id);
 
   @override
-  Future<SelectedDocument> refresh(String selectionId) async {
-    final raw = await _call('refresh', {'id': selectionId});
+  Future<SelectedDocument> refresh(String selectionId) =>
+      _readSelection('refresh', selectionId);
+
+  Future<SelectedDocument> _readSelection(String method, String id) async {
+    final raw = await _call(method, {'id': id});
     if (raw == null) {
       throw const PlatformFailure('file_access', '文件访问已失效，请重新选择密码库。');
     }
@@ -85,10 +78,7 @@ class AndroidDocumentFiles implements DocumentFiles {
 
   @override
   Future<bool> release(String id) async {
-    final released = await _invoke(
-      'release',
-      () => _channel.invokeMethod<Object>('release', {'id': id}),
-    );
+    final released = await _invoke('release', {'id': id});
     if (released is! bool) {
       throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
     }
