@@ -369,7 +369,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           },
           afterAdoption: (retained) async {
             try {
-              await _unlock(password, retained);
+              await _windowSession.submitPassword(() => _unlock(password, retained));
             } on UnimplementedError {
               rethrow;
             } catch (failure) {

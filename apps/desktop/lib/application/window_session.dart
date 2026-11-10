@@ -97,6 +97,20 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   ({Object identity, int operation})? _authentication;
   bool get authenticating => _authentication?.operation == value.operation;
 
+  Object? _passwordSubmission;
+  bool get submittingPassword => _passwordSubmission != null;
+
+  Future<void> submitPassword(Future<void> Function() authenticate) async {
+    if (_disposed || submittingPassword) return;
+    final submission = Object();
+    _passwordSubmission = submission;
+    try {
+      await authenticate();
+    } finally {
+      if (identical(_passwordSubmission, submission)) _passwordSubmission = null;
+    }
+  }
+
   /// Opaque selection identity and its file label, retained while locked.
   ({String id, String? filename})? _selection;
   String? get selectedSource => _selection?.id;
@@ -606,6 +620,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     VoidCallback? closeSource,
     VoidCallback? revokeCapabilities,
   }) {
+    _passwordSubmission = null;
     try {
       closeSource?.call();
     } finally {

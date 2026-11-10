@@ -659,7 +659,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   VaultEntryInteraction? documentEntry;
-  Object? _passwordSubmission;
   bool get entryBusy => documentEntry?.model.busy ?? false;
   VaultOpening get openingFlow => documentEntry?.model.vaultOpenFlow ?? vaultOpenFlow;
   bool get windowEntryBusy =>
@@ -1542,7 +1541,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         // A system picker can hide a locked window while selecting a file.
         if (token != null ||
             sessionController.authenticating ||
-            _passwordSubmission != null) {
+            sessionController.submittingPassword) {
           unawaited(lock(inspectRecovery: false));
         } else {
           password.clear();
@@ -1692,19 +1691,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> unlock(String secret) async {
-    if (windowEntryBusy || editing || _passwordSubmission != null) return;
-    final submission = Object();
-    _passwordSubmission = submission;
-    try {
+    if (windowEntryBusy || editing) return;
+    await sessionController.submitPassword(() async {
       final model = documentEntry?.model;
       if (model == null) {
         await unlockScopedWithPassword(secret);
       } else {
         await model.unlock(secret);
       }
-    } finally {
-      if (identical(_passwordSubmission, submission)) _passwordSubmission = null;
-    }
+    });
   }
 
   Future<void> unlockScopedWithPassword(String password) {
@@ -2192,8 +2187,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void retireToAuthentication({bool retainSelection = true}) {
     final sessionActive = token != null ||
         sessionController.authenticating ||
-        _passwordSubmission != null;
-    _passwordSubmission = null;
+        sessionController.submittingPassword;
     final entry = documentEntry;
     if (entry != null) {
       entry.revokeSession(sessionActive: sessionActive);
@@ -3164,7 +3158,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: currentIntent,
         onAdopted: (password) {
           setState(() => editing = false);
-          return unlockScopedWithPassword(password);
+          return sessionController.submitPassword(
+            () => unlockScopedWithPassword(password),
+          );
         },
         onFailure: (error) => setState(() => failure(error)),
       );
