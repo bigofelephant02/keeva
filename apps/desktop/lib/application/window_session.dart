@@ -153,6 +153,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   bool _connectionInterrupted = false;
   bool get connectionInterrupted => _connectionInterrupted;
+  bool get canAuthenticateSelection =>
+      !_disposed && !_connectionInterrupted && selectedSource != null;
 
   void requireReopeningAfterConnectionLoss() {
     _connectionInterrupted = true;
@@ -384,7 +386,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }) async {
     if (_disposed || !isCurrent()) return null;
     final selection = selectedSource;
-    if (selection == null || connectionInterrupted) {
+    if (selection == null || !canAuthenticateSelection) {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
     }
     final operation = value.operation;

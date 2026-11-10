@@ -389,9 +389,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<bool> unlock(String password) async {
-    if (selectedSource == null || _windowSession.connectionInterrupted) return false;
+    if (!_windowSession.canAuthenticateSelection) return false;
     final completed = await _run((current) async {
-      if (selectedSource == null || _windowSession.connectionInterrupted) return;
+      if (!_windowSession.canAuthenticateSelection) return;
       await _unlock(
         password,
         current,

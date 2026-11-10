@@ -1715,7 +1715,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     required VaultAuthentication authenticate,
     required VaultAuthentication? authenticateRecovery,
   }) async {
-    if (sessionController.connectionInterrupted) return;
+    if (!sessionController.canAuthenticateSelection) return;
     final selection = sourceSelection;
     final started = advanceKeepingWorkspace();
     try {
