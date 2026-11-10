@@ -83,8 +83,10 @@ pub unsafe extern "C" fn kl_local_new_create(
         let r = request(owner, handle)?;
         let name = unsafe { text(name, name_len, 255)? };
         let title = unsafe { text(title, title_len, 4096)? };
-        let credentials =
-            unsafe { credentials(password, password_len, keyfile, keyfile_len, flags)? };
+        validate_unlock_credential_flags(flags, password, password_len, keyfile, keyfile_len)?;
+        let credentials = unsafe {
+            read_unlock_credentials(flags, password, password_len, keyfile, keyfile_len)?
+        };
         let (fd, fence) = unsafe { scope(destination)? };
         let state =
             AuthorizedFileState::new(fd, name, &fence).map_err(|e| fence.error(storage(e)))?;

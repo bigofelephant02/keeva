@@ -480,10 +480,10 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         return;
       }
       if (!canRestore()) return;
-      if (locator != null) {
+      if (locator case final String savedLocator) {
         await _requestOpen(
           readLocation: (selection) => _readExisting(
-            () => _files.reopen(locator, currentSelection: selection),
+            () => _files.reopen(savedLocator, currentSelection: selection),
           ),
           startupIsCurrent: startupIsCurrent,
         );

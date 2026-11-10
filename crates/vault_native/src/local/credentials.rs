@@ -17,7 +17,9 @@ pub unsafe extern "C" fn kl_local_change_credentials(
 ) -> u32 {
     guard(|| unsafe {
         let c = context(owner, context_handle)?;
-        let credentials = credentials(password, password_len, keyfile, keyfile_len, flags)?;
+        validate_unlock_credential_flags(flags, password, password_len, keyfile, keyfile_len)?;
+        let credentials =
+            read_unlock_credentials(flags, password, password_len, keyfile, keyfile_len)?;
         change_credentials_scoped(&c, recovery, credentials, revision).map(|_| ())
     })
 }

@@ -168,7 +168,8 @@ VaultCreationFormSession bindScopedVaultCreation({
               )
             : null;
       }
-      if (intent == null || !intent()) return null;
+      final currentIntent = intent;
+      if (currentIntent == null || !currentIntent()) return null;
       var creation = destination;
       if (creation == null) {
         operation = session.advanceKeepingWorkspace();
@@ -177,7 +178,7 @@ VaultCreationFormSession bindScopedVaultCreation({
           access: access,
           originalSelection: originalSelection,
           isCurrent: () =>
-              intent() && openFlow.currentSelection == originalSelection,
+              currentIntent() && openFlow.currentSelection == originalSelection,
         );
         destination = creation;
       }
@@ -190,7 +191,7 @@ VaultCreationFormSession bindScopedVaultCreation({
           title: title,
           password: password,
           canOpen: formCurrent,
-          isCurrent: intent,
+          isCurrent: currentIntent,
           finishTransfer: () => finish(activeDestination),
           afterAdoption: (_) => onAdopted(password),
         );

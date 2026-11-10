@@ -155,7 +155,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   VaultCreationDestination? _creation;
   final WindowSessionController _windowSession;
   int get _generation => _windowSession.value.operation;
-  late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>.forWindow(
+  @override
+  late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>.forWindow(
     session: _windowSession,
     isWindowActive: () => !_disposed,
     files: files,

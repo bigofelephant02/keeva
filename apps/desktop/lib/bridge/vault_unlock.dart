@@ -412,15 +412,14 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
       try {
         if (!scopeEndRequested) await endScope();
       } finally {
-          if (!published && unlocked != null) {
-            await abandonUnpublishedUnlock(
-              unlocked,
-              host: host,
-              source: source,
-              verifiedWriter: recoveryAuthority?.writer,
-              presentation: (access: access, selection: selection),
-            );
-          }
+        if (!published && unlocked != null) {
+          await abandonUnpublishedUnlock(
+            unlocked,
+            host: host,
+            source: source,
+            verifiedWriter: recoveryAuthority?.writer,
+            presentation: (access: access, selection: selection),
+          );
         }
       }
     }
