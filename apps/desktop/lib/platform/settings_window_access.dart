@@ -7,8 +7,11 @@ abstract interface class SettingsWindowAccess {
     required String presentation,
     required String operation,
   });
-  Future<Map<String, dynamic>?> changeBackupLocation({
-    required bool useDefault,
+  Future<Map<String, dynamic>?> chooseBackupLocation({
+    required String presentation,
+    required String operation,
+  });
+  Future<Map<String, dynamic>> useDefaultBackupLocation({
     required String presentation,
     required String operation,
   });
@@ -75,16 +78,22 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
   );
 
   @override
-  Future<Map<String, dynamic>?> changeBackupLocation({
-    required bool useDefault,
+  Future<Map<String, dynamic>?> chooseBackupLocation({
     required String presentation,
     required String operation,
-  }) {
-    final arguments = {'presentation': presentation, 'operation': operation};
-    return useDefault
-        ? _requiredSnapshot('useDefaultBackupLocation', arguments)
-        : _snapshot('chooseBackupLocation', arguments);
-  }
+  }) => _snapshot('chooseBackupLocation', {
+    'presentation': presentation,
+    'operation': operation,
+  });
+
+  @override
+  Future<Map<String, dynamic>> useDefaultBackupLocation({
+    required String presentation,
+    required String operation,
+  }) => _requiredSnapshot('useDefaultBackupLocation', {
+    'presentation': presentation,
+    'operation': operation,
+  });
 
   @override
   Future<bool> changeQuickUnlock(bool enabled, {required String presentation}) async {

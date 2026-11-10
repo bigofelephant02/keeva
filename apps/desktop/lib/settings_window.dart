@@ -10,6 +10,11 @@ import 'preferences_dialog.dart';
 
 import 'platform/settings_window_access.dart';
 
+typedef _BackupLocationAction = Future<Map<String, dynamic>?> Function({
+  required String presentation,
+  required String operation,
+});
+
 // Decode without mutating presentation. A failed/foreign reconciliation must
 // never invalidate the current window or replace its pending form input.
 typedef _SettingsSnapshot = ({
@@ -268,13 +273,13 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     return snapshot?.presentation == origin ? snapshot : null;
   }
 
-  Future<void> changeBackupLocation({bool useDefault = false}) {
+  Future<void> changeBackupLocation(_BackupLocationAction action) {
     if (saving || changingLocation || backupLocation?.canChange != true)
       return Future<void>.value();
-    return pendingWork.run(() => performLocationChange(useDefault));
+    return pendingWork.run(() => performLocationChange(action));
   }
 
-  Future<void> performLocationChange(bool useDefault) async {
+  Future<void> performLocationChange(_BackupLocationAction action) async {
     final origin = presentation;
     if (origin == null) return;
     final started = ++locationRevision,
@@ -288,8 +293,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       locationError = null;
     });
     try {
-      final raw = await widget.access.changeBackupLocation(
-        useDefault: useDefault,
+      final raw = await action(
         presentation: origin,
         operation: operation,
       );
@@ -462,9 +466,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
                             quickUnlock?.working != true,
                         backupLocation: backupLocation,
                         onChooseBackupLocation: () =>
-                            unawaited(changeBackupLocation()),
+                            unawaited(changeBackupLocation(widget.access.chooseBackupLocation)),
                         onUseDefaultBackupLocation: () =>
-                            unawaited(changeBackupLocation(useDefault: true)),
+                            unawaited(changeBackupLocation(widget.access.useDefaultBackupLocation)),
                         onChanged: save,
                         quickUnlockAvailable: quickUnlockAvailable,
                         quickUnlock: quickUnlock,
