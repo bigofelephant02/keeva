@@ -245,11 +245,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     onOpeningChanged: () {
       if (mounted) setState(() {});
     },
-    onSelectingChanged: (selecting) => setState(() {
-      if (selecting) {
-        error = null;
-        vaultReselectionAvailable = false;
-      }
+    onSelectionStarted: () => setState(() {
+      error = null;
+      vaultReselectionAvailable = false;
     }),
     onOpenFailure: (issue) {
       final failure = switch (issue) {

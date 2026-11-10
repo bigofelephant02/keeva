@@ -41,7 +41,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required bool Function() canOpen,
     required void Function(Object) onOpenFailure,
     void Function()? onOpeningChanged,
-    void Function(bool)? onSelectingChanged,
+    void Function()? onSelectionStarted,
     int Function()? advanceSelection,
     required String? Function() currentSelection,
     required String? Function() retainedSelection,
@@ -56,7 +56,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
        _canOpen = canOpen,
        _onOpenFailure = onOpenFailure,
        _onOpeningChanged = onOpeningChanged,
-       _onSelectingChanged = onSelectingChanged,
+       _onSelectionStarted = onSelectionStarted,
        _advanceSelection = advanceSelection,
        _currentSelection = currentSelection,
        _retainedSelection = retainedSelection,
@@ -72,7 +72,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   final bool Function() _canOpen;
   final void Function(Object) _onOpenFailure;
   final void Function()? _onOpeningChanged;
-  final void Function(bool)? _onSelectingChanged;
+  final void Function()? _onSelectionStarted;
   final int Function()? _advanceSelection;
   final String? Function() _currentSelection;
   String? get currentSelection => _currentSelection();
@@ -122,7 +122,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   Future<bool> open({
     Future<T?> Function(String? currentSelection)? readLocation,
     required bool Function() isCurrent,
-    void Function(bool selecting)? onSelectingChanged,
+    void Function()? onSelectionStarted,
     bool Function()? startupIsCurrent,
   }) async {
     final bool Function()? current;
@@ -135,7 +135,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     if (current == null || !current()) return false;
     _selectingIsCurrent = isCurrent;
     try {
-      onSelectingChanged?.call(true);
+      onSelectionStarted?.call();
       if (!current()) return false;
       final selection = currentSelection;
       final selected = readLocation == null
@@ -145,9 +145,6 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       return await adoptSelection(selected, isCurrent: current);
     } finally {
       if (identical(_selectingIsCurrent, isCurrent)) _selectingIsCurrent = null;
-      // A superseded restore still ends selection for the same window operation.
-      // A retired window operation leaves cleanup to its replacement.
-      if (isCurrent()) onSelectingChanged?.call(false);
     }
   }
 
@@ -363,9 +360,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         readLocation: readLocation,
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
-        onSelectingChanged: (selecting) {
-          if (selecting && _advanceSelection != null) operation = _advanceSelection();
-          _onSelectingChanged?.call(selecting);
+        onSelectionStarted: () {
+          if (_advanceSelection != null) operation = _advanceSelection();
+          _onSelectionStarted?.call();
         },
       );
     } on UnimplementedError {

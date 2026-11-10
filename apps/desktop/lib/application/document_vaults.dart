@@ -165,9 +165,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (vaultOpenFlow.opening) _clearOperationFeedback();
       notifyListeners();
     },
-    onSelectingChanged: (selecting) {
-      if (selecting) cancelCreation();
-    },
+    onSelectionStarted: cancelCreation,
     onOpenFailure: _reportOperationFailure,
     currentSelection: () => selectedSource,
     retainedSelection: () => selectedSource,
