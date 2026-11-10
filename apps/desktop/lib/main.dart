@@ -253,16 +253,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       error = null;
       vaultReselectionAvailable = false;
     }),
-    onOpenFailure: (issue) {
-      final failure = switch (issue) {
-        PlatformFailure() => PlatformException(
-          code: issue.code, message: issue.message, details: issue.details,
-        ),
-        PlatformException() => issue,
-        _ => throw issue,
-      };
-      setState(() => this.failure(failure));
-    },
+    onOpenFailure: (issue) => setState(() => failure(issue)),
     currentSelection: () => sourceSelection,
     retainedSelection: () => mounted && name != null ? sourceSelection : null,
     onReleased: clearReleasedLocation,
@@ -1567,14 +1558,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       token == null && name != null &&
       error == invalidVaultPassword;
 
-  void failure(PlatformException e) {
-    vaultReselectionAvailable = vaultAccessCanReselect(e.code, e.details);
+  void failure(Object issue) {
+    final (code, message, details) = switch (issue) {
+      PlatformFailure() => (issue.code, issue.message, issue.details),
+      PlatformException() => (issue.code, issue.message, issue.details),
+      _ => throw issue,
+    };
+    vaultReselectionAvailable = vaultAccessCanReselect(code, details);
     groupReadFailed = false;
     presentationFailureGeneration++;
     savedContentReloadAvailable = false;
     error = vaultReselectionAvailable
         ? vaultReselectionMessage
-        : e.message ?? '无法完成操作，请重试';
+        : message ?? '无法完成操作，请重试';
   }
 
   Future<void> reloadSavedContent({bool allowBusy = false}) async {
@@ -3053,9 +3049,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       try {
         if (mounted) await showCreationForm(form.submit);
       } on PlatformFailure catch (issue) {
-        if (mounted && started == operation) setState(() => failure(PlatformException(
-          code: issue.code, message: issue.message, details: issue.details,
-        )));
+        if (mounted && started == operation) setState(() => failure(issue));
       } on PlatformException catch (issue) {
         if (mounted && started == operation) setState(() => failure(issue));
       } finally {
@@ -3112,9 +3106,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
       );
     } on PlatformFailure catch (issue) {
-      if (current()) setState(() => failure(PlatformException(
-        code: issue.code, message: issue.message, details: issue.details,
-      )));
+      if (current()) setState(() => failure(issue));
     } on PlatformException catch (issue) {
       if (current()) setState(() => failure(issue));
     }
