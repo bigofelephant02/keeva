@@ -237,11 +237,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
           return raw['preferences'];
         },
         readBack: () async {
-          final events = snapshotEvents;
-          final raw = await widget.access.read();
-          if (!current()) return null;
-          final snapshot = events == snapshotEvents ? _settingsSnapshot(raw) : latestSnapshot;
-          if (snapshot == null || snapshot.presentation != origin) return null;
+          final snapshot = await readConfirmationSnapshot(origin, current);
+          if (snapshot == null || !current()) return null;
           accept(snapshot, updatePreferences: false);
           return _preferenceReceipt(snapshot.preferenceWrite, origin, operation)
               ? snapshot.storedPreferences
@@ -258,6 +255,17 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         restoreSavedFocus(previousFocus, started, beforeEnable);
       }
     }
+  }
+
+  Future<_SettingsSnapshot?> readConfirmationSnapshot(
+    String origin,
+    bool Function() current,
+  ) async {
+    final events = snapshotEvents;
+    final raw = await widget.access.read();
+    if (!current()) return null;
+    final snapshot = events == snapshotEvents ? _settingsSnapshot(raw) : latestSnapshot;
+    return snapshot?.presentation == origin ? snapshot : null;
   }
 
   Future<void> changeBackupLocation({bool useDefault = false}) {
@@ -304,12 +312,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     } on Exception {
       if (!current()) return;
       try {
-        final events = snapshotEvents;
-        final raw = await widget.access.read();
+        final snapshot = await readConfirmationSnapshot(origin, current);
         if (!current()) return;
-        final read = _settingsSnapshot(raw);
-        final snapshot = events == snapshotEvents ? read : latestSnapshot;
-        if (snapshot == null || snapshot.presentation != origin)
+        if (snapshot == null)
           throw const FormatException('invalid location reconciliation');
         final location = snapshot.backupLocation;
         final confirmed = _locationReceipt(
