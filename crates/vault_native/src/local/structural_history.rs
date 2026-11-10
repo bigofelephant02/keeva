@@ -79,31 +79,17 @@ pub(crate) fn execute_structural_history_typed(
                 .save_check_base(c.binding, &original)
                 .map_err(Status::from)?;
             if high_risk {
-                let (bfd, mut bfence) =
-                    unsafe { scope(backup) }.map_err(|_| Status::BackupFailed)?;
-                bfence.preliminary = Some((
-                    c.host.clone(),
-                    c.token,
-                    c.binding,
-                    r.authority,
-                    expected_revision,
-                ));
-                let id = backup_vault_id(c.id);
-                let workspace = vault_storage::backup::BackupWorkspace::bind(
-                    bfd,
-                    &bfence,
-                    &id,
-                    policy.retention_limit as usize,
-                )
-                .map_err(|_| Status::BackupFailed)?;
-                workspace
-                    .ensure_snapshot(
+                unsafe {
+                    ensure_scoped_backup(
+                        backup,
+                        &fence,
+                        c.id,
+                        policy.retention_limit as usize,
                         now,
                         vault_application::backup::BackupKind::HighRisk,
                         &original.bytes,
                     )
-                    .map_err(|_| Status::BackupFailed)?;
-                bfence.check().map_err(|_| Status::StaleEpoch)?;
+                }?;
             }
             drop(original);
             let (rfd, rfence) = unsafe { scope(recovery)? };

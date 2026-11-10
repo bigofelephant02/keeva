@@ -371,12 +371,35 @@ fn exact_registration(
     }
     Ok(r.clone())
 }
-pub(super) fn backup_vault_id(id: RecoveryId) -> String {
+fn backup_vault_id(id: RecoveryId) -> String {
     // Preserve the existing source identity namespace used by stored backups.
     id.bytes()[..8]
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
+}
+
+/// The backup scope must be borrowed from the active platform invocation.
+unsafe fn ensure_scoped_backup(
+    backup: KlLocalScope,
+    original_fence: &Fence,
+    id: RecoveryId,
+    retention_limit: usize,
+    now: u64,
+    kind: vault_application::backup::BackupKind,
+    encrypted: &[u8],
+) -> Result<(), Status> {
+    let (fd, mut fence) = unsafe { scope(backup) }.map_err(|_| Status::BackupFailed)?;
+    fence.preliminary = original_fence.preliminary.clone();
+    let vault_id = backup_vault_id(id);
+    let workspace = vault_storage::backup::BackupWorkspace::bind(
+        fd, &fence, &vault_id, retention_limit,
+    )
+    .map_err(|_| Status::BackupFailed)?;
+    workspace
+        .ensure_snapshot(now, kind, encrypted)
+        .map_err(|_| Status::BackupFailed)?;
+    fence.check().map_err(|_| Status::StaleEpoch)
 }
 pub(crate) fn safe_save_typed(
     request: &crate::api::BridgeSafeSaveRequest,
@@ -447,30 +470,17 @@ pub(crate) fn safe_save_typed(
             return Ok(());
         }
         if policy.automatic_enabled {
-            let (bfd, mut bfence) = unsafe { scope(backup) }.map_err(|_| Status::BackupFailed)?;
-            bfence.preliminary = Some((
-                c.host.clone(),
-                c.token,
-                c.binding,
-                r.authority,
-                state.revision,
-            ));
-            let vault_id = backup_vault_id(c.id);
-            let workspace = vault_storage::backup::BackupWorkspace::bind(
-                bfd,
-                &bfence,
-                &vault_id,
-                policy.retention_limit as usize,
-            )
-            .map_err(|_| Status::BackupFailed)?;
-            workspace
-                .ensure_snapshot(
+            unsafe {
+                ensure_scoped_backup(
+                    backup,
+                    &fence,
+                    c.id,
+                    policy.retention_limit as usize,
                     now,
                     vault_application::backup::BackupKind::Automatic,
                     &original.bytes,
                 )
-                .map_err(|_| Status::BackupFailed)?;
-            bfence.check().map_err(|_| Status::StaleEpoch)?;
+            }?;
         }
         drop(original);
         #[cfg(test)]
