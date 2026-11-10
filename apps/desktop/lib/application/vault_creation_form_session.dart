@@ -53,6 +53,7 @@ Future<VaultCreationSubmission?> submitCreatedVault<T extends VaultLocation>({
   );
   final location = submission.location;
   if (location == null) {
+    if (!isCurrent()) return null;
     return (outcome: submission.outcome, error: submission.message);
   }
   final adopted = await openFlow.adoptCreated(
@@ -64,7 +65,10 @@ Future<VaultCreationSubmission?> submitCreatedVault<T extends VaultLocation>({
       await session.submitPassword(() => afterAdoption(retained));
     },
   );
-  return adopted ? (outcome: VaultCreationOutcome.opened, error: null) : null;
+  // Authentication can advance the window operation while the form is live.
+  return adopted && canOpen()
+      ? (outcome: VaultCreationOutcome.opened, error: null)
+      : null;
 }
 
 /// Binds creation to the source and intent accepted by the window.
@@ -87,7 +91,7 @@ VaultCreationFormSession bindScopedVaultCreation({
     submit: (title, password, formCurrent) async {
       bool current() => isCurrent() && formCurrent();
       try {
-        final result = await submitCreatedVault(
+        return await submitCreatedVault(
           attempt: creation,
           openFlow: openFlow,
           session: session,
@@ -99,10 +103,6 @@ VaultCreationFormSession bindScopedVaultCreation({
           finishTransfer: creation.close,
           afterAdoption: (_) => onAdopted(password),
         );
-        if (result?.outcome == VaultCreationOutcome.opened) {
-          return formCurrent() ? result : null;
-        }
-        return current() ? result : null;
       } on PlatformException catch (failure) {
         if (!current()) return null;
         return (
