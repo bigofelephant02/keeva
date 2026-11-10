@@ -5,6 +5,7 @@ import '../platform/contracts.dart';
 import 'action_registry.dart';
 
 abstract interface class VaultOpening {
+  bool get opening;
   bool get restoring;
   Future<bool> requestOpen({String? recentId, bool Function()? startupIsCurrent});
   Future<void> restore({

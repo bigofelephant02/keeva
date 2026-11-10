@@ -21,6 +21,8 @@ import '../synthetic_macos_host.dart' show SyntheticSecureInput;
 class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   @override
   VaultOpening get vaultOpenFlow => this;
+  @override
+  bool get opening => false;
   @override bool get restoring => false;
   @override
   Future<void> restore({

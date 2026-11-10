@@ -657,10 +657,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   VaultEntryUseCase? documentEntry;
   late final Future<void> Function(String) _submitPassword;
-  bool get entryBusy => documentEntry.busy ?? false;
-  VaultOpening get openingFlow => documentEntry.vaultOpenFlow ?? vaultOpenFlow;
-  bool get windowEntryBusy =>
-      busy || (documentEntry.busy ?? vaultOpenFlow.opening);
+  late final VaultOpening openingFlow;
+  bool get entryBusy => documentEntry?.busy ?? false;
+  bool get windowEntryBusy => busy || openingFlow.opening || entryBusy;
   bool get entryRestoring => openingFlow.restoring;
   bool navigationChosen = false;
   bool groupReadFailed = false;
@@ -1290,6 +1289,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       prepareVaultReplacement,
     );
     final entry = documentEntry;
+    openingFlow = entry?.vaultOpenFlow ?? vaultOpenFlow;
     _submitPassword = entry == null
         ? submitScopedPassword
         : (secret) async { await entry.unlock(secret); };
@@ -2161,7 +2161,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         sessionController.submittingPassword;
     final entry = documentEntry;
     final shouldRetire = entry == null || sessionActive || entry.busy ||
-        entry.vaultOpenFlow.restoring || creatingVault;
+        openingFlow.restoring || creatingVault;
     try {
       if (!shouldRetire) return;
       if (entry != null) {

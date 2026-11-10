@@ -168,6 +168,8 @@ class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase, Vault
   @override
   VaultOpening get vaultOpenFlow => this;
   @override
+  bool get opening => false;
+  @override
   bool get restoring => false;
   @override
   bool get busy => false;
