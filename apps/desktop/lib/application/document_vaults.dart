@@ -155,9 +155,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final VaultCreationAccess? creationAccess;
   final DocumentFiles files;
   ({BigInt host, BigInt source, String selection})? _adoptedSource;
-  BigInt? _creationHost, _openingHost;
+  BigInt? _openingHost;
   final _pendingHostClosures = <BigInt>{};
-  VaultCreationAttempt? _creationAttempt;
+  ({VaultCreationAttempt attempt, BigInt host})? _creation;
   final WindowSessionController _windowSession;
   int get _generation => _windowSession.value.operation;
   late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
@@ -322,7 +322,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     VaultCreationSubmission? result;
     await _run((currentOperation) async {
       bool active() => currentOperation() && (formIsCurrent?.call() ?? true);
-      final attempt = _creationAttempt;
+      final attempt = _creation?.attempt;
       try {
         final current = await prepareVaultCreationSelection(
           openFlow: vaultOpenFlow,
@@ -335,7 +335,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         result = await _createWithDestination(access, title, password, current);
       } on PlatformException catch (failure) {
         if (!active()) return;
-        final outcome = nextVaultCreationOutcome(_creationAttempt, failure: failure);
+        final outcome = nextVaultCreationOutcome(_creation?.attempt, failure: failure);
         if (!outcome.keepsDestination) cancelCreation();
         result = (
           outcome: outcome,
@@ -365,13 +365,21 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   ) async {
     final originalSelection = selectedSource;
     _retryPendingHostClosures();
-    final owner = _creationHost ??= core.createDocumentHost();
-    final creation = _creationAttempt ??= VaultCreationAttempt(
-      access: access,
-      destinationHost: owner.toInt(),
-      selection: null,
-      isCurrent: current,
-    );
+    var destination = _creation;
+    if (destination == null) {
+      final host = core.createDocumentHost();
+      destination = (
+        attempt: VaultCreationAttempt(
+          access: access,
+          destinationHost: host.toInt(),
+          selection: null,
+          isCurrent: current,
+        ),
+        host: host,
+      );
+      _creation = destination;
+    }
+    final creation = destination.attempt;
     try {
       final result = await submitCreatedVault(
         attempt: creation,
@@ -383,7 +391,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         canOpen: current,
         isCurrent: current,
         finishTransfer: () async {
-          if (identical(_creationAttempt, creation)) await _finishCreation();
+          if (identical(_creation?.attempt, creation)) await _finishCreation();
         },
         afterAdoption: (retained) async {
           try {
@@ -396,7 +404,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
       );
       if (result != null && result.outcome != VaultCreationOutcome.opened && current()) {
-        if (identical(_creationAttempt, creation) && !result.outcome.keepsDestination) {
+        if (identical(_creation?.attempt, creation) && !result.outcome.keepsDestination) {
           await _finishCreation();
         }
         if (!current()) return null;
@@ -404,10 +412,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }
       return result;
     } on UnimplementedError {
-      if (identical(_creationAttempt, creation)) cancelCreation();
+      if (identical(_creation?.attempt, creation)) cancelCreation();
       rethrow;
     } finally {
-      if (!current() && identical(_creationAttempt, creation)) cancelCreation();
+      if (!current() && identical(_creation?.attempt, creation)) cancelCreation();
     }
   }
 
@@ -580,36 +588,31 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  ({VaultCreationAttempt? attempt, BigInt? host}) _takeCreation() {
-    final attempt = _creationAttempt;
-    final host = _creationHost;
-    _creationAttempt = null;
-    _creationHost = null;
-    return (attempt: attempt, host: host);
+  ({VaultCreationAttempt attempt, BigInt host})? _takeCreation() {
+    final creation = _creation;
+    _creation = null;
+    return creation;
   }
 
   Future<void> _finishCreation() async {
     final creation = _takeCreation();
+    if (creation == null) return;
     try {
-      await creation.attempt?.close();
+      await creation.attempt.close();
     } finally {
-      final host = creation.host;
-      if (host != null) _closeHost(host);
+      _closeHost(creation.host);
     }
   }
 
   @override
   void cancelCreation() {
     final creation = _takeCreation();
-    final attempt = creation.attempt;
-    if (attempt != null) {
-      final generation = _generation;
-      unawaited(attempt.close().onError<PlatformException>((failure, _) {
-        _reportCleanupFailure(failure, generation);
-      }));
-    }
-    final owner = creation.host;
-    if (owner != null) _closeHost(owner);
+    if (creation == null) return;
+    final generation = _generation;
+    unawaited(creation.attempt.close().onError<PlatformException>((failure, _) {
+      _reportCleanupFailure(failure, generation);
+    }));
+    _closeHost(creation.host);
   }
 
   void _revokeClipboard() {
