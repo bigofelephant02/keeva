@@ -259,19 +259,22 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   /// An ordinary unlock is usable only after its workspace initializes. A
   /// recovery unlock may already own submitted changes that must stay live.
-  Future<void> _initializeUnlockWorkspace(
+  Future<void> _completeUnlockWorkspace(
     PublishedVaultUnlock unlock, {
-    required Future<void> Function(RustVaultWorkspaceAccess) initialize,
+    required Future<void> Function(RustVaultWorkspaceAccess)? initialize,
+    required void Function(RecoveredSaveOutcome)? onRecoveredSave,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
   }) async {
+    final recovery = unlock.recoveredSave;
+    if (unlock.isCurrent() && recovery != null) onRecoveredSave?.call(recovery);
     if (!unlock.isCurrent()) {
       await rejectUnlock(unlock.receipt, onRejected);
       return;
     }
+    if (initialize == null) return;
     try {
       await initialize(unlock.workspace);
     } on PlatformException catch (failure) {
-      final recovery = unlock.recoveredSave;
       if (recovery == null) {
         await rejectUnlock(unlock.receipt, onRejected);
         rethrow;
@@ -522,17 +525,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       rethrow;
     }
     if (unlock == null) return null;
-    if (unlock.isCurrent()) {
-      final outcome = unlock.recoveredSave;
-      if (outcome != null) onRecoveredSave?.call(outcome);
-    }
-    if (initialize != null) {
-      await _initializeUnlockWorkspace(
-        unlock,
-        initialize: initialize,
-        onRejected: source.rejectUnlock,
-      );
-    }
+    await _completeUnlockWorkspace(
+      unlock,
+      initialize: initialize,
+      onRecoveredSave: onRecoveredSave,
+      onRejected: source.rejectUnlock,
+    );
     return unlock.isCurrent() ? unlock : null;
   }
 
