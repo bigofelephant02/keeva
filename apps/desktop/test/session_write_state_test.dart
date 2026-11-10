@@ -102,7 +102,7 @@ void main() {
     addTearDown(controller.dispose);
     expect(await controller.finishSubmittedChanges(isCurrent: () => true), isTrue);
 
-    expect(controller.publish(session, operation: controller.value.operation), isTrue);
+    controller.value = controller.value.withSession(session);
     expect(await controller.finishSubmittedChanges(isCurrent: () => true), isFalse);
     expect(api.calls, 0);
   });

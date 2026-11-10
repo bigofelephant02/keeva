@@ -518,15 +518,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
-  @visibleForTesting
-  bool publish(BridgeUnlockState session, {required int operation}) {
-    final next = value.publish(session, operation: operation);
-    if (next == null) return false;
-    _workspace = null;
-    value = next;
-    return true;
-  }
-
   /// Publish a checked file selection. Refreshes retain the current title and navigation.
   void publishSelection(
     VaultLocation location, {

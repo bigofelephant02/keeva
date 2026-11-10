@@ -39,17 +39,17 @@ void main() {
     final controller = container.read(windowSessionProvider);
     final unlocking = controller.advance();
     controller.retireSession(retainSelection: true);
-    expect(controller.publish(session, operation: unlocking), isFalse);
+    expect(controller.value.publish(session, operation: unlocking), isNull);
     expect(container.read(windowSessionProvider).value.session, isNull);
     final reopening = controller.advance();
-    expect(controller.publish(session, operation: reopening), isTrue);
-    expect(controller.publish(session, operation: unlocking), isFalse);
+    expect(controller.value.publish(session, operation: reopening)?.session, same(session));
+    expect(controller.value.publish(session, operation: unlocking), isNull);
   });
 
   test('retirement publishes a single state even if source cleanup fails', () {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);
-    controller.publish(session, operation: controller.advance());
+    controller.value = WindowSession(operation: controller.value.operation + 1, session: session);
     final operation = controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
     final access = controller.workspace!;
     var revoked = false;
@@ -81,7 +81,7 @@ void main() {
       selection: (id: session.selection, filename: 'Original.kdbx'),
     );
     final started = controller.advance();
-    expect(controller.publish(session, operation: started), isTrue);
+    controller.value = controller.value.withSession(session);
     controller.vaultTitle = 'Original title';
     controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
     final access = controller.workspace!;
@@ -97,17 +97,17 @@ void main() {
       selection: (id: 'new-selection', filename: 'Replacement.kdbx'),
     );
     expect(observed, [('new-selection', 'Replacement.kdbx', null)]);
-    expect(controller.publish(session, operation: started), isFalse);
+    expect(controller.value.publish(session, operation: started), isNull);
   });
 
   test('typed session identity is stable across window operations', () {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);
-    controller.publish(
-      const BridgeUnlockState(
+    controller.value = WindowSession(
+      operation: controller.value.operation + 1,
+      session: const BridgeUnlockState(
         host: 1, handle: 1, epoch: 9, editable: true, selection: 'synthetic-source',
       ),
-      operation: controller.advance(),
     );
     final captured = container.read(windowSessionProvider).value.session!;
     controller.advance();
@@ -117,7 +117,7 @@ void main() {
     );
     controller.clearSession();
     expect(container.read(windowSessionProvider).value.session, isNull);
-    controller.publish(session, operation: controller.advance());
+    controller.value = WindowSession(operation: controller.value.operation + 1, session: session);
     expect(
       identical(captured, container.read(windowSessionProvider).value.session),
       isFalse,
@@ -127,8 +127,7 @@ void main() {
   test('workspace access is reused only while its window session is current', () {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);
-    final operation = controller.advance();
-    controller.publish(session, operation: operation);
+    controller.value = WindowSession(operation: controller.value.operation + 1, session: session);
 
     controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
     final first = controller.workspace!;
@@ -151,7 +150,7 @@ void main() {
   test('advancing with a retained session publishes its new workspace atomically', () {
     final controller = WindowSessionController();
     addTearDown(controller.dispose);
-    controller.publish(session, operation: controller.advance());
+    controller.value = WindowSession(operation: controller.value.operation + 1, session: session);
     controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
     final old = controller.workspace!;
     controller.addListener(() {
@@ -167,7 +166,7 @@ void main() {
     final first = ProviderContainer.test();
     final second = ProviderContainer.test();
     final controller = first.read(windowSessionProvider);
-    controller.publish(session, operation: controller.advance());
+    controller.value = WindowSession(operation: controller.value.operation + 1, session: session);
     expect(second.read(windowSessionProvider).value.session, isNull);
     expect(second.read(windowSessionProvider).value.operation, 0);
   });
