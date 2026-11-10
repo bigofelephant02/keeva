@@ -1385,10 +1385,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         preserveTransfer: preserveTransfer,
         revokeCapabilities: invalidateClipboardPresentation,
       );
-      if (retired) {
-        password.clear();
-        creationDialog.close();
-      }
+      if (retired) clearAuthenticationForm();
     }, onCloseRequested: requestWindowClose, onPreferencesChanged: (snapshot) {
       if (mounted) {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
@@ -2155,9 +2152,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       _retireSelection();
     } finally {
-      password.clear();
-      creationDialog.close();
+      clearAuthenticationForm();
     }
+  }
+
+  void clearAuthenticationForm() {
+    password.clear();
+    creationDialog.close();
   }
 
   Future<void> lock({bool inspectRecovery = true}) =>
