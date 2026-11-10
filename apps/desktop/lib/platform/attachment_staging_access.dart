@@ -11,16 +11,11 @@ abstract interface class AttachmentStagingAccess {
 }
 
 class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
-  ChannelAttachmentStagingAccess(this.channel, this.request)
-      : _selectMethod = 'stageAttachment';
-
-  ChannelAttachmentStagingAccess.document(this.channel, this.request)
-      : _selectMethod = 'stageDocumentAttachment';
+  const ChannelAttachmentStagingAccess(this.channel, this.request);
 
   final MethodChannel channel;
   @override
   final rust.BridgeSafeSaveRequest request;
-  final String _selectMethod;
   Map<String, int> get _identity => {
     'host': request.hostHandle.toInt(),
     'handle': request.sessionHandle.toInt(),
@@ -32,7 +27,7 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   @override
   Future<Map<Object?, Object?>?> select() async {
     try {
-      final reply = await channel.invokeMethod<Object>(_selectMethod, _identity);
+      final reply = await channel.invokeMethod<Object>('stageAttachment', _identity);
       return _decodeAttachmentSelection(reply);
     } on MissingPluginException {
       // TODO: Register attachment selection on hosts with native attachment input.

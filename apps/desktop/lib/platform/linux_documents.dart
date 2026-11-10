@@ -320,7 +320,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async {
     final grant = await scope(session);
     if (_closing != null) throw PlatformException(code: 'stale');
-    return ChannelAttachmentStagingAccess.document(channel, grant.request);
+    return ChannelAttachmentStagingAccess(channel, grant.request);
   }
 
   @override

@@ -644,7 +644,7 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
     creation_output(call, GTK_WINDOW(user_data), method);
     return;
   }
-  if (g_strcmp0(method, "stageDocumentAttachment") == 0) {
+  if (g_strcmp0(method, "stageAttachment") == 0) {
     attachment_input(call, GTK_WINDOW(user_data));
     return;
   }

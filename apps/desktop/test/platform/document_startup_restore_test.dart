@@ -1371,7 +1371,7 @@ void main() {
         case 'prepareDocumentSaveScope':
           expect(active, isNull);
           return active = ++issued;
-        case 'stageDocumentAttachment':
+        case 'stageAttachment':
           expect(args['registration'], active);
           return {'name': 'synthetic.bin', 'bytes': 0, 'token': 'synthetic-token'};
         case 'closeDocumentSaveScope':
@@ -1507,7 +1507,7 @@ void main() {
           active.add(registration);
           return registration;
         }
-        if (call.method == 'stageDocumentAttachment') {
+        if (call.method == 'stageAttachment') {
           cancelledPickerRegistration = args['registration'] as int;
           expect(active, {cancelledPickerRegistration});
           return null;

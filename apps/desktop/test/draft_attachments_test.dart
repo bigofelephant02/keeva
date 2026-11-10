@@ -64,7 +64,7 @@ void main() {
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      return call.method == 'stageDocumentAttachment'
+      return call.method == 'stageAttachment'
           ? {'name': 'fixture.bin', 'bytes': 0, 'token': 'opaque'}
           : true;
     });
@@ -77,13 +77,13 @@ void main() {
     final scope = SafeWriteScope.fromPlatform(
       session: session, host: 1, handle: 2, epoch: 3, writer: 4, registration: 5,
     );
-    final access = ChannelAttachmentStagingAccess.document(channel, scope.request);
+    final access = ChannelAttachmentStagingAccess(channel, scope.request);
     final attachment = await stageDraftAttachment(
       access: access, isCurrent: () => true,
     );
     await access.discard([attachment!.token!]);
     const identity = {'host': 1, 'handle': 2, 'epoch': 3, 'writer': 4, 'registration': 5};
-    expect(calls.map((call) => call.method), ['stageDocumentAttachment', 'syntheticDiscardStagedAttachments']);
+    expect(calls.map((call) => call.method), ['stageAttachment', 'syntheticDiscardStagedAttachments']);
     expect(calls.first.arguments, identity);
     expect(calls.last.arguments, {'handle': 2, 'epoch': 3, 'tokens': ['opaque']});
   });
