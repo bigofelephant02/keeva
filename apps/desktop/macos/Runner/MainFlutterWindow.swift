@@ -48,9 +48,9 @@ class MainFlutterWindow: NSWindow {
   }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
-  func updatePreferences(_ value: NativeAppPreferences) throws -> NativeAppPreferences {
+  func updatePreferences(_ value: NativeAppPreferences, clearNavigation: Bool) throws -> NativeAppPreferences {
     guard let core else { throw PreferencesFailure.invalid }
-    try core.updatePreferences(value)
+    try core.updatePreferences(value, clearNavigation: clearNavigation)
     return value
   }
   func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }

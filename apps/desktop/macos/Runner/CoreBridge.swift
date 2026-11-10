@@ -30,9 +30,9 @@ class CoreBridge {
     private let navigationStore = NativeNavigationStore()
     private var preferences: NativeAppPreferences?
     var currentPreferences: NativeAppPreferences? { preferences }
-    func updatePreferences(_ value: NativeAppPreferences) throws {
+    func updatePreferences(_ value: NativeAppPreferences, clearNavigation: Bool) throws {
         try preferencesStore.save(value)
-        if !value.restoreNavigation { navigationStore.clear() }
+        if clearNavigation { navigationStore.clear() }
         if value.clipboardLifetime != preferences?.clipboardLifetime { clearClipboard() }
         preferences = value
         applyAppearance()

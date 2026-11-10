@@ -61,9 +61,12 @@ class SettingsBackend {
             : snapshot();
       case 'savePreferences':
         final args = Map<String, dynamic>.from(call.arguments as Map);
-        expect(args.keys.toSet(), {'preferences', 'presentation', 'operation'});
+        expect(args.keys.toSet(), {
+          'preferences', 'presentation', 'operation', 'clearNavigation',
+        });
         expect(args['operation'], isA<String>());
         final submitted = Map<String, dynamic>.from(args['preferences'] as Map);
+        expect(args['clearNavigation'], submitted['restoreNavigation'] == false);
         expect(
           submitted.keys.toSet(),
           const AppPreferences().toMap().keys.toSet(),

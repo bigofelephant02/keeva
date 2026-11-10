@@ -103,7 +103,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     );
     if (!disposed && started == revision) {
       state = saved;
-      if (!saved.restoreNavigation) await navigation?.clearNavigation();
+      if (saved.clearSavedNavigation) await navigation?.clearNavigation();
     }
     return saved;
   }
