@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:keeplune/vault_sidebar.dart';
-import 'package:keeplune/application/action_registry.dart';
-import 'package:keeplune/application/vault_access_page.dart';
-import 'package:keeplune/application/vault_entry_interaction.dart';
 import 'package:keeplune/application/window_session.dart';
+import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/main.dart' show VaultWindow;
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
@@ -164,9 +162,33 @@ class _PagedGroupAccess extends _UsernameOnlyAccess {
   }
 }
 
+class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase {
+  _PublishedEntry(this.selectedSource);
+
+  @override
+  final String selectedSource;
+  @override
+  String get name => 'Synthetic.kdbx';
+  @override
+  String get vaultTitle => 'Synthetic';
+  @override
+  bool get restoring => false;
+  @override
+  bool get busy => false;
+  @override
+  bool get unlocked => true;
+  @override
+  bool get canReselect => false;
+  @override
+  String? get error => null;
+  @override
+  Future<void> restoreStartup() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Widget productionWorkspace(RustVaultWorkspaceAccess access) {
-  final password = TextEditingController();
-  addTearDown(password.dispose);
   return ProviderScope(
     overrides: [
       windowSessionProvider.overrideWith((_) {
@@ -181,24 +203,7 @@ Widget productionWorkspace(RustVaultWorkspaceAccess access) {
       data: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
       child: VaultWindow(
         inheritSession: true,
-        entryPresentation: VaultEntryPresentation(
-          commands: ActionRegistry({}),
-          access: VaultAccessPresentation(
-            selection: access.session.selection,
-            name: 'Synthetic.kdbx',
-            vaultTitle: 'Synthetic',
-            restoring: false,
-            busy: false,
-            error: null,
-            canReselect: false,
-            password: password,
-            unlock: null,
-          ),
-          busy: false,
-          canOpenSettings: false,
-          notices: const [],
-          onWindowEvent: (_) {},
-        ),
+        createEntry: () => _PublishedEntry(access.session.selection),
       ),
     ),
   );

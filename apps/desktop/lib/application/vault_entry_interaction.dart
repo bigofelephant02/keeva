@@ -16,20 +16,15 @@ import 'vault_open_flow.dart';
 /// Selection and lifecycle inputs supplied to the shared vault window.
 class VaultEntryPresentation {
   const VaultEntryPresentation({
-    required this.commands,
     required this.access,
     required this.busy,
-    required this.canOpenSettings,
     required this.notices,
-    this.onWindowEvent,
   });
 
-  final ActionRegistry commands;
   final VaultAccessPresentation access;
   String get title => access.vaultTitle ?? vaultFileLabel(access.name ?? '密码库');
-  final bool busy, canOpenSettings;
+  final bool busy;
   final List<Widget> notices;
-  final ValueChanged<VaultWindowEvent>? onWindowEvent;
 }
 
 /// Owns document entry interaction for the lifetime of the shared window.
@@ -142,9 +137,7 @@ class VaultEntryInteraction {
   );
 
   VaultEntryPresentation presentation(ActionRegistry commands) => VaultEntryPresentation(
-    commands: commands,
     busy: model.busy,
-    canOpenSettings: canOpenSettings,
     notices: [
       if (model.error case final message?)
         VaultWorkspaceNotice(

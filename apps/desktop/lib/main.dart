@@ -147,13 +147,11 @@ Widget buildVaultWindow() => const _PreferenceVaultWindow();
 class VaultWindow extends StatelessWidget {
   final String listDensity;
   final bool inheritSession;
-  final VaultEntryPresentation? entryPresentation;
   final VaultEntryUseCase Function()? createEntry;
   const VaultWindow({
     super.key,
     this.listDensity = 'standard',
     this.inheritSession = false,
-    this.entryPresentation,
     this.createEntry,
   });
   @override
@@ -167,7 +165,6 @@ class VaultWindow extends StatelessWidget {
       ],
       child: _VaultWindowBody(
         listDensity: listDensity,
-        entryPresentation: entryPresentation,
         createEntry: createEntry,
       ),
     );
@@ -178,11 +175,9 @@ class VaultWindow extends StatelessWidget {
 class _VaultWindowBody extends ConsumerStatefulWidget {
   const _VaultWindowBody({
     required this.listDensity,
-    this.entryPresentation,
     this.createEntry,
   });
   final String listDensity;
-  final VaultEntryPresentation? entryPresentation;
   final VaultEntryUseCase Function()? createEntry;
   @override
   ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
@@ -660,8 +655,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   VaultEntryInteraction? documentEntry;
-  bool get ownsSession => documentEntry == null && widget.entryPresentation == null;
-  bool get entryBusy => documentEntry?.model.busy ?? (widget.entryPresentation?.busy == true);
+  bool get ownsSession => documentEntry == null;
+  bool get entryBusy => documentEntry?.model.busy ?? false;
   bool navigationChosen = false;
   bool groupReadFailed = false;
 
@@ -1021,14 +1016,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       canChangeLocalVault() && (ownsSession || !workspaceOpen);
 
   Map<AppCommand, CommandBinding> windowEntryBindings() {
-    final supplied = widget.entryPresentation?.commands;
-    if (supplied != null) {
-      return vaultSelectionBindings(
-        supplied,
-        canChangeSelection: canChangeVaultFromWindow,
-        canLock: () => mounted,
-      );
-    }
     final entry = documentEntry;
     return vaultEntryCommands(
       canChangeSelection: () => canChangeVaultFromWindow() &&
@@ -1297,21 +1284,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  @override
-  void didUpdateWidget(_VaultWindowBody oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.entryPresentation?.busy == true) scheduleEntryWorkspaceInitialization();
-  }
-
   VaultEntryInteraction? _createDocumentEntry() {
-    final createEntry = widget.createEntry;
-    final model = createEntry?.call() ??
-        (widget.entryPresentation == null
-            ? ref.read(documentVaultFactoryProvider)?.call(
-                sessionController,
-                confirmConflictExitForWindow,
-              )
-            : null);
+    final model = widget.createEntry?.call() ??
+        ref.read(documentVaultFactoryProvider)?.call(
+          sessionController,
+          confirmConflictExitForWindow,
+        );
     if (model == null) return null;
     return VaultEntryInteraction(
       model: model,
@@ -1420,9 +1398,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
       }
     });
-    final restoreStartup = documentEntry?.model.restoreStartup ??
-        (widget.entryPresentation == null ? restoreStartupVault : null);
-    if (restoreStartup != null) unawaited(restoreStartup());
+    final restoreStartup = documentEntry?.model.restoreStartup ?? restoreStartupVault;
+    unawaited(restoreStartup());
   }
 
   Future<bool> requestWindowClose(bool conflictExit) async {
@@ -1550,11 +1527,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         event == VaultWindowEvent.lockUnconfirmed) {
       sessionController.requireReopeningAfterConnectionLoss();
     }
-    final supplied = widget.entryPresentation?.onWindowEvent;
-    if (supplied != null) {
-      supplied(event);
-      return;
-    }
     switch (event) {
       case VaultWindowEvent.systemLock:
         retireToAuthentication();
@@ -1668,7 +1640,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   bool canOpenInlinePreferences() =>
       mounted &&
-      (documentEntry?.canOpenSettings ?? widget.entryPresentation?.canOpenSettings ?? true) &&
+      (documentEntry?.canOpenSettings ?? true) &&
       !busy && !editing && !leaving && !creatingVault;
 
   Future<void> showPreferences() async {
@@ -4599,7 +4571,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
-    final entry = documentEntry?.presentation(commands) ?? widget.entryPresentation;
+    final entry = documentEntry?.presentation(commands);
     if (ownsSession) {
       final quickStamp =
           '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
@@ -4650,7 +4622,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final unlocked = workspaceAccess != null;
     final presentation = entry ?? VaultEntryPresentation(
-      commands: commands,
       access: VaultAccessPresentation(
         selection: sourceSelection,
         name: name,
@@ -4666,7 +4637,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         showQuickUnlock: quickAuthenticationAvailable,
       ),
       busy: unlocked && (busy || leaving),
-      canOpenSettings: !busy && !editing && !leaving,
       notices: const [],
     );
     final activitySession = sessionController.value.session;

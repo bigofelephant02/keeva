@@ -397,19 +397,3 @@ Map<AppCommand, CommandBinding> vaultEntryCommands({
   ),
   AppCommand.lock: CommandBinding(enabled: canLock, execute: lock),
 };
-
-/// Borrow the window's selection commands without registering another owner.
-Map<AppCommand, CommandBinding> vaultSelectionBindings(
-  ActionRegistry window, {
-  required bool Function() canChangeSelection,
-  required bool Function() canLock,
-}) => {
-  for (final command in [AppCommand.open, AppCommand.newVault, AppCommand.lock])
-    if (window.bindings.containsKey(command))
-      command: CommandBinding.withResult(
-        enabled: () =>
-            (command == AppCommand.lock ? canLock() : canChangeSelection()) &&
-            window.isEnabled(command),
-        execute: () => window.invoke(command),
-      ),
-};

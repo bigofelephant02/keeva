@@ -183,30 +183,6 @@ void main() {
     expect(flow.opening, isFalse);
   });
 
-  test('content uses the active window selection commands and their result', () async {
-    var allowSelection = true;
-    var locks = 0;
-    final owner = ActionRegistry({
-      AppCommand.open: CommandBinding.withResult(
-        enabled: () => true,
-        execute: () => const CommandResult.cancelled(),
-      ),
-      AppCommand.lock: CommandBinding(enabled: () => true, execute: () => locks++),
-    });
-    final content = ActionRegistry(vaultSelectionBindings(
-      owner,
-      canChangeSelection: () => allowSelection,
-      canLock: () => true,
-    ));
-
-    expect((await content.invoke(AppCommand.open)).disposition, CommandDisposition.cancelled);
-    expect(content.isEnabled(AppCommand.newVault), isFalse);
-    allowSelection = false;
-    expect((await content.invoke(AppCommand.open)).disposition, CommandDisposition.disabled);
-    await content.invoke(AppCommand.lock);
-    expect(locks, 1);
-  });
-
   test('only existing-location access errors default to reselection', () async {
     const expired = PlatformFailure('file_access', 'Synthetic expired grant');
     const conflict = PlatformFailure(
