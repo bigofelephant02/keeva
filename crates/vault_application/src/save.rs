@@ -120,10 +120,16 @@ impl Ledger {
             .any(|&id| binding(state, id, token).is_ok())
     }
     pub(crate) fn invalidate_session(&mut self, handle: u64) {
+        self.invalidate_bindings(Some(handle));
+    }
+    pub(crate) fn invalidate_all(&mut self) {
+        self.invalidate_bindings(None);
+    }
+    fn invalidate_bindings(&mut self, handle: Option<u64>) {
         for binding in self
             .bindings
             .values_mut()
-            .filter(|binding| binding.token.handle == handle)
+            .filter(|binding| handle.is_none_or(|handle| binding.token.handle == handle))
         {
             binding.live = false;
             #[cfg(feature = "local-write")]
@@ -143,16 +149,6 @@ impl Ledger {
             } else {
                 binding.phase = SavePhase::ReopenRequired;
             }
-        }
-    }
-    pub(crate) fn invalidate_all(&mut self) {
-        let handles: Vec<_> = self
-            .bindings
-            .values()
-            .map(|binding| binding.token.handle)
-            .collect();
-        for handle in handles {
-            self.invalidate_session(handle);
         }
     }
     #[cfg(feature = "local-write")]
