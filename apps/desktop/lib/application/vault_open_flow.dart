@@ -117,7 +117,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   }
 
   Future<bool> open({
-    required String? recentId,
+    Future<T?> Function(String? currentSelection)? readLocation,
     required bool Function() isCurrent,
     void Function(bool selecting)? onSelectingChanged,
     bool Function()? startupIsCurrent,
@@ -134,11 +134,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       onSelectingChanged?.call(true);
       if (!current()) return false;
       final selection = currentSelection;
-      final selected = recentId == null
+      final selected = readLocation == null
           ? await _files.choose(currentSelection: selection)
-          : await _readExisting(
-              () => _files.reopen(recentId, currentSelection: selection),
-            );
+          : await readLocation(selection);
       if (selected == null) return false;
       return await adoptSelection(selected, isCurrent: current);
     } finally {
@@ -347,7 +345,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   Future<bool> requestOpen() => _requestOpen();
 
   Future<bool> _requestOpen({
-    String? recentId,
+    Future<T?> Function(String? currentSelection)? readLocation,
     bool Function()? startupIsCurrent,
   }) async {
     if (opening || !_canOpen()) return false;
@@ -357,7 +355,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     try {
       _onOpeningChanged?.call();
       return await open(
-        recentId: recentId,
+        readLocation: readLocation,
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
         onSelectingChanged: (selecting) {
@@ -422,7 +420,12 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       }
       if (!canRestore()) return;
       if (locator != null) {
-        await _requestOpen(recentId: locator, startupIsCurrent: startupIsCurrent);
+        await _requestOpen(
+          readLocation: (selection) => _readExisting(
+            () => _files.reopen(locator, currentSelection: selection),
+          ),
+          startupIsCurrent: startupIsCurrent,
+        );
       }
     } finally {
       if (revision == _revision) {

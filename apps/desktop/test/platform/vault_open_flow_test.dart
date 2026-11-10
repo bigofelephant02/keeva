@@ -122,7 +122,7 @@ void main() {
       onRememberFailure: fail,
     );
     expect(
-      await flow.open(recentId: null, isCurrent: () => current),
+      await flow.open(isCurrent: () => current),
       isFalse,
     );
     expect(released, [candidate.selection]);
@@ -203,12 +203,12 @@ void main() {
       reopen: (_) async => throw expired,
       readLastOpened: () async => null,
     );
-    Future<bool> open(String? id) => flow.open(
-      recentId: id,
+    await expectLater(flow.open(isCurrent: () => true), throwsA(same(expired)));
+    await expectLater(flow.reloadAndAdopt(
+      'old',
+      read: (_) async => throw expired,
       isCurrent: () => true,
-    );
-    await expectLater(open(null), throwsA(same(expired)));
-    await expectLater(open('old'), throwsA(isA<PlatformFailure>().having(
+    ), throwsA(isA<PlatformFailure>().having(
       (failure) => failure.canReselect, 'canReselect', true,
     )));
     await expectLater(flow.reloadAndAdopt(
@@ -239,7 +239,6 @@ void main() {
       },
     );
     final opening = flow.open(
-      recentId: null,
       isCurrent: () => current,
     );
     await picking.future;
@@ -264,7 +263,7 @@ void main() {
         readLastOpened: () async => null,
       );
       final opening = flow.open(
-        recentId: 'synthetic',
+        readLocation: (_) async => fail('stored location must not be read'),
         isCurrent: () => current,
       );
       if (revoke) current = false;
@@ -425,12 +424,11 @@ void main() {
       readLastOpened: () async => null,
     );
     final older = flow.open(
-      recentId: null,
       isCurrent: () => true,
     );
     await picking.future;
     expect(await flow.open(
-      recentId: 'newer',
+      readLocation: (_) async => _location('newer'),
       isCurrent: () => true,
     ), isTrue);
 
@@ -460,7 +458,6 @@ void main() {
     );
 
     final opening = flow.open(
-      recentId: null,
       isCurrent: () => true,
     );
     await reading.future;
@@ -487,7 +484,7 @@ void main() {
     for (final id in ['candidate', 'active']) {
       await expectLater(
         flow.open(
-          recentId: id,
+          readLocation: (_) async => _location(id),
           isCurrent: () => true,
         ),
         throwsStateError,
@@ -544,7 +541,6 @@ void main() {
       readLastOpened: () async => fail('opening a vault must not read startup records'),
     );
     expect(await flow.open(
-      recentId: null,
       isCurrent: () => true,
     ), isTrue);
   });
@@ -659,7 +655,6 @@ void main() {
       onFailure: (failure) => fail(failure.message),
     );
     expect(await flow.open(
-      recentId: null,
       isCurrent: () => true,
     ), isFalse);
     preference.complete(true);
