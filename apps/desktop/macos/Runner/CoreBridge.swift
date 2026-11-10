@@ -1318,14 +1318,16 @@ class CoreBridge {
                   attachmentSessionIsCurrent(handle, epoch) else {
                 result(FlutterError(code: "stale", message: "请重新解锁密码库", details: nil)); return
             }
-            guard let preferences else {
-                result(FlutterError(code: "preferences", message: "无法读取应用设置", details: nil)); return
-            }
-            guard preferences.restoreNavigation else { result(call.method == "navigationLocation" ? nil : false); return }
             if call.method == "navigationLocation" {
                 do { result(try navigationStore.load(source: sourceID)?.transport) }
                 catch { result(FlutterError(code: "navigation_unavailable", message: "无法读取浏览位置", details: nil)) }
             } else {
+                // A write queued before settings changed must not repopulate
+                // the store after the same native update cleared it.
+                guard let preferences else {
+                    result(FlutterError(code: "preferences", message: "无法读取应用设置", details: nil)); return
+                }
+                guard preferences.restoreNavigation else { result(false); return }
                 guard let raw = args["location"] as? [String: Any],
                       let location = NativeNavigationLocation(transport: raw) else {
                     result(FlutterError(code: "invalid", message: "浏览位置无效", details: nil)); return
