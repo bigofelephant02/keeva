@@ -74,21 +74,12 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
   }
 
   @override
-  Future<bool> release(String selection) async {
-    final closed = await _call<Object>('closeSelection', {'selection': selection});
-    if (closed is! bool) throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
-    return closed;
-  }
+  Future<bool> release(String selection) async =>
+      decodeSelectionRelease(await _call<Object>('closeSelection', {'selection': selection}));
 
   @override
-  Future<String?> lastOpened() async {
-    final raw = await _call<Object>('lastOpenedVault');
-    if (raw == null) return null;
-    if (raw is! String || raw.isEmpty) {
-      throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
-    }
-    return raw;
-  }
+  Future<String?> lastOpened() async =>
+      decodeLastOpenedSelection(await _call<Object>('lastOpenedVault'));
 }
 
 class _MacosPreparedVaultLocation extends PreparedVaultLocation {

@@ -51,14 +51,8 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<String?> lastOpened() async {
-    final id = await _invoke('lastOpened');
-    if (id == null) return null;
-    if (id is! String || id.trim().isEmpty) {
-      throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
-    }
-    return id;
-  }
+  Future<String?> lastOpened() async =>
+      decodeLastOpenedSelection(await _invoke('lastOpened'));
 
   @override
   Future<SelectedDocument> reopen(String id, {String? currentSelection}) =>
@@ -77,11 +71,6 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
-  Future<bool> release(String id) async {
-    final released = await _invoke('release', {'id': id});
-    if (released is! bool) {
-      throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
-    }
-    return released;
-  }
+  Future<bool> release(String id) async =>
+      decodeSelectionRelease(await _invoke('release', {'id': id}));
 }

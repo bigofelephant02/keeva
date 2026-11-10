@@ -60,6 +60,22 @@ abstract class PreparedVaultLocation extends VaultLocation {
   Future<void> adopt();
 }
 
+/// Both boolean replies confirm the exact selection is no longer owned.
+bool decodeSelectionRelease(Object? reply) {
+  if (reply is! bool) {
+    throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');
+  }
+  return reply;
+}
+
+String? decodeLastOpenedSelection(Object? reply) {
+  if (reply == null) return null;
+  if (reply is! String || reply.trim().isEmpty) {
+    throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
+  }
+  return reply;
+}
+
 abstract interface class VaultSelectionAccess<T extends VaultLocation> {
   /// Null means user cancellation.
   Future<T?> choose({String? currentSelection});
