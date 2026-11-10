@@ -27,10 +27,15 @@ class RecoveryDirectoryLease {
 
   Future<T> use<T>(
     Future<T> Function() operation, {
+    required bool Function() isCurrent,
+    required Exception Function() stale,
+    required Exception Function() invalidIdentity,
     required Exception Function() withdrawalFailure,
   }) async {
     var missingOperation = false;
     try {
+      if (!isCurrent()) throw stale();
+      if (!_hasValidIdentity) throw invalidIdentity();
       return await operation();
     } on UnimplementedError {
       missingOperation = true;
@@ -48,7 +53,7 @@ class RecoveryDirectoryLease {
   static bool _validIdentity(BigInt value) =>
       value > BigInt.zero && value <= _maximum;
 
-  bool get hasValidIdentity =>
+  bool get _hasValidIdentity =>
       _validIdentity(host) && _validIdentity(source) && _validIdentity(registration);
 
   bool matchesReceipt({

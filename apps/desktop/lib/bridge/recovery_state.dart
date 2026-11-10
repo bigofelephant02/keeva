@@ -97,11 +97,10 @@ Future<VaultRecoveryStatus> readRecoveryState({
     throw _unavailable();
   }
   final status = await lease.use(
-    () {
-      if (!isCurrent()) throw _stale();
-      if (!lease.hasValidIdentity) throw _unavailable();
-      return _queryRecoveryDisposition(lease, isCurrent);
-    },
+    () => _queryRecoveryDisposition(lease, isCurrent),
+    isCurrent: isCurrent,
+    stale: _stale,
+    invalidIdentity: _unavailable,
     withdrawalFailure: () => isCurrent() ? _unavailable() : _stale(),
   );
   if (!isCurrent()) throw _stale();

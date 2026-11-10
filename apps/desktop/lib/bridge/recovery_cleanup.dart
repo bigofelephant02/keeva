@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import '../platform/recovery_directory_access.dart';
 import '../src/rust/api.dart' as frb;
 
+PlatformException _stale() =>
+    PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
 PlatformException _invalidScope() =>
     PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
 PlatformException _uncertain() =>
@@ -15,22 +17,17 @@ Future<void> cleanupSavedRecovery({
   required RecoveryDirectoryAccess? access,
   required bool Function() isCurrent,
 }) async {
-  if (!isCurrent() || selection == null) {
-    throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
-  }
+  if (!isCurrent() || selection == null) throw _stale();
   if (access == null) {
     // TODO: Supply scoped recovery cleanup when bringing up each host.
     throw UnimplementedError('Recovery cleanup access is not configured for this host');
   }
   final lease = await access(selection);
   await lease.use(
-    () {
-      if (!isCurrent()) {
-        throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
-      }
-      if (!lease.hasValidIdentity) throw _invalidScope();
-      return _cleanupWithScope(lease, isCurrent);
-    },
+    () => _cleanupWithScope(lease, isCurrent),
+    isCurrent: isCurrent,
+    stale: _stale,
+    invalidIdentity: _invalidScope,
     withdrawalFailure: _uncertain,
   );
   if (!isCurrent()) throw _uncertain();
