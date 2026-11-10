@@ -142,7 +142,12 @@ pub unsafe extern "C" fn kl_creation_scope_register(
             return Err(Status::InvalidArgument);
         }
         let name = unsafe { text(name, len, 255)? };
-        if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\', '\0']) {
+        if name.is_empty()
+            || name == "."
+            || name == ".."
+            || name.contains(['/', '\\'])
+            || name.bytes().any(|byte| byte < 0x20)
+        {
             return Err(Status::InvalidArgument);
         }
         let (request_id, request) = if request_id == 0 {

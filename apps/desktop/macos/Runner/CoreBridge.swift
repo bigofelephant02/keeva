@@ -954,7 +954,6 @@ class CoreBridge {
 
     private func creationTransport(_ choice: CreationSelection) -> [String: Any] {
         ["host": host, "registration": choice.scope.registration,
-         "basename": choice.location.url.lastPathComponent,
          "selection": choice.selection.map { $0 as Any } ?? NSNull(), "ticket": choice.attempt]
     }
     private func prepareCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {

@@ -159,7 +159,6 @@ void main() {
     scope = {
       'host': 2,
       'registration': 103,
-      'basename': 'synthetic.kdbx',
       'selection': 'synthetic-source',
     };
     renewed = {...scope, 'registration': 104};
@@ -443,16 +442,11 @@ void main() {
   for (final key in [
     'host',
     'registration',
-    'basename',
     'selection',
     'ticket',
   ]) {
     test('invalid $key target reply never reaches Rust', () async {
-      scope[key] = key == 'basename'
-          ? '../wrong'
-          : key == 'selection' || key == 'ticket'
-          ? 'wrong'
-          : 0;
+      scope[key] = key == 'selection' || key == 'ticket' ? 'wrong' : 0;
       final code = key == 'selection' || key == 'ticket' ? 'core_15' : 'core_1';
       await expectLater(prepare(), throwsA(failure(code)));
       expect(api.events, isEmpty);

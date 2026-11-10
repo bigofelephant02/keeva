@@ -487,7 +487,6 @@ void respond_creation_scope(FlMethodCall* call, const CreationDestination& targe
   g_autoptr(FlValue) value = fl_value_new_map();
   fl_value_set_string_take(value, "host", fl_value_new_int(target.host));
   fl_value_set_string_take(value, "registration", fl_value_new_int(target.registration));
-  fl_value_set_string_take(value, "basename", fl_value_new_string(target.basename.c_str()));
   fl_value_set_string_take(value, "selection", fl_value_new_null());
   fl_value_set_string_take(value, "ticket", fl_value_new_string(target.attempt.c_str()));
   fl_method_call_respond_success(call, value, nullptr);

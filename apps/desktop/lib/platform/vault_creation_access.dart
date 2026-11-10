@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 
 import 'contracts.dart' show VaultLocation;
@@ -14,14 +12,6 @@ typedef VaultCreationScope = ({
 bool _positive(Object? value) =>
     value is int && value > 0 && value <= 0x7fffffffffffffff;
 
-bool _basename(Object? value) =>
-    value is String &&
-    value.isNotEmpty &&
-    value != '.' &&
-    value != '..' &&
-    utf8.encode(value).length <= 255 &&
-    !value.contains(RegExp(r'[/\\\x00-\x1f]'));
-
 VaultCreationScope? _decodeScope(Object? raw) {
   if (raw == null) return null;
   if (raw is! Map) throw _invalidScope();
@@ -29,7 +19,6 @@ VaultCreationScope? _decodeScope(Object? raw) {
   final selection = raw['selection'], ticket = raw['ticket'];
   if (!_positive(host) ||
       !_positive(registration) ||
-      !_basename(raw['basename']) ||
       (selection != null && selection is! String) ||
       ticket is! String || ticket.isEmpty) {
     throw _invalidScope();

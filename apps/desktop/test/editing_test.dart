@@ -420,7 +420,6 @@ class SyntheticCore {
         return {
           'host': 2,
           'registration': 103,
-          'basename': 'created.kdbx',
           'selection': expectedSource,
           'ticket': creationAttempt,
         };
@@ -433,7 +432,6 @@ class SyntheticCore {
         return {
           'host': 2,
           'registration': 103,
-          'basename': 'created.kdbx',
           'selection': expectedSource,
           'ticket': creationAttempt,
         };
