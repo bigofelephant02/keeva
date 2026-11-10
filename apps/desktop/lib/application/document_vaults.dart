@@ -502,11 +502,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             writeAccess: writer == null || sessionSaveAccess == null
                 ? null
                 : () => sessionSaveAccess(writer),
-            onVaultRenamed: (name) {
-              if (!sessionCurrent()) return;
-              _windowSession.vaultTitle = name;
-              notifyListeners();
-            },
             clipboard: clipboard,
             platformEntryMetadata: metadata == null
                 ? null

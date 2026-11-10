@@ -163,6 +163,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _vaultTitle = title == null || title.isEmpty ? null : title;
   }
 
+  void updateVaultTitle(BridgeUnlockState session, String name) {
+    if (_disposed || !identical(value.session, session)) return;
+    vaultTitle = name;
+  }
+
   ({WindowSession window, RustVaultWorkspaceAccess access})? _workspace;
   RustVaultWorkspaceAccess? _initializedWorkspace;
 

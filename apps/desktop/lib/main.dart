@@ -649,9 +649,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         session: session,
         isCommandCurrent: current,
       ),
-      onVaultRenamed: (name) {
-        if (mounted && current()) sessionController.vaultTitle = name;
-      },
       onWriteAuthorizationChanged: (canSave) {
         if (mounted) setState(() => authorized = canSave);
       },
@@ -3750,7 +3747,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   onStaged: (_) {
                     staged = true;
                     if (!publishMutationReceipt(coordinator.receipt, current)) return;
-                    setState(() => dirty = true);
+                    setState(() {
+                      if (mutation.name case final name?) {
+                        sessionController.updateVaultTitle(current!, name);
+                      }
+                      dirty = true;
+                    });
                   },
                 );
                 if (!currentDialog())

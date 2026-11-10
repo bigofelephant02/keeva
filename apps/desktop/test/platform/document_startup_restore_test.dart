@@ -822,8 +822,11 @@ void main() {
   test('authenticated database name survives lock and clears on reselection', () async {
     RustLib.dispose();
     RustLib.initMock(api: _EditingCore());
+    final window = WindowSessionController();
+    addTearDown(window.dispose);
     final model = DocumentVaults(
       _EditingFiles(),
+      windowSession: window,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -834,10 +837,10 @@ void main() {
     expect(model.name, location.name);
     expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
     expect(model.name, 'Synthetic');
-    final workspace = model.workspace! as RustVaultWorkspaceAccess;
-    workspace.onVaultRenamed?.call('Renamed synthetic');
+    final session = window.value.session!;
+    window.updateVaultTitle(session, 'Renamed synthetic');
     model.lock();
-    workspace.onVaultRenamed?.call('Retired title');
+    window.updateVaultTitle(session, 'Retired title');
     expect(model.name, 'Renamed synthetic');
     expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);
     expect(model.name, location.name);
