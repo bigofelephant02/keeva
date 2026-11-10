@@ -142,7 +142,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final WindowSessionController _windowSession;
   final bool _ownsWindowSession;
   int get _generation => _windowSession.value.operation;
-  late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
+  late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     files: files,
     prepareReplacement: (current) =>
         _windowSession.finishSubmittedChanges(isCurrent: current),
@@ -157,7 +157,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (selecting) cancelCreation();
     },
     onOpenFailure: _reportOperationFailure,
-    currentSelection: () => sourceSelection,
+    currentSelection: () => selectedSource,
     retainedSelection: () => selectedSource,
     onReleaseFailure: (message) {
       if (_disposed) return;
@@ -409,7 +409,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     bool Function() isCurrent, {
     bool refreshSource = false,
   }) async {
-    final recovery = files;
+    final Object recovery = files;
     if (recovery is! DocumentRecoveryAccess) {
       // TODO: Implement scoped recovery reads for document hosts without this capability.
       throw UnimplementedError('Document recovery read access is not configured for this host');

@@ -107,6 +107,7 @@ void main() {
       final runtime = CountingRuntime();
       final services = PlatformServices(
         runtime: hasRuntime ? runtime : null,
+        vaultFiles: hasRuntime ? null : EmptyDocuments(),
       );
       await tester.pumpWidget(
         ProviderScope(

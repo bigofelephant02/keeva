@@ -323,12 +323,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         }
         return null;
       }
+      final acceptedReceipt = receipt;
       final published = value;
       final access = workspace;
       bool publishedIsCurrent() =>
           current() &&
           identical(value, published) &&
-          identical(published.session, receipt.session) &&
+          identical(published.session, acceptedReceipt.session) &&
           access != null &&
           identical(workspace, access);
       var handedOff = false;

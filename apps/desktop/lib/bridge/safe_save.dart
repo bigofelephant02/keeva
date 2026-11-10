@@ -244,10 +244,11 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
     throw _unconfirmed();
   }
   if (!isCurrent()) throw _revoked();
-  if (access is! SavedLocationRefresh) return saved;
+  final Object locationAccess = access;
+  if (locationAccess is! SavedLocationRefresh) return saved;
   bool refreshed;
   try {
-    refreshed = await access.refresh(
+    refreshed = await locationAccess.refresh(
       session,
       writer: scope.request.writer.toInt(),
       revision: saved.revision.toInt(),
