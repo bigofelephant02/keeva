@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'vault_open_flow.dart';
 import 'window_session.dart';
 
+export '../vault_creation_fields.dart' show VaultCreationSubmission;
+
 typedef VaultCreationFormSession = ({
   VaultCreationSubmit submit,
   Future<void> Function() close,
@@ -32,7 +34,7 @@ Future<bool Function()?> prepareVaultCreationSelection<T extends VaultLocation>(
 }
 
 /// Runs the same creation-to-selection transfer for every file authority.
-Future<({VaultCreationOutcome outcome, String? error})?> submitCreatedVault<T extends VaultLocation>({
+Future<VaultCreationSubmission?> submitCreatedVault<T extends VaultLocation>({
   required VaultCreationAttempt attempt,
   required VaultOpenFlow<T> openFlow,
   required WindowSessionController session,

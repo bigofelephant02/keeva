@@ -142,10 +142,12 @@ class VaultCreationFormResult {
   bool get destinationNeedsCheck => step == VaultCreationFormStep.checkDestination;
 }
 
-typedef VaultCreationSubmit = Future<({
+typedef VaultCreationSubmission = ({
   VaultCreationOutcome outcome,
   String? error,
-})?> Function(
+});
+
+typedef VaultCreationSubmit = Future<VaultCreationSubmission?> Function(
   String title,
   String password,
   bool Function() isCurrent,

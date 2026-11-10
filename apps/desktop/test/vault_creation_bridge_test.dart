@@ -244,7 +244,7 @@ void main() {
     );
     addTearDown(model.dispose);
     expect(
-      await model.create(enteredTitle, 'synthetic-only'),
+      (await model.create(enteredTitle, 'synthetic-only'))?.outcome,
       VaultCreationOutcome.retrySameDestination,
     );
     expect(api.events, ['prepare', 'create', 'reconcile']);
@@ -254,7 +254,7 @@ void main() {
     api.runError = null;
     opened = null;
     expect(
-      await model.create(enteredTitle, 'synthetic-only'),
+      (await model.create(enteredTitle, 'synthetic-only'))?.outcome,
       VaultCreationOutcome.checkDestination,
     );
     expect(api.events, ['prepare', 'create', 'reconcile', 'create', 'cancel']);

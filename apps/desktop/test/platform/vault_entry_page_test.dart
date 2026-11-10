@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_open_flow.dart';
+import 'package:keeplune/vault_creation_fields.dart' show VaultCreationSubmission;
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
@@ -51,7 +52,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
 
   var creationOutcome = VaultCreationOutcome.opened;
   @override
-  Future<VaultCreationOutcome> create(
+  Future<VaultCreationSubmission?> create(
     String title,
     String password, {
     bool Function()? formIsCurrent,
@@ -59,12 +60,12 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
     creates++;
     if (creationOutcome != VaultCreationOutcome.opened) {
       error = '请检查保存位置';
-      return creationOutcome;
+      return (outcome: creationOutcome, error: error);
     }
     name = title;
     window.clearSession(selection: (id: title, filename: title));
     notifyListeners();
-    return creationOutcome;
+    return (outcome: creationOutcome, error: null);
   }
 
   @override

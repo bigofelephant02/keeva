@@ -15,7 +15,7 @@ import '../platform/vault_creation_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import 'vault_creation_form_session.dart'
-    show VaultCreationFormSession, prepareVaultCreationSelection, submitCreatedVault;
+    show VaultCreationSubmission, VaultCreationFormSession, prepareVaultCreationSelection, submitCreatedVault;
 import 'window_session.dart';
 
 import 'dart:async';
@@ -62,7 +62,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   bool get busy;
   String? get error;
   bool get canReselect;
-  Future<VaultCreationOutcome> create(
+  Future<VaultCreationSubmission?> create(
     String title,
     String password, {
     bool Function()? formIsCurrent,
@@ -99,10 +99,8 @@ VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
 );
 
 VaultCreationFormSession _bindDocumentVaultCreation(VaultEntryUseCase entry) => (
-  submit: (title, password, formCurrent) async {
-    final outcome = await entry.create(title, password, formIsCurrent: formCurrent);
-    return (outcome: outcome, error: entry.error);
-  },
+  submit: (title, password, formCurrent) =>
+      entry.create(title, password, formIsCurrent: formCurrent),
   close: () async => entry.cancelCreation(),
 );
 
@@ -311,7 +309,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  Future<VaultCreationOutcome> create(
+  Future<VaultCreationSubmission?> create(
     String title,
     String password, {
     bool Function()? formIsCurrent,
@@ -321,7 +319,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       // TODO: Implement the create-only destination contract on remaining hosts.
       throw UnimplementedError('VaultCreationAccess is not configured for this host');
     }
-    var outcome = VaultCreationOutcome.retry;
+    VaultCreationSubmission? result;
     await _run((currentOperation) async {
       bool active() => currentOperation() && (formIsCurrent?.call() ?? true);
       final attempt = _creationAttempt;
@@ -334,18 +332,32 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               : (attempt: attempt, retire: _finishCreation),
         );
         if (current == null || !current()) return;
-        outcome = await _createWithDestination(access, title, password, current);
+        result = await _createWithDestination(access, title, password, current);
       } on PlatformException catch (failure) {
         if (!active()) return;
-        outcome = nextVaultCreationOutcome(_creationAttempt, failure: failure);
+        final outcome = nextVaultCreationOutcome(_creationAttempt, failure: failure);
         if (!outcome.keepsDestination) cancelCreation();
+        result = (
+          outcome: outcome,
+          error: vaultFileFailureFeedback(failure)?.message ?? _message(failure),
+        );
+        rethrow;
+      } on UnimplementedError {
+        rethrow;
+      } catch (failure) {
+        if (active()) {
+          result = (
+            outcome: VaultCreationOutcome.retry,
+            error: vaultFileFailureFeedback(failure)?.message ?? _message(failure),
+          );
+        }
         rethrow;
       }
     });
-    return outcome;
+    return result;
   }
 
-  Future<VaultCreationOutcome> _createWithDestination(
+  Future<VaultCreationSubmission?> _createWithDestination(
     VaultCreationAccess access,
     String title,
     String password,
@@ -394,7 +406,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (result != null && outcome != VaultCreationOutcome.opened && current()) {
         error = result.error;
       }
-      return outcome;
+      return result;
     } on UnimplementedError {
       if (identical(_creationAttempt, creation)) cancelCreation();
       rethrow;
