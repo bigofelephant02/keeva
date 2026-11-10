@@ -1177,7 +1177,11 @@ void main() {
           closedAtConfirmation = core.closed;
           return true;
         },
-        retirement: (retire: model.retire, confirmHost: null),
+        retirement: (
+          retire: model.retire,
+          confirmHost: null,
+          readLockedRecovery: null,
+        ),
         exit: () async {
           expect(core.closed, closedAtConfirmation + 1);
           expect(core.unlocks, 0);
@@ -1212,6 +1216,7 @@ void main() {
         retirement: (
           retire: () => fail('missing exit must not revoke the source'),
           confirmHost: null,
+          readLockedRecovery: null,
         ),
         exit: null,
       ),

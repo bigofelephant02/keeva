@@ -2128,19 +2128,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     revoke: revoke,
     onRevoking: (revoking) => setState(() => busy = revoking),
     onFailure: (issue) => setState(() => failure(issue)),
-    inspectRecovery: mounted &&
-            inspectRecovery &&
-            ref.read(platformServicesProvider).recoveryReadAccess != null
-        ? refreshLockedRecovery
-        : null,
+    inspectRecovery: inspectRecovery ? refreshLockedRecovery : null,
   );
 
-  Future<void> refreshLockedRecovery() => sessionController.inspectLockedRecovery(
-    readAccess: ref.read(platformServicesProvider).recoveryReadAccess,
-    isWindowActive: () => mounted,
-    onStatus: (status) => setState(() => recovery = status),
-    onFailure: (issue) => setState(() => failure(issue)),
-  );
+  Future<void> refreshLockedRecovery() async {
+    final read = _vaultEntry.retirement.readLockedRecovery?.call();
+    if (read == null) return;
+    await sessionController.inspectLockedRecovery(
+      readAccess: read,
+      isWindowActive: () => mounted,
+      onStatus: (status) => setState(() => recovery = status),
+      onFailure: (issue) => setState(() => failure(issue)),
+    );
+  }
 
   void dismissEditor({bool closeCreation = true}) {
     if (closeCreation) creationDialog.close();

@@ -98,6 +98,7 @@ typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
 typedef VaultSessionRetirement = ({
   PlatformException? Function() retire,
   Future<void> Function()? confirmHost,
+  RecoveryDirectoryAccess? Function()? readLockedRecovery,
 });
 
 typedef VaultAuthentication = Future<VaultUnlockReceipt> Function(

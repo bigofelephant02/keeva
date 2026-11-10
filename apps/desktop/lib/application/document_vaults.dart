@@ -81,7 +81,11 @@ VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
   feedback: () => (message: entry.error, canReselect: entry.canReselect),
   unlock: (secret) async { await entry.unlock(secret); },
   prepareCreation: () async => _bindDocumentVaultCreation(entry),
-  retirement: (retire: entry.retire, confirmHost: null),
+  retirement: (
+    retire: entry.retire,
+    confirmHost: null,
+    readLockedRecovery: null,
+  ),
   listen: entry.addListener,
   dispose: (listener) {
     entry.removeListener(listener);

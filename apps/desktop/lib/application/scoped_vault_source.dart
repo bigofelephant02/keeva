@@ -43,6 +43,7 @@ VaultEntryBinding bindScopedVaultEntry({
       return null;
     },
     confirmHost: () => services().revokeScopedVaultSessions(),
+    readLockedRecovery: () => services().recoveryReadAccess,
   ),
   listen: null,
   dispose: null,
