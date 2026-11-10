@@ -297,7 +297,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       );
       if (!current()) return;
       if (raw == null) {
-        await refreshCancelledLocation(original, started, origin);
+        await refreshCancelledLocation(original, origin, current);
         return;
       }
       final snapshot = _settingsSnapshot(raw);
@@ -335,36 +335,22 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
 
   Future<void> refreshCancelledLocation(
     BackupLocationSnapshot original,
-    int started,
     String origin,
+    bool Function() current,
   ) async {
-    bool current() =>
-        mounted && started == locationRevision && presentation == origin;
-    try {
+    final refreshed = await refreshCancelledBackupLocation(original, () async {
       final events = snapshotEvents;
       final raw = await widget.access.read();
-      if (!current()) return;
+      if (!current()) return null;
       final snapshot = _settingsSnapshot(raw);
-      if (snapshot == null || snapshot.presentation != origin)
-        throw const FormatException('invalid settings snapshot');
-      final response = snapshot.backupLocation;
-      final latest = confirmCancelledBackupLocation(
-        original,
-        events == snapshotEvents ? response : deferredLocation,
-      );
-      // Only availability/capabilities for the same location are refreshed.
-      // Neither the path nor preferences are adopted from a cancel response.
-      setState(() {
-        backupLocation = latest;
-        locationError = null;
-      });
-    } on Exception {
-      if (current())
-        setState(() {
-          backupLocation = suspendBackupLocationChanges(original);
-          locationError = backupLocationCancelRefreshError;
-        });
-    }
+      if (snapshot == null || snapshot.presentation != origin) return null;
+      return events == snapshotEvents ? snapshot.backupLocation : deferredLocation;
+    }, current);
+    if (refreshed == null || !current()) return;
+    setState(() {
+      backupLocation = refreshed.location;
+      locationError = refreshed.error;
+    });
   }
 
   Future<void> changeQuickUnlock(bool enabled) async {

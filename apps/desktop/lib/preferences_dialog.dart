@@ -11,16 +11,27 @@ export 'platform/backup_location_access.dart' show BackupLocationSnapshot;
 const backupLocationCancelRefreshError =
     '已取消选择，但无法刷新备份位置状态。请重新打开设置核对。';
 
-BackupLocationSnapshot confirmCancelledBackupLocation(
+Future<({BackupLocationSnapshot location, String? error})?>
+refreshCancelledBackupLocation(
   BackupLocationSnapshot original,
-  BackupLocationSnapshot? refreshed,
-) {
-  if (refreshed == null ||
-      refreshed.isDefault != original.isDefault ||
-      refreshed.path != original.path) {
-    throw const FormatException('cancel cannot change location identity');
+  Future<BackupLocationSnapshot?> Function() read,
+  bool Function() isCurrent,
+) async {
+  try {
+    final refreshed = await read();
+    if (!isCurrent()) return null;
+    if (refreshed != null &&
+        refreshed.isDefault == original.isDefault &&
+        refreshed.path == original.path) {
+      return (location: refreshed, error: null);
+    }
+  } on Exception {
+    if (!isCurrent()) return null;
   }
-  return refreshed;
+  return (
+    location: suspendBackupLocationChanges(original),
+    error: backupLocationCancelRefreshError,
+  );
 }
 
 BackupLocationSnapshot suspendBackupLocationChanges(
@@ -574,30 +585,28 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
     Future<BackupLocationSnapshot?> Function() action,
   ) => pendingWork.run(() async {
     final original = backupLocation;
-    var cancelled = false;
     setState(() {
       changingLocation = true;
       locationError = null;
     });
     try {
-      var location = await action();
+      final location = await action();
       if (!mounted) return;
       if (location == null && original != null) {
-        cancelled = true;
-        final refreshed = await widget.backupLocationAccess!.read();
+        final refreshed = await refreshCancelledBackupLocation(
+          original,
+          widget.backupLocationAccess!.read,
+          () => mounted,
+        );
         if (!mounted) return;
-        location = confirmCancelledBackupLocation(original, refreshed);
+        if (refreshed != null) setState(() {
+          backupLocation = refreshed.location;
+          locationError = refreshed.error;
+        });
       }
       if (location != null) setState(() => backupLocation = location);
     } on Exception {
-      if (mounted) setState(() {
-        if (cancelled && original != null) {
-          backupLocation = suspendBackupLocationChanges(original);
-        }
-        locationError = cancelled
-            ? backupLocationCancelRefreshError
-            : '无法确认当前备份位置，请重试。';
-      });
+      if (mounted) setState(() => locationError = '无法确认当前备份位置，请重试。');
     } finally {
       if (mounted) setState(() => changingLocation = false);
     }
