@@ -3123,10 +3123,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final form = bindScopedVaultCreation(
         access: access,
         openFlow: openFlow,
+        session: sessionController,
         isCurrent: currentIntent,
         onAdopted: (password) {
           setState(() => editing = false);
-          return _submitPassword(password);
+          return _unlockScopedWithPassword(password);
         },
         onFailure: (error) => setState(() => failure(error)),
       );

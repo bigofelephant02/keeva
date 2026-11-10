@@ -354,6 +354,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final result = await submitCreatedVault(
         attempt: creation,
         openFlow: vaultOpenFlow,
+        session: _windowSession,
         title: title,
         password: password,
         originalSelection: originalSelection,
@@ -365,7 +366,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
         afterAdoption: (retained) async {
           try {
-            await _windowSession.submitPassword(() => _unlock(password, retained));
+            await _unlock(password, retained);
           } on UnimplementedError {
             rethrow;
           } catch (failure) {

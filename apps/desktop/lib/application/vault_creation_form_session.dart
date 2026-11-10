@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'vault_open_flow.dart';
+import 'window_session.dart';
 
 typedef VaultCreationFormSession = ({
   VaultCreationSubmit submit,
@@ -17,6 +18,7 @@ typedef VaultCreationFormSession = ({
 Future<({VaultCreationOutcome outcome, String? error})?> submitCreatedVault<T extends VaultLocation>({
   required VaultCreationAttempt attempt,
   required VaultOpenFlow<T> openFlow,
+  required WindowSessionController session,
   required String title,
   required String password,
   required String? originalSelection,
@@ -41,7 +43,9 @@ Future<({VaultCreationOutcome outcome, String? error})?> submitCreatedVault<T ex
     resolve: resolve,
     isCurrent: isCurrent,
     finishTransfer: finishTransfer,
-    afterAdoption: afterAdoption,
+    afterAdoption: (retained) async {
+      await session.submitPassword(() => afterAdoption(retained));
+    },
   );
   return adopted ? (outcome: VaultCreationOutcome.opened, error: null) : null;
 }
@@ -50,6 +54,7 @@ Future<({VaultCreationOutcome outcome, String? error})?> submitCreatedVault<T ex
 VaultCreationFormSession bindScopedVaultCreation({
   required VaultCreationAccess access,
   required VaultOpenFlow<VaultLocation> openFlow,
+  required WindowSessionController session,
   required bool Function() isCurrent,
   required Future<void> Function(String password) onAdopted,
   required ValueChanged<PlatformException> onFailure,
@@ -68,6 +73,7 @@ VaultCreationFormSession bindScopedVaultCreation({
         final result = await submitCreatedVault(
           attempt: creation,
           openFlow: openFlow,
+          session: session,
           title: title,
           password: password,
           originalSelection: originalSelection,
