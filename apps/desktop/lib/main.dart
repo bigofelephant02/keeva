@@ -657,6 +657,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   VaultEntryUseCase? documentEntry;
   late final Future<void> Function(String) _submitPassword;
+  late final Future<void> Function()? _confirmHostLock;
   late final VaultOpening openingFlow;
   bool get entryBusy => documentEntry?.busy ?? false;
   bool get windowEntryBusy => busy || openingFlow.opening || entryBusy;
@@ -1290,6 +1291,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     final entry = documentEntry;
     openingFlow = entry?.vaultOpenFlow ?? vaultOpenFlow;
+    _confirmHostLock = entry == null
+        ? () => ref.read(platformServicesProvider).revokeScopedVaultSessions()
+        : null;
     _submitPassword = entry == null
         ? submitScopedPassword
         : (secret) async { await entry.unlock(secret); };
@@ -2190,25 +2194,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> lock({bool inspectRecovery = true}) async {
     retireToAuthentication();
     if (!mounted) return;
-    final started = operation;
-    bool current() => mounted && started == operation;
-    final services = ref.read(platformServicesProvider);
-    if (documentEntry == null) {
-      setState(() => busy = true);
-      try {
-        await sessionController.confirmLockRevocation(
-          services.revokeScopedVaultSessions,
-          onFailure: (issue) {
-            if (current()) setState(() => failure(issue));
-          },
-        );
-      } finally {
-        if (current()) setState(() => busy = false);
-      }
-    }
-    if (inspectRecovery && current() && services.recoveryReadAccess != null) {
-      await refreshLockedRecovery();
-    }
+    final canInspectRecovery =
+        inspectRecovery && ref.read(platformServicesProvider).recoveryReadAccess != null;
+    await sessionController.finishLock(
+      isWindowActive: () => mounted,
+      revoke: _confirmHostLock,
+      onRevoking: (revoking) => setState(() => busy = revoking),
+      onFailure: (issue) => setState(() => failure(issue)),
+      inspectRecovery: canInspectRecovery ? refreshLockedRecovery : null,
+    );
   }
 
   Future<void> refreshLockedRecovery() => sessionController.inspectLockedRecovery(

@@ -148,6 +148,29 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     );
   }
 
+  Future<void> finishLock({
+    required bool Function() isWindowActive,
+    required Future<void> Function()? revoke,
+    required void Function(bool) onRevoking,
+    required void Function(PlatformException) onFailure,
+    required Future<void> Function()? inspectRecovery,
+  }) async {
+    final operation = value.operation;
+    bool current() => !_disposed && isWindowActive() && value.accepts(operation);
+    if (!current()) return;
+    if (revoke != null) {
+      onRevoking(true);
+      try {
+        await confirmLockRevocation(revoke, onFailure: (failure) {
+          if (current()) onFailure(failure);
+        });
+      } finally {
+        if (current()) onRevoking(false);
+      }
+    }
+    if (current() && inspectRecovery != null) await inspectRecovery();
+  }
+
   /// Confirm host revocation without applying a late failure to a new selection.
   /// Synchronous host closures keep their result synchronous.
   FutureOr<void> confirmLockRevocation(
