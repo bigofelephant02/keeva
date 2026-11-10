@@ -314,10 +314,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         // TODO: Supply application termination when bringing up each host.
         throw UnimplementedError('Application exit is not configured for this host');
       }
-      // A confirmed conflict exit may bypass saving only for this exact session
-      // while the corresponding platform termination request is in progress.
-      _conflictExitApproval = session;
-      revokeBeforeExit?.call();
+      if (revokeBeforeExit != null) {
+        revokeBeforeExit();
+        if (_disposed) return;
+      } else {
+        // Hosts that confirm close asynchronously may bypass saving only for
+        // this exact session and this termination request.
+        _conflictExitApproval = session;
+      }
       await exit();
     } finally {
       if (identical(_conflictExitApproval, session)) _conflictExitApproval = null;
