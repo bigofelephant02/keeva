@@ -70,11 +70,6 @@ class CommandBinding {
   final bool Function() enabled;
   final FutureOr<void> Function()? _execute;
   final FutureOr<CommandResult> Function()? _result;
-  CommandBinding guardedBy(bool Function() current) => CommandBinding.withResult(
-    enabled: () => current() && enabled(),
-    execute: _run,
-  );
-
   Future<CommandResult> _run() async {
     final result = _result;
     if (result != null) return await result();

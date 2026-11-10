@@ -26,23 +26,6 @@ void main() {
     await expectLater(registry.invokeArgument(argument, 1), throwsA(same(unavailable)));
   });
 
-  test('a guarded window binding keeps its availability and result', () async {
-    var windowCurrent = true, paneCurrent = true;
-    final window = CommandBinding.withResult(
-      enabled: () => windowCurrent,
-      execute: _cancel,
-    );
-    final registry = ActionRegistry({
-      AppCommand.open: window.guardedBy(() => paneCurrent),
-    });
-    expect((await registry.invoke(AppCommand.open)).disposition, CommandDisposition.cancelled);
-    paneCurrent = false;
-    expect((await registry.invoke(AppCommand.open)).disposition, CommandDisposition.disabled);
-    paneCurrent = true;
-    windowCurrent = false;
-    expect((await registry.invoke(AppCommand.open)).disposition, CommandDisposition.disabled);
-  });
-
   test(
     'existing and result-bearing bindings remain const constructible',
     () async {
