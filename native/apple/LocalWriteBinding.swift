@@ -486,10 +486,6 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         owner.token.handle == handle && owner.token.epoch == epoch
     }
     // Platform transfer only. Rust owns staged bytes, limits and token lifetime.
-    func stageAttachment(name: String, data: Data) throws -> String {
-        let identity = try prepareSaveScopePort().scopeIdentity
-        return try stageAttachment(name: name, data: data, identity: identity)
-    }
     func stageAttachment(name: String, data: Data, identity: NativeSaveScopeIdentity) throws -> String {
         let name = Array(name.utf8)
         var token = [UInt8](repeating: 0, count: 65)
@@ -508,15 +504,6 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             throw NativeCoreFailure(status: UInt32(KL_INTERNAL))
         }
         return String(decoding: token.prefix(64), as: UTF8.self)
-    }
-    func discardStagedAttachment(_ token: String) throws {
-        let identity = try prepareSaveScopePort().scopeIdentity
-        let token = Array(token.utf8)
-        let status = token.withUnsafeBufferPointer {
-            kl_local_discard_staged_attachment(identity.host, identity.writer, identity.handle,
-                identity.epoch, identity.registration, $0.baseAddress, $0.count)
-        }
-        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
     }
     func checkSavedLocation(revision: UInt64) throws {
         let code = kl_local_saved_location_check(owner.host, owner.context, owner.token,

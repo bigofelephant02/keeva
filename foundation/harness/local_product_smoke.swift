@@ -2,6 +2,23 @@ import Foundation
 import Darwin
 import KeepluneNative
 
+// Exercise the compatibility C ABI without exposing it through the product adapter.
+private extension NativeLocalWriteBinding {
+    func stageAttachment(name: String, data: Data) throws -> String {
+        let identity = try prepareSaveScopePort().scopeIdentity
+        return try stageAttachment(name: name, data: data, identity: identity)
+    }
+    func discardStagedAttachment(_ token: String) throws {
+        let identity = try prepareSaveScopePort().scopeIdentity
+        let token = Array(token.utf8)
+        let status = token.withUnsafeBufferPointer {
+            kl_local_discard_staged_attachment(identity.host, identity.writer, identity.handle,
+                identity.epoch, identity.registration, $0.baseAddress, $0.count)
+        }
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+    }
+}
+
 private enum Failed: Error { case invariant(Int) }
 private func check(_ value: Bool, line: Int = #line) throws { if !value { throw Failed.invariant(line) } }
 private final class Scope: DirectoryWriteScopeBackend, @unchecked Sendable {
