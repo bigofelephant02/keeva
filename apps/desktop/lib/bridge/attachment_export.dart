@@ -95,7 +95,7 @@ Future<bool> exportEntryAttachment({
     }
   } finally {
     try {
-      await access.close(session.host, registration);
+      await scope.release();
     } on Exception {
       // The output may already exist. A cleanup failure cannot authorize a retry.
       if (!missingExport) throw _uncertain();

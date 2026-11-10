@@ -7,6 +7,7 @@ typedef AttachmentExportScope = ({
   int handle,
   int epoch,
   int registration,
+  Future<void> Function() release,
 });
 
 /// Selects a destination and lends its create-only authority to Rust.
@@ -16,7 +17,6 @@ abstract interface class AttachmentExportAccess {
     String suggestedName,
   );
 
-  Future<void> close(int host, int registration);
 }
 
 class ChannelAttachmentExportAccess implements AttachmentExportAccess {
@@ -53,15 +53,15 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
       throw _invalidScope();
     }
     final host = scope['host'], handle = scope['handle'], epoch = scope['epoch'];
+    Future<void> release() => _close(session.host, registration);
     if (host is! int || handle is! int || epoch is! int) {
-      try {
-        await close(session.host, registration);
-      } on Exception {
-        // The session may already have retired this registration.
-      }
+      await release();
       throw _invalidScope();
     }
-    return (host: host, handle: handle, epoch: epoch, registration: registration);
+    return (
+      host: host, handle: handle, epoch: epoch,
+      registration: registration, release: release,
+    );
   }
 
   PlatformException _invalidScope() => PlatformException(
@@ -69,8 +69,7 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
     message: '无法确认导出文件授权，请重新选择位置',
   );
 
-  @override
-  Future<void> close(int host, int registration) async {
+  Future<void> _close(int host, int registration) async {
     try {
       final closed = await channel.invokeMethod<Object>('closeAttachmentExportScope', {
         'host': host,
