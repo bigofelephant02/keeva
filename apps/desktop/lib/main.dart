@@ -569,10 +569,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     // Keep the version even after clearing a saved receipt. A late response
     // from the same session cannot make an older mutation pending again.
+    if (!recordNewerRevision(revision)) return false;
+    pendingWorkspaceSave = receipt;
+    return true;
+  }
+
+  bool recordNewerRevision(int revision) {
     final latest = latestKnownMutationRevision;
     if (latest != null && revision <= latest) return false;
     latestKnownMutationRevision = revision;
-    pendingWorkspaceSave = receipt;
     return true;
   }
 
@@ -2723,11 +2728,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (access == null) return;
     bool isCurrent() => identical(workspaceAccess, access);
     final state = await access.writeState(isCommandCurrent: isCurrent);
-    if (isCurrent())
-      setState(() {
-        dirty = state.dirty;
-        authorized = state.canSave && !state.needsRecovery;
-      });
+    if (isCurrent()) observeWriteState(state);
   }
 
   Future<BridgeSaveState> submitEntryMutation(
@@ -2812,11 +2813,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');
     }
-    final savedRevision = saved.savedRevision.toInt();
-    final latestAfterSave = latestKnownMutationRevision;
-    if (latestAfterSave == null || savedRevision > latestAfterSave) {
-      latestKnownMutationRevision = savedRevision;
-    }
+    recordNewerRevision(saved.savedRevision.toInt());
     setState(() {
       clearSavedMutation(receipt);
       dirty = pendingWorkspaceSave != null;
