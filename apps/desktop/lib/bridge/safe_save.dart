@@ -8,6 +8,11 @@ import 'editing_state.dart';
 
 const _maxTransportInteger = 0x7fffffffffffffff;
 
+extension ConfirmedSaveState on frb.BridgeSaveState {
+  bool get isClean =>
+      phase == frb.BridgeSavePhase.clean && revision == savedRevision;
+}
+
 bool _positive(Object? value) =>
     value is int && value > 0 && value <= _maxTransportInteger;
 
@@ -211,8 +216,7 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
       saved.revision > maximum ||
       saved.savedRevision < BigInt.zero ||
       saved.savedRevision > maximum ||
-      saved.phase != frb.BridgeSavePhase.clean ||
-      saved.revision != saved.savedRevision) {
+      !saved.isClean) {
     throw _unconfirmed();
   }
   if (!isCurrent()) throw _revoked();

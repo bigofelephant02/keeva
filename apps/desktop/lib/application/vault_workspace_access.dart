@@ -476,14 +476,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       if (!current()) return null;
       state = await credentialState(isCommandCurrent: current);
       if (!current()) return null;
-      if (state.revision != revision ||
-          state.phase != core.BridgeSavePhase.clean ||
-          state.savedRevision != revision) {
+      if (state.revision != revision || !state.isClean) {
         throw PlatformException(code: 'credential_state_unavailable');
       }
     }
-    if (state.phase != core.BridgeSavePhase.clean ||
-        state.revision != state.savedRevision) {
+    if (!state.isClean) {
       throw PlatformException(code: 'dirty');
     }
     return state;

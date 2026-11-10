@@ -68,6 +68,7 @@ import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/session_write_state.dart' as state_bridge;
+import 'bridge/safe_save.dart' show ConfirmedSaveState;
 import 'bridge/local_entry_metadata.dart';
 import 'src/rust/api.dart'
     hide
@@ -2237,8 +2238,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (access == null) return false;
       final state = await access.credentialState(isCommandCurrent: valid);
       if (!valid()) return false;
-      if (state.phase != BridgeSavePhase.clean ||
-          state.revision != state.savedRevision)
+      if (!state.isClean)
         throw PlatformException(code: 'dirty', message: '密码库状态已改变，请重试打开编辑器');
       if (observed != null && state.revision != BigInt.from(observed))
         throw PlatformException(code: 'core_10', message: '条目已改变，请重新选择条目后编辑');
@@ -3962,8 +3962,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final receipt = AcceptedMutationSaveCoordinator();
     final state = await workspace.credentialState(isCommandCurrent: isCurrent);
     if (!isCurrent()) return null;
-    if (state.phase != BridgeSavePhase.clean ||
-        state.revision != state.savedRevision)
+    if (!state.isClean)
       throw PlatformException(code: 'dirty', message: '密码库状态已改变，请刷新附件列表后重试');
     if (state.revision != BigInt.from(revision))
       throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');

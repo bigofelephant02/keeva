@@ -69,8 +69,7 @@ Future<int> changeMasterPasswordCandidate(
     );
   if (expected.epoch != BigInt.from(session.epoch) ||
       !_bounded(expected.revision) ||
-      expected.phase != frb.BridgeSavePhase.clean ||
-      expected.revision != expected.savedRevision) {
+      !expected.isClean) {
     throw PlatformException(code: 'dirty', message: '请先保存或处理尚未写入的修改，再更改主密码');
   }
   final scope = await prepareSafeWriteScope(
