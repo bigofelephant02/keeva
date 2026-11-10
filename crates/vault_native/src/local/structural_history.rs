@@ -69,15 +69,7 @@ pub(crate) fn execute_structural_history_typed(
                 r.authority,
                 expected_revision,
             ));
-            let original = c
-                .file
-                .bind(fd, &fence)
-                .map_err(storage)?
-                .read_snapshot(&c.name)
-                .map_err(storage)?;
-            c.host
-                .save_check_base(c.binding, &original)
-                .map_err(Status::from)?;
+            let original = read_checked_original(&c, fd, &fence)?;
             if high_risk {
                 unsafe {
                     ensure_scoped_backup(

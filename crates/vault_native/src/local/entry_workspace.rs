@@ -101,16 +101,7 @@ pub(crate) fn commit_entry_workspace_typed(
     invoke(&r, 3, true, |vault, recovery, _| {
         let (fd, mut fence) = unsafe { scope(vault)? };
         fence.preliminary = Some((c.host.clone(), c.token, c.binding, r.authority, expected));
-        let original = c
-            .file
-            .bind(fd, &fence)
-            .map_err(storage)?
-            .read_snapshot(&c.name)
-            .map_err(storage)?;
-        c.host
-            .save_check_base(c.binding, &original)
-            .map_err(Status::from)?;
-        drop(original);
+        read_checked_original(&c, fd, &fence)?;
         #[cfg(test)]
         if let Some(inject) = BEFORE_PREPARE.with(|hook| hook.borrow_mut().take()) {
             inject();

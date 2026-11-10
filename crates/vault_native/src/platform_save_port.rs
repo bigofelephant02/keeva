@@ -371,6 +371,27 @@ fn exact_registration(
     }
     Ok(r.clone())
 }
+fn read_checked_original(
+    context: &Context,
+    fd: BorrowedFd<'_>,
+    fence: &Fence,
+) -> Result<vault_application::storage::EncryptedSnapshot, Status> {
+    let original = context
+        .file
+        .bind(fd, fence)
+        .map_err(storage)?
+        .read_snapshot(&context.name)
+        .map_err(storage)?;
+    context
+        .host
+        .save_check_base(context.binding, &original)
+        .map_err(|error| {
+            eprintln!("[save-conflict] stage=base-check");
+            Status::from(error)
+        })?;
+    Ok(original)
+}
+
 fn backup_vault_id(id: RecoveryId) -> String {
     // Preserve the existing source identity namespace used by stored backups.
     id.bytes()[..8]
@@ -442,18 +463,7 @@ pub(crate) fn safe_save_typed(
             r.authority,
             state.revision,
         ));
-        let original = c
-            .file
-            .bind(fd, &fence)
-            .map_err(storage)?
-            .read_snapshot(&c.name)
-            .map_err(storage)?;
-        c.host
-            .save_check_base(c.binding, &original)
-            .map_err(|error| {
-                eprintln!("[save-conflict] stage=base-check");
-                Status::from(error)
-            })?;
+        let original = read_checked_original(&c, fd, &fence)?;
         if state.phase == SavePhase::Clean && state.saved_revision == expected_revision {
             fence.check().map_err(|_| Status::StaleEpoch)?;
             confirmed = Some(

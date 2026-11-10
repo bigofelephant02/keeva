@@ -55,15 +55,7 @@ pub(crate) fn change_master_password_typed(
             r.authority,
             expected_revision,
         ));
-        let original = c
-            .file
-            .bind(fd, &fence)
-            .map_err(storage)?
-            .read_snapshot(&c.name)
-            .map_err(storage)?;
-        c.host
-            .save_check_base(c.binding, &original)
-            .map_err(Status::from)?;
+        let original = read_checked_original(&c, fd, &fence)?;
         // Clean and base are checked again under one Core lock before the
         // mandatory snapshot. The later candidate admission binds this same
         // expected revision atomically with Encoding, including epoch/revoke.
