@@ -14,10 +14,32 @@ pub struct KlOutputScopePort {
     pub(super) with_scope:
         Option<unsafe extern "C" fn(*mut c_void, OutputAction, *mut c_void) -> u32>,
 }
-struct Owned(KlOutputScopePort);
-unsafe impl Send for Owned {}
-unsafe impl Sync for Owned {}
-impl Drop for Owned {
+impl KlOutputScopePort {
+    pub(super) fn validate(&self) -> Result<(), Status> {
+        if self.abi_version != 1
+            || self.reserved != 0
+            || self.retain.is_none()
+            || self.release.is_none()
+            || self.with_scope.is_none()
+        {
+            return Err(Status::InvalidArgument);
+        }
+        Ok(())
+    }
+}
+
+pub(super) struct OwnedOutputPort(pub(super) KlOutputScopePort);
+unsafe impl Send for OwnedOutputPort {}
+unsafe impl Sync for OwnedOutputPort {}
+impl OwnedOutputPort {
+    /// The caller has validated the descriptor and guarantees its callbacks
+    /// and context follow the synchronous C output provider contract.
+    pub(super) unsafe fn retain(port: KlOutputScopePort) -> Self {
+        unsafe { port.retain.expect("validated provider")(port.context) };
+        Self(port)
+    }
+}
+impl Drop for OwnedOutputPort {
     fn drop(&mut self) {
         unsafe { self.0.release.expect("validated provider")(self.0.context) }
     }
@@ -27,7 +49,7 @@ struct Registration {
     host: Arc<CoreHost>,
     token: SessionToken,
     name: String,
-    port: Owned,
+    port: OwnedOutputPort,
     active: Mutex<bool>,
     claimed: AtomicBool,
 }
@@ -100,14 +122,7 @@ pub unsafe extern "C" fn kl_output_scope_register(
             return Err(Status::InvalidArgument);
         }
         unsafe { out.write(0) };
-        if port.abi_version != 1
-            || port.reserved != 0
-            || port.retain.is_none()
-            || port.release.is_none()
-            || port.with_scope.is_none()
-        {
-            return Err(Status::InvalidArgument);
-        }
+        port.validate()?;
         let name = unsafe { text(name, len, 255)? }.to_owned();
         if name.is_empty()
             || name == "."
@@ -124,13 +139,12 @@ pub unsafe extern "C" fn kl_output_scope_register(
             epoch: token.epoch,
         };
         host.session_revision(token).map_err(Status::from)?;
-        unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
             owner,
             host,
             token,
             name,
-            port: Owned(port),
+            port: unsafe { OwnedOutputPort::retain(port) },
             active: Mutex::new(true),
             claimed: AtomicBool::new(false),
         });

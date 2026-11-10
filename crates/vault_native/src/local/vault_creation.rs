@@ -1,5 +1,5 @@
 //! Typed new-vault candidates and sealed create-only output capabilities.
-use super::output_scope::KlOutputScopePort;
+use super::output_scope::{KlOutputScopePort, OwnedOutputPort};
 use super::*;
 use crate::api::{
     BridgeVaultCreationError as Error, BridgeVaultCreationPhase as Phase,
@@ -7,14 +7,6 @@ use crate::api::{
 };
 use std::sync::atomic::AtomicUsize;
 use vault_application::creation::{CreationError, NewVaultPhase, NewVaultTicket, PreparedNewVault};
-struct Owned(KlOutputScopePort);
-unsafe impl Send for Owned {}
-unsafe impl Sync for Owned {}
-impl Drop for Owned {
-    fn drop(&mut self) {
-        unsafe { self.0.release.expect("validated provider")(self.0.context) }
-    }
-}
 struct Request {
     owner: u64,
     host: Arc<CoreHost>,
@@ -30,7 +22,7 @@ struct Registration {
     request: Arc<Request>,
     active: Mutex<bool>,
     verified: std::sync::atomic::AtomicBool,
-    port: Owned,
+    port: OwnedOutputPort,
 }
 static REQUESTS: Mutex<BTreeMap<u64, Arc<Request>>> = Mutex::new(BTreeMap::new());
 static PORTS: Mutex<BTreeMap<u64, Arc<Registration>>> = Mutex::new(BTreeMap::new());
@@ -134,14 +126,7 @@ pub unsafe extern "C" fn kl_creation_scope_register(
             return Err(Status::InvalidArgument);
         }
         unsafe { out.write(0) };
-        if port.abi_version != 1
-            || port.reserved != 0
-            || port.retain.is_none()
-            || port.release.is_none()
-            || port.with_scope.is_none()
-        {
-            return Err(Status::InvalidArgument);
-        }
+        port.validate()?;
         let name = unsafe { text(name, len, 255)? };
         if name.is_empty()
             || name == "."
@@ -186,14 +171,13 @@ pub unsafe extern "C" fn kl_creation_scope_register(
                 .map_err(Status::from)?;
             (request_id, request)
         };
-        unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
             owner,
             request_id,
             request,
             active: Mutex::new(true),
             verified: std::sync::atomic::AtomicBool::new(false),
-            port: Owned(port),
+            port: unsafe { OwnedOutputPort::retain(port) },
         });
         let id = allocate_handle().map_err(Status::from)?;
         let old = {
