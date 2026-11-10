@@ -100,8 +100,7 @@ pub(crate) fn commit_entry_workspace_typed(
     let mut accepted = None;
     invoke(&r, 3, true, |vault, recovery, _| {
         let (fd, mut fence) = unsafe { scope(vault)? };
-        fence.preliminary = Some((c.host.clone(), c.token, c.binding, r.authority, expected));
-        read_checked_original(&c, fd, &fence)?;
+        read_checked_original(&c, fd, &mut fence, r.authority, expected)?;
         #[cfg(test)]
         if let Some(inject) = BEFORE_PREPARE.with(|hook| hook.borrow_mut().take()) {
             inject();

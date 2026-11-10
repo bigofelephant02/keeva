@@ -374,8 +374,17 @@ fn exact_registration(
 fn read_checked_original(
     context: &Context,
     fd: BorrowedFd<'_>,
-    fence: &Fence,
+    fence: &mut Fence,
+    authority: u64,
+    revision: u64,
 ) -> Result<vault_application::storage::EncryptedSnapshot, Status> {
+    fence.preliminary = Some((
+        context.host.clone(),
+        context.token,
+        context.binding,
+        authority,
+        revision,
+    ));
     let original = context
         .file
         .bind(fd, fence)
@@ -456,14 +465,7 @@ pub(crate) fn safe_save_typed(
             eprintln!("[save-conflict] stage=save-scope reason=state-changed");
             return Err(Status::Conflict);
         }
-        fence.preliminary = Some((
-            c.host.clone(),
-            c.token,
-            c.binding,
-            r.authority,
-            state.revision,
-        ));
-        let original = read_checked_original(&c, fd, &fence)?;
+        let original = read_checked_original(&c, fd, &mut fence, r.authority, state.revision)?;
         if state.phase == SavePhase::Clean && state.saved_revision == expected_revision {
             fence.check().map_err(|_| Status::StaleEpoch)?;
             confirmed = Some(

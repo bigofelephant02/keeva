@@ -110,14 +110,7 @@ fn perform(
     let mut accepted = None;
     invoke(&r, mask, true, |vault, recovery, backup| {
         let (fd, mut fence) = unsafe { scope(vault)? };
-        fence.preliminary = Some((
-            c.host.clone(),
-            c.token,
-            c.binding,
-            r.authority,
-            expected_revision,
-        ));
-        let original = read_checked_original(&c, fd, &fence)?;
+        let original = read_checked_original(&c, fd, &mut fence, r.authority, expected_revision)?;
         if high_risk {
             unsafe {
                 ensure_scoped_backup(
