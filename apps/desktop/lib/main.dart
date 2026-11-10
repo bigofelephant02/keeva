@@ -254,8 +254,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }),
     onOpenFailure: (issue) => setState(() => failure(issue)),
     currentSelection: () => sourceSelection,
-    retainedSelection: () => mounted && name != null ? sourceSelection : null,
-    onReleased: clearReleasedLocation,
+    retainedSelection: () => mounted ? sessionController.retainedSelection : null,
+    onReleased: (selection) {
+      if (mounted) sessionController.clearReleasedCandidate(selection);
+    },
     onReleaseFailure: (message) {
       if (mounted) setState(() => error = message);
     },
@@ -1656,10 +1658,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } on PlatformException catch (e) {
       if (current()) setState(() => failure(e));
     }
-  }
-
-  void clearReleasedLocation(String selection) {
-    if (mounted) sessionController.clearReleasedCandidate(selection);
   }
 
   Future<bool> open() async {

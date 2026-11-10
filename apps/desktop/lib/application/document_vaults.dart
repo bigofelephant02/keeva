@@ -177,7 +177,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     onSelectionStarted: cancelCreation,
     onOpenFailure: _reportOperationFailure,
     currentSelection: () => selectedSource,
-    retainedSelection: () => selectedSource,
+    retainedSelection: () => _windowSession.retainedSelection,
+    onReleased: _windowSession.clearReleasedCandidate,
     onReleaseFailure: (message) {
       if (_disposed) return;
       error = message;

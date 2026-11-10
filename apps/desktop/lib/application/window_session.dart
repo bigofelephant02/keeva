@@ -170,6 +170,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   ({String id, String? filename})? _selection;
   String? get selectedSource => _selection?.id;
   String? get selectedFilename => _selection?.filename;
+  String? get retainedSelection =>
+      !_disposed && selectedFilename != null ? selectedSource : null;
 
   bool _connectionInterrupted = false;
   bool get connectionInterrupted => _connectionInterrupted;
@@ -815,7 +817,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   void clearReleasedCandidate(String selection) {
-    if (selectedSource == selection && selectedFilename == null && value.session == null) {
+    if (!_disposed && selectedSource == selection &&
+        selectedFilename == null && value.session == null) {
       clearSession(selection: (id: null, filename: null));
     }
   }
