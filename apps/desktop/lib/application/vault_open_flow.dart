@@ -13,6 +13,7 @@ typedef PublishVaultSelection = void Function(
 
 abstract interface class VaultOpening {
   bool get opening;
+  bool get selecting;
   bool get restoring;
   Future<bool> requestOpen();
   Future<void> restore({
@@ -88,6 +89,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   bool get restoring => _restoring;
   bool Function()? _openingIsCurrent;
   bool get opening => _openingIsCurrent?.call() ?? false;
+  bool Function()? _selectingIsCurrent;
+  bool get selecting => _selectingIsCurrent?.call() ?? false;
 
   /// A new manual replacement supersedes startup restoration. A retry keeps
   /// the original intent so its Rust request can keep using the same grant.
@@ -130,6 +133,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       current = await _prepareCurrentSelection(startupCurrent);
     }
     if (current == null || !current()) return false;
+    _selectingIsCurrent = isCurrent;
     try {
       onSelectingChanged?.call(true);
       if (!current()) return false;
@@ -140,6 +144,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       if (selected == null) return false;
       return await adoptSelection(selected, isCurrent: current);
     } finally {
+      if (identical(_selectingIsCurrent, isCurrent)) _selectingIsCurrent = null;
       // A superseded restore still ends selection for the same window operation.
       // A retired window operation leaves cleanup to its replacement.
       if (isCurrent()) onSelectingChanged?.call(false);

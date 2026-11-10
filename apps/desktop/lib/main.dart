@@ -246,7 +246,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (mounted) setState(() {});
     },
     onSelectingChanged: (selecting) => setState(() {
-      busy = selecting;
       if (selecting) {
         error = null;
         vaultReselectionAvailable = false;
@@ -615,7 +614,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   String? get workspaceError => draftForm.error;
   set workspaceError(String? value) =>
       draftFormController.update(error: () => value);
-  bool busy = false;
+  bool _busy = false;
+  bool get busy => _busy || openingFlow.selecting;
+  set busy(bool value) => _busy = value;
   bool get loadingDetail => inspector.loading;
   int selectionRequest = 0;
   final entryList = WorkspaceEntryListState();
@@ -1579,7 +1580,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if ((!allowBusy && busy) || editing || workspaceOpen || token == null)
       return;
     final current = token, started = operation, retained = selected;
-    final previousBusy = busy;
+    final previousBusy = _busy;
     bool currentSession() =>
         mounted && started == operation && identical(current, token);
     final failures = presentationFailureGeneration;

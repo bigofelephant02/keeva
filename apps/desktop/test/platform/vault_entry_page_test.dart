@@ -23,6 +23,8 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   VaultOpening get vaultOpenFlow => this;
   @override
   bool get opening => false;
+  @override
+  bool get selecting => false;
   @override bool get restoring => false;
   @override
   Future<void> restore({

@@ -170,6 +170,8 @@ class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase, Vault
   @override
   bool get opening => false;
   @override
+  bool get selecting => false;
+  @override
   bool get restoring => false;
   @override
   bool get busy => false;
