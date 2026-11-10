@@ -19,9 +19,20 @@ typedef VaultCreationFormSession = ({
 });
 
 class VaultCreationDestination {
-  VaultCreationDestination(this.attempt, {void Function()? closeHost})
-    : _closeHost = closeHost;
+  VaultCreationDestination({
+    required VaultCreationAccess access,
+    required this.originalSelection,
+    required bool Function() isCurrent,
+    ({int id, void Function() close})? targetHost,
+  }) : attempt = VaultCreationAttempt(
+         access: access,
+         selection: targetHost == null ? originalSelection : null,
+         destinationHost: targetHost?.id,
+         isCurrent: isCurrent,
+       ),
+       _closeHost = targetHost?.close;
 
+  final String? originalSelection;
   final VaultCreationAttempt attempt;
   void Function()? _closeHost;
 
@@ -67,18 +78,17 @@ Future<bool Function()?> prepareVaultCreationSelection<T extends VaultLocation>(
 
 /// Runs the same creation-to-selection transfer for every file authority.
 Future<VaultCreationSubmission?> submitCreatedVault<T extends VaultLocation>({
-  required VaultCreationAttempt attempt,
+  required VaultCreationDestination destination,
   required VaultOpenFlow<T> openFlow,
   required WindowSessionController session,
   required String title,
   required String password,
-  required String? originalSelection,
   required bool Function() canOpen,
   required bool Function() isCurrent,
   required Future<void> Function() finishTransfer,
   required Future<void> Function(bool Function()) afterAdoption,
 }) async {
-  final submission = await attempt.submit(
+  final submission = await destination.attempt.submit(
     title: title,
     password: password,
     canOpen: canOpen,
@@ -90,7 +100,7 @@ Future<VaultCreationSubmission?> submitCreatedVault<T extends VaultLocation>({
   }
   final adopted = await openFlow.adoptCreated(
     location,
-    originalSelection: originalSelection,
+    originalSelection: destination.originalSelection,
     isCurrent: isCurrent,
     finishTransfer: finishTransfer,
     afterAdoption: (retained) async {
@@ -113,23 +123,22 @@ VaultCreationFormSession bindScopedVaultCreation({
   required ValueChanged<PlatformException> onFailure,
 }) {
   final originalSelection = openFlow.currentSelection;
-  final creation = VaultCreationDestination(VaultCreationAttempt(
+  final creation = VaultCreationDestination(
     access: access,
-    selection: originalSelection,
+    originalSelection: originalSelection,
     isCurrent: () => isCurrent() && openFlow.currentSelection == originalSelection,
-  ));
+  );
 
   return (
     submit: (title, password, formCurrent) async {
       bool current() => isCurrent() && formCurrent();
       try {
         return await submitCreatedVault(
-          attempt: creation.attempt,
+          destination: creation,
           openFlow: openFlow,
           session: session,
           title: title,
           password: password,
-          originalSelection: originalSelection,
           canOpen: formCurrent,
           isCurrent: current,
           finishTransfer: creation.finish,

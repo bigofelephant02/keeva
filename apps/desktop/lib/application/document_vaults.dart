@@ -364,31 +364,26 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     String password,
     bool Function() current,
   ) async {
-    final originalSelection = selectedSource;
     _retryPendingHostClosures();
     var destination = _creation;
     if (destination == null) {
       final host = core.createDocumentHost();
       destination = VaultCreationDestination(
-        VaultCreationAttempt(
-          access: access,
-          destinationHost: host.toInt(),
-          selection: null,
-          isCurrent: current,
-        ),
-        closeHost: () => _closeHost(host),
+        access: access,
+        originalSelection: selectedSource,
+        isCurrent: current,
+        targetHost: (id: host.toInt(), close: () => _closeHost(host)),
       );
       _creation = destination;
     }
     final creation = destination.attempt;
     try {
       final result = await submitCreatedVault(
-        attempt: creation,
+        destination: destination,
         openFlow: vaultOpenFlow,
         session: _windowSession,
         title: title,
         password: password,
-        originalSelection: originalSelection,
         canOpen: current,
         isCurrent: current,
         finishTransfer: () async {
