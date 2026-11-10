@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,8 +13,37 @@ export 'platform/backup_location_access.dart' show BackupLocationSnapshot;
 const backupLocationCancelRefreshError =
     '已取消选择，但无法刷新备份位置状态。请重新打开设置核对。';
 
+Future<void> runBackupLocationAction<T extends Object>({
+  required Future<T?> Function() action,
+  required BackupLocationSnapshot? original,
+  required Future<BackupLocationSnapshot?> Function() readAfterCancellation,
+  required bool Function() isCurrent,
+  required void Function(T) accept,
+  required void Function(BackupLocationSnapshot, String?) acceptCancellation,
+  required FutureOr<void> Function() reconcileFailure,
+}) async {
+  try {
+    final result = await action();
+    if (!isCurrent()) return;
+    if (result != null) {
+      accept(result);
+    } else if (original != null) {
+      final refreshed = await _refreshCancelledBackupLocation(
+        original,
+        readAfterCancellation,
+        isCurrent,
+      );
+      if (refreshed != null && isCurrent()) {
+        acceptCancellation(refreshed.location, refreshed.error);
+      }
+    }
+  } on Exception {
+    if (isCurrent()) await reconcileFailure();
+  }
+}
+
 Future<({BackupLocationSnapshot location, String? error})?>
-refreshCancelledBackupLocation(
+_refreshCancelledBackupLocation(
   BackupLocationSnapshot original,
   Future<BackupLocationSnapshot?> Function() read,
   bool Function() isCurrent,
@@ -603,23 +634,20 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
       locationError = null;
     });
     try {
-      final location = await action();
-      if (!mounted) return;
-      if (location == null && original != null) {
-        final refreshed = await refreshCancelledBackupLocation(
-          original,
-          widget.backupLocationAccess!.read,
-          () => mounted,
-        );
-        if (!mounted) return;
-        if (refreshed != null) setState(() {
-          backupLocation = refreshed.location;
-          locationError = refreshed.error;
-        });
-      }
-      if (location != null) setState(() => backupLocation = location);
-    } on Exception {
-      if (mounted) setState(() => locationError = '无法确认当前备份位置，请重试。');
+      await runBackupLocationAction(
+        action: action,
+        original: original,
+        readAfterCancellation: widget.backupLocationAccess!.read,
+        isCurrent: () => mounted,
+        accept: (location) => setState(() => backupLocation = location),
+        acceptCancellation: (location, warning) => setState(() {
+          backupLocation = location;
+          locationError = warning;
+        }),
+        reconcileFailure: () {
+          setState(() => locationError = '无法确认当前备份位置，请重试。');
+        },
+      );
     } finally {
       if (mounted) setState(() => changingLocation = false);
     }

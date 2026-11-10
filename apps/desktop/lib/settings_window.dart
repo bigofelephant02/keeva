@@ -295,64 +295,69 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       locationError = null;
     });
     try {
-      final raw = await action(
-        presentation: origin,
-        operation: operation,
+      await runBackupLocationAction(
+        action: () => action(presentation: origin, operation: operation),
+        original: original,
+        readAfterCancellation: () => readCancelledLocation(origin, current),
+        isCurrent: current,
+        accept: (raw) {
+          final snapshot = _settingsSnapshot(raw);
+          if (snapshot == null || !_locationReceipt(snapshot, origin, operation)) {
+            throw const FormatException('invalid backup location acknowledgment');
+          }
+          accept(snapshot, locationAcknowledgment: (warning: null));
+        },
+        acceptCancellation: (location, warning) => setState(() {
+          backupLocation = location;
+          locationError = warning;
+        }),
+        reconcileFailure: () => reconcileLocationChange(original, origin, operation, current),
       );
-      if (!current()) return;
-      if (raw == null) {
-        await refreshCancelledLocation(original, origin, current);
-        return;
-      }
-      final snapshot = _settingsSnapshot(raw);
-      if (snapshot == null || !_locationReceipt(snapshot, origin, operation))
-        throw const FormatException('invalid backup location acknowledgment');
-      accept(snapshot, locationAcknowledgment: (warning: null));
-    } on Exception {
-      if (!current()) return;
-      try {
-        final snapshot = await readConfirmationSnapshot(origin, current);
-        if (!current()) return;
-        if (snapshot == null)
-          throw const FormatException('invalid location reconciliation');
-        final confirmed = _locationReceipt(snapshot, origin, operation);
-        accept(
-          snapshot,
-          updatePreferences: false,
-          locationAcknowledgment: (
-            warning: confirmed ? null : '已显示当前备份位置，但无法确认本次更改是否完成。',
-          ),
-        );
-      } on Exception {
-        if (current())
-          setState(() {
-            backupLocation = suspendBackupLocationChanges(original);
-            locationError = '暂时无法读取当前备份位置；上方保留的是上次确认的位置，本次更改结果未确认。';
-          });
-      }
     } finally {
       if (current()) setState(() => changingLocation = false);
     }
   }
 
-  Future<void> refreshCancelledLocation(
-    BackupLocationSnapshot original,
+  Future<BackupLocationSnapshot?> readCancelledLocation(
     String origin,
     bool Function() current,
   ) async {
-    final refreshed = await refreshCancelledBackupLocation(original, () async {
-      final events = snapshotEvents;
-      final raw = await widget.access.read();
-      if (!current()) return null;
-      final snapshot = _settingsSnapshot(raw);
-      if (snapshot == null || snapshot.presentation != origin) return null;
-      return events == snapshotEvents ? snapshot.backupLocation : deferredLocation;
-    }, current);
-    if (refreshed == null || !current()) return;
-    setState(() {
-      backupLocation = refreshed.location;
-      locationError = refreshed.error;
-    });
+    final events = snapshotEvents;
+    final raw = await widget.access.read();
+    if (!current()) return null;
+    final snapshot = _settingsSnapshot(raw);
+    if (snapshot == null || snapshot.presentation != origin) return null;
+    return events == snapshotEvents ? snapshot.backupLocation : deferredLocation;
+  }
+
+  Future<void> reconcileLocationChange(
+    BackupLocationSnapshot original,
+    String origin,
+    String operation,
+    bool Function() current,
+  ) async {
+    try {
+      final snapshot = await readConfirmationSnapshot(origin, current);
+      if (!current()) return;
+      if (snapshot == null) {
+        throw const FormatException('invalid location reconciliation');
+      }
+      final confirmed = _locationReceipt(snapshot, origin, operation);
+      accept(
+        snapshot,
+        updatePreferences: false,
+        locationAcknowledgment: (
+          warning: confirmed ? null : '已显示当前备份位置，但无法确认本次更改是否完成。',
+        ),
+      );
+    } on Exception {
+      if (current()) {
+        setState(() {
+          backupLocation = suspendBackupLocationChanges(original);
+          locationError = '暂时无法读取当前备份位置；上方保留的是上次确认的位置，本次更改结果未确认。';
+        });
+      }
+    }
   }
 
   Future<void> changeQuickUnlock(bool enabled) async {
