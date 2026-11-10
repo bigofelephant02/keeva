@@ -2462,9 +2462,5 @@ pub fn unlock_document_source(
     request_editable: bool,
 ) -> Result<BridgeVaultUnlock, BridgeReadError> {
     let password = zeroize::Zeroizing::new(password);
-    if request_editable {
-        super::document_entry::unlock_with_mode(host_handle, source_handle, &password, true)
-    } else {
-        super::document_entry::unlock(host_handle, source_handle, &password)
-    }
+    super::document_entry::unlock(host_handle, source_handle, &password, request_editable)
 }

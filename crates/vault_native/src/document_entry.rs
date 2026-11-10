@@ -79,11 +79,7 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     result
 }
 
-pub fn unlock(owner: u64, source: u64, password: &str) -> Result<BridgeVaultUnlock, Error> {
-    unlock_with_mode(owner, source, password, false)
-}
-
-pub(crate) fn unlock_with_mode(
+pub(crate) fn unlock(
     owner: u64,
     source: u64,
     password: &str,
@@ -124,13 +120,13 @@ mod tests {
         .unwrap();
         let source = open(owner, path.to_str().unwrap()).unwrap();
         assert!(matches!(
-            unlock(owner, source, "wrong-synthetic"),
+            unlock(owner, source, "wrong-synthetic", false),
             Err(Error::AuthenticationFailed)
         ));
-        let token = unlock(owner, source, "fixture-only").unwrap();
+        let token = unlock(owner, source, "fixture-only", false).unwrap();
         assert!(!token.editable);
         assert_eq!(crate::kl_host_destroy(owner), 0);
-        assert!(unlock(owner, source, "fixture-only").is_err());
+        assert!(unlock(owner, source, "fixture-only", false).is_err());
     }
     #[test]
     fn invalid_document_does_not_create_a_source() {
