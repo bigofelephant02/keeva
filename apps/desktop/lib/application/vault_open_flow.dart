@@ -52,6 +52,7 @@ class VaultOpenFlow<T extends VaultLocation> {
   final void Function(bool)? _onSelectingChanged;
   final int Function()? _advanceSelection;
   final String? Function() _currentSelection;
+  String? get currentSelection => _currentSelection();
   final String? Function() _retainedSelection;
   final void Function(String)? _onReleased;
   final void Function(String)? _onReleaseFailure;
@@ -109,7 +110,7 @@ class VaultOpenFlow<T extends VaultLocation> {
     try {
       onSelectingChanged?.call(true);
       if (!current()) return false;
-      final selection = _currentSelection();
+      final selection = currentSelection;
       final selected = recentId == null
           ? await _files.choose(currentSelection: selection)
           : await _readExisting(

@@ -176,16 +176,15 @@ Future<void> runVaultCreationDialog({
   required VaultCreationDialogFlow dialogFlow,
   required VaultCreationAccess access,
   required VaultOpenFlow<VaultLocation> openFlow,
-  required String? Function() currentSelection,
   required bool Function() isCurrent,
   required Future<void> Function(String password) onAdopted,
   required ValueChanged<PlatformException> onFailure,
 }) async {
-  final originalSelection = currentSelection();
+  final originalSelection = openFlow.currentSelection;
   final creation = VaultCreationAttempt(
     access: access,
     selection: originalSelection,
-    isCurrent: () => isCurrent() && currentSelection() == originalSelection,
+    isCurrent: () => isCurrent() && openFlow.currentSelection == originalSelection,
   );
 
   try {
@@ -205,7 +204,7 @@ Future<void> runVaultCreationDialog({
         final selection = location.selection;
         bool current() {
           if (!isCurrent() || !formCurrent()) return false;
-          final selected = currentSelection();
+          final selected = openFlow.currentSelection;
           // The scoped host may retire the old selection before publishing the new one.
           return selected == null || selected == originalSelection || selected == selection;
         }

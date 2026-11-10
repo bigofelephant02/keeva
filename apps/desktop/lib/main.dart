@@ -3125,7 +3125,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         dialogFlow: creationDialog,
         access: access,
         openFlow: openFlow,
-        currentSelection: () => sourceSelection,
         isCurrent: currentIntent,
         onAdopted: (password) {
           setState(() => editing = false);

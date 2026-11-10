@@ -587,7 +587,7 @@ void main() {
     endError = PlatformException(code: 'end');
     await expectLater(
       request.close(),
-      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'end')),
+      throwsA(failure('creation_retirement_unconfirmed')),
     );
     expect(calls('endCreationScope'), 1);
   });
