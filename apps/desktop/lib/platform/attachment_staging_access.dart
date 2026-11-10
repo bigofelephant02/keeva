@@ -6,7 +6,7 @@ import '../src/rust/api.dart' as rust;
 abstract interface class AttachmentStagingAccess {
   Future<Map<Object?, Object?>?> select();
   /// Revokes the token against the original Rust grant.
-  Future<void> discard(String token);
+  Future<void> discard(List<String> tokens);
 }
 
 class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
@@ -39,9 +39,9 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   }
 
   @override
-  Future<void> discard(String token) async {
+  Future<void> discard(List<String> tokens) async {
     try {
-      await rust.discardStagedAttachments(request: request, tokens: [token]);
+      await rust.discardStagedAttachments(request: request, tokens: tokens);
     } on rust.BridgeSaveError catch (error) {
       switch (error) {
         case rust.BridgeSaveError.invalidHandle:

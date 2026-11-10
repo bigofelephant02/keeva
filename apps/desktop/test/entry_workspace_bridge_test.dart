@@ -278,20 +278,10 @@ void main() {
       expect(api.calls, 1);
     },
   );
-  test('typed discard releases only explicit tokens', () async {
-    await discardWorkspaceAttachmentTokens(session, [
-      'opaque-token',
-    ], access: macosSafeWriteAccess, isCurrent: () => current);
-    expect(api.discarded, ['opaque-token']);
-  });
-  test('retired session never prepares a fresh scope for old tokens', () async {
+  test('typed discard releases only explicit tokens on the captured grant', () async {
+    final staging = await macosSafeWriteAccess.attachmentStaging(session);
     current = false;
-    await expectLater(
-      discardWorkspaceAttachmentTokens(session, [
-        'old',
-      ], access: macosSafeWriteAccess, isCurrent: () => current),
-      throwsA(isA<PlatformException>()),
-    );
-    expect(api.discarded, isNull);
+    await staging.discard(['opaque-token']);
+    expect(api.discarded, ['opaque-token']);
   });
 }

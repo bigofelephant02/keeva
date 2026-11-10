@@ -160,23 +160,3 @@ Future<int> addEntryAttachment(
   return receipt.revision;
 }
 
-Future<void> discardWorkspaceAttachmentTokens(
-  BridgeUnlockState session,
-  List<String> tokens, {
-  required SafeWriteAccess access,
-  required bool Function() isCurrent,
-}) async {
-  _current(isCurrent);
-  if (tokens.isEmpty) return;
-  final scope = await prepareSafeWriteScope(
-    session,
-    isCurrent: isCurrent,
-    access: access,
-  );
-  try {
-    await frb.discardStagedAttachments(request: scope.request, tokens: tokens);
-    _current(isCurrent);
-  } on frb.BridgeSaveError catch (error) {
-    throw saveError(error);
-  }
-}

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
-import '../bridge/entry_workspace.dart';
 import '../platform/attachment_staging_access.dart';
 import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' show BridgeAttachmentPage;
@@ -83,7 +82,7 @@ Future<DraftAttachment?> stageDraftAttachment({
   if (isCurrent() && attachment != null) return attachment;
   final token = raw['token'];
   if (token is String && token.isNotEmpty && !(alreadyOwned?.call(token) ?? false)) {
-    await access.discard(token);
+    await access.discard([token]);
   }
   if (!isCurrent()) return null;
   throw PlatformException(
@@ -147,6 +146,8 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   final Set<String> _ownedTokens = {};
   ({AttachmentWriteAccess writer, BridgeUnlockState session})? _grant;
 
+  AttachmentStagingAccess? _staging;
+
   AttachmentWriteAccess? get writer => _grant?.writer;
 
   Future<AttachmentStagingAccess?> staging(
@@ -166,9 +167,9 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     final grant = _grant!;
     if (!identical(grant.session, session)) return null;
     try {
-      final staging = await grant.writer.attachmentStaging(session);
+      final staging = _staging ?? await grant.writer.attachmentStaging(session);
       if (!_current(instance, editing: true) || _grant != grant) return null;
-      return staging;
+      return _staging ??= staging;
     } catch (_) {
       if (_grant == grant && _ownedTokens.isEmpty) _release();
       rethrow;
@@ -178,10 +179,12 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   void _release() {
     final tokens = List<String>.of(_ownedTokens);
     final grant = _grant;
+    final staging = _staging;
+    _staging = null;
     _ownedTokens.clear();
     _grant = null;
     if (grant != null) {
-      unawaited(_releaseGrant(grant.writer, grant.session, tokens).catchError(
+      unawaited(_releaseGrant(grant.writer, grant.session, staging, tokens).catchError(
         (Object _) {},
         test: (error) => error is Exception,
       ));
@@ -191,16 +194,11 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   Future<void> _releaseGrant(
     AttachmentWriteAccess writer,
     BridgeUnlockState session,
+    AttachmentStagingAccess? staging,
     List<String> tokens,
   ) async {
     try {
-      await discardWorkspaceAttachmentTokens(
-        session,
-        tokens,
-        access: writer,
-        // The editor may already be gone. Rust checks the original grant.
-        isCurrent: () => true,
-      );
+      if (staging != null && tokens.isNotEmpty) await staging.discard(tokens);
     } finally {
       await writer.close(session);
     }
@@ -239,7 +237,7 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
 
   bool add(int instance, DraftAttachment attachment) {
     if (!_current(instance, editing: true) ||
-        _grant == null ||
+        _staging == null ||
         attachment.token == null ||
         state.added.any((item) => item.token == attachment.token))
       return false;
@@ -256,19 +254,15 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     bool editing() => isCurrent() && _current(instance, editing: true);
     if (!editing() || !_ownedTokens.contains(token)) return false;
     final grant = _grant;
-    if (grant == null) {
+    final staging = _staging;
+    if (grant == null || staging == null) {
       throw PlatformException(
         code: 'attachment_unavailable',
         message: '无法确认附件暂存权限，请重试',
       );
     }
     bool current() => editing() && _grant == grant;
-    await discardWorkspaceAttachmentTokens(
-      grant.session,
-      [token],
-      access: grant.writer,
-      isCurrent: current,
-    );
+    await staging.discard([token]);
     if (!current()) return false;
     _ownedTokens.remove(token);
     state = state.withoutAdded(token);

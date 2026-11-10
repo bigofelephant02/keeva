@@ -408,7 +408,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         });
       } finally {
         if (!accepted) {
-          await staging.discard(token);
+          await staging.discard([token]);
         }
       }
     });

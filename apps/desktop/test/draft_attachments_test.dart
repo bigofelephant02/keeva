@@ -26,7 +26,7 @@ class _Picker implements AttachmentStagingAccess {
   Future<Map<String, dynamic>?> select() => result.future;
 
   @override
-  Future<void> discard(String token) async => discarded.add(token);
+  Future<void> discard(List<String> tokens) async => discarded.addAll(tokens);
 }
 
 void main() {
@@ -78,7 +78,7 @@ void main() {
     final attachment = await stageDraftAttachment(
       access: access, isCurrent: () => true,
     );
-    await access.discard(attachment!.token!);
+    await access.discard([attachment!.token!]);
     const identity = {'host': 1, 'handle': 2, 'epoch': 3, 'writer': 4, 'registration': 5};
     expect(calls.map((call) => call.method), ['stageDocumentAttachment', 'syntheticDiscardStagedAttachments']);
     expect(calls.first.arguments, identity);
