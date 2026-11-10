@@ -304,6 +304,8 @@ func run() throws {
         try expect(kl_source_read_begin(other, source, &ticket), Int(KL_INVALID_HANDLE), "foreign source")
         try expect(kl_source_read_begin(host, source, &ticket), Int(KL_OK), "read ticket")
         var version: UInt64 = 999
+        try expect(kl_source_read_publish(host, ticket, nil, 0, &version), Int(KL_INVALID_DATABASE), "reject missing KDBX header")
+        try require(version == 0, "failed version not cleared")
         try expect(input.withUnsafeBufferPointer {
             kl_source_read_publish(host, ticket, $0.baseAddress, $0.count, &version)
         }, Int(KL_OK), "publish source snapshot")

@@ -217,8 +217,10 @@ uint32_t kl_vault_unlock_with_keyfile(uint64_t host, const uint8_t *encrypted, s
 /* V3: Native read-only capability binding. URLs/bookmarks never cross the ABI.
  * Create a source, begin a read ticket BEFORE native I/O, publish encrypted bytes,
  * then unlock the Rust-owned StorageProvider snapshot using V2 credential rules.
- * Tickets are single-use; a newer begin supersedes the older read. Cancel on I/O
- * failure. Unlock while a read is pending returns CONFLICT; unpopulated is NOT_FOUND.
+ * Tickets are single-use after successful publish; a newer begin supersedes the
+ * older read. Publish checks the KDBX version header before accepting the bytes.
+ * Cancel on I/O or format failure. Unlock while a read is pending returns CONFLICT;
+ * unpopulated is NOT_FOUND.
  * Every accepted refresh invalidates previous source sessions, including same bytes.
  * Revoke invalidates its sessions, pending reads and in-flight unlock publication.
  * Session lock cancels its source's pending reads/unlocks; lock_all/destroy remove

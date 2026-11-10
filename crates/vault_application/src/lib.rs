@@ -606,6 +606,17 @@ impl CoreHost {
         ticket: SourceReadTicket,
         encrypted: &[u8],
     ) -> Result<StorageVersion, CoreError> {
+        self.source_read_publish_checked(ticket, encrypted, |_| Ok(()))
+    }
+
+    /// Apply a bounded adapter check after validating the ticket and before
+    /// reserving storage. The check must not perform I/O or call back into the host.
+    pub fn source_read_publish_checked(
+        &self,
+        ticket: SourceReadTicket,
+        encrypted: &[u8],
+        check_header: fn(&[u8]) -> Result<(), CoreError>,
+    ) -> Result<StorageVersion, CoreError> {
         if encrypted.len() > MAX_SNAPSHOT_BYTES {
             return Err(CoreError::ResourceLimit);
         }
@@ -621,6 +632,7 @@ impl CoreHost {
             if state.source_bytes - source.bytes + encrypted.len() > MAX_SOURCE_SNAPSHOT_BYTES {
                 return Err(CoreError::ResourceLimit);
             }
+            check_header(encrypted)?;
             source.provider.clone()
         };
         // Reserve shared bytes BEFORE copying. Revocation does not return the

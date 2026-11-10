@@ -212,13 +212,7 @@ fn decode_document_with_key(
     if encrypted.len() > MAX_DATABASE_BYTES {
         return Err(CoreError::ResourceLimit);
     }
-    if encrypted.len() < 12 {
-        return Err(CoreError::InvalidDatabase);
-    }
-    let version = Database::get_version(&mut &encrypted[..]).map_err(map_error)?;
-    if !matches!(version, DatabaseVersion::KDB4(0 | 1)) {
-        return Err(CoreError::UnsupportedFormat);
-    }
+    check_supported_version(encrypted)?;
     let work = preflight::inspect_work(encrypted)?;
     let _decode_permit = DECODE_GATE.lock().map_err(|_| CoreError::Internal)?;
     let front_lease = RefCell::new(Some(
@@ -323,6 +317,18 @@ fn map_payload_error(error: CoreError) -> DatabaseOpenError {
         CoreError::UnsupportedFormat => DatabaseOpenError::UnsupportedVersion,
         _ => DatabaseOpenError::Io(std::io::ErrorKind::InvalidData.into()),
     }
+}
+
+/// Check only the outer version header, without authenticating or decoding.
+pub fn check_supported_version(encrypted: &[u8]) -> Result<(), CoreError> {
+    if encrypted.len() < 12 {
+        return Err(CoreError::InvalidDatabase);
+    }
+    let version = Database::get_version(&mut &encrypted[..]).map_err(map_error)?;
+    if !matches!(version, DatabaseVersion::KDB4(0 | 1)) {
+        return Err(CoreError::UnsupportedFormat);
+    }
+    Ok(())
 }
 
 fn map_error(error: DatabaseOpenError) -> CoreError {

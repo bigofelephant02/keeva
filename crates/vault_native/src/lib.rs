@@ -381,7 +381,11 @@ pub unsafe extern "C" fn kl_source_read_publish(
         }
         let encrypted = unsafe { bytes(encrypted, encrypted_len, MAX_DATABASE_BYTES)? };
         let version = host(host_handle)?
-            .source_read_publish(ticket.into(), encrypted)
+            .source_read_publish_checked(
+                ticket.into(),
+                encrypted,
+                vault_kdbx::check_supported_version,
+            )
             .map_err(Status::from)?;
         unsafe {
             out_version.write(version.0);

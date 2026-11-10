@@ -63,14 +63,10 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     {
         return Err(Error::Conflict);
     }
-    // Reject unrelated documents before presenting an authentication form.
-    if bytes.len() < 12 || bytes[..8] != [0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5] {
-        return Err(Error::InvalidDatabase);
-    }
     let source = host.source_create().map_err(Error::from)?;
     let result = (|| {
         let ticket = host.source_read_begin(source).map_err(Error::from)?;
-        host.source_read_publish(ticket, &bytes)
+        host.source_read_publish_checked(ticket, &bytes, vault_kdbx::check_supported_version)
             .map_err(Error::from)?;
         Ok(source)
     })();
