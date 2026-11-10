@@ -4,9 +4,13 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.Executors
 import org.json.JSONArray
@@ -15,6 +19,9 @@ import org.json.JSONTokener
 
 /** SAF authorization and encrypted byte transport only. No credentials or vault rules. */
 class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
+    private external fun registerRecoveryRead(host: Long, source: Long, path: String, identity: ByteArray): Long
+    private external fun unregisterRecoveryRead(host: Long, registration: Long): Int
+
     private val worker = Executors.newSingleThreadExecutor()
     private val root = File(activity.cacheDir, "vault-entry").apply { mkdirs() }
     private data class Selection(val file: File, val name: String, val uri: Uri)
@@ -98,8 +105,57 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         result.error(code, "无法访问文件，请重新选择", null)
     }
     private fun transport(id: String, s: Selection) = mapOf("id" to id, "name" to s.name, "path" to s.file.path)
+
+    private fun prepareRecoveryRead(call: MethodCall, result: MethodChannel.Result) {
+        val host = call.argument<Number>("host")?.toLong()
+        val source = call.argument<Number>("source")?.toLong()
+        val selection = selections[call.argument<String>("id")]
+        if (host == null || host <= 0 || source == null || source <= 0 || selection == null) {
+            result.error("file_access", "密码库文件授权已失效。", null)
+            return
+        }
+        val directory = File(activity.filesDir, "vault-recovery")
+        try {
+            try {
+                Os.mkdir(directory.path, 448) // 0700
+            } catch (error: ErrnoException) {
+                if (error.errno != OsConstants.EEXIST) throw error
+            }
+            val identity = MessageDigest.getInstance("SHA-256")
+                .digest(selection.uri.toString().toByteArray(Charsets.UTF_8))
+            System.loadLibrary("keeplune_android_bridge")
+            val registration = registerRecoveryRead(host, source, directory.path, identity)
+            when {
+                registration > 0 -> result.success(registration)
+                registration < 0 -> result.notImplemented()
+                else -> result.error("file_access", "无法取得密码库恢复目录授权。", null)
+            }
+        } catch (_: UnsatisfiedLinkError) {
+            result.notImplemented()
+        } catch (_: Exception) {
+            result.error("file_access", "无法取得密码库恢复目录授权。", null)
+        }
+    }
+
+    private fun closeRecoveryRead(call: MethodCall, result: MethodChannel.Result) {
+        val host = call.argument<Number>("host")?.toLong()
+        val registration = call.argument<Number>("registration")?.toLong()
+        if (host == null || host <= 0 || registration == null || registration <= 0) {
+            result.error("file_access", "无法撤销密码库恢复目录授权。", null)
+            return
+        }
+        when (unregisterRecoveryRead(host, registration)) {
+            0 -> result.success(true)
+            2 -> result.success(false) // Rust has already revoked this registration.
+            -1 -> result.notImplemented()
+            else -> result.error("file_access", "无法撤销密码库恢复目录授权。", null)
+        }
+    }
+
     private fun call(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "prepareDocumentRecoveryReadScope" -> prepareRecoveryRead(call, result)
+            "closeDocumentRecoveryReadScope" -> closeRecoveryRead(call, result)
             "choose" -> {
                 if (pending != null) { fail(result, "busy"); return }
                 pending = result

@@ -14,6 +14,10 @@ class MainActivity : FlutterActivity() {
     private var sessionLockEvents: SessionLockEvents? = null
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        engine.platformViewsController.registry.registerViewFactory(
+            "dev.keeplune/android-secure-input",
+            SecureInputFactory(engine.dartExecutor.binaryMessenger),
+        )
         contentActions = ContentActions(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/content"))
         documents = VaultDocuments(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/documents"))
         sessionLockEvents = SessionLockEvents(

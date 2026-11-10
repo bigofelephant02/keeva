@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'document_files.dart';
 import 'contracts.dart';
 
-class AndroidDocumentFiles implements DocumentFiles {
+class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess {
   const AndroidDocumentFiles();
   static const _channel = MethodChannel('dev.keeplune/documents');
   Future<Map<Object?, Object?>?> _call(String method, [Object? args]) async {
@@ -73,4 +73,25 @@ class AndroidDocumentFiles implements DocumentFiles {
   @override
   Future<void> release(String id) async =>
       confirmSelectionRelease(await _invoke('release', {'id': id}));
+
+  @override
+  Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) async {
+    final registration = await _invoke('prepareDocumentRecoveryReadScope', {
+      'id': selection, 'host': host.toInt(), 'source': source.toInt(),
+    });
+    if (registration is! int || registration <= 0) {
+      throw const PlatformFailure('file_access', '无法取得密码库恢复目录授权。');
+    }
+    return registration;
+  }
+
+  @override
+  Future<void> closeRecoveryRead(BigInt host, int registration) async {
+    final closed = await _invoke('closeDocumentRecoveryReadScope', {
+      'host': host.toInt(), 'registration': registration,
+    });
+    if (closed is! bool) {
+      throw const PlatformFailure('file_access', '无法撤销密码库恢复目录授权。');
+    }
+  }
 }

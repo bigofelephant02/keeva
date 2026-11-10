@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'android_secure_input.dart';
+
 import 'protected_clipboard.dart';
 import 'vault_navigation_store.dart';
 import 'channel_entry_metadata.dart';
@@ -62,22 +64,26 @@ PlatformServices _documentServices({
   WorkspacePaneWidthStorage? paneWidthStorage,
   VaultCreationAccess? creation,
   AttachmentExportAccess? attachmentExport,
-}) => PlatformServices(
-  settingsPresentation: const SettingsPresentation.inline(),
-  systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
-  runtime: runtime,
-  secureInput: UnsupportedSecureInput(platform.name),
-  vaultFiles: files,
-  websiteLauncher: const ChannelWebsiteLauncher(_contentChannel),
-  clipboard: ClipboardRelay.forTransport(const ChannelSensitiveClipboard(_contentChannel)),
-  documentEntryMetadata: DirectoryEntryMetadataAccess(
-    () => _entryMetadataDirectory(metadataChannel),
-  ),
-  preferences: preferences,
-  paneWidthStorage: paneWidthStorage,
-  vaultCreationAccess: creation,
-  attachmentExportAccess: attachmentExport,
-);
+  SecureInputAccess Function(InputPrivacyContext)? secureInput,
+}) {
+  final clipboard = ClipboardRelay.forTransport(const ChannelSensitiveClipboard(_contentChannel));
+  return PlatformServices(
+    settingsPresentation: const SettingsPresentation.inline(),
+    systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
+    runtime: runtime,
+    secureInput: secureInput?.call(clipboard) ?? UnsupportedSecureInput(platform.name),
+    vaultFiles: files,
+    websiteLauncher: const ChannelWebsiteLauncher(_contentChannel),
+    clipboard: clipboard,
+    documentEntryMetadata: DirectoryEntryMetadataAccess(
+      () => _entryMetadataDirectory(metadataChannel),
+    ),
+    preferences: preferences,
+    paneWidthStorage: paneWidthStorage,
+    vaultCreationAccess: creation,
+    attachmentExportAccess: attachmentExport,
+  );
+}
 
 PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.android) {
@@ -86,6 +92,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       platform: platform,
       runtime: DynamicRustRuntime(() => 'libvault_native.so'),
       files: const AndroidDocumentFiles(),
+      secureInput: AndroidSecureInputAccess.new,
       metadataChannel: _contentChannel,
       preferences: const JsonPreferenceStorage(_contentChannel),
     );
@@ -142,4 +149,3 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     secureInput: UnsupportedSecureInput(platform.name),
   );
 }
-

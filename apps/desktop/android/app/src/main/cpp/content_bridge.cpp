@@ -61,3 +61,47 @@ Java_dev_keeplune_keeplune_ContentActions_consumeWebsite(JNIEnv *env, jobject ad
   dlclose(library);
   return static_cast<jint>(status);
 }
+
+#include "directory_grant.h"
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_dev_keeplune_keeplune_VaultDocuments_registerRecoveryRead(
+    JNIEnv* env, jobject, jlong host, jlong source, jstring path, jbyteArray identity) {
+  if (host <= 0 || source <= 0 || !path || !identity ||
+      env->GetArrayLength(identity) != 32) return 0;
+  void* library = dlopen("libvault_native.so", RTLD_NOW | RTLD_NOLOAD);
+  if (!library) return -1;
+  auto reg = reinterpret_cast<decltype(&kl_recovery_read_scope_register)>(
+      dlsym(library, "kl_recovery_read_scope_register"));
+  if (!reg) { dlclose(library); return -1; }
+  const char* directory = env->GetStringUTFChars(path, nullptr);
+  if (!directory) { dlclose(library); return 0; }
+  auto* grant = DirectoryGrant::OpenPrivate(directory);
+  env->ReleaseStringUTFChars(path, directory);
+  uint64_t registration = 0;
+  if (grant) {
+    jbyte bytes[32];
+    env->GetByteArrayRegion(identity, 0, 32, bytes);
+    const auto port = grant->OutputPort();
+    if (!env->ExceptionCheck() && reg(host, source,
+            reinterpret_cast<const uint8_t*>(bytes),
+            {1, 0, port.context, port.retain, port.release, port.with_scope},
+            &registration) != KL_OK) registration = 0;
+    DirectoryGrant::Release(grant);
+  }
+  dlclose(library);
+  return static_cast<jlong>(registration);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_keeplune_keeplune_VaultDocuments_unregisterRecoveryRead(
+    JNIEnv*, jobject, jlong host, jlong registration) {
+  if (host <= 0 || registration <= 0) return KL_INVALID_ARGUMENT;
+  void* library = dlopen("libvault_native.so", RTLD_NOW | RTLD_NOLOAD);
+  if (!library) return -1;
+  auto unregister = reinterpret_cast<decltype(&kl_recovery_read_scope_unregister)>(
+      dlsym(library, "kl_recovery_read_scope_unregister"));
+  const auto status = unregister ? static_cast<jint>(unregister(host, registration)) : -1;
+  dlclose(library);
+  return status;
+}
