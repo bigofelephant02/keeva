@@ -208,7 +208,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   Future<void> resolveSaveConflict({
     required bool Function() isCurrent,
     required Future<bool> Function(bool Function() isCurrent) confirmExit,
-    required Future<void> Function() exit,
+    required Future<void> Function()? exit,
+    VoidCallback? revokeBeforeExit,
   }) async {
     final session = value;
     bool current() => !_disposed && isCurrent() && identical(session, value);
@@ -218,6 +219,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     // A confirmed conflict exit may bypass saving only for this exact session.
     _conflictExitApproval = session;
     try {
+      if (exit == null) {
+        // TODO: Supply application termination when bringing up each host.
+        throw UnimplementedError('Application exit is not configured for this host');
+      }
+      revokeBeforeExit?.call();
       await exit();
     } catch (_) {
       if (identical(_conflictExitApproval, session)) _conflictExitApproval = null;

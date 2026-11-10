@@ -33,7 +33,7 @@ export '../bridge/vault_creation.dart' show VaultCreationOutcome;
 
 typedef DocumentVaultFactory = VaultEntryUseCase Function(
   WindowSessionController window,
-  Future<bool> Function(bool Function() isCurrent) confirmConflictExit,
+  Future<void> Function(bool Function() isCurrent) resolveConflict,
   Future<void> Function(RustVaultWorkspaceAccess) initializeWorkspace,
   Future<bool> Function(bool Function()) prepareReplacement,
 );
@@ -43,11 +43,11 @@ final documentVaultFactoryProvider = Provider<DocumentVaultFactory?>((ref) {
   final files = services.vaultFiles;
   if (files is! DocumentFiles) return null;
   final preferences = ref.read(appPreferencesProvider.notifier);
-  return (window, confirmConflictExit, initializeWorkspace, prepareReplacement) => DocumentVaults.forWindow(
+  return (window, resolveConflict, initializeWorkspace, prepareReplacement) => DocumentVaults.forWindow(
     files: files,
     services: services,
     windowSession: window,
-    confirmConflictExit: confirmConflictExit,
+    resolveConflict: resolveConflict,
     initializeWorkspace: initializeWorkspace,
     prepareReplacement: prepareReplacement,
     clipboardSeconds: preferences.readClipboardLifetime,
@@ -84,8 +84,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.clipboardSeconds,
     this.recoverySaveAccess,
     this.editingSaveAccess,
-    this.confirmConflictExit,
-    this.requestApplicationExit,
+    this.resolveConflict,
     this.initializeWorkspace,
     this.prepareReplacement,
     WindowSessionController? windowSession,
@@ -98,7 +97,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required WindowSessionController windowSession,
     required FutureOr<int> Function() clipboardSeconds,
     required ReadSavePolicy readSavePolicy,
-    required Future<bool> Function(bool Function() isCurrent) confirmConflictExit,
+    required Future<void> Function(bool Function() isCurrent) resolveConflict,
     Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace,
     Future<bool> Function(bool Function())? prepareReplacement,
   }) {
@@ -116,19 +115,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       recoverySaveAccess: bind(services.documentRecoverySaveAccess),
       editingSaveAccess: bind(services.documentEditingSaveAccess),
       clipboardSeconds: clipboardSeconds,
-      confirmConflictExit: confirmConflictExit,
+      resolveConflict: resolveConflict,
       initializeWorkspace: initializeWorkspace,
       prepareReplacement: prepareReplacement,
-      // Check that exit is available before locking the document window.
-      requestApplicationExit: services.applicationExit,
     );
   }
 
   final FutureOr<int> Function()? clipboardSeconds;
   final SafeWriteAccess Function(int writer)? recoverySaveAccess;
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
-  final Future<bool> Function(bool Function() isCurrent)? confirmConflictExit;
-  final Future<void> Function()? requestApplicationExit;
+  final Future<void> Function(bool Function() isCurrent)? resolveConflict;
   final Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace;
   final Future<bool> Function(bool Function())? prepareReplacement;
   final GuardedSensitiveClipboard? clipboard;
@@ -527,27 +523,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  Future<void> _reportSaveConflict(bool Function() isCurrent) =>
-      _windowSession.resolveSaveConflict(
-        isCurrent: isCurrent,
-        confirmExit: (current) {
-          final confirm = confirmConflictExit;
-          if (confirm == null) {
-            throw StateError('The document window must handle save conflicts');
-          }
-          return confirm(current);
-        },
-        exit: () async {
-          final exit = requestApplicationExit;
-          if (exit == null) {
-            // TODO: Supply application termination when composing a new document host.
-            throw UnimplementedError('Application exit is not configured for this host');
-          }
-          // Conflict exits skip the normal close path that finishes saves.
-          revokeForConflictExit();
-          await exit();
-        },
-      );
+  Future<void> _reportSaveConflict(bool Function() isCurrent) {
+    final resolve = resolveConflict;
+    if (resolve == null) {
+      throw StateError('The vault window must handle save conflicts');
+    }
+    return resolve(isCurrent);
+  }
 
   void _closeHost(BigInt host) {
     _pendingHostClosures.add(host);

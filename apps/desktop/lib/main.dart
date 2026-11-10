@@ -1287,7 +1287,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     super.initState();
     documentEntry = ref.read(documentVaultFactoryProvider)?.call(
       sessionController,
-      confirmConflictExitForWindow,
+      runWindowSaveConflict,
       initializeDocumentWorkspace,
       prepareVaultReplacement,
     );
@@ -2911,22 +2911,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool current() =>
         mounted && started == operation && (isCommandCurrent?.call() ?? true);
     try {
-      await sessionController.resolveSaveConflict(
-        isCurrent: current,
-        confirmExit: confirmConflictExitForWindow,
-        exit: () {
-          final services = ref.read(platformServicesProvider);
-          final entry = documentEntry;
-          if (entry != null && services.applicationExit != null) {
-            entry.revokeForConflictExit();
-          }
-          return services.requestApplicationExit();
-        },
-      );
+      await runWindowSaveConflict(current);
     } on PlatformException catch (error) {
       if (current()) setState(() => failure(error));
     }
   }
+
+  Future<void> runWindowSaveConflict(bool Function() isCurrent) =>
+      sessionController.resolveSaveConflict(
+        isCurrent: () => mounted && isCurrent(),
+        confirmExit: confirmConflictExitForWindow,
+        exit: ref.read(platformServicesProvider).applicationExit,
+        revokeBeforeExit: documentEntry?.revokeForConflictExit,
+      );
 
   Future<bool> prepareVaultReplacement(bool Function() isCurrent) =>
       mayLeave(selectionIsCurrent: isCurrent);

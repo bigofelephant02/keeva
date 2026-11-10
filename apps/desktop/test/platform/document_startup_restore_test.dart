@@ -1106,18 +1106,26 @@ void main() {
     RustLib.initMock(api: core);
     var exits = 0;
     late int closedAtConfirmation;
-    final model = DocumentVaults(
+    final window = WindowSessionController();
+    addTearDown(window.dispose);
+    late final DocumentVaults model;
+    model = DocumentVaults(
       _RecoveryFiles(),
-      confirmConflictExit: (isCurrent) async {
-        expect(isCurrent(), isTrue);
-        closedAtConfirmation = core.closed;
-        return true;
-      },
-      requestApplicationExit: () async {
-        expect(core.closed, closedAtConfirmation + 1);
-        expect(core.unlocks, 0);
-        exits++;
-      },
+      windowSession: window,
+      resolveConflict: (current) => window.resolveSaveConflict(
+        isCurrent: current,
+        confirmExit: (isCurrent) async {
+          expect(isCurrent(), isTrue);
+          closedAtConfirmation = core.closed;
+          return true;
+        },
+        revokeBeforeExit: () => model.revokeForConflictExit(),
+        exit: () async {
+          expect(core.closed, closedAtConfirmation + 1);
+          expect(core.unlocks, 0);
+          exits++;
+        },
+      ),
     );
     addTearDown(model.dispose);
 
@@ -1138,7 +1146,12 @@ void main() {
       windowSession: window,
       clipboardSeconds: () => const AppPreferences().clipboardSeconds,
       readSavePolicy: () async => fail('unexpected save policy read'),
-      confirmConflictExit: (_) async => true,
+      resolveConflict: (current) => window.resolveSaveConflict(
+        isCurrent: current,
+        confirmExit: (_) async => true,
+        revokeBeforeExit: () => fail('missing exit must not revoke the source'),
+        exit: null,
+      ),
     );
     addTearDown(model.dispose);
     expect(await model.vaultOpenFlow.requestOpen(recentId: location.id), isTrue);

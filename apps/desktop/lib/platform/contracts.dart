@@ -260,15 +260,6 @@ class PlatformServices {
     return access;
   }
 
-  Future<void> requestApplicationExit() async {
-    final exit = applicationExit;
-    if (exit == null) {
-      // TODO: Supply application termination when bringing up each host.
-      throw UnimplementedError('Application exit is not configured for this host');
-    }
-    await exit();
-  }
-
   Future<void> revokeScopedVaultSessions() async {
     final revoke = revokeVaultSessions;
     if (revoke == null) {
