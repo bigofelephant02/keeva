@@ -654,10 +654,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   VaultEntryInteraction? documentEntry;
   Object? _passwordSubmission;
   bool get entryBusy => documentEntry?.model.busy ?? false;
+  VaultOpening get openingFlow => documentEntry?.model.vaultOpenFlow ?? vaultOpenFlow;
   bool get windowEntryBusy =>
       busy || (documentEntry?.model.busy ?? vaultOpenFlow.opening);
-  bool get entryRestoring =>
-      documentEntry?.model.restoring ?? vaultOpenFlow.restoring;
+  bool get entryRestoring => openingFlow.restoring;
   bool navigationChosen = false;
   bool groupReadFailed = false;
 
@@ -1022,7 +1022,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return vaultEntryCommands(
       canChangeSelection: canChangeVaultFromWindow,
       open: open,
-      hasOpenFeedback: () => (entry == null ? error : entry.model.error) != null,
+      hasOpenFeedback: () => entry?.model.error != null || error != null,
       create: newVault,
       canLock: () => mounted && (token != null || windowEntryBusy),
       lock: lock,
@@ -1384,9 +1384,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
       }
     });
-    final restoreStartup = documentEntry?.model.restoreStartup ?? restoreStartupVault;
-    unawaited(restoreStartup(
+    unawaited(openingFlow.restore(
       readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
+      active: () => mounted,
+      changed: () => setState(() {}),
+      onFailure: (failure) => error = failure.message,
       canReopen: canStartWindowEntryAction,
     ));
   }
@@ -1652,17 +1654,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> restoreStartupVault({
-    required Future<bool> Function() readPreference,
-    required bool Function() canReopen,
-  }) => vaultOpenFlow.restore(
-      readPreference: readPreference,
-      active: () => mounted,
-      changed: () => setState(() {}),
-      onFailure: (failure) => error = failure.message,
-      canReopen: canReopen,
-    );
-
   void adoptLocation(
     VaultLocation location,
     bool Function() isCurrent,
@@ -1687,8 +1678,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<bool> open() async {
     if (!canChangeVaultFromWindow()) return false;
-    final model = documentEntry?.model;
-    final opened = await (model?.open() ?? vaultOpenFlow.requestOpen());
+    if (error != null) setState(() => error = null);
+    final opened = await openingFlow.requestOpen();
     if (mounted && opened) password.clear();
     return opened;
   }
@@ -4682,7 +4673,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       vaultTitle: vaultTitle,
       restoring: entryRestoring,
       busy: windowEntryBusy,
-      error: entry == null ? error : creatingVault ? null : entry.error,
+      error: creatingVault && entry != null ? null : entry?.error ?? error,
       canReselect: entry?.canReselect ?? vaultReselectionAvailable,
       password: password,
       unlock: editing ? null : unlock,

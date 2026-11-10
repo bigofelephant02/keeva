@@ -34,7 +34,7 @@ class VaultEntryInteraction {
   void revokeSession({required bool sessionActive}) {
     if (!mounted) return;
     final shouldLock = sessionActive || model.busy ||
-        model.restoring || isCreating();
+        model.vaultOpenFlow.restoring || isCreating();
     try {
       if (shouldLock) model.lock();
     } finally {

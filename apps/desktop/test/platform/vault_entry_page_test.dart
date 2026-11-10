@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/vault_open_flow.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
@@ -17,12 +18,17 @@ import 'package:keeplune/platform/preference_storage.dart';
 
 import '../synthetic_macos_host.dart' show SyntheticSecureInput;
 
-class Entry extends ChangeNotifier implements VaultEntryUseCase {
+class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
+  @override
+  VaultOpening get vaultOpenFlow => this;
   @override bool get restoring => false;
   @override
-  Future<void> restoreStartup({
+  Future<void> restore({
     required Future<bool> Function() readPreference,
+    required bool Function() active,
+    required void Function() changed,
     required bool Function() canReopen,
+    required void Function(PlatformFailure) onFailure,
   }) async {}
   @override
   bool busy = false;
@@ -59,7 +65,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   @override
-  Future<bool> open() async {
+  Future<bool> requestOpen({String? recentId, bool Function()? startupIsCurrent}) async {
     name = 'Synthetic.kdbx';
     window.clearSession(selection: (id: name, filename: name));
     notifyListeners();

@@ -57,15 +57,10 @@ final documentVaultFactoryProvider = Provider<DocumentVaultFactory?>((ref) {
 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
-  bool get restoring;
-  Future<void> restoreStartup({
-    required Future<bool> Function() readPreference,
-    required bool Function() canReopen,
-  });
+  VaultOpening get vaultOpenFlow;
   bool get busy;
   String? get error;
   bool get canReselect;
-  Future<bool> open();
   Future<VaultCreationOutcome> create(
     String title,
     String password, {
@@ -179,18 +174,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   bool get restoring => vaultOpenFlow.restoring;
   bool _disposed = false;
 
-  @override
-  Future<void> restoreStartup({
-    required Future<bool> Function() readPreference,
-    required bool Function() canReopen,
-  }) => vaultOpenFlow.restore(
-      readPreference: readPreference,
-      active: () => !_disposed,
-      changed: notifyListeners,
-      onFailure: (failure) => error = failure.message,
-      canReopen: canReopen,
-    );
-
   bool _operationBusy = false;
   @override
   bool get busy => _operationBusy || vaultOpenFlow.opening;
@@ -255,8 +238,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }
     }
   }
-
-  Future<bool> open() => vaultOpenFlow.requestOpen();
 
   Future<void> _adopt(
     SelectedDocument selected,

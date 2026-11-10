@@ -4,9 +4,21 @@ import '../bridge/vault_creation.dart' show vaultCreatedNotOpened;
 import '../platform/contracts.dart';
 import 'action_registry.dart';
 
+abstract interface class VaultOpening {
+  bool get restoring;
+  Future<bool> requestOpen({String? recentId, bool Function()? startupIsCurrent});
+  Future<void> restore({
+    required Future<bool> Function() readPreference,
+    required bool Function() active,
+    required void Function() changed,
+    required bool Function() canReopen,
+    required void Function(PlatformFailure) onFailure,
+  });
+}
+
 /// Shared selection and startup policy. The host adopts the returned source
 /// using its existing session lifecycle and file authority.
-class VaultOpenFlow<T extends VaultLocation> {
+class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   VaultOpenFlow({
     required VaultSelectionAccess<T> files,
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,

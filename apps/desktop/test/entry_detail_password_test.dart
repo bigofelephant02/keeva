@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/vault_open_flow.dart';
+import 'package:keeplune/platform/contracts.dart' show PlatformFailure;
 import 'package:keeplune/main.dart' show VaultWindow;
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
@@ -162,7 +164,9 @@ class _PagedGroupAccess extends _UsernameOnlyAccess {
   }
 }
 
-class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase {
+class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
+  @override
+  VaultOpening get vaultOpenFlow => this;
   @override
   bool get restoring => false;
   @override
@@ -172,9 +176,12 @@ class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   String? get error => null;
   @override
-  Future<void> restoreStartup({
+  Future<void> restore({
     required Future<bool> Function() readPreference,
+    required bool Function() active,
+    required void Function() changed,
     required bool Function() canReopen,
+    required void Function(PlatformFailure) onFailure,
   }) async {}
 
   @override

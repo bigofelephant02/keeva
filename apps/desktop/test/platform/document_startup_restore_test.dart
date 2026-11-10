@@ -730,7 +730,7 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    expect(await model.open(), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(), isTrue);
     expect(model.name, document.name);
     expect(model.error, '未能保存最近记录');
   });
@@ -803,8 +803,11 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    await model.restoreStartup(
+    await model.vaultOpenFlow.restore(
       readPreference: () async => true,
+      active: () => true,
+      changed: () {},
+      onFailure: (failure) => throw failure,
       canReopen: () => !model.busy,
     );
     expect(model.canReselect, isTrue);
@@ -1210,7 +1213,7 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    expect(await model.open(), isTrue);
+    expect(await model.vaultOpenFlow.requestOpen(), isTrue);
     expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
     expect(model.unlocked, isTrue);
     expect(core.unlocks, 0);
@@ -1240,8 +1243,11 @@ void main() {
     );
     addTearDown(model.dispose);
 
-    final loading = model.restoreStartup(
+    final loading = model.vaultOpenFlow.restore(
       readPreference: () async => true,
+      active: () => true,
+      changed: () {},
+      onFailure: (failure) => throw failure,
       canReopen: () => !model.busy,
     );
     await Future<void>.delayed(Duration.zero);
