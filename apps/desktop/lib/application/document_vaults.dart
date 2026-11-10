@@ -387,11 +387,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
       );
       if (result != null && result.outcome != VaultCreationOutcome.opened && current()) {
-        if (identical(_creation?.attempt, creation) &&
-            shouldRetireCreationDestination(result.outcome)) {
-          await _finishCreation();
-        }
-        if (!current()) return null;
         error = result.error;
       }
       return result;

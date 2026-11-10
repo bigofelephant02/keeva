@@ -99,6 +99,10 @@ Future<VaultCreationSubmission?> submitCreatedVault<T extends VaultLocation>({
   final location = submission.location;
   if (location == null) {
     if (!isCurrent()) return null;
+    if (shouldRetireCreationDestination(submission.outcome)) {
+      await finishTransfer();
+      if (!isCurrent()) return null;
+    }
     return (outcome: submission.outcome, error: submission.message);
   }
   final adopted = await openFlow.adoptCreated(
@@ -178,9 +182,8 @@ VaultCreationFormSession bindScopedVaultCreation({
         destination = creation;
       }
       final activeDestination = creation;
-      VaultCreationSubmission? result;
       try {
-        result = await submitCreatedVault(
+        return await submitCreatedVault(
           destination: activeDestination,
           openFlow: openFlow,
           session: session,
@@ -193,26 +196,23 @@ VaultCreationFormSession bindScopedVaultCreation({
         );
       } on PlatformException catch (failure) {
         if (!current()) return null;
-        result = (
-          outcome: nextVaultCreationOutcome(activeDestination.attempt, failure: failure),
-          error: failure.message ?? '无法打开新建的密码库。',
-        );
-      }
-      if (result == null || result.outcome == VaultCreationOutcome.opened) return result;
-      if (!current()) return null;
-      if (identical(destination, activeDestination) &&
-          shouldRetireCreationDestination(result.outcome)) {
-        try {
-          await finish(activeDestination);
-        } on PlatformException catch (failure) {
-          if (!current()) return null;
-          return (
-            outcome: nextVaultCreationOutcome(null, failure: failure),
-            error: failure.message ?? '无法确认创建操作已取消。',
-          );
+        final outcome = nextVaultCreationOutcome(activeDestination.attempt, failure: failure);
+        if (identical(destination, activeDestination) &&
+            shouldRetireCreationDestination(outcome)) {
+          try {
+            await finish(activeDestination);
+          } on PlatformException catch (cleanup) {
+            if (!current()) return null;
+            return (
+              outcome: nextVaultCreationOutcome(null, failure: cleanup),
+              error: cleanup.message ?? '无法确认创建操作已取消。',
+            );
+          }
         }
+        return current()
+            ? (outcome: outcome, error: failure.message ?? '无法打开新建的密码库。')
+            : null;
       }
-      return current() ? result : null;
     },
     close: () async {
       closed = true;
