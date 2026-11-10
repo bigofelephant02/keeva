@@ -485,8 +485,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           rejectUnlock: (_) async {
             if (isCurrent()) closePreparedSource(prepared);
           },
-          prepareRecoveryAuthentication: (selection, current) async {
-            if (!current()) return null;
+          authorizeRecovery: null,
+          authenticateRecovery: (selection, current) {
             if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
               // TODO: Implement recovery writer grants on remaining hosts.
               throw UnimplementedError(
@@ -494,7 +494,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               );
             }
             final DocumentRestoreAccess access = recovery;
-            return () => unlockRecoveredDocument(
+            return unlockRecoveredDocument(
               host: owner,
               source: source,
               selection: selection,

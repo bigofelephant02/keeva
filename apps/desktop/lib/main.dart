@@ -1760,17 +1760,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             bindWorkspace: (receipt, current, _) =>
                 createWorkspaceAccess(receipt.session, current),
             authenticate: authenticate,
-            prepareRecoveryAuthentication: authenticateRecovery == null
-                ? null
-                : (selection, isCurrent) async {
-                    final authorized = await authorizeSelectedEditing(
-                      selection: selection,
-                      session: null,
-                      isCommandCurrent: isCurrent,
-                    );
-                    if (!authorized || !isCurrent()) return null;
-                    return () => authenticateRecovery(selection, isCurrent);
-                  },
+            authenticateRecovery: authenticateRecovery,
+            authorizeRecovery: (selection, isCurrent) => authorizeSelectedEditing(
+              selection: selection,
+              session: null,
+              isCommandCurrent: isCurrent,
+            ),
           ),
           onConflict: (current) =>
               resolveSaveConflict(started, isCommandCurrent: current),

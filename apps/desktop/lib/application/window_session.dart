@@ -94,10 +94,11 @@ typedef PreparedUnlockSource = ({
   Future<void> Function(VaultUnlockReceipt) rejectUnlock,
   UnlockedWorkspaceFactory bindWorkspace,
   VaultAuthentication authenticate,
-  Future<Future<VaultUnlockReceipt> Function()?> Function(
+  Future<bool> Function(
     String selection,
     bool Function() isCurrent,
-  )? prepareRecoveryAuthentication,
+  )? authorizeRecovery,
+  VaultAuthentication? authenticateRecovery,
 });
 
 typedef UnlockedWorkspaceFactory = RustVaultWorkspaceAccess Function(
@@ -388,20 +389,20 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         return null;
       }
       final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
-      final Future<VaultUnlockReceipt> Function() authenticateSelected;
+      final VaultAuthentication authenticateSelected;
       if (restoring) {
-        final prepare = source.prepareRecoveryAuthentication;
-        if (prepare == null) {
+        final authenticate = source.authenticateRecovery;
+        if (authenticate == null) {
           throw PlatformException(
             code: 'quick_unlock',
             message: '请使用主密码解锁，以完成上次修改。',
           );
         }
-        final authenticate = await prepare(selection, current);
-        if (authenticate == null || !current()) return null;
+        final authorize = source.authorizeRecovery;
+        if (authorize != null && !await authorize(selection, current)) return null;
         authenticateSelected = authenticate;
       } else {
-        authenticateSelected = () => source.authenticate(selection, current);
+        authenticateSelected = source.authenticate;
       }
       if (!current()) return null;
       var authenticationStarted = false;
@@ -412,7 +413,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           authenticate: () async {
             authenticationStarted = true;
             try {
-              return await authenticateSelected();
+              return await authenticateSelected(selection, current);
             } on PlatformException catch (failure) {
               recoveryAuthenticationConflict = restoring && failure.code == 'core_10';
               rethrow;
