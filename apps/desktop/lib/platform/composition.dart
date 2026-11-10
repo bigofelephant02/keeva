@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'protected_clipboard.dart';
 import 'vault_navigation_store.dart';
 import 'channel_entry_metadata.dart';
@@ -137,5 +139,4 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     secureInput: UnsupportedSecureInput(platform.name),
   );
 }
-import 'dart:io';
 
