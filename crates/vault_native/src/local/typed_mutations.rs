@@ -93,8 +93,7 @@ fn perform(
     let c = validate(&r)?;
     let state = c.host.save_status(c.binding).map_err(Status::from)?;
     if state.revision != expected_revision
-        || (high_risk
-            && (state.phase != SavePhase::Clean || state.revision != state.saved_revision))
+        || (high_risk && !state.is_clean_at(expected_revision))
     {
         return Err(Status::Conflict);
     }

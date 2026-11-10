@@ -444,8 +444,7 @@ pub(crate) fn safe_save_typed(
         eprintln!("[save-conflict] stage=save-entry reason=revision-mismatch");
         return Err(Status::Conflict);
     }
-    let initially_clean =
-        initial.phase == SavePhase::Clean && initial.saved_revision == expected_revision;
+    let initially_clean = initial.is_clean_at(expected_revision);
     // A retry after a verified commit needs only original/recovery capabilities;
     // unavailable automatic-backup storage must not turn confirmation into a write.
     let mask = if initially_clean { 3 } else { requested_mask };
@@ -459,14 +458,13 @@ pub(crate) fn safe_save_typed(
         let (fd, mut fence) = unsafe { scope(vault)? };
         let state = c.host.save_status(c.binding).map_err(Status::from)?;
         if state.revision != expected_revision
-            || (initially_clean
-                && (state.phase != SavePhase::Clean || state.saved_revision != expected_revision))
+            || (initially_clean && !state.is_clean_at(expected_revision))
         {
             eprintln!("[save-conflict] stage=save-scope reason=state-changed");
             return Err(Status::Conflict);
         }
         let original = read_checked_original(&c, fd, &mut fence, r.authority, state.revision)?;
-        if state.phase == SavePhase::Clean && state.saved_revision == expected_revision {
+        if state.is_clean_at(expected_revision) {
             fence.check().map_err(|_| Status::StaleEpoch)?;
             confirmed = Some(
                 c.host

@@ -35,10 +35,7 @@ pub(crate) fn change_master_password_typed(
     let r = exact_registration(request)?;
     let c = validate(&r)?;
     let state = c.host.save_status(c.binding).map_err(Status::from)?;
-    if state.phase != SavePhase::Clean
-        || state.revision != expected_revision
-        || state.saved_revision != expected_revision
-    {
+    if !state.is_clean_at(expected_revision) {
         return Err(Status::Conflict);
     }
     let now = std::time::SystemTime::now()

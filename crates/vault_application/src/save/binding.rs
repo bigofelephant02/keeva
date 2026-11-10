@@ -173,15 +173,10 @@ impl CoreHost {
         if b.authority != authority {
             return Err(CoreError::StaleEpoch);
         }
-        if b.phase != SavePhase::Clean
-            || b.revision != expected_revision
-            || b.saved_revision != expected_revision
-            || b.base != actual
-            || b.attempt.is_some()
-        {
+        let status = state.saves.status(id)?;
+        if !status.is_clean_at(expected_revision) || b.base != actual || b.attempt.is_some() {
             return Err(CoreError::Conflict);
         }
-        let status = state.saves.status(id)?;
         if b.history.state(status).pending {
             return Err(CoreError::Conflict);
         }

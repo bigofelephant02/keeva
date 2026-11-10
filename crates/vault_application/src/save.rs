@@ -35,6 +35,13 @@ pub struct SaveStatus {
     pub saved_revision: u64,
     pub attempt: Option<u64>,
 }
+impl SaveStatus {
+    pub fn is_clean_at(&self, revision: u64) -> bool {
+        self.phase == SavePhase::Clean
+            && self.revision == revision
+            && self.saved_revision == revision
+    }
+}
 #[derive(Clone, Copy)]
 pub struct SaveTicket {
     binding: u64,
