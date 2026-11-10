@@ -3896,8 +3896,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                         coordinator.recordAccepted(revision, onAccepted: onAccepted),
                   ),
                   onAccepted: onAccepted,
-                  save: (accepted) => access.saveDocument(
-                    BigInt.from(accepted),
+                  save: (accepted) => saveBoundSession(
+                    current,
+                    expectedRevision: accepted,
                     isCommandCurrent: () => valid() && dialog.mounted,
                   ),
                 );
@@ -3906,9 +3907,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 }
                 if (saved) {
                   credentialsSaved = true;
-                  clearSavedMutation(coordinator);
                   setState(() => dirty = pendingWorkspaceSave != null);
-                  unawaited(refreshStructuralHistory());
                   return const CredentialsSaveResult(saved: true, staged: true);
                 }
                 return CredentialsSaveResult(
@@ -4028,15 +4027,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               isCurrent: isCurrent,
               execute: accept,
               onAccepted: onAccepted,
-              save: (accepted) => workspace.saveDocument(
-                BigInt.from(accepted),
+              save: (accepted) => saveBoundSession(
+                current,
+                expectedRevision: accepted,
                 isCommandCurrent: isCurrent,
               ),
             );
             if (!saved || !isCurrent()) return null;
-            clearSavedMutation(receipt);
             setState(() => dirty = pendingWorkspaceSave != null);
-            unawaited(refreshStructuralHistory());
             return true;
           } on PlatformException catch (error) {
             if (!isCurrent()) return null;
