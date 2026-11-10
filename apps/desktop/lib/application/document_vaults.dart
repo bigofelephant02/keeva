@@ -315,11 +315,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     String password, {
     bool Function()? formIsCurrent,
   }) async {
-    final access = creationAccess;
-    if (access == null) {
-      // TODO: Implement the create-only destination contract on remaining hosts.
-      throw UnimplementedError('VaultCreationAccess is not configured for this host');
-    }
+    final access = requireVaultCreationAccess(creationAccess);
     VaultCreationSubmission? result;
     await _run((currentOperation) async {
       bool active() => currentOperation() && (formIsCurrent?.call() ?? true);

@@ -39,6 +39,12 @@ PlatformException _invalidScope() => PlatformException(
 const vaultCreatedNotOpenedCode = 'created_not_opened';
 const creationRetirementUnconfirmedCode = 'creation_retirement_unconfirmed';
 
+VaultCreationAccess requireVaultCreationAccess(VaultCreationAccess? access) {
+  if (access != null) return access;
+  // TODO: Implement create-only destination grants on the remaining hosts.
+  throw UnimplementedError('VaultCreationAccess is not configured for this host');
+}
+
 /// Lends a destination to a Rust-owned create-only transaction.
 abstract interface class VaultCreationAccess {
   Future<VaultCreationScope?> open({

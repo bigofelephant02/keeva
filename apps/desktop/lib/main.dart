@@ -69,6 +69,7 @@ import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/safe_save.dart' show ConfirmedSaveState;
 import 'platform/safe_write_access.dart' show SafeWriteAccess;
+import 'platform/vault_creation_access.dart' show requireVaultCreationAccess;
 import 'bridge/local_entry_metadata.dart';
 import 'src/rust/api.dart'
     hide
@@ -3046,11 +3047,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       });
 
   Future<VaultCreationFormSession?> prepareScopedVaultCreation() async {
-    final access = ref.read(platformServicesProvider).vaultCreationAccess;
-    if (access == null) {
-      // TODO: Implement the create-only destination contract on remaining hosts.
-      throw UnimplementedError('VaultCreationAccess is not configured for this host');
-    }
+    final access = requireVaultCreationAccess(
+      ref.read(platformServicesProvider).vaultCreationAccess,
+    );
     final openFlow = vaultOpenFlow;
     if (openFlow.opening) return null;
     var started = operation;
