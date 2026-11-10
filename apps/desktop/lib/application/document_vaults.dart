@@ -15,7 +15,8 @@ import '../platform/vault_creation_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import 'vault_creation_form_session.dart'
-    show VaultCreationSubmission, VaultCreationFormSession, prepareVaultCreationSelection, submitCreatedVault;
+    show VaultCreationDestination, VaultCreationSubmission, VaultCreationFormSession,
+        prepareVaultCreationSelection, submitCreatedVault;
 import 'window_session.dart';
 
 import 'dart:async';
@@ -157,7 +158,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   ({BigInt host, BigInt source, String selection})? _adoptedSource;
   BigInt? _openingHost;
   final _pendingHostClosures = <BigInt>{};
-  ({VaultCreationAttempt attempt, BigInt host})? _creation;
+  VaultCreationDestination? _creation;
   final WindowSessionController _windowSession;
   int get _generation => _windowSession.value.operation;
   late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
@@ -368,14 +369,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     var destination = _creation;
     if (destination == null) {
       final host = core.createDocumentHost();
-      destination = (
-        attempt: VaultCreationAttempt(
+      destination = VaultCreationDestination(
+        VaultCreationAttempt(
           access: access,
           destinationHost: host.toInt(),
           selection: null,
           isCurrent: current,
         ),
-        host: host,
+        closeHost: () => _closeHost(host),
       );
       _creation = destination;
     }
@@ -588,20 +589,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  ({VaultCreationAttempt attempt, BigInt host})? _takeCreation() {
+  VaultCreationDestination? _takeCreation() {
     final creation = _creation;
     _creation = null;
     return creation;
   }
 
   Future<void> _finishCreation() async {
-    final creation = _takeCreation();
-    if (creation == null) return;
-    try {
-      await creation.attempt.close();
-    } finally {
-      _closeHost(creation.host);
-    }
+    await _takeCreation()?.finish();
   }
 
   @override
@@ -609,10 +604,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     final creation = _takeCreation();
     if (creation == null) return;
     final generation = _generation;
-    unawaited(creation.attempt.close().onError<PlatformException>((failure, _) {
+    creation.cancel((failure) {
       _reportCleanupFailure(failure, generation);
-    }));
-    _closeHost(creation.host);
+    });
   }
 
   void _revokeClipboard() {

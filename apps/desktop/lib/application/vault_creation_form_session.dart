@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../bridge/vault_creation.dart' show VaultCreationAttempt, VaultCreationOutcome, nextVaultCreationOutcome;
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/vault_creation_access.dart' show VaultCreationAccess;
@@ -15,6 +17,36 @@ typedef VaultCreationFormSession = ({
   VaultCreationSubmit submit,
   Future<void> Function() close,
 });
+
+class VaultCreationDestination {
+  VaultCreationDestination(this.attempt, {void Function()? closeHost})
+    : _closeHost = closeHost;
+
+  final VaultCreationAttempt attempt;
+  void Function()? _closeHost;
+
+  void _releaseHost() {
+    final close = _closeHost;
+    _closeHost = null;
+    close?.call();
+  }
+
+  Future<void> finish() async {
+    try {
+      await attempt.close();
+    } finally {
+      _releaseHost();
+    }
+  }
+
+  /// Lock must retire its Rust host synchronously, even if the grant closes later.
+  void cancel(void Function(PlatformException) onFailure) {
+    unawaited(attempt.close().onError<PlatformException>((failure, _) {
+      onFailure(failure);
+    }));
+    _releaseHost();
+  }
+}
 
 /// A retry can reuse the selection intent only while its destination is live.
 Future<bool Function()?> prepareVaultCreationSelection<T extends VaultLocation>({
@@ -81,18 +113,18 @@ VaultCreationFormSession bindScopedVaultCreation({
   required ValueChanged<PlatformException> onFailure,
 }) {
   final originalSelection = openFlow.currentSelection;
-  final creation = VaultCreationAttempt(
+  final creation = VaultCreationDestination(VaultCreationAttempt(
     access: access,
     selection: originalSelection,
     isCurrent: () => isCurrent() && openFlow.currentSelection == originalSelection,
-  );
+  ));
 
   return (
     submit: (title, password, formCurrent) async {
       bool current() => isCurrent() && formCurrent();
       try {
         return await submitCreatedVault(
-          attempt: creation,
+          attempt: creation.attempt,
           openFlow: openFlow,
           session: session,
           title: title,
@@ -100,20 +132,20 @@ VaultCreationFormSession bindScopedVaultCreation({
           originalSelection: originalSelection,
           canOpen: formCurrent,
           isCurrent: current,
-          finishTransfer: creation.close,
+          finishTransfer: creation.finish,
           afterAdoption: (_) => onAdopted(password),
         );
       } on PlatformException catch (failure) {
         if (!current()) return null;
         return (
-          outcome: nextVaultCreationOutcome(creation, failure: failure),
+          outcome: nextVaultCreationOutcome(creation.attempt, failure: failure),
           error: failure.message ?? '无法打开新建的密码库。',
         );
       }
     },
     close: () async {
       try {
-        await creation.close();
+        await creation.finish();
       } on PlatformException catch (failure) {
         if (isCurrent()) onFailure(failure);
       }
