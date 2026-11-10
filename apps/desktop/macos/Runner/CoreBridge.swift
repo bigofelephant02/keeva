@@ -473,21 +473,10 @@ class CoreBridge {
     private func reset(preservingLocationIntent: Bool = false) -> UInt32 {
         let retiringSelection = selectionID ?? pendingSelectionRevocation
         if !preservingLocationIntent { replaceLocationIntent() }
-        recoveryCleanupCapability = nil
-        unlockEditingSelection?.close(); unlockEditingSelection = nil
-        recoveryReadScope?.close(); recoveryReadScope = nil
-        editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
+        closeSessionScopes()
         generation += 1
         restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
-        revokePrivacyContext()
-        interfaceBlocked = false
-        quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
-
-        clearHistoryPresentation()
-        activeSession = nil
-        displayVaultName = nil
-        attachmentRead?.shutdown(); attachmentRead = nil
-        attachmentExportScope?.close(); attachmentExportScope = nil
+        clearSessionPresentation()
         creationSelection?.close(); creationSelection = nil
         clearClipboard()
         access?.shutdown(); access = nil; binding = nil
@@ -512,20 +501,14 @@ class CoreBridge {
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
     }
 
-    // Locking hides the session but keeps the selected source, read bookmark,
-    // and write authorization available for a same-file unlock. Exact receipt
-    // withdrawal must leave a separate create-location intent alone.
-    private func revokeSessionPresentation(invalidatePending: Bool = true) {
-        if invalidatePending { replaceLocationIntent() }
+    private func closeSessionScopes() {
         recoveryCleanupCapability = nil
         unlockEditingSelection?.close(); unlockEditingSelection = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
-        if invalidatePending {
-            generation += 1
-            restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
-            creationSelection?.close(); creationSelection = nil
-        }
+    }
+
+    private func clearSessionPresentation() {
         revokePrivacyContext()
         interfaceBlocked = false
         quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
@@ -535,6 +518,20 @@ class CoreBridge {
         displayVaultName = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportScope?.close(); attachmentExportScope = nil
+    }
+
+    // Locking hides the session but keeps the selected source, read bookmark,
+    // and write authorization available for a same-file unlock. Exact receipt
+    // withdrawal must leave a separate create-location intent alone.
+    private func revokeSessionPresentation(invalidatePending: Bool = true) {
+        if invalidatePending { replaceLocationIntent() }
+        closeSessionScopes()
+        if invalidatePending {
+            generation += 1
+            restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
+            creationSelection?.close(); creationSelection = nil
+        }
+        clearSessionPresentation()
         clearClipboard()
         local = nil
     }
