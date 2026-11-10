@@ -96,25 +96,14 @@ Future<VaultRecoveryStatus> readRecoveryState({
     if (!isCurrent()) throw _stale();
     throw _unavailable();
   }
-  final VaultRecoveryStatus status;
-  var missingQuery = false;
-  try {
-    if (!isCurrent()) throw _stale();
-    if (!lease.hasValidIdentity) throw _unavailable();
-    status = await _queryRecoveryDisposition(lease, isCurrent);
-  } on UnimplementedError {
-    missingQuery = true;
-    rethrow;
-  } finally {
-    try {
-      await lease.release();
-    } on Exception {
-      if (!missingQuery) {
-        if (!isCurrent()) throw _stale();
-        throw _unavailable();
-      }
-    }
-  }
+  final status = await lease.use(
+    () {
+      if (!isCurrent()) throw _stale();
+      if (!lease.hasValidIdentity) throw _unavailable();
+      return _queryRecoveryDisposition(lease, isCurrent);
+    },
+    withdrawalFailure: () => isCurrent() ? _unavailable() : _stale(),
+  );
   if (!isCurrent()) throw _stale();
   return status;
 }

@@ -25,6 +25,25 @@ class RecoveryDirectoryLease {
   final BigInt host, source, registration;
   final Future<void> Function() release;
 
+  Future<T> use<T>(
+    Future<T> Function() operation, {
+    required Exception Function() withdrawalFailure,
+  }) async {
+    var missingOperation = false;
+    try {
+      return await operation();
+    } on UnimplementedError {
+      missingOperation = true;
+      rethrow;
+    } finally {
+      try {
+        await release();
+      } on Exception {
+        if (!missingOperation) throw withdrawalFailure();
+      }
+    }
+  }
+
   static final _maximum = BigInt.from(0x7fffffffffffffff);
   static bool _validIdentity(BigInt value) =>
       value > BigInt.zero && value <= _maximum;
