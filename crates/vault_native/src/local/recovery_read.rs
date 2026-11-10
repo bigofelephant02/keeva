@@ -195,20 +195,7 @@ unsafe extern "C" fn action(raw: *mut c_void, recovery: KlLocalScope) -> u32 {
                         let state =
                             RecoveryFileState::new(fd, call.reg.id, &fence).map_err(storage)?;
                         let store = state.bind(fd, &fence).map_err(storage)?;
-                        let disposition = match store.read() {
-                            Ok(blob) => match blob.disposition(call.reg.id, cipher) {
-                                Ok(RecoveryDisposition::Unsaved) => {
-                                    BridgeRecoveryDisposition::Unsaved
-                                }
-                                Ok(RecoveryDisposition::AlreadySaved) => {
-                                    BridgeRecoveryDisposition::AlreadySaved
-                                }
-                                Err(StorageError::Conflict) => BridgeRecoveryDisposition::Conflict,
-                                Err(e) => return Err(storage(e)),
-                            },
-                            Err(StorageError::NotFound) => BridgeRecoveryDisposition::None,
-                            Err(e) => return Err(storage(e)),
-                        };
+                        let (disposition, _) = inspect_recovery_record(&store, call.reg.id, cipher)?;
                         fence.check().map_err(|_| Status::StaleEpoch)?;
                         validate(call.reg)?;
                         Ok(disposition)

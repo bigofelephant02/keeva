@@ -63,14 +63,14 @@ use std::{
 };
 use vault_application::{
     save::{
-        CommitOutcome, RecoveryDisposition, RecoveryDraft, RecoveryId,
+        CommitOutcome, RecoveryBlob, RecoveryDisposition, RecoveryDraft, RecoveryId,
         RecoveryPublication, RecoveryStore, SavePhase, SaveStatus, SaveTicket,
     },
     storage::{StorageError, StorageProvider},
 };
 use vault_storage::{
     authorized::{AuthorizedFileState, NamespaceFence, NamespaceMutation},
-    recovery::RecoveryFileState,
+    recovery::{FileRecoveryStore, RecoveryFileState},
 };
 use zeroize::Zeroize;
 
@@ -1230,6 +1230,27 @@ pub struct KlLocalRecoveryInfo {
     pub reserved: u32,
     pub fingerprint: [u8; 32],
 }
+
+fn inspect_recovery_record(
+    store: &FileRecoveryStore<'_>,
+    id: RecoveryId,
+    observed: &[u8],
+) -> Result<(crate::api::BridgeRecoveryDisposition, Option<RecoveryBlob>), Status> {
+    use crate::api::BridgeRecoveryDisposition as Disposition;
+    let blob = match store.read() {
+        Ok(blob) => blob,
+        Err(StorageError::NotFound) => return Ok((Disposition::None, None)),
+        Err(error) => return Err(storage(error)),
+    };
+    let disposition = match blob.disposition(id, observed) {
+        Ok(RecoveryDisposition::Unsaved) => Disposition::Unsaved,
+        Ok(RecoveryDisposition::AlreadySaved) => Disposition::AlreadySaved,
+        Err(StorageError::Conflict) => Disposition::Conflict,
+        Err(error) => return Err(storage(error)),
+    };
+    Ok((disposition, Some(blob)))
+}
+
 unsafe fn recovery_inspection(
     recovery: KlLocalScope,
     id: *const u8,
@@ -1240,21 +1261,18 @@ unsafe fn recovery_inspection(
     let bytes = unsafe { bytes(observed, len, MAX_DATABASE_BYTES)? };
     let (fd, fence) = unsafe { scope(recovery)? };
     let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
-    let blob = match state.bind(fd, &fence).map_err(storage)?.read() {
-        Ok(blob) => blob,
-        Err(StorageError::NotFound) => return Ok(KlLocalRecoveryInfo::default()),
-        Err(error) => return Err(storage(error)),
-    };
-    let disposition = match blob.disposition(id, bytes) {
-        Ok(RecoveryDisposition::Unsaved) => 1,
-        Ok(RecoveryDisposition::AlreadySaved) => 2,
-        Err(StorageError::Conflict) => 3,
-        Err(error) => return Err(storage(error)),
-    };
+    let store = state.bind(fd, &fence).map_err(storage)?;
+    let (disposition, blob) = inspect_recovery_record(&store, id, bytes)?;
+    use crate::api::BridgeRecoveryDisposition as Disposition;
     Ok(KlLocalRecoveryInfo {
-        disposition,
+        disposition: match disposition {
+            Disposition::None => 0,
+            Disposition::Unsaved => 1,
+            Disposition::AlreadySaved => 2,
+            Disposition::Conflict => 3,
+        },
         reserved: 0,
-        fingerprint: blob.fingerprint(),
+        fingerprint: blob.map_or([0; 32], |blob| blob.fingerprint()),
     })
 }
 
