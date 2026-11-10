@@ -1319,7 +1319,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             return true;
           };
     _submitPassword = entry == null
-        ? submitScopedPassword
+        ? _unlockScopedWithPassword
         : (secret) async { await entry.unlock(secret); };
     _prepareCreation = entry == null
         ? prepareScopedVaultCreation
@@ -1705,11 +1705,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> unlock(String secret) async {
     if (windowEntryBusy || editing) return;
-    await _submitPassword(secret);
-  }
-
-  Future<void> submitScopedPassword(String password) async {
-    await sessionController.submitPassword(() => _unlockScopedWithPassword(password));
+    await sessionController.submitPassword(() => _submitPassword(secret));
   }
 
   Future<void> _unlockScopedWithPassword(String password) {
