@@ -1557,18 +1557,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       error == invalidVaultPassword;
 
   void failure(Object issue) {
-    final (code, message, details) = switch (issue) {
-      PlatformFailure() => (issue.code, issue.message, issue.details),
-      PlatformException() => (issue.code, issue.message, issue.details),
-      _ => throw issue,
-    };
-    vaultReselectionAvailable = vaultAccessCanReselect(code, details);
+    final feedback = vaultFileFailureFeedback(issue) ?? (throw issue);
+    vaultReselectionAvailable = feedback.canReselect;
     groupReadFailed = false;
     presentationFailureGeneration++;
     savedContentReloadAvailable = false;
-    error = vaultReselectionAvailable
-        ? vaultReselectionMessage
-        : message ?? '无法完成操作，请重试';
+    error = feedback.message ?? '无法完成操作，请重试';
   }
 
   Future<void> reloadSavedContent({bool allowBusy = false}) async {

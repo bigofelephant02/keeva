@@ -215,12 +215,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   void _reportOperationFailure(Object failure) {
-    canReselect = switch (failure) {
-      PlatformFailure() => failure.canReselect,
-      PlatformException() => vaultAccessCanReselect(failure.code, failure.details),
-      _ => false,
-    };
-    error = canReselect ? vaultReselectionMessage : _message(failure);
+    final feedback = vaultFileFailureFeedback(failure);
+    canReselect = feedback?.canReselect ?? false;
+    error = feedback?.message ?? _message(failure);
   }
 
   Future<bool> _run(

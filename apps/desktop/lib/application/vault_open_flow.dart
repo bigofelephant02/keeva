@@ -1,8 +1,25 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show PlatformException;
+
 import '../bridge/vault_creation.dart' show vaultCreatedNotOpened;
 import '../platform/contracts.dart';
 import 'action_registry.dart';
+
+({String? message, bool canReselect})? vaultFileFailureFeedback(Object failure) {
+  final fields = switch (failure) {
+    PlatformFailure() => (failure.code, failure.message, failure.details),
+    PlatformException() => (failure.code, failure.message, failure.details),
+    _ => null,
+  };
+  if (fields == null) return null;
+  final (code, message, details) = fields;
+  final canReselect = vaultAccessCanReselect(code, details);
+  return (
+    message: canReselect ? vaultReselectionMessage : message,
+    canReselect: canReselect,
+  );
+}
 
 typedef CommitVaultSelection = bool Function({void Function()? revokeCapabilities});
 typedef PublishVaultSelection = void Function(
