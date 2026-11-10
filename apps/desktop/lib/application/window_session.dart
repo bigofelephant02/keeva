@@ -11,6 +11,7 @@ import '../bridge/session_write_state.dart';
 import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, abandonVaultUnlockReceipt;
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
+import '../platform/safe_write_access.dart' show SafeWriteAccess;
 import '../src/rust/api.dart' show BridgeReadError, BridgeSessionWriteState, hostStateTyped;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
@@ -92,6 +93,7 @@ typedef PreparedUnlockSource = ({
   RecoveryDirectoryAccess? cleanupRecovery,
   void Function()? closeOnFailure,
   Future<void> Function(VaultUnlockReceipt) rejectUnlock,
+  SafeWriteAccess Function()? Function(VaultUnlockReceipt, VaultUnlockRoute) bindWriter,
   UnlockedWorkspaceFactory bindWorkspace,
   VaultAuthentication authenticate,
   Future<bool> Function(
@@ -104,7 +106,7 @@ typedef PreparedUnlockSource = ({
 typedef UnlockedWorkspaceFactory = RustVaultWorkspaceAccess Function(
   VaultUnlockReceipt receipt,
   bool Function() isCurrent,
-  VaultUnlockRoute route,
+  SafeWriteAccess Function()? writeAccess,
 );
 
 enum SessionConnectionLoss { retired, interrupted }
@@ -467,7 +469,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           operation: operation,
           isCurrent: current,
           createWorkspace: (receipt, isCurrent) =>
-              source.bindWorkspace(receipt, isCurrent, route),
+              source.bindWorkspace(receipt, isCurrent, source.bindWriter(receipt, route)),
           onRejected: source.rejectUnlock,
           restoringSubmittedSave: restoring,
         );

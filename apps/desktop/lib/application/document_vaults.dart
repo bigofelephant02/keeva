@@ -427,11 +427,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         closeSource: () => _closeHost(prepared.host),
       );
     }
-    final UnlockedWorkspaceFactory bindWorkspace = (receipt, sessionCurrent, route) {
-      final saveAccess = route == VaultUnlockRoute.resumeSubmittedSave
-          ? recoverySaveAccess
-          : editingSaveAccess;
-      final writer = receipt.writer;
+    final UnlockedWorkspaceFactory bindWorkspace = (receipt, sessionCurrent, writeAccess) {
       final metadataAccess = documentEntryMetadata;
       final metadata = metadataAccess == null
           ? null
@@ -439,9 +435,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       return RustVaultWorkspaceAccess(
         receipt.session,
         sessionCurrent,
-        writeAccess: writer == null || saveAccess == null
-            ? null
-            : () => saveAccess(writer),
+        writeAccess: writeAccess,
         clipboard: clipboard,
         platformEntryMetadata: metadata == null
             ? null
@@ -470,6 +464,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               ? null
               : (selection) => directories.borrowCleanup(cleanup, selection),
           closeOnFailure: () => closePreparedSource(prepared),
+          bindWriter: (receipt, route) {
+            final saveAccess = route == VaultUnlockRoute.resumeSubmittedSave
+                ? recoverySaveAccess
+                : editingSaveAccess;
+            final writer = receipt.writer;
+            return writer == null || saveAccess == null
+                ? null
+                : () => saveAccess(writer);
+          },
           bindWorkspace: bindWorkspace,
           rejectUnlock: (_) async {
             if (isCurrent()) closePreparedSource(prepared);

@@ -69,6 +69,7 @@ import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/session_write_state.dart' as state_bridge;
 import 'bridge/safe_save.dart' show ConfirmedSaveState;
+import 'platform/safe_write_access.dart' show SafeWriteAccess;
 import 'bridge/local_entry_metadata.dart';
 import 'src/rust/api.dart'
     hide
@@ -625,11 +626,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       mounted ? sessionController.value.session : null;
   RustVaultWorkspaceAccess createWorkspaceAccess(
     BridgeUnlockState session,
-    bool Function() current,
-  ) {
+    bool Function() current, {
+    required SafeWriteAccess Function()? writeAccess,
+  }) {
     final services = ref.read(platformServicesProvider);
     final preferences = ref.read(appPreferencesProvider.notifier);
-    final makeWriteAccess = services.safeWriteAccess;
     return RustVaultWorkspaceAccess(
       session,
       current,
@@ -639,9 +640,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       vaultNavigationStore: services.vaultNavigationStore,
       websiteLauncher: services.websiteLauncher,
       attachmentExportAccess: services.attachmentExportAccess,
-      writeAccess: session.editable && makeWriteAccess != null
-          ? () => makeWriteAccess(preferences.readSavePolicy)
-          : null,
+      writeAccess: writeAccess,
       authorizeWrite: () => authorizeSelectedEditing(
         selection: session.selection,
         session: session,
@@ -1727,8 +1726,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             cleanupRecovery: services.recoveryCleanupAccess,
             closeOnFailure: null,
             rejectUnlock: revokePresentation,
-            bindWorkspace: (receipt, current, _) =>
-                createWorkspaceAccess(receipt.session, () => mounted && current()),
+            bindWriter: (receipt, _) {
+              final makeWriteAccess = services.safeWriteAccess;
+              if (!receipt.session.editable || makeWriteAccess == null) return null;
+              final preferences = ref.read(appPreferencesProvider.notifier);
+              return () => makeWriteAccess(preferences.readSavePolicy);
+            },
+            bindWorkspace: (receipt, current, writeAccess) => createWorkspaceAccess(
+              receipt.session,
+              () => mounted && current(),
+              writeAccess: writeAccess,
+            ),
             authenticate: authenticate,
             authenticateRecovery: authenticateRecovery,
             authorizeRecovery: (selection, isCurrent) => authorizeSelectedEditing(
