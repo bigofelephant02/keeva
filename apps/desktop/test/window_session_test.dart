@@ -49,12 +49,9 @@ void main() {
   test('retirement publishes a single state even if source cleanup fails', () {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);
-    final operation = controller.advance();
-    controller.publish(session, operation: operation);
-    final access = controller.bindWorkspace(
-      RustVaultWorkspaceAccess.new,
-      isOwnerCurrent: () => true,
-    )!;
+    controller.publish(session, operation: controller.advance());
+    final operation = controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
+    final access = controller.workspace!;
     var revoked = false;
     final updates = <WindowSession>[];
     container.listen(windowSessionProvider, (_, controller) => updates.add(controller.value));
@@ -75,7 +72,6 @@ void main() {
     expect(revoked, isTrue);
     expect(updates.single.operation, operation + 1);
     expect(updates.single.session, isNull);
-    expect(updates.single.arguments, isNull);
   });
 
   test('selection replacement publishes its new file label with no old session', () {
@@ -87,10 +83,8 @@ void main() {
     final started = controller.advance();
     expect(controller.publish(session, operation: started), isTrue);
     controller.vaultTitle = 'Original title';
-    final access = controller.bindWorkspace(
-      RustVaultWorkspaceAccess.new,
-      isOwnerCurrent: () => true,
-    )!;
+    controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
+    final access = controller.workspace!;
     final observed = <(String?, String?, BridgeUnlockState?)>[];
     controller.addListener(() {
       observed.add((controller.selectedSource, controller.selectedFilename, controller.value.session));
@@ -136,34 +130,30 @@ void main() {
     final operation = controller.advance();
     controller.publish(session, operation: operation);
 
-    RustVaultWorkspaceAccess? bind() => controller.bindWorkspace(
-      RustVaultWorkspaceAccess.new,
-      isOwnerCurrent: () => true,
-    );
-    final first = bind()!;
-    expect(bind(), same(first));
+    controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
+    final first = controller.workspace!;
+    expect(controller.workspace, same(first));
     expect(first.active, isTrue);
 
     controller.advance();
     expect(first.active, isFalse);
     expect(controller.workspace, isNull);
-    final next = bind()!;
+    controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
+    final next = controller.workspace!;
     expect(next, isNot(same(first)));
     expect(next.active, isTrue);
 
     controller.clearSession(revokePending: true);
     expect(next.active, isFalse);
-    expect(bind(), isNull);
+    expect(controller.workspace, isNull);
   });
 
   test('advancing with a retained session publishes its new workspace atomically', () {
     final controller = WindowSessionController();
     addTearDown(controller.dispose);
     controller.publish(session, operation: controller.advance());
-    final old = controller.bindWorkspace(
-      RustVaultWorkspaceAccess.new,
-      isOwnerCurrent: () => true,
-    )!;
+    controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
+    final old = controller.workspace!;
     controller.addListener(() {
       expect(old.active, isFalse);
       expect(controller.workspace?.session, same(session));

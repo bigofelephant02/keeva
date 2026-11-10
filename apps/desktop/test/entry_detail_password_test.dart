@@ -173,7 +173,7 @@ Widget productionWorkspace(RustVaultWorkspaceAccess access) {
         final controller = WindowSessionController();
         controller.clearSession(selection: (id: access.session.selection, filename: 'Synthetic.kdbx'));
         controller.publish(access.session, operation: controller.value.operation);
-        controller.bindWorkspace((_, _) => access, isOwnerCurrent: () => true);
+        controller.advance(createWorkspace: (_, _) => access);
         return controller;
       }),
     ],

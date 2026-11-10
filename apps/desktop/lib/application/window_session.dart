@@ -135,23 +135,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
-  @visibleForTesting
-  RustVaultWorkspaceAccess? bindWorkspace(
-    WorkspaceAccessFactory create, {
-    required bool Function() isOwnerCurrent,
-  }) {
-    final window = value, session = value.session;
-    if (session == null) return null;
-    final current = workspace;
-    if (current != null) return current;
-    final access = create(
-      session,
-      () => !_disposed && isOwnerCurrent() && identical(value, window),
-    );
-    _workspace = (window: window, access: access);
-    return access;
-  }
-
   int advance({WorkspaceAccessFactory? createWorkspace}) {
     final next = value.advance();
     final session = next.session;
