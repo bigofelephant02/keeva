@@ -41,11 +41,11 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   DraftSubmission submission, {
   required SafeWriteAccess access,
   required bool Function() isCurrent,
-  bool retainAccess = false,
+  SafeWriteScope? retainedScope,
   void Function(WorkspaceCommitReceipt)? onCommitted,
 }) async {
   Future<WorkspaceCommitReceipt> submit() async {
-    final scope = await prepareSafeWriteScope(
+    final scope = retainedScope ?? await prepareSafeWriteScope(
       session,
       isCurrent: isCurrent,
       access: access,
@@ -57,7 +57,7 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
     if (isCurrent()) onCommitted?.call(receipt);
     return receipt;
   }
-  final receipt = retainAccess
+  final receipt = retainedScope != null
       ? await submit()
       : await withWriteAccess(session, access, submit);
   _current(isCurrent);

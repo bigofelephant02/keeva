@@ -142,6 +142,11 @@ final draftAttachmentsProvider =
       DraftAttachmentsController.new,
     );
 
+typedef DraftAttachmentGrant = ({
+  AttachmentWriteAccess writer,
+  SafeWriteScope scope,
+});
+
 class DraftAttachmentsController extends Notifier<DraftAttachments> {
   final Set<String> _ownedTokens = {};
   ({AttachmentWriteAccess writer, BridgeUnlockState session})? _grant;
@@ -149,6 +154,12 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   AttachmentStagingAccess? _staging;
 
   AttachmentWriteAccess? get writer => _grant?.writer;
+  DraftAttachmentGrant? get submissionGrant {
+    final grant = _grant;
+    final staging = _staging;
+    if (grant == null || staging == null) return null;
+    return (writer: grant.writer, scope: SafeWriteScope(request: staging.request));
+  }
 
   Future<AttachmentStagingAccess?> staging(
     int instance,

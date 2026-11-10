@@ -2661,7 +2661,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         submission: submission,
         receipt: workspaceReceipt,
         isCurrent: valid,
-        attachmentAccess: draftAttachmentsController.writer,
+        attachmentGrant: draftAttachmentsController.submissionGrant,
         onCommit: (accepted) => workspaceAcceptedEntryId = accepted.entryId,
         onAccepted: (_) => setState(() {
           if (publishMutationReceipt(workspaceReceipt, current)) dirty = true;

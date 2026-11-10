@@ -701,13 +701,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int revision,
     DraftSubmission submission, {
     required bool Function() isSelected,
-    AttachmentWriteAccess? attachmentAccess,
+    DraftAttachmentGrant? attachmentGrant,
     void Function(WorkspaceCommitReceipt)? onCommitted,
   }) async {
     final access = _requireWriteAccess();
     bool current() => active && isSelected();
     if (!current()) throw PlatformException(code: 'core_4', message: '编辑操作已失效');
-    if (submission.attachmentTokens.isNotEmpty && attachmentAccess == null) {
+    if (submission.attachmentTokens.isNotEmpty && attachmentGrant == null) {
       throw PlatformException(
         code: 'attachment_unavailable',
         message: '附件暂存授权已失效，请移除后重新添加附件。',
@@ -718,8 +718,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       session,
       revision,
       submission,
-      access: attachmentAccess ?? access(),
-      retainAccess: attachmentAccess != null,
+      access: attachmentGrant?.writer ?? access(),
+      retainedScope: attachmentGrant?.scope,
       onCommitted: onCommitted,
       isCurrent: current,
     );
@@ -732,7 +732,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isCurrent,
     required void Function(WorkspaceCommitReceipt) onCommit,
     required void Function(int) onAccepted,
-    AttachmentWriteAccess? attachmentAccess,
+    DraftAttachmentGrant? attachmentGrant,
   }) {
     bool current() => active && isCurrent();
     return const DraftSaveCoordinator().run(
@@ -745,7 +745,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
           revision,
           draft,
           isSelected: current,
-          attachmentAccess: attachmentAccess,
+          attachmentGrant: attachmentGrant,
           onCommitted: (committed) {
             receipt.recordAccepted(committed.revision, onAccepted: (revision) {
               onCommit(committed);
