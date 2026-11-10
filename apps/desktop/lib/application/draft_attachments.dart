@@ -186,11 +186,7 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   ) async {
     if (!_current(instance, editing: true)) return null;
     if (_grant == null) {
-      final writer = createWriter?.call();
-      if (writer is! AttachmentWriteAccess) {
-        // TODO: Supply attachment staging when enabling editing on a new host.
-        throw UnimplementedError('Attachment staging access is not configured for this host');
-      }
+      final writer = requireAttachmentWriteAccess(createWriter?.call());
       _grant = (writer: writer, session: session);
     }
     final grant = _grant!;

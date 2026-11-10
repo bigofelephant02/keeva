@@ -366,11 +366,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     bool current() => active && isSelected();
     if (!current()) return null;
-    final access = _requireWriteAccess()();
-    if (access is! AttachmentWriteAccess) {
-      // TODO: Supply attachment staging when enabling editing on a new host.
-      throw UnimplementedError('Attachment staging access is not configured for this host');
-    }
+    final access = requireAttachmentWriteAccess(_requireWriteAccess()());
     return withWriteAccess(session, access, () async {
       final staging = await access.attachmentStaging(session);
       if (!current()) return null;

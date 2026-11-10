@@ -73,6 +73,12 @@ abstract interface class SavedLocationRefresh {
   });
 }
 
+AttachmentWriteAccess requireAttachmentWriteAccess(SafeWriteAccess? access) {
+  if (access is AttachmentWriteAccess) return access;
+  // TODO: Supply attachment staging when enabling editing on a new host.
+  throw UnimplementedError('Attachment staging access is not configured for this host');
+}
+
 typedef ReadSavePolicy = FutureOr<BridgeSafeSavePolicy> Function();
 
 typedef DocumentSaveAccessFactory = SafeWriteAccess Function(
