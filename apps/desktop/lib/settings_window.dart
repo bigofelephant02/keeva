@@ -473,9 +473,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
                       changingLocation: changingLocation,
                       error: saveError ?? locationError ?? actionError,
                       errorActionLabel: saveError != null ? '重试保存' : '关闭',
-                      errorAction: saving || changingLocation
-                          ? null
-                          : saveError != null
+                      errorAction: saveError != null
                           ? () => save(value!)
                           : () => setState(() {
                               actionError = null;

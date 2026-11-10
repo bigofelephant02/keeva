@@ -511,7 +511,7 @@ class PreferencesSaveStatus extends StatelessWidget {
             error!,
             kind: KNoticeKind.error,
             action: KTextAction(
-              onPressed: errorAction,
+              onPressed: saving || changingLocation ? null : errorAction,
               child: Text(errorActionLabel),
             ),
           ),
@@ -662,7 +662,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
                 saving: saving,
                 changingLocation: changingLocation,
                 error: error,
-                errorAction: saving || changingLocation ? null : () => save(value),
+                errorAction: () => save(value),
               ),
             ],
           ),
