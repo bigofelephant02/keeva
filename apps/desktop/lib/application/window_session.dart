@@ -167,12 +167,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   Future<void> finishLock({
+    required VoidCallback retire,
     required bool Function() isWindowActive,
     required Future<void> Function()? revoke,
     required void Function(bool) onRevoking,
     required void Function(PlatformException) onFailure,
     required Future<void> Function()? inspectRecovery,
   }) async {
+    retire();
     final operation = value.operation;
     bool current() => !_disposed && isWindowActive() && value.accepts(operation);
     if (!current()) return;

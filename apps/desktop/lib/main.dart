@@ -1539,7 +1539,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     switch (event) {
       case VaultWindowEvent.systemLock:
-        unawaited(_lockWindow(inspectRecovery: true, confirmHost: false));
+        unawaited(_lockWindow(inspectRecovery: true));
       case VaultWindowEvent.sessionRetired:
       case VaultWindowEvent.connectionInterrupted:
         retireToAuthentication();
@@ -2170,24 +2170,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> lock({bool inspectRecovery = true}) =>
-      _lockWindow(inspectRecovery: inspectRecovery, confirmHost: true);
+      _lockWindow(inspectRecovery: inspectRecovery, revoke: _confirmHostLock);
 
   Future<void> _lockWindow({
     required bool inspectRecovery,
-    required bool confirmHost,
-  }) async {
-    retireToAuthentication();
-    if (!mounted) return;
-    final canInspectRecovery =
-        inspectRecovery && ref.read(platformServicesProvider).recoveryReadAccess != null;
-    await sessionController.finishLock(
-      isWindowActive: () => mounted,
-      revoke: confirmHost ? _confirmHostLock : null,
-      onRevoking: (revoking) => setState(() => busy = revoking),
-      onFailure: (issue) => setState(() => failure(issue)),
-      inspectRecovery: canInspectRecovery ? refreshLockedRecovery : null,
-    );
-  }
+    Future<void> Function()? revoke,
+  }) => sessionController.finishLock(
+    retire: retireToAuthentication,
+    isWindowActive: () => mounted,
+    revoke: revoke,
+    onRevoking: (revoking) => setState(() => busy = revoking),
+    onFailure: (issue) => setState(() => failure(issue)),
+    inspectRecovery: mounted &&
+            inspectRecovery &&
+            ref.read(platformServicesProvider).recoveryReadAccess != null
+        ? refreshLockedRecovery
+        : null,
+  );
 
   Future<void> refreshLockedRecovery() => sessionController.inspectLockedRecovery(
     readAccess: ref.read(platformServicesProvider).recoveryReadAccess,
