@@ -523,8 +523,11 @@ class CoreBridge {
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
     }
 
-    private func closeRestoreUnlockScope() {
-        restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
+    @discardableResult
+    private func closeRestoreUnlockScope() -> UInt32 {
+        let choice = restoreUnlockSelection
+        restoreUnlockSelection = nil
+        return choice?.scope.close() ?? UInt32(KL_OK)
     }
 
     private func closeOrdinaryUnlockScope() {
@@ -1614,8 +1617,7 @@ class CoreBridge {
             guard args["registration"] == nil || args["registration"] as? UInt64 == choice.scope.registration else {
                 result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
             }
-            restoreUnlockSelection = nil
-            respondScopeWithdrawal(choice.scope.close(), result)
+            respondScopeWithdrawal(closeRestoreUnlockScope(), result)
         case "prepareUnlock":
             withUnlockFileScope(args, result) { selection, source, ticket, register in
                 self.retireUnlockScopes()
