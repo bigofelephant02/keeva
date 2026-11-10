@@ -75,6 +75,27 @@ fn workspace(id: Option<String>, token: String) -> BridgeEntryWorkspace {
         attachment_tokens: vec![token],
     }
 }
+pub(super) fn commit_staged_attachment(
+    request: BridgeSafeSaveRequest,
+    revision: u64,
+    entry: String,
+    token: String,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    crate::api::commit_entry_workspace(
+        request,
+        revision,
+        BridgeEntryWorkspace {
+            id: Some(entry),
+            group: None,
+            tags: None,
+            fields: Vec::new(),
+            remove_attachments: Vec::new(),
+            attachment_tokens: vec![token],
+        },
+    )
+    .map(|result| result.state)
+}
+
 fn save(f: &Fixture, n: u64) {
     crate::api::safe_save(
         f.request(),
@@ -98,7 +119,7 @@ fn typed_workspace_edit_create_and_add_accept_exact_candidate_and_consume_tokens
         let entry = id(&f);
         let token = stage(&f, "added.bin", &[9, 0, 253, 44]);
         let state = if mode == "add" {
-            crate::api::add_entry_attachment(f.request(), n, entry.clone(), token.clone()).unwrap()
+            commit_staged_attachment(f.request(), n, entry.clone(), token.clone()).unwrap()
         } else {
             let result = crate::api::commit_entry_workspace(
                 f.request(),
@@ -153,7 +174,7 @@ fn staged_attachments_failed_revision_duplicate_busy_cancel_and_outer_failure_ar
     let entry = id(&f);
     let token = stage(&f, "added.bin", &[9, 0, 253, 44]);
     assert!(matches!(
-        crate::api::add_entry_attachment(f.request(), n + 1, entry.clone(), token.clone()),
+        commit_staged_attachment(f.request(), n + 1, entry.clone(), token.clone()),
         Err(BridgeSaveError::Conflict)
     ));
     assert!(borrow(&f.request(), &[token.clone(), token.clone()]).is_err());
@@ -169,14 +190,14 @@ fn staged_attachments_failed_revision_duplicate_busy_cancel_and_outer_failure_ar
     drop(lease);
     f.set_fault(1);
     assert!(matches!(
-        crate::api::add_entry_attachment(f.request(), n, entry.clone(), token.clone()),
+        commit_staged_attachment(f.request(), n, entry.clone(), token.clone()),
         Err(BridgeSaveError::CommitUncertain)
     ));
     assert!(borrow(&f.request(), std::slice::from_ref(&token)).is_err());
     f.set_fault(0);
     let recovery = f.recovery_blob().unwrap();
     assert!(matches!(
-        crate::api::add_entry_attachment(f.request(), n + 1, entry, token),
+        commit_staged_attachment(f.request(), n + 1, entry, token),
         Err(BridgeSaveError::InvalidHandle)
     ));
     assert_eq!(revision(&f), n + 1);
@@ -312,7 +333,7 @@ fn staged_attachment_tokens_are_cleared_on_native_lifecycle_and_late_candidate_i
                 assert_eq!(code, 0);
             }))
         });
-        assert!(crate::api::add_entry_attachment(f.request(), n, entry, token.clone()).is_err());
+        assert!(commit_staged_attachment(f.request(), n, entry, token.clone()).is_err());
         assert!(f.bytes() == before, "revoked workspace wrote original");
         assert!(
             !attachment_staging::contains_for_test(&token),

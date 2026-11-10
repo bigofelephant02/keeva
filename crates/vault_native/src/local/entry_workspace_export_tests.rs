@@ -1,4 +1,5 @@
 //! Internal encrypted artifacts for an independent complete KeePass comparison.
+use super::entry_workspace_tests::commit_staged_attachment;
 use super::structural_history_export_tests::Fixture;
 use super::*;
 use crate::api::*;
@@ -148,7 +149,7 @@ fn real_typed_entry_workspace_independent_export() {
         let (state, entry_id) = if case == "add" {
             let token = stage(&f, "added.bin", &[9, 0, 253, 44]);
             (
-                crate::api::add_entry_attachment(
+                commit_staged_attachment(
                     f.request(),
                     before.revision,
                     targets.entry_id.clone(),
