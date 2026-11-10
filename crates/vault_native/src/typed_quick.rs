@@ -114,8 +114,17 @@ pub(crate) fn query(
     session: Option<u64>,
     epoch: Option<u64>,
 ) -> Result<View, Error> {
-    let workspace = workspace::ensure_cold_ready(owner, source).map_err(error)?;
+    let token = match (session, epoch) {
+        (None, None) => None,
+        (Some(handle), Some(epoch)) => Some(SessionToken { handle, epoch }),
+        _ => return Err(Error::InvalidArgument),
+    };
     let host = crate::hosts().get(owner).map_err(error)?;
+    let active = token
+        .map(|t| binding(&host, source, t))
+        .transpose()
+        .map_err(error)?;
+    let workspace = workspace::ensure_cold_ready(owner, source).map_err(error)?;
     let config = workspace.configuration();
     config.refresh().map_err(error)?;
     let row = config.current(workspace.stable_identity()).map_err(error)?;
@@ -126,15 +135,6 @@ pub(crate) fn query(
             Some(row) => committed(&workspace, row).map_err(error)?,
             None => false,
         };
-    let token = match (session, epoch) {
-        (None, None) => None,
-        (Some(handle), Some(epoch)) => Some(SessionToken { handle, epoch }),
-        _ => return Err(Error::InvalidArgument),
-    };
-    let active = token
-        .map(|t| binding(&host, source, t))
-        .transpose()
-        .map_err(error)?;
     let can_enable = match active {
         Some(binding) => host.enrollment_eligible(binding).map_err(error)?,
         None => false,
@@ -749,6 +749,14 @@ mod tests {
     fn typed_query_enable_quick_attempt_lost_reply_disable_and_old_cancel_are_real_backend() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         let mut f = Fixture::new();
+        assert!(matches!(
+            query(f.owner, 0, Some(f.token.handle), None),
+            Err(Error::InvalidArgument)
+        ));
+        assert!(matches!(
+            query(f.owner, 0, Some(f.token.handle), Some(f.token.epoch)),
+            Err(Error::StaleEpoch)
+        ));
         let view = query(f.owner, f.source, Some(f.token.handle), Some(f.token.epoch))
             .unwrap_or_else(|_| panic!("synthetic query"));
         assert!(!view.enabled && view.can_enable);
