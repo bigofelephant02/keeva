@@ -466,10 +466,16 @@ class CoreBridge {
         return intent
     }
 
+    private enum SelectionRetirement {
+        case termination, transfer, release, windowClose
+    }
+
     @discardableResult
-    private func reset(preservingLocationIntent: Bool = false) -> UInt32 {
-        let retiringSelection = selectionID ?? pendingSelectionRevocation
-        if !preservingLocationIntent { replaceLocationIntent() }
+    private func reset(_ retirement: SelectionRetirement = .termination) -> UInt32 {
+        let previousSelection = selectionID
+        let retiringSelection = previousSelection ?? pendingSelectionRevocation
+        let transferring = retirement == .transfer
+        if !transferring { replaceLocationIntent() }
         closeSessionScopes()
         generation += 1
         restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
@@ -480,7 +486,14 @@ class CoreBridge {
         writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
         workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
         vaultURL = nil; readCapability = nil; readBookmark = nil; local = nil; selectionID = nil
-        return revokeHostSources(retiringSelection)
+        let status = revokeHostSources(retiringSelection)
+        if let previousSelection,
+           transferring || retirement == .release || (retirement == .windowClose && status != KL_OK) {
+            channel?.invokeMethod("sourceInvalidated", arguments: [
+                "selection": previousSelection, "preserveTransfer": transferring,
+            ])
+        }
+        return status
     }
 
     private func revokeHostSources(_ selection: String?) -> UInt32 {
@@ -678,11 +691,7 @@ class CoreBridge {
             self.discardOpenCandidate(candidate)
             result(value)
         }
-        let previousSelection = selectionID
-        let status = reset(preservingLocationIntent: true)
-        if let previousSelection {
-            channel?.invokeMethod("sourceInvalidated", arguments: ["selection": previousSelection, "preserveTransfer": true])
-        }
+        let status = reset(.transfer)
         guard status == KL_OK else {
             finish(failure(NativeCoreFailure(status: status)))
             return
@@ -789,12 +798,8 @@ class CoreBridge {
                 self.generation == started && self.locationIntent === intent &&
                 self.activeSession?.handle == handle && self.activeSession?.epoch == epoch
             guard allowed else { completion(false); return }
-            let previousSelection = self.selectionID
-            let status = self.reset()
+            let status = self.reset(.windowClose)
             if status != KL_OK {
-                if let previousSelection {
-                    channel.invokeMethod("sourceInvalidated", arguments: ["selection": previousSelection, "preserveTransfer": false])
-                }
                 channel.invokeMethod("lockRevocationFailed", arguments: nil)
             }
             completion(status == KL_OK)
@@ -1392,8 +1397,7 @@ class CoreBridge {
             guard selection == selectionID else {
                 result(false); return
             }
-            let status = reset()
-            channel?.invokeMethod("sourceInvalidated", arguments: ["selection": selection, "preserveTransfer": false])
+            let status = reset(.release)
             if status == KL_OK { result(true) }
             else { result(failure(NativeCoreFailure(status: status))) }
         case "rememberOpenedSelection":
