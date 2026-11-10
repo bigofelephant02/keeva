@@ -129,7 +129,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
   Future<SelectedDocument> reopen(String id, {String? currentSelection}) async {
     final path = await _readLastOpened();
     if (path == null || _recentId(path) != id) {
-      throw const PlatformFailure('file_access', '无法重新打开上次使用的密码库，请重新选择文件。');
+      throw const PlatformFailure.reselectVault('无法重新打开上次使用的密码库，请重新选择文件。');
     }
     return refresh(path);
   }

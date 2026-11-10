@@ -268,20 +268,16 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     try {
       if (!isCurrent()) return false;
       if (selection == null || selection.isEmpty) {
-        throw const PlatformFailure(
-          'file_access',
+        throw const PlatformFailure.reselectVault(
           '文件位置已失效，请重新选择密码库。',
-          details: {'canReselect': true},
         );
       }
       final reloaded = await _readExisting(() => read(selection));
       if (reloaded.selection != selection) {
         await releaseUnretained(reloaded);
         if (!isCurrent()) return false;
-        throw const PlatformFailure(
-          'file_access',
+        throw const PlatformFailure.reselectVault(
           '返回的文件与所选密码库不一致，请重新选择。',
-          details: {'canReselect': true},
         );
       }
       selected = reloaded;

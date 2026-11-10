@@ -19,6 +19,8 @@ export 'content_actions.dart' show TotpQrImages;
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
 class PlatformFailure implements Exception {
   const PlatformFailure(this.code, this.message, {this.details});
+  const PlatformFailure.reselectVault([String message = vaultReselectionMessage])
+    : this('file_access', message, details: const {'canReselect': true});
   final String code;
   final String message;
   final Object? details;

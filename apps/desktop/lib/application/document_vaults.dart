@@ -288,10 +288,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       candidate = null;
     } on core.BridgeReadError catch (failure) {
       if (failure != core.BridgeReadError.notFound) rethrow;
-      throw const PlatformFailure(
-        'file_access',
+      throw const PlatformFailure.reselectVault(
         '文件已无法访问，请重新选择密码库。',
-        details: {'canReselect': true},
       );
     } finally {
       if (candidate != null && _openingHost == candidate) {

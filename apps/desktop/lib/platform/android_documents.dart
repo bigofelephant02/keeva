@@ -65,7 +65,7 @@ class AndroidDocumentFiles implements DocumentFiles {
   Future<SelectedDocument> _readSelection(String method, String id) async {
     final raw = await _call(method, {'id': id});
     if (raw == null) {
-      throw const PlatformFailure('file_access', '文件访问已失效，请重新选择密码库。');
+      throw const PlatformFailure.reselectVault();
     }
     return _decode(raw);
   }
