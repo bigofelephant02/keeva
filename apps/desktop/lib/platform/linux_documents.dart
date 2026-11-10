@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 
 import 'last_opened_file.dart';
 import '../bridge/editing_state.dart';
-import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock, BridgeSafeSaveRequest;
+import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
 import 'attachment_staging_access.dart';
 import 'contracts.dart';
 import 'document_files.dart';
@@ -358,15 +358,14 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     final request = _registration ??= _register(session);
     final id = await request;
     if (_closing != null) throw PlatformException(code: 'stale');
-    if (id == null || id <= 0) throw invalidSafeWriteScope();
-    return SafeWriteScope(
-      request: BridgeSafeSaveRequest(
-        hostHandle: BigInt.from(session.host),
-        writer: BigInt.from(writer),
-        sessionHandle: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-        registration: BigInt.from(id),
-      ),
+    if (id == null) throw invalidSafeWriteScope();
+    return SafeWriteScope.fromPlatform(
+      session: session,
+      host: session.host,
+      writer: writer,
+      handle: session.handle,
+      epoch: session.epoch,
+      registration: id,
     );
   }
 

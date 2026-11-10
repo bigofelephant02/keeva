@@ -107,17 +107,7 @@ Future<SafeWriteScope> prepareSafeWriteScope(
     );
   }
   if (!isCurrent()) throw _revoked();
-  final request = scope.request;
-  final maximum = BigInt.from(_maxTransportInteger);
-  if (request.hostHandle != BigInt.from(session.host) ||
-      request.sessionHandle != BigInt.from(session.handle) ||
-      request.epoch != BigInt.from(session.epoch) ||
-      request.writer <= BigInt.zero ||
-      request.writer > maximum ||
-      request.registration <= BigInt.zero ||
-      request.registration > maximum) {
-    throw invalidSafeWriteScope();
-  }
+  scope.requireSession(session);
   return scope;
 }
 

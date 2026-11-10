@@ -9,7 +9,42 @@ import 'attachment_staging_access.dart';
 class SafeWriteScope {
   const SafeWriteScope({required this.request});
 
+  factory SafeWriteScope.fromPlatform({
+    required BridgeUnlockState session,
+    required int host,
+    required int writer,
+    required int handle,
+    required int epoch,
+    required int registration,
+  }) {
+    final scope = SafeWriteScope(
+      request: BridgeSafeSaveRequest(
+        hostHandle: BigInt.from(host),
+        writer: BigInt.from(writer),
+        sessionHandle: BigInt.from(handle),
+        epoch: BigInt.from(epoch),
+        registration: BigInt.from(registration),
+      ),
+    );
+    scope.requireSession(session);
+    return scope;
+  }
+
   final BridgeSafeSaveRequest request;
+
+  static final _maximum = BigInt.from(0x7fffffffffffffff);
+  static bool _positive(BigInt value) =>
+      value > BigInt.zero && value <= _maximum;
+
+  void requireSession(BridgeUnlockState session) {
+    if (request.hostHandle != BigInt.from(session.host) ||
+        request.sessionHandle != BigInt.from(session.handle) ||
+        request.epoch != BigInt.from(session.epoch) ||
+        !_positive(request.writer) ||
+        !_positive(request.registration)) {
+      throw invalidSafeWriteScope();
+    }
+  }
 }
 
 PlatformException invalidSafeWriteScope() => PlatformException(
@@ -83,14 +118,13 @@ class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
         registration is! int) {
       throw invalidSafeWriteScope();
     }
-    return SafeWriteScope(
-      request: BridgeSafeSaveRequest(
-        hostHandle: BigInt.from(host),
-        writer: BigInt.from(writer),
-        sessionHandle: BigInt.from(handle),
-        epoch: BigInt.from(epoch),
-        registration: BigInt.from(registration),
-      ),
+    return SafeWriteScope.fromPlatform(
+      session: session,
+      host: host,
+      writer: writer,
+      handle: handle,
+      epoch: epoch,
+      registration: registration,
     );
   }
 
