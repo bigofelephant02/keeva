@@ -192,14 +192,7 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
     password: password,
     requestEditable: editingAccess != null,
   );
-  BridgeUnlockState? verifiedSession;
   frb.BridgeEditingAuthorization? authorization;
-  VaultUnlockReceipt receipt(BridgeUnlockState session) => VaultUnlockReceipt(
-    session,
-    vaultName: result.vaultName,
-    writer: authorization?.writer.toInt(),
-    authority: authorization?.authority.toInt(),
-  );
   try {
     final session = verifyVaultUnlockSession(
       result,
@@ -208,7 +201,6 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
       selection: selection,
       requestEditable: editingAccess != null,
     );
-    verifiedSession = session;
     if (!isCurrent()) throw _staleUnlock();
     if (editingAccess != null && session.editable) {
       authorization = await authorizeDocumentEditing(
@@ -219,14 +211,20 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
       );
     }
     if (!isCurrent()) throw _staleUnlock();
-    return receipt(session);
+    return VaultUnlockReceipt(
+      session,
+      vaultName: result.vaultName,
+      writer: authorization?.writer.toInt(),
+      authority: authorization?.authority.toInt(),
+    );
   } catch (_) {
-    final session = verifiedSession;
-    if (session != null) {
-      await abandonVaultUnlockReceipt(receipt(session));
-    } else {
-      await abandonUnpublishedUnlock(result, host: host, source: source);
-    }
+    await abandonUnpublishedUnlock(
+      result,
+      host: host,
+      source: source,
+      verifiedWriter: authorization?.writer,
+      verifiedAuthority: authorization?.authority,
+    );
     rethrow;
   }
 }
@@ -418,7 +416,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
               unlocked,
               host: host,
               source: source,
-              verifiedRecoveryWriter: verifiedRecoveryWriter,
+              verifiedWriter: verifiedRecoveryWriter,
               presentation: (access: access, selection: selection),
             );
           }
@@ -453,7 +451,8 @@ Future<void> abandonUnpublishedUnlock(
   frb.BridgeVaultUnlock receipt, {
   required BigInt host,
   required BigInt source,
-  BigInt? verifiedRecoveryWriter,
+  BigInt? verifiedWriter,
+  BigInt? verifiedAuthority,
   ({VaultUnlockAccess access, String selection})? presentation,
 }) async {
   if (!_matchesUnlockReceipt(receipt, host, source)) return;
@@ -469,7 +468,8 @@ Future<void> abandonUnpublishedUnlock(
           epoch: receipt.epoch.toInt(),
           editable: receipt.editable,
         ),
-        writer: verifiedRecoveryWriter?.toInt(),
+        writer: verifiedWriter?.toInt(),
+        authority: verifiedAuthority?.toInt(),
       ),
       revokePresentation: (result) => revokePlatformVaultUnlock(presentation.access, result),
     );
@@ -479,7 +479,8 @@ Future<void> abandonUnpublishedUnlock(
     host: host,
     handle: receipt.sessionHandle,
     epoch: receipt.epoch,
-    writer: verifiedRecoveryWriter,
+    writer: verifiedWriter,
+    authority: verifiedAuthority,
   );
 }
 

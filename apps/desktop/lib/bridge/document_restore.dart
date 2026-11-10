@@ -62,7 +62,7 @@ Future<VaultUnlockReceipt> unlockRecoveredDocument({
         unlock,
         host: host,
         source: source,
-        verifiedRecoveryWriter: writer == null ? null : BigInt.from(writer),
+        verifiedWriter: writer == null ? null : BigInt.from(writer),
       );
     }
     rethrow;
