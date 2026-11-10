@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../bridge/vault_creation.dart' show VaultCreationAttempt, VaultCreationOutcome, nextVaultCreationOutcome;
-import '../platform/contracts.dart' show VaultLocation;
+import '../platform/contracts.dart' show PlatformFailure, VaultLocation;
 import '../platform/vault_creation_access.dart' show VaultCreationAccess;
 import '../vault_creation_fields.dart';
 
@@ -121,11 +121,12 @@ VaultCreationFormSession bindScopedVaultCreation({
   required VaultCreationAccess access,
   required VaultOpenFlow<VaultLocation> openFlow,
   required WindowSessionController session,
-  required bool Function() isCurrent,
+  required bool Function() isWindowActive,
   required Future<void> Function(String password) onAdopted,
   required ValueChanged<PlatformException> onFailure,
 }) {
-  final originalSelection = openFlow.currentSelection;
+  var operation = session.value.operation;
+  bool isCurrent() => isWindowActive() && session.value.accepts(operation);
   VaultCreationDestination? destination;
   bool closed = false;
 
@@ -141,37 +142,68 @@ VaultCreationFormSession bindScopedVaultCreation({
     submit: (title, password, formCurrent) async {
       bool current() => !closed && isCurrent() && formCurrent();
       if (!current()) return null;
-      final creation = destination ??= VaultCreationDestination(
-        access: access,
-        originalSelection: originalSelection,
-        isCurrent: () =>
-            !closed && isCurrent() && openFlow.currentSelection == originalSelection,
-      );
+      final previous = destination;
+      final bool Function()? intent;
+      try {
+        intent = await prepareVaultCreationSelection(
+          openFlow: openFlow,
+          isCurrent: current,
+          previous: previous == null
+              ? null
+              : (attempt: previous.attempt, retire: () => finish(previous)),
+        );
+      } on PlatformFailure catch (failure) {
+        return current()
+            ? (outcome: VaultCreationOutcome.retry, error: failure.message)
+            : null;
+      } on PlatformException catch (failure) {
+        return current()
+            ? (
+                outcome: nextVaultCreationOutcome(destination?.attempt, failure: failure),
+                error: failure.message ?? '无法准备新建密码库。',
+              )
+            : null;
+      }
+      if (intent == null || !intent()) return null;
+      var creation = destination;
+      if (creation == null) {
+        operation = session.advanceKeepingWorkspace();
+        final originalSelection = openFlow.currentSelection;
+        creation = VaultCreationDestination(
+          access: access,
+          originalSelection: originalSelection,
+          isCurrent: () =>
+              intent() && openFlow.currentSelection == originalSelection,
+        );
+        destination = creation;
+      }
+      final activeDestination = creation;
       VaultCreationSubmission? result;
       try {
         result = await submitCreatedVault(
-          destination: creation,
+          destination: activeDestination,
           openFlow: openFlow,
           session: session,
           title: title,
           password: password,
           canOpen: formCurrent,
-          isCurrent: current,
-          finishTransfer: () => finish(creation),
+          isCurrent: intent,
+          finishTransfer: () => finish(activeDestination),
           afterAdoption: (_) => onAdopted(password),
         );
       } on PlatformException catch (failure) {
         if (!current()) return null;
         result = (
-          outcome: nextVaultCreationOutcome(creation.attempt, failure: failure),
+          outcome: nextVaultCreationOutcome(activeDestination.attempt, failure: failure),
           error: failure.message ?? '无法打开新建的密码库。',
         );
       }
       if (result == null || result.outcome == VaultCreationOutcome.opened) return result;
       if (!current()) return null;
-      if (identical(destination, creation) && shouldRetireCreationDestination(result.outcome)) {
+      if (identical(destination, activeDestination) &&
+          shouldRetireCreationDestination(result.outcome)) {
         try {
-          await finish(creation);
+          await finish(activeDestination);
         } on PlatformException catch (failure) {
           if (!current()) return null;
           return (

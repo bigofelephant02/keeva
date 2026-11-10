@@ -3052,44 +3052,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     final openFlow = vaultOpenFlow;
     if (openFlow.opening) return null;
-    var started = operation;
-    bool current() => mounted && started == operation;
-    VaultCreationFormSession? prepared;
-    return (
-      submit: (title, password, formCurrent) async {
-        var form = prepared;
-        if (form == null) {
-          final currentIntent = await prepareVaultCreationSelection(
-            openFlow: openFlow,
-            isCurrent: () => current() && formCurrent(),
-          );
-          if (currentIntent == null || !currentIntent()) return null;
-          started = sessionController.advanceKeepingWorkspace();
-          form = bindScopedVaultCreation(
-            access: access,
-            openFlow: openFlow,
-            session: sessionController,
-            isCurrent: currentIntent,
-            onAdopted: (password) {
-              setState(() => editing = false);
-              return _unlockScopedWithPassword(password);
-            },
-            onFailure: (error) => setState(() => failure(error)),
-          );
-          prepared = form;
-          setState(() => editing = true);
-        }
-        return form.submit(title, password, formCurrent);
-      },
-      close: () async {
-        final form = prepared;
-        if (form == null) return;
-        try {
-          await form.close();
-        } finally {
-          if (current()) setState(() => editing = false);
-        }
-      },
+    return bindScopedVaultCreation(
+      access: access,
+      openFlow: openFlow,
+      session: sessionController,
+      isWindowActive: () => mounted,
+      onAdopted: _unlockScopedWithPassword,
+      onFailure: (issue) => setState(() => failure(issue)),
     );
   }
 
