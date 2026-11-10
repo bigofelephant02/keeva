@@ -201,26 +201,21 @@ impl CoreHost {
         self.state()?.saves.status(id)
     }
     pub fn save_revoke(&self, id: u64) -> Result<(), CoreError> {
-        let mut state = self.state()?;
-        let handle = state
-            .saves
-            .bindings
-            .get(&id)
-            .ok_or(CoreError::InvalidHandle)?
-            .token
-            .handle;
-        state.saves.invalidate_session(handle);
-        state.changed()
+        self.revoke_save_binding(id, None)
     }
     /// A delayed observer for an old grant must not revoke a newer authority.
     pub fn save_revoke_authority(&self, id: u64, authority: u64) -> Result<(), CoreError> {
+        self.revoke_save_binding(id, Some(authority))
+    }
+
+    fn revoke_save_binding(&self, id: u64, authority: Option<u64>) -> Result<(), CoreError> {
         let mut state = self.state()?;
         let binding = state
             .saves
             .bindings
             .get(&id)
             .ok_or(CoreError::InvalidHandle)?;
-        if binding.authority != authority {
+        if authority.is_some_and(|authority| binding.authority != authority) {
             return Err(CoreError::StaleEpoch);
         }
         let handle = binding.token.handle;
