@@ -13,6 +13,7 @@ import 'attachment_staging_access.dart';
 import 'contracts.dart';
 import 'document_files.dart';
 import 'preference_storage.dart';
+import 'recovery_directory_access.dart' show requireRecoveryWithdrawalReceipt;
 import 'safe_write_access.dart';
 
 class LinuxWorkspacePaneWidths implements WorkspacePaneWidthStorage {
@@ -190,9 +191,7 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
       'host': host.toInt(),
       'registration': registration,
     });
-    if (reply is! bool) {
-      throw PlatformException(code: 'recovery_release_unconfirmed');
-    }
+    requireRecoveryWithdrawalReceipt(reply);
   }
 
   @override

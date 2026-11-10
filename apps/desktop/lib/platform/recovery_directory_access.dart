@@ -6,6 +6,13 @@ typedef RecoveryDirectoryAccess = Future<RecoveryDirectoryLease> Function(
   String selection,
 );
 
+/// Both a released and an already retired scope confirm withdrawal.
+void requireRecoveryWithdrawalReceipt(Object? reply) {
+  if (reply is! bool) {
+    throw PlatformException(code: 'recovery_release_unconfirmed');
+  }
+}
+
 /// The platform lends directory access for one exact source.
 class RecoveryDirectoryLease {
   const RecoveryDirectoryLease({
@@ -112,9 +119,7 @@ class ChannelRecoveryDirectoryAccess {
         final reply = await channel.invokeMethod<Object>(closeMethod, {
           'registration': registration,
         });
-        if (reply is! bool) {
-          throw PlatformException(code: 'recovery_release_unconfirmed');
-        }
+        requireRecoveryWithdrawalReceipt(reply);
       } on MissingPluginException {
         // TODO: Register recovery directory release on the host.
         throw UnimplementedError('Recovery directory method $closeMethod is not registered');
