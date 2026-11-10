@@ -10,18 +10,37 @@ import 'platform/settings_window_access.dart';
 
 // Decode without mutating presentation. A failed/foreign reconciliation must
 // never invalidate the current window or replace its pending form input.
-Map<String, dynamic>? _settingsSnapshot(Object? raw) {
+typedef _SettingsSnapshot = ({
+  String presentation,
+  AppPreferences preferences,
+  bool quickUnlockAvailable,
+  QuickUnlockPresentation quickUnlock,
+  BackupLocationSnapshot backupLocation,
+  Object? preferenceWrite,
+  Object? backupLocationWrite,
+});
+
+_SettingsSnapshot? _settingsSnapshot(Object? raw) {
   if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
-  final snapshot = Map<String, dynamic>.from(raw);
-  if (snapshot['quickUnlockAvailable'] is! bool ||
-      snapshot['presentation'] is! String ||
-      (snapshot['presentation'] as String).isEmpty ||
-      (snapshot['presentation'] as String).length > 128 ||
-      AppPreferences.parseSnapshot(snapshot['preferences']) == null ||
-      QuickUnlockPresentation.parse(snapshot['quickUnlock']) == null ||
-      BackupLocationSnapshot.parse(snapshot['backupLocation']) == null)
+  final available = raw['quickUnlockAvailable'];
+  final presentation = raw['presentation'];
+  final preferences = AppPreferences.parseSnapshot(raw['preferences']);
+  final quickUnlock = QuickUnlockPresentation.parse(raw['quickUnlock']);
+  final location = BackupLocationSnapshot.parse(raw['backupLocation']);
+  if (available is! bool ||
+      presentation is! String || presentation.isEmpty || presentation.length > 128 ||
+      preferences == null || quickUnlock == null || location == null) {
     return null;
-  return snapshot;
+  }
+  return (
+    presentation: presentation,
+    preferences: preferences,
+    quickUnlockAvailable: available,
+    quickUnlock: quickUnlock,
+    backupLocation: location,
+    preferenceWrite: raw['preferenceWrite'],
+    backupLocationWrite: raw['backupLocationWrite'],
+  );
 }
 
 bool _preferenceReceipt(Object? raw, String origin, String operation) =>
@@ -64,7 +83,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   String? presentation;
   String? loadError, saveError, actionError;
   int revision = 0, snapshotEvents = 0;
-  Map<String, dynamic>? latestSnapshot;
+  _SettingsSnapshot? latestSnapshot;
   Future<void>? pendingSave;
   FocusNode? lastFormFocus;
   final formFocus = {
@@ -89,14 +108,13 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         await pendingSave;
         await pendingLocation;
       },
-      changed: (snapshot) {
+      changed: (raw) {
         if (!mounted) return;
-        if (accept(snapshot)) {
+        final snapshot = _settingsSnapshot(raw);
+        if (snapshot != null) {
+          accept(snapshot);
           snapshotEvents++;
-          if (changingLocation)
-            deferredLocation = BackupLocationSnapshot.parse(
-              (snapshot as Map)['backupLocation'],
-            );
+          if (changingLocation) deferredLocation = snapshot.backupLocation;
         } else {
           setState(() => locationError = '无法读取最新设置状态，请重新打开设置核对。');
         }
@@ -105,16 +123,12 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     load();
   }
 
-  bool accept(
-    Object? raw, {
+  void accept(
+    _SettingsSnapshot snapshot, {
     bool updatePreferences = true,
     bool locationAcknowledgment = false,
   }) {
-    final snapshot = _settingsSnapshot(raw);
-    if (snapshot == null) return false;
-    final preferences = AppPreferences.parseSnapshot(snapshot['preferences'])!;
-    final location = BackupLocationSnapshot.parse(snapshot['backupLocation'])!;
-    final newPresentation = snapshot['presentation'] as String;
+    final newPresentation = snapshot.presentation;
     final reopened = presentation != null && presentation != newPresentation;
     setState(() {
       if (reopened) {
@@ -130,22 +144,21 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         actionError = null;
       }
       latestSnapshot = snapshot;
-      quickUnlockAvailable = snapshot['quickUnlockAvailable'] as bool;
-      quickUnlock = QuickUnlockPresentation.parse(snapshot['quickUnlock']);
-      presentation = snapshot['presentation'] as String;
+      quickUnlockAvailable = snapshot.quickUnlockAvailable;
+      quickUnlock = snapshot.quickUnlock;
+      presentation = newPresentation;
       if (reopened ||
           (updatePreferences &&
               !saving &&
               (!changingLocation || locationAcknowledgment) &&
               saveError == null))
-        value = preferences;
+        value = snapshot.preferences;
       if (!changingLocation || locationAcknowledgment) {
-        backupLocation = location;
+        backupLocation = snapshot.backupLocation;
         locationError = null;
       }
       loadError = null;
     });
-    return true;
   }
 
   Future<void> load() async {
@@ -153,8 +166,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     try {
       final raw = await widget.access.read();
       if (!mounted) return;
-      if (events == snapshotEvents)
-        accept(raw, updatePreferences: started == revision);
+      final snapshot = _settingsSnapshot(raw);
+      if (events == snapshotEvents && snapshot != null) {
+        accept(snapshot, updatePreferences: started == revision);
+      }
       if (value == null) setState(() => loadError = '无法读取设置，请重试');
     } on Exception {
       if (mounted && value == null) setState(() => loadError = '无法读取设置，请重试');
@@ -225,10 +240,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
           final raw = await widget.access.read();
           if (!current()) return null;
           final snapshot = events == snapshotEvents ? _settingsSnapshot(raw) : latestSnapshot;
-          if (snapshot == null || snapshot['presentation'] != origin) return null;
+          if (snapshot == null || snapshot.presentation != origin) return null;
           accept(snapshot, updatePreferences: false);
-          return _preferenceReceipt(snapshot['preferenceWrite'], origin, operation)
-              ? snapshot['preferences']
+          return _preferenceReceipt(snapshot.preferenceWrite, origin, operation)
+              ? snapshot.preferences.toMap()
               : null;
         },
       );
@@ -281,12 +296,12 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       }
       final snapshot = _settingsSnapshot(raw);
       if (snapshot == null ||
-          snapshot['presentation'] != origin ||
+          snapshot.presentation != origin ||
           !_locationReceipt(
-            snapshot['backupLocationWrite'],
+            snapshot.backupLocationWrite,
             origin,
             operation,
-            BackupLocationSnapshot.parse(snapshot['backupLocation'])!,
+            snapshot.backupLocation,
           ))
         throw const FormatException('invalid backup location acknowledgment');
       accept(snapshot, locationAcknowledgment: true);
@@ -298,13 +313,11 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         if (!current()) return;
         final read = _settingsSnapshot(raw);
         final snapshot = events == snapshotEvents ? read : latestSnapshot;
-        if (snapshot == null || snapshot['presentation'] != origin)
+        if (snapshot == null || snapshot.presentation != origin)
           throw const FormatException('invalid location reconciliation');
-        final location = BackupLocationSnapshot.parse(
-          snapshot['backupLocation'],
-        )!;
+        final location = snapshot.backupLocation;
         final confirmed = _locationReceipt(
-          snapshot['backupLocationWrite'],
+          snapshot.backupLocationWrite,
           origin,
           operation,
           location,
@@ -347,9 +360,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       final raw = await widget.access.read();
       if (!current()) return;
       final snapshot = _settingsSnapshot(raw);
-      if (snapshot == null || snapshot['presentation'] != origin)
+      if (snapshot == null || snapshot.presentation != origin)
         throw const FormatException('invalid settings snapshot');
-      final response = BackupLocationSnapshot.parse(snapshot['backupLocation'])!;
+      final response = snapshot.backupLocation;
       final latest = confirmCancelledBackupLocation(
         original,
         events == snapshotEvents ? response : deferredLocation,
