@@ -432,6 +432,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         vaultNavigationStore: metadata,
       );
     };
+    final initialize = initializeWorkspace;
     await _windowSession.unlockWorkspace(
       isCurrent: isCurrent,
       refreshSource: refreshSource,
@@ -495,7 +496,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         );
       },
       onConflict: resolveConflict,
-      initialize: initializeWorkspace,
+      initialize: initialize == null ? null : (workspace, _) => initialize(workspace),
       onRecoveredSave: (resume) {
         if (resume.message case final message?) error = message;
       },

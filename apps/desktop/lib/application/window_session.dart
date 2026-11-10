@@ -57,6 +57,9 @@ class RecoveredSaveOutcome {
     final issue = failure;
     return issue == null ? null : submittedSaveFailureMessage(issue);
   }
+
+  String? messageAfterInitialization(PlatformException? failure) =>
+      message ?? (failure == null ? null : submittedSaveFailureMessage(failure, saved: saved));
 }
 
 class RecoveredWorkspaceInitializationFailure extends PlatformException {
@@ -76,6 +79,11 @@ typedef PublishedVaultUnlock = ({
   RecoveredSaveOutcome? recoveredSave,
   bool Function() isCurrent,
 });
+
+typedef InitializeUnlockedWorkspace = Future<void> Function(
+  RustVaultWorkspaceAccess access,
+  RecoveredSaveOutcome? recoveredSave,
+);
 
 typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
   BridgeUnlockState,
@@ -269,7 +277,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   /// recovery unlock may already own submitted changes that must stay live.
   Future<void> _completeUnlockWorkspace(
     PublishedVaultUnlock unlock, {
-    required Future<void> Function(RustVaultWorkspaceAccess)? initialize,
+    required InitializeUnlockedWorkspace? initialize,
     required void Function(RecoveredSaveOutcome)? onRecoveredSave,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
   }) async {
@@ -281,7 +289,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
     if (initialize == null) return;
     try {
-      await initialize(unlock.workspace);
+      await initialize(unlock.workspace, recovery);
     } on PlatformException catch (failure) {
       if (recovery == null) {
         await rejectUnlock(unlock.receipt, onRejected);
@@ -398,7 +406,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   Future<PublishedVaultUnlock?> unlockWorkspace({
     required bool Function() isCurrent,
     required Future<void> Function(bool Function() isCurrent) onConflict,
-    required Future<void> Function(RustVaultWorkspaceAccess)? initialize,
+    required InitializeUnlockedWorkspace? initialize,
     void Function(RecoveredSaveOutcome)? onRecoveredSave,
     required FutureOr<PreparedUnlockSource?> Function(
       String selection,

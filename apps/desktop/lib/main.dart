@@ -1767,22 +1767,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               });
             }
           },
-          initialize: (access) => initializePublishedWorkspace(
+          initialize: (access, recoveredSave) => initializePublishedWorkspace(
             access,
-            onEditingReadFailure: keepRestoredSession
+            onEditingReadFailure: recoveredSave != null
                 ? (issue) => recoveryEditingReadFailure ??= issue
                 : null,
           ),
         );
         if (result == null) return;
-        final editingReadFailure = recoveryEditingReadFailure;
-        final message = result.recoveredSave?.message ??
-            (editingReadFailure == null
-                ? null
-                : state_bridge.submittedSaveFailureMessage(
-                    editingReadFailure,
-                    saved: resumedSaved,
-                  ));
+        final message = result.recoveredSave
+            ?.messageAfterInitialization(recoveryEditingReadFailure);
         if (result.isCurrent() && message != null) {
           setState(() => error = message);
         }
