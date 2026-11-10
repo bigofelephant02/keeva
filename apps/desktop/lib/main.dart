@@ -658,6 +658,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   VaultEntryUseCase? documentEntry;
   late final Future<void> Function(String) _submitPassword;
   late final Future<void> Function()? _confirmHostLock;
+  late final bool Function(bool retainSelection) _retireSelection;
   late final VaultOpening openingFlow;
   bool get entryBusy => documentEntry?.busy ?? false;
   bool get windowEntryBusy => busy || openingFlow.opening || entryBusy;
@@ -1294,6 +1295,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     _confirmHostLock = entry == null
         ? () => ref.read(platformServicesProvider).revokeScopedVaultSessions()
         : null;
+    _retireSelection = entry == null
+        ? (retainSelection) {
+            sessionController.retireSession(
+              retainSelection: retainSelection,
+              revokeCapabilities: invalidateClipboardPresentation,
+            );
+            return true;
+          }
+        : (_) {
+            if (!sessionController.hasActiveAuthentication &&
+                !entry.busy && !openingFlow.restoring && !creatingVault) {
+              return false;
+            }
+            entry.lock();
+            return true;
+          };
     _submitPassword = entry == null
         ? submitScopedPassword
         : (secret) async { await entry.unlock(secret); };
@@ -1520,10 +1537,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     switch (event) {
       case VaultWindowEvent.systemLock:
-        retireToAuthentication();
-        if (ref.read(platformServicesProvider).recoveryReadAccess != null) {
-          unawaited(refreshLockedRecovery());
-        }
+        unawaited(_lockWindow(inspectRecovery: true, confirmHost: false));
       case VaultWindowEvent.sessionRetired:
       case VaultWindowEvent.connectionInterrupted:
         retireToAuthentication();
@@ -1534,9 +1548,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:
         // A system picker can hide a locked window while selecting a file.
-        if (token != null ||
-            sessionController.authenticating ||
-            sessionController.submittingPassword) {
+        if (sessionController.hasActiveAuthentication) {
           unawaited(lock(inspectRecovery: false));
         } else {
           password.clear();
@@ -2169,36 +2181,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void retireToAuthentication({bool retainSelection = true}) {
-    final sessionActive = token != null ||
-        sessionController.authenticating ||
-        sessionController.submittingPassword;
-    final entry = documentEntry;
-    final shouldRetire = entry == null || sessionActive || entry.busy ||
-        openingFlow.restoring || creatingVault;
+    var retired = true;
     try {
-      if (!shouldRetire) return;
-      if (entry != null) {
-        entry.lock();
-      } else {
-        sessionController.retireSession(
-          retainSelection: retainSelection,
-          revokeCapabilities: invalidateClipboardPresentation,
-        );
-      }
+      retired = _retireSelection(retainSelection);
     } finally {
       password.clear();
-      if (shouldRetire) creationDialog.close();
+      if (retired) creationDialog.close();
     }
   }
 
-  Future<void> lock({bool inspectRecovery = true}) async {
+  Future<void> lock({bool inspectRecovery = true}) =>
+      _lockWindow(inspectRecovery: inspectRecovery, confirmHost: true);
+
+  Future<void> _lockWindow({
+    required bool inspectRecovery,
+    required bool confirmHost,
+  }) async {
     retireToAuthentication();
     if (!mounted) return;
     final canInspectRecovery =
         inspectRecovery && ref.read(platformServicesProvider).recoveryReadAccess != null;
     await sessionController.finishLock(
       isWindowActive: () => mounted,
-      revoke: _confirmHostLock,
+      revoke: confirmHost ? _confirmHostLock : null,
       onRevoking: (revoking) => setState(() => busy = revoking),
       onFailure: (issue) => setState(() => failure(issue)),
       inspectRecovery: canInspectRecovery ? refreshLockedRecovery : null,
