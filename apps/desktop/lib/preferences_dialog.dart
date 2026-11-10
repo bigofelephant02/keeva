@@ -68,17 +68,41 @@ class AppPreferences {
   }
 
   static AppPreferences? parseSnapshot(Object? raw, {AppPreferences? expected}) {
-    if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
-    final values = Map<String, dynamic>.from(raw);
-    final parsed = AppPreferences.fromMap(values);
-    final normalized = parsed.toMap();
-    if (normalized.entries.any((entry) =>
-            values[entry.key].runtimeType != entry.value.runtimeType) ||
-        !mapEquals(normalized, values) ||
-        (expected != null && !mapEquals(normalized, expected.toMap()))) {
-      return null;
+    if (raw case {
+      'appearance': final String appearance,
+      'listDensity': final String listDensity,
+      'idleMinutes': final int idleMinutes,
+      'clipboardSeconds': final int clipboardSeconds,
+      'restoreRecentVault': final bool restoreRecentVault,
+      'restoreNavigation': final bool restoreNavigation,
+      'backupEnabled': final bool backupEnabled,
+      'backupLimit': final int backupLimit,
+    }) {
+      if (!['system', 'light', 'dark'].contains(appearance) ||
+          !['standard', 'compact'].contains(listDensity) ||
+          !idleChoices.contains(idleMinutes) ||
+          !clipboardChoices.contains(clipboardSeconds) ||
+          !backupChoices.contains(backupLimit)) {
+        return null;
+      }
+      final parsed = AppPreferences(
+        appearance: appearance,
+        listDensity: listDensity,
+        idleMinutes: idleMinutes,
+        clipboardSeconds: clipboardSeconds,
+        restoreRecentVault: restoreRecentVault,
+        restoreNavigation: restoreNavigation,
+        backupEnabled: backupEnabled,
+        backupLimit: backupLimit,
+      );
+      final normalized = parsed.toMap();
+      if (!mapEquals(normalized, raw as Map) ||
+          (expected != null && !mapEquals(normalized, expected.toMap()))) {
+        return null;
+      }
+      return parsed;
     }
-    return parsed;
+    return null;
   }
 
   static const saveUnconfirmedMessage = '无法确认设置是否已保存，更改已保留，请重试。';
@@ -119,35 +143,6 @@ class AppPreferences {
     }
   }
 
-  factory AppPreferences.fromMap(Map<String, dynamic>? map) => AppPreferences(
-    appearance: ['system', 'light', 'dark'].contains(map?['appearance'])
-        ? map!['appearance'] as String
-        : 'system',
-    listDensity: ['standard', 'compact'].contains(map?['listDensity'])
-        ? map!['listDensity'] as String
-        : 'standard',
-    idleMinutes:
-        map?['idleMinutes'] is int && idleChoices.contains(map?['idleMinutes'])
-        ? map!['idleMinutes'] as int
-        : 5,
-    clipboardSeconds:
-        map?['clipboardSeconds'] is int &&
-            clipboardChoices.contains(map?['clipboardSeconds'])
-        ? map!['clipboardSeconds'] as int
-        : 30,
-    restoreRecentVault: map?['restoreRecentVault'] is bool
-        ? map!['restoreRecentVault'] as bool
-        : true,
-    restoreNavigation: map?['restoreNavigation'] == true,
-    backupEnabled: map?['backupEnabled'] is bool
-        ? map!['backupEnabled'] as bool
-        : true,
-    backupLimit:
-        map?['backupLimit'] is int &&
-            backupChoices.contains(map?['backupLimit'])
-        ? map!['backupLimit'] as int
-        : 12,
-  );
   ThemeMode get themeMode => switch (appearance) {
     'light' => ThemeMode.light,
     'dark' => ThemeMode.dark,

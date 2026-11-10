@@ -139,29 +139,21 @@ void main() {
   });
   test('recent file location defaults on and preserves explicit opt-out', () {
     expect(const AppPreferences().restoreRecentVault, isTrue);
-    expect(AppPreferences.fromMap({}).restoreRecentVault, isTrue);
+    expect(AppPreferences.decodeStored({}).restoreRecentVault, isTrue);
     expect(
-      AppPreferences.fromMap({'restoreRecentVault': false}).restoreRecentVault,
+      AppPreferences.decodeStored({'restoreRecentVault': false}).restoreRecentVault,
       isFalse,
     );
   });
-  test('malformed preferences fall back to bounded defaults', () {
-    final value = AppPreferences.fromMap({
-      'appearance': true,
-      'listDensity': 'oversized',
-      'idleMinutes': 2.0,
-      'clipboardSeconds': false,
-    });
-    expect(value.toMap(), {
-      'appearance': 'system',
-      'listDensity': 'standard',
-      'idleMinutes': 5,
-      'clipboardSeconds': 30,
-      'restoreRecentVault': true,
-      'restoreNavigation': false,
-      'backupEnabled': true,
-      'backupLimit': 12,
-    });
+  test('malformed stored preferences are rejected', () {
+    for (final invalid in <Map<String, dynamic>>[
+      {'appearance': true},
+      {'listDensity': 'oversized'},
+      {'idleMinutes': 2.0},
+      {'clipboardSeconds': false},
+    ]) {
+      expect(() => AppPreferences.decodeStored(invalid), throwsA(isA<PlatformException>()));
+    }
   });
   test('settings acknowledgements require a complete matching snapshot', () {
     const expected = AppPreferences();
