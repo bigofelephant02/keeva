@@ -238,12 +238,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     files: vaultLocations,
     prepareReplacement: prepareVaultReplacement,
-    publishSelection: (location, {required refreshing, revokeCapabilities}) =>
-        sessionController.publishSelection(
-          location,
-          refreshing: refreshing,
-          revokeCapabilities: invalidateClipboardPresentation,
-        ),
+    publishSelection: sessionController.publishSelection,
+    revokeSelectionCapabilities: invalidateClipboardPresentation,
     windowOperation: () => operation,
     canOpen: canStartWindowEntryAction,
     advanceSelection: advanceKeepingWorkspace,

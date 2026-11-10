@@ -36,6 +36,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       CommitVaultSelection commit,
     )? adopt,
     required PublishVaultSelection publishSelection,
+    void Function()? revokeSelectionCapabilities,
     required int Function() windowOperation,
     required bool Function() canOpen,
     required void Function(Object) onOpenFailure,
@@ -51,6 +52,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
        _prepareReplacement = prepareReplacement,
        _adopt = adopt,
        _publishSelection = publishSelection,
+       _revokeSelectionCapabilities = revokeSelectionCapabilities,
        _windowOperation = windowOperation,
        _canOpen = canOpen,
        _onOpenFailure = onOpenFailure,
@@ -67,6 +69,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   final Future<bool> Function(bool Function()) _prepareReplacement;
   final FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? _adopt;
   final PublishVaultSelection _publishSelection;
+  final void Function()? _revokeSelectionCapabilities;
   final int Function() _windowOperation;
   final bool Function() _canOpen;
   final void Function(Object) _onOpenFailure;
@@ -166,7 +169,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       _publishSelection(
         selected,
         refreshing: refreshing,
-        revokeCapabilities: revokeCapabilities,
+        revokeCapabilities: revokeCapabilities ?? _revokeSelectionCapabilities,
       );
       return true;
     }
