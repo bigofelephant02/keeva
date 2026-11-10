@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -111,6 +113,30 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       code: 'vault_revocation_unconfirmed',
       message: '无法确认密码库已锁定，请重新打开密码库。',
     );
+  }
+
+  /// Confirm host revocation without applying a late failure to a new selection.
+  /// Synchronous host closures keep their result synchronous.
+  FutureOr<void> confirmLockRevocation(
+    FutureOr<void> Function() revoke, {
+    required void Function(PlatformException) onFailure,
+  }) {
+    final operation = value.operation;
+    void failed(Object issue, StackTrace stack) {
+      final current = !_disposed && value.accepts(operation);
+      if (issue is UnimplementedError) {
+        if (current) requireReopeningAfterConnectionLoss();
+        Error.throwWithStackTrace(issue, stack);
+      }
+      if (current) onFailure(unconfirmedLock());
+    }
+
+    try {
+      final result = revoke();
+      if (result is Future<void>) return result.catchError(failed);
+    } catch (issue, stack) {
+      failed(issue, stack);
+    }
   }
 
   String? _vaultTitle;

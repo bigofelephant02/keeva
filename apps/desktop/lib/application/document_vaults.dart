@@ -652,18 +652,21 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   void _lock({required bool requireConfirmation}) {
     _clearOperationFeedback();
     try {
+      PlatformException? revocationFailure;
       _windowSession.retireSession(
         retainSelection: true,
-        closeSource: _closeDocumentSources,
+        closeSource: () {
+          _windowSession.confirmLockRevocation(
+            _closeDocumentSources,
+            onFailure: (failure) => revocationFailure = failure,
+          );
+        },
         revokeCapabilities: _revokeClipboard,
       );
-    } on UnimplementedError {
-      _windowSession.requireReopeningAfterConnectionLoss();
-      rethrow;
-    } catch (_) {
-      final failure = _windowSession.unconfirmedLock();
-      error = failure.message;
-      if (requireConfirmation) throw failure;
+      if (revocationFailure case final failure?) {
+        error = failure.message;
+        if (requireConfirmation) throw failure;
+      }
     } finally {
       _operationBusy = false;
       notifyListeners();

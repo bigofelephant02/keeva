@@ -2214,13 +2214,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool current() => mounted && started == operation;
     setState(() => busy = true);
     try {
-      await ref.read(platformServicesProvider).revokeScopedVaultSessions();
-    } on PlatformException {
-      if (current()) setState(() => failure(sessionController.unconfirmedLock()));
-      return;
-    } on UnimplementedError {
-      if (current()) setState(sessionController.requireReopeningAfterConnectionLoss);
-      rethrow;
+      var confirmed = true;
+      await sessionController.confirmLockRevocation(
+        ref.read(platformServicesProvider).revokeScopedVaultSessions,
+        onFailure: (issue) {
+          confirmed = false;
+          if (current()) setState(() => failure(issue));
+        },
+      );
+      if (!confirmed) return;
     } finally {
       if (current()) setState(() => busy = false);
     }
