@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 import '../src/rust/api.dart' as frb;
 import '../platform/safe_write_access.dart';
 import 'editing_state.dart';
+import 'session_write_state.dart' show readSessionWriteState;
 
 const _maxTransportInteger = 0x7fffffffffffffff;
 
@@ -163,19 +164,12 @@ Future<frb.BridgeSaveState> _saveAuthorizedVault(
   if (!isCurrent()) throw _revoked();
   if (expectedRevision == null) {
     try {
-      final current = await frb.queryVaultSettings(
-        hostHandle: BigInt.from(session.host),
-        sessionHandle: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-      );
-      if (current.epoch != BigInt.from(session.epoch) ||
-          current.revision < BigInt.zero ||
-          current.revision > BigInt.from(_maxTransportInteger))
-        throw _unconfirmed();
-      expectedRevision = current.revision.toInt();
+      final state = await readSessionWriteState(session, isCurrent: isCurrent);
+      expectedRevision = state.revision.toInt();
     } on UnimplementedError {
       rethrow;
     } catch (_) {
+      if (!isCurrent()) throw _revoked();
       throw _unconfirmed();
     }
   }

@@ -50,7 +50,7 @@ class SaveApi extends SyntheticRustApi {
   frb.BridgeSafeSavePolicy? policy;
   frb.BridgeSafeSaveRequest? request;
   @override
-  Future<frb.BridgeVaultSettings> crateApiQueryVaultSettings({
+  Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
@@ -60,9 +60,13 @@ class SaveApi extends SyntheticRustApi {
     expect(sessionHandle, BigInt.one);
     expect(epoch, BigInt.one);
     if (calls == 0 && beforeSaveReadError != null) throw beforeSaveReadError!;
-    return frb.BridgeVaultSettings(
+    return frb.BridgeSessionWriteState(
       epoch: epoch,
       revision: BigInt.from(4),
+      dirty: true,
+      canSave: true,
+      needsRecovery: false,
+      readOnlyReasons: const [],
     );
   }
 
