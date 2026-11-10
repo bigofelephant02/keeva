@@ -77,6 +77,9 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   @override
+  void revokeForConflictExit() => lock();
+
+  @override
   void lock() {
     locks++;
     busy = false;

@@ -2914,15 +2914,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> resolveSaveConflict(int started) async {
+  Future<void> resolveSaveConflict(int started, {bool Function()? isCommandCurrent}) async {
+    bool current() =>
+        mounted && started == operation && (isCommandCurrent?.call() ?? true);
     try {
       await sessionController.resolveSaveConflict(
-        isCurrent: () => mounted && started == operation,
+        isCurrent: current,
         confirmExit: confirmConflictExitForWindow,
-        exit: () => ref.read(platformServicesProvider).requestApplicationExit(),
+        exit: () {
+          final services = ref.read(platformServicesProvider);
+          final entry = documentEntry?.model;
+          if (entry != null && services.applicationExit != null) {
+            entry.revokeForConflictExit();
+          }
+          return services.requestApplicationExit();
+        },
       );
     } on PlatformException catch (error) {
-      if (mounted && started == operation) setState(() => failure(error));
+      if (current()) setState(() => failure(error));
     }
   }
 
@@ -2963,8 +2972,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             setState(() => dirty = pendingWorkspaceSave != null);
             return true;
           } on PlatformException catch (issue) {
-            if (reportEntryFailure || issue.code != 'core_10') rethrow;
-            if (isCurrent()) await resolveSaveConflict(started);
+            if (issue.code != 'core_10') rethrow;
+            await resolveSaveConflict(started, isCommandCurrent: isCurrent);
             return false;
           } finally {
             if (mounted && started == operation) setState(() => busy = false);

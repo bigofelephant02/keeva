@@ -72,6 +72,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   void cancelCreation();
   Future<bool> unlock(String password);
   void lock();
+  void revokeForConflictExit();
   void dispose();
 }
 
@@ -558,7 +559,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             throw UnimplementedError('Application exit is not configured for this host');
           }
           // Conflict exits skip the normal close path that finishes saves.
-          _lock(requireConfirmation: true);
+          revokeForConflictExit();
           await exit();
         },
       );
@@ -650,6 +651,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   void lock() => _lock(requireConfirmation: false);
+
+  @override
+  void revokeForConflictExit() => _lock(requireConfirmation: true);
 
   void _lock({required bool requireConfirmation}) {
     _clearOperationFeedback();
