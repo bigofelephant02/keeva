@@ -69,7 +69,6 @@ import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/safe_save.dart' show ConfirmedSaveState;
 import 'platform/safe_write_access.dart' show SafeWriteAccess;
-import 'platform/vault_creation_access.dart' show requireVaultCreationAccess;
 import 'bridge/local_entry_metadata.dart';
 import 'src/rust/api.dart'
     hide
@@ -81,9 +80,9 @@ import 'src/rust/api.dart'
 
 import 'application/app_entry.dart';
 import 'application/document_vaults.dart'
-    show VaultEntryBinding, bindDocumentVaultEntry, documentVaultFactoryProvider;
+    show bindDocumentVaultEntry, documentVaultFactoryProvider;
 import 'application/vault_access_page.dart';
-import 'application/vault_creation_form_session.dart';
+import 'application/vault_entry_binding.dart';
 import 'application/scoped_vault_source.dart';
 import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
@@ -1277,25 +1276,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       prepareVaultReplacement,
     );
     _vaultEntry = entry == null
-        ? (
+        ? bindScopedVaultEntry(
             opening: vaultOpenFlow,
-            busy: () => false,
-            feedback: () => null,
+            session: sessionController,
+            services: () => ref.read(platformServicesProvider),
+            isWindowActive: () => mounted,
+            revokePresentation: invalidateClipboardPresentation,
             unlock: _unlockScopedWithPassword,
-            prepareCreation: prepareScopedVaultCreation,
-            retirement: (
-              retire: () {
-                sessionController.retireSession(
-                  retainSelection: true,
-                  revokeCapabilities: invalidateClipboardPresentation,
-                );
-                return null;
-              },
-              confirmHost: () =>
-                  ref.read(platformServicesProvider).revokeScopedVaultSessions(),
-            ),
-            listen: null,
-            dispose: null,
+            onCreationFailure: (issue) => setState(() => failure(issue)),
           )
         : bindDocumentVaultEntry(entry);
     FocusManager.instance.addListener(undoFocusChanged);
@@ -3030,22 +3018,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         final result = await submit(title, password, current);
         return current() ? result : null;
       });
-
-  Future<VaultCreationFormSession?> prepareScopedVaultCreation() async {
-    final access = requireVaultCreationAccess(
-      ref.read(platformServicesProvider).vaultCreationAccess,
-    );
-    final openFlow = vaultOpenFlow;
-    if (openFlow.opening) return null;
-    return bindScopedVaultCreation(
-      access: access,
-      openFlow: openFlow,
-      session: sessionController,
-      isWindowActive: () => mounted,
-      onAdopted: _unlockScopedWithPassword,
-      onFailure: (issue) => setState(() => failure(issue)),
-    );
-  }
 
   Future<void> loadGroups({bool more = false}) async {
     if (!mounted) return;

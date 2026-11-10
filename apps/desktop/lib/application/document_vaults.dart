@@ -14,6 +14,7 @@ import '../platform/safe_write_access.dart';
 import '../platform/vault_creation_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
+import 'vault_entry_binding.dart';
 import 'vault_creation_form_session.dart'
     show VaultCreationDestination, VaultCreationSubmission, VaultCreationFormSession,
         prepareVaultCreationSelection, shouldRetireCreationDestination, submitCreatedVault;
@@ -73,17 +74,6 @@ abstract interface class VaultEntryUseCase implements Listenable {
   PlatformException? retire();
   void dispose();
 }
-
-typedef VaultEntryBinding = ({
-  VaultOpening opening,
-  bool Function() busy,
-  ({String? message, bool canReselect})? Function() feedback,
-  Future<void> Function(String) unlock,
-  Future<VaultCreationFormSession?> Function() prepareCreation,
-  VaultSessionRetirement retirement,
-  void Function(VoidCallback)? listen,
-  void Function(VoidCallback)? dispose,
-});
 
 VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
   opening: entry.vaultOpenFlow,

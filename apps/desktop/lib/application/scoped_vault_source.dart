@@ -1,7 +1,52 @@
+import 'package:flutter/services.dart' show PlatformException;
+
 import '../bridge/vault_unlock.dart' show revokePlatformVaultUnlock;
-import '../platform/contracts.dart' show PlatformServices;
+import '../platform/contracts.dart' show PlatformServices, VaultLocation;
 import '../platform/safe_write_access.dart' show ReadSavePolicy;
+import '../platform/vault_creation_access.dart' show requireVaultCreationAccess;
+import 'vault_creation_form_session.dart';
+import 'vault_entry_binding.dart';
+import 'vault_open_flow.dart';
 import 'window_session.dart';
+
+VaultEntryBinding bindScopedVaultEntry({
+  required VaultOpenFlow<VaultLocation> opening,
+  required WindowSessionController session,
+  required PlatformServices Function() services,
+  required bool Function() isWindowActive,
+  required void Function() revokePresentation,
+  required Future<void> Function(String) unlock,
+  required void Function(PlatformException) onCreationFailure,
+}) => (
+  opening: opening,
+  busy: () => false,
+  feedback: () => null,
+  unlock: unlock,
+  prepareCreation: () async {
+    final access = requireVaultCreationAccess(services().vaultCreationAccess);
+    if (opening.opening) return null;
+    return bindScopedVaultCreation(
+      access: access,
+      openFlow: opening,
+      session: session,
+      isWindowActive: isWindowActive,
+      onAdopted: unlock,
+      onFailure: onCreationFailure,
+    );
+  },
+  retirement: (
+    retire: () {
+      session.retireSession(
+        retainSelection: true,
+        revokeCapabilities: revokePresentation,
+      );
+      return null;
+    },
+    confirmHost: () => services().revokeScopedVaultSessions(),
+  ),
+  listen: null,
+  dispose: null,
+);
 
 PreparedUnlockSource bindScopedUnlockSource({
   required PlatformServices services,
