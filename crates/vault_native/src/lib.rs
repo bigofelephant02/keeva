@@ -361,6 +361,14 @@ pub extern "C" fn kl_source_read_cancel(host_handle: u64, ticket: KlSourceReadTi
     })
 }
 
+fn publish_kdbx_source(
+    host: &CoreHost,
+    ticket: vault_application::source::SourceReadTicket,
+    encrypted: &[u8],
+) -> Result<vault_application::storage::StorageVersion, CoreError> {
+    host.source_read_publish_checked(ticket, encrypted, vault_kdbx::check_supported_version)
+}
+
 /// # Safety
 /// encrypted must satisfy the input borrow contract; out_version must be null or
 /// writable, aligned, nonoverlapping u64 storage.
@@ -380,13 +388,8 @@ pub unsafe extern "C" fn kl_source_read_publish(
             out_version.write(0);
         }
         let encrypted = unsafe { bytes(encrypted, encrypted_len, MAX_DATABASE_BYTES)? };
-        let version = host(host_handle)?
-            .source_read_publish_checked(
-                ticket.into(),
-                encrypted,
-                vault_kdbx::check_supported_version,
-            )
-            .map_err(Status::from)?;
+        let host = host(host_handle)?;
+        let version = publish_kdbx_source(&host, ticket.into(), encrypted).map_err(Status::from)?;
         unsafe {
             out_version.write(version.0);
         }

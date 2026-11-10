@@ -66,8 +66,7 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let source = host.source_create().map_err(Error::from)?;
     let result = (|| {
         let ticket = host.source_read_begin(source).map_err(Error::from)?;
-        host.source_read_publish_checked(ticket, &bytes, vault_kdbx::check_supported_version)
-            .map_err(Error::from)?;
+        super::publish_kdbx_source(&host, ticket, &bytes).map_err(Error::from)?;
         Ok(source)
     })();
     if result.is_err() {
