@@ -356,6 +356,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       String selection,
       bool Function() isCurrent,
     ) prepareSource,
+    Future<bool> Function(String selection, bool Function() isCurrent)?
+        refreshSource,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
     void Function(bool Function() isCurrent)? onRecoverySaveStarted,
   }) async {
@@ -484,6 +486,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     final PublishedVaultUnlock? unlock;
     final PreparedUnlockSource source;
     try {
+      if (refreshSource != null) {
+        if (!await refreshSource(selection, current) || !current()) return null;
+      }
       final candidate = await prepareSource(selection, current);
       preparedSource = candidate;
       if (candidate == null || !current()) return null;

@@ -401,7 +401,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       await _unlock(
         password,
         () => !_disposed && generation == _generation,
-        refreshSource: true,
+        refreshSource: _refreshUnlockSource,
       );
     });
     return completed && unlocked;
@@ -410,7 +410,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<void> _unlock(
     String password,
     bool Function() isCurrent, {
-    bool refreshSource = false,
+    Future<bool> Function(String selection, bool Function() isCurrent)?
+        refreshSource,
   }) async {
     final Object recovery = files;
     if (recovery is! DocumentRecoveryAccess) {
@@ -464,14 +465,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     };
     await _windowSession.unlockWorkspace(
       isCurrent: isCurrent,
-      prepareSource: (selection, current) async {
-        if (refreshSource && !await vaultOpenFlow.reloadAndAdopt(
-          selection,
-          read: files.refresh,
-          isCurrent: current,
-          remember: false,
-          refreshing: true,
-        )) return null;
+      refreshSource: refreshSource,
+      prepareSource: (selection, current) {
         if (!current()) return null;
         final prepared = _adoptedSource;
         if (prepared == null || prepared.selection != selection) {
@@ -528,6 +523,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       },
     );
   }
+
+  Future<bool> _refreshUnlockSource(
+    String selection,
+    bool Function() isCurrent,
+  ) => vaultOpenFlow.reloadAndAdopt(
+    selection,
+    read: files.refresh,
+    isCurrent: isCurrent,
+    remember: false,
+    refreshing: true,
+  );
 
   Future<void> _reportSaveConflict(bool Function() isCurrent) {
     final resolve = resolveConflict;
