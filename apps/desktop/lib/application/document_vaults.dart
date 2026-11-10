@@ -164,6 +164,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   int get _generation => _windowSession.value.operation;
   late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     files: files,
+    resolveCreated: (created) => files.refresh(created.selection),
     prepareReplacement: prepareReplacement,
     adopt: _adopt,
     publishSelection: _windowSession.publishSelection,
@@ -369,7 +370,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         originalSelection: originalSelection,
         canOpen: current,
         isCurrent: current,
-        resolve: (created) => files.refresh(created.selection),
         finishTransfer: () async {
           if (identical(_creationAttempt, creation)) await _finishCreation();
         },

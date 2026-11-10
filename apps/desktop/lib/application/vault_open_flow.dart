@@ -46,6 +46,7 @@ abstract interface class VaultOpening {
 class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   VaultOpenFlow({
     required VaultSelectionAccess<T> files,
+    required Future<T> Function(VaultLocation) resolveCreated,
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
     FutureOr<void> Function(
       T,
@@ -66,6 +67,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     void Function(String)? onReleaseFailure,
     required void Function(String) onRememberFailure,
   }) : _files = files,
+       _resolveCreated = resolveCreated,
        _prepareReplacement = prepareReplacement,
        _adopt = adopt,
        _publishSelection = publishSelection,
@@ -83,6 +85,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
        _onRememberFailure = onRememberFailure;
 
   final VaultSelectionAccess<T> _files;
+  final Future<T> Function(VaultLocation) _resolveCreated;
   final Future<bool> Function(bool Function()) _prepareReplacement;
   final FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? _adopt;
   final PublishVaultSelection _publishSelection;
@@ -225,7 +228,6 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     VaultLocation location, {
     required String? originalSelection,
     required bool Function() isCurrent,
-    required Future<T> Function(VaultLocation) resolve,
     required Future<void> Function() finishTransfer,
     required Future<void> Function(bool Function() isCurrent) afterAdoption,
   }) async {
@@ -240,7 +242,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     try {
       adopted = await reloadAndAdopt(
         selection,
-        read: (_) => resolve(location),
+        read: (_) => _resolveCreated(location),
         isCurrent: current,
         ownsSelection: true,
       );

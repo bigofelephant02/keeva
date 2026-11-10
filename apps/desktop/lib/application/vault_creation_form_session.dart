@@ -41,7 +41,6 @@ Future<({VaultCreationOutcome outcome, String? error})?> submitCreatedVault<T ex
   required String? originalSelection,
   required bool Function() canOpen,
   required bool Function() isCurrent,
-  required Future<T> Function(VaultLocation) resolve,
   required Future<void> Function() finishTransfer,
   required Future<void> Function(bool Function()) afterAdoption,
 }) async {
@@ -57,7 +56,6 @@ Future<({VaultCreationOutcome outcome, String? error})?> submitCreatedVault<T ex
   final adopted = await openFlow.adoptCreated(
     location,
     originalSelection: originalSelection,
-    resolve: resolve,
     isCurrent: isCurrent,
     finishTransfer: finishTransfer,
     afterAdoption: (retained) async {
@@ -96,7 +94,6 @@ VaultCreationFormSession bindScopedVaultCreation({
           originalSelection: originalSelection,
           canOpen: formCurrent,
           isCurrent: current,
-          resolve: (created) async => created,
           finishTransfer: creation.close,
           afterAdoption: (_) => onAdopted(password),
         );

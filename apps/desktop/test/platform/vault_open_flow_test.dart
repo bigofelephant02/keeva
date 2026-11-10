@@ -63,6 +63,7 @@ VaultOpenFlow<VaultLocation> _flow({
   void Function(Object)? onOpenFailure,
 }) => VaultOpenFlow<VaultLocation>(
   files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
+  resolveCreated: (created) async => created,
   prepareReplacement: prepareReplacement ?? (_) async => true,
   adopt: (location, current, commit) async {
     await (adopt ?? (_, _) => fail('unexpected candidate adoption'))(location, current);
@@ -81,6 +82,7 @@ void main() {
   test('an already retired selection clears the current provisional candidate', () async {
     final retired = <String>[];
     final flow = VaultOpenFlow<VaultLocation>(
+      resolveCreated: (_) async => fail('unexpected created file resolution'),
       files: _SelectionAccess(
         () async => null,
         (_) async => fail('unexpected reopen'),
@@ -364,7 +366,6 @@ void main() {
       _location('created'),
       originalSelection: null,
       isCurrent: () => current,
-      resolve: (created) async => created,
       finishTransfer: () {
         finishStarted.complete();
         return finishing.future;
@@ -494,6 +495,7 @@ void main() {
     String? retained = 'previous';
     final released = <String>[];
     final flow = VaultOpenFlow<VaultLocation>(
+      resolveCreated: (_) async => fail('unexpected created file resolution'),
       files: _SelectionAccess(
         () async => null,
         (_) async => fail('unexpected reopen'),

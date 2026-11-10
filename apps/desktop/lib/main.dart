@@ -237,6 +237,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ref.read(platformServicesProvider).requireVaultFiles();
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     files: vaultLocations,
+    resolveCreated: (created) async => created,
     prepareReplacement: prepareVaultReplacement,
     publishSelection: sessionController.publishSelection,
     revokeSelectionCapabilities: invalidateClipboardPresentation,
