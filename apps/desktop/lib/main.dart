@@ -659,6 +659,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   late final Future<void> Function(String) _submitPassword;
   late final Future<void> Function()? _confirmHostLock;
   late final bool Function(bool retainSelection) _retireSelection;
+  late final Future<VaultCreationFormSession?> Function() _prepareCreation;
   late final VaultOpening openingFlow;
   bool get entryBusy => documentEntry?.busy ?? false;
   bool get windowEntryBusy => busy || openingFlow.opening || entryBusy;
@@ -1314,6 +1315,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     _submitPassword = entry == null
         ? submitScopedPassword
         : (secret) async { await entry.unlock(secret); };
+    _prepareCreation = entry == null
+        ? prepareScopedVaultCreation
+        : () async {
+            password.clear();
+            return bindDocumentVaultCreation(entry);
+          };
     FocusManager.instance.addListener(undoFocusChanged);
     if (workspaceAccess case final access?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3067,29 +3074,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> newVault() async {
-    final model = documentEntry;
     if (!canChangeVaultFromWindow()) return;
-    if (model != null) password.clear();
     setState(() => creatingVault = true);
     try {
-      final VaultCreationFormSession? form;
-      if (model == null) {
-        form = await prepareScopedVaultCreation();
-      } else {
-        form = (
-          submit: (title, password, formCurrent) async {
-            final outcome = await model.create(
-              title,
-              password,
-              formIsCurrent: formCurrent,
-            );
-            return (outcome: outcome, error: model.error);
-          },
-          close: () async {
-            model.cancelCreation();
-          },
-        );
-      }
+      final form = await _prepareCreation();
       if (form == null) return;
       final started = operation;
       try {

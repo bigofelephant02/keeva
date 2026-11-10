@@ -15,7 +15,7 @@ import '../platform/content_actions.dart';
 import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
-import 'vault_creation_form_session.dart' show submitCreatedVault;
+import 'vault_creation_form_session.dart' show VaultCreationFormSession, submitCreatedVault;
 import 'window_session.dart';
 
 import 'dart:async';
@@ -73,6 +73,14 @@ abstract interface class VaultEntryUseCase implements Listenable {
   void revokeForConflictExit();
   void dispose();
 }
+
+VaultCreationFormSession bindDocumentVaultCreation(VaultEntryUseCase entry) => (
+  submit: (title, password, formCurrent) async {
+    final outcome = await entry.create(title, password, formIsCurrent: formCurrent);
+    return (outcome: outcome, error: entry.error);
+  },
+  close: () async => entry.cancelCreation(),
+);
 
 class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   DocumentVaults(

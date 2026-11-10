@@ -1,4 +1,4 @@
-import '../bridge/vault_creation.dart' show VaultCreationAttempt, nextVaultCreationOutcome;
+import '../bridge/vault_creation.dart' show VaultCreationAttempt, VaultCreationOutcome, nextVaultCreationOutcome;
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/vault_creation_access.dart' show VaultCreationAccess;
 import '../vault_creation_fields.dart';
