@@ -1,6 +1,7 @@
 import '../bridge/editing_state.dart';
 import '../bridge/group_queries.dart';
 import '../bridge/local_entry_metadata.dart';
+import '../bridge/recovery_state.dart' show VaultUnlockRoute;
 import '../platform/vault_navigation_store.dart';
 import 'vault_navigation_location.dart';
 import '../platform/directory_entry_metadata.dart';
@@ -438,29 +439,31 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _windowSession.clearFailedUnlockSource(prepared.host.toInt());
       }
     }
-    UnlockedWorkspaceFactory bindWorkspace(SafeWriteAccess Function(int)? saveAccess) =>
-        (receipt, sessionCurrent) {
-          final writer = receipt.writer;
-          final metadataAccess = documentEntryMetadata;
-          final metadata = metadataAccess == null
-              ? null
-              : _DocumentWorkspaceMetadata(metadataAccess, sessionCurrent);
-          return RustVaultWorkspaceAccess(
-            receipt.session,
-            sessionCurrent,
-            writeAccess: writer == null || saveAccess == null
-                ? null
-                : () => saveAccess(writer),
-            clipboard: clipboard,
-            platformEntryMetadata: metadata == null
-                ? null
-                : LocalEntryMetadataRepository(metadata),
-            vaultNavigationStore: metadata,
-            websiteLauncher: websiteLauncher,
-            attachmentExportAccess: attachmentExportAccess,
-            clipboardSeconds: clipboardSeconds,
-          );
-        };
+    final UnlockedWorkspaceFactory bindWorkspace = (receipt, sessionCurrent, route) {
+      final saveAccess = route == VaultUnlockRoute.resumeSubmittedSave
+          ? recoverySaveAccess
+          : editingSaveAccess;
+      final writer = receipt.writer;
+      final metadataAccess = documentEntryMetadata;
+      final metadata = metadataAccess == null
+          ? null
+          : _DocumentWorkspaceMetadata(metadataAccess, sessionCurrent);
+      return RustVaultWorkspaceAccess(
+        receipt.session,
+        sessionCurrent,
+        writeAccess: writer == null || saveAccess == null
+            ? null
+            : () => saveAccess(writer),
+        clipboard: clipboard,
+        platformEntryMetadata: metadata == null
+            ? null
+            : LocalEntryMetadataRepository(metadata),
+        vaultNavigationStore: metadata,
+        websiteLauncher: websiteLauncher,
+        attachmentExportAccess: attachmentExportAccess,
+        clipboardSeconds: clipboardSeconds,
+      );
+    };
     await _windowSession.unlockWorkspace(
       isCurrent: isCurrent,
       prepareSource: (selection, current) async {
@@ -485,6 +488,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               ? null
               : (selection) => directories.borrowCleanup(cleanup, selection),
           closeOnFailure: () => closePreparedSource(prepared),
+          bindWorkspace: bindWorkspace,
           rejectUnlock: (_) async {
             if (isCurrent()) closePreparedSource(prepared);
           },
@@ -520,8 +524,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         );
       },
       onConflict: _reportSaveConflict,
-      createWorkspace: bindWorkspace(editingSaveAccess),
-      createRecoveryWorkspace: bindWorkspace(recoverySaveAccess),
       initialize: initializeWorkspace,
       onRecoveredSave: (resume) {
         if (resume.message case final message?) error = message;

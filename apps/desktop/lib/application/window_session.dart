@@ -81,6 +81,7 @@ typedef PreparedUnlockSource = ({
   RecoveryDirectoryAccess? cleanupRecovery,
   void Function()? closeOnFailure,
   Future<void> Function(VaultUnlockReceipt) rejectUnlock,
+  UnlockedWorkspaceFactory bindWorkspace,
   VaultAuthentication authenticate,
   Future<Future<VaultUnlockReceipt> Function()?> Function(
     String selection,
@@ -91,6 +92,7 @@ typedef PreparedUnlockSource = ({
 typedef UnlockedWorkspaceFactory = RustVaultWorkspaceAccess Function(
   VaultUnlockReceipt receipt,
   bool Function() isCurrent,
+  VaultUnlockRoute route,
 );
 
 enum SessionConnectionLoss { retired, interrupted }
@@ -332,8 +334,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   Future<PublishedVaultUnlock?> unlockWorkspace({
     required bool Function() isCurrent,
     required Future<void> Function(bool Function() isCurrent) onConflict,
-    required UnlockedWorkspaceFactory createWorkspace,
-    required UnlockedWorkspaceFactory createRecoveryWorkspace,
     required Future<void> Function(RustVaultWorkspaceAccess)? initialize,
     void Function(RecoveredSaveOutcome)? onRecoveredSave,
     required FutureOr<PreparedUnlockSource?> Function(
@@ -402,7 +402,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           },
           operation: operation,
           isCurrent: current,
-          createWorkspace: restoring ? createRecoveryWorkspace : createWorkspace,
+          createWorkspace: (receipt, isCurrent) =>
+              source.bindWorkspace(receipt, isCurrent, route),
           onRejected: source.rejectUnlock,
           restoringSubmittedSave: restoring,
         );

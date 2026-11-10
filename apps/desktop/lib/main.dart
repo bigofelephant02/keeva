@@ -1748,10 +1748,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       late final unlockAccess = services.requireVaultUnlockAccess();
       Future<void> revokePresentation(VaultUnlockReceipt receipt) =>
           revokePlatformVaultUnlock(unlockAccess, receipt);
-      RustVaultWorkspaceAccess bindWorkspace(
-        VaultUnlockReceipt receipt,
-        bool Function() current,
-      ) => createWorkspaceAccess(receipt.session, current);
       bool Function()? restoredSessionIsCurrent;
       var keepRestoredSession = false, resumedSaved = false;
       PlatformException? resumeIssue;
@@ -1765,6 +1761,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             cleanupRecovery: services.recoveryCleanupAccess,
             closeOnFailure: null,
             rejectUnlock: revokePresentation,
+            bindWorkspace: (receipt, current, _) =>
+                createWorkspaceAccess(receipt.session, current),
             authenticate: authenticate,
             prepareRecoveryAuthentication: authenticateRecovery == null
                 ? null
@@ -1781,8 +1779,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onConflict: (current) =>
               resolveSaveConflict(started, isCommandCurrent: current),
           onRecoveryStatus: (status) => setState(() => recovery = status),
-          createWorkspace: bindWorkspace,
-          createRecoveryWorkspace: bindWorkspace,
           onRecoverySaveStarted: (isCurrent) {
             restoredSessionIsCurrent = isCurrent;
             keepRestoredSession = true;
