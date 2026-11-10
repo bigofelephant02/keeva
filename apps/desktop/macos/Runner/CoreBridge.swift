@@ -463,8 +463,8 @@ class CoreBridge {
     }
 
     // Locking hides the session but keeps the selected source, read bookmark,
-    // and write authorization available for a same-file
-    // unlock. Closing the library uses reset() instead.
+    // and write authorization available for a same-file unlock. Exact receipt
+    // withdrawal must leave a separate create-location intent alone.
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
         if invalidatePending { replaceLocationIntent() }
         recoveryCleanupCapability = nil
@@ -474,6 +474,7 @@ class CoreBridge {
         if invalidatePending {
             generation += 1
             restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
+            creationSelection?.close(); creationSelection = nil
         }
         clipboardContext = UUID().uuidString
         revokeInputs()
@@ -486,7 +487,6 @@ class CoreBridge {
         displayVaultName = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportScope?.close(); attachmentExportScope = nil
-        creationSelection?.close(); creationSelection = nil
         clearClipboard()
         local = nil
     }
