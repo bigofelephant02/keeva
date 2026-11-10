@@ -14,7 +14,7 @@ typedef PublishVaultSelection = void Function(
 abstract interface class VaultOpening {
   bool get opening;
   bool get restoring;
-  Future<bool> requestOpen({String? recentId, bool Function()? startupIsCurrent});
+  Future<bool> requestOpen();
   Future<void> restore({
     required Future<bool> Function() readPreference,
     required bool Function() active,
