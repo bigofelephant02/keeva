@@ -200,11 +200,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) => _mutate(
     revision,
     isCurrent,
-    (access, _, current) => mutateVaultEntryContent(
+    (access, confirmed, current) => mutateVaultEntryContent(
       session,
       mutation,
       access: access,
-      expectedRevision: revision,
+      expectedRevision: confirmed,
       isCurrent: current,
       isCommandCurrent: isCommandCurrent,
     ),
@@ -265,6 +265,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     final access = _requireWriteAccess()();
     return withWriteAccess(session, access, () async {
       final confirmed = await _authorizeMutation(revision, canDispatch);
+      if (!canDispatch()) throw PlatformException(code: 'core_4', message: '操作已失效');
       final result = await run(access, confirmed, current);
       if (current()) onCommitted?.call(result);
       return result;
@@ -338,11 +339,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         return _mutate(
           snapshot.revision,
           sessionCurrent,
-          (access, _, stillCurrent) => mutateVaultMetadata(
+          (access, confirmed, stillCurrent) => mutateVaultMetadata(
             session,
             mutation,
             access: access,
-            expectedRevision: snapshot.revision,
+            expectedRevision: confirmed,
             isCurrent: stillCurrent,
             isCommandCurrent: isCommandCurrent,
           ),
