@@ -1256,7 +1256,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     });
   }
 
-  ProviderSubscription<BridgeUnlockState?>? _inheritedSessionSubscription;
+  ProviderSubscription<int>? _sessionViewSubscription;
 
   Future<void> initializeDocumentWorkspace(RustVaultWorkspaceAccess access) async {
     final started = operation;
@@ -1308,22 +1308,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
     });
-    if (documentEntry != null) {
-      _inheritedSessionSubscription = ref.listenManual(
-        windowSessionProvider.select((controller) => controller.value.session),
-        (previous, current) {
-          if (identical(previous, current)) return;
-          dismissEditor(closeCreation: false);
-          setState(() {
-            resetSessionView(() {}, clearCreation: false);
-            busy = false;
-            leaving = false;
-            error = null;
-          });
-        },
-      );
-      documentEntry?.listen();
-    }
+    _sessionViewSubscription = ref.listenManual(
+      windowSessionProvider.select((controller) => controller.viewRevision),
+      (_, _) {
+        if (!mounted) return;
+        dismissEditor(closeCreation: false);
+        setState(() {
+          resetSessionView(clearCreation: !creatingVault);
+          busy = false;
+          leaving = false;
+          error = null;
+        });
+      },
+    );
+    documentEntry?.listen();
     clipboardContext?.invalidate();
     unawaited(clipboardContext?.refresh());
     clipboardContext?.onFailure = () {
@@ -1378,13 +1376,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         retireToAuthentication(retainSelection: false);
         return;
       }
-      if (!creatingVault) dismissEditor();
-      setState(() => resetSessionView(
-        () => sessionController.invalidateSelection(
-          revokeCapabilities: invalidateClipboardPresentation,
-        ),
-        clearCreation: !creatingVault,
-      ));
+      sessionController.invalidateSelection(
+        revokeCapabilities: invalidateClipboardPresentation,
+      );
     }, onCloseRequested: requestWindowClose, onPreferencesChanged: (snapshot) {
       if (mounted) {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
@@ -1415,7 +1409,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   @override
   void dispose() {
-    _inheritedSessionSubscription?.close();
+    _sessionViewSubscription?.close();
     documentEntry?.dispose();
     draftDialogs.close(afterFrame: true);
     creationDialog.close(afterFrame: true);
@@ -1466,7 +1460,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     unawaited(clipboardContext?.refresh());
   }
 
-  void resetSessionView(VoidCallback retireSession, {bool clearCreation = true}) {
+  void resetSessionView({required bool clearCreation}) {
     vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
     groupReadFailed = false;
@@ -1494,7 +1488,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     for (final controller in structureControllers) {
       controller.clear();
     }
-    retireSession();
     groupList.reset();
     favoriteIDs.clear();
 
@@ -1679,13 +1672,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!isCurrent()) return;
     setState(() {
       committing();
-      resetSessionView(
-        () => sessionController.publishSelection(
-          location,
-          refreshing: refreshing,
-          revokeCapabilities: invalidateClipboardPresentation,
-        ),
-        clearCreation: !creatingVault,
+      sessionController.publishSelection(
+        location,
+        refreshing: refreshing,
+        revokeCapabilities: invalidateClipboardPresentation,
       );
       error = null;
     });
@@ -2209,10 +2199,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     dismissEditor();
     setState(() {
-      resetSessionView(() => sessionController.retireSession(
+      sessionController.retireSession(
         retainSelection: retainSelection,
         revokeCapabilities: invalidateClipboardPresentation,
-      ));
+      );
       if (!retainSelection) navigationController.resetSession();
       busy = false;
       error = null;

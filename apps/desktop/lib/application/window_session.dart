@@ -85,6 +85,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   final VoidCallback? _resetNavigation;
   bool _disposed = false;
+  int _viewRevision = 0;
+  int get viewRevision => _viewRevision;
 
   @override
   void dispose() {
@@ -633,6 +635,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     if (!preserveVaultTitle) _vaultTitle = null;
     _initializedWorkspace = null;
     _workspace = null;
+    _viewRevision++;
     value = revokePending ? value.retire() : value.withSession(null);
     revokeCapabilities?.call();
   }
