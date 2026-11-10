@@ -84,7 +84,7 @@ class _Files implements DocumentFiles {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _RecoveryFiles extends _Files implements DocumentRecoveryAccess {
+class _RecoveryFiles extends _Files implements DocumentRecoveryAccess, DocumentRestoreScopeAccess {
   int closed = 0, cleanupClosed = 0;
 
   @override

@@ -42,7 +42,8 @@ class LinuxWorkspacePaneWidths implements WorkspacePaneWidthStorage {
   }
 }
 
-class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, DocumentEditingAccess {
+class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
+    DocumentRestoreAccess, DocumentEditingAccess {
   const LinuxDocumentFiles();
 
   static const _channel = MethodChannel('dev.keeplune/linux-documents');

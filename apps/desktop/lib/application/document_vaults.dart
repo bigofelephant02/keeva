@@ -406,6 +406,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       // TODO: Implement scoped recovery reads for document hosts without this capability.
       throw UnimplementedError('Document recovery read access is not configured for this host');
     }
+    final cleanup = switch (files) {
+      DocumentRestoreScopeAccess access => access,
+      _ => null,
+    };
     ({BigInt host, BigInt source, String selection})? adopted;
     late final BigInt owner, source;
     late final DocumentRecoveryDirectoryAccess directories;
@@ -477,7 +481,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           return () => _adoptedSource == prepared;
         },
         readAccess: (selection) => directories.borrowRead(selection),
-        cleanupAccess: (selection) => directories.borrowCleanup(selection),
+        cleanupAccess: cleanup == null
+            ? null
+            : (selection) => directories.borrowCleanup(cleanup, selection),
         onConflict: _reportSaveConflict,
         prepareRecoveryWrite: (_, current) async {
           if (!current()) return false;

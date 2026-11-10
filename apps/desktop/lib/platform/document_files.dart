@@ -11,15 +11,19 @@ abstract interface class DocumentFiles implements VaultSelectionAccess<SelectedD
 abstract interface class DocumentRecoveryAccess {
   Future<int> openRecoveryRead(String selection, BigInt host, BigInt source);
   Future<void> closeRecoveryRead(BigInt host, int registration);
+}
+
+/// A writable directory lease used to clean up or resume a submitted save.
+abstract interface class DocumentRestoreScopeAccess {
   Future<int> openRestoreScope(String selection, BigInt host, BigInt source);
   Future<void> closeRestoreScope(BigInt host, int registration);
 }
 
-abstract interface class DocumentRestoreAccess implements DocumentRecoveryAccess {
+abstract interface class DocumentRestoreAccess implements DocumentRestoreScopeAccess {
   Future<bool> claimRecovery(BridgeRecoveryUnlock receipt);
 }
 
-abstract interface class DocumentEditingAccess implements DocumentRecoveryAccess {
+abstract interface class DocumentEditingAccess implements DocumentRestoreScopeAccess {
   Future<bool> claimEditing(BridgeEditingAuthorization receipt);
 }
 

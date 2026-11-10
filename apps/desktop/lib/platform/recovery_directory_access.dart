@@ -36,13 +36,16 @@ class DocumentRecoveryDirectoryAccess {
     );
   }
 
-  Future<RecoveryDirectoryLease> borrowCleanup(String selection) async {
-    final registration = await access.openRestoreScope(selection, host, source);
+  Future<RecoveryDirectoryLease> borrowCleanup(
+    DocumentRestoreScopeAccess cleanup,
+    String selection,
+  ) async {
+    final registration = await cleanup.openRestoreScope(selection, host, source);
     return RecoveryDirectoryLease(
       host: host,
       source: source,
       registration: BigInt.from(registration),
-      release: () => access.closeRestoreScope(host, registration),
+      release: () => cleanup.closeRestoreScope(host, registration),
     );
   }
 }
