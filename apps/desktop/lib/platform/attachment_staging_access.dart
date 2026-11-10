@@ -10,18 +10,38 @@ abstract interface class AttachmentStagingAccess {
 }
 
 class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
-  const ChannelAttachmentStagingAccess(this.channel, this.owner);
+  ChannelAttachmentStagingAccess(MethodChannel channel, BridgeUnlockState owner)
+      : this._(channel, 'stageAttachment', 'discardStagedAttachment', {
+          'handle': owner.handle,
+          'epoch': owner.epoch,
+        });
+
+  ChannelAttachmentStagingAccess.document({
+    required MethodChannel channel,
+    required BridgeUnlockState session,
+    required int writer,
+    required int registration,
+  }) : this._(channel, 'stageDocumentAttachment', 'discardDocumentAttachment', {
+         'host': session.host,
+         'handle': session.handle,
+         'epoch': session.epoch,
+         'writer': writer,
+         'registration': registration,
+       });
+
+  const ChannelAttachmentStagingAccess._(
+    this.channel, this._selectMethod, this._discardMethod, this._identity,
+  );
+
   final MethodChannel channel;
-  final BridgeUnlockState owner;
+  final String _selectMethod, _discardMethod;
+  final Map<String, int> _identity;
 
   @override
   Future<Map<Object?, Object?>?> select() async {
     try {
-      final reply = await channel.invokeMethod<Object>('stageAttachment', {
-        'handle': owner.handle,
-        'epoch': owner.epoch,
-      });
-      return decodeAttachmentSelection(reply);
+      final reply = await channel.invokeMethod<Object>(_selectMethod, _identity);
+      return _decodeAttachmentSelection(reply);
     } on MissingPluginException {
       // TODO: Register attachment selection on hosts with native attachment input.
       throw UnimplementedError('Attachment staging picker is not registered for this host');
@@ -31,9 +51,8 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   @override
   Future<void> discard(String token) async {
     try {
-      final reply = await channel.invokeMethod<Object>('discardStagedAttachment', {
-        'handle': owner.handle,
-        'epoch': owner.epoch,
+      final reply = await channel.invokeMethod<Object>(_discardMethod, {
+        ..._identity,
         'token': token,
       });
       if (reply is! bool) throw PlatformException(code: 'attachment_unavailable');
@@ -44,8 +63,7 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   }
 }
 
-
-Map<Object?, Object?>? decodeAttachmentSelection(Object? reply) {
+Map<Object?, Object?>? _decodeAttachmentSelection(Object? reply) {
   if (reply == null) return null;
   if (reply is Map<Object?, Object?>) return reply;
   throw PlatformException(

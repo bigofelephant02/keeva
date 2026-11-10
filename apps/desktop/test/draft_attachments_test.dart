@@ -60,7 +60,7 @@ void main() {
           : true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final access = LinuxDocumentAttachmentStagingAccess(
+    final access = ChannelAttachmentStagingAccess.document(
       session: session, writer: 4, registration: 5, channel: channel,
     );
     final attachment = await stageDraftAttachment(

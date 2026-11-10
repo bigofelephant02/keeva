@@ -241,56 +241,6 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
 }
 
 
-/// Attachment tokens belong to the registration that will submit the draft.
-class LinuxDocumentAttachmentStagingAccess implements AttachmentStagingAccess {
-  const LinuxDocumentAttachmentStagingAccess({
-    required this.session,
-    required this.writer,
-    required this.registration,
-    this.channel = LinuxDocumentFiles._channel,
-  });
-
-  final BridgeUnlockState session;
-  final int writer, registration;
-  final MethodChannel channel;
-
-  Map<String, int> get _identity => {
-    'host': session.host,
-    'handle': session.handle,
-    'epoch': session.epoch,
-    'writer': writer,
-    'registration': registration,
-  };
-
-  @override
-  Future<Map<Object?, Object?>?> select() async {
-    try {
-      final reply = await channel.invokeMethod<Object>(
-        'stageDocumentAttachment',
-        _identity,
-      );
-      return decodeAttachmentSelection(reply);
-    } on MissingPluginException {
-      // TODO: Register attachment selection on Linux document hosts.
-      throw UnimplementedError('Linux attachment staging picker is not registered');
-    }
-  }
-
-  @override
-  Future<void> discard(String token) async {
-    try {
-      final discarded = await channel.invokeMethod<Object>('discardDocumentAttachment', {
-        ..._identity,
-        'token': token,
-      });
-      if (discarded is! bool) throw PlatformException(code: 'attachment_unavailable');
-    } on MissingPluginException {
-      // TODO: Register staging withdrawal on Linux document hosts.
-      throw UnimplementedError('Linux attachment staging withdrawal is not registered');
-    }
-  }
-}
-
 /// Linux keeps the original path after replacement, with no bookmark refresh.
 class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   LinuxDocumentSafeWriteAccess(
@@ -373,7 +323,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async {
     final grant = await scope(session);
     if (_closing != null) throw PlatformException(code: 'stale');
-    return LinuxDocumentAttachmentStagingAccess(
+    return ChannelAttachmentStagingAccess.document(
       session: session,
       writer: writer,
       registration: grant.request.registration.toInt(),
