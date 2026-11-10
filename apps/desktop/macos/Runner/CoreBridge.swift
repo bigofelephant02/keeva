@@ -250,6 +250,11 @@ class CoreBridge {
     private let clipboard = NativeProtectedClipboard()
     private var clipboardContext = UUID().uuidString
     private func clearClipboard() { clipboard.clear() }
+    private func revokePrivacyContext() {
+        clipboardContext = UUID().uuidString
+        revokeInputs()
+        channel?.invokeMethod("clipboardContextChanged", arguments: nil)
+    }
 
     init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
         self.revokeInputs = revokeInputs
@@ -427,9 +432,7 @@ class CoreBridge {
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         generation += 1
         restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
-        clipboardContext = UUID().uuidString
-        revokeInputs()
-        channel?.invokeMethod("clipboardContextChanged", arguments: nil)
+        revokePrivacyContext()
         interfaceBlocked = false
         quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
 
@@ -476,9 +479,7 @@ class CoreBridge {
             restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
             creationSelection?.close(); creationSelection = nil
         }
-        clipboardContext = UUID().uuidString
-        revokeInputs()
-        channel?.invokeMethod("clipboardContextChanged", arguments: nil)
+        revokePrivacyContext()
         interfaceBlocked = false
         quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
 
@@ -1394,6 +1395,7 @@ class CoreBridge {
             }
             respondScopeWithdrawal(status, result)
         case "clearSensitiveClipboard":
+            revokePrivacyContext()
             clearClipboard()
             result(true)
         case "openPreparedWebsite":
