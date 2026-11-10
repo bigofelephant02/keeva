@@ -235,7 +235,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ref.read(platformServicesProvider).requireVaultFiles();
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     files: vaultLocations,
-    prepareReplacement: (current) => mayLeave(selectionIsCurrent: current),
+    prepareReplacement: prepareVaultReplacement,
     adopt: adoptLocation,
     windowOperation: () => operation,
     canOpen: canStartWindowEntryAction,
@@ -1274,7 +1274,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       sessionController,
       confirmConflictExitForWindow,
       initializeDocumentWorkspace,
-      (current) => mayLeave(selectionIsCurrent: current, reportEntryFailure: true),
+      prepareVaultReplacement,
     );
     if (model == null) return null;
     return VaultEntryInteraction(
@@ -2935,10 +2935,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<bool> mayLeave({
-    bool Function()? selectionIsCurrent,
-    bool reportEntryFailure = false,
-  }) async {
+  Future<bool> prepareVaultReplacement(bool Function() isCurrent) =>
+      mayLeave(selectionIsCurrent: isCurrent);
+
+  Future<bool> mayLeave({bool Function()? selectionIsCurrent}) async {
     if (busy || editing || leaving || selectionIsCurrent?.call() == false) return false;
     final started = operation, selection = sourceSelection, current = token;
     bool isCurrent() =>
@@ -2981,8 +2981,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
       );
     } on PlatformException catch (e) {
-      if (reportEntryFailure) rethrow;
-      if (isCurrent()) setState(() => failure(e));
+      if (isCurrent()) {
+        // The active open or creation flow owns its operation feedback.
+        if (selectionIsCurrent != null) rethrow;
+        setState(() => failure(e));
+      }
       return false;
     } finally {
       if (mounted) setState(() => leaving = false);
