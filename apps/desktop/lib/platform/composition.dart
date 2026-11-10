@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'contracts.dart';
 import 'core_runtime.dart';
 import 'android_documents.dart';
+import 'document_files.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
 import 'macos_secure_input.dart';
@@ -25,6 +26,8 @@ import 'recovery_directory_access.dart';
 import 'session_lock_events.dart';
 
 const _sessionLockChannel = MethodChannel('dev.keeplune/session-lock');
+const _contentChannel = MethodChannel('dev.keeplune/content');
+const _linuxDocumentChannel = MethodChannel('dev.keeplune/linux-documents');
 
 /// The only platform selection point for these ports. Tests override this
 /// provider with synthetic implementations, not production channel mocks.
@@ -48,54 +51,52 @@ Future<String> _entryMetadataDirectory(MethodChannel channel) async {
   return path;
 }
 
+PlatformServices _documentServices({
+  required TargetPlatform platform,
+  required CoreRuntime runtime,
+  required DocumentFiles files,
+  required MethodChannel metadataChannel,
+  required PreferenceReader preferences,
+  WorkspacePaneWidthStorage? paneWidthStorage,
+  VaultCreationAccess? creation,
+  AttachmentExportAccess? attachmentExport,
+}) => PlatformServices(
+  systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
+  runtime: runtime,
+  secureInput: UnsupportedSecureInput(platform.name),
+  vaultFiles: files,
+  websiteLauncher: const ChannelWebsiteLauncher(_contentChannel),
+  clipboard: ClipboardRelay.forTransport(const ChannelSensitiveClipboard(_contentChannel)),
+  documentEntryMetadata: DirectoryEntryMetadataAccess(
+    () => _entryMetadataDirectory(metadataChannel),
+  ),
+  preferences: preferences,
+  paneWidthStorage: paneWidthStorage,
+  vaultCreationAccess: creation,
+  attachmentExportAccess: attachmentExport,
+);
+
 PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.android) {
-    return PlatformServices(
-      systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
+    // TODO: Bind a Rust-controlled writer once SAF supports conditional publication and recovery.
+    return _documentServices(
+      platform: platform,
       runtime: AndroidDocumentRuntime(),
-      secureInput: UnsupportedSecureInput(platform.name),
-      vaultFiles: const AndroidDocumentFiles(),
-      // TODO: Bind a Rust-controlled writer once SAF supports the required
-      // conditional publication and recovery guarantees for this provider.
-      websiteLauncher: const ChannelWebsiteLauncher(
-        MethodChannel('dev.keeplune/content'),
-      ),
-      clipboard: ClipboardRelay.forTransport(
-        const ChannelSensitiveClipboard(MethodChannel('dev.keeplune/content')),
-      ),
-      documentEntryMetadata: DirectoryEntryMetadataAccess(
-        () => _entryMetadataDirectory(const MethodChannel('dev.keeplune/content')),
-      ),
-      preferences: const ChannelPreferenceStorage(
-        MethodChannel('dev.keeplune/content'),
-      ),
+      files: const AndroidDocumentFiles(),
+      metadataChannel: _contentChannel,
+      preferences: const ChannelPreferenceStorage(_contentChannel),
     );
   }
   if (platform == TargetPlatform.linux) {
-    return PlatformServices(
-      systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
+    return _documentServices(
+      platform: platform,
       runtime: LinuxDocumentRuntime(),
-      secureInput: UnsupportedSecureInput(platform.name),
-      vaultFiles: const LinuxDocumentFiles(),
+      files: const LinuxDocumentFiles(),
+      metadataChannel: _linuxDocumentChannel,
+      preferences: const JsonPreferenceStorage(_linuxDocumentChannel),
       paneWidthStorage: const LinuxWorkspacePaneWidths(),
-      vaultCreationAccess: const ChannelVaultCreationAccess(
-        MethodChannel('dev.keeplune/linux-documents'),
-      ),
-      attachmentExportAccess: const ChannelAttachmentExportAccess(
-        MethodChannel('dev.keeplune/linux-documents'),
-      ),
-      websiteLauncher: const ChannelWebsiteLauncher(
-        MethodChannel('dev.keeplune/content'),
-      ),
-      clipboard: ClipboardRelay.forTransport(
-        const ChannelSensitiveClipboard(MethodChannel('dev.keeplune/content')),
-      ),
-      documentEntryMetadata: DirectoryEntryMetadataAccess(
-        () => _entryMetadataDirectory(const MethodChannel('dev.keeplune/linux-documents')),
-      ),
-      preferences: const JsonPreferenceStorage(
-        MethodChannel('dev.keeplune/linux-documents'),
-      ),
+      creation: const ChannelVaultCreationAccess(_linuxDocumentChannel),
+      attachmentExport: const ChannelAttachmentExportAccess(_linuxDocumentChannel),
     );
   }
   if (platform == TargetPlatform.macOS) {
