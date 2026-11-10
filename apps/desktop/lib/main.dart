@@ -925,6 +925,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             redo: redo,
             coordinator: coordinator,
             isCommandCurrent: valid,
+            saveRevision: (revision) => saveBoundSession(
+              current,
+              expectedRevision: revision,
+              isCommandCurrent: valid,
+              refreshHistory: false,
+            ),
             beforeExecute: () async {
               if (!authorized) {
                 final granted = await authorizeWorkspaceEditing(current);
@@ -941,8 +947,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           );
           if (!valid() || !saved) return;
           committed = true;
-          clearSavedMutation(coordinator);
-          setState(() => dirty = pendingWorkspaceSave != null);
           final refreshGeneration = presentationFailureGeneration;
           Future<bool> refreshSucceeded() async {
             if (!valid()) return false;
@@ -2810,6 +2814,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     BridgeUnlockState current, {
     required int expectedRevision,
     bool Function()? isCommandCurrent,
+    bool refreshHistory = true,
   }) async {
     requireConfirmedMutationState();
     final access = workspaceAccess;
@@ -2845,7 +2850,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       clearSavedMutation(receipt);
       dirty = pendingWorkspaceSave != null;
     });
-    unawaited(refreshStructuralHistory());
+    if (refreshHistory) unawaited(refreshStructuralHistory());
   }
 
   void observeWriteState(BridgeSessionWriteState state) {

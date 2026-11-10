@@ -287,6 +287,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool redo,
     required AcceptedMutationSaveCoordinator coordinator,
     required bool Function() isCommandCurrent,
+    required Future<void> Function(int revision) saveRevision,
     Future<void> Function()? beforeExecute,
     void Function(int revision)? onAccepted,
   }) {
@@ -311,8 +312,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         });
       },
       onAccepted: onAccepted,
-      save: (revision) =>
-          saveDocument(BigInt.from(revision), isCommandCurrent: current),
+      save: saveRevision,
     );
   }
 
