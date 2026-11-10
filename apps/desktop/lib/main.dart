@@ -1323,10 +1323,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         : (secret) async { await entry.unlock(secret); };
     _prepareCreation = entry == null
         ? prepareScopedVaultCreation
-        : () async {
-            password.clear();
-            return bindDocumentVaultCreation(entry);
-          };
+        : () async => bindDocumentVaultCreation(entry);
     FocusManager.instance.addListener(undoFocusChanged);
     if (workspaceAccess case final access?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3083,6 +3080,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> newVault() async {
     if (!canChangeVaultFromWindow()) return;
+    password.clear();
     setState(() => creatingVault = true);
     try {
       final form = await _prepareCreation();
@@ -4748,10 +4746,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ),
     );
     return PopScope(
-      canPop: !creatingVault && !entryBusy,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && documentEntry != null && !entryBusy) password.clear();
-      },
+      canPop: !creatingVault && !windowEntryBusy,
       child: surface,
     );
   }
