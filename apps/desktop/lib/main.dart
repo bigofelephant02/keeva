@@ -1009,14 +1009,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool canChangeLocalVault() => mounted && !busy && !editing && !leaving && !creatingVault;
 
   bool canChangeVaultFromWindow() =>
-      canChangeLocalVault() && (ownsSession || !workspaceOpen);
+      canChangeLocalVault() &&
+      (ownsSession || !workspaceOpen) &&
+      (documentEntry?.canChangeVault ?? true);
 
   Map<AppCommand, CommandBinding> windowEntryBindings() {
     final entry = documentEntry;
     return vaultEntryCommands(
-      canChangeSelection: () => canChangeVaultFromWindow() &&
-          (entry?.canChangeVault ?? true),
-      open: entry?.open ?? open,
+      canChangeSelection: canChangeVaultFromWindow,
+      open: open,
       hasOpenFeedback: () => (entry == null ? error : entry.model.error) != null,
       create: newVault,
       canLock: () => mounted && (entry?.canLock ?? (token != null || busy)),
@@ -1692,7 +1693,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (mounted) sessionController.clearReleasedCandidate(selection);
   }
 
-  Future<bool> open() => vaultOpenFlow.requestOpen();
+  Future<bool> open() async {
+    if (!canChangeVaultFromWindow()) return false;
+    final model = documentEntry?.model;
+    final opened = await (model?.open() ?? vaultOpenFlow.requestOpen());
+    if (mounted && opened) password.clear();
+    return opened;
+  }
 
   Future<void> unlock(String secret) async {
     if (busy || entryBusy || editing || _passwordSubmission != null) return;
@@ -3074,7 +3081,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> newVault() async {
     final entry = documentEntry;
-    if (!canChangeVaultFromWindow() || entry?.canChangeVault == false) return;
+    if (!canChangeVaultFromWindow()) return;
     entry?.back();
     setState(() => creatingVault = true);
     try {

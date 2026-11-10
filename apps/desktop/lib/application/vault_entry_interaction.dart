@@ -78,11 +78,6 @@ class VaultEntryInteraction {
   bool get canOpenSettings => !model.restoring && canChangeVault;
   bool get canLock => mounted && (model.unlocked || model.busy);
 
-  Future<bool> open() {
-    back();
-    return model.open();
-  }
-
   VaultAccessPresentation access(Future<void> Function(String)? unlock) => VaultAccessPresentation(
     selection: model.selectedSource,
     name: model.name,
