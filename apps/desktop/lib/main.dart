@@ -3019,19 +3019,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!canChangeVaultFromWindow()) return;
     password.clear();
     setState(() => creatingVault = true);
+    var started = operation;
+    bool current() => mounted && started == operation;
     try {
       final form = await _vaultEntry.prepareCreation();
       if (form == null) return;
-      final started = operation;
+      started = operation;
       try {
         if (mounted) await showCreationForm(form.submit);
-      } on PlatformFailure catch (issue) {
-        if (mounted && started == operation) setState(() => failure(issue));
-      } on PlatformException catch (issue) {
-        if (mounted && started == operation) setState(() => failure(issue));
       } finally {
         await form.close();
       }
+    } on PlatformFailure catch (issue) {
+      if (current()) setState(() => failure(issue));
+    } on PlatformException catch (issue) {
+      if (current()) setState(() => failure(issue));
     } finally {
       creatingVault = false;
       if (mounted) setState(() {});
@@ -3054,41 +3056,34 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (openFlow.opening) return null;
     var started = operation;
     bool current() => mounted && started == operation;
-    try {
-      final currentIntent = await prepareVaultCreationSelection(
-        openFlow: openFlow,
-        isCurrent: current,
-      );
-      if (currentIntent == null || !currentIntent()) return null;
-      started = sessionController.advanceKeepingWorkspace();
-      final form = bindScopedVaultCreation(
-        access: access,
-        openFlow: openFlow,
-        session: sessionController,
-        isCurrent: currentIntent,
-        onAdopted: (password) {
-          setState(() => editing = false);
-          return _unlockScopedWithPassword(password);
-        },
-        onFailure: (error) => setState(() => failure(error)),
-      );
-      editing = true;
-      return (
-        submit: form.submit,
-        close: () async {
-          try {
-            await form.close();
-          } finally {
-            if (current()) setState(() => editing = false);
-          }
-        },
-      );
-    } on PlatformFailure catch (issue) {
-      if (current()) setState(() => failure(issue));
-    } on PlatformException catch (issue) {
-      if (current()) setState(() => failure(issue));
-    }
-    return null;
+    final currentIntent = await prepareVaultCreationSelection(
+      openFlow: openFlow,
+      isCurrent: current,
+    );
+    if (currentIntent == null || !currentIntent()) return null;
+    started = sessionController.advanceKeepingWorkspace();
+    final form = bindScopedVaultCreation(
+      access: access,
+      openFlow: openFlow,
+      session: sessionController,
+      isCurrent: currentIntent,
+      onAdopted: (password) {
+        setState(() => editing = false);
+        return _unlockScopedWithPassword(password);
+      },
+      onFailure: (error) => setState(() => failure(error)),
+    );
+    editing = true;
+    return (
+      submit: form.submit,
+      close: () async {
+        try {
+          await form.close();
+        } finally {
+          if (current()) setState(() => editing = false);
+        }
+      },
+    );
   }
 
   Future<void> loadGroups({bool more = false}) async {
