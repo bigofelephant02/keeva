@@ -165,6 +165,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final Future<bool> Function()? authorizeWrite;
   final void Function(bool canSave)? onWriteAuthorizationChanged;
   bool _documentWritesBlocked = false;
+  bool get documentWritesBlocked => _documentWritesBlocked;
   SafeWriteAccess Function()? get writeAccess =>
       _documentWritesBlocked ? null : _writeAccess;
 

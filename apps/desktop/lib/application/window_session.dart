@@ -230,7 +230,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     vaultTitle = name;
   }
 
-  ({WindowSession window, RustVaultWorkspaceAccess access})? _workspace;
+  ({
+    WindowSession window,
+    RustVaultWorkspaceAccess access,
+    WorkspaceAccessFactory create,
+  })? _workspace;
   RustVaultWorkspaceAccess? _initializedWorkspace;
 
   RustVaultWorkspaceAccess? get workspace {
@@ -286,15 +290,27 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
-  int advance({WorkspaceAccessFactory? createWorkspace}) {
+  int advance({
+    bool retainWorkspace = false,
+    WorkspaceAccessFactory? createWorkspace,
+  }) {
+    final previous = _workspace;
+    final retained = retainWorkspace && previous != null &&
+            identical(previous.window, value)
+        ? previous
+        : null;
     final next = value.advance();
     final session = next.session;
-    _workspace = session == null || createWorkspace == null
-        ? null
-        : (
-            window: next,
-            access: createWorkspace(session, () => !_disposed && identical(value, next)),
-          );
+    final create = createWorkspace ?? retained?.create;
+    if (session == null || create == null) {
+      _workspace = null;
+    } else {
+      final access = create(session, () => !_disposed && identical(value, next));
+      if (retained?.access.documentWritesBlocked == true) {
+        access.blockDocumentWrites();
+      }
+      _workspace = (window: next, access: access, create: create);
+    }
     value = next;
     return next.operation;
   }
@@ -575,7 +591,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         );
         if (!current()) return null;
         vaultTitle = receipt.vaultName;
-        _workspace = (window: next, access: access);
+        _workspace = (
+          window: next,
+          access: access,
+          create: (_, isCurrent) => createWorkspace(receipt, isCurrent),
+        );
         value = next;
         if (!identical(value, next)) return null;
         published = current();

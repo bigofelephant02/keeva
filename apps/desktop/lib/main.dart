@@ -668,10 +668,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   RustVaultWorkspaceAccess? get workspaceAccess =>
       mounted ? sessionController.workspace : null;
 
-  int advanceKeepingWorkspace() => sessionController.advance(
-    createWorkspace: (session, current) =>
-        createWorkspaceAccess(session, () => mounted && current()),
-  );
+  int advanceKeepingWorkspace() =>
+      sessionController.advance(retainWorkspace: true);
 
   bool get canWriteVault => workspaceAccess?.writeAccess != null;
 
@@ -1739,7 +1737,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             closeOnFailure: null,
             rejectUnlock: revokePresentation,
             bindWorkspace: (receipt, current, _) =>
-                createWorkspaceAccess(receipt.session, current),
+                createWorkspaceAccess(receipt.session, () => mounted && current()),
             authenticate: authenticate,
             authenticateRecovery: authenticateRecovery,
             authorizeRecovery: (selection, isCurrent) => authorizeSelectedEditing(

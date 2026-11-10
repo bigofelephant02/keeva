@@ -153,13 +153,15 @@ void main() {
     controller.value = WindowSession(operation: controller.value.operation + 1, session: session);
     controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
     final old = controller.workspace!;
+    old.blockDocumentWrites();
     controller.addListener(() {
       expect(old.active, isFalse);
       expect(controller.workspace?.session, same(session));
       expect(controller.workspace?.active, isTrue);
+      expect(controller.workspace?.documentWritesBlocked, isTrue);
     });
 
-    controller.advance(createWorkspace: RustVaultWorkspaceAccess.new);
+    controller.advance(retainWorkspace: true);
   });
 
   test('window scope does not share its session or operation counter', () {
