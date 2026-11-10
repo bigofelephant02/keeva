@@ -84,6 +84,7 @@ import 'application/document_vaults.dart'
     show VaultEntryBinding, bindDocumentVaultEntry, documentVaultFactoryProvider;
 import 'application/vault_access_page.dart';
 import 'application/vault_creation_form_session.dart';
+import 'application/scoped_vault_source.dart';
 import 'application/vault_window_scope.dart';
 import 'keelune_theme.dart';
 import 'vault_name_label.dart' show vaultFileLabel;
@@ -1706,26 +1707,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         error = null;
       });
       final services = ref.read(platformServicesProvider);
-      late final unlockAccess = services.requireVaultUnlockAccess();
-      Future<void> revokePresentation(VaultUnlockReceipt receipt) =>
-          revokePlatformVaultUnlock(unlockAccess, receipt);
+      final preferences = ref.read(appPreferencesProvider.notifier);
       PlatformException? recoveryEditingReadFailure;
 
       try {
         final result = await sessionController.unlockWorkspace(
           isCurrent: current,
-          prepareSource: (selected, _) => (
+          prepareSource: (selected, _) => bindScopedUnlockSource(
+            services: services,
             isCurrent: () => sourceSelection == selected,
-            readRecovery: services.recoveryReadAccess,
-            cleanupRecovery: services.recoveryCleanupAccess,
-            closeOnFailure: null,
-            rejectUnlock: revokePresentation,
-            bindWriter: (receipt, _) {
-              final makeWriteAccess = services.safeWriteAccess;
-              if (!receipt.session.editable || makeWriteAccess == null) return null;
-              final preferences = ref.read(appPreferencesProvider.notifier);
-              return () => makeWriteAccess(preferences.readSavePolicy);
-            },
+            readSavePolicy: preferences.readSavePolicy,
             bindWorkspace: (receipt, current, writeAccess) => createWorkspaceAccess(
               receipt.session,
               () => mounted && current(),
