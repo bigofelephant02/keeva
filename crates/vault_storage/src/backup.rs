@@ -235,8 +235,8 @@ impl<'a> BackupWorkspace<'a> {
     /// Ensure a daily point, or always create an explicit high-risk point.
     /// A same-UTC-day Automatic/HighRisk descriptor is reusable only while its
     /// named snapshot is a regular, nonempty bounded file. Reuse does not rewrite
-    /// its bytes/index or apply pending retention changes. Manual is still not
-    /// accepted by the automatic store. Concurrent cooperating operations in
+    /// its bytes/index or apply pending retention changes.
+    /// Concurrent cooperating operations in
     /// this process are serialized by directory inode + vault ID, not across
     /// processes or uncooperative external filesystem writers.
     pub fn ensure_snapshot(

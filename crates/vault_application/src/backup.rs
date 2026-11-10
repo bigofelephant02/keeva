@@ -7,7 +7,6 @@
 use crate::CoreError;
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_LIMIT: usize = 12;
 pub const MAX_LIMIT: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,7 +79,7 @@ pub fn rotation_keep(points: &[BackupPoint], limit: usize, now: u64) -> Vec<u64>
 pub const MAX_BACKUP_NAME_BYTES: usize = 180;
 pub const MAX_INDEX_BYTES: usize = 64 * 1024;
 
-/// Persisted automatic-backup metadata. Manual backups are never stored here.
+/// Persisted metadata for automatic and high-risk backup points.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupIndex {
     version: u8,
