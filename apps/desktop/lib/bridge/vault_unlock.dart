@@ -59,7 +59,7 @@ frb.BridgeVaultUnlock recoveredVaultUnlock(frb.BridgeRecoveryUnlock receipt) =>
       vaultName: receipt.vaultName,
     );
 
-void verifyRecoveryWriter(
+BigInt verifiedRecoveryWriterHandle(
   frb.BridgeRecoveryUnlock receipt, {
   required BigInt registration,
 }) {
@@ -70,6 +70,7 @@ void verifyRecoveryWriter(
       receipt.authority > _maximumHandle) {
     throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
   }
+  return receipt.writer;
 }
 
 BridgeUnlockState verifyVaultUnlockSession(
@@ -324,8 +325,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
         isCurrent: isCurrent,
       );
       unlocked = recoveredVaultUnlock(restored);
-      verifyRecoveryWriter(restored, registration: registration);
-      verifiedRecoveryWriter = restored.writer;
+      verifiedRecoveryWriter = verifiedRecoveryWriterHandle(restored, registration: registration);
     } else if (ordinary != null) {
       unlocked = mode == _ScopedUnlockMode.quick
           ? await frb.quickUnlockVault(
@@ -374,7 +374,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
       unlockAttempt: ordinary?.unlockAttempt,
       registration: restored?.registration.toInt() ??
           (ordinaryWriter == null ? null : ordinaryRegistration),
-      writer: (restored?.writer ?? ordinaryWriter?.writer)?.toInt(),
+      writer: (verifiedRecoveryWriter ?? ordinaryWriter?.writer)?.toInt(),
       authority: (restored?.authority ?? ordinaryWriter?.authority)?.toInt(),
     );
     if (!isCurrent()) throw _staleUnlock();
@@ -385,7 +385,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
     return VaultUnlockReceipt(
       session,
       vaultName: unlocked.vaultName,
-      writer: (restored?.writer ?? ordinaryWriter?.writer)?.toInt(),
+      writer: (verifiedRecoveryWriter ?? ordinaryWriter?.writer)?.toInt(),
       authority: ordinaryWriter?.authority.toInt(),
     );
   } on frb.BridgeQuickUnlockError catch (error) {

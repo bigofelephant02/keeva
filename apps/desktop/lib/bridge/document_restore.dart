@@ -9,7 +9,7 @@ import 'vault_unlock.dart'
         abandonVaultUnlockReceipt,
         authenticateSubmittedSave,
         recoveredVaultUnlock,
-        verifyRecoveryWriter,
+        verifiedRecoveryWriterHandle,
         verifyVaultUnlockSession;
 
 /// Claim the recovered Rust session while its platform scope is live.
@@ -27,6 +27,7 @@ Future<VaultUnlockReceipt> unlockRecoveredDocument({
   final registration = await access.openRestoreScope(selection, host, source);
   VaultUnlockReceipt? accepted;
   BridgeVaultUnlock? returned;
+  BigInt? verifiedWriter;
   try {
     final registrationHandle = BigInt.from(registration);
     final receipt = await authenticateSubmittedSave(
@@ -45,24 +46,24 @@ Future<VaultUnlockReceipt> unlockRecoveredDocument({
       selection: selection,
       requestEditable: true,
     );
-    verifyRecoveryWriter(receipt, registration: registrationHandle);
+    final writer = verifiedRecoveryWriterHandle(receipt, registration: registrationHandle);
+    verifiedWriter = writer;
     accepted = VaultUnlockReceipt(
       session,
       vaultName: unlock.vaultName,
-      writer: receipt.writer.toInt(),
+      writer: writer.toInt(),
     );
     if (!isCurrent() || !await access.claimRecovery(receipt) || !isCurrent()) {
       throw stale();
     }
   } catch (_) {
-    final writer = accepted?.writer;
     accepted = null;
     if (returned case final unlock?) {
       await abandonUnpublishedUnlock(
         unlock,
         host: host,
         source: source,
-        verifiedWriter: writer == null ? null : BigInt.from(writer),
+        verifiedWriter: verifiedWriter,
       );
     }
     rethrow;
