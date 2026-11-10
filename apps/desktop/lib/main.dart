@@ -653,7 +653,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   VaultEntryInteraction? documentEntry;
   Object? _passwordSubmission;
-  bool get ownsSession => documentEntry == null;
   bool get entryBusy => documentEntry?.model.busy ?? false;
   bool get windowEntryBusy =>
       busy || (documentEntry?.model.busy ?? vaultOpenFlow.opening);
@@ -1016,7 +1015,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       mounted && !windowEntryBusy && !editing && !leaving && !creatingVault;
 
   bool canChangeVaultFromWindow() =>
-      canStartWindowEntryAction() && (ownsSession || !workspaceOpen);
+      canStartWindowEntryAction() && !workspaceOpen;
 
   Map<AppCommand, CommandBinding> windowEntryBindings() {
     final entry = documentEntry;
@@ -1309,7 +1308,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
     });
-    if (!ownsSession) {
+    if (documentEntry != null) {
       _inheritedSessionSubscription = ref.listenManual(
         windowSessionProvider.select((controller) => controller.value.session),
         (previous, current) {
