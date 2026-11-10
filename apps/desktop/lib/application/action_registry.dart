@@ -244,6 +244,8 @@ class ActionRegistry {
   CommandResult _publish(CommandResult result, Object? stamp) {
     try {
       if (isContextCurrent?.call(stamp) ?? true) onResult?.call(result);
+    } on UnimplementedError {
+      rethrow;
     } catch (_) {
       // UI stamp/sink failure cannot escape a fire-and-forget menu action,
       // publish stale feedback, recurse, or print the originating exception.

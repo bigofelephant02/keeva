@@ -26,6 +26,15 @@ void main() {
     await expectLater(registry.invokeArgument(argument, 1), throwsA(same(unavailable)));
   });
 
+  test('publishing a command result preserves an unimplemented capability error', () async {
+    final unavailable = UnimplementedError('Synthetic capability');
+    final registry = ActionRegistry({
+      AppCommand.open: const CommandBinding(enabled: _enabled, execute: _execute),
+    }, onResult: (_) => throw unavailable);
+
+    await expectLater(registry.invoke(AppCommand.open), throwsA(same(unavailable)));
+  });
+
   test(
     'existing and result-bearing bindings remain const constructible',
     () async {
