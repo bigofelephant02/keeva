@@ -1,16 +1,16 @@
 //! Document-provider entry adapter. Only encrypted staging files cross platforms.
 use crate::api::BridgeReadError as Error;
+#[cfg(unix)]
 use std::io::Read;
 
+#[cfg(unix)]
 fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
+    use std::os::unix::fs::OpenOptionsExt;
+
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     // A FIFO can block open before the regular-file check on any Unix host.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NONBLOCK);
-    }
+    options.custom_flags(libc::O_NONBLOCK);
     let file = options.open(path).map_err(|_| Error::NotFound)?;
     if !file.metadata().map_err(|_| Error::NotFound)?.is_file() {
         return Err(Error::InvalidDatabase);
@@ -32,13 +32,7 @@ fn same_document(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool 
         && before.ctime_nsec() == after.ctime_nsec()
 }
 
-#[cfg(not(unix))]
-fn same_document(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool {
-    after.is_file()
-        && before.len() == after.len()
-        && before.modified().is_ok_and(|time| after.modified().ok() == Some(time))
-}
-
+#[cfg(unix)]
 pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
     let mut file = open_regular_document(path)?;
@@ -73,6 +67,12 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
         let _ = host.source_revoke(source);
     }
     result
+}
+
+#[cfg(not(unix))]
+pub fn open(_owner: u64, _path: &str) -> Result<u64, Error> {
+    // TODO: Require a stable file identity and modification witness on this host.
+    Err(Error::Internal)
 }
 
 #[cfg(all(test, unix, feature = "local-product"))]
