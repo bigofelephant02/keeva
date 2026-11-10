@@ -2670,6 +2670,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         submission: submission,
         receipt: workspaceReceipt,
         isCurrent: valid,
+        saveRevision: (accepted) => saveBoundSession(
+          current,
+          expectedRevision: accepted,
+          isCommandCurrent: valid,
+          refreshHistory: false,
+        ),
         attachmentGrant: draftAttachmentsController.submissionGrant,
         onCommit: (accepted) => workspaceAcceptedEntryId = accepted.entryId,
         onAccepted: (_) => setState(() {
@@ -2696,12 +2702,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           break;
       }
       final created = workspaceCreating, acceptedId = workspaceAcceptedEntryId;
-      clearSavedMutation(workspaceReceipt);
       setState(() {
         draftAttachmentsController.saved(instance);
         retireWorkspace();
         editing = false;
-        dirty = pendingWorkspaceSave != null;
         clearSelection();
       });
       if (created) await loadGroups();

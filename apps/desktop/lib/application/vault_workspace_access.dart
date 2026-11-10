@@ -732,6 +732,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required DraftSubmission submission,
     required AcceptedMutationSaveCoordinator receipt,
     required bool Function() isCurrent,
+    required Future<void> Function(int revision) saveRevision,
     required void Function(WorkspaceCommitReceipt) onCommit,
     required void Function(int) onAccepted,
     DraftAttachmentGrant? attachmentGrant,
@@ -757,10 +758,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         );
         return committed.revision;
       },
-      save: (accepted) => saveDocument(
-        BigInt.from(accepted),
-        isCommandCurrent: current,
-      ),
+      save: saveRevision,
       onAccepted: onAccepted,
     );
   }
