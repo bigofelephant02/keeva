@@ -1024,11 +1024,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       canStartWindowEntryAction() && !workspaceOpen;
 
   Map<AppCommand, CommandBinding> windowEntryBindings() {
-    final entry = documentEntry;
     return vaultEntryCommands(
       canChangeSelection: canChangeVaultFromWindow,
       open: open,
-      hasOpenFeedback: () => entry?.error != null || error != null,
+      hasOpenFeedback: () => vaultAccessFeedback.message != null,
       create: newVault,
       canLock: () => mounted && (token != null || windowEntryBusy),
       lock: lock,
@@ -1554,6 +1553,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   int presentationFailureGeneration = 0;
   bool savedContentReloadAvailable = false;
   bool vaultReselectionAvailable = false;
+  ({String? message, bool canReselect}) get vaultAccessFeedback {
+    final entry = documentEntry;
+    if (entry != null && entry.error != null) {
+      return (message: entry.error, canReselect: entry.canReselect);
+    }
+    return (message: error, canReselect: error != null && vaultReselectionAvailable);
+  }
+
   bool get showPasswordError =>
       token == null && name != null &&
       error == invalidVaultPassword;
@@ -4578,7 +4585,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
-    final entry = documentEntry;
     if (services.readQuickUnlockContext != null) {
       final quickStamp =
           '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$windowEntryBusy/$editing/$leaving';
@@ -4628,14 +4634,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
     }
     final unlocked = workspaceAccess != null;
+    final feedback = vaultAccessFeedback;
     final access = VaultAccessPresentation(
       selection: sourceSelection,
       name: name,
       vaultTitle: vaultTitle,
       restoring: entryRestoring,
       busy: windowEntryBusy,
-      error: creatingVault && entry != null ? null : entry?.error ?? error,
-      canReselect: entry?.canReselect ?? vaultReselectionAvailable,
+      error: creatingVault ? null : feedback.message,
+      canReselect: !creatingVault && feedback.canReselect,
       password: password,
       unlock: editing ? null : unlock,
       canSwitchSelection: !leaving,
