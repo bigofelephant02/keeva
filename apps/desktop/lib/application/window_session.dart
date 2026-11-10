@@ -380,7 +380,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
-  bool consumeConflictExitApproval() {
+  bool _consumeConflictExitApproval() {
     final approved = _conflictExitApproval;
     _conflictExitApproval = null;
     return identical(approved, value);
@@ -391,10 +391,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool Function() isWindowActive,
     required Future<bool> Function(bool Function() isCurrent) prepareClose,
   }) async {
-    final operation = value.operation;
-    bool current() => !_disposed && isWindowActive() && value.accepts(operation);
+    final closing = value;
+    bool current() => !_disposed && isWindowActive() && identical(value, closing);
     if (!current()) return false;
-    if (conflictExit) return consumeConflictExitApproval();
+    if (conflictExit) return _consumeConflictExitApproval();
     return await prepareClose(current) && current();
   }
 

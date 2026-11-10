@@ -16,6 +16,25 @@ const session = BridgeUnlockState(
 );
 
 void main() {
+  test('close approval expires when the selection changes within the same operation', () async {
+    final controller = WindowSessionController();
+    addTearDown(controller.dispose);
+    final preparation = Completer<bool>();
+    final approval = controller.approveWindowClose(
+      conflictExit: false,
+      isWindowActive: () => true,
+      prepareClose: (_) => preparation.future,
+    );
+    final operation = controller.value.operation;
+    controller.publishSelection(const VaultLocation(
+      selection: 'replacement',
+      name: 'Replacement.kdbx',
+    ));
+    expect(controller.value.operation, operation);
+    preparation.complete(true);
+    expect(await approval, isFalse);
+  });
+
   test('refreshing the selected file retains its title and navigation', () {
     var resets = 0;
     final controller = WindowSessionController(resetNavigation: () => resets++);
