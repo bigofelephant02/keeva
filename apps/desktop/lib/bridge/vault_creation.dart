@@ -1,8 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 
 import '../platform/contracts.dart' show VaultLocation;
+import '../platform/filename_suggestion.dart';
 import '../platform/vault_creation_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'reconcile_output.dart';
@@ -78,18 +77,10 @@ PlatformException _failure(frb.BridgeVaultCreationError error) =>
     };
 
 String _suggestedFilename(String title) {
-  final buffer = StringBuffer();
-  var bytes = 0;
-  for (final rune in title.trim().runes) {
-    final character = rune < 32 || rune == 47 || rune == 92
-        ? '-'
-        : String.fromCharCode(rune);
-    final length = utf8.encode(character).length;
-    if (bytes + length > 240) break;
-    buffer.write(character);
-    bytes += length;
-  }
-  return '${buffer.isEmpty ? '我的密码库' : buffer}.kdbx';
+  final name = boundedFilenameSuggestion(
+    title.trim(), maxBytes: 240, replacement: 0x2d,
+  );
+  return '${name.isEmpty ? '我的密码库' : name}.kdbx';
 }
 
 /// Owns only a Rust encrypted candidate and the exact platform destination.

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
+import 'filename_suggestion.dart';
 
 typedef AttachmentExportScope = ({
   int host,
@@ -90,23 +91,9 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
 }
 
 String _outputSuggestion(String name) {
-  final output = StringBuffer();
-  var bytes = 0;
-  for (final rune in name.runes) {
-    final safe = rune == 0x2f || rune == 0x5c || rune < 0x20 || rune == 0x7f
-        ? 0x5f
-        : rune;
-    final width = switch (safe) {
-      < 0x80 => 1,
-      < 0x800 => 2,
-      < 0x10000 => 3,
-      _ => 4,
-    };
-    if (bytes + width > 255) break;
-    output.writeCharCode(safe);
-    bytes += width;
-  }
-  final suggested = output.toString();
+  final suggested = boundedFilenameSuggestion(
+    name, maxBytes: 255, replacement: 0x5f,
+  );
   return suggested.isEmpty || suggested == '.' || suggested == '..'
       ? '附件'
       : suggested;
