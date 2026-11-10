@@ -363,7 +363,7 @@ private final class LocalHandle: @unchecked Sendable {
     let token: KlSessionToken
     private let ownershipMutex = NSLock()
     private var ownsContext: Bool
-    init(host: UInt64, context: UInt64, token: KlSessionToken, ownsContext: Bool = true) {
+    init(host: UInt64, context: UInt64, token: KlSessionToken, ownsContext: Bool) {
         self.host = host; self.context = context; self.token = token; self.ownsContext = ownsContext
     }
     func claimContextOwnership() { ownershipMutex.lock(); ownsContext = true; ownershipMutex.unlock() }
@@ -432,6 +432,7 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             vaultAccess.removeRevocationObserver(first); owner.revoke(authority); throw error
         }
     }
+    #if KEEPLUNE_LEGACY_HARNESS
     static func adoptRestored(host: UInt64, token: KlSessionToken, context: UInt64, authority: UInt64,
                               vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
                               recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
@@ -442,9 +443,10 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         guard state.authority == authority,
               kl_session_status(host, token.handle, &session) == KL_OK,
               session.unlocked == 1, session.epoch == token.epoch else { throw FileAccessFailure.revoked }
-        return try Self(owner: LocalHandle(host: host, context: context, token: token), authority: authority,
+        return try Self(owner: LocalHandle(host: host, context: context, token: token, ownsContext: true), authority: authority,
                         vaultAccess: vaultAccess, vault: vault, recoveryAccess: recoveryAccess, recovery: recovery)
     }
+    #endif
     var writerHandle: UInt64 { owner.context }
     var transportIdentity: NativeWriterTransportIdentity {
         NativeWriterTransportIdentity(host: owner.host, writer: owner.context,
