@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 
 import '../platform/document_files.dart';
+import '../src/rust/api.dart' show BridgeVaultUnlock;
 import 'vault_unlock.dart'
     show
         VaultUnlockReceipt,
+        abandonUnpublishedUnlock,
         abandonVaultUnlockReceipt,
         authenticateSubmittedSave,
         recoveredVaultUnlock,
@@ -24,6 +26,7 @@ Future<VaultUnlockReceipt> unlockRecoveredDocument({
   if (!isCurrent()) throw stale();
   final registration = await access.openRestoreScope(selection, host, source);
   VaultUnlockReceipt? accepted;
+  BridgeVaultUnlock? returned;
   try {
     final registrationHandle = BigInt.from(registration);
     final receipt = await authenticateSubmittedSave(
@@ -34,6 +37,7 @@ Future<VaultUnlockReceipt> unlockRecoveredDocument({
       isCurrent: isCurrent,
     );
     final unlock = recoveredVaultUnlock(receipt);
+    returned = unlock;
     final session = verifyVaultUnlockSession(
       unlock,
       host: host,
@@ -53,7 +57,11 @@ Future<VaultUnlockReceipt> unlockRecoveredDocument({
   } catch (_) {
     final rejected = accepted;
     accepted = null;
-    if (rejected != null) await abandonVaultUnlockReceipt(rejected);
+    if (rejected != null) {
+      await abandonVaultUnlockReceipt(rejected);
+    } else if (returned case final unlock?) {
+      await abandonUnpublishedUnlock(unlock, host: host, source: source);
+    }
     rethrow;
   } finally {
     try {

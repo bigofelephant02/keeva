@@ -224,12 +224,8 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
     final session = verifiedSession;
     if (session != null) {
       await abandonVaultUnlockReceipt(receipt(session));
-    } else if (_matchesUnlockReceipt(result, host, source)) {
-      await _abandonRustUnlock(
-        host: host,
-        handle: result.sessionHandle,
-        epoch: result.epoch,
-      );
+    } else {
+      await abandonUnpublishedUnlock(result, host: host, source: source);
     }
     rethrow;
   }
@@ -471,6 +467,21 @@ Future<void> abandonVaultUnlockReceipt(VaultUnlockReceipt result) {
     epoch: BigInt.from(session.epoch),
     writer: writer == null ? null : BigInt.from(writer),
     authority: authority == null ? null : BigInt.from(authority),
+  );
+}
+
+/// An unpublishable receipt can retire its own session without trusting any
+/// unverified writer fields or converting Rust handles to platform integers.
+Future<void> abandonUnpublishedUnlock(
+  frb.BridgeVaultUnlock receipt, {
+  required BigInt host,
+  required BigInt source,
+}) async {
+  if (!_matchesUnlockReceipt(receipt, host, source)) return;
+  await _abandonRustUnlock(
+    host: host,
+    handle: receipt.sessionHandle,
+    epoch: receipt.epoch,
   );
 }
 
