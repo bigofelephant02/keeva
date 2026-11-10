@@ -205,22 +205,24 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
     })
 }
 
+fn destroy_host(handle: u64) -> Result<(), CoreError> {
+    let host = hosts().remove(handle)?;
+    protected_keychain::registration::clear(Some(handle), None, true);
+    #[cfg(all(unix, feature = "local-product"))]
+    typed_quick::clear(Some(handle), None);
+    #[cfg(all(unix, feature = "local-product"))]
+    protected_keychain::workspace::clear(Some(handle), None);
+    typed_website::clear_host(Some(handle));
+    typed_unlock::attempts::clear(Some(handle));
+    #[cfg(all(unix, feature = "local-product"))]
+    local::remove_host(handle);
+    host.shutdown();
+    Ok(())
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
-    guard(|| {
-        let host = hosts().remove(handle).map_err(Status::from)?;
-        protected_keychain::registration::clear(Some(handle), None, true);
-        #[cfg(all(unix, feature = "local-product"))]
-        typed_quick::clear(Some(handle), None);
-        #[cfg(all(unix, feature = "local-product"))]
-        protected_keychain::workspace::clear(Some(handle), None);
-        typed_website::clear_host(Some(handle));
-        typed_unlock::attempts::clear(Some(handle));
-        #[cfg(all(unix, feature = "local-product"))]
-        local::remove_host(handle);
-        host.shutdown();
-        Ok(())
-    })
+    guard(|| destroy_host(handle).map_err(Status::from))
 }
 
 #[unsafe(no_mangle)]

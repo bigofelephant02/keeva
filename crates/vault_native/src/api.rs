@@ -1797,7 +1797,8 @@ mod tests {
         let second = super::super::hosts().create().unwrap();
         assert!(super::host_state_typed(first).is_ok());
         assert!(super::host_state_typed(second).is_ok());
-        super::super::hosts().remove(first).unwrap();
+        super::close_document_host(first).unwrap();
+        super::close_document_host(first).unwrap();
         assert!(matches!(
             super::host_state_typed(first),
             Err(super::BridgeReadError::InvalidHandle)
@@ -2443,10 +2444,9 @@ pub fn create_document_host() -> Result<u64, BridgeReadError> {
 }
 #[flutter_rust_bridge::frb(sync)]
 pub fn close_document_host(host_handle: u64) -> Result<(), BridgeReadError> {
-    match super::kl_host_destroy(host_handle) {
-        status if status == super::Status::Ok as u32
-            || status == super::Status::InvalidHandle as u32 => Ok(()),
-        _ => Err(BridgeReadError::Internal),
+    match super::destroy_host(host_handle) {
+        Ok(()) | Err(vault_domain::CoreError::InvalidHandle) => Ok(()),
+        Err(error) => Err(error.into()),
     }
 }
 pub fn open_document_source(
