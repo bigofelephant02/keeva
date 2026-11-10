@@ -398,7 +398,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         if (!current()) return null;
         return await use(() async {
           final revisionAccepted = await addEntryAttachment(
-            session, revision, id, token, access: access, isCurrent: current,
+            session, revision, id, token,
+            scope: SafeWriteScope(request: staging.request), isCurrent: current,
           );
           accepted = true;
           if (current()) onAccepted?.call(revisionAccepted);

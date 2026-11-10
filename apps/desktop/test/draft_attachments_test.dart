@@ -5,7 +5,7 @@ import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/attachment_staging_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
-import 'package:keeplune/src/rust/api.dart' show BridgeSafeSavePolicy;
+import 'package:keeplune/src/rust/api.dart' show BridgeSafeSavePolicy, BridgeSafeSaveRequest;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/draft_attachments.dart';
@@ -19,6 +19,9 @@ const item = DraftAttachment(
 );
 
 class _Picker implements AttachmentStagingAccess {
+  @override
+  BridgeSafeSaveRequest get request => throw StateError('No Rust grant for this picker');
+
   final result = Completer<Map<String, dynamic>?>();
   final discarded = <String>[];
 

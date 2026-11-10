@@ -45,9 +45,14 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   void Function(WorkspaceCommitReceipt)? onCommitted,
 }) async {
   Future<WorkspaceCommitReceipt> submit() async {
+    final scope = await prepareSafeWriteScope(
+      session,
+      isCurrent: isCurrent,
+      access: access,
+    );
     final receipt = await _commitEntryWorkspace(
       session, expectedRevision, _workspacePayload(submission),
-      access: access, isCurrent: isCurrent,
+      scope: scope, isCurrent: isCurrent,
     );
     if (isCurrent()) onCommitted?.call(receipt);
     return receipt;
@@ -103,16 +108,11 @@ Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
   BridgeUnlockState session,
   int expectedRevision,
   frb.BridgeEntryWorkspace workspace, {
-  required SafeWriteAccess access,
+  required SafeWriteScope scope,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  final scope = await prepareSafeWriteScope(
-    session,
-    isCurrent: isCurrent,
-    access: access,
-  );
-  _current(isCurrent);
+  scope.requireSession(session);
   try {
     final result = await frb.commitEntryWorkspace(
       request: scope.request,
@@ -142,7 +142,7 @@ Future<int> addEntryAttachment(
   int expectedRevision,
   String id,
   String attachmentToken, {
-  required SafeWriteAccess access,
+  required SafeWriteScope scope,
   required bool Function() isCurrent,
 }) async {
   final receipt = await _commitEntryWorkspace(
@@ -154,7 +154,7 @@ Future<int> addEntryAttachment(
       removeAttachments: const [],
       attachmentTokens: [attachmentToken],
     ),
-    access: access,
+    scope: scope,
     isCurrent: isCurrent,
   );
   return receipt.revision;

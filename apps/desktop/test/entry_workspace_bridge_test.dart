@@ -267,7 +267,7 @@ void main() {
           7,
           'entry',
           'opaque-token',
-          access: macosSafeWriteAccess,
+          scope: await macosSafeWriteAccess.scope(session),
           isCurrent: () => current,
         ),
         8,

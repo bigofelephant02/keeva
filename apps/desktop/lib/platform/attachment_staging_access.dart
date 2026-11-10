@@ -4,6 +4,7 @@ import '../src/rust/api.dart' as rust;
 
 /// The platform picks and reads the file. Dart receives only opaque metadata.
 abstract interface class AttachmentStagingAccess {
+  rust.BridgeSafeSaveRequest get request;
   Future<Map<Object?, Object?>?> select();
   /// Revokes the token against the original Rust grant.
   Future<void> discard(List<String> tokens);
@@ -17,6 +18,7 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
       : _selectMethod = 'stageDocumentAttachment';
 
   final MethodChannel channel;
+  @override
   final rust.BridgeSafeSaveRequest request;
   final String _selectMethod;
   Map<String, int> get _identity => {
