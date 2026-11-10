@@ -228,8 +228,7 @@ impl HistoryLedger {
     }
     pub fn state(&self, status: SaveStatus) -> StructuralHistoryState {
         let clean = self.cursor != u64::MAX
-            && status.phase == SavePhase::Clean
-            && status.revision == status.saved_revision
+            && status.is_clean_at(status.revision)
             && self.pending.is_none();
         StructuralHistoryState {
             revision: status.revision,
@@ -427,10 +426,7 @@ impl CoreHost {
         let record = {
             let state = self.state()?;
             let b = binding(&state, id, token)?;
-            if b.phase != SavePhase::Clean
-                || b.revision != expected_revision
-                || b.revision != b.saved_revision
-            {
+            if !b.status(id).is_clean_at(expected_revision) {
                 return Err(CoreError::Conflict);
             }
             b.history.selected(direction, cursor)?
@@ -454,10 +450,7 @@ impl CoreHost {
         let record = {
             let state = self.state()?;
             let b = binding(&state, id, token)?;
-            if b.phase != SavePhase::Clean
-                || b.revision != expected_revision
-                || b.revision != b.saved_revision
-            {
+            if !b.status(id).is_clean_at(expected_revision) {
                 return Err(CoreError::Conflict);
             }
             b.history.selected(direction, cursor)?

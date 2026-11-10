@@ -89,6 +89,18 @@ struct Binding {
     #[cfg(feature = "local-write")]
     history: structural_history::HistoryLedger,
 }
+impl Binding {
+    fn status(&self, id: u64) -> SaveStatus {
+        SaveStatus {
+            binding: id,
+            authority: self.authority,
+            phase: self.phase,
+            revision: self.revision,
+            saved_revision: self.saved_revision,
+            attempt: self.attempt,
+        }
+    }
+}
 #[derive(Clone, Copy)]
 struct Attempt {
     ticket: SaveTicket,
@@ -175,14 +187,7 @@ impl Ledger {
     }
     fn status(&self, id: u64) -> Result<SaveStatus, CoreError> {
         let binding = self.bindings.get(&id).ok_or(CoreError::InvalidHandle)?;
-        Ok(SaveStatus {
-            binding: id,
-            authority: binding.authority,
-            phase: binding.phase,
-            revision: binding.revision,
-            saved_revision: binding.saved_revision,
-            attempt: binding.attempt,
-        })
+        Ok(binding.status(id))
     }
 }
 fn session(state: &HostState, token: SessionToken) -> Result<&crate::Session, CoreError> {

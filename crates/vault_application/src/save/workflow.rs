@@ -538,9 +538,7 @@ impl CoreHost {
                     return Err(CoreError::Conflict);
                 }
                 if let Some(admission) = history_admission {
-                    if current.phase != SavePhase::Clean
-                        || current.revision != current.saved_revision
-                    {
+                    if !current.status(id).is_clean_at(current.revision) {
                         return Err(CoreError::Conflict);
                     }
                     current.history.admit(admission)?;

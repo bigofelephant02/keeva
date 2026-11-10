@@ -11,11 +11,7 @@ fn saved_location_check(
     if authority == 0 || current.authority != authority {
         return Err(CoreError::StaleEpoch);
     }
-    if current.phase != SavePhase::Clean
-        || current.attempt.is_some()
-        || current.revision != revision
-        || current.saved_revision != revision
-    {
+    if !current.status(id).is_clean_at(revision) || current.attempt.is_some() {
         return Err(CoreError::Conflict);
     }
     Ok(())
@@ -173,7 +169,7 @@ impl CoreHost {
         if b.authority != authority {
             return Err(CoreError::StaleEpoch);
         }
-        let status = state.saves.status(id)?;
+        let status = b.status(id);
         if !status.is_clean_at(expected_revision) || b.base != actual || b.attempt.is_some() {
             return Err(CoreError::Conflict);
         }
