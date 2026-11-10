@@ -88,8 +88,8 @@ typedef SessionSaveAccessFactory = SafeWriteAccess Function(
   ReadSavePolicy readPolicy,
 );
 
-class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
-  const ChannelSafeWriteAccess(this.channel, this.readPolicy);
+class MacosSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefresh {
+  const MacosSafeWriteAccess(this.channel, this.readPolicy);
 
   final MethodChannel channel;
   @override
@@ -153,14 +153,7 @@ class ChannelSafeWriteAccess implements SafeWriteAccess, SavedLocationRefresh {
       throw UnimplementedError('Saved location refresh is not registered for this host');
     }
   }
-}
-
-class MacosSafeWriteAccess extends ChannelSafeWriteAccess
-    implements AttachmentWriteAccess {
-  const MacosSafeWriteAccess(super.channel, super.readPolicy);
-
   @override
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async =>
       ChannelAttachmentStagingAccess(channel, (await scope(session)).request);
-
 }
