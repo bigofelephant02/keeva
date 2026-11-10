@@ -101,7 +101,7 @@ void main() {
   for (final configured in [false, true]) {
     for (final capable in [false, true]) {
       testWidgets(
-        'Touch ID is conditional and primary password remains available: $configured/$capable',
+        'Biometric unlock is conditional and primary password remains available: $configured/$capable',
         (tester) async {
           final core = QuickCore()
             ..configured = configured
@@ -174,7 +174,7 @@ void main() {
   );
   for (final failure in [null, 'cancelled', 'authenticationFailed']) {
     testWidgets(
-      'one Touch ID action uses ordinary attempt lifecycle and falls back to primary: $failure',
+      'one biometric unlock action uses ordinary attempt lifecycle and falls back to primary: $failure',
       (tester) async {
         final core = QuickCore()
           ..configured = true
@@ -202,7 +202,7 @@ void main() {
             'Unsubmitted primary input',
           );
           expect(
-            find.text('暂时无法使用 Touch ID，请使用主密码解锁。'),
+            find.text('暂时无法使用生物识别，请使用主密码解锁。'),
             failure == 'cancelled' ? findsNothing : findsOneWidget,
           );
         }
@@ -430,7 +430,7 @@ void main() {
       final passwordRect = tester.getRect(password),
           unlockRect = tester.getRect(unlock);
       expect(rawQuick.hitTestable(), findsNothing);
-      expect(find.semantics.byLabel('使用 Touch ID'), findsNothing);
+      expect(find.semantics.byLabel('使用生物识别'), findsNothing);
       expect(tester.widget<KButton>(rawQuick).onPressed, isNull);
       for (var index = 0; index < 4; index++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -454,13 +454,13 @@ void main() {
       expect(tester.getRect(unlock), unlockRect);
       expect(FocusManager.instance.primaryFocus, same(focus));
       expect(tester.getTopLeft(rawQuick).dy, greaterThan(unlockRect.bottom));
-      expect(find.semantics.byLabel('使用 Touch ID'), findsOneWidget);
+      expect(find.semantics.byLabel('使用生物识别'), findsOneWidget);
       core.capable = false;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(rawQuick.hitTestable(), findsNothing);
-      expect(find.semantics.byLabel('使用 Touch ID'), findsNothing);
+      expect(find.semantics.byLabel('使用生物识别'), findsNothing);
       expect(tester.getRect(password), passwordRect);
       expect(tester.getRect(unlock), unlockRect);
       expect(FocusManager.instance.primaryFocus, same(focus));

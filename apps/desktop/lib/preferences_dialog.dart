@@ -412,7 +412,7 @@ class PreferencesForm extends StatelessWidget {
         KSwitchRow(
           key: const Key('quick-unlock-preference'),
           contentPadding: EdgeInsets.zero,
-          title: const Text('使用 Touch ID 解锁当前密码库'),
+          title: const Text('使用生物识别 解锁当前密码库'),
           subtitle: Text(
             quickUnlock?.working == true
                 ? '正在处理…'
@@ -423,7 +423,7 @@ class PreferencesForm extends StatelessWidget {
                 : !quickUnlockAvailable!
                 ? 'Touch ID 当前不可用，请使用主密码。'
                 : quickUnlock?.canEnable == true
-                ? '开启后可使用 Touch ID，主密码始终可用。'
+                ? '开启后可使用生物识别，主密码始终可用。'
                 : '请先用主密码解锁密码库。',
           ),
           value: quickUnlock?.configured == true,

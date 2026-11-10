@@ -105,7 +105,7 @@ class VaultAccessPresentation {
               maintainAnimation: true,
               maintainSize: true,
               child: KButton(
-                '使用 Touch ID',
+                '使用生物识别',
                 key: const Key('quick-unlock'),
                 onPressed: showQuickUnlock && !busy ? quickUnlock : null,
                 icon: Icons.fingerprint,

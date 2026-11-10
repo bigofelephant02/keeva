@@ -26,7 +26,7 @@ PlatformException quickUnlockError(Object error) {
   }
   return PlatformException(
     code: 'quick_unlock',
-    message: '暂时无法使用 Touch ID，请使用主密码解锁。',
+    message: '暂时无法使用生物识别，请使用主密码解锁。',
   );
 }
 
