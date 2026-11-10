@@ -1743,12 +1743,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             cleanupRecovery: services.recoveryCleanupAccess,
             closeOnFailure: null,
             authenticate: authenticate,
-            authenticateRecovery: authenticateRecovery,
-            prepareRecoveryWrite: (selection, isCurrent) => authorizeSelectedEditing(
-              selection: selection,
-              session: null,
-              isCommandCurrent: isCurrent,
-            ),
+            prepareRecoveryAuthentication: authenticateRecovery == null
+                ? null
+                : (selection, isCurrent) async {
+                    final authorized = await authorizeSelectedEditing(
+                      selection: selection,
+                      session: null,
+                      isCommandCurrent: isCurrent,
+                    );
+                    if (!authorized || !isCurrent()) return null;
+                    return () => authenticateRecovery(selection, isCurrent);
+                  },
           ),
           onConflict: (current) =>
               resolveSaveConflict(started, isCommandCurrent: current),

@@ -473,7 +473,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           throw StateError('Document unlock requires an adopted Rust source');
         }
         final owner = prepared.host, source = prepared.source;
-        DocumentRestoreAccess? restoreAccess;
         final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
         adopted = prepared;
         return (
@@ -483,16 +482,23 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               ? null
               : (selection) => directories.borrowCleanup(cleanup, selection),
           closeOnFailure: closePreparedSource,
-          prepareRecoveryWrite: (_, current) async {
-            if (!current()) return false;
+          prepareRecoveryAuthentication: (selection, current) async {
+            if (!current()) return null;
             if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
               // TODO: Implement recovery writer grants on remaining hosts.
               throw UnimplementedError(
                 'Document recovery save access is not configured for this host',
               );
             }
-            restoreAccess = recovery;
-            return true;
+            final DocumentRestoreAccess access = recovery;
+            return () => unlockRecoveredDocument(
+              host: owner,
+              source: source,
+              selection: selection,
+              password: password,
+              access: access,
+              isCurrent: current,
+            );
           },
           authenticate: (selection, isCurrent) => unlockDocumentVault(
             host: owner,
@@ -503,14 +509,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               DocumentEditingAccess access when editingSaveAccess != null => access,
               _ => null,
             },
-            isCurrent: isCurrent,
-          ),
-          authenticateRecovery: (selection, isCurrent) => unlockRecoveredDocument(
-            host: owner,
-            source: source,
-            selection: selection,
-            password: password,
-            access: restoreAccess!,
             isCurrent: isCurrent,
           ),
         );

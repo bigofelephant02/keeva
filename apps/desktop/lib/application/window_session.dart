@@ -81,8 +81,10 @@ typedef PreparedUnlockSource = ({
   RecoveryDirectoryAccess? cleanupRecovery,
   void Function()? closeOnFailure,
   VaultAuthentication authenticate,
-  VaultAuthentication? authenticateRecovery,
-  Future<bool> Function(String, bool Function()) prepareRecoveryWrite,
+  Future<Future<VaultUnlockReceipt> Function()?> Function(
+    String selection,
+    bool Function() isCurrent,
+  )? prepareRecoveryAuthentication,
 });
 
 typedef UnlockedWorkspaceFactory = RustVaultWorkspaceAccess Function(
@@ -336,20 +338,23 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         await onConflict(current);
         return null;
       }
-      if (route == VaultUnlockRoute.resumeSubmittedSave) {
-        if (source.authenticateRecovery == null) {
+      final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
+      final Future<VaultUnlockReceipt> Function() authenticateSelected;
+      if (restoring) {
+        final prepare = source.prepareRecoveryAuthentication;
+        if (prepare == null) {
           throw PlatformException(
             code: 'quick_unlock',
             message: '请使用主密码解锁，以完成上次修改。',
           );
         }
-        if (!await source.prepareRecoveryWrite(selection, current) || !current()) {
-          return null;
-        }
+        final authenticate = await prepare(selection, current);
+        if (authenticate == null || !current()) return null;
+        authenticateSelected = authenticate;
+      } else {
+        authenticateSelected = () => source.authenticate(selection, current);
       }
       if (!current()) return null;
-      final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
-      final authenticateSelected = restoring ? source.authenticateRecovery! : source.authenticate;
       var authenticationStarted = false;
       var recoveryAuthenticationConflict = false;
       final VaultUnlockReceipt? receipt;
@@ -358,7 +363,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           authenticate: () async {
             authenticationStarted = true;
             try {
-              return await authenticateSelected(selection, current);
+              return await authenticateSelected();
             } on PlatformException catch (failure) {
               recoveryAuthenticationConflict = restoring && failure.code == 'core_10';
               rethrow;
