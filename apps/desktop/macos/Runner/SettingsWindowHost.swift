@@ -79,8 +79,10 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         }
         self.chooseBackupLocation(main, operation: operation, result: result)
       case "useDefaultBackupLocation":
-        guard let operation = self.backupOperation(call.arguments),
-              self.backupLocationPanel == nil, main.canUseCommands else {
+        guard let operation = self.backupOperation(call.arguments) else {
+          result(FlutterError(code: "stale", message: nil, details: nil)); return
+        }
+        guard self.backupLocationPanel == nil, main.canUseCommands else {
           result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
         }
         do {
