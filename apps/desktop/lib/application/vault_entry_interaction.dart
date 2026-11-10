@@ -35,7 +35,6 @@ class VaultEntryInteraction {
     required this.password,
     required this.creationDialog,
     required this.isCreating,
-    required this.setCreating,
     required this.changed,
   });
 
@@ -45,7 +44,6 @@ class VaultEntryInteraction {
   final VoidCallback changed;
   final VaultCreationDialogFlow creationDialog;
   final bool Function() isCreating;
-  final ValueChanged<bool> setCreating;
   bool _disposed = false;
   bool get mounted => !_disposed && context.mounted;
   bool get canPop => !isCreating() && !model.busy;
@@ -83,30 +81,6 @@ class VaultEntryInteraction {
   Future<bool> open() {
     back();
     return model.open();
-  }
-
-  Future<void> createVault() async {
-    back();
-    setCreating(true);
-    changed();
-    try {
-      await creationDialog.show(context, (title, password, formCurrent) async {
-        final outcome = await model.create(
-          title,
-          password,
-          formIsCurrent: () => mounted && formCurrent(),
-        );
-        if (!mounted || !formCurrent()) return null;
-        return (outcome: outcome, error: model.error);
-      });
-    } finally {
-      try {
-        model.cancelCreation();
-      } finally {
-        setCreating(false);
-        if (mounted) changed();
-      }
-    }
   }
 
   VaultAccessPresentation access(Future<void> Function(String)? unlock) => VaultAccessPresentation(

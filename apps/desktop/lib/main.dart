@@ -1023,7 +1023,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           (entry?.canChangeVault ?? true),
       open: entry?.open ?? open,
       hasOpenFeedback: () => (entry == null ? error : entry.model.error) != null,
-      create: entry?.createVault ?? newVault,
+      create: newVault,
       canLock: () => mounted && (entry?.canLock ?? (token != null || busy)),
       lock: lock,
     );
@@ -1298,7 +1298,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       password: password,
       creationDialog: creationDialog,
       isCreating: () => creatingVault,
-      setCreating: (creating) => creatingVault = creating,
       changed: () {
         if (!mounted) return;
         setState(() {});
@@ -3080,16 +3079,45 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> newVault() async {
+    final entry = documentEntry;
+    if (!canChangeVaultFromWindow() || entry?.canChangeVault == false) return;
+    entry?.back();
+    setState(() => creatingVault = true);
+    try {
+      if (entry == null) {
+        await createScopedVault();
+      } else {
+        final model = entry.model;
+        try {
+          await creationDialog.show(context, (title, password, formCurrent) async {
+            final outcome = await model.create(
+              title,
+              password,
+              formIsCurrent: () => mounted && formCurrent(),
+            );
+            if (!mounted || !formCurrent()) return null;
+            return (outcome: outcome, error: model.error);
+          });
+        } finally {
+          model.cancelCreation();
+        }
+      }
+    } finally {
+      creatingVault = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> createScopedVault() async {
     final access = ref.read(platformServicesProvider).vaultCreationAccess;
     if (access == null) {
       // TODO: Implement the create-only destination contract on remaining hosts.
       throw UnimplementedError('VaultCreationAccess is not configured for this host');
     }
     final openFlow = vaultOpenFlow;
-    if (!canChangeLocalVault() || openFlow.opening) return;
+    if (openFlow.opening) return;
     var started = operation;
     bool current() => mounted && started == operation;
-    setState(() => creatingVault = true);
     try {
       final currentIntent = await openFlow.prepareSelectionChange(isCurrent: current);
       if (currentIntent == null || !currentIntent()) return;
@@ -3114,13 +3142,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } on PlatformException catch (issue) {
       if (current()) setState(() => failure(issue));
     } finally {
-      creatingVault = false;
-      if (mounted) {
-        setState(() {
-          if (operation != started) return;
-          editing = false;
-        });
-      }
+      if (current()) setState(() => editing = false);
     }
   }
 
