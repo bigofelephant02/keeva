@@ -303,7 +303,7 @@ fn staged_attachment_tokens_are_cleared_on_native_lifecycle_and_late_candidate_i
     let _gate = crate::ABI_TEST_GATE
         .lock()
         .unwrap_or_else(|p| p.into_inner());
-    for action in ["lock", "sessions", "all", "revoke", "close", "destroy"] {
+    for action in ["lock", "sessions", "all", "revoke", "close", "destroy", "typed-close"] {
         let f = fixture();
         let r = f.request();
         let n = revision(&f);
@@ -328,6 +328,11 @@ fn staged_attachment_tokens_are_cleared_on_native_lifecycle_and_late_candidate_i
                     "revoke" => kl_local_revoke(r.host_handle, r.writer, authority),
                     "close" => kl_local_close(r.host_handle, r.writer),
                     "destroy" => kl_host_destroy(r.host_handle),
+                    "typed-close" => {
+                        crate::api::abandon_vault_unlock(r.host_handle, r.session_handle, r.epoch)
+                            .unwrap();
+                        0
+                    }
                     _ => unreachable!(),
                 };
                 assert_eq!(code, 0);

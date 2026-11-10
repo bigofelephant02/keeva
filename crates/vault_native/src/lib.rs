@@ -714,29 +714,35 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
 
 /// Close only the exact accepted epoch after a platform adoption failure. A
 /// stale cleanup never closes a later session epoch or clears its capabilities.
+fn close_session_token(host_handle: u64, token: SessionToken) -> Result<(), CoreError> {
+    let close = || {
+        hosts().get(host_handle)?.close_token(token)?;
+        typed_website::clear_session(host_handle, token.handle);
+        #[cfg(all(unix, feature = "local-product"))]
+        local::clear_staged_session(host_handle, token.handle);
+        Ok(())
+    };
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        local::attachment_lifecycle(close)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        close()
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_session_close_token(host_handle: u64, token: KlSessionToken) -> u32 {
     guard(|| {
-        let close = || {
-            host(host_handle)?
-                .close_token(SessionToken {
-                    handle: token.handle,
-                    epoch: token.epoch,
-                })
-                .map_err(Status::from)?;
-            typed_website::clear_session(host_handle, token.handle);
-            #[cfg(all(unix, feature = "local-product"))]
-            local::clear_staged_session(host_handle, token.handle);
-            Ok(())
-        };
-        #[cfg(all(unix, feature = "local-product"))]
-        {
-            local::attachment_lifecycle(close)
-        }
-        #[cfg(not(all(unix, feature = "local-product")))]
-        {
-            close()
-        }
+        close_session_token(
+            host_handle,
+            SessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            },
+        )
+        .map_err(Status::from)
     })
 }
 

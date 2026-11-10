@@ -236,11 +236,13 @@ pub(crate) fn finish_token(
 }
 
 pub(crate) fn abandon(owner: u64, session: u64, epoch: u64) -> Result<(), BridgeUnlockError> {
-    let host = crate::hosts().get(owner).map_err(error)?;
-    host.close_token(SessionToken {
-        handle: session,
-        epoch,
-    })
+    crate::close_session_token(
+        owner,
+        SessionToken {
+            handle: session,
+            epoch,
+        },
+    )
     .map_err(error)
 }
 #[cfg(test)]

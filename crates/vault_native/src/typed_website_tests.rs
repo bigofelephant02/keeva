@@ -233,7 +233,7 @@ fn bounds_parameters_and_callback_failure_are_fail_closed_and_one_shot() {
 #[test]
 fn lifecycle_before_and_after_read_never_invokes_callback() {
     let _gate = gate();
-    for phase in 0..7 {
+    for phase in 0..8 {
         let f = Fixture::new("https://synthetic.invalid/");
         let launch = f.prepare().unwrap();
         let mut probe = Probe::default();
@@ -253,6 +253,10 @@ fn lifecycle_before_and_after_read_never_invokes_callback() {
                 let host = f.host.clone();
                 AFTER_READ
                     .with(|hook| *hook.borrow_mut() = Some(Box::new(move || host.shutdown())));
+            }
+            6 => {
+                crate::api::abandon_vault_unlock(f.owner, f.token.handle, f.token.epoch).unwrap();
+                assert!(!TICKETS.lock().unwrap().contains_key(&f.owner));
             }
             _ => {
                 let source = f.host.source_create().unwrap();
