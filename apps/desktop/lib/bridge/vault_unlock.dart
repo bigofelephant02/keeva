@@ -140,31 +140,12 @@ Future<frb.BridgeRecoveryUnlock> authenticateSubmittedSave({
   }
 }
 
-/// Rust owns the password attempt. Hosts with an existing attempt supply its
-/// registration. For a document source Rust owns registration and claim.
-Future<frb.BridgeVaultUnlock> authenticateVaultPassword({
-  required BigInt host,
-  required BigInt source,
-  required String password,
-  required bool requestEditable,
-  BigInt? registeredAttempt,
-}) async {
+/// Map authentication failures consistently for both file authorities.
+Future<frb.BridgeVaultUnlock> _authenticatePassword(
+  Future<frb.BridgeVaultUnlock> Function() authenticate,
+) async {
   try {
-    if (registeredAttempt == null) {
-      return await frb.unlockDocumentSource(
-        hostHandle: host,
-        sourceHandle: source,
-        password: password,
-        requestEditable: requestEditable,
-      );
-    }
-    return await frb.unlockVault(
-      hostHandle: host,
-      sourceHandle: source,
-      unlockAttempt: registeredAttempt,
-      password: password,
-      requestEditable: requestEditable,
-    );
+    return await authenticate();
   } on UnimplementedError {
     rethrow;
   } on PlatformException {
@@ -196,12 +177,12 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent()) throw _staleUnlock();
-  final result = await authenticateVaultPassword(
-    host: host,
-    source: source,
+  final result = await _authenticatePassword(() => frb.unlockDocumentSource(
+    hostHandle: host,
+    sourceHandle: source,
     password: password,
     requestEditable: editingAccess != null,
-  );
+  ));
   frb.BridgeEditingAuthorization? authorization;
   try {
     final session = verifyVaultUnlockSession(
@@ -252,13 +233,13 @@ Future<VaultUnlockReceipt> unlockVaultWithPassword({
   prepare: access.prepareOrdinary,
   cancelPreparation: access.cancelOrdinaryPreparation,
   authenticate: (scope, host, source) async => (
-    unlock: await authenticateVaultPassword(
-      host: host,
-      source: source,
-      registeredAttempt: BigInt.from(scope.unlockAttempt),
+    unlock: await _authenticatePassword(() => frb.unlockVault(
+      hostHandle: host,
+      sourceHandle: source,
+      unlockAttempt: BigInt.from(scope.unlockAttempt),
       password: password,
       requestEditable: scope.requestEditable,
-    ),
+    )),
     verifyRecovery: null,
   ),
 );
