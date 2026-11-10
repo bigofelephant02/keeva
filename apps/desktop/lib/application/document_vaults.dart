@@ -224,10 +224,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<bool> _run(
-    Future<void> Function(bool Function() isCurrent) action,
-  ) async {
+    Future<void> Function(bool Function() isCurrent) action, {
+    bool advanceSession = false,
+  }) async {
     if (_disposed || busy) return false;
-    final generation = _generation;
+    final generation = advanceSession
+        ? _windowSession.advanceKeepingWorkspace()
+        : _generation;
     bool current() => !_disposed && generation == _generation;
     _setOperationBusy(true);
     try {
@@ -399,7 +402,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         current,
         refreshSource: _refreshUnlockSource,
       );
-    });
+    }, advanceSession: true);
     return completed && unlocked;
   }
 
