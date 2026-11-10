@@ -3279,10 +3279,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onStaged: onStaged,
       ),
       onSaved: () {
-        setState(() {
-          dirty = pendingWorkspaceSave != null;
-          clearSelection();
-        });
+        setState(clearSelection);
         controller.clear();
       },
       onConflict: () => conflict = true,
@@ -3361,7 +3358,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
         if (!valid() || result == null) return;
         setState(() {
-          dirty = pendingWorkspaceSave != null;
           clearSelection();
           expandGroupAncestors(dropTarget);
         });
@@ -3394,10 +3390,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       isCurrent: () => valid() && route.isActive,
       isStaged: () => staged,
       retryBlocked: () => coordinator.retryBlocked,
-      onSaved: (target) {
-        destination = target;
-        setState(() => dirty = pendingWorkspaceSave != null);
-      },
+      onSaved: (target) => destination = target,
       onConflict: () => conflict = true,
       confirm: (target, isCurrent) {
         void onStaged(bool _) {
@@ -3548,7 +3541,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: () => valid() && matchesSelection() && route.isActive,
         isStaged: () => staged,
         retryBlocked: () => coordinator.retryBlocked,
-        onSaved: () => setState(() => dirty = pendingWorkspaceSave != null),
         onConflict: () => conflict = true,
         confirm: (isCurrent) async {
           if (trashOnly && !staged) {

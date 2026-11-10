@@ -39,7 +39,6 @@ Widget recycleMutationDialog({
   required bool Function() isStaged,
   required bool Function() retryBlocked,
   required Future<MutationSaveResult> Function(bool Function()) confirm,
-  required VoidCallback onSaved,
   required VoidCallback onConflict,
 }) {
   var saving = false;
@@ -132,7 +131,6 @@ Widget recycleMutationDialog({
                       final result = await confirm(current);
                       if (!current()) return;
                       if (result == MutationSaveResult.saved) {
-                        onSaved();
                         Navigator.pop(dialog, true);
                       } else {
                         showFailure(
