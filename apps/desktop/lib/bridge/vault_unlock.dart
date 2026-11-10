@@ -61,15 +61,17 @@ frb.BridgeVaultUnlock recoveredVaultUnlock(frb.BridgeRecoveryUnlock receipt) =>
 
 typedef VerifiedRecoveryAuthority = ({BigInt writer, BigInt authority});
 
+bool _validUnlockHandle(BigInt value) =>
+    value > BigInt.zero && value <= _maximumHandle;
+
 VerifiedRecoveryAuthority verifyRecoveryAuthority(
   frb.BridgeRecoveryUnlock receipt, {
   required BigInt registration,
 }) {
   if (receipt.registration != registration ||
-      receipt.writer <= BigInt.zero ||
-      receipt.writer > _maximumHandle ||
-      receipt.authority <= BigInt.zero ||
-      receipt.authority > _maximumHandle) {
+      !_validUnlockHandle(registration) ||
+      !_validUnlockHandle(receipt.writer) ||
+      !_validUnlockHandle(receipt.authority)) {
     throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
   }
   return (writer: receipt.writer, authority: receipt.authority);
@@ -83,8 +85,8 @@ BridgeUnlockState verifyVaultUnlockSession(
   required bool requestEditable,
 }) {
   if (!_matchesUnlockReceipt(receipt, host, source) ||
-      receipt.sessionHandle > _maximumHandle ||
-      receipt.epoch > _maximumHandle ||
+      !_validUnlockHandle(receipt.sessionHandle) ||
+      !_validUnlockHandle(receipt.epoch) ||
       (receipt.editable && !requestEditable)) {
     throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
   }
@@ -121,6 +123,11 @@ Future<frb.BridgeRecoveryUnlock> authenticateSubmittedSave({
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent()) throw _staleUnlock();
+  if (!_validUnlockHandle(host) ||
+      !_validUnlockHandle(source) ||
+      !_validUnlockHandle(registration)) {
+    throw PlatformException(code: 'invalid', message: '无法确认密码库恢复目录授权。');
+  }
   try {
     return await frb.restoreVault(
       hostHandle: host,
