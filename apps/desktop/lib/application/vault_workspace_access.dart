@@ -476,7 +476,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   Future<core.BridgeSaveState?> prepareCredentialChange({
     required bool Function() isCommandCurrent,
-    Future<void> Function(BigInt revision)? save,
+    required Future<void> Function(BigInt revision) save,
   }) async {
     bool current() => active && isCommandCurrent();
     if (!current()) return null;
@@ -488,11 +488,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     if (state.phase == core.BridgeSavePhase.dirty &&
         state.revision > state.savedRevision) {
       final revision = state.revision;
-      if (save == null) {
-        await saveDocument(revision, isCommandCurrent: current);
-      } else {
-        await save(revision);
-      }
+      await save(revision);
       if (!current()) return null;
       state = await credentialState(isCommandCurrent: current);
       if (!current()) return null;
@@ -585,23 +581,16 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       if (saveRevision != null) {
         return await saveRevision(state.revision.toInt()) && current();
       }
-      await saveDocument(state.revision, isCommandCurrent: current);
+      await saveWorkspace(
+        expectedRevision: state.revision.toInt(),
+        isCommandCurrent: current,
+      );
       return current();
     } on PlatformException catch (failure) {
       if (failure.code != 'core_10' || onSaveConflict == null) rethrow;
       if (current()) await onSaveConflict(current);
       return false;
     }
-  }
-
-  Future<void> saveDocument(
-    BigInt revision, {
-    bool Function()? isCommandCurrent,
-  }) async {
-    await saveWorkspace(
-      expectedRevision: revision.toInt(),
-      isCommandCurrent: isCommandCurrent,
-    );
   }
 
   Future<core.BridgeSaveState> saveWorkspace({

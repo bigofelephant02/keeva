@@ -999,7 +999,9 @@ void main() {
         submission,
         isSelected: () => true,
       )).revision,
-      save: (revision) => access.saveDocument(BigInt.from(revision)),
+      save: (revision) async {
+        await access.saveWorkspace(expectedRevision: revision);
+      },
       onAccepted: (_) {},
     );
     expect(result, DraftSaveResult.saved);
@@ -1011,7 +1013,7 @@ void main() {
     ]);
 
     model.lock();
-    await expectLater(access.saveDocument(BigInt.one), throwsA(isA<PlatformException>()));
+    await expectLater(access.saveWorkspace(expectedRevision: 1), throwsA(isA<PlatformException>()));
     expect(core.saves, 1);
     expect(saves.length, 4);
   });
@@ -1245,7 +1247,7 @@ void main() {
     ]);
 
     final workspace = model.workspace as RustVaultWorkspaceAccess;
-    await workspace.saveDocument(BigInt.one);
+    await workspace.saveWorkspace(expectedRevision: 1);
     expect(core.saves, 2);
     expect(calls.skip(7), ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
   });
@@ -1400,7 +1402,7 @@ void main() {
       use: (accept) async {
         final accepted = await accept();
         expect(active, isNull);
-        await workspace.saveDocument(BigInt.from(accepted));
+        await workspace.saveWorkspace(expectedRevision: accepted);
         return accepted;
       },
     );
