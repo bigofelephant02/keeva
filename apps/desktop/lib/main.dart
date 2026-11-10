@@ -67,7 +67,6 @@ import 'bridge/editing_state.dart';
 import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
-import 'bridge/session_write_state.dart' as state_bridge;
 import 'bridge/safe_save.dart' show ConfirmedSaveState;
 import 'platform/safe_write_access.dart' show SafeWriteAccess;
 import 'bridge/local_entry_metadata.dart';
@@ -1713,8 +1712,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       late final unlockAccess = services.requireVaultUnlockAccess();
       Future<void> revokePresentation(VaultUnlockReceipt receipt) =>
           revokePlatformVaultUnlock(unlockAccess, receipt);
-      bool Function()? restoredSessionIsCurrent;
-      var keepRestoredSession = false, resumedSaved = false;
       PlatformException? recoveryEditingReadFailure;
 
       try {
@@ -1748,9 +1745,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onConflict: (current) =>
               resolveSaveConflict(started, isCommandCurrent: current),
           onRecoveryStatus: (status) => setState(() => recovery = status),
-          onRecoverySaveStarted: (isCurrent) {
-            restoredSessionIsCurrent = isCurrent;
-            keepRestoredSession = true;
+          onRecoverySaveStarted: () {
             setState(() {
               dirty = true;
               authorized = false;
@@ -1759,7 +1754,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
           onRecoveredSave: (resume) {
             if (resume.saved) {
-              resumedSaved = true;
               unawaited(refreshStructuralHistory());
               setState(() {
                 dirty = false;
@@ -1780,21 +1774,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (result.isCurrent() && message != null) {
           setState(() => error = message);
         }
+      } on RecoveredWorkspaceInitializationFailure catch (issue) {
+        if (issue.isCurrent()) setState(() => error = issue.message);
       } on PlatformException catch (issue) {
-        if (keepRestoredSession) {
-          // A submitted save has already been recovered. Keep its sole live
-          // model on IO/view failure; lock/source changes revoke it separately.
-          if (restoredSessionIsCurrent?.call() == true) {
-            setState(() {
-              error = issue is RecoveredWorkspaceInitializationFailure
-                  ? issue.message
-                  : state_bridge.submittedSaveFailureMessage(issue, saved: resumedSaved);
-            });
-          }
-        } else {
-          if (current() && issue.code != 'cancelled') {
-            setState(() => failure(issue));
-          }
+        if (current() && issue.code != 'cancelled') {
+          setState(() => failure(issue));
         }
       }
     } finally {

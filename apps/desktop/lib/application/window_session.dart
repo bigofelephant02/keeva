@@ -66,11 +66,14 @@ class RecoveredWorkspaceInitializationFailure extends PlatformException {
   RecoveredWorkspaceInitializationFailure(
     PlatformException failure, {
     required bool saved,
+    required this.isCurrent,
   }) : super(
     code: failure.code,
     message: submittedSaveFailureMessage(failure, saved: saved),
     details: failure.details,
   );
+
+  final bool Function() isCurrent;
 }
 
 typedef PublishedVaultUnlock = ({
@@ -295,9 +298,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         await rejectUnlock(unlock.receipt, onRejected);
         rethrow;
       }
+      if (!unlock.isCurrent()) return;
       throw RecoveredWorkspaceInitializationFailure(
         failure,
         saved: recovery.saved,
+        isCurrent: unlock.isCurrent,
       );
     }
   }
@@ -415,7 +420,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     Future<bool> Function(String selection, bool Function() isCurrent)?
         refreshSource,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
-    void Function(bool Function() isCurrent)? onRecoverySaveStarted,
+    VoidCallback? onRecoverySaveStarted,
   }) async {
     if (_disposed || !isCurrent()) return null;
     final selection = selectedSource;
@@ -669,11 +674,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   Future<RecoveredSaveOutcome?> _resumePublishedSave(
     RustVaultWorkspaceAccess access,
     bool Function() current,
-    void Function(bool Function())? onStarted,
+    VoidCallback? onStarted,
   ) async {
     if (!current()) return null;
     try {
-      onStarted?.call(current);
+      onStarted?.call();
       if (!current()) return null;
       final state = await access.writeState(isCommandCurrent: current);
       if (!current()) return null;
