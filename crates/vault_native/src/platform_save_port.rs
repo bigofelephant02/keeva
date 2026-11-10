@@ -21,9 +21,8 @@ pub(crate) use master_password::{change_master_password_typed, query_save_state_
 mod attachment_staging;
 #[path = "local/entry_workspace.rs"]
 mod entry_workspace;
-pub(crate) use entry_workspace::{
-    commit_entry_workspace_typed, discard_staged_attachments_typed,
-};
+pub(crate) use attachment_staging::discard as discard_staged_attachments_typed;
+pub(crate) use entry_workspace::commit_entry_workspace_typed;
 pub(crate) fn attachment_lifecycle<T>(action: impl FnOnce() -> T) -> T {
     attachment_staging::lifecycle(action)
 }

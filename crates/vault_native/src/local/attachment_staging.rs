@@ -162,6 +162,13 @@ pub(super) fn borrow(
 }
 pub(super) fn consume(request: &BridgeSafeSaveRequest, tokens: &[String]) {
     let mut staged = STAGED.lock().unwrap_or_else(|p| p.into_inner());
+    remove_owned_tokens(&mut staged, request, tokens);
+}
+fn remove_owned_tokens(
+    staged: &mut BTreeMap<String, Staged>,
+    request: &BridgeSafeSaveRequest,
+    tokens: &[String],
+) {
     for token in tokens {
         if staged.get(token).is_some_and(|s| matches(s, request)) {
             staged.remove(token);
@@ -172,17 +179,15 @@ pub(crate) fn discard(request: &BridgeSafeSaveRequest, tokens: &[String]) -> Res
     let r = exact_registration(request)?;
     let _gate = ADMISSION.lock().map_err(|_| Status::Internal)?;
     validate(&r)?;
-    {
-        let staged = STAGED.lock().map_err(|_| Status::Internal)?;
-        if tokens.iter().any(|t| {
-            staged
-                .get(t)
-                .is_some_and(|s| matches(s, request) && s.in_use)
-        }) {
-            return Err(Status::Conflict);
-        }
+    let mut staged = STAGED.lock().map_err(|_| Status::Internal)?;
+    if tokens.iter().any(|t| {
+        staged
+            .get(t)
+            .is_some_and(|s| matches(s, request) && s.in_use)
+    }) {
+        return Err(Status::Conflict);
     }
-    consume(request, tokens);
+    remove_owned_tokens(&mut staged, request, tokens);
     Ok(())
 }
 fn request(

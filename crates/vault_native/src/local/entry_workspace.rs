@@ -198,9 +198,3 @@ pub(crate) fn commit_entry_workspace_typed(
     }
     Ok((state, id))
 }
-pub(crate) fn discard_staged_attachments_typed(
-    request: &BridgeSafeSaveRequest,
-    tokens: &[String],
-) -> Result<(), Status> {
-    attachment_staging::discard(request, tokens)
-}
