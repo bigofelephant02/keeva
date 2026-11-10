@@ -46,19 +46,16 @@ class VaultEntryInteraction {
   final VaultCreationDialogFlow creationDialog;
   final bool Function() isCreating;
   final ValueChanged<bool> setCreating;
-  Object? authentication;
   bool _disposed = false;
   bool get mounted => !_disposed && context.mounted;
   bool get canPop => !isCreating() && !model.busy;
 
   void listen() => model.addListener(changed);
 
-  bool get hasActiveUnlock => model.unlocked || authentication != null;
-
-  void revokeSession() {
+  void revokeSession({required bool passwordPending}) {
     if (!mounted) return;
-    final shouldLock = hasActiveUnlock || model.busy || model.restoring || isCreating();
-    authentication = null;
+    final shouldLock = passwordPending || model.unlocked || model.busy ||
+        model.restoring || isCreating();
     try {
       if (shouldLock) model.lock();
     } finally {
@@ -71,18 +68,6 @@ class VaultEntryInteraction {
     _disposed = true;
     model.removeListener(changed);
     model.dispose();
-  }
-
-  Future<void> submit(String secret) async {
-    final attempt = Object();
-    authentication = attempt;
-    try {
-      await model.unlock(secret);
-    } finally {
-      if (mounted && identical(authentication, attempt)) {
-        authentication = null;
-      }
-    }
   }
 
   void back() {
@@ -124,7 +109,7 @@ class VaultEntryInteraction {
     }
   }
 
-  VaultAccessPresentation get access => VaultAccessPresentation(
+  VaultAccessPresentation access(Future<void> Function(String)? unlock) => VaultAccessPresentation(
     selection: model.selectedSource,
     name: model.name,
     vaultTitle: model.vaultTitle,
@@ -133,10 +118,13 @@ class VaultEntryInteraction {
     error: isCreating() ? null : model.error,
     canReselect: model.canReselect,
     password: password,
-    unlock: submit,
+    unlock: unlock,
   );
 
-  VaultEntryPresentation presentation(ActionRegistry commands) => VaultEntryPresentation(
+  VaultEntryPresentation presentation(
+    ActionRegistry commands,
+    Future<void> Function(String)? unlock,
+  ) => VaultEntryPresentation(
     busy: model.busy,
     notices: [
       if (model.error case final message?)
@@ -153,7 +141,7 @@ class VaultEntryInteraction {
           ],
         ),
     ],
-    access: access,
+    access: access(unlock),
   );
 }
 

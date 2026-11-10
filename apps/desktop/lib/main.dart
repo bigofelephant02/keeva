@@ -655,6 +655,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   VaultEntryInteraction? documentEntry;
+  Object? _passwordSubmission;
   bool get ownsSession => documentEntry == null;
   bool get entryBusy => documentEntry?.model.busy ?? false;
   bool navigationChosen = false;
@@ -1543,7 +1544,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         // A system picker can hide a locked window while selecting a file.
         if (token != null ||
             sessionController.authenticating ||
-            documentEntry?.hasActiveUnlock == true) {
+            _passwordSubmission != null ||
+            documentEntry?.model.unlocked == true) {
           unawaited(lock(inspectRecovery: false));
         } else {
           password.clear();
@@ -1700,8 +1702,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<bool> open() => vaultOpenFlow.requestOpen();
 
   Future<void> unlock(String secret) async {
-    if (busy || editing) return;
-    await unlockWithRecovery(suppliedSecret: secret);
+    if (busy || entryBusy || editing || _passwordSubmission != null) return;
+    final submission = Object();
+    _passwordSubmission = submission;
+    try {
+      final model = documentEntry?.model;
+      if (model == null) {
+        await unlockWithRecovery(suppliedSecret: secret);
+      } else {
+        await model.unlock(secret);
+      }
+    } finally {
+      if (identical(_passwordSubmission, submission)) _passwordSubmission = null;
+    }
   }
 
   Future<void> unlockWithRecovery({
@@ -2177,9 +2190,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void retireToAuthentication({bool retainSelection = true}) {
+    final passwordPending = _passwordSubmission != null;
+    _passwordSubmission = null;
     final entry = documentEntry;
     if (entry != null) {
-      entry.revokeSession();
+      entry.revokeSession(passwordPending: passwordPending);
       return;
     }
     dismissEditor();
@@ -4571,7 +4586,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
-    final entry = documentEntry?.presentation(commands);
+    final submitPassword = editing ? null : unlock;
+    final entry = documentEntry?.presentation(commands, submitPassword);
     if (ownsSession) {
       final quickStamp =
           '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
@@ -4631,7 +4647,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         error: error,
         canReselect: vaultReselectionAvailable,
         password: password,
-        unlock: editing ? null : unlock,
+        unlock: submitPassword,
         canSwitchSelection: !leaving,
         quickUnlock: services.readQuickUnlockContext == null ? null : unlockWithBiometrics,
         showQuickUnlock: quickAuthenticationAvailable,
