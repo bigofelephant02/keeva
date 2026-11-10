@@ -1352,7 +1352,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
       );
       documentEntry?.start();
-      return;
     }
     clipboardContext?.invalidate();
     unawaited(clipboardContext?.refresh());
@@ -1420,7 +1419,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
       }
     });
-    unawaited(restoreStartupVault());
+    if (ownsSession) unawaited(restoreStartupVault());
   }
 
   Future<bool> requestWindowClose(bool conflictExit) async {
@@ -1452,11 +1451,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     entryList.reset();
     entrySelection.clear();
     inspector.reset();
-    if (ownsSession) {
-      _detachWindowEvents?.call();
-      clipboardContext?.invalidate();
-      clipboardContext?.onFailure = null;
-    }
+    _detachWindowEvents?.call();
+    clipboardContext?.invalidate();
+    clipboardContext?.onFailure = null;
     for (final field in workspaceFields) {
       field.dispose();
     }
@@ -4614,6 +4611,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             unawaited(refreshQuickUnlock());
         });
       }
+    }
+    final window = workspaceWindow;
+    if (window != null) {
       final presentationToken = token;
       final presentationOperation = operation;
       final session = sessionController.value.session;
@@ -4630,8 +4630,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         redoTitle: undoTitle(true),
       );
       final interfaceState = '$presentationOperation/$presentation';
-      final window = workspaceWindow;
-      if (window != null && interfaceState != reportedInterfaceState) {
+      if (interfaceState != reportedInterfaceState) {
         reportedInterfaceState = interfaceState;
         bool current() =>
             mounted &&
@@ -4707,10 +4706,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onWindowEvent: dispatchWindowEvent,
       onResume: () {
         unawaited(synchronize());
-        if (ownsSession) {
-          if (workspaceWindow != null) setState(() => reportedInterfaceState = null);
-          unawaited(refreshQuickUnlock());
-        }
+        if (workspaceWindow != null) setState(() => reportedInterfaceState = null);
+        if (ownsSession) unawaited(refreshQuickUnlock());
       },
       useMetaForShortcuts: services.useMetaForShortcuts,
       workspaceSessionKey: unlocked ? ObjectKey(activitySession) : null,
