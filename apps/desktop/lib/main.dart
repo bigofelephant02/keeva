@@ -1818,18 +1818,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           // A submitted save has already been recovered. Keep its sole live
           // model on IO/view failure; lock/source changes revoke it separately.
           if (restoredSessionIsCurrent?.call() == true) {
-            setState(() => error = state_bridge.submittedSaveFailureMessage(
-              issue,
-              saved: resumedSaved,
-            ));
+            setState(() {
+              error = issue is RecoveredWorkspaceInitializationFailure
+                  ? issue.message
+                  : state_bridge.submittedSaveFailureMessage(issue, saved: resumedSaved);
+            });
           }
         } else {
           if (current() && issue.code != 'cancelled') {
             setState(() => failure(issue));
           }
         }
-      } finally {
-        if (current()) setState(() => busy = false);
       }
     } finally {
       if (mounted && started == operation)

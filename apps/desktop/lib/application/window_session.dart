@@ -58,6 +58,17 @@ class RecoveredSaveOutcome {
   }
 }
 
+class RecoveredWorkspaceInitializationFailure extends PlatformException {
+  RecoveredWorkspaceInitializationFailure(
+    PlatformException failure, {
+    required bool saved,
+  }) : super(
+    code: failure.code,
+    message: submittedSaveFailureMessage(failure, saved: saved),
+    details: failure.details,
+  );
+}
+
 typedef PublishedVaultUnlock = ({
   VaultUnlockReceipt receipt,
   RustVaultWorkspaceAccess workspace,
@@ -254,11 +265,16 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
     try {
       await initialize(unlock.workspace);
-    } on PlatformException {
-      if (unlock.recoveredSave == null) {
+    } on PlatformException catch (failure) {
+      final recovery = unlock.recoveredSave;
+      if (recovery == null) {
         await rejectUnlock(unlock.receipt, onRejected);
+        rethrow;
       }
-      rethrow;
+      throw RecoveredWorkspaceInitializationFailure(
+        failure,
+        saved: recovery.saved,
+      );
     }
   }
 
