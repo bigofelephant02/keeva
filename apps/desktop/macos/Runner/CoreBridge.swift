@@ -1674,7 +1674,9 @@ class CoreBridge {
                       choice.generation == generation else { result(false); return }
                 var claimed = false
                 do {
-                    let candidate: NativeLocalWriteBinding?
+                    let editing: (scope: NativeRestoreScopeRegistration,
+                                  candidate: NativeLocalWriteBinding,
+                                  writer: UInt64, authority: UInt64)?
                     if editable, let scope = choice.scope {
                         guard args["registration"] as? UInt64 == scope.registration,
                               let writer = args["writer"] as? UInt64,
@@ -1684,19 +1686,20 @@ class CoreBridge {
                               choice.token?.handle == handle, choice.token?.epoch == epoch else {
                             throw FileAccessFailure.revoked
                         }
-                        try choice.attempt.claim(token: token)
-                        claimed = true
-                        try scope.claimEditing(token: token, writer: writer, authority: authority)
-                        owned.claimEditingOwnership()
-                        candidate = owned
+                        editing = (scope, owned, writer, authority)
                     } else {
                         guard choice.candidate == nil, args["registration"] == nil,
                               args["writer"] == nil, args["authority"] == nil else { throw FileAccessFailure.revoked }
-                        try choice.attempt.claim(token: token)
-                        claimed = true
-                        candidate = nil
+                        editing = nil
                     }
-                    try publishUnlocked(UnlockPayload(token: token, local: candidate))
+                    try choice.attempt.claim(token: token)
+                    claimed = true
+                    if let editing {
+                        try editing.scope.claimEditing(token: token, writer: editing.writer,
+                            authority: editing.authority)
+                        editing.candidate.claimEditingOwnership()
+                    }
+                    try publishUnlocked(UnlockPayload(token: token, local: editing?.candidate))
                     unlockEditingSelection = nil; choice.close()
                     result(true)
                 } catch {
