@@ -4,7 +4,7 @@ import '../bridge/local_entry_metadata.dart';
 import '../platform/vault_navigation_store.dart';
 import 'vault_navigation_location.dart';
 import '../platform/directory_entry_metadata.dart';
-import '../bridge/vault_unlock.dart' show unlockDocumentVault;
+import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, unlockDocumentVault;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
 import '../platform/recovery_directory_access.dart';
@@ -411,13 +411,24 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     late final DocumentRecoveryDirectoryAccess directories;
     DocumentRestoreAccess? restoreAccess;
     void closePreparedSource() {
-      if (adopted == null || _adoptedSource != adopted) return;
+      final prepared = adopted;
+      if (prepared == null || _adoptedSource != prepared) return;
       _adoptedSource = null;
       try {
         _closeHost(owner);
+      } catch (_) {
+        // Clearing the failed session changes the controller's state before
+        // rejectUnlock can mark an unconfirmed revocation.
+        if (!_disposed && selectedSource == prepared.selection) {
+          _windowSession.requireReopeningAfterConnectionLoss();
+        }
+        rethrow;
       } finally {
         _windowSession.clearFailedUnlockSource(owner.toInt());
       }
+    }
+    Future<void> rejectPreparedUnlock(VaultUnlockReceipt _) async {
+      if (isCurrent()) closePreparedSource();
     }
     final PublishedVaultUnlock? result;
     try {
@@ -477,9 +488,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           access: restoreAccess!,
           isCurrent: isCurrent,
         ),
-        onRejected: (_) async {
-          if (isCurrent()) closePreparedSource();
-        },
+        onRejected: rejectPreparedUnlock,
         createWorkspace: (receipt, sessionCurrent, restoring) {
           final writer = receipt.writer;
           final metadataAccess = documentEntryMetadata;
@@ -523,9 +532,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       await _windowSession.initializeUnlockWorkspace(
         result,
         initialize: initialize,
-        onRejected: (_) async {
-          if (isCurrent()) closePreparedSource();
-        },
+        onRejected: rejectPreparedUnlock,
       );
     }
   }
