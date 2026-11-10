@@ -458,9 +458,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         await onConflict(current);
         return null;
       }
-      final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
       final VaultAuthentication authenticateSelected;
-      if (restoring) {
+      if (route == VaultUnlockRoute.resumeSubmittedSave) {
         final authenticate = source.authenticateRecovery;
         if (authenticate == null) {
           throw PlatformException(
@@ -485,7 +484,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             try {
               return await authenticateSelected(selection, current);
             } on PlatformException catch (failure) {
-              recoveryAuthenticationConflict = restoring && failure.code == 'core_10';
+              recoveryAuthenticationConflict =
+                  route == VaultUnlockRoute.resumeSubmittedSave &&
+                  failure.code == 'core_10';
               rethrow;
             }
           },
@@ -494,7 +495,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           createWorkspace: (receipt, isCurrent) =>
               source.bindWorkspace(receipt, isCurrent, source.bindWriter(receipt, route)),
           onRejected: source.rejectUnlock,
-          restoringSubmittedSave: restoring,
+          route: route,
         );
       } on PlatformException catch (failure) {
         if (failure.code == 'vault_revocation_unconfirmed') {
@@ -533,7 +534,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       var handedOff = false;
       try {
         if (access == null || !publishedIsCurrent()) return null;
-        final recoveredSave = restoring
+        final recoveredSave = route == VaultUnlockRoute.resumeSubmittedSave
             ? await _resumePublishedSave(access, publishedIsCurrent, onRecoverySaveStarted)
             : null;
         if (!publishedIsCurrent()) return null;
@@ -587,9 +588,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       VaultUnlockReceipt receipt, bool Function() isCurrent,
     ) createWorkspace,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
-    bool restoringSubmittedSave = false,
+    VaultUnlockRoute route = VaultUnlockRoute.ordinary,
   }) async {
     if (_disposed || !isCurrent() || connectionInterrupted || !value.accepts(operation)) return null;
+    if (route == VaultUnlockRoute.externalConflict) {
+      throw StateError('A conflicted source cannot publish an unlock');
+    }
     final attempt = Object();
     _authentication = (identity: attempt, operation: operation);
     try {
@@ -603,7 +607,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         if (!current()) return null;
         // An accepted recovery must finish its pending save before the regular
         // session readback. Its caller still checks the recovery revision.
-        if (!restoringSubmittedSave) {
+        if (route == VaultUnlockRoute.ordinary) {
           try {
             await readSessionWriteState(session, isCurrent: current);
           } on PlatformException {
