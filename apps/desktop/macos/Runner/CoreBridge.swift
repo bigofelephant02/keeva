@@ -744,14 +744,14 @@ class CoreBridge {
         channel?.invokeMethod(redo ? "redoRequested" : "undoRequested", arguments: commandStamp())
     }
     func entryMenuEnabled(recycle: Bool) -> Bool {
-        guard !interfaceBlocked, entryActionStamp != nil,
-              let token = activeSession,
-              attachmentSessionIsCurrent(token.handle, token.epoch) else { return false }
-        return commandIsEnabled(recycle ? "recycleSelectionRequested" : "entryEditRequested")
+        // The stamp is published only with an accepted, unblocked Flutter snapshot.
+        entryActionStamp != nil &&
+            commandIsEnabled(recycle ? "recycleSelectionRequested" : "entryEditRequested")
     }
     func requestEntryCommand(recycle: Bool) {
         guard entryMenuEnabled(recycle: recycle), let stamp = entryActionStamp,
-              let activeSession, let selectionID else { return }
+              let activeSession, let selectionID,
+              attachmentSessionIsCurrent(activeSession.handle, activeSession.epoch) else { return }
         channel?.invokeMethod(recycle ? "recycleSelectionRequested" : "entryEditRequested", arguments: [
             "selection": selectionID, "handle": activeSession.handle,
             "epoch": activeSession.epoch, "entryActionStamp": stamp
