@@ -38,7 +38,7 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
           'handle': session.handle,
           'epoch': session.epoch,
           'selection': session.selection,
-          'suggestedName': suggestedName,
+          'suggestedName': _outputSuggestion(suggestedName),
         },
       );
     } on MissingPluginException {
@@ -87,4 +87,27 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
       throw UnimplementedError('Attachment export scope withdrawal is not registered for this host');
     }
   }
+}
+
+String _outputSuggestion(String name) {
+  final output = StringBuffer();
+  var bytes = 0;
+  for (final rune in name.runes) {
+    final safe = rune == 0x2f || rune == 0x5c || rune < 0x20 || rune == 0x7f
+        ? 0x5f
+        : rune;
+    final width = switch (safe) {
+      < 0x80 => 1,
+      < 0x800 => 2,
+      < 0x10000 => 3,
+      _ => 4,
+    };
+    if (bytes + width > 255) break;
+    output.writeCharCode(safe);
+    bytes += width;
+  }
+  final suggested = output.toString();
+  return suggested.isEmpty || suggested == '.' || suggested == '..'
+      ? '附件'
+      : suggested;
 }

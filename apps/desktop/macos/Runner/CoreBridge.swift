@@ -1133,7 +1133,7 @@ class CoreBridge {
         let started = generation
         do {
             guard let selected = try NativeDestinationPanel.choose(
-                suggestedFilename: String(suggestedName.prefix(255)).replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_"),
+                suggestedFilename: suggestedName,
                 title: "导出附件", message: "选择保存位置并填写文件名。导出的附件不再受密码库加密保护。现有文件不会被覆盖。",
                 isCurrent: { self.generation == started && self.attachmentSessionIsCurrent(handle, epoch) }) else { result(nil); return }
             let url = selected.url, writes = selected.access, grant = selected.capability

@@ -151,13 +151,8 @@ void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
   gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(chooser), TRUE);
   auto* suggested = fl_value_lookup_string(args, "suggestedName");
   if (suggested != nullptr && fl_value_get_type(suggested) == FL_VALUE_TYPE_STRING) {
-    g_autofree gchar* name = g_strdup(fl_value_get_string(suggested));
-    for (auto* ch = name; *ch != '\0'; ++ch) {
-      if (*ch == '/' || *ch == '\\' || g_ascii_iscntrl(*ch)) *ch = '_';
-    }
-    if (strlen(name) <= 255 && *name != '\0') {
-      gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(chooser), name);
-    }
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(chooser),
+        fl_value_get_string(suggested));
   }
   if (gtk_native_dialog_run(GTK_NATIVE_DIALOG(chooser)) != GTK_RESPONSE_ACCEPT) {
     dlclose(library);
