@@ -363,6 +363,53 @@ class CoreBridge {
         channel?.invokeMethod(status == KL_OK ? "locked" : "lockRevocationFailed", arguments: nil)
     }
 
+    private enum FlutterUnlockScopeError: Error { case recoveryPermission }
+
+    private func retireUnlockScopes() {
+        restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
+        unlockEditingSelection?.close(); unlockEditingSelection = nil
+    }
+
+    private func withUnlockFileScope(
+        _ args: [String: Any], _ result: FlutterResult,
+        prepare: (String, UInt64, String, (() throws -> NativeRestoreScopeRegistration)?) throws -> [String: Any]
+    ) {
+        guard Set(args.keys) == Set(["selection", "attempt"]),
+              args["selection"] as? String == selectionID, let selectionID, let source = binding,
+              let ticket = args["attempt"] as? String, !ticket.isEmpty, ticket.utf8.count <= 128,
+              activeSession == nil, local == nil else {
+            result(FlutterError(code: "stale", message: "密码库已切换，请重新打开", details: nil))
+            return
+        }
+        guard let recovery = workspace, let id = sourceID, let url = vaultURL else {
+            result(FlutterError(code: "recovery_unavailable", message: "无法检查此前保留的修改，请重新打开密码库", details: nil))
+            return
+        }
+        let register: (() throws -> NativeRestoreScopeRegistration)?
+        if let writes = writeAccess, let write = writeCapability, writes.isCurrent(write) {
+            register = {
+                try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: id,
+                    name: url.lastPathComponent, vaultAccess: writes, vault: write,
+                    recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
+            }
+        } else {
+            register = nil
+        }
+        do {
+            var fields = try prepare(selectionID, source.source, ticket, register)
+            fields["host"] = host
+            fields["source"] = source.source
+            fields["selection"] = selectionID
+            fields["requestEditable"] = true
+            fields["ticket"] = ticket
+            result(fields)
+        } catch FlutterUnlockScopeError.recoveryPermission {
+            result(FlutterError(code: "stale", message: "请重新打开密码库并确认恢复权限", details: nil))
+        } catch {
+            result(failure(error))
+        }
+    }
+
     private func respondScopeWithdrawal(_ status: UInt32, _ result: FlutterResult) {
         if status == KL_OK || status == KL_INVALID_HANDLE {
             result(status == KL_OK)
@@ -1551,50 +1598,28 @@ class CoreBridge {
             }
             restoreUnlockSelection = nil
             respondScopeWithdrawal(choice.scope.close(), result)
-        case "prepareUnlock", "prepareRestoreUnlock":
-            let restoring = call.method == "prepareRestoreUnlock"
-            guard Set(args.keys) == Set(["selection", "attempt"]),
-                  args["selection"] as? String == selectionID, let selectionID, let source = binding,
-                  let attempt = args["attempt"] as? String, !attempt.isEmpty, attempt.utf8.count <= 128,
-                  activeSession == nil, local == nil else {
-                result(FlutterError(code: "stale", message: "密码库已切换，请重新打开", details: nil)); return
+        case "prepareUnlock":
+            withUnlockFileScope(args, result) { selection, source, ticket, register in
+                self.retireUnlockScopes()
+                // The attempt owns a Rust receipt even without a write grant.
+                let attempt = try NativeUnlockAttemptRegistration(host: self.host, source: source)
+                let scope = try register?()
+                self.unlockEditingSelection = UnlockEditingSelection(ticket: ticket, selection: selection,
+                    source: source, generation: self.generation, attempt: attempt, scope: scope)
+                var fields: [String: Any] = ["unlockAttempt": attempt.registration]
+                if let scope { fields["existingGrantRegistration"] = scope.registration }
+                return fields
             }
-            guard let recovery = workspace, let id = sourceID, let url = vaultURL else {
-                result(FlutterError(code: "recovery_unavailable", message: "无法检查此前保留的修改，请重新打开密码库", details: nil))
-                return
-            }
-            let writer = writeAccess.flatMap { access in
-                writeCapability.flatMap { grant in access.isCurrent(grant) ? (access, grant) : nil }
-            }
-            if restoring && writer == nil {
-                result(FlutterError(code: "stale", message: "请重新打开密码库并确认恢复权限", details: nil)); return
-            }
-            restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
-            unlockEditingSelection?.close(); unlockEditingSelection = nil
-            do {
-                var transport: [String: Any] = ["host": host, "source": source.source, "selection": selectionID,
-                    "requestEditable": true, "ticket": attempt]
-                func registerScope() throws -> NativeRestoreScopeRegistration? {
-                    guard let (writes, write) = writer else { return nil }
-                    return try NativeRestoreScopeRegistration(host: host, source: source.source, sourceID: id,
-                        name: url.lastPathComponent, vaultAccess: writes, vault: write,
-                        recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
+        case "prepareRestoreUnlock":
+            withUnlockFileScope(args, result) { selection, _, ticket, register in
+                guard let register else {
+                    throw FlutterUnlockScopeError.recoveryPermission
                 }
-                if restoring {
-                    guard let scope = try registerScope() else { throw FileAccessFailure.revoked }
-                    restoreUnlockSelection = RestoreUnlockSelection(ticket: attempt, selection: selectionID, scope: scope)
-                    transport["registration"] = scope.registration
-                } else {
-                    // Own the Rust receipt before optional directory setup, even without a write grant.
-                    let ownership = try NativeUnlockAttemptRegistration(host: host, source: source.source)
-                    let scope = try registerScope()
-                    unlockEditingSelection = UnlockEditingSelection(ticket: attempt, selection: selectionID,
-                        source: source.source, generation: generation, attempt: ownership, scope: scope)
-                    transport["unlockAttempt"] = ownership.registration
-                    if let scope { transport["existingGrantRegistration"] = scope.registration }
-                }
-                result(transport)
-            } catch { result(failure(error)) }
+                self.retireUnlockScopes()
+                let scope = try register()
+                self.restoreUnlockSelection = RestoreUnlockSelection(ticket: ticket, selection: selection, scope: scope)
+                return ["registration": scope.registration]
+            }
         case "adoptUnlockEditing":
             guard Set(args.keys) == Set(["ticket", "selection", "host", "source", "registration", "handle", "epoch", "writer", "authority", "reusedWriter"]),
                   let choice = unlockEditingSelection, let scope = choice.scope,
