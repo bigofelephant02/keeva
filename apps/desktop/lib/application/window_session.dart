@@ -93,6 +93,13 @@ typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
   bool Function(),
 );
 
+/// Retires local state. A host confirmation identifies a source whose native
+/// window owns final revocation during application termination.
+typedef VaultSessionRetirement = ({
+  PlatformException? Function() retire,
+  Future<void> Function()? confirmHost,
+});
+
 typedef VaultAuthentication = Future<VaultUnlockReceipt> Function(
   String selection,
   bool Function() isCurrent,
@@ -341,7 +348,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool Function() isCurrent,
     required Future<bool> Function(bool Function() isCurrent) confirmExit,
     required Future<void> Function()? exit,
-    PlatformException? Function()? revokeBeforeExit,
+    required VaultSessionRetirement retirement,
   }) async {
     final session = value;
     bool current() => !_disposed && isCurrent() && identical(session, value);
@@ -354,8 +361,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         // TODO: Supply application termination when bringing up each host.
         throw UnimplementedError('Application exit is not configured for this host');
       }
-      if (revokeBeforeExit != null) {
-        final failure = revokeBeforeExit();
+      if (retirement.confirmHost == null) {
+        final failure = retirement.retire();
         if (failure != null) throw failure;
         if (_disposed) return;
       } else {

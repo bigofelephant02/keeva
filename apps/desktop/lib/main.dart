@@ -1284,15 +1284,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             feedback: () => null,
             unlock: _unlockScopedWithPassword,
             prepareCreation: prepareScopedVaultCreation,
-            retire: () {
-              sessionController.retireSession(
-                retainSelection: true,
-                revokeCapabilities: invalidateClipboardPresentation,
-              );
-              return null;
-            },
-            revokeHost: () => ref.read(platformServicesProvider).revokeScopedVaultSessions(),
-            revokeBeforeExit: null,
+            retirement: (
+              retire: () {
+                sessionController.retireSession(
+                  retainSelection: true,
+                  revokeCapabilities: invalidateClipboardPresentation,
+                );
+                return null;
+              },
+              confirmHost: () =>
+                  ref.read(platformServicesProvider).revokeScopedVaultSessions(),
+            ),
             listen: null,
             dispose: null,
           )
@@ -2127,7 +2129,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void retireToAuthentication() {
     try {
-      _vaultEntry.retire();
+      _vaultEntry.retirement.retire();
     } finally {
       clearAuthenticationForm();
     }
@@ -2139,7 +2141,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> lock({bool inspectRecovery = true}) =>
-      _lockWindow(inspectRecovery: inspectRecovery, revoke: _vaultEntry.revokeHost);
+      _lockWindow(
+        inspectRecovery: inspectRecovery,
+        revoke: _vaultEntry.retirement.confirmHost,
+      );
 
   Future<void> _lockWindow({
     required bool inspectRecovery,
@@ -2859,7 +2864,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: () => mounted && isCurrent(),
         confirmExit: confirmConflictExitForWindow,
         exit: ref.read(platformServicesProvider).applicationExit,
-        revokeBeforeExit: _vaultEntry.revokeBeforeExit,
+        retirement: _vaultEntry.retirement,
       );
 
   Future<bool> prepareVaultReplacement(bool Function() isCurrent) =>

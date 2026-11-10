@@ -79,9 +79,7 @@ typedef VaultEntryBinding = ({
   ({String? message, bool canReselect})? Function() feedback,
   Future<void> Function(String) unlock,
   Future<VaultCreationFormSession?> Function() prepareCreation,
-  PlatformException? Function() retire,
-  Future<void> Function()? revokeHost,
-  PlatformException? Function()? revokeBeforeExit,
+  VaultSessionRetirement retirement,
   void Function(VoidCallback)? listen,
   void Function(VoidCallback)? dispose,
 });
@@ -92,9 +90,7 @@ VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
   feedback: () => (message: entry.error, canReselect: entry.canReselect),
   unlock: (secret) async { await entry.unlock(secret); },
   prepareCreation: () async => _bindDocumentVaultCreation(entry),
-  retire: entry.retire,
-  revokeHost: null,
-  revokeBeforeExit: entry.retire,
+  retirement: (retire: entry.retire, confirmHost: null),
   listen: entry.addListener,
   dispose: (listener) {
     entry.removeListener(listener);

@@ -1177,7 +1177,7 @@ void main() {
           closedAtConfirmation = core.closed;
           return true;
         },
-        revokeBeforeExit: model.retire,
+        retirement: (retire: model.retire, confirmHost: null),
         exit: () async {
           expect(core.closed, closedAtConfirmation + 1);
           expect(core.unlocks, 0);
@@ -1209,7 +1209,10 @@ void main() {
       resolveConflict: (current) => window.resolveSaveConflict(
         isCurrent: current,
         confirmExit: (_) async => true,
-        revokeBeforeExit: () => fail('missing exit must not revoke the source'),
+        retirement: (
+          retire: () => fail('missing exit must not revoke the source'),
+          confirmHost: null,
+        ),
         exit: null,
       ),
     );
