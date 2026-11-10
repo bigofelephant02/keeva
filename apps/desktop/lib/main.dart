@@ -238,7 +238,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     prepareReplacement: (current) => mayLeave(selectionIsCurrent: current),
     adopt: adoptLocation,
     windowOperation: () => operation,
-    canOpen: canChangeLocalVault,
+    canOpen: canStartWindowEntryAction,
     advanceSelection: advanceKeepingWorkspace,
     onSelectingChanged: (selecting) => setState(() {
       busy = selecting;
@@ -653,6 +653,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Object? _passwordSubmission;
   bool get ownsSession => documentEntry == null;
   bool get entryBusy => documentEntry?.model.busy ?? false;
+  bool get entryRestoring =>
+      documentEntry?.model.restoring ?? vaultOpenFlow.restoring;
   bool navigationChosen = false;
   bool groupReadFailed = false;
 
@@ -1006,12 +1008,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  bool canChangeLocalVault() => mounted && !busy && !editing && !leaving && !creatingVault;
+  bool canStartWindowEntryAction() =>
+      mounted && !busy && !entryBusy && !editing && !leaving && !creatingVault;
 
   bool canChangeVaultFromWindow() =>
-      canChangeLocalVault() &&
-      (ownsSession || !workspaceOpen) &&
-      (documentEntry?.canChangeVault ?? true);
+      canStartWindowEntryAction() && (ownsSession || !workspaceOpen);
 
   Map<AppCommand, CommandBinding> windowEntryBindings() {
     final entry = documentEntry;
@@ -1626,9 +1627,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       mounted && token != null && !busy && !editing && !leaving;
 
   bool canOpenInlinePreferences() =>
-      mounted &&
-      (documentEntry?.canOpenSettings ?? true) &&
-      !busy && !editing && !leaving && !creatingVault;
+      canStartWindowEntryAction() && !entryRestoring;
 
   Future<void> showPreferences() async {
     final started = operation;
@@ -4670,7 +4669,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       selection: sourceSelection,
       name: name,
       vaultTitle: vaultTitle,
-      restoring: entry?.restoring ?? vaultOpenFlow.restoring,
+      restoring: entryRestoring,
       busy: entry?.busy ?? busy,
       error: entry == null ? error : creatingVault ? null : entry.error,
       canReselect: entry?.canReselect ?? vaultReselectionAvailable,
@@ -4751,7 +4750,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     final interaction = documentEntry;
     return PopScope(
-      canPop: interaction?.canPop ?? !creatingVault,
+      canPop: !creatingVault && !entryBusy,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) interaction?.back();
       },

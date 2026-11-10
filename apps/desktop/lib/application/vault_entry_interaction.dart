@@ -28,7 +28,6 @@ class VaultEntryInteraction {
   final bool Function() isCreating;
   bool _disposed = false;
   bool get mounted => !_disposed && context.mounted;
-  bool get canPop => !isCreating() && !model.busy;
 
   void listen() => model.addListener(changed);
 
@@ -54,10 +53,6 @@ class VaultEntryInteraction {
     if (model.busy) return;
     password.clear();
   }
-
-  bool get canChangeVault =>
-      mounted && !model.busy && !isCreating();
-  bool get canOpenSettings => !model.restoring && canChangeVault;
 }
 
 /// Runs creation for a window whose existing host owns the selected source.
