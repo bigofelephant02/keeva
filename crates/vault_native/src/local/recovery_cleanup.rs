@@ -124,11 +124,7 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
     let store = recovery.bind(rfd, &rfence).map_err(storage)?;
     let fingerprint = match store.read() {
         Ok(blob) => {
-            if blob.disposition(id, &before.bytes).map_err(storage)?
-                != RecoveryDisposition::AlreadySaved
-            {
-                return Err(Status::Conflict);
-            }
+            require_saved_recovery(&blob, id, &before.bytes)?;
             Some(blob.fingerprint())
         }
         Err(StorageError::NotFound) => None,

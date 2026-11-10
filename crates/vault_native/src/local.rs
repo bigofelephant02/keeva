@@ -1251,6 +1251,17 @@ fn inspect_recovery_record(
     Ok((disposition, Some(blob)))
 }
 
+fn require_saved_recovery(
+    blob: &RecoveryBlob,
+    id: RecoveryId,
+    observed: &[u8],
+) -> Result<(), Status> {
+    match blob.disposition(id, observed).map_err(storage)? {
+        RecoveryDisposition::AlreadySaved => Ok(()),
+        RecoveryDisposition::Unsaved => Err(Status::Conflict),
+    }
+}
+
 unsafe fn recovery_inspection(
     recovery: KlLocalScope,
     id: *const u8,
@@ -1321,11 +1332,10 @@ pub unsafe extern "C" fn kl_local_recovery_retire_saved(
         let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
         let store = state.bind(fd, &fence).map_err(storage)?;
         let blob = store.read().map_err(|error| fence.error(storage(error)))?;
-        if blob.fingerprint() != expected
-            || blob.disposition(id, observed).map_err(storage)? != RecoveryDisposition::AlreadySaved
-        {
+        if blob.fingerprint() != expected {
             return Err(Status::Conflict);
         }
+        require_saved_recovery(&blob, id, observed)?;
         drop(blob);
         store.retire(expected).map_err(|error| fence.error(storage(error)))
     })
