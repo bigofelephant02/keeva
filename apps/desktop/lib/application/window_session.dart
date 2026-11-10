@@ -290,6 +290,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
+  int advanceKeepingWorkspace() => advance(retainWorkspace: true);
+
   int advance({
     bool retainWorkspace = false,
     WorkspaceAccessFactory? createWorkspace,

@@ -161,7 +161,7 @@ void main() {
       expect(controller.workspace?.documentWritesBlocked, isTrue);
     });
 
-    controller.advance(retainWorkspace: true);
+    controller.advanceKeepingWorkspace();
   });
 
   test('window scope does not share its session or operation counter', () {

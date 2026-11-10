@@ -242,7 +242,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     revokeSelectionCapabilities: invalidateClipboardPresentation,
     windowOperation: () => operation,
     canOpen: canStartWindowEntryAction,
-    advanceSelection: advanceKeepingWorkspace,
+    advanceSelection: sessionController.advanceKeepingWorkspace,
     onOpeningChanged: () {
       if (mounted) setState(() {});
     },
@@ -667,9 +667,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   RustVaultWorkspaceAccess? get workspaceAccess =>
       mounted ? sessionController.workspace : null;
-
-  int advanceKeepingWorkspace() =>
-      sessionController.advance(retainWorkspace: true);
 
   bool get canWriteVault => workspaceAccess?.writeAccess != null;
 
@@ -1711,7 +1708,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }) async {
     if (!sessionController.canAuthenticateSelection) return;
     final selection = sourceSelection;
-    final started = advanceKeepingWorkspace();
+    final started = sessionController.advanceKeepingWorkspace();
     try {
       bool current() =>
           mounted && started == operation && sourceSelection == selection;
@@ -3083,7 +3080,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: current,
       );
       if (currentIntent == null || !currentIntent()) return null;
-      started = advanceKeepingWorkspace();
+      started = sessionController.advanceKeepingWorkspace();
       final form = bindScopedVaultCreation(
         access: access,
         openFlow: openFlow,

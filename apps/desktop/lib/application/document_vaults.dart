@@ -155,6 +155,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     adopt: _adopt,
     publishSelection: _windowSession.publishSelection,
     windowOperation: () => _generation,
+    advanceSelection: _windowSession.advanceKeepingWorkspace,
     canOpen: () => !_disposed && !busy,
     onOpeningChanged: () {
       if (vaultOpenFlow.opening) _clearOperationFeedback();
