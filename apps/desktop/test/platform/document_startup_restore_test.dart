@@ -865,7 +865,7 @@ void main() {
     expect(model.name, 'Synthetic');
     final session = window.value.session!;
     window.updateVaultTitle(session, 'Renamed synthetic');
-    model.lock();
+    model.retire();
     window.updateVaultTitle(session, 'Retired title');
     expect(model.name, 'Renamed synthetic');
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
@@ -1052,7 +1052,7 @@ void main() {
       'prepareDocumentSaveScope', 'closeDocumentSaveScope',
     ]);
 
-    model.lock();
+    model.retire();
     await expectLater(access.saveWorkspace(expectedRevision: 1), throwsA(isA<PlatformException>()));
     expect(core.saves, 1);
     expect(saves.length, 4);
@@ -1177,7 +1177,7 @@ void main() {
           closedAtConfirmation = core.closed;
           return true;
         },
-        revokeBeforeExit: () => model.revokeForConflictExit(),
+        revokeBeforeExit: model.retire,
         exit: () async {
           expect(core.closed, closedAtConfirmation + 1);
           expect(core.unlocks, 0);
@@ -1332,7 +1332,7 @@ void main() {
     );
     await Future<void>.delayed(Duration.zero);
     expect(core.opened, 1);
-    model.lock();
+    model.retire();
     expect(core.closed, 1);
     core.pendingOpen!.complete(BigInt.two);
     await loading;

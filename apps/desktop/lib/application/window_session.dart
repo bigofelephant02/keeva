@@ -341,7 +341,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool Function() isCurrent,
     required Future<bool> Function(bool Function() isCurrent) confirmExit,
     required Future<void> Function()? exit,
-    VoidCallback? revokeBeforeExit,
+    PlatformException? Function()? revokeBeforeExit,
   }) async {
     final session = value;
     bool current() => !_disposed && isCurrent() && identical(session, value);
@@ -355,7 +355,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         throw UnimplementedError('Application exit is not configured for this host');
       }
       if (revokeBeforeExit != null) {
-        revokeBeforeExit();
+        final failure = revokeBeforeExit();
+        if (failure != null) throw failure;
         if (_disposed) return;
       } else {
         // Hosts that confirm close asynchronously may bypass saving only for

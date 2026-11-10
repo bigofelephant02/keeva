@@ -69,8 +69,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   });
   void cancelCreation();
   Future<bool> unlock(String password);
-  void lock();
-  void revokeForConflictExit();
+  PlatformException? retire();
   void dispose();
 }
 
@@ -612,20 +611,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   @override
-  void lock() => _lock(requireConfirmation: false);
-
-  @override
-  void revokeForConflictExit() => _lock(requireConfirmation: true);
-
-  void _lock({required bool requireConfirmation}) {
+  PlatformException? retire() {
     _clearOperationFeedback();
+    PlatformException? unconfirmed;
     try {
       _windowSession.retireSession(
         retainSelection: true,
         closeSource: _closeDocumentSources,
         onSourceRevocationFailure: (failure) {
+          unconfirmed = failure;
           error = failure.message;
-          if (requireConfirmation) throw failure;
         },
         revokeCapabilities: _revokeClipboard,
       );
@@ -633,6 +628,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _operationBusy = false;
       notifyListeners();
     }
+    return unconfirmed;
   }
 
   @override

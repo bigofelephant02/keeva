@@ -654,7 +654,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   VaultEntryUseCase? documentEntry;
   late final Future<void> Function(String) _submitPassword;
   late final Future<void> Function()? _confirmHostLock;
-  late final VoidCallback _retireSelection;
+  late final PlatformException? Function() _retireSelection;
   late final Future<VaultCreationFormSession?> Function() _prepareCreation;
   late final VaultOpening openingFlow;
   bool get entryBusy => documentEntry?.busy ?? false;
@@ -1287,11 +1287,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     _confirmHostLock = entry == null
         ? () => ref.read(platformServicesProvider).revokeScopedVaultSessions()
         : null;
-    _retireSelection = entry?.lock ?? () {
+    _retireSelection = entry?.retire ?? () {
       sessionController.retireSession(
         retainSelection: true,
         revokeCapabilities: invalidateClipboardPresentation,
       );
+      return null;
     };
     _submitPassword = entry == null
         ? _unlockScopedWithPassword
@@ -2864,7 +2865,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: () => mounted && isCurrent(),
         confirmExit: confirmConflictExitForWindow,
         exit: ref.read(platformServicesProvider).applicationExit,
-        revokeBeforeExit: documentEntry?.revokeForConflictExit,
+        revokeBeforeExit: documentEntry?.retire,
       );
 
   Future<bool> prepareVaultReplacement(bool Function() isCurrent) =>
