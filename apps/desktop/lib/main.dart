@@ -237,8 +237,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
     files: vaultLocations,
     prepareReplacement: prepareVaultReplacement,
-    adopt: adoptLocation,
-    publishSelection: sessionController.publishSelection,
+    publishSelection: (location, {required refreshing, revokeCapabilities}) =>
+        sessionController.publishSelection(
+          location,
+          refreshing: refreshing,
+          revokeCapabilities: invalidateClipboardPresentation,
+        ),
     windowOperation: () => operation,
     canOpen: canStartWindowEntryAction,
     advanceSelection: advanceKeepingWorkspace,
@@ -1666,18 +1670,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } on PlatformException catch (e) {
       if (current()) setState(() => failure(e));
     }
-  }
-
-  void adoptLocation(
-    VaultLocation location,
-    bool Function() isCurrent,
-    CommitVaultSelection commit,
-  ) {
-    if (!isCurrent()) return;
-    setState(() {
-      commit(revokeCapabilities: invalidateClipboardPresentation);
-      error = null;
-    });
   }
 
   void clearReleasedLocation(String selection) {

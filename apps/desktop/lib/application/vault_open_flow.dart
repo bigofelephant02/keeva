@@ -31,11 +31,11 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   VaultOpenFlow({
     required VaultSelectionAccess<T> files,
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
-    required FutureOr<void> Function(
+    FutureOr<void> Function(
       T,
       bool Function() isCurrent,
       CommitVaultSelection commit,
-    ) adopt,
+    )? adopt,
     required PublishVaultSelection publishSelection,
     required int Function() windowOperation,
     required bool Function() canOpen,
@@ -66,7 +66,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
 
   final VaultSelectionAccess<T> _files;
   final Future<bool> Function(bool Function()) _prepareReplacement;
-  final FutureOr<void> Function(T, bool Function(), CommitVaultSelection) _adopt;
+  final FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? _adopt;
   final PublishVaultSelection _publishSelection;
   final int Function() _windowOperation;
   final bool Function() _canOpen;
@@ -179,7 +179,12 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         if (!isCurrent()) return false;
       }
       try {
-        await _adopt(selected, isCurrent, commit);
+        final adopt = _adopt;
+        if (adopt == null) {
+          commit();
+        } else {
+          await adopt(selected, isCurrent, commit);
+        }
       } finally {
         final previous = replaced;
         if (previous != null && previous != id) {
