@@ -7,7 +7,7 @@ import 'action_registry.dart';
 typedef CommitVaultSelection = void Function({void Function()? revokeCapabilities});
 typedef PublishVaultSelection = void Function(
   VaultLocation location, {
-  bool refreshing,
+  required bool refreshing,
   void Function()? revokeCapabilities,
 });
 
@@ -155,9 +155,12 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   }) async {
     final id = selected.selection;
     String? replaced;
+    var committed = false;
     // Capture the old grant at the ownership transfer, before notifying
     // listeners that may retire the newly published selection.
     void commit({void Function()? revokeCapabilities}) {
+      if (committed) throw StateError('The vault selection has already been committed');
+      committed = true;
       replaced = _retainedSelection();
       _publishSelection(
         selected,
@@ -182,6 +185,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           await releaseUnretainedSelection(previous);
         }
       }
+      if (!committed) return false;
       if (remember) await _rememberAdoptedSelection(selected, isCurrent);
     } finally {
       await releaseUnretained(selected);
