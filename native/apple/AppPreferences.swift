@@ -1,70 +1,21 @@
 import Foundation
 import CoreFoundation
 
-struct NativeAppPreferences: Codable, Equatable, Sendable {
-    enum Appearance: String, Codable, Sendable { case system, light, dark }
-    enum ListDensity: String, Codable, Sendable { case standard, compact }
-    var appearance: Appearance = .system
-    var listDensity: ListDensity = .standard
-    var idleMinutes: Int = 5
-    var clipboardSeconds: Int = 30
-    var restoreRecentVault: Bool = true
-    var restoreNavigation: Bool = false
-    var backupEnabled: Bool = true
-    var backupLimit: Int = 12
-    static let idleChoices = [1, 2, 5, 10, 15, 30]
-    static let clipboardChoices = [15, 30, 60]
-    static let backupChoices = [1, 3, 6, 12]
-    var valid: Bool {
-        Self.idleChoices.contains(idleMinutes)
-            && Self.clipboardChoices.contains(clipboardSeconds)
-            && Self.backupChoices.contains(backupLimit)
+/// The stored payload is owned by Flutter. AppKit reads only values needed
+/// for native appearance, navigation privacy and clipboard revocation.
+struct NativeAppPreferences {
+    let transport: [String: Any]
+    var appearance: String? { transport["appearance"] as? String }
+    var restoreNavigation: Bool {
+        guard let flag = transport["restoreNavigation"] as? NSNumber,
+              CFGetTypeID(flag) == CFBooleanGetTypeID() else { return false }
+        return flag.boolValue
     }
-    var transport: [String: Any] {
-        ["appearance": appearance.rawValue, "listDensity": listDensity.rawValue,
-         "idleMinutes": idleMinutes, "clipboardSeconds": clipboardSeconds,
-         "restoreRecentVault": restoreRecentVault, "restoreNavigation": restoreNavigation, "backupEnabled": backupEnabled, "backupLimit": backupLimit]
-    }
-    init() {}
+    var clipboardLifetime: NSNumber? { transport["clipboardSeconds"] as? NSNumber }
+
     init?(transport: [String: Any]) {
-        guard transport.count == 8, let a = transport["appearance"] as? String, let appearance = Appearance(rawValue: a),
-              let d = transport["listDensity"] as? String, let density = ListDensity(rawValue: d),
-              let idle = Self.integer(transport["idleMinutes"]),
-              let clipboard = Self.integer(transport["clipboardSeconds"]),
-              let enabled = transport["backupEnabled"] as? NSNumber,
-              CFGetTypeID(enabled) == CFBooleanGetTypeID(),
-              let restore = transport["restoreRecentVault"] as? NSNumber,
-              CFGetTypeID(restore) == CFBooleanGetTypeID(),
-              let navigation = transport["restoreNavigation"] as? NSNumber,
-              CFGetTypeID(navigation) == CFBooleanGetTypeID(),
-              let backup = Self.integer(transport["backupLimit"]) else { return nil }
-        self.appearance = appearance; listDensity = density; idleMinutes = idle; clipboardSeconds = clipboard
-        restoreNavigation = navigation.boolValue
-        backupEnabled = enabled.boolValue; backupLimit = backup; restoreRecentVault = restore.boolValue
-        guard valid else { return nil }
-    }
-    private enum CodingKeys: String, CodingKey {
-        case appearance, listDensity, idleMinutes, clipboardSeconds, backupEnabled, backupLimit, restoreRecentVault, restoreNavigation
-    }
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        func read<T: Decodable>(_ key: CodingKeys, fallback: T) throws -> T {
-            guard values.contains(key) else { return fallback }
-            return try values.decode(T.self, forKey: key)
-        }
-        appearance = try read(.appearance, fallback: appearance)
-        listDensity = try read(.listDensity, fallback: listDensity)
-        idleMinutes = try read(.idleMinutes, fallback: idleMinutes)
-        clipboardSeconds = try read(.clipboardSeconds, fallback: clipboardSeconds)
-        restoreNavigation = try read(.restoreNavigation, fallback: restoreNavigation)
-        restoreRecentVault = try read(.restoreRecentVault, fallback: restoreRecentVault)
-        backupEnabled = try read(.backupEnabled, fallback: backupEnabled)
-        backupLimit = try read(.backupLimit, fallback: backupLimit)
-    }
-    private static func integer(_ value: Any?) -> Int? {
-        guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite,
-              n.doubleValue >= 0, n.doubleValue <= 60, Double(n.intValue) == n.doubleValue else { return nil }
-        return n.intValue
+        guard JSONSerialization.isValidJSONObject(transport) else { return nil }
+        self.transport = transport
     }
 }
 
@@ -72,17 +23,27 @@ struct NativeAppPreferences: Codable, Equatable, Sendable {
 final class NativePreferencesStore {
     private let defaults: UserDefaults
     private let key = "KeeplunePreferences.v1"
+    private let maximumBytes = 1024
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
     func load() throws -> NativeAppPreferences {
-        guard let stored = defaults.object(forKey: key) else { return NativeAppPreferences() }
-        guard let bytes = stored as? Data, bytes.count <= 1024 else { throw PreferencesFailure.invalid }
-        let value = try JSONDecoder().decode(NativeAppPreferences.self, from: bytes)
-        guard value.valid else { throw PreferencesFailure.invalid }
+        let transport: [String: Any]
+        if let stored = defaults.object(forKey: key) {
+            guard let bytes = stored as? Data, bytes.count <= maximumBytes,
+                  let value = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
+            else { throw PreferencesFailure.invalid }
+            transport = value
+        } else {
+            transport = [:]
+        }
+        guard let value = NativeAppPreferences(transport: transport) else { throw PreferencesFailure.invalid }
         return value
     }
+
     func save(_ value: NativeAppPreferences) throws {
-        guard value.valid else { throw PreferencesFailure.invalid }
-        defaults.set(try JSONEncoder().encode(value), forKey: key)
+        let bytes = try JSONSerialization.data(withJSONObject: value.transport)
+        guard bytes.count <= maximumBytes else { throw PreferencesFailure.invalid }
+        defaults.set(bytes, forKey: key)
     }
 }
 enum PreferencesFailure: Error { case invalid }

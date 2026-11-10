@@ -33,7 +33,7 @@ class CoreBridge {
     func updatePreferences(_ value: NativeAppPreferences) throws {
         try preferencesStore.save(value)
         if !value.restoreNavigation { navigationStore.clear() }
-        if value.clipboardSeconds != preferences?.clipboardSeconds { clearClipboard() }
+        if value.clipboardLifetime != preferences?.clipboardLifetime { clearClipboard() }
         preferences = value
         applyAppearance()
         channel?.invokeMethod("preferencesChanged", arguments: value.transport)
@@ -297,10 +297,10 @@ class CoreBridge {
         access?.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
     }
     private func applyAppearance() {
-        switch preferences?.appearance ?? .system {
-        case .system: NSApp?.appearance = nil
-        case .light: NSApp?.appearance = NSAppearance(named: .aqua)
-        case .dark: NSApp?.appearance = NSAppearance(named: .darkAqua)
+        switch preferences?.appearance {
+        case "light": NSApp?.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp?.appearance = NSAppearance(named: .darkAqua)
+        default: NSApp?.appearance = nil
         }
     }
     private func reportWindowActivity() {

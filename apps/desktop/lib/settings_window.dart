@@ -2,6 +2,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 
 import 'keelune_theme.dart';
 import 'preferences_dialog.dart';
@@ -13,6 +14,7 @@ import 'platform/settings_window_access.dart';
 typedef _SettingsSnapshot = ({
   String presentation,
   AppPreferences preferences,
+  Map<String, dynamic> storedPreferences,
   bool quickUnlockAvailable,
   QuickUnlockPresentation quickUnlock,
   BackupLocationSnapshot backupLocation,
@@ -24,17 +26,26 @@ _SettingsSnapshot? _settingsSnapshot(Object? raw) {
   if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
   final available = raw['quickUnlockAvailable'];
   final presentation = raw['presentation'];
-  final preferences = AppPreferences.parseSnapshot(raw['preferences']);
+  final stored = raw['preferences'];
+  if (stored is! Map || stored.keys.any((key) => key is! String)) return null;
+  final storedPreferences = Map<String, dynamic>.from(stored);
+  final AppPreferences preferences;
+  try {
+    preferences = AppPreferences.decodeStored(storedPreferences);
+  } on PlatformException {
+    return null;
+  }
   final quickUnlock = QuickUnlockPresentation.parse(raw['quickUnlock']);
   final location = BackupLocationSnapshot.parse(raw['backupLocation']);
   if (available is! bool ||
       presentation is! String || presentation.isEmpty || presentation.length > 128 ||
-      preferences == null || quickUnlock == null || location == null) {
+      quickUnlock == null || location == null) {
     return null;
   }
   return (
     presentation: presentation,
     preferences: preferences,
+    storedPreferences: storedPreferences,
     quickUnlockAvailable: available,
     quickUnlock: quickUnlock,
     backupLocation: location,
@@ -243,7 +254,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
           if (snapshot == null || snapshot.presentation != origin) return null;
           accept(snapshot, updatePreferences: false);
           return _preferenceReceipt(snapshot.preferenceWrite, origin, operation)
-              ? snapshot.preferences.toMap()
+              ? snapshot.storedPreferences
               : null;
         },
       );
