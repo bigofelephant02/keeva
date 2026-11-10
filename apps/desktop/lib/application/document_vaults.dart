@@ -254,9 +254,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     BigInt? candidate;
     try {
       if (!isCurrent()) return;
-      _retryPendingHostClosures();
-      // A superseded open must release its Rust host before replacing the slot.
-      _revokeOpening();
+      _closeOpeningHosts();
       candidate = core.createDocumentHost();
       _openingHost = candidate;
       final source = await core.openDocumentSource(
@@ -292,8 +290,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
     } finally {
       if (candidate != null && _openingHost == candidate) {
-        _openingHost = null;
-        _closeHost(candidate);
+        _revokeOpening();
       }
     }
   }
@@ -558,6 +555,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (owner != null) _closeHost(owner);
   }
 
+  void _closeOpeningHosts() {
+    try {
+      _retryPendingHostClosures();
+    } finally {
+      _revokeOpening();
+    }
+  }
+
   ({VaultCreationAttempt? attempt, BigInt? host}) _takeCreation() {
     final attempt = _creationAttempt;
     final host = _creationHost;
@@ -612,11 +617,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _adoptedSource = null;
     try {
       try {
-        try {
-          _retryPendingHostClosures();
-        } finally {
-          _revokeOpening();
-        }
+        _closeOpeningHosts();
       } finally {
         cancelCreation();
       }
