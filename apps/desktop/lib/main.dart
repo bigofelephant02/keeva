@@ -293,7 +293,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       quickStatusSelection == sourceSelection &&
       identical(quickStatusSession, token);
   bool get quickAuthenticationAvailable =>
-      ownsSession &&
       token == null &&
       quickStatusCurrent &&
       quickStatus?.available == true &&
@@ -325,7 +324,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   );
 
   Future<void> refreshQuickUnlock() async {
-    if (!mounted || busy || editing || leaving || quickWorking ||
+    if (!mounted || windowEntryBusy || editing || leaving || quickWorking ||
         sessionController.connectionInterrupted) return;
     final readContext = ref.read(platformServicesProvider).readQuickUnlockContext;
     if (readContext == null) return;
@@ -491,7 +490,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> unlockWithBiometrics() async {
-    if (!quickAuthenticationAvailable || busy || editing || leaving) return;
+    if (!quickAuthenticationAvailable || windowEntryBusy || editing || leaving) return;
     try {
       await unlockWithRecovery(quick: true);
     } on PlatformException catch (issue) {
@@ -1527,7 +1526,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     switch (event) {
       case VaultWindowEvent.systemLock:
         retireToAuthentication();
-        if (ownsSession) unawaited(refreshLockedRecovery());
+        if (ref.read(platformServicesProvider).recoveryReadAccess != null) {
+          unawaited(refreshLockedRecovery());
+        }
       case VaultWindowEvent.sessionRetired:
       case VaultWindowEvent.connectionInterrupted:
         retireToAuthentication();
@@ -4637,9 +4638,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
     final entry = documentEntry?.model;
-    if (ownsSession) {
+    if (services.readQuickUnlockContext != null) {
       final quickStamp =
-          '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
+          '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$windowEntryBusy/$editing/$leaving';
       if (quickQueryStamp != quickStamp) {
         quickQueryStamp = quickStamp;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -4697,7 +4698,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       password: password,
       unlock: editing ? null : unlock,
       canSwitchSelection: !leaving,
-      quickUnlock: entry == null && services.readQuickUnlockContext != null
+      quickUnlock: services.readQuickUnlockContext != null &&
+              services.vaultUnlockAccess != null
           ? unlockWithBiometrics
           : null,
       showQuickUnlock: quickAuthenticationAvailable,
@@ -4753,7 +4755,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onResume: () {
         unawaited(synchronize());
         if (workspaceWindow != null) setState(() => reportedInterfaceState = null);
-        if (ownsSession) unawaited(refreshQuickUnlock());
+        unawaited(refreshQuickUnlock());
       },
       useMetaForShortcuts: services.useMetaForShortcuts,
       workspaceSessionKey: unlocked ? ObjectKey(activitySession) : null,
