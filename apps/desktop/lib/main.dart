@@ -656,6 +656,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   VaultEntryUseCase? documentEntry;
+  late final Future<void> Function(String) _submitPassword;
   bool get entryBusy => documentEntry.busy ?? false;
   VaultOpening get openingFlow => documentEntry.vaultOpenFlow ?? vaultOpenFlow;
   bool get windowEntryBusy =>
@@ -1288,6 +1289,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       initializePublishedWorkspace,
       prepareVaultReplacement,
     );
+    final entry = documentEntry;
+    _submitPassword = entry == null
+        ? submitScopedPassword
+        : (secret) async { await entry.unlock(secret); };
     FocusManager.instance.addListener(undoFocusChanged);
     if (workspaceAccess case final access?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1678,17 +1683,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> unlock(String secret) async {
     if (windowEntryBusy || editing) return;
-    await sessionController.submitPassword(() async {
-      final model = documentEntry;
-      if (model == null) {
-        await unlockScopedWithPassword(secret);
-      } else {
-        await model.unlock(secret);
-      }
-    });
+    await _submitPassword(secret);
   }
 
-  Future<void> unlockScopedWithPassword(String password) {
+  Future<void> submitScopedPassword(String password) async {
+    await sessionController.submitPassword(() => _unlockScopedWithPassword(password));
+  }
+
+  Future<void> _unlockScopedWithPassword(String password) {
     late final access = ref.read(platformServicesProvider).requireVaultUnlockAccess();
     return unlockScopedVault(
       authenticate: (selection, isCurrent) => unlockVaultWithPassword(
@@ -3127,9 +3129,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: currentIntent,
         onAdopted: (password) {
           setState(() => editing = false);
-          return sessionController.submitPassword(
-            () => unlockScopedWithPassword(password),
-          );
+          return _submitPassword(password);
         },
         onFailure: (error) => setState(() => failure(error)),
       );

@@ -105,12 +105,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   Object? _passwordSubmission;
   bool get submittingPassword => _passwordSubmission != null;
 
-  Future<void> submitPassword(Future<void> Function() authenticate) async {
-    if (_disposed || submittingPassword) return;
+  Future<T?> submitPassword<T>(Future<T> Function() authenticate) async {
+    if (_disposed || submittingPassword) return null;
     final submission = Object();
     _passwordSubmission = submission;
     try {
-      await authenticate();
+      return await authenticate();
     } finally {
       if (identical(_passwordSubmission, submission)) _passwordSubmission = null;
     }
