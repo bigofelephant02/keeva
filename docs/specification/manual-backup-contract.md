@@ -1,5 +1,7 @@
 # 手动备份与窗口编辑标记边界
 
+> **历史记录。** 本文保留旧流程或旧版本的证据，不作为当前产品范围、开发任务或验收依据。现行范围见 [V1 规格](Keelune_V1_SPEC.md#v1-明确不做)。
+
 2026-11-01，A-05al，main ABI12，local ABI1和scope ABI2保持。
 
 删除Swift CoreBridge.hasDirtyEdits（revision/saved_revision/phase推断）和手动备份在选择文件前后的两处dirty判断。Swift只传递备份用途、用户选址权限及操作结果。普通Save As编排仍待后续迁移，不能称整个文件切换流程已迁完。

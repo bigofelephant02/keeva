@@ -5,8 +5,8 @@ Keelune 是一款以本地 KeePass KDBX 文件为核心的密码管理器，优�
 ## 当前状态
 
 - **macOS** 是当前开发和试用重点。项目已有本地构建入口，V1 仍在开发与验收中。
-- **Android** 已接入文档打开、解锁和只读工作区，原位写回仍在开发。
-- **Linux** 已接入正式应用的本地只读入口，可以选择、解锁和浏览已有密码库。也可独立运行[设计稿](tools/design_gallery/README.md)。各平台的功能和验收状态见 [V1 规格](docs/specification/Keelune_V1_SPEC.md) 和 [实际进度](docs/specification/progress.md)。
+- **Android** 系统选库、原生遮蔽输入和恢复目录读取已接入，Release 已在 API 37 模拟器启动。完整普通解锁待用户验证，新建目标授权和 SAF 安全回写待接入。
+- **Linux** 已接入本地文件选择、恢复目录读取及新建目标授权。安全输入尚缺，普通解锁和完整新建流程仍受限。也可独立运行[设计稿](tools/design_gallery/README.md)。各平台的功能和验收状态见 [V1 规格](docs/specification/Keelune_V1_SPEC.md) 和 [实际进度](docs/specification/progress.md)。
 
 ## 在 macOS 本地运行
 
@@ -29,7 +29,7 @@ python3 scripts/run_macos.py
 bash scripts/run_linux.sh
 ```
 
-如果使用本项目的用户级 FVM 缓存，启动前按[设计稿说明](tools/design_gallery/README.md)设置相同的环境变量。入口构建正式 Flutter 应用和只读 Rust 库，运行日志保存在 `apps/desktop/build/linux/`。目前支持用主密码打开已有 KDBX 4.1 文件、浏览和搜索条目、手动锁定。新建、编辑和写入尚未接通。开发试用使用合成库。
+如果使用本项目的用户级 FVM 缓存，启动前按[设计稿说明](tools/design_gallery/README.md)设置相同的环境变量。入口构建正式 Flutter 应用和只读 Rust 库，运行日志保存在 `apps/desktop/build/linux/`。已接入的文件与工作区能力、缺失接口和验证状态见 [平台能力清单](docs/specification/platform-interface-migration.md)。开发试用使用合成库。
 
 ## 仓库结构
 
@@ -43,4 +43,4 @@ bash scripts/run_linux.sh
 
 实现范围与验收项见 [V1 任务表](docs/specification/TASKS.md)，分层和桥接约定见 [架构边界](docs/specification/architecture-boundaries.md)，当前接续入口见 [开发交接](docs/specification/AGENT_HANDOFF.md)。
 
-界面规范见 [设计指南](docs/design/KEEPLUNE_UI_GUIDE.md)。早期计划、ADR 和验证证据见 [历史档案](docs/archive/README.md)。
+界面规范见 [设计指南](docs/design/KEEPLUNE_UI_GUIDE.md)。阅读顺序见 [文档入口](docs/README.md)，早期计划、ADR 和验证证据见 [历史档案](docs/archive/README.md)。

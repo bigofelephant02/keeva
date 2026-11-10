@@ -1,5 +1,7 @@
 # 显式放弃修改的类型化迁移（A-05bg）
 
+> **历史记录。** 本文保留旧流程或旧版本的证据，不作为当前产品范围、开发任务或验收依据。现行范围见 [V1 规格](Keelune_V1_SPEC.md#v1-明确不做)。
+
 此切片属于既有A-05，不新增V1顶层任务。基线是Keelune_V1_SPEC.md、AGENT_HANDOFF.md及architecture-boundaries.md。
 
 ## 用户操作

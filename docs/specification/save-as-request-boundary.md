@@ -1,5 +1,7 @@
 # 普通另存候选版本与请求边界
 
+> **历史记录。** 本文保留旧流程或旧版本的证据，不作为当前产品范围、开发任务或验收依据。现行范围见 [V1 规格](Keelune_V1_SPEC.md#v1-明确不做)。
+
 本文件保留 A-05aw 前置切片记录；普通另存现已由 A-05ax 完成 typed 迁移，当前合同与验收见 [typed-session-copy-contract.md](typed-session-copy-contract.md)。下文旧桥接说明属于当时状态。
 
 ## 当前行为

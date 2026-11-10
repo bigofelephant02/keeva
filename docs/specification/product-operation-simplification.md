@@ -1,5 +1,7 @@
 # 授权、备份和另存的任务流程简化
 
+> 历史切片。另存、恢复副本和手动备份已退役。现行规则见 [交互简化](interaction-simplification.md) 与 [V1 规格](Keelune_V1_SPEC.md)。
+
 ## 2026-11-01：全产品任务流程简化——授权、备份与普通另存
 
 - 删除宽/紧凑界面常驻“允许编辑/重新授权”，同时删Dart ActionRegistry孤立action和Native白名单key，保留实际编辑按需授权及真实只读原因。命令合同严格17项，obsolete授权key拒绝。

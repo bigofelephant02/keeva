@@ -8,3 +8,11 @@
 - [macOS 试用计划](macos-trial-plan.md)和 [KDBX 验收清单](kdbx-acceptance.md)
 
 同目录的 `f2-*`、`macos-*` 和 `foundation-evidence.json` 是对应的历史验证报告。归档沿用原有文件间的相对布局，方便循着 ADR 和验收清单查找证据。
+
+## V1 开发交接快照
+
+- [旧任务表与验收证据](specification-history/TASKS.md)
+- [旧开发交接与逐次实施记录](specification-history/AGENT_HANDOFF.md)
+- [2026-11-02 的实现快照](specification-history/current-implementation.md)
+
+部分退役流程合同原地保留并标记为历史，以保全既有引用。例如 [手动备份](../specification/manual-backup-contract.md)、[备份浏览](../specification/typed-backup-browser-contract.md)、[普通另存](../specification/save-as-request-boundary.md) 与 [恢复副本](../specification/typed-recovery-copy-execution-contract.md)。当前范围从 [文档入口](../README.md) 查阅。
