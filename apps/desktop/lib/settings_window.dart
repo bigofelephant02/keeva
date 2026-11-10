@@ -60,21 +60,19 @@ _SettingsSnapshot? _settingsSnapshot(Object? raw) {
   );
 }
 
-bool _preferenceReceipt(Object? raw, String origin, String operation) =>
+bool _matchesWriteReceipt(Object? raw, String origin, String operation) =>
     raw is Map &&
     raw['presentation'] == origin &&
     raw['operation'] == operation;
 
-bool _locationReceipt(
-  Object? raw,
-  String origin,
-  String operation,
-  BackupLocationSnapshot location,
-) =>
-    _preferenceReceipt(raw, origin, operation) &&
-    raw is Map &&
-    raw['path'] == location.path &&
-    raw['isDefault'] == location.isDefault;
+bool _locationReceipt(_SettingsSnapshot snapshot, String origin, String operation) {
+  final raw = snapshot.backupLocationWrite;
+  return snapshot.presentation == origin &&
+      raw is Map &&
+      _matchesWriteReceipt(raw, origin, operation) &&
+      raw['path'] == snapshot.backupLocation.path &&
+      raw['isDefault'] == snapshot.backupLocation.isDefault;
+}
 
 /// This engine owns settings presentation only. It never initializes FRB or a
 /// vault Host; vault actions route through the existing main-window registry.
@@ -238,14 +236,14 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
             presentation: origin,
             operation: operation,
           );
-          if (!_preferenceReceipt(raw, origin, operation)) return null;
+          if (!_matchesWriteReceipt(raw, origin, operation)) return null;
           return raw['preferences'];
         },
         readBack: () async {
           final snapshot = await readConfirmationSnapshot(origin, current);
           if (snapshot == null || !current()) return null;
           accept(snapshot, updatePreferences: false);
-          return _preferenceReceipt(snapshot.preferenceWrite, origin, operation)
+          return _matchesWriteReceipt(snapshot.preferenceWrite, origin, operation)
               ? snapshot.storedPreferences
               : null;
         },
@@ -303,14 +301,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         return;
       }
       final snapshot = _settingsSnapshot(raw);
-      if (snapshot == null ||
-          snapshot.presentation != origin ||
-          !_locationReceipt(
-            snapshot.backupLocationWrite,
-            origin,
-            operation,
-            snapshot.backupLocation,
-          ))
+      if (snapshot == null || !_locationReceipt(snapshot, origin, operation))
         throw const FormatException('invalid backup location acknowledgment');
       accept(snapshot, locationAcknowledgment: true);
     } on Exception {
@@ -320,13 +311,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         if (!current()) return;
         if (snapshot == null)
           throw const FormatException('invalid location reconciliation');
-        final location = snapshot.backupLocation;
-        final confirmed = _locationReceipt(
-          snapshot.backupLocationWrite,
-          origin,
-          operation,
-          location,
-        );
+        final confirmed = _locationReceipt(snapshot, origin, operation);
         accept(
           snapshot,
           updatePreferences: false,
