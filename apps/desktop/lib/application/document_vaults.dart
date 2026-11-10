@@ -281,8 +281,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       }
       _adoptedSource = (host: candidate, source: source, selection: selected.id);
       _openingHost = null;
+      if (!commit(revokeCapabilities: revokeCapabilities)) {
+        _adoptedSource = null;
+        _closeHost(candidate);
+      }
       candidate = null;
-      commit(revokeCapabilities: revokeCapabilities);
     } on core.BridgeReadError catch (failure) {
       if (failure != core.BridgeReadError.notFound) rethrow;
       throw const PlatformFailure(
