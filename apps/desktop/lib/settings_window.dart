@@ -137,7 +137,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   void accept(
     _SettingsSnapshot snapshot, {
     bool updatePreferences = true,
-    bool locationAcknowledgment = false,
+    ({String? warning})? locationAcknowledgment,
   }) {
     final newPresentation = snapshot.presentation;
     final reopened = presentation != null && presentation != newPresentation;
@@ -160,12 +160,12 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       if (reopened ||
           (updatePreferences &&
               !saving &&
-              (!changingLocation || locationAcknowledgment) &&
+              (!changingLocation || locationAcknowledgment != null) &&
               saveError == null))
         value = snapshot.preferences;
-      if (!changingLocation || locationAcknowledgment) {
+      if (!changingLocation || locationAcknowledgment != null) {
         backupLocation = snapshot.backupLocation;
-        locationError = null;
+        locationError = locationAcknowledgment?.warning;
       }
       loadError = null;
     });
@@ -307,7 +307,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       final snapshot = _settingsSnapshot(raw);
       if (snapshot == null || !_locationReceipt(snapshot, origin, operation))
         throw const FormatException('invalid backup location acknowledgment');
-      accept(snapshot, locationAcknowledgment: true);
+      accept(snapshot, locationAcknowledgment: (warning: null));
     } on Exception {
       if (!current()) return;
       try {
@@ -319,12 +319,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         accept(
           snapshot,
           updatePreferences: false,
-          locationAcknowledgment: true,
+          locationAcknowledgment: (
+            warning: confirmed ? null : '已显示当前备份位置，但无法确认本次更改是否完成。',
+          ),
         );
-        if (current())
-          setState(
-            () => locationError = confirmed ? null : '已显示当前备份位置，但无法确认本次更改是否完成。',
-          );
       } on Exception {
         if (current())
           setState(() {
