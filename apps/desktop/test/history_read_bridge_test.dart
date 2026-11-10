@@ -214,8 +214,10 @@ void main() {
     final access = RustVaultWorkspaceAccess(
       session,
       () => current,
-      clipboard: ClipboardRelay.forTransport(const ChannelSensitiveClipboard(channel)),
-      clipboardSeconds: () => 25,
+      content: VaultWorkspaceContent(
+        clipboard: ClipboardRelay.forTransport(const ChannelSensitiveClipboard(channel)),
+        clipboardSeconds: () => 25,
+      ),
     );
     var selected = true;
     Future<bool> copy() => access.copyHistoryField(
@@ -252,7 +254,7 @@ void main() {
     final access = RustVaultWorkspaceAccess(
       session,
       () => current,
-      clipboard: relay,
+      content: VaultWorkspaceContent(clipboard: relay),
     );
     api.completing = () {
       relay.invalidate();

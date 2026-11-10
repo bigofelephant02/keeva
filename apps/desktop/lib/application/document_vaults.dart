@@ -12,8 +12,6 @@ import '../platform/recovery_directory_access.dart';
 import '../bridge/document_restore.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/vault_creation_access.dart';
-import '../platform/content_actions.dart';
-import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import 'vault_creation_form_session.dart'
@@ -87,12 +85,9 @@ VaultCreationFormSession bindDocumentVaultCreation(VaultEntryUseCase entry) => (
 class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   DocumentVaults(
     this.files, {
-    this.clipboard,
+    this.content = const VaultWorkspaceContent(),
     this.documentEntryMetadata,
-    this.websiteLauncher,
-    this.attachmentExportAccess,
     this.creationAccess,
-    this.clipboardSeconds,
     this.recoverySaveAccess,
     this.editingSaveAccess,
     required this.resolveConflict,
@@ -117,30 +112,24 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     return DocumentVaults(
       files,
       windowSession: windowSession,
-      clipboard: services.clipboard,
+      content: VaultWorkspaceContent.fromServices(services, clipboardSeconds),
       documentEntryMetadata: services.documentEntryMetadata,
-      websiteLauncher: services.websiteLauncher,
-      attachmentExportAccess: services.attachmentExportAccess,
       creationAccess: services.vaultCreationAccess,
       recoverySaveAccess: bind(services.documentRecoverySaveAccess),
       editingSaveAccess: bind(services.documentEditingSaveAccess),
-      clipboardSeconds: clipboardSeconds,
       resolveConflict: resolveConflict,
       initializeWorkspace: initializeWorkspace,
       prepareReplacement: prepareReplacement,
     );
   }
 
-  final FutureOr<int> Function()? clipboardSeconds;
   final SafeWriteAccess Function(int writer)? recoverySaveAccess;
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<void> Function(bool Function() isCurrent) resolveConflict;
   final Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace;
   final Future<bool> Function(bool Function()) prepareReplacement;
-  final GuardedSensitiveClipboard? clipboard;
+  final VaultWorkspaceContent content;
   final DocumentEntryMetadataAccess? documentEntryMetadata;
-  final EntryWebsiteLauncher? websiteLauncher;
-  final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? creationAccess;
   final DocumentFiles files;
   ({BigInt host, BigInt source, String selection})? _adoptedSource;
@@ -436,14 +425,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         receipt.session,
         sessionCurrent,
         writeAccess: writeAccess,
-        clipboard: clipboard,
+        content: content,
         platformEntryMetadata: metadata == null
             ? null
             : LocalEntryMetadataRepository(metadata),
         vaultNavigationStore: metadata,
-        websiteLauncher: websiteLauncher,
-        attachmentExportAccess: attachmentExportAccess,
-        clipboardSeconds: clipboardSeconds,
       );
     };
     await _windowSession.unlockWorkspace(
@@ -594,7 +580,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   void _revokeClipboard() {
-    final transport = clipboard;
+    final transport = content.clipboard;
     if (transport != null) {
       final generation = _generation;
       unawaited(transport.clearOwned().catchError(

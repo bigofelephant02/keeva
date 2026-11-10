@@ -98,7 +98,9 @@ void main() {
     final access = RustVaultWorkspaceAccess(
       session,
       () => current,
-      websiteLauncher: const ChannelWebsiteLauncher(channel),
+      content: const VaultWorkspaceContent(
+        websiteLauncher: ChannelWebsiteLauncher(channel),
+      ),
     );
     await expectLater(
       access.openWebsite('synthetic-entry', 7, isSelected: () => selected),

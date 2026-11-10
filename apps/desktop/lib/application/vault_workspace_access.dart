@@ -12,6 +12,7 @@ import '../bridge/mutations.dart';
 import '../bridge/structural_undo.dart';
 import '../bridge/master_password.dart';
 import '../platform/safe_write_access.dart';
+import '../platform/contracts.dart' show PlatformServices;
 
 import 'package:flutter/services.dart';
 
@@ -113,16 +114,37 @@ abstract interface class VaultWorkspaceAccess {
   );
 }
 
+class VaultWorkspaceContent {
+  const VaultWorkspaceContent({
+    this.clipboard,
+    this.clipboardSeconds,
+    this.websiteLauncher,
+    this.attachmentExportAccess,
+  });
+
+  VaultWorkspaceContent.fromServices(
+    PlatformServices services,
+    FutureOr<int> Function() clipboardSeconds,
+  ) : this(
+        clipboard: services.clipboard,
+        clipboardSeconds: clipboardSeconds,
+        websiteLauncher: services.websiteLauncher,
+        attachmentExportAccess: services.attachmentExportAccess,
+      );
+
+  final GuardedSensitiveClipboard? clipboard;
+  final FutureOr<int> Function()? clipboardSeconds;
+  final EntryWebsiteLauncher? websiteLauncher;
+  final AttachmentExportAccess? attachmentExportAccess;
+}
+
 class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   RustVaultWorkspaceAccess(
     this.session,
     this.isCurrent, {
-    this.clipboard,
+    this.content = const VaultWorkspaceContent(),
     this.platformEntryMetadata,
     this.vaultNavigationStore,
-    this.websiteLauncher,
-    this.attachmentExportAccess,
-    this.clipboardSeconds,
     SafeWriteAccess Function()? writeAccess,
     this.authorizeWrite,
     this.onWriteAuthorizationChanged,
@@ -774,12 +796,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       PlatformException(code: 'file_access', message: '当前密码库无法安全写入。');
 
 
-  final FutureOr<int> Function()? clipboardSeconds;
+  final VaultWorkspaceContent content;
   FutureOr<int> _clipboardLifetime() =>
-      clipboardSeconds?.call() ?? _missingPlatformCapability('Clipboard lifetime preference');
-  final GuardedSensitiveClipboard? clipboard;
-  final EntryWebsiteLauncher? websiteLauncher;
-  final AttachmentExportAccess? attachmentExportAccess;
+      content.clipboardSeconds?.call() ?? _missingPlatformCapability('Clipboard lifetime preference');
   final BridgeUnlockState session;
   final bool Function() isCurrent;
   @override
@@ -791,7 +810,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int revision, {
     required bool Function() isSelected,
   }) async {
-    final transport = clipboard;
+    final transport = content.clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       final lifetime = await _clipboardLifetime();
@@ -834,7 +853,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     _current();
     if (!isCurrent()) return false;
-    final transport = clipboard;
+    final transport = content.clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     return await transport.withCopyAuthority((current) async {
       final lifetime = await _clipboardLifetime();
@@ -851,7 +870,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String name, {
     required bool Function() isSelected,
   }) async {
-    final transport = clipboard;
+    final transport = content.clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       bool current() => active && isSelected() && authorityIsCurrent();
@@ -874,7 +893,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int revision, {
     required bool Function() isSelected,
   }) async {
-    final transport = clipboard;
+    final transport = content.clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     Future<TotpCopyResult> copy(bool Function() authorityIsCurrent) async {
       final lifetime = await _clipboardLifetime();
@@ -911,7 +930,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String id, int revision, String name, {
     required bool Function() isSelected,
   }) async {
-    final access = attachmentExportAccess;
+    final access = content.attachmentExportAccess;
     if (access == null) _missingPlatformCapability('AttachmentExportAccess');
     return exportEntryAttachment(
       session: session,
@@ -929,7 +948,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int revision, {
     required bool Function() isSelected,
   }) async {
-    final launcher = websiteLauncher;
+    final launcher = content.websiteLauncher;
     if (launcher == null) _missingPlatformCapability('EntryWebsiteLauncher');
     await openEntryWebsite(
       session,

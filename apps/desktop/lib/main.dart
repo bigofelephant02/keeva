@@ -634,12 +634,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return RustVaultWorkspaceAccess(
       session,
       current,
-      clipboard: services.clipboard,
-      clipboardSeconds: preferences.readClipboardLifetime,
+      content: VaultWorkspaceContent.fromServices(
+        services,
+        preferences.readClipboardLifetime,
+      ),
       platformEntryMetadata: entryMetadataRepository,
       vaultNavigationStore: services.vaultNavigationStore,
-      websiteLauncher: services.websiteLauncher,
-      attachmentExportAccess: services.attachmentExportAccess,
       writeAccess: writeAccess,
       authorizeWrite: () => authorizeSelectedEditing(
         selection: session.selection,
