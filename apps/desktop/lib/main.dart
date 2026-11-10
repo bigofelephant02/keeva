@@ -78,7 +78,8 @@ import 'src/rust/api.dart'
         BridgeEntrySummary;
 
 import 'application/app_entry.dart';
-import 'application/document_vaults.dart' show VaultEntryUseCase, documentVaultFactoryProvider;
+import 'application/document_vaults.dart'
+    show VaultEntryUseCase, bindDocumentVaultCreation, documentVaultFactoryProvider;
 import 'application/vault_access_page.dart';
 import 'application/vault_creation_form_session.dart';
 import 'application/vault_window_scope.dart';
@@ -2848,6 +2849,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     unawaited(refreshStructuralHistory());
   }
 
+  void observeWriteState(BridgeSessionWriteState state) {
+    setState(() {
+      dirty = state.dirty;
+      authorized = state.canSave && !state.needsRecovery;
+    });
+  }
+
   Future<void> saveSubmittedChangesForTask(
     BridgeUnlockState current,
     int observedRevision,
@@ -2859,22 +2867,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent() && identical(current, token) && identical(workspaceAccess, access);
     if (access == null || !stillCurrent())
       throw PlatformException(code: 'core_4', message: '请重新解锁密码库');
-    final state = await access.writeState(isCommandCurrent: stillCurrent);
-    if (!stillCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
-    setState(() {
-      dirty = state.dirty;
-      authorized = state.canSave && !state.needsRecovery;
-    });
-    if (state.revision != BigInt.from(observedRevision))
-      throw PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试');
-    if (!state.dirty) return;
-    await saveBoundSession(
-      current,
-      expectedRevision: observedRevision,
+    final finished = await access.finishSubmittedChanges(
       isCommandCurrent: stillCurrent,
+      onObserved: (state) {
+        observeWriteState(state);
+        if (state.revision != BigInt.from(observedRevision)) {
+          throw PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试');
+        }
+      },
+      saveRevision: (revision) async {
+        await saveBoundSession(
+          current,
+          expectedRevision: revision,
+          isCommandCurrent: stillCurrent,
+        );
+        if (!stillCurrent()) return false;
+        setState(() => dirty = pendingWorkspaceSave != null);
+        return true;
+      },
     );
-    if (!stillCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
-    setState(() => dirty = pendingWorkspaceSave != null);
+    if (!finished) throw PlatformException(code: 'core_4', message: '操作已失效');
   }
 
   Future<bool> confirmConflictExitForWindow(bool Function() isCurrent) async {
@@ -2932,10 +2944,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return await sessionController.finishSubmittedChanges(
         isCurrent: isCurrent,
         onSaveConflict: (current) => resolveSaveConflict(started, isCommandCurrent: current),
-        onObserved: (state) => setState(() {
-          dirty = state.dirty;
-          authorized = state.canSave && !state.needsRecovery;
-        }),
+        onObserved: observeWriteState,
         saveRevision: (revision) async {
           if (current == null || !isCurrent()) return false;
           setState(() {
