@@ -1595,16 +1595,19 @@ void main() {
       RustLib.initMock(api: core);
       final files = _Files();
       final preferences = Completer<bool>();
-      final model = DocumentVaults(
-        files,
-        restoreRecentOnStartup: () => preferences.future,
-      );
+      late DocumentVaults model;
       await tester.pumpWidget(ProviderScope(
         overrides: [
           platformServicesProvider.overrideWithValue(
             PlatformServices(secureInput: const SyntheticSecureInput()),
           ),
-          documentVaultFactoryProvider.overrideWithValue((_, _, _) => model),
+          documentVaultFactoryProvider.overrideWithValue((window, _, _) {
+            return model = DocumentVaults(
+              files,
+              windowSession: window,
+              restoreRecentOnStartup: () => preferences.future,
+            );
+          }),
         ],
         child: const KeepluneApp(home: VaultWindow()),
       ));

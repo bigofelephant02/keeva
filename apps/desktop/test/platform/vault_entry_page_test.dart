@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/directory_entry_metadata.dart';
@@ -26,12 +27,8 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   String? error;
   @override
   bool canReselect = false;
-  @override
   String? name;
-  @override
-  String? get vaultTitle => null;
-  @override
-  String? get selectedSource => name;
+  late WindowSessionController window;
   @override
   bool unlocked = false;
   int creates = 0, locks = 0, unlocks = 0;
@@ -54,6 +51,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
       return creationOutcome;
     }
     name = title;
+    window.clearSession(selection: (id: title, filename: title));
     notifyListeners();
     return creationOutcome;
   }
@@ -61,6 +59,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   Future<bool> open() async {
     name = 'Synthetic.kdbx';
+    window.clearSession(selection: (id: name, filename: name));
     notifyListeners();
     return true;
   }
@@ -89,7 +88,12 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
 
 Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
   overrides: [
-    documentVaultFactoryProvider.overrideWithValue((_, _, _) => entry),
+    windowSessionProvider.overrideWith((_) => WindowSessionController()
+      ..clearSession(selection: (id: entry.name, filename: entry.name))),
+    documentVaultFactoryProvider.overrideWithValue((window, _, _) {
+      entry.window = window;
+      return entry;
+    }),
     platformServicesProvider.overrideWithValue(
       services ?? PlatformServices(secureInput: const SyntheticSecureInput()),
     ),

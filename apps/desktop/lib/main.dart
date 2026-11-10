@@ -4666,9 +4666,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final unlocked = workspaceAccess != null;
     final access = VaultAccessPresentation(
-      selection: entry == null ? sourceSelection : entry.selectedSource,
-      name: entry == null ? name : entry.name,
-      vaultTitle: entry == null ? vaultTitle : entry.vaultTitle,
+      selection: sourceSelection,
+      name: name,
+      vaultTitle: vaultTitle,
       restoring: entry?.restoring ?? vaultOpenFlow.restoring,
       busy: entry?.busy ?? busy,
       error: entry == null ? error : creatingVault ? null : entry.error,

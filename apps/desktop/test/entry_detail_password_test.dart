@@ -163,14 +163,6 @@ class _PagedGroupAccess extends _UsernameOnlyAccess {
 }
 
 class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase {
-  _PublishedEntry(this.selectedSource);
-
-  @override
-  final String selectedSource;
-  @override
-  String get name => 'Synthetic.kdbx';
-  @override
-  String get vaultTitle => 'Synthetic';
   @override
   bool get restoring => false;
   @override
@@ -192,11 +184,12 @@ Widget productionWorkspace(RustVaultWorkspaceAccess access) {
   return ProviderScope(
     overrides: [
       documentVaultFactoryProvider.overrideWithValue(
-        (_, _, _) => _PublishedEntry(access.session.selection),
+        (_, _, _) => _PublishedEntry(),
       ),
       windowSessionProvider.overrideWith((_) {
         final controller = WindowSessionController();
         controller.clearSession(selection: (id: access.session.selection, filename: 'Synthetic.kdbx'));
+        controller.vaultTitle = 'Synthetic';
         controller.value = controller.value.withSession(access.session);
         controller.advance(createWorkspace: (_, _) => access);
         return controller;
