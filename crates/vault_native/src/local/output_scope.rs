@@ -28,7 +28,7 @@ impl KlOutputScopePort {
     }
 }
 
-pub(super) struct OwnedOutputPort(pub(super) KlOutputScopePort);
+pub(super) struct OwnedOutputPort(KlOutputScopePort);
 unsafe impl Send for OwnedOutputPort {}
 unsafe impl Sync for OwnedOutputPort {}
 impl OwnedOutputPort {
@@ -38,12 +38,55 @@ impl OwnedOutputPort {
         unsafe { port.retain.expect("validated provider")(port.context) };
         Self(port)
     }
+
+    /// The callback must interpret the context as a shared reference to T.
+    /// The provider may invoke it only before returning from this call.
+    pub(super) unsafe fn with_scope<T>(&self, action: OutputAction, context: &T) -> u32 {
+        unsafe {
+            self.0.with_scope.expect("validated provider")(
+                self.0.context,
+                action,
+                std::ptr::from_ref(context).cast_mut().cast(),
+            )
+        }
+    }
 }
 impl Drop for OwnedOutputPort {
     fn drop(&mut self) {
         unsafe { self.0.release.expect("validated provider")(self.0.context) }
     }
 }
+/// Enforces the same-thread, exactly-once callback contract for output ports.
+pub(super) struct OutputInvocation {
+    thread: std::thread::ThreadId,
+    count: AtomicUsize,
+}
+
+impl OutputInvocation {
+    pub(super) fn new() -> Self {
+        Self {
+            thread: std::thread::current().id(),
+            count: AtomicUsize::new(0),
+        }
+    }
+
+    pub(super) fn enter(&self) -> Result<(), Status> {
+        if self.count.fetch_add(1, Ordering::SeqCst) != 0
+            || self.thread != std::thread::current().id()
+        {
+            return Err(Status::InvalidArgument);
+        }
+        Ok(())
+    }
+
+    pub(super) fn confirm(&self) -> Result<(), Status> {
+        if self.count.load(Ordering::SeqCst) != 1 {
+            return Err(Status::InvalidArgument);
+        }
+        Ok(())
+    }
+}
+
 struct Registration {
     owner: u64,
     host: Arc<CoreHost>,
@@ -198,8 +241,7 @@ struct Call<'a> {
     id: &'a str,
     name: &'a str,
     revision: u64,
-    thread: std::thread::ThreadId,
-    count: AtomicUsize,
+    invocation: OutputInvocation,
     result: Mutex<Option<Result<(), Status>>>,
 }
 struct Lease<'a> {
@@ -243,11 +285,7 @@ unsafe extern "C" fn lease_denied(raw: *mut c_void) {
 unsafe extern "C" fn action(raw: *mut c_void, destination: KlLocalScope) -> u32 {
     let call = unsafe { &*raw.cast::<Call<'_>>() };
     guard(|| {
-        if call.count.fetch_add(1, Ordering::SeqCst) != 0
-            || call.thread != std::thread::current().id()
-        {
-            return Err(Status::InvalidArgument);
-        }
+        call.invocation.enter()?;
         validate(call.reg)?;
         let _ = unsafe { scope(destination)? };
         let lease = Lease {
@@ -315,17 +353,10 @@ pub(crate) fn export_entry_attachment_typed(
             id,
             name,
             revision,
-            thread: std::thread::current().id(),
-            count: AtomicUsize::new(0),
+            invocation: OutputInvocation::new(),
             result: Mutex::new(None),
         };
-        let outer = unsafe {
-            r.port.0.with_scope.expect("validated provider")(
-                r.port.0.context,
-                action,
-                std::ptr::from_ref(&call).cast_mut().cast(),
-            )
-        };
+        let outer = unsafe { r.port.with_scope(action, &call) };
         let result = call.result.lock().map_err(|_| Status::Internal)?.take();
         let tail = raw_status(outer)
             .and_then(|()| {
@@ -337,13 +368,7 @@ pub(crate) fn export_entry_attachment_typed(
                     }
                 })
             })
-            .and_then(|()| {
-                if call.count.load(Ordering::SeqCst) == 1 {
-                    Ok(())
-                } else {
-                    Err(Status::InvalidArgument)
-                }
-            });
+            .and_then(|()| call.invocation.confirm());
         match result {
             Some(Ok(())) => tail.map_err(|_| Status::CommitUncertain)?,
             Some(Err(e)) => return Err(e),

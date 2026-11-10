@@ -1,11 +1,10 @@
 //! Typed new-vault candidates and sealed create-only output capabilities.
-use super::output_scope::{KlOutputScopePort, OwnedOutputPort};
+use super::output_scope::{KlOutputScopePort, OutputInvocation, OwnedOutputPort};
 use super::*;
 use crate::api::{
     BridgeVaultCreationError as Error, BridgeVaultCreationPhase as Phase,
     BridgeVaultCreationReceipt as Receipt,
 };
-use std::sync::atomic::AtomicUsize;
 use vault_application::creation::{CreationError, NewVaultPhase, NewVaultTicket, PreparedNewVault};
 struct Request {
     owner: u64,
@@ -354,16 +353,13 @@ unsafe extern "C" fn denied(raw: *mut c_void) {
 struct Call<'a> {
     reg: &'a Registration,
     reconcile: bool,
-    thread: std::thread::ThreadId,
-    count: AtomicUsize,
+    invocation: OutputInvocation,
     result: Mutex<Option<Result<(), Status>>>,
 }
 unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
     guard(|| {
         let c = unsafe { &*raw.cast::<Call<'_>>() };
-        if c.count.fetch_add(1, Ordering::SeqCst) != 0 || c.thread != std::thread::current().id() {
-            return Err(Status::InvalidArgument);
-        }
+        c.invocation.enter()?;
         let result = (|| {
             validate(c.reg)?;
             let _ = unsafe { scope(value)? };
@@ -429,20 +425,11 @@ pub(crate) fn run(
         let c = Call {
             reg: &r,
             reconcile,
-            thread: std::thread::current().id(),
-            count: AtomicUsize::new(0),
+            invocation: OutputInvocation::new(),
             result: Mutex::new(None),
         };
-        let outer = unsafe {
-            r.port.0.with_scope.expect("validated provider")(
-                r.port.0.context,
-                action,
-                std::ptr::from_ref(&c).cast_mut().cast(),
-            )
-        };
-        if c.count.load(Ordering::SeqCst) != 1 {
-            return Err(Status::InvalidArgument);
-        }
+        let outer = unsafe { r.port.with_scope(action, &c) };
+        c.invocation.confirm()?;
         raw_status(outer)?;
         c.result
             .lock()
