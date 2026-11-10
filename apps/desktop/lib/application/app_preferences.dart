@@ -93,6 +93,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     final started = ++revision;
     final saved = await AppPreferences.confirmSave(
       value,
+      isCurrent: () => !disposed && started == revision,
       write: () => port.write(value.toMap()),
       readBack: port.read,
     );

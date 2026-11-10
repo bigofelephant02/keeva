@@ -236,17 +236,17 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     try {
       final saved = await AppPreferences.confirmSave(
         next,
+        isCurrent: current,
         write: () async {
           final raw = await widget.access.save(
             next.toMap(),
             presentation: origin,
             operation: operation,
           );
-          if (!current() || !_preferenceReceipt(raw, origin, operation)) return null;
+          if (!_preferenceReceipt(raw, origin, operation)) return null;
           return raw['preferences'];
         },
         readBack: () async {
-          if (!current()) return null;
           final events = snapshotEvents;
           final raw = await widget.access.read();
           if (!current()) return null;

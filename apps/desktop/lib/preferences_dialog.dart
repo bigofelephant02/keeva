@@ -81,19 +81,30 @@ class AppPreferences {
     return saved;
   }
 
-  /// A lost save reply permits one readback of the requested state.
+  /// A lost save reply permits one readback for the same active request.
   static Future<AppPreferences> confirmSave(
     AppPreferences expected, {
+    required bool Function() isCurrent,
     required Future<Object?> Function() write,
     required Future<Object?> Function() readBack,
   }) async {
+    PlatformException unconfirmed() =>
+        PlatformException(code: 'preferences', message: saveUnconfirmedMessage);
+    Future<AppPreferences> confirm(Future<Object?> Function() request) async {
+      if (!isCurrent()) throw unconfirmed();
+      final receipt = await request();
+      if (!isCurrent()) throw unconfirmed();
+      return requireSaveReceipt(receipt, expected);
+    }
+
     try {
-      return requireSaveReceipt(await write(), expected);
+      return await confirm(write);
     } on Exception {
+      if (!isCurrent()) throw unconfirmed();
       try {
-        return requireSaveReceipt(await readBack(), expected);
+        return await confirm(readBack);
       } on Exception {
-        throw PlatformException(code: 'preferences', message: saveUnconfirmedMessage);
+        throw unconfirmed();
       }
     }
   }
