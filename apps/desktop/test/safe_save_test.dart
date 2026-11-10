@@ -82,7 +82,7 @@ class SaveApi extends SyntheticRustApi {
 }
 
 class RecoverySaveApi extends SaveApi {
-  int abandoned = 0;
+  int abandoned = 0, retiredSessions = 0;
   BigInt observedRevision = BigInt.from(4);
   frb.BridgeRecoveryUnlockError? restoreFailure;
   @override
@@ -117,6 +117,18 @@ class RecoverySaveApi extends SaveApi {
     needsRecovery: false,
     readOnlyReasons: const [],
   );
+
+  @override
+  Future<void> crateApiAbandonVaultUnlock({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    expect(hostHandle, BigInt.two);
+    expect(sessionHandle, BigInt.one);
+    expect(epoch, BigInt.one);
+    retiredSessions++;
+  }
 
   @override
   Future<void> crateApiAbandonRecoveryUnlock({
@@ -335,7 +347,9 @@ void main() {
         );
       }
       expect(access.calls, ['open', if (outcome != 'password') 'claim', 'close']);
-      expect(recovery.abandoned, ['rejected', 'late lock', 'close failure'].contains(outcome) ? 1 : 0);
+      final revoked = ['rejected', 'late lock', 'close failure'].contains(outcome);
+      expect(recovery.abandoned, revoked ? 1 : 0);
+      expect(recovery.retiredSessions, revoked ? 1 : 0);
       expect(recovery.calls, 0);
     });
   }

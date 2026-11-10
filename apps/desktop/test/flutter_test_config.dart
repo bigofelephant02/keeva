@@ -451,12 +451,19 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt epoch,
     required BigInt writer,
   }) async {
-    await coreChannel.invokeMethod<void>('abandonRecoveryUnlock', {
-      'host': hostHandle.toInt(),
-      'handle': sessionHandle.toInt(),
-      'epoch': epoch.toInt(),
-      'writer': writer.toInt(),
-    });
+    try {
+      await coreChannel.invokeMethod<void>('abandonRecoveryUnlock', {
+        'host': hostHandle.toInt(),
+        'handle': sessionHandle.toInt(),
+        'epoch': epoch.toInt(),
+        'writer': writer.toInt(),
+      });
+    } on PlatformException catch (error) {
+      if (error.code == 'core_2') {
+        throw frb.BridgeRecoveryUnlockError.invalidHandle;
+      }
+      rethrow;
+    }
   }
 
   final safeSaveExpectedRevisions = <BigInt>[];
