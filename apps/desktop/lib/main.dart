@@ -1736,19 +1736,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
       try {
         final result = await sessionController.unlockWorkspace(
-          readAccess: services.recoveryReadAccess,
-          cleanupAccess: services.recoveryCleanupAccess,
           isCurrent: current,
+          prepareSource: (selected, _) => (
+            isCurrent: () => sourceSelection == selected,
+            readRecovery: services.recoveryReadAccess,
+            cleanupRecovery: services.recoveryCleanupAccess,
+            closeOnFailure: null,
+            authenticate: authenticate,
+            authenticateRecovery: authenticateRecovery,
+            prepareRecoveryWrite: (selection, isCurrent) => authorizeSelectedEditing(
+              selection: selection,
+              session: null,
+              isCommandCurrent: isCurrent,
+            ),
+          ),
           onConflict: (current) =>
               resolveSaveConflict(started, isCommandCurrent: current),
           onRecoveryStatus: (status) => setState(() => recovery = status),
-          prepareRecoveryWrite: (selection, isCurrent) => authorizeSelectedEditing(
-            selection: selection,
-            session: null,
-            isCommandCurrent: isCurrent,
-          ),
-          authenticate: authenticate,
-          authenticateRecovery: authenticateRecovery,
           createWorkspace: bindWorkspace,
           createRecoveryWorkspace: bindWorkspace,
           onRejected: revokePresentation,

@@ -414,14 +414,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _ => null,
     };
     ({BigInt host, BigInt source, String selection})? adopted;
-    late final BigInt owner, source;
-    DocumentRestoreAccess? restoreAccess;
     void closePreparedSource() {
       final prepared = adopted;
       if (prepared == null || _adoptedSource != prepared) return;
       _adoptedSource = null;
       try {
-        _closeHost(owner);
+        _closeHost(prepared.host);
       } catch (_) {
         // Clearing the failed session changes the controller's state before
         // rejectUnlock can mark an unconfirmed revocation.
@@ -430,7 +428,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         rethrow;
       } finally {
-        _windowSession.clearFailedUnlockSource(owner.toInt());
+        _windowSession.clearFailedUnlockSource(prepared.host.toInt());
       }
     }
     Future<void> rejectPreparedUnlock(VaultUnlockReceipt _) async {
@@ -474,8 +472,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         if (prepared == null || prepared.selection != selection) {
           throw StateError('Document unlock requires an adopted Rust source');
         }
-        owner = prepared.host;
-        source = prepared.source;
+        final owner = prepared.host, source = prepared.source;
+        DocumentRestoreAccess? restoreAccess;
         final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
         adopted = prepared;
         return (
@@ -485,41 +483,39 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               ? null
               : (selection) => directories.borrowCleanup(cleanup, selection),
           closeOnFailure: closePreparedSource,
+          prepareRecoveryWrite: (_, current) async {
+            if (!current()) return false;
+            if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
+              // TODO: Implement recovery writer grants on remaining hosts.
+              throw UnimplementedError(
+                'Document recovery save access is not configured for this host',
+              );
+            }
+            restoreAccess = recovery;
+            return true;
+          },
+          authenticate: (selection, isCurrent) => unlockDocumentVault(
+            host: owner,
+            source: source,
+            selection: selection,
+            password: password,
+            editingAccess: switch (files) {
+              DocumentEditingAccess access when editingSaveAccess != null => access,
+              _ => null,
+            },
+            isCurrent: isCurrent,
+          ),
+          authenticateRecovery: (selection, isCurrent) => unlockRecoveredDocument(
+            host: owner,
+            source: source,
+            selection: selection,
+            password: password,
+            access: restoreAccess!,
+            isCurrent: isCurrent,
+          ),
         );
       },
-      readAccess: null,
-      cleanupAccess: null,
       onConflict: _reportSaveConflict,
-      prepareRecoveryWrite: (_, current) async {
-        if (!current()) return false;
-        if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
-          // TODO: Implement recovery writer grants on remaining hosts.
-          throw UnimplementedError(
-            'Document recovery save access is not configured for this host',
-          );
-        }
-        restoreAccess = recovery;
-        return true;
-      },
-      authenticate: (selection, isCurrent) => unlockDocumentVault(
-        host: owner,
-        source: source,
-        selection: selection,
-        password: password,
-        editingAccess: switch (files) {
-          DocumentEditingAccess access when editingSaveAccess != null => access,
-          _ => null,
-        },
-        isCurrent: isCurrent,
-      ),
-      authenticateRecovery: (selection, isCurrent) => unlockRecoveredDocument(
-        host: owner,
-        source: source,
-        selection: selection,
-        password: password,
-        access: restoreAccess!,
-        isCurrent: isCurrent,
-      ),
       onRejected: rejectPreparedUnlock,
       createWorkspace: bindWorkspace(editingSaveAccess),
       createRecoveryWorkspace: bindWorkspace(recoverySaveAccess),

@@ -77,9 +77,12 @@ typedef VaultAuthentication = Future<VaultUnlockReceipt> Function(
 
 typedef PreparedUnlockSource = ({
   bool Function() isCurrent,
-  RecoveryDirectoryAccess readRecovery,
+  RecoveryDirectoryAccess? readRecovery,
   RecoveryDirectoryAccess? cleanupRecovery,
-  void Function() closeOnFailure,
+  void Function()? closeOnFailure,
+  VaultAuthentication authenticate,
+  VaultAuthentication? authenticateRecovery,
+  Future<bool> Function(String, bool Function()) prepareRecoveryWrite,
 });
 
 typedef UnlockedWorkspaceFactory = RustVaultWorkspaceAccess Function(
@@ -294,22 +297,17 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   Future<PublishedVaultUnlock?> unlockWorkspace({
     required bool Function() isCurrent,
-    required RecoveryDirectoryAccess? readAccess,
-    required RecoveryDirectoryAccess? cleanupAccess,
     required Future<void> Function(bool Function() isCurrent) onConflict,
-    required VaultAuthentication authenticate,
-    required VaultAuthentication? authenticateRecovery,
     required UnlockedWorkspaceFactory createWorkspace,
     required UnlockedWorkspaceFactory createRecoveryWorkspace,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
     required Future<void> Function(RustVaultWorkspaceAccess)? initialize,
     void Function(RecoveredSaveOutcome)? onRecoveredSave,
-    Future<PreparedUnlockSource?> Function(
+    required FutureOr<PreparedUnlockSource?> Function(
       String selection,
       bool Function() isCurrent,
-    )? prepareSource,
+    ) prepareSource,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
-    required Future<bool> Function(String selection, bool Function() isCurrent) prepareRecoveryWrite,
     void Function(bool Function() isCurrent)? onRecoverySaveStarted,
   }) async {
     if (_disposed || !isCurrent()) return null;
@@ -323,15 +321,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         !connectionInterrupted &&
         value.accepts(operation) && selectedSource == selection &&
         (preparedSource?.isCurrent() ?? true);
-    Future<PublishedVaultUnlock?> run({bool rechecked = false}) async {
+    Future<PublishedVaultUnlock?> run(PreparedUnlockSource source, {bool rechecked = false}) async {
       if (!current()) return null;
-      final source = preparedSource;
-      final recoveryReader = source == null ? readAccess : source.readRecovery;
-      final recoveryCleanup = source == null ? cleanupAccess : source.cleanupRecovery;
       final route = await prepareRecoveryForUnlock(
         selection: selection,
-        readAccess: recoveryReader,
-        cleanupAccess: recoveryCleanup,
+        readAccess: source.readRecovery,
+        cleanupAccess: source.cleanupRecovery,
         isCurrent: current,
       );
       if (route == null || !current()) return null;
@@ -342,19 +337,19 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         return null;
       }
       if (route == VaultUnlockRoute.resumeSubmittedSave) {
-        if (authenticateRecovery == null) {
+        if (source.authenticateRecovery == null) {
           throw PlatformException(
             code: 'quick_unlock',
             message: '请使用主密码解锁，以完成上次修改。',
           );
         }
-        if (!await prepareRecoveryWrite(selection, current) || !current()) {
+        if (!await source.prepareRecoveryWrite(selection, current) || !current()) {
           return null;
         }
       }
       if (!current()) return null;
       final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
-      final authenticateSelected = restoring ? authenticateRecovery! : authenticate;
+      final authenticateSelected = restoring ? source.authenticateRecovery! : source.authenticate;
       var authenticationStarted = false;
       var recoveryAuthenticationConflict = false;
       final VaultUnlockReceipt? receipt;
@@ -383,14 +378,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         if (!recoveryAuthenticationConflict || rechecked || !current()) rethrow;
         final status = await readRecoveryState(
           selection: selection,
-          access: recoveryReader,
+          access: source.readRecovery,
           isCurrent: current,
         );
         if (!current()) return null;
         onRecoveryStatus?.call(status);
         if (status == VaultRecoveryStatus.alreadySaved ||
             status == VaultRecoveryStatus.conflict) {
-          return run(rechecked: true);
+          return run(source, rechecked: true);
         }
         rethrow;
       }
@@ -435,13 +430,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
     final PublishedVaultUnlock? unlock;
     try {
-      if (prepareSource != null) {
-        preparedSource = await prepareSource(selection, current);
-        if (preparedSource == null || !current()) return null;
-      }
-      unlock = await run();
+      final source = await prepareSource(selection, current);
+      preparedSource = source;
+      if (source == null || !current()) return null;
+      unlock = await run(source);
     } catch (_) {
-      preparedSource?.closeOnFailure();
+      preparedSource?.closeOnFailure?.call();
       rethrow;
     }
     if (unlock == null) return null;
