@@ -583,9 +583,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (attempt != null) {
       final generation = _generation;
       unawaited(attempt.close().onError<PlatformException>((failure, _) {
-        if (_disposed || generation != _generation) return;
-        error ??= _message(failure);
-        notifyListeners();
+        _reportCleanupFailure(failure, generation);
       }));
     }
     final owner = creation.host;
@@ -597,14 +595,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (transport != null) {
       final generation = _generation;
       unawaited(transport.clearOwned().catchError(
-        (Object failure) {
-          if (_disposed || generation != _generation) return;
-          error ??= _message(failure);
-          notifyListeners();
-        },
+        (Object failure) => _reportCleanupFailure(failure, generation),
         test: (error) => error is Exception,
       ));
     }
+  }
+
+  void _reportCleanupFailure(Object failure, int generation) {
+    if (_disposed || generation != _generation) return;
+    error ??= _message(failure);
+    notifyListeners();
   }
 
   void _closeDocumentSources() {
