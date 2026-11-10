@@ -546,8 +546,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   void _retryPendingHostClosures() {
+    (Object, StackTrace)? firstFailure;
     for (final host in _pendingHostClosures.toList()) {
-      _closeHost(host);
+      try {
+        _closeHost(host);
+      } catch (error, stack) {
+        firstFailure ??= (error, stack);
+      }
+    }
+    if (firstFailure case final failure?) {
+      Error.throwWithStackTrace(failure.$1, failure.$2);
     }
   }
 
