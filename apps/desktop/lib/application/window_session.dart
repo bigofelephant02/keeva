@@ -75,6 +75,11 @@ typedef VaultAuthentication = Future<VaultUnlockReceipt> Function(
   bool Function() isCurrent,
 );
 
+typedef UnlockedWorkspaceFactory = RustVaultWorkspaceAccess Function(
+  VaultUnlockReceipt receipt,
+  bool Function() isCurrent,
+);
+
 enum SessionConnectionLoss { retired, interrupted }
 
 /// Owns the current reference and generation for one vault window.
@@ -284,14 +289,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool Function() isCurrent,
     required RecoveryDirectoryAccess? readAccess,
     required RecoveryDirectoryAccess? cleanupAccess,
-    required Future<void> Function() onConflict,
+    required Future<void> Function(bool Function() isCurrent) onConflict,
     required VaultAuthentication authenticate,
     required VaultAuthentication? authenticateRecovery,
-    required RustVaultWorkspaceAccess Function(
-      VaultUnlockReceipt receipt,
-      bool Function() isCurrent,
-      bool restoring,
-    ) createWorkspace,
+    required UnlockedWorkspaceFactory createWorkspace,
+    required UnlockedWorkspaceFactory createRecoveryWorkspace,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
     Future<bool Function()?> Function(
       String selection,
@@ -328,7 +330,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       onRecoveryStatus?.call(route.recoveryStatus);
       if (!current()) return null;
       if (route == VaultUnlockRoute.externalConflict) {
-        await onConflict();
+        await onConflict(current);
         return null;
       }
       if (route == VaultUnlockRoute.resumeSubmittedSave) {
@@ -361,7 +363,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           },
           operation: operation,
           isCurrent: current,
-          createWorkspace: (receipt, current) => createWorkspace(receipt, current, restoring),
+          createWorkspace: restoring ? createRecoveryWorkspace : createWorkspace,
           onRejected: onRejected,
           restoringSubmittedSave: restoring,
         );

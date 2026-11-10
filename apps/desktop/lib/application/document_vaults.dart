@@ -430,6 +430,29 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     Future<void> rejectPreparedUnlock(VaultUnlockReceipt _) async {
       if (isCurrent()) closePreparedSource();
     }
+    UnlockedWorkspaceFactory bindWorkspace(SafeWriteAccess Function(int)? saveAccess) =>
+        (receipt, sessionCurrent) {
+          final writer = receipt.writer;
+          final metadataAccess = documentEntryMetadata;
+          final metadata = metadataAccess == null
+              ? null
+              : _DocumentWorkspaceMetadata(metadataAccess, sessionCurrent);
+          return RustVaultWorkspaceAccess(
+            receipt.session,
+            sessionCurrent,
+            writeAccess: writer == null || saveAccess == null
+                ? null
+                : () => saveAccess(writer),
+            clipboard: clipboard,
+            platformEntryMetadata: metadata == null
+                ? null
+                : LocalEntryMetadataRepository(metadata),
+            vaultNavigationStore: metadata,
+            websiteLauncher: websiteLauncher,
+            attachmentExportAccess: attachmentExportAccess,
+            clipboardSeconds: clipboardSeconds,
+          );
+        };
     final PublishedVaultUnlock? result;
     try {
       result = await _windowSession.unlockAndPublish(
@@ -455,9 +478,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         },
         readAccess: (selection) => directories.borrowRead(selection),
         cleanupAccess: (selection) => directories.borrowCleanup(selection),
-        onConflict: () => _reportSaveConflict(
-          () => isCurrent() && adopted != null && _adoptedSource == adopted,
-        ),
+        onConflict: _reportSaveConflict,
         prepareRecoveryWrite: (_, current) async {
           if (!current()) return false;
           if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
@@ -489,29 +510,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           isCurrent: isCurrent,
         ),
         onRejected: rejectPreparedUnlock,
-        createWorkspace: (receipt, sessionCurrent, restoring) {
-          final writer = receipt.writer;
-          final metadataAccess = documentEntryMetadata;
-          final metadata = metadataAccess == null
-              ? null
-              : _DocumentWorkspaceMetadata(metadataAccess, sessionCurrent);
-          final sessionSaveAccess = restoring ? recoverySaveAccess : editingSaveAccess;
-          return RustVaultWorkspaceAccess(
-            receipt.session,
-            sessionCurrent,
-            writeAccess: writer == null || sessionSaveAccess == null
-                ? null
-                : () => sessionSaveAccess(writer),
-            clipboard: clipboard,
-            platformEntryMetadata: metadata == null
-                ? null
-                : LocalEntryMetadataRepository(metadata),
-            vaultNavigationStore: metadata,
-            websiteLauncher: websiteLauncher,
-            attachmentExportAccess: attachmentExportAccess,
-            clipboardSeconds: clipboardSeconds,
-          );
-        },
+        createWorkspace: bindWorkspace(editingSaveAccess),
+        createRecoveryWorkspace: bindWorkspace(recoverySaveAccess),
       );
       if (result == null || !result.isCurrent()) return;
       if (result.recoveredSave case final resume?) {
