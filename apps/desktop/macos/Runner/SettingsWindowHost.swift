@@ -130,7 +130,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       let location = NativeBackupDirectory.locationSnapshot()
       backupLocationWrite = ["presentation": quickPresentationID, "operation": operation,
                              "path": location.path, "isDefault": location.isDefault]
-      respondSnapshot(result)
+      respondSnapshot(result, backupLocation: location.transport)
       return true
     } catch {
       result(FlutterError(code: "backup_location_unavailable", message: failureMessage, details: nil))
@@ -185,9 +185,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     }
   }
 
-  private func snapshot() -> [String: Any]? {
+  private func snapshot(backupLocation: [String: Any]? = nil) -> [String: Any]? {
     guard let main = vaultWindow, let state = main.settingsPresentation else { return nil }
-    var location = NativeBackupDirectory.locationSnapshot().transport
+    var location = backupLocation ?? NativeBackupDirectory.locationSnapshot().transport
     location["canChange"] = main.canUseCommands && backupLocationPanel == nil
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceWrite as Any? ?? NSNull(),
@@ -196,8 +196,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       "quickUnlockAvailable": quickUnlockAvailable, "backupLocation": location]
   }
 
-  private func respondSnapshot(_ result: FlutterResult) {
-    guard let value = snapshot() else {
+  private func respondSnapshot(_ result: FlutterResult, backupLocation: [String: Any]? = nil) {
+    guard let value = snapshot(backupLocation: backupLocation) else {
       result(FlutterError(code: "disconnected", message: nil, details: nil)); return
     }
     result(value)
