@@ -161,14 +161,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   VaultCreationDestination? _creation;
   final WindowSessionController _windowSession;
   int get _generation => _windowSession.value.operation;
-  late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
+  late final vaultOpenFlow = VaultOpenFlow<SelectedDocument>.forWindow(
+    session: _windowSession,
+    isWindowActive: () => !_disposed,
     files: files,
     resolveCreated: (created) => files.refresh(created.selection),
     prepareReplacement: prepareReplacement,
     adopt: _adopt,
-    publishSelection: _windowSession.publishSelection,
-    windowOperation: () => _generation,
-    advanceSelection: _windowSession.advanceKeepingWorkspace,
     canOpen: () => !_disposed && !busy,
     onOpeningChanged: () {
       if (vaultOpenFlow.opening) _clearOperationFeedback();
@@ -176,9 +175,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     },
     onSelectionStarted: cancelCreation,
     onOpenFailure: _reportOperationFailure,
-    currentSelection: () => selectedSource,
-    retainedSelection: () => _windowSession.retainedSelection,
-    onReleased: _windowSession.clearReleasedCandidate,
     onReleaseFailure: (message) {
       if (_disposed) return;
       error = message;

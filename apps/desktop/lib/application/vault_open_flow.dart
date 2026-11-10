@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import '../bridge/vault_creation.dart' show vaultCreatedNotOpened;
 import '../platform/contracts.dart';
 import 'action_registry.dart';
+import 'window_session.dart';
 
 ({String? message, bool canReselect})? vaultFileFailureFeedback(Object failure) {
   final fields = switch (failure) {
@@ -44,6 +45,42 @@ abstract interface class VaultOpening {
 /// Shared selection and startup policy. The host adopts the returned source
 /// using its existing session lifecycle and file authority.
 class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
+  factory VaultOpenFlow.forWindow({
+    required WindowSessionController session,
+    required bool Function() isWindowActive,
+    required VaultSelectionAccess<T> files,
+    required Future<T> Function(VaultLocation) resolveCreated,
+    required Future<bool> Function(bool Function()) prepareReplacement,
+    FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? adopt,
+    void Function()? revokeSelectionCapabilities,
+    required bool Function() canOpen,
+    required void Function(Object) onOpenFailure,
+    void Function()? onOpeningChanged,
+    void Function()? onSelectionStarted,
+    void Function(String)? onReleaseFailure,
+    required void Function(String) onRememberFailure,
+  }) => VaultOpenFlow<T>(
+    files: files,
+    resolveCreated: resolveCreated,
+    prepareReplacement: prepareReplacement,
+    adopt: adopt,
+    publishSelection: session.publishSelection,
+    revokeSelectionCapabilities: revokeSelectionCapabilities,
+    windowOperation: () => isWindowActive() ? session.value.operation : -1,
+    canOpen: canOpen,
+    onOpenFailure: onOpenFailure,
+    onOpeningChanged: onOpeningChanged,
+    onSelectionStarted: onSelectionStarted,
+    advanceSelection: session.advanceKeepingWorkspace,
+    currentSelection: () => isWindowActive() ? session.selectedSource : null,
+    retainedSelection: () => isWindowActive() ? session.retainedSelection : null,
+    onReleased: (selection) {
+      if (isWindowActive()) session.clearReleasedCandidate(selection);
+    },
+    onReleaseFailure: onReleaseFailure,
+    onRememberFailure: onRememberFailure,
+  );
+
   VaultOpenFlow({
     required VaultSelectionAccess<T> files,
     required Future<T> Function(VaultLocation) resolveCreated,

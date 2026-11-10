@@ -237,15 +237,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   VaultSelectionAccess<VaultLocation> get vaultLocations =>
       ref.read(platformServicesProvider).requireVaultFiles();
-  late final vaultOpenFlow = VaultOpenFlow<VaultLocation>(
+  late final vaultOpenFlow = VaultOpenFlow<VaultLocation>.forWindow(
+    session: sessionController,
+    isWindowActive: () => mounted,
     files: vaultLocations,
     resolveCreated: (created) async => created,
     prepareReplacement: prepareVaultReplacement,
-    publishSelection: sessionController.publishSelection,
     revokeSelectionCapabilities: invalidateClipboardPresentation,
-    windowOperation: () => operation,
     canOpen: canStartWindowEntryAction,
-    advanceSelection: sessionController.advanceKeepingWorkspace,
     onOpeningChanged: () {
       if (mounted) setState(() {});
     },
@@ -254,11 +253,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       vaultReselectionAvailable = false;
     }),
     onOpenFailure: (issue) => setState(() => failure(issue)),
-    currentSelection: () => sourceSelection,
-    retainedSelection: () => mounted ? sessionController.retainedSelection : null,
-    onReleased: (selection) {
-      if (mounted) sessionController.clearReleasedCandidate(selection);
-    },
     onReleaseFailure: (message) {
       if (mounted) setState(() => error = message);
     },
