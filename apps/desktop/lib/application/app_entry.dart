@@ -17,7 +17,6 @@ class AppEntry extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ref.watch(platformServicesProvider);
     services.requireVaultFiles();
-    services.requireCoreRuntime();
     final runtime = ref.watch(sharedCoreRuntimeProvider);
     return BridgeBootstrap(
       key: ObjectKey(runtime),

@@ -1239,7 +1239,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   ProviderSubscription<int>? _sessionViewSubscription;
 
-  Future<void> initializeDocumentWorkspace(RustVaultWorkspaceAccess access) async {
+  Future<void> initializeRetainedWorkspace(RustVaultWorkspaceAccess access) async {
     final started = operation;
     void report(PlatformException issue) {
       if (mounted && started == operation && identical(access, workspaceAccess)) {
@@ -1281,7 +1281,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (workspaceAccess case final access?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && identical(workspaceAccess, access)) {
-          unawaited(initializeDocumentWorkspace(access));
+          unawaited(initializeRetainedWorkspace(access));
         }
       });
     }
