@@ -67,7 +67,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   }
 
   @override
-  Future<bool> requestOpen({String? recentId, bool Function()? startupIsCurrent}) async {
+  Future<bool> requestOpen() async {
     name = 'Synthetic.kdbx';
     window.clearSession(selection: (id: name, filename: name));
     notifyListeners();

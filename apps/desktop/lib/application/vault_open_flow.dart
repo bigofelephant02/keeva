@@ -344,7 +344,12 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     }
   }
 
-  Future<bool> requestOpen({String? recentId, bool Function()? startupIsCurrent}) async {
+  Future<bool> requestOpen() => _requestOpen();
+
+  Future<bool> _requestOpen({
+    String? recentId,
+    bool Function()? startupIsCurrent,
+  }) async {
     if (opening || !_canOpen()) return false;
     var operation = _windowOperation();
     final current = () => operation == _windowOperation();
@@ -416,7 +421,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         return;
       }
       if (!canRestore()) return;
-      if (locator != null) await requestOpen(recentId: locator, startupIsCurrent: startupIsCurrent);
+      if (locator != null) {
+        await _requestOpen(recentId: locator, startupIsCurrent: startupIsCurrent);
+      }
     } finally {
       if (revision == _revision) {
         _restoring = false;
