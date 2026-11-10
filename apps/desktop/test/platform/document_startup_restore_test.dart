@@ -1600,10 +1600,13 @@ void main() {
         restoreRecentOnStartup: () => preferences.future,
       );
       await tester.pumpWidget(ProviderScope(
-        overrides: [platformServicesProvider.overrideWithValue(
-          PlatformServices(secureInput: const SyntheticSecureInput()),
-        )],
-        child: KeepluneApp(home: VaultWindow(createEntry: () => model)),
+        overrides: [
+          platformServicesProvider.overrideWithValue(
+            PlatformServices(secureInput: const SyntheticSecureInput()),
+          ),
+          documentVaultFactoryProvider.overrideWithValue((_, _) => model),
+        ],
+        child: const KeepluneApp(home: VaultWindow()),
       ));
       await tester.pump();
       expect(files.reopened, 0);

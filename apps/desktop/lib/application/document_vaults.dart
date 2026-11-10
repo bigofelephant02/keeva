@@ -31,7 +31,7 @@ import 'app_preferences.dart';
 
 export '../bridge/vault_creation.dart' show VaultCreationOutcome;
 
-typedef DocumentVaultFactory = DocumentVaults Function(
+typedef DocumentVaultFactory = VaultEntryUseCase Function(
   WindowSessionController window,
   Future<bool> Function(bool Function() isCurrent) confirmConflictExit,
 );

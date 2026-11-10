@@ -14,6 +14,8 @@ import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/preference_storage.dart';
 
+import '../synthetic_macos_host.dart' show SyntheticSecureInput;
+
 class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override bool get restoring => false;
   @override
@@ -85,16 +87,22 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase {
   }
 }
 
+Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
+  overrides: [
+    documentVaultFactoryProvider.overrideWithValue((_, _) => entry),
+    platformServicesProvider.overrideWithValue(
+      services ?? PlatformServices(secureInput: const SyntheticSecureInput()),
+    ),
+  ],
+  child: const KeepluneApp(home: VaultWindow()),
+);
+
 void main() {
   testWidgets('expired recent access offers the shared file selection command', (tester) async {
     final entry = Entry()
       ..error = '文件访问已失效，请重新选择密码库。'
       ..canReselect = true;
-    await tester.pumpWidget(KeepluneApp(
-      home: VaultWindow(
-        createEntry: () => entry,
-      ),
-    ));
+    await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('重新选择'));
@@ -110,11 +118,7 @@ void main() {
     final entry = Entry()
       ..name = 'Synthetic.kdbx'
       ..rejectPassword = true;
-    await tester.pumpWidget(KeepluneApp(
-      home: VaultWindow(
-        createEntry: () => entry,
-      ),
-    ));
+    await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
     final field = find.byType(EditableText);
     await tester.tap(find.byKey(const Key('unlock')));
@@ -145,16 +149,12 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final entry = Entry()..name = 'Synthetic.kdbx';
     final services = PlatformServices(
+      secureInput: const SyntheticSecureInput(),
       preferences: const ChannelPreferenceStorage(channel),
       documentEntryMetadata: DirectoryEntryMetadataAccess(() async => '/synthetic/metadata'),
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
     );
-    await tester.pumpWidget(ProviderScope(
-      overrides: [platformServicesProvider.overrideWithValue(services)],
-      child: KeepluneApp(home: VaultWindow(
-        createEntry: () => entry,
-      )),
-    ));
+    await tester.pumpWidget(entryApp(entry, services: services));
     await tester.pumpAndSettle();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.comma);
@@ -175,11 +175,7 @@ void main() {
     final entry = Entry()
       ..name = 'Synthetic.kdbx'
       ..busy = true;
-    await tester.pumpWidget(KeepluneApp(
-      home: VaultWindow(
-        createEntry: () => entry,
-      ),
-    ));
+    await tester.pumpWidget(entryApp(entry));
     await tester.pump();
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -195,11 +191,7 @@ void main() {
 
   testWidgets('locked vault uses the shared open keyboard command', (tester) async {
     final entry = Entry();
-    await tester.pumpWidget(KeepluneApp(
-      home: VaultWindow(
-        createEntry: () => entry,
-      ),
-    ));
+    await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
@@ -216,15 +208,12 @@ void main() {
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
     final entry = Entry()..busy = true;
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        platformServicesProvider.overrideWithValue(PlatformServices(
-          systemLockEvents: locks.stream,
-        )),
-      ],
-      child: KeepluneApp(home: VaultWindow(
-        createEntry: () => entry,
-      )),
+    await tester.pumpWidget(entryApp(
+      entry,
+      services: PlatformServices(
+        secureInput: const SyntheticSecureInput(),
+        systemLockEvents: locks.stream,
+      ),
     ));
     await tester.pump();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -243,15 +232,12 @@ void main() {
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
     final entry = Entry()..busy = true;
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        platformServicesProvider.overrideWithValue(PlatformServices(
-          systemLockEvents: locks.stream,
-        )),
-      ],
-      child: KeepluneApp(home: VaultWindow(
-        createEntry: () => entry,
-      )),
+    await tester.pumpWidget(entryApp(
+      entry,
+      services: PlatformServices(
+        secureInput: const SyntheticSecureInput(),
+        systemLockEvents: locks.stream,
+      ),
     ));
     await tester.pump();
 
@@ -265,15 +251,12 @@ void main() {
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
     final entry = Entry();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        platformServicesProvider.overrideWithValue(PlatformServices(
-          systemLockEvents: locks.stream,
-        )),
-      ],
-      child: KeepluneApp(home: VaultWindow(
-        createEntry: () => entry,
-      )),
+    await tester.pumpWidget(entryApp(
+      entry,
+      services: PlatformServices(
+        secureInput: const SyntheticSecureInput(),
+        systemLockEvents: locks.stream,
+      ),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
@@ -288,9 +271,7 @@ void main() {
 
   testWidgets('retrying the selected creation target freezes the form', (tester) async {
     final entry = Entry()..creationOutcome = VaultCreationOutcome.retrySameDestination;
-    await tester.pumpWidget(KeepluneApp(home: VaultWindow(
-        createEntry: () => entry,
-      )));
+    await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
     await tester.pumpAndSettle();
@@ -311,9 +292,7 @@ void main() {
 
   testWidgets('uncertain creation closes without offering another creation', (tester) async {
     final entry = Entry()..creationOutcome = VaultCreationOutcome.checkDestination;
-    await tester.pumpWidget(KeepluneApp(home: VaultWindow(
-        createEntry: () => entry,
-      )));
+    await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
     await tester.pumpAndSettle();
@@ -339,9 +318,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final entry = Entry();
     await tester.pumpWidget(
-      KeepluneApp(home: VaultWindow(
-        createEntry: () => entry,
-      )),
+      entryApp(entry),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));

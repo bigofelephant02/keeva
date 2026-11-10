@@ -78,7 +78,7 @@ import 'src/rust/api.dart'
         BridgeEntrySummary;
 
 import 'application/app_entry.dart';
-import 'application/document_vaults.dart' show VaultEntryUseCase, documentVaultFactoryProvider;
+import 'application/document_vaults.dart' show documentVaultFactoryProvider;
 import 'application/vault_access_page.dart';
 import 'application/vault_entry_interaction.dart';
 import 'application/vault_window_scope.dart';
@@ -147,12 +147,10 @@ Widget buildVaultWindow() => const _PreferenceVaultWindow();
 class VaultWindow extends StatelessWidget {
   final String listDensity;
   final bool inheritSession;
-  final VaultEntryUseCase Function()? createEntry;
   const VaultWindow({
     super.key,
     this.listDensity = 'standard',
     this.inheritSession = false,
-    this.createEntry,
   });
   @override
   Widget build(BuildContext context) {
@@ -165,7 +163,6 @@ class VaultWindow extends StatelessWidget {
       ],
       child: _VaultWindowBody(
         listDensity: listDensity,
-        createEntry: createEntry,
       ),
     );
     return inheritSession ? content : VaultWindowScope(child: content);
@@ -175,10 +172,8 @@ class VaultWindow extends StatelessWidget {
 class _VaultWindowBody extends ConsumerStatefulWidget {
   const _VaultWindowBody({
     required this.listDensity,
-    this.createEntry,
   });
   final String listDensity;
-  final VaultEntryUseCase Function()? createEntry;
   @override
   ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
 }
@@ -1286,11 +1281,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   VaultEntryInteraction? _createDocumentEntry() {
-    final model = widget.createEntry?.call() ??
-        ref.read(documentVaultFactoryProvider)?.call(
-          sessionController,
-          confirmConflictExitForWindow,
-        );
+    final model = ref.read(documentVaultFactoryProvider)?.call(
+      sessionController,
+      confirmConflictExitForWindow,
+    );
     if (model == null) return null;
     return VaultEntryInteraction(
       model: model,

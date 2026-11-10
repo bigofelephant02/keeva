@@ -191,6 +191,9 @@ class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase {
 Widget productionWorkspace(RustVaultWorkspaceAccess access) {
   return ProviderScope(
     overrides: [
+      documentVaultFactoryProvider.overrideWithValue(
+        (_, _) => _PublishedEntry(access.session.selection),
+      ),
       windowSessionProvider.overrideWith((_) {
         final controller = WindowSessionController();
         controller.clearSession(selection: (id: access.session.selection, filename: 'Synthetic.kdbx'));
@@ -201,10 +204,7 @@ Widget productionWorkspace(RustVaultWorkspaceAccess access) {
     ],
     child: Theme(
       data: const KDesign(profile: KProfile.desktop, brightness: Brightness.light).theme(),
-      child: VaultWindow(
-        inheritSession: true,
-        createEntry: () => _PublishedEntry(access.session.selection),
-      ),
+      child: const VaultWindow(inheritSession: true),
     ),
   );
 }
