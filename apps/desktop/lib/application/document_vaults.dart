@@ -457,84 +457,71 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             clipboardSeconds: clipboardSeconds,
           );
         };
-    final PublishedVaultUnlock? result;
-    try {
-      result = await _windowSession.unlockAndPublish(
+    await _windowSession.unlockWorkspace(
+      isCurrent: isCurrent,
+      prepareSource: (selection, current) async {
+        if (refreshSource && !await vaultOpenFlow.reloadAndAdopt(
+          selection,
+          read: files.refresh,
+          isCurrent: current,
+          remember: false,
+          refreshing: true,
+        )) return null;
+        if (!current()) return null;
+        final prepared = _adoptedSource;
+        if (prepared == null || prepared.selection != selection) {
+          throw StateError('Document unlock requires an adopted Rust source');
+        }
+        adopted = prepared;
+        owner = prepared.host;
+        source = prepared.source;
+        directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
+        return () => _adoptedSource == prepared;
+      },
+      readAccess: (selection) => directories.borrowRead(selection),
+      cleanupAccess: cleanup == null
+          ? null
+          : (selection) => directories.borrowCleanup(cleanup, selection),
+      onConflict: _reportSaveConflict,
+      prepareRecoveryWrite: (_, current) async {
+        if (!current()) return false;
+        if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
+          // TODO: Implement recovery writer grants on remaining hosts.
+          throw UnimplementedError(
+            'Document recovery save access is not configured for this host',
+          );
+        }
+        restoreAccess = recovery;
+        return true;
+      },
+      authenticate: (selection, isCurrent) => unlockDocumentVault(
+        host: owner,
+        source: source,
+        selection: selection,
+        password: password,
+        editingAccess: switch (files) {
+          DocumentEditingAccess access when editingSaveAccess != null => access,
+          _ => null,
+        },
         isCurrent: isCurrent,
-        prepareSource: (selection, current) async {
-          if (refreshSource && !await vaultOpenFlow.reloadAndAdopt(
-            selection,
-            read: files.refresh,
-            isCurrent: current,
-            remember: false,
-            refreshing: true,
-          )) return null;
-          if (!current()) return null;
-          final prepared = _adoptedSource;
-          if (prepared == null || prepared.selection != selection) {
-            throw StateError('Document unlock requires an adopted Rust source');
-          }
-          adopted = prepared;
-          owner = prepared.host;
-          source = prepared.source;
-          directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
-          return () => _adoptedSource == prepared;
-        },
-        readAccess: (selection) => directories.borrowRead(selection),
-        cleanupAccess: cleanup == null
-            ? null
-            : (selection) => directories.borrowCleanup(cleanup, selection),
-        onConflict: _reportSaveConflict,
-        prepareRecoveryWrite: (_, current) async {
-          if (!current()) return false;
-          if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
-            // TODO: Implement recovery writer grants on remaining hosts.
-            throw UnimplementedError(
-              'Document recovery save access is not configured for this host',
-            );
-          }
-          restoreAccess = recovery;
-          return true;
-        },
-        authenticate: (selection, isCurrent) => unlockDocumentVault(
-          host: owner,
-          source: source,
-          selection: selection,
-          password: password,
-          editingAccess: switch (files) {
-            DocumentEditingAccess access when editingSaveAccess != null => access,
-            _ => null,
-          },
-          isCurrent: isCurrent,
-        ),
-        authenticateRecovery: (selection, isCurrent) => unlockRecoveredDocument(
-          host: owner,
-          source: source,
-          selection: selection,
-          password: password,
-          access: restoreAccess!,
-          isCurrent: isCurrent,
-        ),
-        onRejected: rejectPreparedUnlock,
-        createWorkspace: bindWorkspace(editingSaveAccess),
-        createRecoveryWorkspace: bindWorkspace(recoverySaveAccess),
-      );
-      if (result == null || !result.isCurrent()) return;
-      if (result.recoveredSave case final resume?) {
+      ),
+      authenticateRecovery: (selection, isCurrent) => unlockRecoveredDocument(
+        host: owner,
+        source: source,
+        selection: selection,
+        password: password,
+        access: restoreAccess!,
+        isCurrent: isCurrent,
+      ),
+      onRejected: rejectPreparedUnlock,
+      createWorkspace: bindWorkspace(editingSaveAccess),
+      createRecoveryWorkspace: bindWorkspace(recoverySaveAccess),
+      initialize: initializeWorkspace,
+      onRecoveredSave: (resume) {
         if (resume.message case final message?) error = message;
-      }
-    } catch (_) {
-      closePreparedSource();
-      rethrow;
-    }
-    final initialize = initializeWorkspace;
-    if (result != null && initialize != null) {
-      await _windowSession.initializeUnlockWorkspace(
-        result,
-        initialize: initialize,
-        onRejected: rejectPreparedUnlock,
-      );
-    }
+      },
+      onPublicationFailure: closePreparedSource,
+    );
   }
 
   Future<void> _reportSaveConflict(bool Function() isCurrent) {

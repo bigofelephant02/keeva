@@ -1733,7 +1733,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       PlatformException? resumeIssue;
 
       try {
-        final result = await sessionController.unlockAndPublish(
+        final result = await sessionController.unlockWorkspace(
           readAccess: services.recoveryReadAccess,
           cleanupAccess: services.recoveryCleanupAccess,
           isCurrent: current,
@@ -1759,30 +1759,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             });
             requireConfirmedMutationState();
           },
-        );
-        if (result == null) return;
-        final recoveredSave = result.isCurrent() ? result.recoveredSave : null;
-        if (recoveredSave case final resume?) {
-          resumeIssue = resume.failure;
-          if (resume.saved) {
-            resumedSaved = true;
-            unawaited(refreshStructuralHistory());
-            setState(() {
-              dirty = false;
-              recovery = VaultRecoveryStatus.none;
-            });
-          }
-        }
-        await sessionController.initializeUnlockWorkspace(
-          result,
+          onRecoveredSave: (resume) {
+            resumeIssue = resume.failure;
+            if (resume.saved) {
+              resumedSaved = true;
+              unawaited(refreshStructuralHistory());
+              setState(() {
+                dirty = false;
+                recovery = VaultRecoveryStatus.none;
+              });
+            }
+          },
           initialize: (access) => initializePublishedWorkspace(
             access,
             onEditingReadFailure: keepRestoredSession
                 ? (issue) => resumeIssue ??= issue
                 : null,
           ),
-          onRejected: revokePresentation,
         );
+        if (result == null) return;
         if (result.isCurrent() && resumeIssue != null) {
           setState(() => error = state_bridge.submittedSaveFailureMessage(
             resumeIssue!,

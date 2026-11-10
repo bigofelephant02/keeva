@@ -202,7 +202,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   /// An ordinary unlock is usable only after its workspace initializes. A
   /// recovery unlock may already own submitted changes that must stay live.
-  Future<void> initializeUnlockWorkspace(
+  Future<void> _initializeUnlockWorkspace(
     PublishedVaultUnlock unlock, {
     required Future<void> Function(RustVaultWorkspaceAccess) initialize,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
@@ -285,7 +285,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     );
   }
 
-  Future<PublishedVaultUnlock?> unlockAndPublish({
+  Future<PublishedVaultUnlock?> unlockWorkspace({
     required bool Function() isCurrent,
     required RecoveryDirectoryAccess? readAccess,
     required RecoveryDirectoryAccess? cleanupAccess,
@@ -295,6 +295,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required UnlockedWorkspaceFactory createWorkspace,
     required UnlockedWorkspaceFactory createRecoveryWorkspace,
     required Future<void> Function(VaultUnlockReceipt) onRejected,
+    required Future<void> Function(RustVaultWorkspaceAccess)? initialize,
+    void Function(RecoveredSaveOutcome)? onRecoveredSave,
+    void Function()? onPublicationFailure,
     Future<bool Function()?> Function(
       String selection,
       bool Function() isCurrent,
@@ -314,10 +317,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         !connectionInterrupted &&
         value.accepts(operation) && selectedSource == selection &&
         (sourceIsCurrent?.call() ?? true);
-    if (prepareSource != null) {
-      sourceIsCurrent = await prepareSource(selection, current);
-      if (sourceIsCurrent == null || !current()) return null;
-    }
     Future<PublishedVaultUnlock?> run({bool rechecked = false}) async {
       if (!current()) return null;
       final route = await prepareRecoveryForUnlock(
@@ -425,7 +424,30 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       }
     }
 
-    return run();
+    final PublishedVaultUnlock? unlock;
+    try {
+      if (prepareSource != null) {
+        sourceIsCurrent = await prepareSource(selection, current);
+        if (sourceIsCurrent == null || !current()) return null;
+      }
+      unlock = await run();
+    } catch (_) {
+      onPublicationFailure?.call();
+      rethrow;
+    }
+    if (unlock == null) return null;
+    if (unlock.isCurrent()) {
+      final outcome = unlock.recoveredSave;
+      if (outcome != null) onRecoveredSave?.call(outcome);
+    }
+    if (initialize != null) {
+      await _initializeUnlockWorkspace(
+        unlock,
+        initialize: initialize,
+        onRejected: onRejected,
+      );
+    }
+    return unlock;
   }
 
   Future<VaultUnlockReceipt?> authenticateAndPublish({
