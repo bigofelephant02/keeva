@@ -15,6 +15,7 @@ import '../platform/content_actions.dart';
 import '../platform/attachment_export_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
+import 'vault_creation_form_session.dart' show submitCreatedVault;
 import 'window_session.dart';
 
 import 'dart:async';
@@ -336,50 +337,45 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       isCurrent: current,
     );
     try {
-      final submission = await creation.submit(
+      final result = await submitCreatedVault(
+        attempt: creation,
+        openFlow: vaultOpenFlow,
         title: title,
         password: password,
+        originalSelection: originalSelection,
         canOpen: current,
-      );
-      final location = submission.location;
-      if (location == null) {
-        final outcome = submission.outcome;
-        if (identical(_creationAttempt, creation)) {
-          if (!current()) {
-            cancelCreation();
-          } else if (!outcome.keepsDestination) {
-            await _finishCreation();
+        isCurrent: current,
+        resolve: (created) => files.refresh(created.selection),
+        finishTransfer: () async {
+          if (identical(_creationAttempt, creation)) await _finishCreation();
+        },
+        afterAdoption: (retained) async {
+          try {
+            await _windowSession.submitPassword(() => _unlock(password, retained));
+          } on UnimplementedError {
+            rethrow;
+          } catch (failure) {
+            if (retained()) error = _message(failure);
           }
+        },
+      );
+      final outcome = result?.outcome ?? VaultCreationOutcome.retry;
+      if (outcome != VaultCreationOutcome.opened && identical(_creationAttempt, creation)) {
+        if (!current()) {
+          cancelCreation();
+        } else if (result != null && !outcome.keepsDestination) {
+          await _finishCreation();
         }
-        if (current()) error = submission.message;
-        return outcome;
       }
-      try {
-        final adopted = await vaultOpenFlow.adoptCreated(
-          location,
-          originalSelection: originalSelection,
-          resolve: (created) => files.refresh(created.selection),
-          isCurrent: current,
-          finishTransfer: () async {
-            if (identical(_creationAttempt, creation)) await _finishCreation();
-          },
-          afterAdoption: (retained) async {
-            try {
-              await _windowSession.submitPassword(() => _unlock(password, retained));
-            } on UnimplementedError {
-              rethrow;
-            } catch (failure) {
-              if (retained()) error = _message(failure);
-            }
-          },
-        );
-        return adopted ? VaultCreationOutcome.opened : VaultCreationOutcome.retry;
-      } finally {
-        if (!current() && identical(_creationAttempt, creation)) cancelCreation();
+      if (result != null && outcome != VaultCreationOutcome.opened && current()) {
+        error = result.error;
       }
+      return outcome;
     } on UnimplementedError {
       if (identical(_creationAttempt, creation)) cancelCreation();
       rethrow;
+    } finally {
+      if (!current() && identical(_creationAttempt, creation)) cancelCreation();
     }
   }
 

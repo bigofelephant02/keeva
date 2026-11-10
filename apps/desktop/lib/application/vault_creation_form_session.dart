@@ -13,6 +13,39 @@ typedef VaultCreationFormSession = ({
   Future<void> Function() close,
 });
 
+/// Runs the same creation-to-selection transfer for every file authority.
+Future<({VaultCreationOutcome outcome, String? error})?> submitCreatedVault<T extends VaultLocation>({
+  required VaultCreationAttempt attempt,
+  required VaultOpenFlow<T> openFlow,
+  required String title,
+  required String password,
+  required String? originalSelection,
+  required bool Function() canOpen,
+  required bool Function() isCurrent,
+  required Future<T> Function(VaultLocation) resolve,
+  required Future<void> Function() finishTransfer,
+  required Future<void> Function(bool Function()) afterAdoption,
+}) async {
+  final submission = await attempt.submit(
+    title: title,
+    password: password,
+    canOpen: canOpen,
+  );
+  final location = submission.location;
+  if (location == null) {
+    return (outcome: submission.outcome, error: submission.message);
+  }
+  final adopted = await openFlow.adoptCreated(
+    location,
+    originalSelection: originalSelection,
+    resolve: resolve,
+    isCurrent: isCurrent,
+    finishTransfer: finishTransfer,
+    afterAdoption: afterAdoption,
+  );
+  return adopted ? (outcome: VaultCreationOutcome.opened, error: null) : null;
+}
+
 /// Binds creation to the source and intent accepted by the window.
 VaultCreationFormSession bindScopedVaultCreation({
   required VaultCreationAccess access,
@@ -30,27 +63,24 @@ VaultCreationFormSession bindScopedVaultCreation({
 
   return (
     submit: (title, password, formCurrent) async {
-      final submission = await creation.submit(
-        title: title,
-        password: password,
-        canOpen: formCurrent,
-      );
-      final location = submission.location;
-      if (location == null) {
-        if (!isCurrent() || !formCurrent()) return null;
-        return (outcome: submission.outcome, error: submission.message);
-      }
       bool current() => isCurrent() && formCurrent();
-      final bool adopted;
       try {
-        adopted = await openFlow.adoptCreated(
-          location,
+        final result = await submitCreatedVault(
+          attempt: creation,
+          openFlow: openFlow,
+          title: title,
+          password: password,
           originalSelection: originalSelection,
-          resolve: (created) async => created,
+          canOpen: formCurrent,
           isCurrent: current,
+          resolve: (created) async => created,
           finishTransfer: creation.close,
           afterAdoption: (_) => onAdopted(password),
         );
+        if (result?.outcome == VaultCreationOutcome.opened) {
+          return formCurrent() ? result : null;
+        }
+        return current() ? result : null;
       } on PlatformException catch (failure) {
         if (!current()) return null;
         return (
@@ -58,9 +88,6 @@ VaultCreationFormSession bindScopedVaultCreation({
           error: failure.message ?? '无法打开新建的密码库。',
         );
       }
-      return adopted && formCurrent()
-          ? (outcome: VaultCreationOutcome.opened, error: null)
-          : null;
     },
     close: () async {
       try {
