@@ -365,7 +365,7 @@ class CoreBridge {
 
     private func retireUnlockScopes() {
         closeRestoreUnlockScope()
-        unlockEditingSelection?.close(); unlockEditingSelection = nil
+        closeOrdinaryUnlockScope()
     }
 
     private func withUnlockFileScope(
@@ -518,13 +518,19 @@ class CoreBridge {
 
     private func closeSessionScopes() {
         recoveryCleanupCapability = nil
-        unlockEditingSelection?.close(); unlockEditingSelection = nil
+        closeOrdinaryUnlockScope()
         recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
     }
 
     private func closeRestoreUnlockScope() {
         restoreUnlockSelection?.scope.close(); restoreUnlockSelection = nil
+    }
+
+    private func closeOrdinaryUnlockScope() {
+        let choice = unlockEditingSelection
+        unlockEditingSelection = nil
+        choice?.close()
     }
 
     private func closeCreationScope() {
@@ -1668,7 +1674,7 @@ class CoreBridge {
                     (args["registration"] as? UInt64).map({ $0 == choice.scope?.registration }) == true else {
                 result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
             }
-            unlockEditingSelection = nil; choice.close()
+            closeOrdinaryUnlockScope()
             result(true)
         case "activateUnlocked":
             guard let ticket = args["ticket"] as? String,
@@ -1685,6 +1691,7 @@ class CoreBridge {
                       args["unlockAttempt"] as? UInt64 == choice.attempt.registration,
                       choice.generation == generation else { result(false); return }
                 var claimed: ClaimedUnlockPublication?
+                let response: Any
                 do {
                     let editing: (scope: NativeRestoreScopeRegistration,
                                   candidate: NativeLocalWriteBinding,
@@ -1714,13 +1721,13 @@ class CoreBridge {
                         editing.candidate.claimEditingOwnership()
                     }
                     try publishClaimedUnlock(publication)
-                    unlockEditingSelection = nil; choice.close()
-                    result(true)
+                    response = true
                 } catch {
                     claimed?.revoke()
-                    unlockEditingSelection = nil; choice.close()
-                    result(failure(error))
+                    response = failure(error)
                 }
+                closeOrdinaryUnlockScope()
+                result(response)
                 return
             }
             // Recovery authentication returns a provisional Rust-owned receipt.
@@ -1745,8 +1752,7 @@ class CoreBridge {
                       self.binding?.source == source,
                       self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
                 try self.publishClaimedUnlock(owned)
-                restoreScope.close()
-                self.restoreUnlockSelection = nil
+                self.closeRestoreUnlockScope()
                 return true
             }) {
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
