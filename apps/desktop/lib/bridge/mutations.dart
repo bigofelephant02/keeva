@@ -17,13 +17,13 @@ Future<frb.BridgeSaveState> mutateVaultEntries(
   required SafeWriteAccess access,
   required int expectedRevision,
   required bool Function() isCurrent,
-  bool Function()? isCommandCurrent,
+  bool Function()? canDispatch,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  isCommandCurrent: isCommandCurrent,
+  canDispatch: canDispatch,
   run: (scope, revision, policy) => frb.mutateEntries(
     request: scope.request,
     expectedRevision: revision,
@@ -38,13 +38,13 @@ Future<frb.BridgeSaveState> mutateVaultEntryContent(
   required SafeWriteAccess access,
   required int expectedRevision,
   required bool Function() isCurrent,
-  bool Function()? isCommandCurrent,
+  bool Function()? canDispatch,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  isCommandCurrent: isCommandCurrent,
+  canDispatch: canDispatch,
   run: (scope, revision, policy) => frb.mutateEntryContent(
     request: scope.request,
     expectedRevision: revision,
@@ -58,13 +58,13 @@ Future<frb.BridgeSaveState> emptyVaultRecycleBin(
   required SafeWriteAccess access,
   required int expectedRevision,
   required bool Function() isCurrent,
-  bool Function()? isCommandCurrent,
+  bool Function()? canDispatch,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  isCommandCurrent: isCommandCurrent,
+  canDispatch: canDispatch,
   run: (scope, revision, policy) => frb.emptyRecycleBin(
     request: scope.request,
     expectedRevision: revision,
@@ -78,13 +78,13 @@ Future<frb.BridgeSaveState> mutateVaultGroup(
   required SafeWriteAccess access,
   required int expectedRevision,
   required bool Function() isCurrent,
-  bool Function()? isCommandCurrent,
+  bool Function()? canDispatch,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  isCommandCurrent: isCommandCurrent,
+  canDispatch: canDispatch,
   run: (scope, revision, policy) => frb.mutateGroup(
     request: scope.request,
     expectedRevision: revision,
@@ -99,13 +99,13 @@ Future<frb.BridgeSaveState> mutateVaultMetadata(
   required SafeWriteAccess access,
   required int expectedRevision,
   required bool Function() isCurrent,
-  bool Function()? isCommandCurrent,
+  bool Function()? canDispatch,
 }) => _submitMutation(
   session,
   access: access,
   expectedRevision: expectedRevision,
   isCurrent: isCurrent,
-  isCommandCurrent: isCommandCurrent,
+  canDispatch: canDispatch,
   run: (scope, revision, policy) => frb.mutateMetadata(
     request: scope.request,
     expectedRevision: revision,
@@ -119,23 +119,25 @@ Future<frb.BridgeSaveState> _submitMutation(
   required SafeWriteAccess access,
   required int expectedRevision,
   required bool Function() isCurrent,
-  required bool Function()? isCommandCurrent,
+  required bool Function()? canDispatch,
   required Future<frb.BridgeSaveState> Function(
     SafeWriteScope, BigInt, frb.BridgeSafeSavePolicy,
   ) run,
 }) async {
-  bool canDispatch() => isCurrent() && (isCommandCurrent?.call() ?? true);
-  if (!canDispatch()) throw _revoked();
+  // The workspace supplies a dispatch guard that includes session validity.
+  // A command can expire after dispatch without invalidating Rust's receipt.
+  final dispatch = canDispatch ?? isCurrent;
+  if (!dispatch()) throw _revoked();
   final scope = await prepareSafeWriteScope(
     session,
-    isCurrent: canDispatch,
+    isCurrent: dispatch,
     access: access,
   );
   if (expectedRevision < 0 || expectedRevision > _maximum) throw _invalid();
   final revision = BigInt.from(expectedRevision);
-  if (!canDispatch()) throw _revoked();
-  final policy = await readSafeWritePolicy(access, canDispatch);
-  if (!canDispatch()) throw _revoked();
+  if (!dispatch()) throw _revoked();
+  final policy = await readSafeWritePolicy(access, dispatch);
+  if (!dispatch()) throw _revoked();
   final frb.BridgeSaveState state;
   try {
     state = await run(scope, revision, policy);

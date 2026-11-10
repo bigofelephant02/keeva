@@ -179,13 +179,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) => _mutate(
     expectedRevision,
     isCurrent,
-    (access, confirmed, current) => mutateVaultEntries(
+    (access, confirmed, current, dispatch) => mutateVaultEntries(
       session,
       [mutation],
       access: access,
       expectedRevision: confirmed,
       isCurrent: current,
-      isCommandCurrent: isCommandCurrent,
+      canDispatch: dispatch,
     ),
     isCommandCurrent: isCommandCurrent,
     onCommitted: onCommitted,
@@ -200,13 +200,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) => _mutate(
     revision,
     isCurrent,
-    (access, confirmed, current) => mutateVaultEntryContent(
+    (access, confirmed, current, dispatch) => mutateVaultEntryContent(
       session,
       mutation,
       access: access,
       expectedRevision: confirmed,
       isCurrent: current,
-      isCommandCurrent: isCommandCurrent,
+      canDispatch: dispatch,
     ),
     isCommandCurrent: isCommandCurrent,
     onCommitted: onCommitted,
@@ -220,12 +220,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) => _mutate(
     expectedRevision,
     isCurrent,
-    (access, confirmed, current) => emptyVaultRecycleBin(
+    (access, confirmed, current, dispatch) => emptyVaultRecycleBin(
       session,
       access: access,
       expectedRevision: confirmed,
       isCurrent: current,
-      isCommandCurrent: isCommandCurrent,
+      canDispatch: dispatch,
     ),
     isCommandCurrent: isCommandCurrent,
     onCommitted: onCommitted,
@@ -240,13 +240,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) => _mutate(
     expectedRevision,
     isCurrent,
-    (access, confirmed, current) => mutateVaultGroup(
+    (access, confirmed, current, dispatch) => mutateVaultGroup(
       session,
       mutation,
       access: access,
       expectedRevision: confirmed,
       isCurrent: current,
-      isCommandCurrent: isCommandCurrent,
+      canDispatch: dispatch,
     ),
     isCommandCurrent: isCommandCurrent,
     onCommitted: onCommitted,
@@ -255,7 +255,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<core.BridgeSaveState> _mutate(
     int? revision,
     bool Function() isCurrent,
-    Future<core.BridgeSaveState> Function(SafeWriteAccess, int, bool Function()) run, {
+    Future<core.BridgeSaveState> Function(
+      SafeWriteAccess,
+      int,
+      bool Function() isCurrent,
+      bool Function() canDispatch,
+    ) run, {
     bool Function()? isCommandCurrent,
     void Function(core.BridgeSaveState)? onCommitted,
   }) async {
@@ -266,7 +271,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return withWriteAccess(session, access, () async {
       final confirmed = await _authorizeMutation(revision, canDispatch);
       if (!canDispatch()) throw PlatformException(code: 'core_4', message: '操作已失效');
-      final result = await run(access, confirmed, current);
+      final result = await run(access, confirmed, current, canDispatch);
       if (current()) onCommitted?.call(result);
       return result;
     });
@@ -339,13 +344,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         return _mutate(
           snapshot.revision,
           sessionCurrent,
-          (access, confirmed, stillCurrent) => mutateVaultMetadata(
+          (access, confirmed, stillCurrent, dispatch) => mutateVaultMetadata(
             session,
             mutation,
             access: access,
             expectedRevision: confirmed,
             isCurrent: stillCurrent,
-            isCommandCurrent: isCommandCurrent,
+            canDispatch: dispatch,
           ),
           isCommandCurrent: isCommandCurrent,
           onCommitted: (result) => coordinator.recordAccepted(result, onStaged),
