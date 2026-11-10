@@ -500,7 +500,7 @@ pub(super) fn abandon(owner: u64, session: u64, epoch: u64, writer: u64) -> Resu
     let _ = c.host.save_revoke(c.binding);
     let _ = c.host.save_abandon(c.binding);
     drop(removed);
-    c.host.close_token(c.token).map_err(Status::from)
+    crate::close_session_token(owner, c.token).map_err(Status::from)
 }
 fn bridge(s: Status) -> BridgeRecoveryUnlockError {
     match s {
