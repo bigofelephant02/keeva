@@ -2931,6 +2931,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       requireConfirmedMutationState();
       return await sessionController.finishSubmittedChanges(
         isCurrent: isCurrent,
+        onSaveConflict: (current) => resolveSaveConflict(started, isCommandCurrent: current),
         onObserved: (state) => setState(() {
           dirty = state.dirty;
           authorized = state.canSave && !state.needsRecovery;
@@ -2950,10 +2951,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             if (!isCurrent()) return false;
             setState(() => dirty = pendingWorkspaceSave != null);
             return true;
-          } on PlatformException catch (issue) {
-            if (issue.code != 'core_10') rethrow;
-            await resolveSaveConflict(started, isCommandCurrent: isCurrent);
-            return false;
           } finally {
             if (mounted && started == operation) setState(() => busy = false);
           }

@@ -313,6 +313,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool Function() isCurrent,
     void Function(BridgeSessionWriteState)? onObserved,
     Future<bool> Function(int revision)? saveRevision,
+    Future<void> Function(bool Function() isCurrent)? onSaveConflict,
   }) async {
     if (_disposed || !isCurrent()) return false;
     final window = value;
@@ -323,6 +324,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       isCommandCurrent: () => !_disposed && isCurrent() && identical(value, window),
       onObserved: onObserved,
       saveRevision: saveRevision,
+      onSaveConflict: onSaveConflict,
     );
   }
 

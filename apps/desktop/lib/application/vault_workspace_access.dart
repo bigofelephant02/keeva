@@ -571,6 +571,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isCommandCurrent,
     void Function(core.BridgeSessionWriteState)? onObserved,
     Future<bool> Function(int revision)? saveRevision,
+    Future<void> Function(bool Function() isCurrent)? onSaveConflict,
   }) async {
     bool current() => active && isCommandCurrent();
     if (!current()) return false;
@@ -585,11 +586,17 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       );
     }
     if (!state.dirty) return true;
-    if (saveRevision != null) {
-      return await saveRevision(state.revision.toInt()) && current();
+    try {
+      if (saveRevision != null) {
+        return await saveRevision(state.revision.toInt()) && current();
+      }
+      await saveDocument(state.revision, isCommandCurrent: current);
+      return current();
+    } on PlatformException catch (failure) {
+      if (failure.code != 'core_10' || onSaveConflict == null) rethrow;
+      if (current()) await onSaveConflict(current);
+      return false;
     }
-    await saveDocument(state.revision, isCommandCurrent: current);
-    return current();
   }
 
   Future<void> saveDocument(

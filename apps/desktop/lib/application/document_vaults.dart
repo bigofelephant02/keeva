@@ -152,7 +152,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>(
     files: files,
     prepareReplacement: prepareReplacement ?? (current) =>
-        _windowSession.finishSubmittedChanges(isCurrent: current),
+        _windowSession.finishSubmittedChanges(
+          isCurrent: current,
+          onSaveConflict: resolveConflict,
+        ),
     adopt: _adopt,
     publishSelection: _windowSession.publishSelection,
     windowOperation: () => _generation,
