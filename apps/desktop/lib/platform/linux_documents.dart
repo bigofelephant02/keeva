@@ -199,30 +199,39 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRestoreAccess, Docume
 
   @override
   Future<bool> claimRecovery(BridgeRecoveryUnlock receipt) =>
-      _claimRecoveryScope('claimDocumentRecovery', {
-        'host': receipt.host.toInt(),
-        'source': receipt.source.toInt(),
-        'registration': receipt.registration.toInt(),
-        'writer': receipt.writer.toInt(),
-        'authority': receipt.authority.toInt(),
-        'handle': receipt.sessionHandle.toInt(),
-        'epoch': receipt.epoch.toInt(),
-      });
+      _claimScope('claimDocumentRecovery',
+        host: receipt.host, source: receipt.source, registration: receipt.registration,
+        writer: receipt.writer, authority: receipt.authority,
+        handle: receipt.sessionHandle, epoch: receipt.epoch,
+      );
 
   @override
   Future<bool> claimEditing(BridgeEditingAuthorization receipt) =>
-      _claimRecoveryScope('claimDocumentEditing', {
-        'host': receipt.host.toInt(),
-        'source': receipt.source.toInt(),
-        'registration': receipt.registration.toInt(),
-        'writer': receipt.writer.toInt(),
-        'authority': receipt.authority.toInt(),
-        'handle': receipt.sessionHandle.toInt(),
-        'epoch': receipt.epoch.toInt(),
-      });
+      _claimScope('claimDocumentEditing',
+        host: receipt.host, source: receipt.source, registration: receipt.registration,
+        writer: receipt.writer, authority: receipt.authority,
+        handle: receipt.sessionHandle, epoch: receipt.epoch,
+      );
 
-  Future<bool> _claimRecoveryScope(String method, Map<String, Object?> arguments) async {
-    final reply = await _invokeScope<Object>(method, arguments);
+  Future<bool> _claimScope(
+    String method, {
+    required BigInt host,
+    required BigInt source,
+    required BigInt registration,
+    required BigInt writer,
+    required BigInt authority,
+    required BigInt handle,
+    required BigInt epoch,
+  }) async {
+    final reply = await _invokeScope<Object>(method, {
+      'host': host.toInt(),
+      'source': source.toInt(),
+      'registration': registration.toInt(),
+      'writer': writer.toInt(),
+      'authority': authority.toInt(),
+      'handle': handle.toInt(),
+      'epoch': epoch.toInt(),
+    });
     if (reply is! bool) {
       throw PlatformException(code: 'recovery_claim_unconfirmed');
     }
