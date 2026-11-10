@@ -1388,7 +1388,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
     });
     final restoreStartup = documentEntry?.model.restoreStartup ?? restoreStartupVault;
-    unawaited(restoreStartup());
+    unawaited(restoreStartup(
+      readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
+      canReopen: canStartWindowEntryAction,
+    ));
   }
 
   Future<bool> requestWindowClose(bool conflictExit) async {
@@ -1651,12 +1654,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> restoreStartupVault() => vaultOpenFlow.restore(
-      readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
+  Future<void> restoreStartupVault({
+    required Future<bool> Function() readPreference,
+    required bool Function() canReopen,
+  }) => vaultOpenFlow.restore(
+      readPreference: readPreference,
       active: () => mounted,
       changed: () => setState(() {}),
       onFailure: (failure) => error = failure.message,
-      canReopen: () => !busy && !editing && !leaving,
+      canReopen: canReopen,
     );
 
   void adoptLocation(

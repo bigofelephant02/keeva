@@ -20,7 +20,10 @@ import '../synthetic_macos_host.dart' show SyntheticSecureInput;
 class Entry extends ChangeNotifier implements VaultEntryUseCase {
   @override bool get restoring => false;
   @override
-  Future<void> restoreStartup() async {}
+  Future<void> restoreStartup({
+    required Future<bool> Function() readPreference,
+    required bool Function() canReopen,
+  }) async {}
   @override
   bool busy = false;
   @override

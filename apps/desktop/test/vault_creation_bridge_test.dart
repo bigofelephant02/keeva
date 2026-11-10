@@ -235,7 +235,6 @@ void main() {
     api.reconcilePhase = frb.BridgeVaultCreationPhase.readyToCreate;
     final model = DocumentVaults(
       _CreationFiles(),
-      restoreRecentOnStartup: () async => false,
       creationAccess: const ChannelVaultCreationAccess(channel),
     );
     addTearDown(model.dispose);

@@ -52,14 +52,16 @@ final documentVaultFactoryProvider = Provider<DocumentVaultFactory?>((ref) {
     prepareReplacement: prepareReplacement,
     clipboardSeconds: preferences.readClipboardLifetime,
     readSavePolicy: preferences.readSavePolicy,
-    restoreRecentOnStartup: preferences.restoreRecentOnStartup,
   );
 });
 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
   bool get restoring;
-  Future<void> restoreStartup();
+  Future<void> restoreStartup({
+    required Future<bool> Function() readPreference,
+    required bool Function() canReopen,
+  });
   bool get busy;
   String? get error;
   bool get canReselect;
@@ -85,7 +87,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.attachmentExportAccess,
     this.creationAccess,
     this.clipboardSeconds,
-    required this.restoreRecentOnStartup,
     this.recoverySaveAccess,
     this.editingSaveAccess,
     this.confirmConflictExit,
@@ -102,7 +103,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required WindowSessionController windowSession,
     required FutureOr<int> Function() clipboardSeconds,
     required ReadSavePolicy readSavePolicy,
-    required Future<bool> Function() restoreRecentOnStartup,
     required Future<bool> Function(bool Function() isCurrent) confirmConflictExit,
     Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace,
     Future<bool> Function(bool Function())? prepareReplacement,
@@ -121,7 +121,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       recoverySaveAccess: bind(services.documentRecoverySaveAccess),
       editingSaveAccess: bind(services.documentEditingSaveAccess),
       clipboardSeconds: clipboardSeconds,
-      restoreRecentOnStartup: restoreRecentOnStartup,
       confirmConflictExit: confirmConflictExit,
       initializeWorkspace: initializeWorkspace,
       prepareReplacement: prepareReplacement,
@@ -137,7 +136,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final Future<void> Function()? requestApplicationExit;
   final Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace;
   final Future<bool> Function(bool Function())? prepareReplacement;
-  final Future<bool> Function() restoreRecentOnStartup;
   final GuardedSensitiveClipboard? clipboard;
   final DocumentEntryMetadataAccess? documentEntryMetadata;
   final EntryWebsiteLauncher? websiteLauncher;
@@ -181,12 +179,16 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   bool get restoring => vaultOpenFlow.restoring;
   bool _disposed = false;
 
-  Future<void> restoreStartup() => vaultOpenFlow.restore(
-      readPreference: restoreRecentOnStartup,
+  @override
+  Future<void> restoreStartup({
+    required Future<bool> Function() readPreference,
+    required bool Function() canReopen,
+  }) => vaultOpenFlow.restore(
+      readPreference: readPreference,
       active: () => !_disposed,
       changed: notifyListeners,
       onFailure: (failure) => error = failure.message,
-      canReopen: () => !busy,
+      canReopen: canReopen,
     );
 
   bool _operationBusy = false;

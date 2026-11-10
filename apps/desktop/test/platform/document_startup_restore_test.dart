@@ -43,10 +43,15 @@ final document = SelectedDocument(
 );
 
 class _Preferences implements PreferenceStorage {
-  const _Preferences();
+  const _Preferences([this.startup]);
+
+  final Future<bool>? startup;
 
   @override
-  Future<Map<String, dynamic>> read() async => {};
+  Future<Map<String, dynamic>> read() async {
+    final restore = startup;
+    return restore == null ? {} : {'restoreRecentVault': await restore};
+  }
 
   @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) async => value;
@@ -722,7 +727,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
-      restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
 
@@ -749,7 +753,6 @@ void main() {
   test('Android creation requires a create-only destination adapter', () async {
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
-      restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
 
@@ -770,7 +773,6 @@ void main() {
     final files = _EditingFiles();
     final model = DocumentVaults(
       files,
-      restoreRecentOnStartup: () async => true,
       windowSession: window,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -798,11 +800,13 @@ void main() {
     final files = _Files()..accessExpired = true;
     final model = DocumentVaults(
       files,
-      restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
 
-    await model.restoreStartup();
+    await model.restoreStartup(
+      readPreference: () async => true,
+      canReopen: () => !model.busy,
+    );
     expect(model.canReselect, isTrue);
     expect(model.name, isNull);
 
@@ -817,7 +821,6 @@ void main() {
     RustLib.initMock(api: _EditingCore());
     final model = DocumentVaults(
       _EditingFiles(),
-      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -845,7 +848,6 @@ void main() {
     addTearDown(controller.dispose);
     final model = DocumentVaults(
       _EditingFiles(),
-      restoreRecentOnStartup: () async => true,
       windowSession: controller,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
@@ -877,7 +879,6 @@ void main() {
     final files = _EditingFiles()..denyWriteScope = true;
     final model = DocumentVaults(
       files,
-      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (_) => throw StateError('No writer was authorized'),
     );
     addTearDown(model.dispose);
@@ -909,7 +910,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       files,
-      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -950,7 +950,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       files,
-      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) =>
           LinuxDocumentSafeWriteAccess(writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
     );
@@ -1017,7 +1016,6 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       _Files(),
-      restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
 
@@ -1037,7 +1035,6 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       files,
-      restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
 
@@ -1059,7 +1056,6 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       files,
-      restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
 
@@ -1109,7 +1105,6 @@ void main() {
     late int closedAtConfirmation;
     final model = DocumentVaults(
       _RecoveryFiles(),
-      restoreRecentOnStartup: () async => true,
       confirmConflictExit: (isCurrent) async {
         expect(isCurrent(), isTrue);
         closedAtConfirmation = core.closed;
@@ -1140,7 +1135,6 @@ void main() {
       windowSession: window,
       clipboardSeconds: () => const AppPreferences().clipboardSeconds,
       readSavePolicy: () async => fail('unexpected save policy read'),
-      restoreRecentOnStartup: () async => true,
       confirmConflictExit: (_) async => true,
     );
     addTearDown(model.dispose);
@@ -1210,7 +1204,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       const LinuxDocumentFiles(),
-      restoreRecentOnStartup: () async => true,
       recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
       ),
@@ -1244,11 +1237,13 @@ void main() {
     RustLib.initMock(api: core);
     final model = DocumentVaults(
       _Files(),
-      restoreRecentOnStartup: () async => true,
     );
     addTearDown(model.dispose);
 
-    final loading = model.restoreStartup();
+    final loading = model.restoreStartup(
+      readPreference: () async => true,
+      canReopen: () => !model.busy,
+    );
     await Future<void>.delayed(Duration.zero);
     expect(core.opened, 1);
     model.lock();
@@ -1366,7 +1361,6 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final model = DocumentVaults(
       _EditingFiles(),
-      restoreRecentOnStartup: () async => true,
       editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
         writer,
         () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
@@ -1599,14 +1593,16 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           platformServicesProvider.overrideWithValue(
-            PlatformServices(secureInput: const SyntheticSecureInput()),
+            PlatformServices(
+              secureInput: const SyntheticSecureInput(),
+              preferences: _Preferences(preferences.future),
+            ),
           ),
           documentVaultFactoryProvider.overrideWithValue((window, _, _, prepareReplacement) {
             return model = DocumentVaults(
               files,
               windowSession: window,
               prepareReplacement: prepareReplacement,
-              restoreRecentOnStartup: () => preferences.future,
             );
           }),
         ],

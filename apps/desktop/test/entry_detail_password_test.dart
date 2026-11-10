@@ -172,7 +172,10 @@ class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase {
   @override
   String? get error => null;
   @override
-  Future<void> restoreStartup() async {}
+  Future<void> restoreStartup({
+    required Future<bool> Function() readPreference,
+    required bool Function() canReopen,
+  }) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
