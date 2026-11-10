@@ -4615,8 +4615,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
-    final submitPassword = editing ? null : unlock;
-    final entry = documentEntry?.presentation(commands, submitPassword);
+    final entry = documentEntry?.model;
     if (ownsSession) {
       final quickStamp =
           '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
@@ -4666,23 +4665,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
     }
     final unlocked = workspaceAccess != null;
-    final presentation = entry ?? VaultEntryPresentation(
-      access: VaultAccessPresentation(
-        selection: sourceSelection,
-        name: name,
-        vaultTitle: vaultTitle,
-        restoring: vaultOpenFlow.restoring,
-        busy: busy,
-        error: error,
-        canReselect: vaultReselectionAvailable,
-        password: password,
-        unlock: submitPassword,
-        canSwitchSelection: !leaving,
-        quickUnlock: services.readQuickUnlockContext == null ? null : unlockWithBiometrics,
-        showQuickUnlock: quickAuthenticationAvailable,
-      ),
-      busy: unlocked && (busy || leaving),
-      notices: const [],
+    final access = VaultAccessPresentation(
+      selection: entry == null ? sourceSelection : entry.selectedSource,
+      name: entry == null ? name : entry.name,
+      vaultTitle: entry == null ? vaultTitle : entry.vaultTitle,
+      restoring: entry?.restoring ?? vaultOpenFlow.restoring,
+      busy: entry?.busy ?? busy,
+      error: entry == null ? error : creatingVault ? null : entry.error,
+      canReselect: entry?.canReselect ?? vaultReselectionAvailable,
+      password: password,
+      unlock: editing ? null : unlock,
+      canSwitchSelection: entry != null || !leaving,
+      quickUnlock: entry == null && services.readQuickUnlockContext != null
+          ? unlockWithBiometrics
+          : null,
+      showQuickUnlock: quickAuthenticationAvailable,
     );
     final activitySession = sessionController.value.session;
     final surface = VaultSessionSurface(
@@ -4705,8 +4702,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               ),
             ),
       commands: commands,
-      workspaceBusy: presentation.busy,
-      workspaceNotices: presentation.notices,
+      workspaceBusy: entry?.busy ?? (unlocked && (busy || leaving)),
+      workspaceNotices: [
+        if (entry?.error case final message?)
+          VaultWorkspaceNotice(
+            message,
+            key: const Key('error'),
+            error: true,
+            actions: [
+              if (entry?.canReselect == true)
+                (
+                  label: '重新选择密码库',
+                  run: commands.callback(AppCommand.open),
+                ),
+            ],
+          ),
+      ],
       systemLockEvents: services.systemLockEvents,
       inputActivity: workspaceWindow?.inputActivity,
       activitySession: activitySession == null
@@ -4726,9 +4737,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       useMetaForShortcuts: services.useMetaForShortcuts,
       workspaceSessionKey: unlocked ? ObjectKey(activitySession) : null,
       workspace: unlocked
-          ? unlockedWorkspace(navigation, services, presentation.title)
+          ? unlockedWorkspace(
+              navigation,
+              services,
+              access.vaultTitle ?? vaultFileLabel(access.name ?? '密码库'),
+            )
           : null,
-      accessPage: (_) => presentation.access.buildPage(
+      accessPage: (_) => access.buildPage(
         commands,
         requireReopen: sessionController.connectionInterrupted,
       ),

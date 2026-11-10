@@ -2,30 +2,12 @@ import '../bridge/vault_creation.dart' show VaultCreationAttempt, nextVaultCreat
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/vault_creation_access.dart' show VaultCreationAccess;
 import '../vault_creation_fields.dart';
-import '../vault_name_label.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'vault_session_surface.dart';
-import 'action_registry.dart';
 import 'document_vaults.dart';
-import 'vault_access_page.dart';
 import 'vault_open_flow.dart';
-
-/// Selection and lifecycle inputs supplied to the shared vault window.
-class VaultEntryPresentation {
-  const VaultEntryPresentation({
-    required this.access,
-    required this.busy,
-    required this.notices,
-  });
-
-  final VaultAccessPresentation access;
-  String get title => access.vaultTitle ?? vaultFileLabel(access.name ?? '密码库');
-  final bool busy;
-  final List<Widget> notices;
-}
 
 /// Owns document entry interaction for the lifetime of the shared window.
 class VaultEntryInteraction {
@@ -77,41 +59,6 @@ class VaultEntryInteraction {
       mounted && !model.busy && !isCreating();
   bool get canOpenSettings => !model.restoring && canChangeVault;
   bool get canLock => mounted && (model.unlocked || model.busy);
-
-  VaultAccessPresentation access(Future<void> Function(String)? unlock) => VaultAccessPresentation(
-    selection: model.selectedSource,
-    name: model.name,
-    vaultTitle: model.vaultTitle,
-    restoring: model.restoring,
-    busy: model.busy,
-    error: isCreating() ? null : model.error,
-    canReselect: model.canReselect,
-    password: password,
-    unlock: unlock,
-  );
-
-  VaultEntryPresentation presentation(
-    ActionRegistry commands,
-    Future<void> Function(String)? unlock,
-  ) => VaultEntryPresentation(
-    busy: model.busy,
-    notices: [
-      if (model.error case final message?)
-        VaultWorkspaceNotice(
-          message,
-          key: const Key('error'),
-          error: true,
-          actions: [
-            if (model.canReselect)
-              (
-                label: '重新选择密码库',
-                run: commands.callback(AppCommand.open),
-              ),
-          ],
-        ),
-    ],
-    access: access(unlock),
-  );
 }
 
 /// Runs creation for a window whose existing host owns the selected source.
