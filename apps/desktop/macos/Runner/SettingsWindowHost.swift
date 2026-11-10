@@ -1,6 +1,5 @@
 import Cocoa
 import FlutterMacOS
-import LocalAuthentication
 
 // A native window and system-capability adapter. All settings content and
 // interaction live in Flutter; this engine never constructs a CoreBridge/Host.
@@ -67,7 +66,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
               Set(payload.keys) == Set(["action", "presentation"]),
               let action = payload["action"] as? String, ["enable", "disable"].contains(action),
               payload["presentation"] as? String == self.quickPresentationID else { result(false); return }
-        main.requestQuickUnlockEvent("quickUnlockRequested",
+        main.requestQuickUnlockEvent(.change,
           arguments: ["action": action, "presentation": self.quickPresentationID], result: result)
       case "chooseBackupLocation":
         guard let operation = self.settingsOperation(call.arguments) else {
@@ -218,7 +217,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       backupLocationWrite = nil
     }
     refreshCapabilities()
-    vaultWindow?.requestQuickUnlockEvent("quickUnlockRefreshRequested")
+    vaultWindow?.requestQuickUnlockEvent(.refresh)
     lastSnapshot = nil
     window.makeKeyAndOrderFront(sender)
     NSApp.activate(ignoringOtherApps: true)
@@ -236,7 +235,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     backupLocationPanel?.cancel(nil)
-    vaultWindow?.requestQuickUnlockEvent("quickUnlockCancelRequested", arguments: ["presentation": quickPresentationID])
+    vaultWindow?.requestQuickUnlockEvent(.cancel, arguments: ["presentation": quickPresentationID])
   }
 
   func windowDidBecomeKey(_ notification: Notification) {

@@ -774,12 +774,14 @@ class CoreBridge {
         ])
     }
     func commandIsEnabled(_ name: String) -> Bool { commandAvailability.isEnabled(name) }
-    func requestQuickUnlockEvent(_ name: String, arguments: Any? = nil, result: FlutterResult? = nil) {
-        guard binding != nil, let channel,
-              ["quickUnlockRequested", "quickUnlockRefreshRequested", "quickUnlockCancelRequested"].contains(name) else {
-            result?(false); return
-        }
-        channel.invokeMethod(name, arguments: arguments, result: result)
+    enum QuickUnlockEvent: String {
+        case change = "quickUnlockRequested"
+        case refresh = "quickUnlockRefreshRequested"
+        case cancel = "quickUnlockCancelRequested"
+    }
+    func requestQuickUnlockEvent(_ event: QuickUnlockEvent, arguments: Any? = nil, result: FlutterResult? = nil) {
+        guard let channel else { result?(false); return }
+        channel.invokeMethod(event.rawValue, arguments: arguments, result: result)
     }
     func requestAction(_ name: String) {
         guard commandIsEnabled(name) else { return }

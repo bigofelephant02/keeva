@@ -42,9 +42,9 @@ class MainFlutterWindow: NSWindow {
     guard let core, let preferences = core.currentPreferences else { return nil }
     return (preferences, core.quickUnlockSnapshot)
   }
-  func requestQuickUnlockEvent(_ name: String, arguments: Any? = nil, result: FlutterResult? = nil) {
+  func requestQuickUnlockEvent(_ event: CoreBridge.QuickUnlockEvent, arguments: Any? = nil, result: FlutterResult? = nil) {
     guard let core else { result?(FlutterMethodNotImplemented); return }
-    core.requestQuickUnlockEvent(name, arguments: arguments, result: result)
+    core.requestQuickUnlockEvent(event, arguments: arguments, result: result)
   }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
