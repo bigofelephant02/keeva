@@ -432,15 +432,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     Future<bool> Function(String selection, bool Function() isCurrent)?
         refreshSource,
   }) async {
-    final Object recovery = files;
-    if (recovery is! DocumentRecoveryAccess) {
-      // TODO: Implement scoped recovery reads for document hosts without this capability.
-      throw UnimplementedError('Document recovery read access is not configured for this host');
-    }
-    final cleanup = switch (files) {
-      DocumentRestoreScopeAccess access => access,
-      _ => null,
-    };
+    final recovery = files.requireRecoveryRead();
+    final cleanup = files.recoveryCleanup;
     void closePreparedSource(({BigInt host, BigInt source, String selection}) prepared) {
       if (_adoptedSource != prepared) return;
       _adoptedSource = null;
@@ -500,19 +493,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           },
           authorizeRecovery: null,
           authenticateRecovery: (selection, current) {
-            if (recovery is! DocumentRestoreAccess || recoverySaveAccess == null) {
-              // TODO: Implement recovery writer grants on remaining hosts.
+            if (recoverySaveAccess == null) {
+              // TODO: Supply the recovery save destination on remaining hosts.
               throw UnimplementedError(
                 'Document recovery save access is not configured for this host',
               );
             }
-            final DocumentRestoreAccess access = recovery;
             return unlockRecoveredDocument(
               host: owner,
               source: source,
               selection: selection,
               password: password,
-              access: access,
+              access: files.requireRecoveryWriter(),
               isCurrent: current,
             );
           },
@@ -521,10 +513,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             source: source,
             selection: selection,
             password: password,
-            editingAccess: switch (files) {
-              DocumentEditingAccess access when editingSaveAccess != null => access,
-              _ => null,
-            },
+            editingAccess: editingSaveAccess == null ? null : files.requireEditingWriter(),
             isCurrent: isCurrent,
           ),
         );

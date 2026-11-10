@@ -27,6 +27,35 @@ abstract interface class DocumentEditingAccess implements DocumentRestoreScopeAc
   Future<bool> claimEditing(BridgeEditingAuthorization receipt);
 }
 
+/// Resolves the separate capabilities exposed by a document transport.
+extension DocumentFileCapabilities on DocumentFiles {
+  DocumentRecoveryAccess requireRecoveryRead() {
+    final Object transport = this;
+    if (transport is DocumentRecoveryAccess) return transport;
+    // TODO: Supply recovery inspection on the remaining document hosts.
+    throw UnimplementedError('Document recovery read access is not configured for this host');
+  }
+
+  DocumentRestoreScopeAccess? get recoveryCleanup => switch (this) {
+    DocumentRestoreScopeAccess access => access,
+    _ => null,
+  };
+
+  DocumentRestoreAccess requireRecoveryWriter() {
+    final Object transport = this;
+    if (transport is DocumentRestoreAccess) return transport;
+    // TODO: Supply recovery writer grants on the remaining document hosts.
+    throw UnimplementedError('Document recovery save access is not configured for this host');
+  }
+
+  DocumentEditingAccess requireEditingWriter() {
+    final Object transport = this;
+    if (transport is DocumentEditingAccess) return transport;
+    // TODO: Supply an editing writer grant with document save support.
+    throw UnimplementedError('Document editing writer is not configured for this host');
+  }
+}
+
 class SelectedDocument extends VaultLocation {
   const SelectedDocument(String id, String name, this.encryptedPath)
     : super(selection: id, name: name);
