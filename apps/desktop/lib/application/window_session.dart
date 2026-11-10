@@ -240,7 +240,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required RecoveryDirectoryAccess? cleanupAccess,
     required Future<void> Function() onConflict,
     required VaultAuthentication authenticate,
-    required VaultAuthentication authenticateRecovery,
+    required VaultAuthentication? authenticateRecovery,
     required RustVaultWorkspaceAccess Function(
       VaultUnlockReceipt receipt,
       bool Function() isCurrent,
@@ -253,7 +253,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     )? prepareSource,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
     required Future<bool> Function(String selection, bool Function() isCurrent) prepareRecoveryWrite,
-    bool quick = false,
     void Function(bool Function() isCurrent)? onRecoverySaveStarted,
   }) async {
     if (_disposed || !isCurrent()) return null;
@@ -287,7 +286,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         return null;
       }
       if (route == VaultUnlockRoute.resumeSubmittedSave) {
-        if (quick) {
+        if (authenticateRecovery == null) {
           throw PlatformException(
             code: 'quick_unlock',
             message: '请使用主密码解锁，以完成上次修改。',
@@ -299,7 +298,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       }
       if (!current()) return null;
       final restoring = route == VaultUnlockRoute.resumeSubmittedSave;
-      final authenticateSelected = restoring ? authenticateRecovery : authenticate;
+      final authenticateSelected = restoring ? authenticateRecovery! : authenticate;
       var authenticationStarted = false;
       var recoveryAuthenticationConflict = false;
       final VaultUnlockReceipt? receipt;

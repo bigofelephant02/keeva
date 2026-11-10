@@ -492,7 +492,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> unlockWithBiometrics() async {
     if (!quickAuthenticationAvailable || windowEntryBusy || editing || leaving) return;
     try {
-      await unlockWithRecovery(quick: true);
+      await unlockScopedVault(
+        authenticate: (selection, isCurrent) => unlockVaultWithBiometrics(
+          access: ref.read(platformServicesProvider).requireVaultUnlockAccess(),
+          selection: selection,
+          isCurrent: isCurrent,
+        ),
+        authenticateRecovery: null,
+      );
     } on PlatformException catch (issue) {
       if (mounted && issue.code != 'cancelled') setState(() => failure(issue));
     } finally {
@@ -1691,7 +1698,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final model = documentEntry?.model;
       if (model == null) {
-        await unlockWithRecovery(suppliedSecret: secret);
+        await unlockScopedWithPassword(secret);
       } else {
         await model.unlock(secret);
       }
@@ -1700,14 +1707,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> unlockWithRecovery({
-    String? suppliedSecret,
-    bool quick = false,
+  Future<void> unlockScopedWithPassword(String password) {
+    late final access = ref.read(platformServicesProvider).requireVaultUnlockAccess();
+    return unlockScopedVault(
+      authenticate: (selection, isCurrent) => unlockVaultWithPassword(
+        access: access,
+        selection: selection,
+        password: password,
+        isCurrent: isCurrent,
+      ),
+      authenticateRecovery: (selection, isCurrent) => unlockVaultForRecovery(
+        access: access,
+        selection: selection,
+        password: password,
+        isCurrent: isCurrent,
+      ),
+    );
+  }
+
+  Future<void> unlockScopedVault({
+    required VaultAuthentication authenticate,
+    required VaultAuthentication? authenticateRecovery,
   }) async {
     if (sessionController.connectionInterrupted) return;
     final selection = sourceSelection;
     final started = advanceKeepingWorkspace();
-    final secret = quick ? '' : suppliedSecret ?? '';
     try {
       bool current() =>
           mounted && started == operation && sourceSelection == selection;
@@ -1737,25 +1761,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             session: null,
             isCommandCurrent: isCurrent,
           ),
-          quick: quick,
-          authenticate: (selection, isCurrent) => quick
-              ? unlockVaultWithBiometrics(
-                  access: unlockAccess,
-                  selection: selection,
-                  isCurrent: isCurrent,
-                )
-              : unlockVaultWithPassword(
-                  access: unlockAccess,
-                  selection: selection,
-                  password: secret,
-                  isCurrent: isCurrent,
-                ),
-          authenticateRecovery: (selection, isCurrent) => unlockVaultForRecovery(
-            access: unlockAccess,
-            selection: selection,
-            password: secret,
-            isCurrent: isCurrent,
-          ),
+          authenticate: authenticate,
+          authenticateRecovery: authenticateRecovery,
           createWorkspace: (receipt, isCurrent, _) =>
               createWorkspaceAccess(receipt.session, isCurrent),
           onRejected: revokePresentation,
@@ -3157,7 +3164,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: currentIntent,
         onAdopted: (password) {
           setState(() => editing = false);
-          return unlockWithRecovery(suppliedSecret: password);
+          return unlockScopedWithPassword(password);
         },
         onFailure: (error) => setState(() => failure(error)),
       );
