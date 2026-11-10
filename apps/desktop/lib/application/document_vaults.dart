@@ -73,7 +73,36 @@ abstract interface class VaultEntryUseCase implements Listenable {
   void dispose();
 }
 
-VaultCreationFormSession bindDocumentVaultCreation(VaultEntryUseCase entry) => (
+typedef VaultEntryBinding = ({
+  VaultOpening opening,
+  bool Function() busy,
+  ({String? message, bool canReselect})? Function() feedback,
+  Future<void> Function(String) unlock,
+  Future<VaultCreationFormSession?> Function() prepareCreation,
+  PlatformException? Function() retire,
+  Future<void> Function()? revokeHost,
+  PlatformException? Function()? revokeBeforeExit,
+  void Function(VoidCallback)? listen,
+  void Function(VoidCallback)? dispose,
+});
+
+VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
+  opening: entry.vaultOpenFlow,
+  busy: () => entry.busy,
+  feedback: () => (message: entry.error, canReselect: entry.canReselect),
+  unlock: (secret) async { await entry.unlock(secret); },
+  prepareCreation: () async => _bindDocumentVaultCreation(entry),
+  retire: entry.retire,
+  revokeHost: null,
+  revokeBeforeExit: entry.retire,
+  listen: entry.addListener,
+  dispose: (listener) {
+    entry.removeListener(listener);
+    entry.dispose();
+  },
+);
+
+VaultCreationFormSession _bindDocumentVaultCreation(VaultEntryUseCase entry) => (
   submit: (title, password, formCurrent) async {
     final outcome = await entry.create(title, password, formIsCurrent: formCurrent);
     return (outcome: outcome, error: entry.error);

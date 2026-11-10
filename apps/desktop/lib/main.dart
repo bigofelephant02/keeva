@@ -80,7 +80,7 @@ import 'src/rust/api.dart'
 
 import 'application/app_entry.dart';
 import 'application/document_vaults.dart'
-    show VaultEntryUseCase, bindDocumentVaultCreation, documentVaultFactoryProvider;
+    show VaultEntryBinding, bindDocumentVaultEntry, documentVaultFactoryProvider;
 import 'application/vault_access_page.dart';
 import 'application/vault_creation_form_session.dart';
 import 'application/vault_window_scope.dart';
@@ -651,14 +651,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  VaultEntryUseCase? documentEntry;
-  late final Future<void> Function(String) _submitPassword;
-  late final Future<void> Function()? _confirmHostLock;
-  late final PlatformException? Function() _retireSelection;
-  late final Future<VaultCreationFormSession?> Function() _prepareCreation;
-  late final VaultOpening openingFlow;
-  bool get entryBusy => documentEntry?.busy ?? false;
-  bool get windowEntryBusy => busy || openingFlow.opening || entryBusy;
+  late final VaultEntryBinding _vaultEntry;
+  VaultOpening get openingFlow => _vaultEntry.opening;
+  bool get windowEntryBusy => busy || openingFlow.opening || _vaultEntry.busy();
   bool get entryRestoring => openingFlow.restoring;
   bool navigationChosen = false;
   bool groupReadFailed = false;
@@ -1269,37 +1264,39 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  void _onDocumentEntryChanged() {
+  void _onVaultEntryChanged() {
     if (mounted) setState(() {});
   }
 
   @override
   void initState() {
     super.initState();
-    documentEntry = ref.read(documentVaultFactoryProvider)?.call(
+    final entry = ref.read(documentVaultFactoryProvider)?.call(
       sessionController,
       runWindowSaveConflict,
       initializePublishedWorkspace,
       prepareVaultReplacement,
     );
-    final entry = documentEntry;
-    openingFlow = entry?.vaultOpenFlow ?? vaultOpenFlow;
-    _confirmHostLock = entry == null
-        ? () => ref.read(platformServicesProvider).revokeScopedVaultSessions()
-        : null;
-    _retireSelection = entry?.retire ?? () {
-      sessionController.retireSession(
-        retainSelection: true,
-        revokeCapabilities: invalidateClipboardPresentation,
-      );
-      return null;
-    };
-    _submitPassword = entry == null
-        ? _unlockScopedWithPassword
-        : (secret) async { await entry.unlock(secret); };
-    _prepareCreation = entry == null
-        ? prepareScopedVaultCreation
-        : () async => bindDocumentVaultCreation(entry);
+    _vaultEntry = entry == null
+        ? (
+            opening: vaultOpenFlow,
+            busy: () => false,
+            feedback: () => null,
+            unlock: _unlockScopedWithPassword,
+            prepareCreation: prepareScopedVaultCreation,
+            retire: () {
+              sessionController.retireSession(
+                retainSelection: true,
+                revokeCapabilities: invalidateClipboardPresentation,
+              );
+              return null;
+            },
+            revokeHost: () => ref.read(platformServicesProvider).revokeScopedVaultSessions(),
+            revokeBeforeExit: null,
+            listen: null,
+            dispose: null,
+          )
+        : bindDocumentVaultEntry(entry);
     FocusManager.instance.addListener(undoFocusChanged);
     if (workspaceAccess case final access?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1324,7 +1321,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         });
       },
     );
-    documentEntry?.addListener(_onDocumentEntryChanged);
+    _vaultEntry.listen?.call(_onVaultEntryChanged);
     clipboardContext?.invalidate();
     unawaited(clipboardContext?.refresh());
     clipboardContext?.onFailure = () {
@@ -1413,8 +1410,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   @override
   void dispose() {
     _sessionViewSubscription?.close();
-    documentEntry?.removeListener(_onDocumentEntryChanged);
-    documentEntry?.dispose();
+    _vaultEntry.dispose?.call(_onVaultEntryChanged);
     draftDialogs.close(afterFrame: true);
     creationDialog.close(afterFrame: true);
     settingsDialogs.close(afterFrame: true);
@@ -1544,10 +1540,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool savedContentReloadAvailable = false;
   bool vaultReselectionAvailable = false;
   ({String? message, bool canReselect}) get vaultAccessFeedback {
-    final entry = documentEntry;
-    if (entry != null && entry.error != null) {
-      return (message: entry.error, canReselect: entry.canReselect);
-    }
+    final feedback = _vaultEntry.feedback();
+    if (feedback != null && feedback.message != null) return feedback;
     return (message: error, canReselect: error != null && vaultReselectionAvailable);
   }
 
@@ -1674,7 +1668,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> unlock(String secret) async {
     if (windowEntryBusy || editing) return;
-    await sessionController.submitPassword(() => _submitPassword(secret));
+    await sessionController.submitPassword(() => _vaultEntry.unlock(secret));
   }
 
   Future<void> _unlockScopedWithPassword(String password) {
@@ -2133,7 +2127,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void retireToAuthentication() {
     try {
-      _retireSelection();
+      _vaultEntry.retire();
     } finally {
       clearAuthenticationForm();
     }
@@ -2145,7 +2139,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> lock({bool inspectRecovery = true}) =>
-      _lockWindow(inspectRecovery: inspectRecovery, revoke: _confirmHostLock);
+      _lockWindow(inspectRecovery: inspectRecovery, revoke: _vaultEntry.revokeHost);
 
   Future<void> _lockWindow({
     required bool inspectRecovery,
@@ -2865,7 +2859,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: () => mounted && isCurrent(),
         confirmExit: confirmConflictExitForWindow,
         exit: ref.read(platformServicesProvider).applicationExit,
-        revokeBeforeExit: documentEntry?.retire,
+        revokeBeforeExit: _vaultEntry.revokeBeforeExit,
       );
 
   Future<bool> prepareVaultReplacement(bool Function() isCurrent) =>
@@ -3019,7 +3013,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     password.clear();
     setState(() => creatingVault = true);
     try {
-      final form = await _prepareCreation();
+      final form = await _vaultEntry.prepareCreation();
       if (form == null) return;
       final started = operation;
       try {
@@ -4484,13 +4478,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     title: title,
     commands: commands,
     notices: [
-      if (documentEntry?.error case final message?)
+      if (_vaultEntry.feedback()
+          case (message: final String message, canReselect: final canReselect))
         VaultWorkspaceNotice(
           message,
           key: Key(error == null || showPasswordError ? 'error' : 'vault-access-error'),
           error: true,
           actions: [
-            if (documentEntry?.canReselect == true)
+            if (canReselect)
               (label: '重新选择密码库', run: commands.callback(AppCommand.open)),
           ],
         ),
