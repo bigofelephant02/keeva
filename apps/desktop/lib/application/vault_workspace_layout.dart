@@ -14,7 +14,7 @@ class VaultWorkspaceLayout {
   const VaultWorkspaceLayout(this.width, {this.sidebarWidth = 236});
 
   static const dividerWidth = 6.0;
-  static const defaultListWidth = 312.0;
+  static const defaultListWidth = 368.0;
   static const minimumSidebarWidth = 180.0;
   static const maximumSidebarWidth = 360.0;
   static const minimumListWidth = 260.0;

@@ -30,7 +30,7 @@ class KTypography {
   TextStyle get entryTitle => role(17, 24, FontWeight.w500);
   TextStyle get entrySubtitle => role(14, 20);
   TextStyle get workspaceHeading => role(17, 24, headingWeight);
-  TextStyle get workspaceEntryHeading => role(22, 28, headingWeight);
+  TextStyle get workspaceEntryHeading => role(25, 32, headingWeight);
   TextStyle get workspaceNavigation =>
       profile.touch ? body : role(13, 18);
   TextStyle workspaceRowTitle({required bool selected}) => role(

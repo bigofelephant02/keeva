@@ -50,6 +50,7 @@ class EntryAvatar extends StatelessWidget {
       width: size,
       height: size,
       fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
       excludeFromSemantics: true,
       frameBuilder: (_, child, frame, _) => frame == null
           ? fallback

@@ -186,7 +186,7 @@ class EntryListRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (favorite)
-                  Icon(Icons.star_rounded, size: 17, color: design.palette[KColorRole.warning],
+                  Icon(Icons.star_rounded, size: 17, color: design.palette[KColorRole.favorite],
                     semanticLabel: '已收藏'),
                 if (design.profile.touch)
                   Icon(Icons.chevron_right, size: 18, color: design.secondary),

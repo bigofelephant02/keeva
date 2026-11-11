@@ -1752,6 +1752,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void activateEntry(Map<String, dynamic> entry) {
     if (busy || editing || leaving || token == null) return;
     entryListFocus.requestFocus();
+    if (selected == entry['id'] &&
+        (inspector.snapshot != null || inspector.loading)) {
+      if (navigation.pane != NavigationPane.detail) {
+        navigationController.showContent(NavigationPane.detail);
+      }
+      return;
+    }
     unawaited(selectEntry(entry));
   }
 

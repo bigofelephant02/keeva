@@ -171,7 +171,10 @@ class EntryDetailHeader extends StatelessWidget {
               tooltip: favoriteLabel,
               onPressed: commands.callback(AppCommand.favoriteEntry),
               icon: Icon(
-                favorite ? Icons.star : Icons.star_border,
+                favorite ? Icons.star_rounded : Icons.star_border_rounded,
+                color: favorite && commands.isEnabled(AppCommand.favoriteEntry)
+                    ? KDesign.of(context).palette[KColorRole.favorite]
+                    : null,
                 semanticLabel: favoriteLabel,
               ),
             ),
@@ -383,7 +386,7 @@ class EntryDetailReadingPane extends StatelessWidget {
       entryType: entryType,
       iconIndex: iconIndex,
       bytes: snapshot.icon,
-      size: 40,
+      size: 56,
     );
     if (buildEditor != null) return buildEditor(avatar);
     final fields = detail.fields;

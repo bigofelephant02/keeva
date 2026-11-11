@@ -55,10 +55,24 @@ class EntryListHeader extends StatelessWidget {
       smartDashesType: SmartDashesType.disabled,
       smartQuotesType: SmartQuotesType.disabled,
       spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-      decoration: const InputDecoration(
-        prefixIcon: Icon(Icons.search),
+      decoration: InputDecoration(
+        prefixIcon: const Icon(Icons.search, size: 18),
         hintText: '搜索条目',
-        border: OutlineInputBorder(),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KRadius.control),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KRadius.control),
+          borderSide: BorderSide(color: design.separator),
+        ),
+        fillColor: design.background,
+        isDense: true,
+        constraints: BoxConstraints(minHeight: design.profile.touch ? 48 : 38),
+        prefixIconConstraints: BoxConstraints.tightFor(
+          width: design.profile.touch ? 44 : 36,
+          height: design.profile.touch ? 48 : 38,
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.xs),
       ),
     );
     final searchField = Semantics(label: '搜索条目', child: input);

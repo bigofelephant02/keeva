@@ -36,6 +36,7 @@ enum KColorRole {
   danger,
   dangerContainer,
   onDangerContainer,
+  favorite,
   warning,
   warningContainer,
   onWarningContainer,
@@ -47,7 +48,7 @@ enum KColorRole {
 }
 
 enum KColorway {
-  keelune('Keelune', Color(0xff5268c7)),
+  keelune('Keelune', Color(0xff4d5ed2)),
   slateDraft('石板蓝候选', Color(0xff52677e)),
   indigo('靛蓝', Color(0xff4f5bd5)),
   graphiteTeal('石墨青', Color(0xff37665b)),
@@ -131,6 +132,7 @@ class KPalette {
         KColorRole.danger: c.error,
         KColorRole.dangerContainer: c.errorContainer,
         KColorRole.onDangerContainer: c.onErrorContainer,
+        KColorRole.favorite: neutral(0xffa36500, 0xffffc45c),
         KColorRole.warning: warning.primary,
         KColorRole.warningContainer: warning.primaryContainer,
         KColorRole.onWarningContainer: warning.onPrimaryContainer,
@@ -143,7 +145,7 @@ class KPalette {
           KColorRole.background: neutral(0xfff6f7fb, 0xff141823),
           KColorRole.surface: neutral(0xffffffff, 0xff1c2130),
           KColorRole.elevated: neutral(0xffffffff, 0xff252c3d),
-          KColorRole.navigation: neutral(0xffeef1f7, 0xff202637),
+          KColorRole.navigation: neutral(0xffeef2ff, 0xff202637),
           KColorRole.input: neutral(0xfff6f7fb, 0xff171c29),
           KColorRole.text: neutral(0xff20283d, 0xffedf0fa),
           KColorRole.secondary: contrast
@@ -157,22 +159,22 @@ class KPalette {
           KColorRole.separator: neutral(0xffdce2ee, 0xff343e53),
           KColorRole.selection: contrast
               ? neutral(0xffdbe3ff, 0xff405184)
-              : neutral(0xffe9eeff, 0xff303e67),
+              : neutral(0xffe5eaff, 0xff303e67),
           KColorRole.navigationSelection: contrast
               ? neutral(0xffdbe3ff, 0xff405184)
-              : neutral(0xffe9eeff, 0xff303e67),
+              : neutral(0xffe5eaff, 0xff303e67),
           KColorRole.onSelection: neutral(0xff20283d, 0xffedf0fa),
           KColorRole.onNavigationSelection: neutral(0xff283f9c, 0xffedf0fa),
           KColorRole.accent: contrast
               ? neutral(0xff384da8, 0xffdbe2ff)
-              : neutral(0xff5268c7, 0xffbcc8ff),
+              : neutral(0xff4d5ed2, 0xffbcc8ff),
           KColorRole.actionFill: contrast
               ? neutral(0xff384da8, 0xffdbe2ff)
-              : neutral(0xff5268c7, 0xffbcc8ff),
+              : neutral(0xff4d5ed2, 0xffbcc8ff),
           KColorRole.onAccent: neutral(0xffffffff, 0xff17244e),
-          KColorRole.primaryContainer: neutral(0xffe9eeff, 0xff303e67),
+          KColorRole.primaryContainer: neutral(0xffe5eaff, 0xff303e67),
           KColorRole.onPrimaryContainer: neutral(0xff283f9c, 0xffedf0fa),
-          KColorRole.focus: neutral(0xff5268c7, 0xffbcc8ff),
+          KColorRole.focus: neutral(0xff4d5ed2, 0xffbcc8ff),
         },
         if (curated) ...{
           KColorRole.navigation: neutral(0xfff3f6fa, 0xff202832),

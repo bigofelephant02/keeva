@@ -698,8 +698,8 @@ void main() {
 
       await show(1200);
       expect(tester.getSize(find.byKey(sidebar)).width, 300);
-      expect(tester.getSize(find.byKey(entries)).width, 312);
-      expect(tester.getSize(find.byKey(detail)).width, 576);
+      expect(tester.getSize(find.byKey(entries)).width, 368);
+      expect(tester.getSize(find.byKey(detail)).width, 520);
       final theme = KDesign.of(tester.element(find.byKey(detail)));
       expect(theme.colorway, KColorway.keelune);
       expect(theme.brightness, brightness);
