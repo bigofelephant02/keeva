@@ -49,6 +49,7 @@ class VaultDetailField extends StatelessWidget {
       if (showWebsite)
         KIconButton(
           key: const Key('open-entry-url'),
+          preventRepeat: true,
           tooltip: '打开网址',
           onPressed: onOpenWebsite,
           icon: const Icon(Icons.open_in_new, semanticLabel: '打开网址'),
@@ -66,6 +67,7 @@ class VaultDetailField extends StatelessWidget {
         ),
       if (onCopy != null)
         KIconButton(
+          preventRepeat: true,
           tooltip: '复制',
           onPressed: onCopy,
           icon: Icon(Icons.copy_outlined, semanticLabel: '复制$label'),

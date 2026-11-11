@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../bridge/entry_page.dart';
 import 'entry_order.dart';
@@ -49,7 +50,7 @@ Future<List<Map<String, dynamic>>?> _collectWorkspaceEntries({
   return matches;
 }
 
-const workspaceSearchDelay = Duration(milliseconds: 250);
+const workspaceSearchDelay = KSearchDebounce.delay;
 
 Map<String, dynamic>? adjacentWorkspaceEntry(
   List<Map<String, dynamic>> entries,
@@ -80,7 +81,7 @@ class WorkspaceEntryListState {
   int total = 0, offset = 0, request = 0;
   bool loading;
   String? error;
-  Timer? _searchTimer;
+  final _search = KSearchDebounce();
 
   int begin({bool clearVisible = false}) {
     loading = true;
@@ -136,12 +137,14 @@ class WorkspaceEntryListState {
     required void Function(void Function()) update,
     required void Function() clearSelection,
     required Future<void> Function() reload,
+    required bool immediate,
   }) {
     navigation.clearTag();
     update(() {
-      beginSearch(reload);
+      beginSearch(reload, immediate: immediate);
       clearSelection();
     });
+    if (immediate) unawaited(reload());
   }
 
   Future<void> load({
@@ -161,8 +164,7 @@ class WorkspaceEntryListState {
     void Function()? onFailure,
   }) async {
     if (!sessionIsCurrent()) return;
-    _searchTimer?.cancel();
-    _searchTimer = null;
+    _search.cancel();
     late final int generation;
     update(() {
       generation = begin(clearVisible: clearVisible);
@@ -203,15 +205,12 @@ class WorkspaceEntryListState {
     });
   }
 
-  void beginSearch(Future<void> Function() reload) {
-    _searchTimer?.cancel();
+  void beginSearch(Future<void> Function() reload, {bool immediate = false}) {
+    _search.cancel();
     begin(clearVisible: true);
     total = 0;
     offset = 0;
-    _searchTimer = Timer(workspaceSearchDelay, () {
-      _searchTimer = null;
-      unawaited(reload());
-    });
+    if (!immediate) _search.schedule(() => unawaited(reload()));
   }
 
   void publish(WorkspaceEntryPage page) {
@@ -234,8 +233,7 @@ class WorkspaceEntryListState {
   }
 
   void reset() {
-    _searchTimer?.cancel();
-    _searchTimer = null;
+    _search.cancel();
     request++;
     _clearPage();
     error = null;

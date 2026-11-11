@@ -181,6 +181,7 @@ class WorkspaceEntryFieldActions {
     void report(PlatformException failure) => update(() => onFailure(failure));
 
     return VaultDetailField(
+      key: ValueKey((id, name)),
       name: name,
       protected: field.protected,
       publicValue: snapshot?.publicValues[name],

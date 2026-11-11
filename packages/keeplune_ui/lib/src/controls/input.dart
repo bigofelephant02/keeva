@@ -1,5 +1,25 @@
 part of '../product_controls.dart';
 
+/// Keeps search scheduling alive across responsive changes to the input layout.
+class KSearchDebounce {
+  static const delay = Duration(milliseconds: 250);
+
+  Timer? _timer;
+
+  void schedule(VoidCallback submit) {
+    cancel();
+    _timer = Timer(delay, () {
+      _timer = null;
+      submit();
+    });
+  }
+
+  void cancel() {
+    _timer?.cancel();
+    _timer = null;
+  }
+}
+
 class KTextInput extends TextField {
   const KTextInput({super.key, super.groupId, super.controller, super.focusNode, super.undoController, super.decoration, super.textInputAction, super.textCapitalization, super.style, super.strutStyle, super.textAlign, super.textAlignVertical, super.textDirection, super.readOnly, super.toolbarOptions, super.showCursor, super.autofocus, super.statesController, super.obscuringCharacter, super.obscureText, super.autocorrect, super.enableSuggestions, super.maxLines, super.minLines, super.expands, super.maxLength, super.maxLengthEnforcement, super.onChanged, super.onEditingComplete, super.onSubmitted, super.onAppPrivateCommand, super.inputFormatters, super.enabled, super.ignorePointers, super.cursorWidth, super.cursorHeight, super.cursorRadius, super.cursorOpacityAnimates, super.cursorColor, super.cursorErrorColor, super.selectionHeightStyle, super.selectionWidthStyle, super.keyboardAppearance, super.scrollPadding, super.dragStartBehavior, super.selectAllOnFocus, super.selectionControls, super.onTap, super.onTapAlwaysCalled, super.onTapOutside, super.onTapUpOutside, super.mouseCursor, super.buildCounter, super.scrollController, super.scrollPhysics, super.autofillHints, super.contentInsertionConfiguration, super.clipBehavior, super.restorationId, super.scribbleEnabled, super.stylusHandwritingEnabled, super.enableIMEPersonalizedLearning, super.enableInlinePrediction, super.contextMenuBuilder, super.canRequestFocus, super.spellCheckConfiguration, super.magnifierConfiguration, super.hintLocales, super.keyboardType, super.smartDashesType, super.smartQuotesType, super.enableInteractiveSelection});
   @override State<TextField> createState() => _KTextInputState();

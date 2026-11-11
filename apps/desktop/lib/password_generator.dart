@@ -480,6 +480,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               if (preview != null && widget.copy != null)
                 KIconButton(
                   key: const Key('copy-generated-password'),
+                  preventRepeat: true,
                   tooltip: '复制候选密码',
                   onPressed: widget.enabled && !busy ? copyPreview : null,
                   icon: const Icon(Icons.copy_outlined),

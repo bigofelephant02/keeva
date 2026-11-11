@@ -52,6 +52,7 @@ class EntryTotpPanel extends StatelessWidget {
                     const Spacer(),
                     KIconButton(
                       key: const Key('copy-totp'),
+                      preventRepeat: true,
                       tooltip: '复制验证码',
                       onPressed: onCopy,
                       icon: const Icon(

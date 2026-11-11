@@ -2039,11 +2039,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  void searchChanged(String _) => entryList.searchChanged(
+  void searchChanged(String value) => entryList.searchChanged(
     navigation: navigationController,
     update: setState,
     clearSelection: clearSelection,
     reload: () => page(0),
+    immediate: value.isEmpty,
   );
 
   Future<void> selectRefreshedEntry(String? id) async {
@@ -3342,7 +3343,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         group != null ||
         kind == 'empty_recycle_bin' ||
         selected == id;
-    if (!await mayLeave() || !valid() || !matchesSelection()) return;
+    if (!await mayLeave() || editing || busy || !valid() || !matchesSelection()) return;
     final requestedTrash = kind.startsWith('trash_');
     setState(() => editing = true);
     try {

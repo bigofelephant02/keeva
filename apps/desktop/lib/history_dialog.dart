@@ -441,6 +441,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                           key: ValueKey(
                                             'copy-history-field-$i',
                                           ),
+                                          preventRepeat: true,
                                           tooltip: '复制历史字段',
                                           onPressed:
                                               widget.copyField == null ||

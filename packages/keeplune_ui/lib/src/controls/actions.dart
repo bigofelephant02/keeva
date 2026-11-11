@@ -80,8 +80,15 @@ class KSecondaryAction extends OutlinedButton {
 }
 
 class KIconButton extends IconButton {
-  const KIconButton({super.key, super.iconSize, super.visualDensity, super.padding, super.alignment, super.splashRadius, super.color, super.focusColor, super.hoverColor, super.highlightColor, super.splashColor, super.disabledColor, required super.onPressed, super.onHover, super.onLongPress, super.mouseCursor, super.focusNode, super.autofocus, super.tooltip, super.enableFeedback, super.constraints, super.style, super.isSelected, super.selectedIcon, super.statesController, required super.icon});
-  @override Widget build(BuildContext context) {
+  const KIconButton({super.key, this.preventRepeat = false, super.iconSize, super.visualDensity, super.padding, super.alignment, super.splashRadius, super.color, super.focusColor, super.hoverColor, super.highlightColor, super.splashColor, super.disabledColor, required super.onPressed, super.onHover, super.onLongPress, super.mouseCursor, super.focusNode, super.autofocus, super.tooltip, super.enableFeedback, super.constraints, super.style, super.isSelected, super.selectedIcon, super.statesController, required super.icon});
+  /// Use for independent one-shot actions such as copy and opening a link.
+  final bool preventRepeat;
+
+  @override Widget build(BuildContext context) => preventRepeat
+      ? _SinglePressAction(onPressed: onPressed, builder: _buildControl)
+      : _buildControl(context, onPressed);
+
+  Widget _buildControl(BuildContext context, VoidCallback? press) {
     final d = _design(context);
     final base = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size(constraints?.minWidth ?? d.metrics.target, constraints?.minHeight ?? d.metrics.target)),
@@ -98,7 +105,7 @@ class KIconButton extends IconButton {
     final label = tooltip;
     final iconHasLabel = iconWidget is Icon && iconWidget.semanticLabel != null;
     final control = TextButton(
-      onPressed: onPressed,
+      onPressed: press,
       focusNode: focusNode,
       autofocus: autofocus,
       clipBehavior: Clip.antiAlias,
@@ -118,6 +125,39 @@ class KIconButton extends IconButton {
             ),
     );
   }
+}
+
+class _SinglePressAction extends StatefulWidget {
+  const _SinglePressAction({required this.onPressed, required this.builder});
+
+  final VoidCallback? onPressed;
+  final Widget Function(BuildContext, VoidCallback?) builder;
+
+  @override
+  State<_SinglePressAction> createState() => _SinglePressActionState();
+}
+
+class _SinglePressActionState extends State<_SinglePressAction> {
+  Timer? _repeatWindow;
+
+  void _press() {
+    final action = widget.onPressed;
+    if (action == null || _repeatWindow != null) return;
+    _repeatWindow = Timer(const Duration(milliseconds: 250), () {
+      _repeatWindow = null;
+    });
+    action();
+  }
+
+  @override
+  void dispose() {
+    _repeatWindow?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, widget.onPressed == null ? null : _press);
 }
 
 class KSelectionTrigger extends StatelessWidget {
