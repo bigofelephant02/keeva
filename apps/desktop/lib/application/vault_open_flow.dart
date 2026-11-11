@@ -17,7 +17,7 @@ import 'window_session.dart';
   final (code, message, details) = fields;
   final canReselect = vaultAccessCanReselect(code, details);
   return (
-    message: canReselect ? vaultReselectionMessage : message,
+    message: message ?? (canReselect ? vaultReselectionMessage : null),
     canReselect: canReselect,
   );
 }

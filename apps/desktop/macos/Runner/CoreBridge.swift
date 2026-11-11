@@ -446,9 +446,13 @@ class CoreBridge {
             case .staleBookmark: message = "文件访问已失效，请重新选择密码库"
             case .resourceLimit: message = "文件超过当前资源限制"
             case .conflict: message = "文件读取期间发生变化，请重新打开"
-            case .revoked: message = "文件访问已失效，请重新选择密码库"
+            case .revoked: message = "打开密码库的操作已取消，请重试"
             case .invalidGrant: message = "文件访问已失效，请重新选择密码库"
-            default: message = "无法访问所选文件，请重新选择"
+            case .notFound: message = "找不到密码库文件，请重新选择"
+            case .unavailable: message = "无法读取所选密码库，请重新选择"
+            }
+            if e == .revoked {
+                return FlutterError(code: "cancelled", message: message, details: nil)
             }
             return FlutterError(code: "file_access", message: message,
                 details: ["canReselect": e != .resourceLimit && e != .conflict])
