@@ -4315,6 +4315,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     Set<String> collapsedGroups,
     VoidCallback? onEntries,
     String title,
+    bool showAppActions,
   ) {
     final writable = canWriteVault;
     return VaultSidebarPane.workspace(
@@ -4375,15 +4376,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ),
         if (dirty) const Text('有未保存的修改'),
         if (!layout.narrow)
-          KIconButton(
-            key: const Key('lock'),
-            tooltip: '锁定密码库',
-            icon: const Icon(Icons.lock_outline),
-            style: ButtonStyle(
-              backgroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.secondaryContainer]),
-              foregroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.onSecondaryContainer]),
-            ),
-            onPressed: commands.callback(AppCommand.lock),
+          Row(
+            children: [
+              KIconButton(
+                key: const Key('lock'),
+                tooltip: '锁定密码库',
+                icon: const Icon(Icons.lock_outline),
+                style: ButtonStyle(
+                  backgroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.secondaryContainer]),
+                  foregroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.onSecondaryContainer]),
+                ),
+                onPressed: commands.callback(AppCommand.lock),
+              ),
+              const Spacer(),
+              KIconButton(
+                key: const Key('workspace-sidebar'),
+                tooltip: '隐藏侧边栏',
+                icon: const Icon(Icons.view_sidebar_outlined),
+                onPressed: commands.callback(AppCommand.toggleSidebar),
+              ),
+              if (showAppActions)
+                VaultAppActions(commands: commands, inWorkspace: true, compact: true),
+            ],
           ),
       ],
     );
@@ -4513,7 +4527,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     paneWidthStorage: services.paneWidthStorage,
     onEditorBack: () => unawaited(closeEntryWorkspace()),
     sidebar: (_, layout, onEntries) => sidebarPane(
-      layout, navigation.collapsedGroups, onEntries, title,
+      layout, navigation.collapsedGroups, onEntries, title, !services.hasSystemAppMenu,
     ),
     entries: (_, _, onGroups) => entryListPane(onGroups),
     inspectorFocus: inspectorActionFocus,

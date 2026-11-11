@@ -80,7 +80,7 @@ class KMetrics {
   double get icon => profile.iconSize;
   double get categoryIconSize => profile.touch ? 48 : 40;
   double get categoryGlyphSize => profile.touch ? 24 : 20;
-  double get workspaceRowIcon => profile.touch ? 40 : 30;
+  double get workspaceRowIcon => profile.touch ? 40 : 36;
   double get workspaceRowHeight => profile.touch ? 64 : 52;
   double get workspaceCompactRowHeight => profile.touch ? 56 : 44;
   double get fieldHeight => profile.fieldHeight;

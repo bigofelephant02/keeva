@@ -378,13 +378,12 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
           commands != null;
       final content = Column(
         children: [
-          if (commands != null)
+          if (commands != null && (layout.narrow || !visible.sidebar))
             VaultWorkspaceToolbar(
               title: widget.toolbarTitle ?? '密码库',
               commands: commands,
               showAppActions: widget.showAppActions,
               compact: layout.narrow,
-              sidebarVisible: visible.sidebar && !layout.narrow,
               compactNavigation: compactNavigation,
               returnFrom: returnFrom,
               onBack: layout.narrow && widget.editorOpen
@@ -496,14 +495,13 @@ class VaultWorkspaceToolbar extends StatelessWidget
     this.showAppActions = false,
     this.compact = false,
     this.compactNavigation = false,
-    this.sidebarVisible = false,
   });
 
   final String title;
   final NavigationPane? returnFrom;
   final ActionRegistry commands;
   final VoidCallback? onBack;
-  final bool showAppActions, compact, compactNavigation, sidebarVisible;
+  final bool showAppActions, compact, compactNavigation;
 
   @override
   Size get preferredSize => const Size.fromHeight(48);
@@ -535,9 +533,6 @@ class VaultWorkspaceToolbar extends StatelessWidget
                         onBack ?? commands.callback(AppCommand.toggleSidebar),
                   ),
                   const SizedBox(width: 8),
-                  if (sidebarVisible)
-                    const Spacer()
-                  else
                   Expanded(
                     child: Text(
                       switch (returnFrom) {
@@ -557,7 +552,6 @@ class VaultWorkspaceToolbar extends StatelessWidget
                       icon: const Icon(Icons.add),
                       onPressed: commands.callback(AppCommand.newEntry),
                     ),
-                  if (!sidebarVisible)
                   Semantics(
                     container: true,
                     button: true,
