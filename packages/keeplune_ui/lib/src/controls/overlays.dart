@@ -159,13 +159,15 @@ class KAlertDialog extends AlertDialog {
 
 /// A single, in-place status surface for feedback that changes over time.
 class KStatusToast extends StatelessWidget {
-  const KStatusToast({super.key, required this.message});
+  const KStatusToast({super.key, required this.message, this.source});
 
   final String message;
+  final String? source;
 
   @override
   Widget build(BuildContext context) {
     final design = _design(context);
+    final style = design.typography.body.copyWith(color: design.surface);
     return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -174,9 +176,14 @@ class KStatusToast extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Text(
-            message,
-            style: design.typography.body.copyWith(color: design.surface),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (source case final title?)
+                Text(title, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(message, style: style),
+            ],
           ),
         ),
       ),

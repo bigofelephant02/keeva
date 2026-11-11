@@ -11,6 +11,7 @@ import '../adaptive_page_surface.dart';
 import '../entry_theme.dart';
 import '../keelune_theme.dart';
 import '../platform/contracts.dart' show WindowActivity;
+import '../platform/protected_clipboard.dart' show ClipboardNotice;
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 
@@ -40,7 +41,7 @@ class VaultSessionSurface extends StatefulWidget {
     this.idleLockAfter,
     this.onWindowEvent,
     this.onResume,
-    this.clipboardNoticeSeconds,
+    this.clipboardNotice,
   });
 
   final WidgetBuilder accessPage;
@@ -57,7 +58,7 @@ class VaultSessionSurface extends StatefulWidget {
   final Duration? idleLockAfter;
   final ValueChanged<VaultWindowEvent>? onWindowEvent;
   final VoidCallback? onResume;
-  final ValueListenable<int?>? clipboardNoticeSeconds;
+  final ValueListenable<ClipboardNotice?>? clipboardNotice;
 
   @override
   VaultSessionSurfaceState createState() => VaultSessionSurfaceState();
@@ -254,14 +255,22 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
       child: AdaptivePageSurface(
         color: theme.colorScheme.surface,
         appBar: widget.appBar,
-        bottomNotice: widget.clipboardNoticeSeconds == null
+        bottomNotice: content == null || widget.clipboardNotice == null
             ? null
-            : ValueListenableBuilder<int?>(
-                valueListenable: widget.clipboardNoticeSeconds!,
-                builder: (_, seconds, _) => switch (seconds) {
-                  null => const SizedBox.shrink(),
-                  0 => const KStatusToast(message: '剪贴板已清除'),
-                  _ => KStatusToast(message: '已复制，$seconds 秒后清除'),
+            : ValueListenableBuilder<ClipboardNotice?>(
+                valueListenable: widget.clipboardNotice!,
+                builder: (_, notice, _) {
+                  if (notice == null) return const SizedBox.shrink();
+                  if (notice.seconds == 0) {
+                    return const KStatusToast(message: '剪贴板已清除');
+                  }
+                  final source = notice.source;
+                  final entry = source?.entry?.trim();
+                  final field = source?.field;
+                  return KStatusToast(
+                    source: entry == null || entry.isEmpty ? null : '「$entry」',
+                    message: '已复制${field ?? ''}，${notice.seconds} 秒后清除',
+                  );
                 },
               ),
         child: content == null

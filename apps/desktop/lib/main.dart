@@ -625,6 +625,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       content: VaultWorkspaceContent.fromServices(
         services,
         preferences.readClipboardLifetime,
+        clipboardEntryTitle: (id) => selected == id ? selectedTitle : null,
       ),
       platformEntryMetadata: entryMetadataRepository,
       vaultNavigationStore: services.vaultNavigationStore,
@@ -4547,7 +4548,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final activitySession = sessionController.value.session;
     final clipboard = services.clipboard;
     final surface = VaultSessionSurface(
-      clipboardNoticeSeconds: clipboard is ClipboardRelay ? clipboard.noticeSeconds : null,
+      clipboardNotice: clipboard is ClipboardRelay ? clipboard.notice : null,
       appBar: unlocked || services.hasSystemAppMenu
           ? null
           : PreferredSize(

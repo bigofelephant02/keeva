@@ -18,6 +18,9 @@ abstract interface class ClipboardContext {
   Future<void> refresh();
 }
 
+typedef ClipboardCopySource = ({String? entry, String field});
+typedef ClipboardNotice = ({int seconds, ClipboardCopySource? source});
+
 typedef _ClipboardWriteWindow = ({
   int? lifetime,
   int? notBefore,
@@ -103,18 +106,18 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     : _transport = _LocalClipboardTransport(transport),
       _context = 'clipboard-generation-0';
   final _ClipboardTransport _transport;
-  final _noticeSeconds = ValueNotifier<int?>(null);
-  ValueListenable<int?> get noticeSeconds => _noticeSeconds;
+  final _notice = ValueNotifier<ClipboardNotice?>(null);
+  ValueListenable<ClipboardNotice?> get notice => _notice;
   Timer? _noticeTimer;
   int _noticeGeneration = 0;
 
   void _stopNotice() {
     _noticeGeneration++;
     _noticeTimer?.cancel();
-    _noticeSeconds.value = null;
+    _notice.value = null;
   }
 
-  void _refreshNotice() {
+  void _refreshNotice(ClipboardCopySource? source) {
     final generation = ++_noticeGeneration;
     _noticeTimer?.cancel();
     Future<void> poll() async {
@@ -127,7 +130,9 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
         // Clipboard status is optional for transports outside the product.
       }
       if (generation != _noticeGeneration) return;
-      _noticeSeconds.value = seconds;
+      _notice.value = seconds == null
+          ? null
+          : (seconds: seconds, source: seconds == 0 ? null : source);
       if (seconds == null) return;
       _noticeTimer = seconds == 0
           ? Timer(const Duration(seconds: 2), _stopNotice)
@@ -245,6 +250,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     int? lifetimeSeconds,
     int? notBeforeUnixSeconds,
     int? notAfterUnixSeconds,
+    ClipboardCopySource? noticeSource,
   }) async {
     _requireContextProvider();
     final revision = _revision, context = _context;
@@ -287,7 +293,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     } catch (_) {
       /* Report a task-level failure without serializing the value. */
     }
-    if (copied) _refreshNotice();
+    if (copied) _refreshNotice(noticeSource);
     if (!copied && revision == _revision) onFailure?.call();
     return copied;
   }

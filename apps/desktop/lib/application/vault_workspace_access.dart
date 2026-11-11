@@ -27,6 +27,8 @@ import '../history_dialog.dart' show HistoryRestoreSaveResult;
 import 'history_mutation.dart';
 import 'mutation_save.dart';
 import '../platform/content_actions.dart';
+import '../platform/protected_clipboard.dart';
+import '../vault_detail_field.dart' show entryFieldLabel;
 import '../platform/attachment_export_access.dart';
 import '../bridge/attachment_export.dart';
 import '../bridge/totp.dart';
@@ -118,22 +120,26 @@ class VaultWorkspaceContent {
   const VaultWorkspaceContent({
     this.clipboard,
     this.clipboardSeconds,
+    this.clipboardEntryTitle,
     this.websiteLauncher,
     this.attachmentExportAccess,
   });
 
   VaultWorkspaceContent.fromServices(
     PlatformServices services,
-    FutureOr<int> Function() clipboardSeconds,
-  ) : this(
+    FutureOr<int> Function() clipboardSeconds, {
+    String? Function(String)? clipboardEntryTitle,
+  }) : this(
         clipboard: services.clipboard,
         clipboardSeconds: clipboardSeconds,
+        clipboardEntryTitle: clipboardEntryTitle,
         websiteLauncher: services.websiteLauncher,
         attachmentExportAccess: services.attachmentExportAccess,
       );
 
   final GuardedSensitiveClipboard? clipboard;
   final FutureOr<int> Function()? clipboardSeconds;
+  final String? Function(String)? clipboardEntryTitle;
   final EntryWebsiteLauncher? websiteLauncher;
   final AttachmentExportAccess? attachmentExportAccess;
 }
@@ -799,6 +805,34 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final VaultWorkspaceContent content;
   FutureOr<int> _clipboardLifetime() =>
       content.clipboardSeconds?.call() ?? _missingPlatformCapability('Clipboard lifetime preference');
+  ClipboardCopySource _copySource(String id, String field) =>
+      (entry: content.clipboardEntryTitle?.call(id), field: field);
+
+  Future<bool> _copyWithNotice(
+    GuardedSensitiveClipboard transport,
+    String value,
+    int lifetime,
+    ClipboardCopySource source, {
+    int? notBefore,
+    int? notAfter,
+  }) {
+    if (transport is ClipboardRelay) {
+      return transport.copy(
+        value,
+        lifetimeSeconds: lifetime,
+        notBeforeUnixSeconds: notBefore,
+        notAfterUnixSeconds: notAfter,
+        noticeSource: source,
+      );
+    }
+    return transport.copy(
+      value,
+      lifetimeSeconds: lifetime,
+      notBeforeUnixSeconds: notBefore,
+      notAfterUnixSeconds: notAfter,
+    );
+  }
+
   final BridgeUnlockState session;
   final bool Function() isCurrent;
   @override
@@ -812,6 +846,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final transport = content.clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
+    final source = _copySource(id, entryFieldLabel(name));
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       final lifetime = await _clipboardLifetime();
       return copyEntryField(
@@ -820,7 +855,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         name,
         revision,
         isCurrent: () => active && isSelected() && authorityIsCurrent(),
-        copy: (value) => transport.copy(value, lifetimeSeconds: lifetime),
+        copy: (value) => _copyWithNotice(transport, value, lifetime, source),
       );
     }
     // The relay already reports a rejected write while its authority is live.
@@ -858,7 +893,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return await transport.withCopyAuthority((current) async {
       final lifetime = await _clipboardLifetime();
       return current() && active && isCurrent() &&
-          await transport.copy(value, lifetimeSeconds: lifetime);
+          await _copyWithNotice(transport, value, lifetime, (entry: null, field: '生成的密码'));
     }) == true;
   }
 
@@ -872,16 +907,14 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final transport = content.clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
+    final source = _copySource(id, '${entryFieldLabel(name)}（历史版本）');
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       bool current() => active && isSelected() && authorityIsCurrent();
       final lifetime = await _clipboardLifetime();
       if (!current()) return false;
       final value = await historyField(id, revision, index, name);
       if (!current()) return false;
-      final copied = await transport.copy(
-        value,
-        lifetimeSeconds: lifetime,
-      );
+      final copied = await _copyWithNotice(transport, value, lifetime, source);
       return current() && copied;
     }
     return await transport.withCopyAuthority(copy) == true;
@@ -895,6 +928,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final transport = content.clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
+    final source = _copySource(id, '验证码');
     Future<TotpCopyResult> copy(bool Function() authorityIsCurrent) async {
       final lifetime = await _clipboardLifetime();
       return copyEntryTotp(
@@ -902,11 +936,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         id,
         revision,
         isCurrent: () => active && isSelected() && authorityIsCurrent(),
-        copy: (value, _) => transport.copy(
+        copy: (value, _) => _copyWithNotice(
+          transport,
           value.code,
-          lifetimeSeconds: lifetime,
-          notBeforeUnixSeconds: value.periodStart,
-          notAfterUnixSeconds: value.validUntil,
+          lifetime,
+          source,
+          notBefore: value.periodStart,
+          notAfter: value.validUntil,
         ),
       );
     }
