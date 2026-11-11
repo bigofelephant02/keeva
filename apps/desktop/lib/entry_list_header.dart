@@ -85,6 +85,8 @@ class EntryListHeader extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               KMenu<EntryOrder>(
+                trailingWidth: 164,
+                menuPadding: const EdgeInsets.symmetric(vertical: 4),
                 tooltip: '排序：${sort.order.label}',
                 style: ButtonStyle(
                   fixedSize: const WidgetStatePropertyAll(Size(36, 36)),
@@ -107,6 +109,7 @@ class EntryListHeader extends StatelessWidget {
                     KCheckedMenuItem<EntryOrder>(
                       value: option,
                       checked: sort.order == option,
+                      height: 40,
                       child: Row(
                         children: [
                           Expanded(child: Text(option.label)),
@@ -117,8 +120,8 @@ class EntryListHeader extends StatelessWidget {
                                   : Icons.arrow_upward,
                               size: 16,
                               semanticLabel: sort.descending
-                                  ? '倒序，再次选择切换正序'
-                                  : '正序，再次选择切换倒序',
+                                  ? '当前降序，再次选择切换升序'
+                                  : '当前升序，再次选择切换降序',
                             ),
                         ],
                       ),

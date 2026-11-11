@@ -51,19 +51,61 @@ Future<T?> showKContextMenu<T>({
 }
 
 class KMenu<T> extends PopupMenuButton<T> {
-  const KMenu({super.key, required super.itemBuilder, super.initialValue, super.onOpened, super.onSelected, super.onCanceled, super.tooltip, super.elevation, super.shadowColor, super.surfaceTintColor, super.padding, super.menuPadding, super.child, super.borderRadius, super.splashRadius, super.icon, super.iconSize, super.offset, super.enabled, super.shape, super.color, super.iconColor, super.enableFeedback, super.constraints, super.position, super.clipBehavior, super.useRootNavigator, super.popUpAnimationStyle, super.routeSettings, super.style, super.requestFocus});
+  const KMenu({super.key, this.trailingWidth, required super.itemBuilder, super.initialValue, super.onOpened, super.onSelected, super.onCanceled, super.tooltip, super.elevation, super.shadowColor, super.surfaceTintColor, super.padding, super.menuPadding, super.child, super.borderRadius, super.splashRadius, super.icon, super.iconSize, super.offset, super.enabled, super.shape, super.color, super.iconColor, super.enableFeedback, super.constraints, super.position, super.clipBehavior, super.useRootNavigator, super.popUpAnimationStyle, super.routeSettings, super.style, super.requestFocus});
+  final double? trailingWidth;
+
   @override PopupMenuButtonState<T> createState() => _KMenuState<T>();
 }
 class _KMenuState<T> extends PopupMenuButtonState<T> {
+  bool _trailingMenuOpen = false;
+
+  Future<void> _showTrailingMenu(double width) async {
+    if (_trailingMenuOpen) return;
+    final items = widget.itemBuilder(context);
+    if (items.isEmpty) return;
+    final navigator = Navigator.of(context, rootNavigator: widget.useRootNavigator);
+    final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
+    final trigger = context.findRenderObject()! as RenderBox;
+    final corner = trigger.localToGlobal(trigger.size.bottomRight(Offset.zero), ancestor: overlay);
+    final anchor = Rect.fromLTWH(corner.dx - width, corner.dy + 4, width, 0);
+    setState(() => _trailingMenuOpen = true);
+    T? selection;
+    try {
+      widget.onOpened?.call();
+      selection = await showMenu<T>(
+        context: context,
+        position: RelativeRect.fromSize(anchor, overlay.size),
+        constraints: BoxConstraints.tightFor(width: width),
+        menuPadding: widget.menuPadding,
+        items: items,
+        useRootNavigator: widget.useRootNavigator,
+      );
+    } finally {
+      if (mounted) setState(() => _trailingMenuOpen = false);
+    }
+    if (!mounted) return;
+    if (selection == null) {
+      widget.onCanceled?.call();
+    } else {
+      widget.onSelected?.call(selection);
+    }
+  }
+
   // Use the same controlled trigger as every other action. PopupMenuButton's
   // legacy internal IconButton ignores ButtonStyle and paints a circular hover.
   @override
   Widget build(BuildContext context) {
-    final onPressed = widget.enabled ? showButtonMenu : null;
+    final width = (widget as KMenu<T>).trailingWidth;
+    final VoidCallback? onPressed = !widget.enabled
+        ? null
+        : width == null
+        ? showButtonMenu
+        : () => unawaited(_showTrailingMenu(width));
     if (widget.child == null) {
       return KIconButton(
         onPressed: onPressed,
         tooltip: widget.tooltip,
+        isSelected: _trailingMenuOpen,
         icon: widget.icon ?? const Icon(Icons.more_vert),
         iconSize: widget.iconSize,
         color: widget.iconColor,
