@@ -11,8 +11,9 @@ import 'window_navigation.dart';
 
 /// The desktop layout baseline, evaluated against the available content width.
 class VaultWorkspaceLayout {
-  const VaultWorkspaceLayout(this.width, {this.sidebarWidth = 236});
+  const VaultWorkspaceLayout(this.width, {this.sidebarWidth = 220, this.sidebarCollapsed = false});
 
+  static const sidebarRailWidth = 76.0;
   static const dividerWidth = 6.0;
   static const defaultListWidth = 368.0;
   static const minimumSidebarWidth = 180.0;
@@ -22,6 +23,7 @@ class VaultWorkspaceLayout {
   static const minimumDetailWidth = 320.0;
 
   final double width, sidebarWidth;
+  final bool sidebarCollapsed;
 
   double get threeColumnMinimum =>
       math.max(KLayout.expanded, sidebarWidth + minimumListWidth + minimumDetailWidth + 2 * dividerWidth);
@@ -68,11 +70,11 @@ class VaultWorkspaceLayout {
     );
   }
 
-  double get sidebarPaneWidth => narrow ? width : sidebarWidth;
+  double get sidebarPaneWidth => narrow ? width : sidebarCollapsed ? sidebarRailWidth : sidebarWidth;
 
   double maxListWidth({required bool sidebarVisible}) =>
       (width -
-              (sidebarVisible ? sidebarWidth + dividerWidth : 0) -
+              (sidebarVisible ? sidebarPaneWidth + dividerWidth : 0) -
               dividerWidth -
               minimumDetailWidth)
           .clamp(minimumListWidth, maximumListWidth)
@@ -142,7 +144,7 @@ class VaultWorkspaceBody extends StatefulWidget {
     required this.entries,
     required this.detail,
     this.editorOpen = false,
-    this.sidebarWidth = 236,
+    this.sidebarWidth = 220,
     this.preferredListWidth = VaultWorkspaceLayout.defaultListWidth,
     this.toolbarTitle,
     this.toolbarCommands,
@@ -332,24 +334,27 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
       final layout = VaultWorkspaceLayout(
         bounds.maxWidth,
         sidebarWidth: sidebarWidth,
+        sidebarCollapsed: !widget.navigation.sidebarVisible &&
+            VaultWorkspaceLayout(bounds.maxWidth, sidebarWidth: sidebarWidth).wide,
       );
       final visible = layout.visiblePanes(
         widget.navigation,
         hasSelection: widget.hasSelection,
         editorOpen: widget.editorOpen,
       );
-      final maxListWidth = layout.maxListWidth(sidebarVisible: visible.sidebar);
+      final sidebarShown = visible.sidebar || layout.sidebarCollapsed;
+      final maxListWidth = layout.maxListWidth(sidebarVisible: sidebarShown);
       final panes = VaultWorkspacePanes(
         layout: layout,
         preferredListWidth: listWidth,
-        sidebar: visible.sidebar
+        sidebar: sidebarShown
             ? _navigationPane(widget.sidebar(context, layout))
             : null,
         entries: visible.entries
             ? _navigationPane(widget.entries(context, layout))
             : null,
         detail: visible.detail ? widget.detail(context, layout) : null,
-        sidebarDivider: _divider('sidebar-divider', (delta) {
+        sidebarDivider: layout.sidebarCollapsed ? null : _divider('sidebar-divider', (delta) {
           sidebarWidth = (sidebarWidth + delta).clamp(
             VaultWorkspaceLayout.minimumSidebarWidth,
             VaultWorkspaceLayout.maximumSidebarWidth,
@@ -378,7 +383,7 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
           commands != null;
       final content = Column(
         children: [
-          if (commands != null && (layout.narrow || !visible.sidebar))
+          if (commands != null && (layout.narrow || !sidebarShown))
             VaultWorkspaceToolbar(
               title: widget.toolbarTitle ?? '密码库',
               commands: commands,

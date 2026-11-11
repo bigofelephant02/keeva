@@ -4318,6 +4318,93 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool showAppActions,
   ) {
     final writable = canWriteVault;
+    final palette = KDesign.of(context).palette;
+    final toggle = SizedBox(
+      width: 36,
+      height: 36,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: KDesign.of(context).background,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: KIconButton(
+          key: const Key('workspace-sidebar'),
+          tooltip: layout.sidebarCollapsed ? '展开侧栏' : '收起侧栏',
+          icon: const Icon(Icons.view_sidebar_outlined, size: 20),
+          onPressed: commands.callback(AppCommand.toggleSidebar),
+        ),
+      ),
+    );
+    final lockButton = DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette[KColorRole.workspaceSky],
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: KIconButton(
+          key: const Key('lock'),
+        tooltip: '锁定密码库',
+        icon: const Icon(Icons.lock_outline, size: 20),
+        color: palette[KColorRole.onWorkspaceSky],
+          onPressed: commands.callback(AppCommand.lock),
+        ),
+      ),
+    );
+    if (layout.sidebarCollapsed) {
+      return Material(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              toggle,
+              const SizedBox(height: KSpace.md),
+              Expanded(
+                child: ListView(
+                  primary: false,
+                  children: [
+                    KIconButton(
+                      tooltip: '全部条目',
+                      icon: const Icon(Icons.key_outlined),
+                      isSelected: sidebarLocation.section == VaultNavigationSection.all && tagFilter == null,
+                      onPressed: () => chooseGroup(null),
+                    ),
+                    KIconButton(
+                      tooltip: '收藏',
+                      icon: const Icon(Icons.star_rounded),
+                      isSelected: sidebarLocation.section == VaultNavigationSection.favorites,
+                      onPressed: busy || editing ? null : () => selectSidebarSection(VaultNavigationSection.favorites),
+                    ),
+                    KIconButton(
+                      tooltip: '标签',
+                      icon: const Icon(Icons.label_outline),
+                      isSelected: tagFilter != null,
+                      onPressed: busy || editing ? null : filterByTag,
+                    ),
+                    for (final group in visibleSidebarGroups(
+                      groupList.groups,
+                      depthOf: (group) => group.depth,
+                      collapsed: (group) => collapsedGroups.contains(group.id),
+                    ))
+                      KIconButton(
+                        tooltip: group.name.isEmpty ? '密码库' : group.name,
+                        icon: Icon(group.recycleBin ? Icons.delete_outline : Icons.folder_outlined),
+                        isSelected: sidebarLocation.group == group.id,
+                        onPressed: () => chooseGroup(group.id),
+                      ),
+                  ],
+                ),
+              ),
+              if (showAppActions)
+                VaultAppActions(commands: commands, inWorkspace: true, compact: true),
+              lockButton,
+            ],
+          ),
+        ),
+      );
+    }
     return VaultSidebarPane.workspace(
       location: sidebarLocation,
       tag: tagFilter,
@@ -4339,21 +4426,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ? () => loadGroups(more: true)
           : null,
       heading: Padding(
-        padding: const EdgeInsets.fromLTRB(KSpace.sm, KSpace.sm, KSpace.sm, KSpace.md),
+        padding: const EdgeInsets.only(bottom: KSpace.md),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (!layout.narrow) ...[toggle, const SizedBox(width: KSpace.sm)],
             Image.asset('branding/keeplune-mark.png', width: 32, height: 32),
             const SizedBox(width: KSpace.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: KDesign.of(context).typography.section),
+                  KTooltip(message: title, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: KDesign.of(context).typography.section)),
                   SizedBox(
                     height: 22,
-                    child: writable ? null : Text('只读',
-                      style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                    child: writable ? null : Align(
+                      alignment: Alignment.centerLeft,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: palette[KColorRole.workspaceSky],
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 7),
+                          child: Text('只读', maxLines: 1,
+                            style: TextStyle(color: palette[KColorRole.onWorkspaceSky])),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -4378,23 +4479,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (!layout.narrow)
           Row(
             children: [
-              KIconButton(
-                key: const Key('lock'),
-                tooltip: '锁定密码库',
-                icon: const Icon(Icons.lock_outline),
-                style: ButtonStyle(
-                  backgroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.workspaceSky]),
-                  foregroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.onWorkspaceSky]),
-                ),
-                onPressed: commands.callback(AppCommand.lock),
-              ),
+              lockButton,
               const Spacer(),
-              KIconButton(
-                key: const Key('workspace-sidebar'),
-                tooltip: '隐藏侧边栏',
-                icon: const Icon(Icons.view_sidebar_outlined),
-                onPressed: commands.callback(AppCommand.toggleSidebar),
-              ),
               if (showAppActions)
                 VaultAppActions(commands: commands, inWorkspace: true, compact: true),
             ],
