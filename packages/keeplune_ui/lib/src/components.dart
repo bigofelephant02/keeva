@@ -107,7 +107,6 @@ class KEntryIcon extends StatelessWidget {
     final seed = identity == null ? glyph.seed : seeds[hash % seeds.length];
     final tones = mcu.TonalPalette.fromHct(mcu.Hct.fromInt(seed));
     final ink = Color(tones.get(design.dark ? 88 : 34));
-    final highlight = Color(tones.get(design.dark ? 48 : 73));
     final fill = image == null
         ? Color(tones.get(design.dark ? 24 : 93))
         : design.background;
@@ -124,25 +123,7 @@ class KEntryIcon extends StatelessWidget {
           ),
         ),
         alignment: Alignment.center,
-        child: image ?? Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              left: size * .14,
-              top: size * .14,
-              child: SizedBox.square(
-                dimension: size * .38,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: highlight,
-                  ),
-                ),
-              ),
-            ),
-            Icon(glyph.icon, size: size * .58, color: ink),
-          ],
-        ),
+        child: image ?? Icon(glyph.icon, size: size * .58, color: ink),
       ),
     );
   }
