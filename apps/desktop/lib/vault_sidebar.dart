@@ -87,6 +87,17 @@ class VaultSidebarPane extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, bounds) {
           final header = [
+            if (!KDesign.of(context).profile.touch)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(KSpace.sm, KSpace.sm, KSpace.sm, KSpace.lg),
+                child: Row(
+                  children: [
+                    Image.asset('branding/keeplune-mark.png', width: 36, height: 36),
+                    const SizedBox(width: KSpace.md),
+                    Expanded(child: Text('Keelune', style: KDesign.of(context).typography.title)),
+                  ],
+                ),
+              ),
             if (onEntries != null)
               Align(
                 alignment: Alignment.centerLeft,
@@ -98,6 +109,10 @@ class VaultSidebarPane extends StatelessWidget {
                 ),
               ),
             sections,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(KSpace.md, KSpace.sm, KSpace.md, KSpace.xs),
+              child: Text('分组', style: KDesign.of(context).typography.section),
+            ),
           ];
           final minimumHeight = MediaQuery.textScalerOf(context).scale(320);
           if (bounds.maxHeight < minimumHeight) {

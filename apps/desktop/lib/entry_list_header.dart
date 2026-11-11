@@ -17,6 +17,7 @@ class EntryListHeader extends StatelessWidget {
     this.searchFocus,
     this.onNavigate,
     this.onAll,
+    this.onCreate,
     this.onFavorites,
   });
 
@@ -28,7 +29,7 @@ class EntryListHeader extends StatelessWidget {
   final ValueChanged<EntryOrder>? onSort;
   final FocusNode? searchFocus;
   final ValueChanged<int>? onNavigate;
-  final VoidCallback? onAll, onFavorites;
+  final VoidCallback? onAll, onFavorites, onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +57,7 @@ class EntryListHeader extends StatelessWidget {
       spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
       decoration: const InputDecoration(
         prefixIcon: Icon(Icons.search),
-        hintText: '搜索标题、用户名、网址或分组',
+        hintText: '搜索条目',
         border: OutlineInputBorder(),
       ),
     );
@@ -71,8 +72,15 @@ class EntryListHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-          child: Text(title, style: design.typography.workspaceHeading),
+          padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.lg, KSpace.lg, 0),
+          child: Row(
+            children: [
+              Expanded(child: Text(title, style: design.typography.title)),
+              if (!design.profile.touch)
+                KButton('新建', key: const Key('new-entry'), kind: KButtonKind.primary,
+                  icon: Icons.add, onPressed: onCreate),
+            ],
+          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),

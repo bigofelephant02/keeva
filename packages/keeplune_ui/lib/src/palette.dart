@@ -170,6 +170,8 @@ class KPalette {
               ? neutral(0xff384da8, 0xffdbe2ff)
               : neutral(0xff5268c7, 0xffbcc8ff),
           KColorRole.onAccent: neutral(0xffffffff, 0xff17244e),
+          KColorRole.primaryContainer: neutral(0xffe9eeff, 0xff303e67),
+          KColorRole.onPrimaryContainer: neutral(0xff283f9c, 0xffedf0fa),
           KColorRole.focus: neutral(0xff5268c7, 0xffbcc8ff),
         },
         if (curated) ...{

@@ -4360,6 +4360,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final shown = entries;
     return EntryListPane.workspace(
       onGroups: onGroups,
+      onCreate: commands.callback(AppCommand.newEntry),
       section: sidebarLocation.section,
       tag: tagFilter,
       search: filter,
@@ -4382,7 +4383,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ? null
           : () => unawaited(selectSidebarSection(VaultNavigationSection.favorites)),
       selected: selected,
-      selectedIcon: selectedIconBytes,
+      iconAccess: workspaceAccess,
       compact: widget.listDensity == 'compact',
       onSelect: busy ? null : activateEntry,
       wrapRow: (entry, row) => KContextMenuTarget(

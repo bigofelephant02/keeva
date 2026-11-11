@@ -333,11 +333,14 @@ class KButton extends StatelessWidget {
         ),
         textStyle: WidgetStatePropertyAll(type.control),
       )).copyWith(
-        backgroundColor: disabled && disabledFill != null
-            ? WidgetStatePropertyAll(disabledFill!)
-            : accentTonal
-            ? WidgetStatePropertyAll(disabled ? d.navigation : d.primaryContainer)
-            : null,
+        backgroundColor: WidgetStatePropertyAll(
+          disabled && disabledFill != null ? disabledFill!
+          : disabled && (filled || secondary || accentTonal) ? d.navigation
+          : filled ? d.actionFill
+          : accentTonal ? d.primaryContainer
+          : secondary ? d.secondaryContainer
+          : Colors.transparent,
+        ),
       ),
       child: Semantics(
         label: busy ? '$label，正在处理' : null,

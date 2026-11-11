@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_avatar.dart';
+import 'bridge/entry_detail.dart' show decodeEntryIcon;
+import 'application/vault_workspace_access.dart';
 import 'entry_list_header.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
@@ -34,11 +37,12 @@ class EntryListPane extends StatelessWidget {
     Set<String> favorites = const {},
     Object? scrollIdentity,
     VoidCallback? onAll,
+    VoidCallback? onCreate,
     VoidCallback? onFavorites,
     String? tag,
     String? error,
     String? selected,
-    Uint8List? selectedIcon,
+    VaultWorkspaceAccess? iconAccess,
     VoidCallback? onGroups,
     VoidCallback? onRetry,
     ValueChanged<EntryOrder>? onSort,
@@ -64,7 +68,7 @@ class EntryListPane extends StatelessWidget {
           selected: isSelected,
           compact: compact,
           favorite: favorites.contains(entry['id']),
-          iconBytes: isSelected ? selectedIcon : null,
+          iconAccess: iconAccess,
           onTap: onSelect == null ? null : () => onSelect(entry),
         );
         return wrapRow?.call(entry, row) ?? row;
@@ -82,6 +86,7 @@ class EntryListPane extends StatelessWidget {
         sort: sort,
         onSort: onSort,
         onAll: onAll,
+        onCreate: onCreate,
         onFavorites: onFavorites,
       ),
       content: wrapContent?.call(content) ?? content,
@@ -114,7 +119,21 @@ class EntryListPane extends StatelessWidget {
             ),
           ),
         header,
-        Expanded(child: content),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(KRadius.row),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: KDesign.of(context).separator),
+                  borderRadius: BorderRadius.circular(KRadius.row),
+                ),
+                child: content,
+              ),
+            ),
+          ),
+        ),
         footer,
       ],
     ),
@@ -129,6 +148,7 @@ class EntryListRow extends StatelessWidget {
     this.selected = false,
     this.compact = false,
     this.iconBytes,
+    this.iconAccess,
     this.favorite = false,
     this.onTap,
   });
@@ -136,6 +156,7 @@ class EntryListRow extends StatelessWidget {
   final Map<String, dynamic> entry;
   final bool selected, compact, favorite;
   final Uint8List? iconBytes;
+  final VaultWorkspaceAccess? iconAccess;
   final VoidCallback? onTap;
 
   @override
@@ -148,13 +169,17 @@ class EntryListRow extends StatelessWidget {
       subtitle: username,
       selected: selected,
       compact: compact,
-      leading: EntryAvatar(
-        title: title ?? '',
-        username: username,
-        entryType: entry['entryType'] as String?,
-        iconIndex: entry['iconIndex'] as int?,
-        bytes: iconBytes,
-        size: KDesign.of(context).metrics.workspaceRowIcon,
+      leading: _EntryRowIcon(
+        key: ValueKey((iconAccess, entry['id'], entry['modifiedAt'])),
+        access: entry['iconIndex'] == null ? iconAccess : null,
+        id: entry['id'] as String,
+        avatar: (bytes) => EntryAvatar(
+          title: title ?? '',
+          entryType: entry['entryType'] as String?,
+          iconIndex: entry['iconIndex'] as int?,
+          bytes: bytes ?? iconBytes,
+          size: design.metrics.workspaceRowIcon,
+        ),
       ),
       trailing: favorite || design.profile.touch
           ? Row(
@@ -171,6 +196,48 @@ class EntryListRow extends StatelessWidget {
       onTap: onTap,
     );
   }
+}
+
+/// Loads only the existing detail metadata for rows mounted by the lazy list.
+class _EntryRowIcon extends StatefulWidget {
+  const _EntryRowIcon({super.key, required this.access, required this.id, required this.avatar});
+
+  final VaultWorkspaceAccess? access;
+  final String id;
+  final Widget Function(Uint8List?) avatar;
+
+  @override
+  State<_EntryRowIcon> createState() => _EntryRowIconState();
+}
+
+class _EntryRowIconState extends State<_EntryRowIcon> {
+  Uint8List? _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    final access = widget.access;
+    if (access != null) unawaited(_load(access));
+  }
+
+  Future<void> _load(VaultWorkspaceAccess access) async {
+    try {
+      final bytes = decodeEntryIcon((await access.detail(widget.id)).icon);
+      if (!mounted || !access.active || bytes == null) return;
+      setState(() => _bytes = bytes);
+    } on Exception {
+      // Keep the local type icon when a detail read is unavailable.
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_bytes case final bytes?) unawaited(MemoryImage(bytes).evict());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.avatar(_bytes);
 }
 
 /// Shared list chrome. The caller provides the row and its input behavior.
@@ -240,29 +307,15 @@ class EntryListContent extends StatelessWidget {
     return ListView.builder(
       key: PageStorageKey(scrollIdentity ?? 'entries'),
       primary: false,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.xs, vertical: KSpace.xs),
       itemCount: entries.length,
       itemBuilder: (_, index) {
         final entry = entries[index];
-        final section = entryOrderGroup(entry, order);
-        final startsSection = index == 0 ||
-            section != entryOrderGroup(entries[index - 1], order);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (startsSection)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
-                child: Text(
-                  section,
-                  style: design.typography.workspaceFieldLabel.copyWith(
-                    color: design.secondary,
-                  ),
-                ),
-              ),
             buildRow(index, entry),
-            if (index + 1 < entries.length &&
-                section == entryOrderGroup(entries[index + 1], order))
+            if (index + 1 < entries.length)
               Divider(height: 1, indent: design.metrics.workspaceRowIcon + 24),
           ],
         );

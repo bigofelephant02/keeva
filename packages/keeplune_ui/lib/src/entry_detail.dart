@@ -237,7 +237,11 @@ class KDetailSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: KSpace.sm),
-              ...children,
+              for (var index = 0; index < children.length; index++) ...[
+                if (index > 0)
+                  const Divider(height: 1, indent: KSpace.lg, endIndent: KSpace.lg),
+                children[index],
+              ],
             ],
           ),
         ),
@@ -274,7 +278,7 @@ class KDetailField extends StatelessWidget {
           child:
               input ??
               Padding(
-                padding: const EdgeInsetsDirectional.only(start: KSpace.md),
+                padding: EdgeInsets.zero,
                 child: DefaultTextStyle.merge(
                   style: valueStyle.copyWith(color: d.text),
                   child:
@@ -308,6 +312,7 @@ class KDetailField extends StatelessWidget {
           builder: (context, bounds) {
             if (labelText == null) return valueRow;
             final inline =
+                input != null &&
                 !d.profile.touch &&
                 bounds.maxWidth >= KLayout.detailInlineLabels &&
                 MediaQuery.textScalerOf(context).scale(12) <= 16;

@@ -529,14 +529,6 @@ class VaultWorkspaceToolbar extends StatelessWidget
                       tooltip: '新建条目',
                       icon: const Icon(Icons.add),
                       onPressed: commands.callback(AppCommand.newEntry),
-                    )
-                  else
-                    KButton(
-                      '新建',
-                      key: const Key('new-entry'),
-                      kind: KButtonKind.primary,
-                      icon: Icons.add,
-                      onPressed: commands.callback(AppCommand.newEntry),
                     ),
                   Semantics(
                     container: true,
