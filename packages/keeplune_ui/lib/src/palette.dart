@@ -37,6 +37,7 @@ enum KColorRole {
   dangerContainer,
   onDangerContainer,
   favorite,
+  favoriteContainer,
   warning,
   warningContainer,
   onWarningContainer,
@@ -132,7 +133,10 @@ class KPalette {
         KColorRole.danger: c.error,
         KColorRole.dangerContainer: c.errorContainer,
         KColorRole.onDangerContainer: c.onErrorContainer,
-        KColorRole.favorite: neutral(0xffa36500, 0xffffc45c),
+        KColorRole.favorite: contrast
+            ? neutral(0xff865500, 0xffffdd91)
+            : neutral(0xffe8a500, 0xffffc45c),
+        KColorRole.favoriteContainer: neutral(0xfffff4d6, 0xff453315),
         KColorRole.warning: warning.primary,
         KColorRole.warningContainer: warning.primaryContainer,
         KColorRole.onWarningContainer: warning.onPrimaryContainer,
@@ -145,7 +149,7 @@ class KPalette {
           KColorRole.background: neutral(0xfff6f7fb, 0xff141823),
           KColorRole.surface: neutral(0xffffffff, 0xff1c2130),
           KColorRole.elevated: neutral(0xffffffff, 0xff252c3d),
-          KColorRole.navigation: neutral(0xffeef2ff, 0xff202637),
+          KColorRole.navigation: neutral(0xfff0f2f6, 0xff202637),
           KColorRole.input: neutral(0xfff6f7fb, 0xff171c29),
           KColorRole.text: neutral(0xff20283d, 0xffedf0fa),
           KColorRole.secondary: contrast
@@ -159,10 +163,10 @@ class KPalette {
           KColorRole.separator: neutral(0xffdce2ee, 0xff343e53),
           KColorRole.selection: contrast
               ? neutral(0xffdbe3ff, 0xff405184)
-              : neutral(0xffe5eaff, 0xff303e67),
+              : neutral(0xffe8e6ff, 0xff303e67),
           KColorRole.navigationSelection: contrast
               ? neutral(0xffdbe3ff, 0xff405184)
-              : neutral(0xffe5eaff, 0xff303e67),
+              : neutral(0xffe8e6ff, 0xff303e67),
           KColorRole.onSelection: neutral(0xff20283d, 0xffedf0fa),
           KColorRole.onNavigationSelection: neutral(0xff283f9c, 0xffedf0fa),
           KColorRole.accent: contrast
@@ -172,7 +176,7 @@ class KPalette {
               ? neutral(0xff384da8, 0xffdbe2ff)
               : neutral(0xff4d5ed2, 0xffbcc8ff),
           KColorRole.onAccent: neutral(0xffffffff, 0xff17244e),
-          KColorRole.primaryContainer: neutral(0xffe5eaff, 0xff303e67),
+          KColorRole.primaryContainer: neutral(0xffe8e6ff, 0xff303e67),
           KColorRole.onPrimaryContainer: neutral(0xff283f9c, 0xffedf0fa),
           KColorRole.focus: neutral(0xff4d5ed2, 0xffbcc8ff),
         },

@@ -144,6 +144,7 @@ class EntryDetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final favoriteLabel = favorite ? '取消收藏' : '收藏';
+    final design = KDesign.of(context);
     return KDetailHeader(
       leading: leading,
       title: title,
@@ -170,10 +171,15 @@ class EntryDetailHeader extends StatelessWidget {
               key: const Key('favorite-entry'),
               tooltip: favoriteLabel,
               onPressed: commands.callback(AppCommand.favoriteEntry),
+              style: favorite && commands.isEnabled(AppCommand.favoriteEntry)
+                  ? ButtonStyle(backgroundColor: WidgetStatePropertyAll(
+                      design.palette[KColorRole.favoriteContainer],
+                    ))
+                  : null,
               icon: Icon(
                 favorite ? Icons.star_rounded : Icons.star_border_rounded,
                 color: favorite && commands.isEnabled(AppCommand.favoriteEntry)
-                    ? KDesign.of(context).palette[KColorRole.favorite]
+                    ? design.palette[KColorRole.favorite]
                     : null,
                 semanticLabel: favoriteLabel,
               ),

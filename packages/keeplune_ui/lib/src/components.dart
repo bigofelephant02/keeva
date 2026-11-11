@@ -74,14 +74,14 @@ class KCategoryIcon extends StatelessWidget {
 }
 
 enum KEntryGlyph {
-  login(Icons.key_rounded, 0xff5268c7),
+  login(Icons.key_rounded, 0xff62666e),
   card(Icons.credit_card_rounded, 0xffae4e59),
   identity(Icons.badge_outlined, 0xff147584),
   network(Icons.wifi_rounded, 0xff2667aa),
   server(Icons.terminal_rounded, 0xff4d6082),
   note(Icons.description_outlined, 0xff89601c),
   license(Icons.confirmation_number_outlined, 0xff6554a6),
-  generic(Icons.inventory_2_outlined, 0xff51627e);
+  generic(Icons.inventory_2_outlined, 0xff686970);
 
   const KEntryGlyph(this.icon, this.seed);
   final IconData icon;
