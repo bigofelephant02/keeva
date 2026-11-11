@@ -323,7 +323,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.historyReads, reads + 1);
       expect(find.text('synthetic old protected value'), findsNothing);
-      expect(find.text('已复制历史字段，将自动清除'), findsOneWidget);
     },
   );
 }

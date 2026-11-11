@@ -286,16 +286,12 @@ class _HistoryDialogState extends State<HistoryDialog> {
         !staged &&
         !retryBlocked;
     try {
-      final copied = await copyField(
+      await copyField(
         index,
         revision,
         fields[position].name,
         isCurrent,
       );
-      if (isCurrent() && copied) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const KToast(content: Text('已复制历史字段，将自动清除')));
-      }
     } on UnimplementedError {
       rethrow;
     } catch (e) {

@@ -453,7 +453,6 @@ void main() {
     await tester.tap(find.bySemanticsLabel('复制用户名'));
     await tester.pumpAndSettle();
     expect(access.copies, [('synthetic-entry', 'UserName', 1)]);
-    expect(find.text('已复制，将自动清除'), findsOneWidget);
   });
 
   testWidgets('reading menu uses the Mac baseline actions', (tester) async {

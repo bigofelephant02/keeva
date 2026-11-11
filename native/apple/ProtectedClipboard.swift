@@ -36,9 +36,17 @@ final class NativeProtectedClipboard {
     private var count: Int?
     private var ticket = UUID()
     private var timer: Timer?
+    private var cleared = false
+    var noticeSeconds: Int? {
+        if let count, board.changeCount == count, let timer {
+            return max(1, Int(ceil(timer.fireDate.timeIntervalSinceNow)))
+        }
+        return cleared ? 0 : nil
+    }
     init(board: NSPasteboard = .general) { self.board = board }
     deinit { clear() }
     func clear() {
+        cleared = false
         ticket = UUID()
         timer?.invalidate(); timer = nil
         if let count, board.changeCount == count { board.clearContents() }
@@ -46,7 +54,11 @@ final class NativeProtectedClipboard {
     }
     fileprivate func expire(_ current: UUID) {
         guard current == ticket else { return }
+        let previousCount = board.changeCount
+        let owned = count == previousCount
         clear()
+        cleared = owned && board.changeCount != previousCount &&
+            (board.pasteboardItems?.isEmpty ?? true)
     }
     func write(_ text: String, seconds: Int, window: NativeClipboardWriteWindow? = nil) throws {
         guard [15, 30, 60].contains(seconds), text.utf8.count <= 1024 * 1024 else { throw FileAccessFailure.resourceLimit }

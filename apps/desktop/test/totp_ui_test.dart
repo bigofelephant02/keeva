@@ -80,7 +80,6 @@ void main() {
       expect(core.copies.length, 1);
       expect(core.copies.single['text'], '12345678');
       expect(core.copies.single['context'], 'synthetic-clipboard');
-      expect(find.text('已复制验证码，将自动清除'), findsOneWidget);
     },
   );
   totpTest('a queued platform copy rejected at expiry cannot report success', (
@@ -100,7 +99,7 @@ void main() {
     core.queuedClipboard!.complete(false);
     await tester.pumpAndSettle();
     expect(core.pasteboardWrites, 0);
-    expect(find.text('已复制验证码，将自动清除'), findsNothing);
+    expect(find.textContaining('已复制，'), findsNothing);
   });
   totpTest(
     'clipboard context changes revoke a pending fresh-code read',
@@ -122,7 +121,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(core.copies, isEmpty);
-      expect(find.text('已复制验证码，将自动清除'), findsNothing);
+      expect(find.textContaining('已复制，'), findsNothing);
       expect(find.byKey(const Key('totp-panel')), findsOneWidget);
     },
   );
@@ -140,7 +139,7 @@ void main() {
       core.queuedClipboard!.complete(false);
       await tester.pumpAndSettle();
       expect(core.pasteboardWrites, 0);
-      expect(find.text('已复制验证码，将自动清除'), findsNothing);
+      expect(find.textContaining('已复制，'), findsNothing);
     },
   );
   totpTest('expired typed reply is never displayed or offered for copying', (
@@ -175,7 +174,7 @@ void main() {
       core.copyQuery!.complete(core.projection(fresh: true));
       await tester.pumpAndSettle();
       expect(core.copies, isEmpty);
-      expect(find.text('已复制验证码，将自动清除'), findsNothing);
+      expect(find.textContaining('已复制，'), findsNothing);
       expect(find.byKey(const Key('totp-panel')), findsNothing);
     },
   );
@@ -191,7 +190,7 @@ void main() {
     core.copyQuery = null;
     await tester.pumpAndSettle();
     expect(core.copies, isEmpty);
-    expect(find.text('已复制验证码，将自动清除'), findsNothing);
+    expect(find.textContaining('已复制，'), findsNothing);
     expect(find.byKey(const Key('totp-panel')), findsNothing);
   });
   totpTest(
@@ -214,7 +213,7 @@ void main() {
         // Expiry refreshes the display for the next period without copying it.
         expect(core.queries, 3);
         expect(core.copies, isEmpty);
-        expect(find.text('已复制验证码，将自动清除'), findsNothing);
+        expect(find.textContaining('已复制，'), findsNothing);
       });
     },
   );

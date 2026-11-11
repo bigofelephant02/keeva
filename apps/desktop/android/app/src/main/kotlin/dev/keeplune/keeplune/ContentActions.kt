@@ -25,6 +25,7 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
     private val handler = Handler(Looper.getMainLooper())
     private var owned: String? = null
     private var expires = 0L
+    private var cleared = false
     private val preferences = activity.getSharedPreferences("app-preferences", Activity.MODE_PRIVATE)
     private val ownerKey = "dev.keeplune.clipboard.owner"
     init {
@@ -61,6 +62,17 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                 "clearSensitiveClipboard" -> {
                     result.success(clearOwned())
                 }
+                "clipboardNoticeSeconds" -> {
+                    val nonce = owned
+                    val remaining = expires - android.os.SystemClock.elapsedRealtime()
+                    val seconds = try {
+                        if (nonce == null) { if (cleared) 0L else null }
+                        else if (remaining <= 0 || !activity.hasWindowFocus() ||
+                            clipboard.primaryClipDescription?.extras?.getString(ownerKey) != nonce) null
+                        else (remaining + 999) / 1000
+                    } catch (_: Exception) { null }
+                    result.success(seconds)
+                }
                 "copySensitiveText" -> try {
                     val text = call.argument<String>("text") ?: throw IllegalArgumentException()
                     val seconds = call.argument<Int>("seconds") ?: throw IllegalArgumentException()
@@ -88,6 +100,7 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                     }
                     val deadline = android.os.SystemClock.elapsedRealtime() + remaining
                     clipboard.setPrimaryClip(clip)
+                    cleared = false
                     owned = nonce
                     expires = deadline
                     handler.postDelayed(
@@ -101,14 +114,15 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
         }
     }
     private fun clearOwned(): Boolean {
+        cleared = false
         if (owned == null) return true
         expires = 0L
-        return clearExpired()
+        return clearExpired(report = false)
     }
 
     // Background restrictions can prevent observation; retry on resume. Never
     // clear a clip that was replaced by another app or a newer copy gesture.
-    fun clearExpired(): Boolean {
+    fun clearExpired(report: Boolean = true): Boolean {
         val nonce = owned ?: return true
         if (android.os.SystemClock.elapsedRealtime() < expires) return false
         return try {
@@ -122,6 +136,7 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
             if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
             else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
             owned = null
+            cleared = report
             true
         } catch (_: Exception) {
             false

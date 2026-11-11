@@ -95,7 +95,6 @@ void main() {
         'text': 'synthetic-secret',
       });
       expect(find.text('synthetic-secret'), findsNothing);
-      expect(find.text('已复制，将自动清除'), findsOneWidget);
     },
   );
   fieldTest('a rejected native write never reports copied', (tester) async {
@@ -104,7 +103,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('复制密码'));
     await tester.pumpAndSettle();
     expect(core.copies.length, 1);
-    expect(find.text('已复制，将自动清除'), findsNothing);
+    expect(find.textContaining('已复制，'), findsNothing);
   });
   fieldTest(
     'lock during a field copy read prevents both clipboard write and feedback',
@@ -123,7 +122,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(core.copies, isEmpty);
-      expect(find.text('已复制，将自动清除'), findsNothing);
+      expect(find.textContaining('已复制，'), findsNothing);
     },
   );
   fieldTest(
@@ -143,7 +142,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(core.copies, isEmpty);
-      expect(find.text('已复制，将自动清除'), findsNothing);
+      expect(find.textContaining('已复制，'), findsNothing);
     },
   );
   fieldTest('copy does not cancel the independent reveal auto-hide timer', (

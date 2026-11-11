@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -25,6 +26,7 @@ typedef _ClipboardWriteWindow = ({
 
 abstract interface class _ClipboardTransport {
   bool get refreshAfterClear;
+  Future<int?> noticeSeconds();
   FutureOr<Object?> context(int revision);
   Future<void> clearOwned();
   Future<bool> copy(String context, String text, _ClipboardWriteWindow window);
@@ -33,6 +35,9 @@ abstract interface class _ClipboardTransport {
 class _NativeClipboardTransport implements _ClipboardTransport {
   _NativeClipboardTransport(this.channel);
   final MethodChannel channel;
+
+  @override
+  Future<int?> noticeSeconds() => channel.invokeMethod<int>('clipboardNoticeSeconds');
 
   @override
   bool get refreshAfterClear => false;
@@ -64,6 +69,13 @@ class _LocalClipboardTransport implements _ClipboardTransport {
   final SensitiveClipboard transport;
 
   @override
+  Future<int?> noticeSeconds() {
+    final clipboard = transport;
+    if (clipboard is ChannelSensitiveClipboard) return clipboard.noticeSeconds();
+    return Future.value();
+  }
+
+  @override
   bool get refreshAfterClear => true;
 
   @override
@@ -91,6 +103,39 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     : _transport = _LocalClipboardTransport(transport),
       _context = 'clipboard-generation-0';
   final _ClipboardTransport _transport;
+  final _noticeSeconds = ValueNotifier<int?>(null);
+  ValueListenable<int?> get noticeSeconds => _noticeSeconds;
+  Timer? _noticeTimer;
+  int _noticeGeneration = 0;
+
+  void _stopNotice() {
+    _noticeGeneration++;
+    _noticeTimer?.cancel();
+    _noticeSeconds.value = null;
+  }
+
+  void _refreshNotice() {
+    final generation = ++_noticeGeneration;
+    _noticeTimer?.cancel();
+    Future<void> poll() async {
+      int? seconds;
+      try {
+        seconds = await _transport.noticeSeconds();
+      } on Exception {
+        // The notice can only display a confirmed platform state.
+      } on UnimplementedError {
+        // Clipboard status is optional for transports outside the product.
+      }
+      if (generation != _noticeGeneration) return;
+      _noticeSeconds.value = seconds;
+      if (seconds == null) return;
+      _noticeTimer = seconds == 0
+          ? Timer(const Duration(seconds: 2), _stopNotice)
+          : Timer(const Duration(milliseconds: 250), () => unawaited(poll()));
+    }
+    unawaited(poll());
+  }
+
   String? _context;
   bool _contextProviderMissing = false;
   int _revision = 0;
@@ -179,6 +224,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
 
   @override
   Future<void> clearOwned() async {
+    _stopNotice();
     invalidate();
     final started = revision;
     try {
@@ -241,6 +287,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     } catch (_) {
       /* Report a task-level failure without serializing the value. */
     }
+    if (copied) _refreshNotice();
     if (!copied && revision == _revision) onFailure?.call();
     return copied;
   }

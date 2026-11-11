@@ -115,6 +115,33 @@ class KAlertDialog extends AlertDialog {
   ));
 }
 
+/// A single, in-place status surface for feedback that changes over time.
+class KStatusToast extends StatelessWidget {
+  const KStatusToast({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final design = _design(context);
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: design.text,
+          borderRadius: BorderRadius.circular(KRadius.notice),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Text(
+            message,
+            style: design.typography.body.copyWith(color: design.surface),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class KToast extends SnackBar {
   const KToast({super.key, required super.content, super.backgroundColor, super.elevation, super.margin, super.padding, super.width, super.shape, super.hitTestBehavior, super.behavior, super.action, super.actionOverflowThreshold, super.showCloseIcon, super.closeIconColor, super.duration, super.animation, super.onVisible, super.dismissDirection, super.clipBehavior});
   @override State<SnackBar> createState() => _KToastState();

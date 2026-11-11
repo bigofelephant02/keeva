@@ -5493,7 +5493,6 @@ void main() {
           expect(find.textContaining('秒后更新'), findsOneWidget);
           await tester.tap(find.byKey(const Key('copy-totp')));
           await tester.pumpAndSettle();
-          expect(find.text('已复制验证码，将自动清除'), findsOneWidget);
           await tester.tap(find.byKey(const Key('lock')));
           await tester.pumpAndSettle();
           expect(find.byKey(const Key('totp-panel')), findsNothing);

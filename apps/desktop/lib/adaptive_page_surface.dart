@@ -9,9 +9,11 @@ class AdaptivePageSurface extends StatelessWidget {
     required this.color,
     required this.child,
     this.appBar,
+    this.bottomNotice,
   });
   final Color color;
   final Widget child;
+  final Widget? bottomNotice;
   final PreferredSizeWidget? appBar;
   @override
   Widget build(BuildContext context) {
@@ -33,7 +35,16 @@ class AdaptivePageSurface extends StatelessWidget {
         backgroundColor: color,
         appBar: appBar,
         resizeToAvoidBottomInset: true,
-        body: SafeArea(child: child),
+        body: SafeArea(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child,
+              if (bottomNotice case final notice?)
+                Positioned(left: 15, right: 15, bottom: 10, child: notice),
+            ],
+          ),
+        ),
       ),
     );
   }

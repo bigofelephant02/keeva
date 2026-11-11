@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'bridge/totp.dart';
 import 'application/vault_workspace_access.dart';
@@ -147,14 +146,6 @@ class _EntryTotpViewState extends State<EntryTotpView>
       copyFailed = !copied;
       error = copied ? null : '未能复制验证码，请重试。';
     });
-    if (copied) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const KToast(
-          content: Text('已复制验证码，将自动清除'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
   }
 
   @override

@@ -4545,7 +4545,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       showQuickUnlock: quickAuthenticationAvailable,
     );
     final activitySession = sessionController.value.session;
+    final clipboard = services.clipboard;
     final surface = VaultSessionSurface(
+      clipboardNoticeSeconds: clipboard is ClipboardRelay ? clipboard.noticeSeconds : null,
       appBar: unlocked || services.hasSystemAppMenu
           ? null
           : PreferredSize(

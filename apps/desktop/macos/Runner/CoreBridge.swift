@@ -1298,6 +1298,7 @@ class CoreBridge {
             }
             result(true)
         case "clipboardContext": result(clipboardContext)
+        case "clipboardNoticeSeconds": result(clipboard.noticeSeconds)
         case "copyText":
             guard args["context"] as? String == clipboardContext, let text = args["text"] as? String,
                   let seconds = args["seconds"] as? Int else { result(false); return }

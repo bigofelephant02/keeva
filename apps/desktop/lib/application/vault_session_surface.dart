@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -39,6 +40,7 @@ class VaultSessionSurface extends StatefulWidget {
     this.idleLockAfter,
     this.onWindowEvent,
     this.onResume,
+    this.clipboardNoticeSeconds,
   });
 
   final WidgetBuilder accessPage;
@@ -55,6 +57,7 @@ class VaultSessionSurface extends StatefulWidget {
   final Duration? idleLockAfter;
   final ValueChanged<VaultWindowEvent>? onWindowEvent;
   final VoidCallback? onResume;
+  final ValueListenable<int?>? clipboardNoticeSeconds;
 
   @override
   VaultSessionSurfaceState createState() => VaultSessionSurfaceState();
@@ -251,6 +254,16 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
       child: AdaptivePageSurface(
         color: theme.colorScheme.surface,
         appBar: widget.appBar,
+        bottomNotice: widget.clipboardNoticeSeconds == null
+            ? null
+            : ValueListenableBuilder<int?>(
+                valueListenable: widget.clipboardNoticeSeconds!,
+                builder: (_, seconds, _) => switch (seconds) {
+                  null => const SizedBox.shrink(),
+                  0 => const KStatusToast(message: '剪贴板已清除'),
+                  _ => KStatusToast(message: '已复制，$seconds 秒后清除'),
+                },
+              ),
         child: content == null
             ? Builder(builder: widget.accessPage)
             : IgnorePointer(

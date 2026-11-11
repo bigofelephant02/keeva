@@ -31,6 +31,8 @@ class ChannelSensitiveClipboard implements SensitiveClipboard {
     }
   }
 
+  Future<int?> noticeSeconds() => _invoke<int>('clipboardNoticeSeconds');
+
   @override
   Future<void> clearOwned() async {
     requireClipboardWithdrawal(await _invoke<Object>('clearSensitiveClipboard'));

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'vault_workspace_access.dart';
 
@@ -41,12 +40,6 @@ class EntryFieldCopyAction {
       onFailure(_copyFailed());
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const KToast(
-        content: Text('已复制，将自动清除'),
-        duration: Duration(seconds: 2),
-      ),
-    );
   }
 
   PlatformException _copyFailed() =>

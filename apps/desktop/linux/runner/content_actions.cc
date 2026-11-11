@@ -17,6 +17,8 @@ void erase_text(gpointer data) {
   g_free(text);
 }
 
+bool clipboard_cleared = false;
+
 void provide_text(GtkClipboard*, GtkSelectionData* data, guint, gpointer owner) {
   const auto* text = static_cast<const gchar*>(
       g_object_get_data(G_OBJECT(owner), clipboard_text));
@@ -35,6 +37,7 @@ gboolean expire_clipboard(gpointer owner) {
   auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
   if (gtk_clipboard_get_owner(clipboard) == G_OBJECT(owner)) {
     gtk_clipboard_clear(clipboard);
+    clipboard_cleared = gtk_clipboard_get_owner(clipboard) == nullptr;
   }
   return G_SOURCE_REMOVE;
 }
@@ -81,7 +84,8 @@ bool copy_text(FlValue* args) {
                                     provide_text, clear_text, owner)) {
     return false;
   }
-  const auto milliseconds = static_cast<guint>(MAX(1, (*deadline - g_get_real_time()) / 1000));
+  clipboard_cleared = false;
+  const auto milliseconds = static_cast<guint>(MAX(1, (*deadline - g_get_real_time() + 999) / 1000));
   g_timeout_add_full(G_PRIORITY_DEFAULT, milliseconds, expire_clipboard,
                      g_object_ref(owner), g_object_unref);
   return true;
@@ -154,7 +158,19 @@ std::optional<uint32_t> open_website(FlValue* args) {
 
 void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
   const gchar* method = fl_method_call_get_name(call);
+  if (g_strcmp0(method, "clipboardNoticeSeconds") == 0) {
+    auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    auto* owner = gtk_clipboard_get_owner(clipboard);
+    const auto* deadline = owner == nullptr ? nullptr : static_cast<const gint64*>(
+        g_object_get_data(owner, clipboard_deadline));
+    g_autoptr(FlValue) seconds = deadline != nullptr
+        ? fl_value_new_int(MAX(1, (*deadline - g_get_real_time() + G_USEC_PER_SEC - 1) / G_USEC_PER_SEC))
+        : (clipboard_cleared ? fl_value_new_int(0) : fl_value_new_null());
+    fl_method_call_respond_success(call, seconds, nullptr);
+    return;
+  }
   if (g_strcmp0(method, "clearSensitiveClipboard") == 0) {
+    clipboard_cleared = false;
     auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
     auto* owner = gtk_clipboard_get_owner(clipboard);
     if (owner != nullptr && g_object_get_data(owner, clipboard_text) != nullptr) {
