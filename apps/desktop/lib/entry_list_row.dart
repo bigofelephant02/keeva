@@ -308,7 +308,8 @@ class EntryListContent extends StatelessWidget {
           children: [
             buildRow(index, entry),
             if (index + 1 < entries.length)
-              Divider(height: 1, color: design.separator.withValues(alpha: .55)),
+              Divider(height: 1, indent: KSpace.sm, endIndent: KSpace.sm,
+                color: design.separator.withValues(alpha: .45)),
           ],
         );
       },

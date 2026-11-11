@@ -36,7 +36,7 @@ class KTypography {
   TextStyle workspaceRowTitle({required bool selected}) => role(
     profile.touch ? 16 : 14,
     profile.touch ? 22 : 20,
-    selected ? FontWeight.w500 : FontWeight.w400,
+    selected && profile.touch ? FontWeight.w500 : FontWeight.w400,
   );
   TextStyle get workspaceRowSubtitle => profile.touch ? entrySubtitle : role(12, 17);
   TextStyle get workspaceFieldLabel => profile.touch ? caption : role(12, 17);

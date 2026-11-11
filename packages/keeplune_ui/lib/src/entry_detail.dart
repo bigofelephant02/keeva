@@ -55,6 +55,7 @@ class KDetailHeader extends StatelessWidget {
     this.locationSegments = const [],
     this.selectableTitle = true,
     this.titleEditor,
+    this.actionsAboveTitle = false,
   });
 
   final Widget? leading, titleEditor;
@@ -63,7 +64,7 @@ class KDetailHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final List<String> locationSegments;
-  final bool selectableTitle;
+  final bool selectableTitle, actionsAboveTitle;
 
   static InputDecoration titleDecoration(BuildContext context, {String? hint}) {
     final d = KDesign.of(context);
@@ -180,6 +181,16 @@ class KDetailHeader extends StatelessWidget {
               ),
             ],
           );
+    if (actionsAboveTitle && !design.profile.touch) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(alignment: AlignmentDirectional.centerEnd, child: headerActions),
+          const SizedBox(height: KSpace.sm),
+          identity,
+        ],
+      );
+    }
     return LayoutBuilder(
       builder: (context, bounds) => bounds.maxWidth >= 360
           ? Row(
@@ -222,7 +233,7 @@ class KDetailSection extends StatelessWidget {
           borderRadius: BorderRadius.circular(KRadius.dialog),
         ),
         child: Padding(
-          padding: const EdgeInsets.only(top: KSpace.lg, bottom: KSpace.md),
+          padding: const EdgeInsets.only(top: KSpace.md, bottom: KSpace.sm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -302,9 +313,9 @@ class KDetailField extends StatelessWidget {
             ),
           );
     return Padding(
-      padding: const EdgeInsets.symmetric(
+      padding: EdgeInsets.symmetric(
         horizontal: KSpace.lg,
-        vertical: _rowInset,
+        vertical: input == null && !d.profile.touch ? KSpace.xs : _rowInset,
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: d.metrics.fieldHeight),
@@ -334,9 +345,8 @@ class KDetailField extends StatelessWidget {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: KSpace.xs),
                       labelText,
-                      const SizedBox(height: KSpace.xs),
+                      const SizedBox(height: 2),
                       valueRow,
                     ],
                   );

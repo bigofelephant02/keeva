@@ -4324,7 +4324,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       height: 36,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: KDesign.of(context).background,
+          color: KDesign.of(context).separator.withValues(alpha: .48),
           borderRadius: BorderRadius.circular(10),
         ),
         child: KIconButton(
@@ -4353,6 +4353,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ),
     );
     if (layout.sidebarCollapsed) {
+      Widget railItem({
+        required String tooltip,
+        required Icon icon,
+        required KColorRole fill,
+        required KColorRole ink,
+        required bool isSelected,
+        required VoidCallback? onPressed,
+      }) => Padding(
+        padding: const EdgeInsets.only(bottom: 5),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette[isSelected ? KColorRole.workspaceSky : fill],
+            borderRadius: BorderRadius.circular(KRadius.control),
+          ),
+          child: KIconButton(
+            tooltip: tooltip,
+            icon: icon,
+            color: palette[isSelected ? KColorRole.onWorkspaceSky : ink],
+            isSelected: isSelected,
+            onPressed: onPressed,
+          ),
+        ),
+      );
       return Material(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         child: Padding(
@@ -4365,20 +4388,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 child: ListView(
                   primary: false,
                   children: [
-                    KIconButton(
+                    railItem(
                       tooltip: '全部条目',
+                      fill: KColorRole.workspaceSky,
+                      ink: KColorRole.onWorkspaceSky,
                       icon: const Icon(Icons.key_outlined),
                       isSelected: sidebarLocation.section == VaultNavigationSection.all && tagFilter == null,
                       onPressed: () => chooseGroup(null),
                     ),
-                    KIconButton(
+                    railItem(
                       tooltip: '收藏',
+                      fill: KColorRole.workspaceRose,
+                      ink: KColorRole.onWorkspaceRose,
                       icon: const Icon(Icons.star_rounded),
                       isSelected: sidebarLocation.section == VaultNavigationSection.favorites,
                       onPressed: busy || editing ? null : () => selectSidebarSection(VaultNavigationSection.favorites),
                     ),
-                    KIconButton(
+                    railItem(
                       tooltip: '标签',
+                      fill: KColorRole.workspaceMint,
+                      ink: KColorRole.onWorkspaceMint,
                       icon: const Icon(Icons.label_outline),
                       isSelected: tagFilter != null,
                       onPressed: busy || editing ? null : filterByTag,
@@ -4388,7 +4417,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       depthOf: (group) => group.depth,
                       collapsed: (group) => collapsedGroups.contains(group.id),
                     ))
-                      KIconButton(
+                      railItem(
+                        fill: KColorRole.workspaceAmber,
+                        ink: KColorRole.onWorkspaceAmber,
                         tooltip: group.name.isEmpty ? '密码库' : group.name,
                         icon: Icon(group.recycleBin ? Icons.delete_outline : Icons.folder_outlined),
                         isSelected: sidebarLocation.group == group.id,

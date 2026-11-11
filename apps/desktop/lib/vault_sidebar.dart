@@ -153,10 +153,10 @@ class VaultSidebarItem extends StatelessWidget {
       visualDensity: VisualDensity.standard,
       selectedTileColor: design.navigationSelection,
       selectedColor: design.onNavigationSelection,
-      contentPadding: EdgeInsets.only(left: 12 + (groupIndent ?? 0), right: 12),
+      contentPadding: EdgeInsets.only(left: 6 + (groupIndent ?? 0), right: 8),
       dense: groupIndent == null ? null : true,
-      minLeadingWidth: groupIndent == null ? null : 36,
-      horizontalTitleGap: groupIndent == null ? null : 8,
+      minLeadingWidth: 32,
+      horizontalTitleGap: KSpace.sm,
       selected: selected,
       title: title,
       leading: leading,
@@ -491,12 +491,10 @@ class VaultSidebarGroup extends StatelessWidget {
               size: 18,
             ),
           )
-        : SizedBox(
-            width: 36,
-            child: Icon(
-              recycleBin ? Icons.delete_outline : Icons.folder_outlined,
-              size: 18,
-            ),
+        : _SidebarGlyph(
+            recycleBin ? Icons.delete_outline : Icons.folder_outlined,
+            KColorRole.workspaceAmber,
+            KColorRole.onWorkspaceAmber,
           ),
     title: KTooltip(
       message: path,

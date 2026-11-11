@@ -146,6 +146,7 @@ class EntryDetailHeader extends StatelessWidget {
     final favoriteLabel = favorite ? '取消收藏' : '收藏';
     final design = KDesign.of(context);
     return KDetailHeader(
+      actionsAboveTitle: true,
       leading: leading,
       title: title,
       subtitle: subtitle,

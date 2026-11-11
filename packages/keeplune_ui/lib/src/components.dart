@@ -162,8 +162,8 @@ class KEntryListItem extends StatelessWidget {
             ? d.metrics.workspaceCompactRowHeight
             : d.metrics.workspaceRowHeight,
         minVerticalPadding: compact ? KSpace.xs : KSpace.sm,
-        horizontalTitleGap: KSpace.md,
-        contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+        horizontalTitleGap: KSpace.sm,
+        contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
         selected: selected,
         selectedColor: d.onSelection,
         selectedTileColor: d.selection,
