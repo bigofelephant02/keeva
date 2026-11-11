@@ -153,8 +153,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   Object? _passwordSubmission;
   bool get submittingPassword => _passwordSubmission != null;
 
-  bool get hasActiveAuthentication =>
-      value.session != null || authenticating || submittingPassword;
+  bool get hasPendingAuthentication => authenticating || submittingPassword;
 
   Future<T?> submitPassword<T>(Future<T> Function() authenticate) async {
     if (_disposed || submittingPassword) return null;

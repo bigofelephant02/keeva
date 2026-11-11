@@ -1507,10 +1507,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       case VaultWindowEvent.detach:
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:
-        // A system picker can hide a locked window while selecting a file.
-        if (sessionController.hasActiveAuthentication) {
+        // Backgrounding cancels pending authentication without locking an open vault.
+        if (sessionController.hasPendingAuthentication) {
           unawaited(lock(inspectRecovery: false));
-        } else {
+        } else if (token == null) {
           password.clear();
         }
     }
