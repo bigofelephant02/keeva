@@ -4337,7 +4337,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     final lockButton = DecoratedBox(
       decoration: BoxDecoration(
-        color: palette[KColorRole.workspaceSky],
+        color: palette[KColorRole.workspaceLock],
         borderRadius: BorderRadius.circular(10),
       ),
       child: SizedBox(
@@ -4345,9 +4345,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         height: 36,
         child: KIconButton(
           key: const Key('lock'),
-        tooltip: '锁定密码库',
-        icon: const Icon(Icons.lock_outline, size: 20),
-        color: palette[KColorRole.onWorkspaceSky],
+          tooltip: '锁定密码库',
+          icon: const Icon(Icons.lock_outline, size: 20),
+          color: palette[KColorRole.onWorkspaceLock],
           onPressed: commands.callback(AppCommand.lock),
         ),
       ),
@@ -4355,7 +4355,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (layout.sidebarCollapsed) {
       Widget railItem({
         required String tooltip,
-        required Icon icon,
+        required Widget icon,
         required KColorRole fill,
         required KColorRole ink,
         required bool isSelected,
@@ -4392,8 +4392,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       tooltip: '全部条目',
                       fill: KColorRole.workspaceSky,
                       ink: KColorRole.onWorkspaceSky,
-                      icon: const Icon(Icons.key_outlined),
-                      isSelected: sidebarLocation.section == VaultNavigationSection.all && tagFilter == null,
+                      icon: const KEntryGlyphIcon(glyph: KEntryGlyph.login, size: 22),
+                      isSelected:
+                          sidebarLocation.section ==
+                              VaultNavigationSection.all &&
+                          tagFilter == null,
                       onPressed: () => chooseGroup(null),
                     ),
                     railItem(
@@ -4401,8 +4404,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       fill: KColorRole.workspaceRose,
                       ink: KColorRole.onWorkspaceRose,
                       icon: const Icon(Icons.star_rounded),
-                      isSelected: sidebarLocation.section == VaultNavigationSection.favorites,
-                      onPressed: busy || editing ? null : () => selectSidebarSection(VaultNavigationSection.favorites),
+                      isSelected:
+                          sidebarLocation.section ==
+                          VaultNavigationSection.favorites,
+                      onPressed: busy || editing
+                          ? null
+                          : () => selectSidebarSection(
+                              VaultNavigationSection.favorites,
+                            ),
                     ),
                     railItem(
                       tooltip: '标签',
@@ -4421,7 +4430,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                         fill: KColorRole.workspaceAmber,
                         ink: KColorRole.onWorkspaceAmber,
                         tooltip: group.name.isEmpty ? '密码库' : group.name,
-                        icon: Icon(group.recycleBin ? Icons.delete_outline : Icons.folder_outlined),
+                        icon: Icon(
+                          group.recycleBin
+                              ? Icons.delete_outline
+                              : Icons.folder_outlined,
+                        ),
                         isSelected: sidebarLocation.group == group.id,
                         onPressed: () => chooseGroup(group.id),
                       ),
@@ -4429,7 +4442,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 ),
               ),
               if (showAppActions)
-                VaultAppActions(commands: commands, inWorkspace: true, compact: true),
+                VaultAppActions(
+                  commands: commands,
+                  inWorkspace: true,
+                  compact: true,
+                ),
               lockButton,
             ],
           ),
@@ -4453,9 +4470,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onSelect: chooseGroup,
       onToggle: navigationController.toggleGroup,
       dragScope: () => (operation: operation, session: token),
-      onLoadMore: groupList.hasMore
-          ? () => loadGroups(more: true)
-          : null,
+      onLoadMore: groupList.hasMore ? () => loadGroups(more: true) : null,
       heading: Padding(
         padding: const EdgeInsets.only(bottom: KSpace.md),
         child: Row(
@@ -4468,24 +4483,42 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  KTooltip(message: title, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: KDesign.of(context).typography.section)),
+                  KTooltip(
+                    message: title,
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: KDesign.of(context).typography.workspaceVaultTitle,
+                    ),
+                  ),
                   SizedBox(
                     height: 22,
-                    child: writable ? null : Align(
-                      alignment: Alignment.centerLeft,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: palette[KColorRole.workspaceSky],
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 7),
-                          child: Text('只读', maxLines: 1,
-                            style: TextStyle(color: palette[KColorRole.onWorkspaceSky])),
-                        ),
-                      ),
-                    ),
+                    child: writable
+                        ? null
+                        : Align(
+                            alignment: Alignment.centerLeft,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: palette[KColorRole.workspaceSky],
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                ),
+                                child: Text(
+                                  '只读',
+                                  maxLines: 1,
+                                  style: KDesign.of(context).typography.caption
+                                      .copyWith(
+                                        color:
+                                            palette[KColorRole.onWorkspaceSky],
+                                      ),
+                                ),
+                              ),
+                            ),
+                          ),
                   ),
                 ],
               ),
@@ -4497,10 +4530,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (writable)
           KTextAction.icon(
             key: const Key('new-group'),
-            onPressed: commands.isArgumentEnabled(
-              groupEditorCommand,
-              const GroupEditorRequest(),
-            )
+            onPressed:
+                commands.isArgumentEnabled(
+                  groupEditorCommand,
+                  const GroupEditorRequest(),
+                )
                 ? () => dispatchGroupEditor()
                 : null,
             icon: const Icon(Icons.create_new_folder_outlined),
@@ -4513,7 +4547,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               lockButton,
               const Spacer(),
               if (showAppActions)
-                VaultAppActions(commands: commands, inWorkspace: true, compact: true),
+                VaultAppActions(
+                  commands: commands,
+                  inWorkspace: true,
+                  compact: true,
+                ),
             ],
           ),
       ],
@@ -4521,13 +4559,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void navigateEntries({EntryOrder? order, int offset = 0}) {
-    if (busy || editing || leaving || loadingFilteredEntries || token == null) return;
-    unawaited(navigationController.navigateEntries(
-      clearSelection: () => setState(clearSelection),
-      load: page,
-      order: order,
-      offset: offset,
-    ));
+    if (busy || editing || leaving || loadingFilteredEntries || token == null)
+      return;
+    unawaited(
+      navigationController.navigateEntries(
+        clearSelection: () => setState(clearSelection),
+        load: page,
+        order: order,
+        offset: offset,
+      ),
+    );
   }
 
   Widget entryListPane(VoidCallback? onGroups) {

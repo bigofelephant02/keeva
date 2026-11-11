@@ -72,29 +72,47 @@ class EntryListHeader extends StatelessWidget {
           width: design.profile.touch ? 44 : 36,
           height: design.profile.touch ? 48 : 38,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.xs),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: KSpace.md,
+          vertical: KSpace.xs,
+        ),
       ),
     );
     final searchField = Semantics(label: '搜索条目', child: input);
     final navigate = onNavigate;
     Widget filter(String label, bool selected, VoidCallback? run) => Semantics(
       selected: selected,
-      child: KButton(label, onPressed: run,
-        kind: selected ? KButtonKind.accentTonal : KButtonKind.quiet),
+      child: KButton(
+        label,
+        onPressed: run,
+        kind: selected ? KButtonKind.accentTonal : KButtonKind.quiet,
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.lg, KSpace.lg, 0),
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.lg,
+            KSpace.lg,
+            KSpace.lg,
+            0,
+          ),
           child: Row(
             children: [
               Expanded(child: Text(title, style: design.typography.title)),
               if (!design.profile.touch && onCreate != null)
-                KButton('新建', key: const Key('new-entry'), kind: KButtonKind.primary,
-                  colors: (design.palette[KColorRole.warningContainer],
-                    design.palette[KColorRole.onWarningContainer]),
-                  icon: Icons.add, onPressed: onCreate),
+                KButton(
+                  '新建',
+                  key: const Key('new-entry'),
+                  kind: KButtonKind.primary,
+                  colors: (
+                    design.palette[KColorRole.workspaceAmber],
+                    design.palette[KColorRole.onWorkspaceAmber],
+                  ),
+                  icon: Icons.add,
+                  onPressed: onCreate,
+                ),
             ],
           ),
         ),
@@ -107,10 +125,14 @@ class EntryListHeader extends StatelessWidget {
                     ? searchField
                     : CallbackShortcuts(
                         bindings: {
-                          const SingleActivator(LogicalKeyboardKey.arrowUp):
-                              () => navigate(-1),
-                          const SingleActivator(LogicalKeyboardKey.arrowDown):
-                              () => navigate(1),
+                          const SingleActivator(
+                            LogicalKeyboardKey.arrowUp,
+                          ): () =>
+                              navigate(-1),
+                          const SingleActivator(
+                            LogicalKeyboardKey.arrowDown,
+                          ): () =>
+                              navigate(1),
                         },
                         child: searchField,
                       ),
@@ -128,13 +150,15 @@ class EntryListHeader extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  backgroundColor: WidgetStatePropertyAll(design.background),
+                  backgroundColor: WidgetStatePropertyAll(
+                    design.palette[KColorRole.workspaceActionSurface],
+                  ),
                   overlayColor: WidgetStatePropertyAll(
                     design.text.withValues(alpha: .04),
                   ),
                 ),
                 splashRadius: 18,
-                icon: const Icon(Icons.tune, size: 20),
+                icon: const Icon(Icons.tune, size: 22),
                 enabled: onSort != null,
                 onSelected: onSort,
                 itemBuilder: (_) => [
@@ -166,13 +190,26 @@ class EntryListHeader extends StatelessWidget {
         ),
         if (design.profile.touch && (onAll != null || onFavorites != null))
           Padding(
-            padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.sm),
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.lg,
+              0,
+              KSpace.lg,
+              KSpace.sm,
+            ),
             child: Wrap(
               spacing: KSpace.sm,
               runSpacing: KSpace.xs,
               children: [
-                filter('全部', section == VaultNavigationSection.all && tag == null, onAll),
-                filter('收藏', section == VaultNavigationSection.favorites && tag == null, onFavorites),
+                filter(
+                  '全部',
+                  section == VaultNavigationSection.all && tag == null,
+                  onAll,
+                ),
+                filter(
+                  '收藏',
+                  section == VaultNavigationSection.favorites && tag == null,
+                  onFavorites,
+                ),
               ],
             ),
           ),

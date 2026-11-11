@@ -40,7 +40,7 @@ class VaultDetailField extends StatelessWidget {
     label: name == 'Notes' ? null : label,
     monospace: name == 'Password',
     value: showsEntryFieldByDefault(name, protected: protected) && publicValue != null
-        ? SelectableText(publicValue!)
+        ? SelectableText(publicValue!, style: name == 'URL' && showWebsite ? TextStyle(color: KDesign.of(context).palette[KColorRole.onWorkspaceSky]) : null)
         : Text(
             revealedValue ??
                 (protected && name != 'Notes' ? '••••••••' : '未显示'),

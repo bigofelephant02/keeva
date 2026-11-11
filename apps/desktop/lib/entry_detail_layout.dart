@@ -70,7 +70,7 @@ Widget? entryDetailCredentials({
       const KDetailField(label: '密码'),
     if (website != null) website,
   ];
-  return fields.isEmpty ? null : KDetailSection('登录信息', children: fields);
+  return fields.isEmpty ? null : KDetailSection('登录信息', showTitle: false, children: fields);
 }
 
 /// The Mac reading layout is shared across all session hosts.
@@ -157,7 +157,10 @@ class EntryDetailHeader extends StatelessWidget {
               child: KButton(
                 '编辑',
                 kind: KButtonKind.secondary,
-                colors: (design.background, design.text),
+                colors: (
+                  design.palette[KColorRole.workspaceActionSurface],
+                  design.text,
+                ),
                 key: const Key('edit-entry-workspace'),
                 onPressed: commands.callback(AppCommand.editEntry),
                 icon: Icons.edit_outlined,
@@ -174,15 +177,15 @@ class EntryDetailHeader extends StatelessWidget {
               tooltip: favoriteLabel,
               onPressed: commands.callback(AppCommand.favoriteEntry),
               style: favorite && commands.isEnabled(AppCommand.favoriteEntry)
-                  ? ButtonStyle(backgroundColor: WidgetStatePropertyAll(
-                      design.palette[KColorRole.favoriteContainer],
-                    ))
+                  ? ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        design.palette[KColorRole.favoriteContainer],
+                      ),
+                    )
                   : null,
               icon: Icon(
                 favorite ? Icons.star_rounded : Icons.star_border_rounded,
-                color: favorite
-                    ? design.palette[KColorRole.favorite]
-                    : null,
+                color: favorite ? design.palette[KColorRole.favorite] : null,
                 semanticLabel: favoriteLabel,
               ),
             ),
@@ -219,17 +222,17 @@ Future<AppCommand?> showEntryContextActions({
   required ActionRegistry commands,
   required List<(AppCommand, String)> actions,
 }) => showKContextMenu<AppCommand>(
-    context: context,
-    position: position,
-    items: [
-      for (final (command, label) in actions)
-        KMenuItem<AppCommand>(
-          value: command,
-          enabled: commands.isEnabled(command),
-          child: Text(label),
-        ),
-    ],
-  );
+  context: context,
+  position: position,
+  items: [
+    for (final (command, label) in actions)
+      KMenuItem<AppCommand>(
+        value: command,
+        enabled: commands.isEnabled(command),
+        child: Text(label),
+      ),
+  ],
+);
 
 class EntryDetailMoreMenu extends StatelessWidget {
   const EntryDetailMoreMenu({
@@ -268,6 +271,15 @@ class EntryDetailMoreMenu extends StatelessWidget {
     return KMenu<AppCommand>(
       key: const Key('entry-more-actions'),
       tooltip: '更多条目操作',
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(
+          KDesign.of(context).palette[KColorRole.workspaceActionSurface],
+        ),
+        fixedSize: WidgetStatePropertyAll(
+          Size.square(KDesign.of(context).metrics.target),
+        ),
+      ),
+      iconSize: 22,
       enabled: [
         ...readActions.keys,
         ...editActions.keys,

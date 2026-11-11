@@ -44,6 +44,9 @@ enum KColorRole {
   success,
   successContainer,
   onSuccessContainer,
+  workspaceActionSurface,
+  workspaceLock,
+  onWorkspaceLock,
   workspaceSky,
   onWorkspaceSky,
   workspaceRose,
@@ -73,9 +76,16 @@ class KPalette {
   const KPalette._(this.values);
   final Map<KColorRole, Color> values;
   Color operator [](KColorRole role) => values[role]!;
-  static final _tonalCache = <(Brightness, bool, Color, bool, bool), KPalette>{};
+  static final _tonalCache =
+      <(Brightness, bool, Color, bool, bool), KPalette>{};
 
-  static KPalette _create(Brightness brightness, bool contrast, Color seed, bool curated, bool product) {
+  static KPalette _create(
+    Brightness brightness,
+    bool contrast,
+    Color seed,
+    bool curated,
+    bool product,
+  ) {
     final dark = brightness == Brightness.dark;
     final level = contrast ? .5 : 0.0;
     ColorScheme tones(Color seed, Brightness appearance) =>
@@ -151,6 +161,9 @@ class KPalette {
         KColorRole.success: success.primary,
         KColorRole.successContainer: success.primaryContainer,
         KColorRole.onSuccessContainer: success.onPrimaryContainer,
+        KColorRole.workspaceActionSurface: neutral(0xfff1f3f7, 0xff2b3445),
+        KColorRole.workspaceLock: neutral(0xff9bddff, 0xff316583),
+        KColorRole.onWorkspaceLock: neutral(0xff164968, 0xffd2efff),
         KColorRole.workspaceSky: neutral(0xffe2f3ff, 0xff24475d),
         KColorRole.onWorkspaceSky: neutral(0xff176399, 0xffb5e3ff),
         KColorRole.workspaceRose: neutral(0xffffe9ed, 0xff633541),

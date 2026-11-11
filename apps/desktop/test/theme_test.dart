@@ -19,7 +19,7 @@ void main() {
     final mac = KeepluneTheme.create(
       Brightness.dark,
       platform: TargetPlatform.macOS,
-      colorway: KColorway.slateDraft,
+      colorway: KColorway.keelune,
     );
     await tester.pumpWidget(MaterialApp(
       theme: KeepluneTheme.create(Brightness.dark, platform: TargetPlatform.linux),
@@ -34,7 +34,7 @@ void main() {
     ));
   });
 
-  testWidgets('window and entry routes share the slate palette', (tester) async {
+  testWidgets('window and entry routes share the Keelune palette', (tester) async {
     for (final platform in [
       TargetPlatform.macOS,
       TargetPlatform.linux,
@@ -48,10 +48,10 @@ void main() {
           themeAnimationDuration: Duration.zero,
           themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
           home: Builder(builder: (context) {
-            expect(KDesign.of(context).colorway, KColorway.slateDraft);
+            expect(KDesign.of(context).colorway, KColorway.keelune);
             final entry = entryTheme(context);
             expect(entry.platform, platform);
-            expect(entry.extension<KDesign>()?.colorway, KColorway.slateDraft);
+            expect(entry.extension<KDesign>()?.colorway, KColorway.keelune);
             expect(entry.extension<KDesign>()?.selection,
                 KeepluneTheme.workspace(context).extension<KDesign>()?.selection);
             return const SizedBox.shrink();
@@ -79,7 +79,7 @@ void main() {
             expect(theme.platform, platform);
             final design = theme.extension<KDesign>()!;
             expect(design.profile, profile);
-            expect(design.metrics.workspaceRowHeight, profile.touch ? 64 : 52);
+            expect(design.metrics.workspaceRowHeight, profile.touch ? 64 : 54);
             expect(design.metrics.target, profile.touch ? 48 : 36);
           }
           return const SizedBox.shrink();

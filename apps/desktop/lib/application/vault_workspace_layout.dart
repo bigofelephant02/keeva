@@ -82,7 +82,7 @@ class VaultWorkspaceLayout {
 
   double listPaneWidth(double preferred, {required bool sidebarVisible}) {
     if (narrow) return width;
-    if (medium && sidebarVisible) return width - sidebarWidth - dividerWidth;
+    if (medium && sidebarVisible && !sidebarCollapsed) return width - sidebarWidth - dividerWidth;
     return preferred
         .clamp(minimumListWidth, maxListWidth(sidebarVisible: sidebarVisible))
         .toDouble();
@@ -331,16 +331,17 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
-      final layout = VaultWorkspaceLayout(
-        bounds.maxWidth,
-        sidebarWidth: sidebarWidth,
-        sidebarCollapsed: !widget.navigation.sidebarVisible &&
-            VaultWorkspaceLayout(bounds.maxWidth, sidebarWidth: sidebarWidth).wide,
-      );
-      final visible = layout.visiblePanes(
+      final availableLayout = VaultWorkspaceLayout(bounds.maxWidth, sidebarWidth: sidebarWidth);
+      final visible = availableLayout.visiblePanes(
         widget.navigation,
         hasSelection: widget.hasSelection,
         editorOpen: widget.editorOpen,
+      );
+      final layout = VaultWorkspaceLayout(
+        bounds.maxWidth,
+        sidebarWidth: sidebarWidth,
+        sidebarCollapsed: !visible.sidebar &&
+            (availableLayout.wide || (availableLayout.medium && !widget.editorOpen)),
       );
       final sidebarShown = visible.sidebar || layout.sidebarCollapsed;
       final maxListWidth = layout.maxListWidth(sidebarVisible: sidebarShown);

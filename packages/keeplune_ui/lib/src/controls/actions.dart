@@ -1,7 +1,8 @@
 part of '../product_controls.dart';
 
 class KTextAction extends TextButton {
-  const KTextAction({super.key, required super.onPressed, super.onLongPress, super.onHover, super.onFocusChange, super.style, super.focusNode, super.autofocus, super.clipBehavior, super.statesController, super.isSemanticButton, required super.child});
+  const KTextAction({super.key, required super.onPressed, super.onLongPress, super.onHover, super.onFocusChange, ButtonStyle? style, super.focusNode, super.autofocus, super.clipBehavior, super.statesController, super.isSemanticButton, required super.child}) : _customStyle = style;
+  final ButtonStyle? _customStyle;
   factory KTextAction.icon({Key? key, required VoidCallback? onPressed, VoidCallback? onLongPress,
     ButtonStyle? style, FocusNode? focusNode, bool autofocus = false,
     Clip clipBehavior = Clip.antiAlias, WidgetStatesController? statesController,
@@ -12,23 +13,17 @@ class KTextAction extends TextButton {
         children: iconAlignment == IconAlignment.start
           ? [icon, const SizedBox(width: 6), Flexible(child: label)]
           : [Flexible(child: label), const SizedBox(width: 6), icon]));
-  @override Widget build(BuildContext context) => _surface(context, TextButton(
-    onPressed: onPressed,
-    onLongPress: onLongPress,
-    onHover: onHover,
-    onFocusChange: onFocusChange,
-    style: kActionStyle(context, 'KTextAction', style),
-    focusNode: focusNode,
-    autofocus: autofocus,
-    clipBehavior: Clip.antiAlias,
-    statesController: statesController,
-    isSemanticButton: isSemanticButton,
-    child: child!,
-  ));
+  // ButtonStyleButton owns the State that builds the actual Material surface.
+  // Route custom styling through that State's theme hook so raw widget.style
+  // cannot bypass Keelune's disabled, pressed and keyboard-focus rules.
+  @override ButtonStyle themeStyleOf(BuildContext context) =>
+      kActionStyle(context, 'KTextAction', _customStyle)
+          .merge(super.themeStyleOf(context));
 }
 
 class KPrimaryAction extends FilledButton {
-  const KPrimaryAction({super.key, required super.onPressed, super.onLongPress, super.onHover, super.onFocusChange, super.style, super.focusNode, super.autofocus, super.clipBehavior, super.statesController, required super.child});
+  const KPrimaryAction({super.key, required super.onPressed, super.onLongPress, super.onHover, super.onFocusChange, ButtonStyle? style, super.focusNode, super.autofocus, super.clipBehavior, super.statesController, required super.child}) : _customStyle = style;
+  final ButtonStyle? _customStyle;
   factory KPrimaryAction.icon({Key? key, required VoidCallback? onPressed, VoidCallback? onLongPress,
     ButtonStyle? style, FocusNode? focusNode, bool autofocus = false,
     Clip clipBehavior = Clip.antiAlias, WidgetStatesController? statesController,
@@ -39,22 +34,14 @@ class KPrimaryAction extends FilledButton {
         children: iconAlignment == IconAlignment.start
           ? [icon, const SizedBox(width: 6), Flexible(child: label)]
           : [Flexible(child: label), const SizedBox(width: 6), icon]));
-  @override Widget build(BuildContext context) => _surface(context, FilledButton(
-    onPressed: onPressed,
-    onLongPress: onLongPress,
-    onHover: onHover,
-    onFocusChange: onFocusChange,
-    style: kActionStyle(context, 'KPrimaryAction', style),
-    focusNode: focusNode,
-    autofocus: autofocus,
-    clipBehavior: Clip.antiAlias,
-    statesController: statesController,
-    child: child!,
-  ));
+  @override ButtonStyle themeStyleOf(BuildContext context) =>
+      kActionStyle(context, 'KPrimaryAction', _customStyle)
+          .merge(super.themeStyleOf(context));
 }
 
 class KSecondaryAction extends OutlinedButton {
-  const KSecondaryAction({super.key, required super.onPressed, super.onLongPress, super.onHover, super.onFocusChange, super.style, super.focusNode, super.autofocus, super.clipBehavior, super.statesController, required super.child});
+  const KSecondaryAction({super.key, required super.onPressed, super.onLongPress, super.onHover, super.onFocusChange, ButtonStyle? style, super.focusNode, super.autofocus, super.clipBehavior, super.statesController, required super.child}) : _customStyle = style;
+  final ButtonStyle? _customStyle;
   factory KSecondaryAction.icon({Key? key, required VoidCallback? onPressed, VoidCallback? onLongPress,
     ButtonStyle? style, FocusNode? focusNode, bool autofocus = false,
     Clip clipBehavior = Clip.antiAlias, WidgetStatesController? statesController,
@@ -65,38 +52,72 @@ class KSecondaryAction extends OutlinedButton {
         children: iconAlignment == IconAlignment.start
           ? [icon, const SizedBox(width: 6), Flexible(child: label)]
           : [Flexible(child: label), const SizedBox(width: 6), icon]));
-  @override Widget build(BuildContext context) => _surface(context, OutlinedButton(
-    onPressed: onPressed,
-    onLongPress: onLongPress,
-    onHover: onHover,
-    onFocusChange: onFocusChange,
-    style: kActionStyle(context, 'KSecondaryAction', style),
-    focusNode: focusNode,
-    autofocus: autofocus,
-    clipBehavior: Clip.antiAlias,
-    statesController: statesController,
-    child: child!,
-  ));
+  @override ButtonStyle themeStyleOf(BuildContext context) =>
+      kActionStyle(context, 'KSecondaryAction', _customStyle)
+          .merge(super.themeStyleOf(context));
 }
 
 class KIconButton extends IconButton {
-  const KIconButton({super.key, this.preventRepeat = false, super.iconSize, super.visualDensity, super.padding, super.alignment, super.splashRadius, super.color, super.focusColor, super.hoverColor, super.highlightColor, super.splashColor, super.disabledColor, required super.onPressed, super.onHover, super.onLongPress, super.mouseCursor, super.focusNode, super.autofocus, super.tooltip, super.enableFeedback, super.constraints, super.style, super.isSelected, super.selectedIcon, super.statesController, required super.icon});
+  const KIconButton({
+    super.key,
+    this.preventRepeat = false,
+    super.iconSize,
+    super.visualDensity,
+    super.padding,
+    super.alignment,
+    super.splashRadius,
+    super.color,
+    super.focusColor,
+    super.hoverColor,
+    super.highlightColor,
+    super.splashColor,
+    super.disabledColor,
+    required super.onPressed,
+    super.onHover,
+    super.onLongPress,
+    super.mouseCursor,
+    super.focusNode,
+    super.autofocus,
+    super.tooltip,
+    super.enableFeedback,
+    super.constraints,
+    super.style,
+    super.isSelected,
+    super.selectedIcon,
+    super.statesController,
+    required super.icon,
+  });
+
   /// Use for independent one-shot actions such as copy and opening a link.
   final bool preventRepeat;
 
-  @override Widget build(BuildContext context) => preventRepeat
+  @override
+  Widget build(BuildContext context) => preventRepeat
       ? _SinglePressAction(onPressed: onPressed, builder: _buildControl)
       : _buildControl(context, onPressed);
 
   Widget _buildControl(BuildContext context, VoidCallback? press) {
     final d = _design(context);
-    final base = ButtonStyle(
-      minimumSize: WidgetStatePropertyAll(Size(constraints?.minWidth ?? d.metrics.target, constraints?.minHeight ?? d.metrics.target)),
+    final defaults = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(
+        Size(
+          constraints?.minWidth ?? d.metrics.target,
+          constraints?.minHeight ?? d.metrics.target,
+        ),
+      ),
       padding: WidgetStatePropertyAll(padding ?? const EdgeInsets.all(8)),
       foregroundColor: color == null ? null : WidgetStatePropertyAll(color),
-      backgroundColor: isSelected == true ? WidgetStatePropertyAll(d.selection) : null,
+      backgroundColor: isSelected == true
+          ? WidgetStatePropertyAll(d.selection)
+          : null,
       enableFeedback: enableFeedback,
-    ).merge(style);
+      visualDensity: visualDensity,
+      alignment: alignment,
+      mouseCursor: mouseCursor == null
+          ? null
+          : WidgetStatePropertyAll(mouseCursor!),
+    );
+    final base = (style ?? const ButtonStyle()).merge(defaults);
     final iconWidget = isSelected == true ? (selectedIcon ?? icon) : icon;
     final glyph = IconTheme.merge(
       data: IconThemeData(size: iconSize ?? d.metrics.icon),
@@ -106,8 +127,11 @@ class KIconButton extends IconButton {
     final iconHasLabel = iconWidget is Icon && iconWidget.semanticLabel != null;
     final control = TextButton(
       onPressed: press,
+      onLongPress: onLongPress,
+      onHover: onHover,
       focusNode: focusNode,
       autofocus: autofocus,
+      statesController: statesController,
       clipBehavior: Clip.antiAlias,
       style: kActionStyle(context, 'KIconButton', base),
       child: label == null || iconHasLabel

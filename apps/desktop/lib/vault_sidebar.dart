@@ -71,7 +71,8 @@ class VaultSidebarPane extends StatelessWidget {
         onLoadMore: onLoadMore,
         decorate: dragScope == null
             ? null
-            : (group, row) => _groupDragSurface(group, row, commands, dragScope),
+            : (group, row) =>
+                  _groupDragSurface(group, row, commands, dragScope),
       ),
     ],
     footer: footer,
@@ -104,13 +105,20 @@ class VaultSidebarPane extends StatelessWidget {
             if (heading case final heading?) heading,
             sections,
             Padding(
-              padding: const EdgeInsets.fromLTRB(KSpace.md, KSpace.sm, KSpace.md, KSpace.xs),
-              child: Text('分组', style: KDesign.of(context).typography.section),
+              padding: const EdgeInsets.fromLTRB(0, 15, 0, 6),
+              child: Text(
+                '分组',
+                style: KDesign.of(context).typography.caption
+                    .copyWith(color: KDesign.of(context).secondary),
+              ),
             ),
           ];
           final minimumHeight = MediaQuery.textScalerOf(context).scale(320);
           if (bounds.maxHeight < minimumHeight) {
-            return ListView(primary: false, children: [...header, ...groups, ...footer]);
+            return ListView(
+              primary: false,
+              children: [...header, ...groups, ...footer],
+            );
           }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,10 +161,10 @@ class VaultSidebarItem extends StatelessWidget {
       visualDensity: VisualDensity.standard,
       selectedTileColor: design.navigationSelection,
       selectedColor: design.onNavigationSelection,
-      contentPadding: EdgeInsets.only(left: 6 + (groupIndent ?? 0), right: 8),
+      contentPadding: EdgeInsets.only(left: 2 + (groupIndent ?? 0), right: 8),
       dense: groupIndent == null ? null : true,
       minLeadingWidth: 32,
-      horizontalTitleGap: KSpace.sm,
+      horizontalTitleGap: 10,
       selected: selected,
       title: title,
       leading: leading,
@@ -189,19 +197,24 @@ class VaultSidebarSections extends StatelessWidget {
     children: [
       VaultSidebarItem(
         selected: section == VaultNavigationSection.all && tag == null,
-        leading: _SidebarGlyph(Icons.key_outlined, KColorRole.workspaceSky, KColorRole.onWorkspaceSky),
+        leading: _SidebarGlyph(
+          Icons.key_outlined,
+          KColorRole.workspaceSky,
+          KColorRole.onWorkspaceSky,
+          glyph: KEntryGlyph.login,
+        ),
         title: const Text('全部条目'),
         onTap: onAll,
       ),
+      const SizedBox(height: 6),
       if (favoriteCount case final count?)
         VaultFavoriteEntriesItem(
           selected: section == VaultNavigationSection.favorites,
           count: count,
           onTap: onFavorites,
         ),
+      const SizedBox(height: 6),
       VaultTagFilterItem(tag: tag, onTap: onTags),
-      const SizedBox(height: 8),
-      const SizedBox(height: 8),
     ],
   );
 }
@@ -222,7 +235,11 @@ class VaultFavoriteEntriesItem extends StatelessWidget {
   Widget build(BuildContext context) => VaultSidebarItem(
     key: const Key('favorites-filter'),
     selected: selected,
-    leading: _SidebarGlyph(Icons.star_rounded, KColorRole.workspaceRose, KColorRole.onWorkspaceRose),
+    leading: _SidebarGlyph(
+      Icons.star_rounded,
+      KColorRole.workspaceRose,
+      KColorRole.onWorkspaceRose,
+    ),
     title: const Text('收藏'),
     trailing: count == 0 ? null : Text('$count'),
     onTap: onTap,
@@ -242,8 +259,7 @@ Widget? vaultSidebarGroupActions({
   if (!writable || (depth > 1 && !selected)) return null;
   final actions = <Object, String>{
     if (writable) ...{
-      if (!recycleBin && !recycled)
-        GroupEditorRequest(parent: id): '新建子分组…',
+      if (!recycleBin && !recycled) GroupEditorRequest(parent: id): '新建子分组…',
       GroupEditorRequest(id: id): '重命名',
       if (!root && !recycleBin) GroupOperation.move: '移动到…',
       if (recycleBin)
@@ -257,7 +273,10 @@ Widget? vaultSidebarGroupActions({
   };
 
   bool enabled(Object action) => switch (action) {
-    GroupEditorRequest() => commands.isArgumentEnabled(groupEditorCommand, action),
+    GroupEditorRequest() => commands.isArgumentEnabled(
+      groupEditorCommand,
+      action,
+    ),
     GroupOperation() => commands.isArgumentEnabled(
       groupOperationCommand,
       GroupOperationRequest(id, action),
@@ -284,10 +303,12 @@ Widget? vaultSidebarGroupActions({
       if (action is GroupEditorRequest) {
         unawaited(commands.invokeArgument(groupEditorCommand, action));
       } else if (action is GroupOperation) {
-        unawaited(commands.invokeArgument(
-          groupOperationCommand,
-          GroupOperationRequest(id, action),
-        ));
+        unawaited(
+          commands.invokeArgument(
+            groupOperationCommand,
+            GroupOperationRequest(id, action),
+          ),
+        );
       }
     },
   );
@@ -306,10 +327,11 @@ class _PointerGroupDraggable extends Draggable<_GroupDrag> {
   });
 
   @override
-  MultiDragGestureRecognizer createRecognizer(GestureMultiDragStartCallback onStart) =>
-      ImmediateMultiDragGestureRecognizer(
-        supportedDevices: {PointerDeviceKind.mouse, PointerDeviceKind.trackpad},
-      )..onStart = onStart;
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) => ImmediateMultiDragGestureRecognizer(
+    supportedDevices: {PointerDeviceKind.mouse, PointerDeviceKind.trackpad},
+  )..onStart = onStart;
 }
 
 Widget _groupDragSurface(
@@ -322,28 +344,39 @@ Widget _groupDragSurface(
       GroupOperationRequest(id, GroupOperation.move, destination: destination);
   bool accepts(_GroupDrag drag) =>
       drag.scope == scope() &&
-      commands.isArgumentEnabled(groupOperationCommand, move(drag.id, destination: group.id));
+      commands.isArgumentEnabled(
+        groupOperationCommand,
+        move(drag.id, destination: group.id),
+      );
 
   return DragTarget<_GroupDrag>(
     onWillAcceptWithDetails: (details) => accepts(details.data),
     onAcceptWithDetails: (details) {
       if (accepts(details.data)) {
-        unawaited(commands.invokeArgument(
-          groupOperationCommand,
-          move(details.data.id, destination: group.id),
-        ));
+        unawaited(
+          commands.invokeArgument(
+            groupOperationCommand,
+            move(details.data.id, destination: group.id),
+          ),
+        );
       }
     },
     builder: (context, candidates, _) {
       final stamp = scope();
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: candidates.isEmpty ? null : Theme.of(context).colorScheme.secondaryContainer,
+          color: candidates.isEmpty
+              ? null
+              : Theme.of(context).colorScheme.secondaryContainer,
         ),
         child: _PointerGroupDraggable(
           data: stamp == null ? null : (id: group.id, scope: stamp),
-          maxSimultaneousDrags: stamp != null &&
-                  commands.isArgumentEnabled(groupOperationCommand, move(group.id))
+          maxSimultaneousDrags:
+              stamp != null &&
+                  commands.isArgumentEnabled(
+                    groupOperationCommand,
+                    move(group.id),
+                  )
               ? 1
               : 0,
           feedback: Material(
@@ -580,7 +613,11 @@ class VaultTagFilterItem extends StatelessWidget {
   Widget build(BuildContext context) => VaultSidebarItem(
     key: const Key('tag-filter'),
     selected: tag != null,
-    leading: _SidebarGlyph(Icons.label_outline, KColorRole.workspaceMint, KColorRole.onWorkspaceMint),
+    leading: _SidebarGlyph(
+      Icons.label_outline,
+      KColorRole.workspaceMint,
+      KColorRole.onWorkspaceMint,
+    ),
     title: Text(
       tag == null ? '标签' : '标签：$tag',
       overflow: TextOverflow.ellipsis,
@@ -590,7 +627,9 @@ class VaultTagFilterItem extends StatelessWidget {
 }
 
 class _SidebarGlyph extends StatelessWidget {
-  const _SidebarGlyph(this.icon, this.fill, this.foreground);
+  const _SidebarGlyph(this.icon, this.fill, this.foreground, {this.glyph});
+
+  final KEntryGlyph? glyph;
 
   final IconData icon;
   final KColorRole fill, foreground;
@@ -605,7 +644,9 @@ class _SidebarGlyph extends StatelessWidget {
         color: palette[fill],
         borderRadius: BorderRadius.circular(KRadius.control),
       ),
-      child: Icon(icon, size: 19, color: palette[foreground]),
+      child: Center(child: glyph == null
+          ? Icon(icon, size: 21, color: palette[foreground])
+          : KEntryGlyphIcon(glyph: glyph!, size: 21, color: palette[foreground])),
     );
   }
 }

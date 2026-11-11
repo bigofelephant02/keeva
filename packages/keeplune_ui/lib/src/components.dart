@@ -5,6 +5,8 @@ import 'tokens.dart';
 import 'editor.dart';
 import 'product_controls.dart' show KItem, kActionStyle;
 
+part 'entry_glyph.dart';
+
 enum KButtonKind { primary, accentTonal, secondary, tonal, quiet, danger }
 
 /// A filled category marker. Keep commands and entry identity separate.
@@ -89,7 +91,13 @@ enum KEntryGlyph {
 }
 
 class KEntryIcon extends StatelessWidget {
-  const KEntryIcon({super.key, required this.size, required this.glyph, this.image, this.identity});
+  const KEntryIcon({
+    super.key,
+    required this.size,
+    required this.glyph,
+    this.image,
+    this.identity,
+  });
 
   final double size;
   final KEntryGlyph glyph;
@@ -99,17 +107,19 @@ class KEntryIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    const seeds = [0xffee438e, 0xff00ab98, 0xffef8723];
+    const tones = [
+      (KColorRole.workspaceRose, KColorRole.onWorkspaceRose),
+      (KColorRole.workspaceMint, KColorRole.onWorkspaceMint),
+      (KColorRole.workspaceAmber, KColorRole.onWorkspaceAmber),
+    ];
     var hash = 0;
     for (final unit in (identity ?? '').codeUnits) {
       hash = (hash * 31 + unit) & 0x7fffffff;
     }
-    final seed = identity == null ? glyph.seed : seeds[hash % seeds.length];
-    final tones = mcu.TonalPalette.fromHct(mcu.Hct.fromInt(seed));
-    final ink = Color(tones.get(design.dark ? 88 : 34));
-    final fill = image == null
-        ? Color(tones.get(design.dark ? 24 : 93))
-        : design.background;
+    final (fillRole, inkRole) =
+        tones[(identity == null ? glyph.index : hash) % tones.length];
+    final ink = design.palette[inkRole];
+    final fill = image == null ? design.palette[fillRole] : design.background;
     return ExcludeSemantics(
       child: Container(
         width: size,
@@ -123,7 +133,9 @@ class KEntryIcon extends StatelessWidget {
           ),
         ),
         alignment: Alignment.center,
-        child: image ?? Icon(glyph.icon, size: size * .58, color: ink),
+        child:
+            image ??
+            KEntryGlyphIcon(glyph: glyph, size: size * .65, color: ink),
       ),
     );
   }
@@ -161,11 +173,11 @@ class KEntryListItem extends StatelessWidget {
         minTileHeight: compact
             ? d.metrics.workspaceCompactRowHeight
             : d.metrics.workspaceRowHeight,
-        minVerticalPadding: compact ? KSpace.xs : KSpace.sm,
-        horizontalTitleGap: KSpace.sm,
+        minVerticalPadding: compact ? KSpace.xs : 7,
+        horizontalTitleGap: 10,
         contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
         selected: selected,
-        selectedColor: d.onSelection,
+        selectedColor: d.onNavigationSelection,
         selectedTileColor: d.selection,
         leading: leading,
         trailing: trailing,

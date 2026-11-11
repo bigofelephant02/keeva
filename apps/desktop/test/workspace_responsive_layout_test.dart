@@ -250,8 +250,12 @@ void main() {
             baseline.surface);
         expect(find.text('未命名条目'), findsOneWidget);
         expect(find.text('synthetic'), findsOneWidget);
-        expect(find.byIcon(Icons.key_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+        expect(
+          tester.widgetList<KEntryIcon>(find.byType(KEntryIcon)).map((icon) => icon.glyph),
+          [KEntryGlyph.generic, KEntryGlyph.login],
+        );
+        expect(find.descendant(of: find.byType(KEntryIcon),
+          matching: find.byType(CustomPaint)), findsNWidgets(2));
       }
     });
   }
@@ -281,7 +285,11 @@ void main() {
       }
     });
     await tester.pump();
-    expect(find.byIcon(Icons.key_rounded), findsOneWidget);
+    final fallback = tester.widget<KEntryIcon>(find.byType(KEntryIcon));
+    expect(fallback.glyph, KEntryGlyph.login);
+    expect(fallback.image, isNull);
+    expect(find.descendant(of: find.byType(KEntryIcon),
+      matching: find.byType(CustomPaint)), findsOneWidget);
     expect(find.text('电子'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -605,6 +613,34 @@ void main() {
     }
   });
 
+  testWidgets('medium detail keeps the same navigation rail without a new toolbar', (tester) async {
+    tester.view.physicalSize = const Size(960, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final commands = ActionRegistry({});
+    await tester.pumpWidget(MaterialApp(
+      home: VaultWorkspaceBody(
+        navigation: const WindowNavigation(),
+        hasSelection: true,
+        toolbarTitle: 'Synthetic vault',
+        toolbarCommands: commands,
+        sidebar: (_, layout) {
+          expect(layout.sidebarCollapsed, isTrue);
+          return const SizedBox(key: sidebar);
+        },
+        entries: (_, _) => const SizedBox(key: entries),
+        detail: (_, _) => const SizedBox(key: detail),
+      ),
+    ));
+    expect(find.byType(VaultWorkspaceToolbar), findsNothing);
+    expect(tester.getSize(find.byKey(sidebar)).width, 76);
+    expect(tester.getSize(find.byKey(entries)).width, 368);
+    expect(tester.getSize(find.byKey(detail)).width, 504);
+    expect(tester.getTopLeft(find.byKey(entries)).dy, tester.getTopLeft(find.byKey(detail)).dy);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('shared divider updates widths within the medium layout', (tester) async {
     tester.view.physicalSize = const Size(1100, 700);
     tester.view.devicePixelRatio = 1;
@@ -628,7 +664,7 @@ void main() {
       ),
     ));
     expect(body.currentState?.paneMode, WorkspacePaneMode.medium);
-    expect(tester.getSize(find.byKey(sidebar)).width, 236);
+    expect(tester.getSize(find.byKey(sidebar)).width, 220);
     expect(find.byKey(detail), findsNothing);
 
     await tester.drag(find.byKey(const Key('sidebar-divider')), const Offset(115, 0));
@@ -694,7 +730,8 @@ void main() {
       expect(tester.getSize(find.byKey(entries)).width, 544);
       await show(850, editor: true);
       expect(find.byKey(sidebar), findsNothing);
-      expect(tester.getSize(find.byKey(detail)).width, 532);
+      expect(tester.getSize(find.byKey(entries)).width, 368);
+      expect(tester.getSize(find.byKey(detail)).width, 476);
 
       await show(1200);
       expect(tester.getSize(find.byKey(sidebar)).width, 300);

@@ -19,7 +19,7 @@ class KDetailPane extends StatelessWidget {
     final scroll = ListView(
       primary: false,
       key: scrollKey,
-      padding: EdgeInsets.all(KDesign.of(context).metrics.pageInset),
+      padding: EdgeInsets.all(footer == null ? 20 : KDesign.of(context).metrics.pageInset),
       keyboardDismissBehavior: footer == null
           ? ScrollViewKeyboardDismissBehavior.manual
           : ScrollViewKeyboardDismissBehavior.onDrag,
@@ -28,7 +28,7 @@ class KDetailPane extends StatelessWidget {
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
+        constraints: BoxConstraints(maxWidth: footer == null ? double.infinity : KLayout.editorMax),
         child: footer == null
             ? scroll
             : Column(
@@ -186,7 +186,7 @@ class KDetailHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Align(alignment: AlignmentDirectional.centerEnd, child: headerActions),
-          const SizedBox(height: KSpace.sm),
+          const SizedBox(height: KSpace.md),
           identity,
         ],
       );
@@ -216,9 +216,10 @@ class KDetailHeader extends StatelessWidget {
 
 /// Related fields share a surface and a single action rail.
 class KDetailSection extends StatelessWidget {
-  const KDetailSection(this.title, {super.key, required this.children});
+  const KDetailSection(this.title, {super.key, required this.children, this.showTitle = true});
 
   final String title;
+  final bool showTitle;
   final List<Widget> children;
 
   @override
@@ -230,14 +231,14 @@ class KDetailSection extends StatelessWidget {
         decoration: BoxDecoration(
           color: d.dark ? d.background : d.surface,
           border: Border.all(color: d.highContrast ? d.border : d.separator),
-          borderRadius: BorderRadius.circular(KRadius.dialog),
+          borderRadius: BorderRadius.circular(KRadius.row),
         ),
         child: Padding(
-          padding: const EdgeInsets.only(top: KSpace.md, bottom: KSpace.sm),
+          padding: EdgeInsets.only(top: showTitle ? KSpace.md : KSpace.sm, bottom: KSpace.sm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
+              if (showTitle) Padding(
                 padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
                 child: Semantics(
                   header: true,
@@ -247,7 +248,7 @@ class KDetailSection extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: KSpace.sm),
+              if (showTitle) const SizedBox(height: KSpace.sm),
               for (var index = 0; index < children.length; index++) ...[
                 if (index > 0)
                   const Divider(height: 1, indent: KSpace.lg, endIndent: KSpace.lg),
