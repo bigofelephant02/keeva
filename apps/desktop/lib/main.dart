@@ -1754,6 +1754,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     unawaited(selectEntry(entry));
   }
 
+  final _entryContextMenus = KContextMenuController();
+
   Future<void> showEntryContextMenu(
     Map<String, dynamic> entry,
     Offset globalPosition,
@@ -1789,7 +1791,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         action == null ||
         selected != id)
       return;
-    await commands.invoke(action);
+    unawaited(commands.invoke(action));
   }
 
   Future<bool?> saveConfirmedMutation(
@@ -4375,10 +4377,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       selectedIcon: selectedIconBytes,
       compact: widget.listDensity == 'compact',
       onSelect: busy ? null : activateEntry,
-      wrapRow: (entry, row) => GestureDetector(
-        onSecondaryTapDown: (details) => unawaited(
-          showEntryContextMenu(entry, details.globalPosition),
-        ),
+      wrapRow: (entry, row) => KContextMenuTarget(
+        controller: _entryContextMenus,
+        onOpen: (position) => showEntryContextMenu(entry, position),
         child: row,
       ),
       wrapContent: (content) => Focus(focusNode: entryListFocus, child: content),

@@ -207,13 +207,9 @@ Future<AppCommand?> showEntryContextActions({
   required Offset position,
   required ActionRegistry commands,
   required List<(AppCommand, String)> actions,
-}) async {
-  if (actions.isEmpty) return null;
-  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-  final point = overlay.globalToLocal(position);
-  return showMenu<AppCommand>(
+}) => showKContextMenu<AppCommand>(
     context: context,
-    position: RelativeRect.fromSize(point & Size.zero, overlay.size),
+    position: position,
     items: [
       for (final (command, label) in actions)
         KMenuItem<AppCommand>(
@@ -223,7 +219,6 @@ Future<AppCommand?> showEntryContextActions({
         ),
     ],
   );
-}
 
 class EntryDetailMoreMenu extends StatelessWidget {
   const EntryDetailMoreMenu({

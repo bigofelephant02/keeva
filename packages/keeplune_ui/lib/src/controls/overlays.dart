@@ -1,5 +1,55 @@
 part of '../product_controls.dart';
 
+/// Share one controller across all menu targets in a window.
+class KContextMenuController {
+  bool _opening = false;
+
+  Future<void> open(Offset position, Future<void> Function(Offset) show) async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      await show(position);
+    } finally {
+      _opening = false;
+    }
+  }
+}
+
+class KContextMenuTarget extends StatelessWidget {
+  const KContextMenuTarget({
+    super.key,
+    required this.controller,
+    required this.onOpen,
+    required this.child,
+  });
+
+  final KContextMenuController controller;
+  final Future<void> Function(Offset) onOpen;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onSecondaryTapDown: (details) =>
+        unawaited(controller.open(details.globalPosition, onOpen)),
+    child: child,
+  );
+}
+
+Future<T?> showKContextMenu<T>({
+  required BuildContext context,
+  required Offset position,
+  required List<PopupMenuEntry<T>> items,
+}) async {
+  if (items.isEmpty) return null;
+  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+  final point = overlay.globalToLocal(position);
+  return showMenu<T>(
+    context: context,
+    position: RelativeRect.fromSize(point & Size.zero, overlay.size),
+    items: items,
+  );
+}
+
 class KMenu<T> extends PopupMenuButton<T> {
   const KMenu({super.key, required super.itemBuilder, super.initialValue, super.onOpened, super.onSelected, super.onCanceled, super.tooltip, super.elevation, super.shadowColor, super.surfaceTintColor, super.padding, super.menuPadding, super.child, super.borderRadius, super.splashRadius, super.icon, super.iconSize, super.offset, super.enabled, super.shape, super.color, super.iconColor, super.enableFeedback, super.constraints, super.position, super.clipBehavior, super.useRootNavigator, super.popUpAnimationStyle, super.routeSettings, super.style, super.requestFocus});
   @override PopupMenuButtonState<T> createState() => _KMenuState<T>();

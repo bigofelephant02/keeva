@@ -308,18 +308,13 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
     }
   }
 
-  Widget _divider(String key, ValueChanged<double> resize) => MouseRegion(
-    cursor: SystemMouseCursors.resizeColumn,
-    child: GestureDetector(
-      key: Key(key),
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragUpdate: (details) => setState(() {
-        _resizeRevision++;
-        resize(details.delta.dx);
-      }),
-      onHorizontalDragEnd: (_) => unawaited(_persistWidths()),
-      child: const VerticalDivider(width: VaultWorkspaceLayout.dividerWidth),
-    ),
+  Widget _divider(String key, ValueChanged<double> resize) => _PaneResizeHandle(
+    dragKey: Key(key),
+    onResize: (delta) => setState(() {
+      _resizeRevision++;
+      resize(delta);
+    }),
+    onResizeEnd: () => unawaited(_persistWidths()),
   );
 
   Widget _navigationPane(Widget child) => ExcludeFocus(
@@ -597,4 +592,29 @@ class VaultAppActions extends StatelessWidget {
       ],
     );
   }
+}
+
+
+class _PaneResizeHandle extends StatelessWidget {
+  const _PaneResizeHandle({
+    required this.dragKey,
+    required this.onResize,
+    required this.onResizeEnd,
+  });
+
+  final Key dragKey;
+  final ValueChanged<double> onResize;
+  final VoidCallback onResizeEnd;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.resizeColumn,
+    child: GestureDetector(
+      key: dragKey,
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: (details) => onResize(details.delta.dx),
+      onHorizontalDragEnd: (_) => onResizeEnd(),
+      child: const VerticalDivider(width: VaultWorkspaceLayout.dividerWidth),
+    ),
+  );
 }
