@@ -73,6 +73,55 @@ class KCategoryIcon extends StatelessWidget {
   }
 }
 
+enum KEntryGlyph {
+  login(Icons.key_rounded, 0xff5268c7),
+  card(Icons.credit_card_rounded, 0xffae4e59),
+  identity(Icons.badge_outlined, 0xff147584),
+  network(Icons.wifi_rounded, 0xff2667aa),
+  server(Icons.terminal_rounded, 0xff4d6082),
+  note(Icons.description_outlined, 0xff89601c),
+  license(Icons.confirmation_number_outlined, 0xff6554a6),
+  generic(Icons.inventory_2_outlined, 0xff51627e);
+
+  const KEntryGlyph(this.icon, this.seed);
+  final IconData icon;
+  final int seed;
+}
+
+class KEntryIcon extends StatelessWidget {
+  const KEntryIcon({super.key, required this.size, required this.glyph, this.image});
+
+  final double size;
+  final KEntryGlyph glyph;
+  final Widget? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final design = KDesign.of(context);
+    final tones = mcu.TonalPalette.fromHct(mcu.Hct.fromInt(glyph.seed));
+    final ink = Color(tones.get(design.dark ? 86 : 32));
+    final fill = image == null
+        ? Color(tones.get(design.dark ? 24 : 93))
+        : design.background;
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        padding: image == null ? EdgeInsets.zero : EdgeInsets.all(size * .14),
+        clipBehavior: Clip.antiAlias,
+        decoration: ShapeDecoration(
+          color: fill,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(size * .24),
+          ),
+        ),
+        alignment: Alignment.center,
+        child: image ?? Icon(glyph.icon, size: size * .55, color: ink),
+      ),
+    );
+  }
+}
+
 class KEntryListItem extends StatelessWidget {
   const KEntryListItem({
     super.key,
@@ -211,7 +260,7 @@ class KButton extends StatelessWidget {
         : kind == KButtonKind.danger
         ? d.danger
         : kind == KButtonKind.quiet
-        ? d.accent
+        ? (d.colorway == KColorway.keelune ? d.onNavigationSelection : d.accent)
         : d.text;
     final line =
         MediaQuery.textScalerOf(context).scale(type.control.fontSize!) *

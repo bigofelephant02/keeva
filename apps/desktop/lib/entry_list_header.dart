@@ -16,6 +16,8 @@ class EntryListHeader extends StatelessWidget {
     required this.onSort,
     this.searchFocus,
     this.onNavigate,
+    this.onAll,
+    this.onFavorites,
   });
 
   final VaultNavigationSection section;
@@ -26,6 +28,7 @@ class EntryListHeader extends StatelessWidget {
   final ValueChanged<EntryOrder>? onSort;
   final FocusNode? searchFocus;
   final ValueChanged<int>? onNavigate;
+  final VoidCallback? onAll, onFavorites;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +62,11 @@ class EntryListHeader extends StatelessWidget {
     );
     final searchField = Semantics(label: '搜索条目', child: input);
     final navigate = onNavigate;
+    Widget filter(String label, bool selected, VoidCallback? run) => Semantics(
+      selected: selected,
+      child: KButton(label, onPressed: run,
+        kind: selected ? KButtonKind.accentTonal : KButtonKind.quiet),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -131,6 +139,18 @@ class EntryListHeader extends StatelessWidget {
             ],
           ),
         ),
+        if (design.profile.touch && (onAll != null || onFavorites != null))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.sm),
+            child: Wrap(
+              spacing: KSpace.sm,
+              runSpacing: KSpace.xs,
+              children: [
+                filter('全部', section == VaultNavigationSection.all && tag == null, onAll),
+                filter('收藏', section == VaultNavigationSection.favorites && tag == null, onFavorites),
+              ],
+            ),
+          ),
       ],
     );
   }

@@ -6,7 +6,7 @@ KDesign entryDesign(BuildContext context) {
   return KDesign(
     profile: KLayout.profileForWindow(context),
     brightness: host.brightness,
-    colorway: host.extension<KDesign>()?.colorway ?? KColorway.slateDraft,
+    colorway: host.extension<KDesign>()?.colorway ?? KColorway.keelune,
     highContrast: MediaQuery.maybeOf(context)?.highContrast ?? false,
   );
 }

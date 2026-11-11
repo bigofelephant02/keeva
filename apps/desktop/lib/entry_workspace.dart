@@ -738,7 +738,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
 
   @override
   Widget build(BuildContext context) => EntryTheme(
-    colorway: KColorway.slateDraft,
+    colorway: KColorway.keelune,
     child: Builder(builder: buildEditor),
   );
 

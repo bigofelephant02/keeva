@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -23,7 +24,7 @@ class VaultWorkspaceLayout {
   final double width, sidebarWidth;
 
   double get threeColumnMinimum =>
-      sidebarWidth + minimumListWidth + minimumDetailWidth + 2 * dividerWidth;
+      math.max(KLayout.expanded, sidebarWidth + minimumListWidth + minimumDetailWidth + 2 * dividerWidth);
 
   WorkspacePaneMode get mode => width >= threeColumnMinimum
       ? WorkspacePaneMode.wide
@@ -148,6 +149,7 @@ class VaultWorkspaceBody extends StatefulWidget {
     this.showAppActions = false,
     this.notices = const [],
     this.onBack,
+    this.onShowPane,
     this.onEditorBack,
     this.paneWidthStorage,
   });
@@ -191,6 +193,7 @@ class VaultWorkspaceBody extends StatefulWidget {
           notices: notices,
           paneWidthStorage: paneWidthStorage,
           onBack: back,
+          onShowPane: navigationController.showPane,
           onEditorBack: onEditorBack,
           sidebar: (context, layout) => sidebar(
             context,
@@ -245,6 +248,7 @@ class VaultWorkspaceBody extends StatefulWidget {
   final bool showAppActions;
   final List<Widget> notices;
   final VoidCallback? onBack, onEditorBack;
+  final ValueChanged<NavigationPane>? onShowPane;
   final WorkspacePaneWidthStorage? paneWidthStorage;
 
   @override
@@ -366,6 +370,12 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
           ? widget.onEditorBack
           : returnFrom == null ? null : back;
       final commands = widget.toolbarCommands;
+      final showPane = widget.onShowPane;
+      final compactNavigation = layout.narrow &&
+          !widget.editorOpen &&
+          widget.navigation.pane != NavigationPane.detail &&
+          showPane != null &&
+          commands != null;
       final body = Column(
         children: [
           ...widget.notices,
@@ -384,12 +394,20 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
               commands: commands,
               showAppActions: widget.showAppActions,
               compact: layout.narrow,
+              compactNavigation: compactNavigation,
               returnFrom: returnFrom,
               onBack: layout.narrow && widget.editorOpen
                   ? widget.onEditorBack
                   : returnFrom == null ? null : back,
             ),
           Expanded(child: panes),
+          if (compactNavigation && MediaQuery.viewInsetsOf(context).bottom == 0)
+            _CompactWorkspaceNavigation(
+              pane: widget.navigation.pane,
+              onShowPane: showPane!,
+              settings: commands!.callback(AppCommand.settings),
+              showSettings: widget.showAppActions,
+            ),
         ],
       );
       if (back == null && widget.onEditorBack == null) return body;
@@ -454,13 +472,14 @@ class VaultWorkspaceToolbar extends StatelessWidget
     this.onBack,
     this.showAppActions = false,
     this.compact = false,
+    this.compactNavigation = false,
   });
 
   final String title;
   final NavigationPane? returnFrom;
   final ActionRegistry commands;
   final VoidCallback? onBack;
-  final bool showAppActions, compact;
+  final bool showAppActions, compact, compactNavigation;
 
   @override
   Size get preferredSize => const Size.fromHeight(48);
@@ -477,6 +496,9 @@ class VaultWorkspaceToolbar extends StatelessWidget
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
                 children: [
+                  if (compactNavigation && onBack == null)
+                    Image.asset('branding/keeplune-mark.png', width: 28, height: 28)
+                  else
                   KIconButton(
                     key: const Key('workspace-sidebar'),
                     tooltip: onBack == null ? '显示或隐藏侧边栏' : '返回',
@@ -501,12 +523,21 @@ class VaultWorkspaceToolbar extends StatelessWidget
                       style: KDesign.of(context).typography.section,
                     ),
                   ),
-                  KIconButton(
-                    key: const Key('new-entry'),
-                    tooltip: '新建条目',
-                    icon: const Icon(Icons.add),
-                    onPressed: commands.callback(AppCommand.newEntry),
-                  ),
+                  if (compact)
+                    KIconButton(
+                      key: const Key('new-entry'),
+                      tooltip: '新建条目',
+                      icon: const Icon(Icons.add),
+                      onPressed: commands.callback(AppCommand.newEntry),
+                    )
+                  else
+                    KButton(
+                      '新建',
+                      key: const Key('new-entry'),
+                      kind: KButtonKind.primary,
+                      icon: Icons.add,
+                      onPressed: commands.callback(AppCommand.newEntry),
+                    ),
                   Semantics(
                     container: true,
                     button: true,
@@ -526,6 +557,7 @@ class VaultWorkspaceToolbar extends StatelessWidget
                       commands: commands,
                       inWorkspace: true,
                       compact: compact,
+                      showSettings: !compactNavigation,
                     ),
                 ],
               ),
@@ -538,24 +570,75 @@ class VaultWorkspaceToolbar extends StatelessWidget
   }
 }
 
+class _CompactWorkspaceNavigation extends StatelessWidget {
+  const _CompactWorkspaceNavigation({
+    required this.pane,
+    required this.onShowPane,
+    required this.settings,
+    required this.showSettings,
+  });
+
+  final NavigationPane pane;
+  final ValueChanged<NavigationPane> onShowPane;
+  final VoidCallback? settings;
+  final bool showSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final design = KDesign.of(context);
+    Widget destination(String label, IconData icon, VoidCallback? run, bool selected) =>
+        Expanded(
+          child: Semantics(
+            selected: selected,
+            child: KButton(
+              label,
+              icon: icon,
+              onPressed: run,
+              kind: selected ? KButtonKind.accentTonal : KButtonKind.quiet,
+            ),
+          ),
+        );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: design.navigation,
+        border: Border(top: BorderSide(color: design.separator)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: KSpace.xs),
+        child: Row(
+          children: [
+            destination('密码库', Icons.lock_outline,
+                () => onShowPane(NavigationPane.entries), pane == NavigationPane.entries),
+            destination('分组', Icons.folder_outlined,
+                () => onShowPane(NavigationPane.groups), pane == NavigationPane.groups),
+            if (showSettings)
+              destination('设置', Icons.settings_outlined, settings, false),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// In-window equivalents of the commands offered by the system app menu.
 class VaultAppActions extends StatelessWidget {
   const VaultAppActions({
     super.key,
     required this.commands,
     this.inWorkspace = false,
+    this.showSettings = true,
     this.compact = false,
   });
 
   final ActionRegistry commands;
-  final bool inWorkspace, compact;
+  final bool inWorkspace, compact, showSettings;
 
   @override
   Widget build(BuildContext context) {
     final settingsInMenu = inWorkspace && compact;
     final actions = {
       for (final (command, label) in [
-        if (settingsInMenu) (AppCommand.settings, '设置…'),
+        if (showSettings && settingsInMenu) (AppCommand.settings, '设置…'),
         if (inWorkspace) ...[
           (AppCommand.open, '打开密码库…'),
           (AppCommand.newVault, '新建密码库…'),
@@ -567,7 +650,7 @@ class VaultAppActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!settingsInMenu && commands.bindings.containsKey(AppCommand.settings))
+        if (showSettings && !settingsInMenu && commands.bindings.containsKey(AppCommand.settings))
           KIconButton(
             tooltip: '设置',
             icon: const Icon(Icons.settings_outlined),

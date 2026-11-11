@@ -184,7 +184,7 @@ class VaultAccessPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EntryTheme(
-    colorway: KColorway.slateDraft,
+    colorway: KColorway.keelune,
     child: LayoutBuilder(
       builder: (context, bounds) {
         final design = KDesign.of(context);

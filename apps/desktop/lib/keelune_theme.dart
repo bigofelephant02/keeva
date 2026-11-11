@@ -62,7 +62,7 @@ abstract final class KeepluneTheme {
   static ThemeData workspace(BuildContext context) => create(
     Theme.of(context).brightness,
     highContrast: MediaQuery.highContrastOf(context),
-    colorway: KColorway.slateDraft,
+    colorway: KColorway.keelune,
     platform: Theme.of(context).platform,
     profile: KLayout.profileForWindow(context),
   );
@@ -70,7 +70,7 @@ abstract final class KeepluneTheme {
   static ThemeData create(
     Brightness brightness, {
     bool highContrast = false,
-    KColorway colorway = KColorway.slateDraft,
+    KColorway colorway = KColorway.keelune,
     TargetPlatform? platform,
     KProfile profile = KProfile.desktop,
   }) {
@@ -104,7 +104,7 @@ abstract final class KeepluneTheme {
         minLeadingWidth: 20,
         horizontalTitleGap: 12,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        titleTextStyle: (colorway == KColorway.slateDraft
+        titleTextStyle: (colorway == KColorway.keelune
                 ? d.typography.workspaceNavigation
                 : d.typography.body)
             .copyWith(color: d.text),

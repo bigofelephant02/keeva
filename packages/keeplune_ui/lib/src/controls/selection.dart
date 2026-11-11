@@ -82,10 +82,15 @@ class KSwitchRow extends SwitchListTile {
       autofocus: autofocus,
       onTap: onChanged == null ? null : () => onChanged!(!value),
       trailing: ExcludeFocus(
-        child: CupertinoSwitch(
+        child: Switch(
           value: value,
           onChanged: onChanged,
           activeTrackColor: d.actionFill,
+          activeThumbColor: d.onAccent,
+          inactiveTrackColor: d.input,
+          trackOutlineColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? null : d.border,
+          ),
         ),
       ),
     );

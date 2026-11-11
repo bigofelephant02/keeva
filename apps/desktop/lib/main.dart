@@ -4374,6 +4374,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       error: entryListError,
       onRetry: busy || editing || leaving ? null : () => unawaited(page(0)),
       entries: shown,
+      favorites: favoriteIDs,
+      scrollIdentity: (sidebarLocation.section, sidebarLocation.group, tagFilter,
+        filter.text, entrySort.order, entrySort.descending, offset),
+      onAll: busy || editing || leaving ? null : () => chooseGroup(null),
+      onFavorites: busy || editing || leaving
+          ? null
+          : () => unawaited(selectSidebarSection(VaultNavigationSection.favorites)),
       selected: selected,
       selectedIcon: selectedIconBytes,
       compact: widget.listDensity == 'compact',

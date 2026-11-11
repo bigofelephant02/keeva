@@ -317,7 +317,7 @@ class EntryDetailSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EntryTheme(
-    colorway: KColorway.slateDraft,
+    colorway: KColorway.keelune,
     child: KDetailPane(children: children),
   );
 }

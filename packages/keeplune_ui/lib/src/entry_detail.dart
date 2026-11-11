@@ -217,8 +217,8 @@ class KDetailSection extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: KSpace.lg),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: d.navigation,
-          border: d.highContrast ? Border.all(color: d.border) : null,
+          color: d.background,
+          border: Border.all(color: d.highContrast ? d.border : d.separator),
           borderRadius: BorderRadius.circular(KRadius.dialog),
         ),
         child: Padding(

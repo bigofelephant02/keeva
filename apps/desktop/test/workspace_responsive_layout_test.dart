@@ -217,7 +217,7 @@ void main() {
       final baseline = KDesign(
         profile: KProfile.desktop,
         brightness: brightness,
-        colorway: KColorway.slateDraft,
+        colorway: KColorway.keelune,
       );
       for (final platform in [
         TargetPlatform.macOS,
@@ -243,14 +243,15 @@ void main() {
         final row = tester.element(find.byType(EntryListRow).first);
         expect(Theme.of(row).platform, platform);
         final design = KDesign.of(row);
-        expect(design.colorway, KColorway.slateDraft);
+        expect(design.colorway, KColorway.keelune);
         expect(design.selection, baseline.selection);
         expect(design.text, baseline.text);
         expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
             baseline.surface);
-        expect(find.text('条目'), findsOneWidget);
+        expect(find.text('未命名条目'), findsOneWidget);
         expect(find.text('synthetic'), findsOneWidget);
-        expect(find.byIcon(Icons.key_rounded), findsNWidgets(2));
+        expect(find.byIcon(Icons.key_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
       }
     });
   }
@@ -604,7 +605,7 @@ void main() {
     }
   });
 
-  testWidgets('shared divider updates widths and navigation mode together', (tester) async {
+  testWidgets('shared divider updates widths within the medium layout', (tester) async {
     tester.view.physicalSize = const Size(1100, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -626,9 +627,9 @@ void main() {
         ),
       ),
     ));
-    expect(body.currentState?.paneMode, WorkspacePaneMode.wide);
+    expect(body.currentState?.paneMode, WorkspacePaneMode.medium);
     expect(tester.getSize(find.byKey(sidebar)).width, 236);
-    expect(find.byKey(detail), findsOneWidget);
+    expect(find.byKey(detail), findsNothing);
 
     await tester.drag(find.byKey(const Key('sidebar-divider')), const Offset(115, 0));
     await tester.pumpAndSettle();
@@ -695,12 +696,12 @@ void main() {
       expect(find.byKey(sidebar), findsNothing);
       expect(tester.getSize(find.byKey(detail)).width, 532);
 
-      await show(1100);
+      await show(1200);
       expect(tester.getSize(find.byKey(sidebar)).width, 300);
       expect(tester.getSize(find.byKey(entries)).width, 312);
-      expect(tester.getSize(find.byKey(detail)).width, 476);
+      expect(tester.getSize(find.byKey(detail)).width, 576);
       final theme = KDesign.of(tester.element(find.byKey(detail)));
-      expect(theme.colorway, KColorway.slateDraft);
+      expect(theme.colorway, KColorway.keelune);
       expect(theme.brightness, brightness);
     });
   }

@@ -19,52 +19,31 @@ class EntryAvatar extends StatelessWidget {
   final String? entryType, username;
   final int? iconIndex;
 
+  KEntryGlyph get _glyph {
+    // Existing metadata and standard KDBX indices are presentation inputs only.
+    return switch (entryType) {
+      'login' => KEntryGlyph.login,
+      'bankCard' => KEntryGlyph.card,
+      'identity' => KEntryGlyph.identity,
+      'secureNote' => KEntryGlyph.note,
+      'server' => KEntryGlyph.server,
+      _ => switch (iconIndex) {
+        0 => KEntryGlyph.login,
+        1 || 8 || 16 || 35 => KEntryGlyph.network,
+        3 || 29 || 30 => KEntryGlyph.server,
+        7 || 10 || 22 || 28 || 41 || 44 || 52 || 56 || 57 => KEntryGlyph.note,
+        67 => KEntryGlyph.license,
+        9 => KEntryGlyph.identity,
+        37 || 66 => KEntryGlyph.card,
+        _ => KEntryGlyph.generic,
+      },
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final design = KDesign.of(context);
-    // KeePass assigns index zero to its built-in key icon.
-    final keyIcon = entryType == 'login' ||
-        (entryType == null &&
-            (iconIndex == 0 || (username?.trim().isNotEmpty ?? false)));
+    final fallback = KEntryIcon(size: size, glyph: _glyph);
     final image = bytes;
-    Widget frame(Widget child) => ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        clipBehavior: Clip.antiAlias,
-        decoration: ShapeDecoration(
-          color: design.secondaryContainer,
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(size * .25),
-          ),
-        ),
-        child: child,
-      ),
-    );
-
-    final initial = title.trim().characters.take(2).toString().toUpperCase();
-    final fallback = keyIcon
-        ? KCategoryIcon(
-            icon: Icons.key_rounded,
-            colors: KCategoryIcon.colorsForSeed(design, 0xff1369ff),
-            size: size,
-          )
-        : frame(Center(
-            child: initial.isEmpty
-                ? Icon(
-                    Icons.inventory_2_outlined,
-                    size: size * .48,
-                    color: design.onSecondaryContainer,
-                  )
-                : Text(
-                    initial,
-                    style: design.typography.section.copyWith(
-                      fontSize: size * .36,
-                      height: 1,
-                      color: design.onSecondaryContainer,
-                    ),
-                  ),
-          ));
     if (image == null || image.isEmpty) return fallback;
     return Image.memory(
       image,
@@ -72,8 +51,9 @@ class EntryAvatar extends StatelessWidget {
       height: size,
       fit: BoxFit.contain,
       excludeFromSemantics: true,
-      frameBuilder: (_, child, frameNumber, _) =>
-          frameNumber == null ? fallback : frame(child),
+      frameBuilder: (_, child, frame, _) => frame == null
+          ? fallback
+          : KEntryIcon(size: size, glyph: _glyph, image: child),
       errorBuilder: (_, _, _) => fallback,
     );
   }

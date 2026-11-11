@@ -31,6 +31,10 @@ class EntryListPane extends StatelessWidget {
     required int total,
     required int offset,
     required bool compact,
+    Set<String> favorites = const {},
+    Object? scrollIdentity,
+    VoidCallback? onAll,
+    VoidCallback? onFavorites,
     String? tag,
     String? error,
     String? selected,
@@ -44,6 +48,8 @@ class EntryListPane extends StatelessWidget {
     Widget Function(Widget)? wrapContent,
   }) {
     final content = EntryListContent(
+      scrollIdentity: scrollIdentity,
+      searching: search.text.isNotEmpty,
       loading: loading,
       section: section,
       error: error,
@@ -57,6 +63,7 @@ class EntryListPane extends StatelessWidget {
           entry: entry,
           selected: isSelected,
           compact: compact,
+          favorite: favorites.contains(entry['id']),
           iconBytes: isSelected ? selectedIcon : null,
           onTap: onSelect == null ? null : () => onSelect(entry),
         );
@@ -74,6 +81,8 @@ class EntryListPane extends StatelessWidget {
         onNavigate: onNavigate,
         sort: sort,
         onSort: onSort,
+        onAll: onAll,
+        onFavorites: onFavorites,
       ),
       content: wrapContent?.call(content) ?? content,
       footer: EntryListFooter(
@@ -120,11 +129,12 @@ class EntryListRow extends StatelessWidget {
     this.selected = false,
     this.compact = false,
     this.iconBytes,
+    this.favorite = false,
     this.onTap,
   });
 
   final Map<String, dynamic> entry;
-  final bool selected, compact;
+  final bool selected, compact, favorite;
   final Uint8List? iconBytes;
   final VoidCallback? onTap;
 
@@ -132,8 +142,9 @@ class EntryListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = entry['title'] as String?;
     final username = entry['username'] as String?;
+    final design = KDesign.of(context);
     return KEntryListItem(
-      title: title ?? '条目',
+      title: title == null || title.trim().isEmpty ? '未命名条目' : title,
       subtitle: username,
       selected: selected,
       compact: compact,
@@ -145,6 +156,18 @@ class EntryListRow extends StatelessWidget {
         bytes: iconBytes,
         size: KDesign.of(context).metrics.workspaceRowIcon,
       ),
+      trailing: favorite || design.profile.touch
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (favorite)
+                  Icon(Icons.star_rounded, size: 17, color: design.palette[KColorRole.warning],
+                    semanticLabel: '已收藏'),
+                if (design.profile.touch)
+                  Icon(Icons.chevron_right, size: 18, color: design.secondary),
+              ],
+            )
+          : null,
       onTap: onTap,
     );
   }
@@ -155,6 +178,8 @@ class EntryListContent extends StatelessWidget {
   const EntryListContent({
     super.key,
     required this.loading,
+    this.searching = false,
+    this.scrollIdentity,
     required this.section,
     this.error,
     this.onRetry,
@@ -163,7 +188,8 @@ class EntryListContent extends StatelessWidget {
     required this.buildRow,
   });
 
-  final bool loading;
+  final bool loading, searching;
+  final Object? scrollIdentity;
   final VaultNavigationSection section;
   final String? error;
   final VoidCallback? onRetry;
@@ -189,16 +215,30 @@ class EntryListContent extends StatelessWidget {
         ),
       );
     }
+    final design = KDesign.of(context);
     if (entries.isEmpty) {
+      final message = searching
+          ? '没有搜索结果'
+          : section == VaultNavigationSection.favorites
+          ? '没有收藏条目'
+          : '暂无条目';
       return Center(
-        child: Text(switch (section) {
-          VaultNavigationSection.favorites => '没有收藏条目',
-          _ => '没有匹配的条目',
-        }),
+        child: Padding(
+          padding: const EdgeInsets.all(KSpace.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(searching ? Icons.search_off : Icons.inbox_outlined,
+                  color: design.secondary, size: 28),
+              const SizedBox(height: KSpace.sm),
+              Text(message, style: design.typography.section, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
       );
     }
-    final design = KDesign.of(context);
     return ListView.builder(
+      key: PageStorageKey(scrollIdentity ?? 'entries'),
       primary: false,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       itemCount: entries.length,
@@ -221,6 +261,9 @@ class EntryListContent extends StatelessWidget {
                 ),
               ),
             buildRow(index, entry),
+            if (index + 1 < entries.length &&
+                section == entryOrderGroup(entries[index + 1], order))
+              Divider(height: 1, indent: design.metrics.workspaceRowIcon + 24),
           ],
         );
       },

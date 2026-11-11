@@ -90,10 +90,15 @@ void main() {
       expect(core.reads.length, 1);
       expect(core.reads.single['field'], 'Password');
       expect(core.reads.single['revision'], 0);
-      expect(core.copies.single, {
-        'context': 'synthetic-clipboard',
-        'text': 'synthetic-secret',
-      });
+      final write = core.copies.single;
+      expect(write['context'], 'synthetic-clipboard');
+      expect(write['text'], 'synthetic-secret');
+      expect(write['seconds'], 30);
+      expect(
+        (write['notAfterUnixSeconds'] as int) -
+            (write['notBeforeUnixSeconds'] as int),
+        30,
+      );
       expect(find.text('synthetic-secret'), findsNothing);
     },
   );
