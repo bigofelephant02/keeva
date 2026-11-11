@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,8 @@ class VaultSidebarPane extends StatelessWidget {
     this.onEntries,
     this.footer = const [],
     this.heading,
+    this.compact = false,
+    this.groupCount,
   });
 
   factory VaultSidebarPane.workspace({
@@ -29,6 +32,7 @@ class VaultSidebarPane extends StatelessWidget {
     required ValueChanged<String?> onSelect,
     required ValueChanged<String> onToggle,
     required int? favoriteCount,
+    bool compact = false,
     String? tag,
     VoidCallback? onFavorites,
     VoidCallback? onTags,
@@ -39,6 +43,8 @@ class VaultSidebarPane extends StatelessWidget {
     Widget? heading,
   }) => VaultSidebarPane(
     key: const Key('sidebar-pane'),
+    compact: compact,
+    groupCount: groups.where((group) => group.parent != null).length,
     onEntries: onEntries,
     sections: VaultSidebarSections(
       section: location.section,
@@ -47,6 +53,7 @@ class VaultSidebarPane extends StatelessWidget {
       onAll: () => onSelect(null),
       onFavorites: onFavorites,
       onTags: onTags,
+      compact: compact,
     ),
     groups: [
       ...vaultSidebarGroupRows<BridgeGroupSummary>(
@@ -69,6 +76,8 @@ class VaultSidebarPane extends StatelessWidget {
         onSelect: onSelect,
         onToggle: onToggle,
         onLoadMore: onLoadMore,
+        compact: compact,
+        hideRoot: true,
         decorate: dragScope == null
             ? null
             : (group, row) =>
@@ -83,37 +92,75 @@ class VaultSidebarPane extends StatelessWidget {
   final Widget? heading;
   final List<Widget> groups, footer;
   final VoidCallback? onEntries;
+  final bool compact;
+  final int? groupCount;
 
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainerLow,
     child: Padding(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: LayoutBuilder(
         builder: (context, bounds) {
           final header = [
             if (onEntries != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: KTextAction.icon(
-                  key: const Key('groups-to-list'),
-                  onPressed: onEntries,
-                  icon: const Icon(Icons.arrow_back),
-                  label: const Text('条目'),
-                ),
+                child: compact
+                    ? KIconButton(
+                        key: const Key('groups-to-list'),
+                        tooltip: '返回条目',
+                        onPressed: onEntries,
+                        icon: const Icon(Icons.arrow_back),
+                      )
+                    : KTextAction.icon(
+                        key: const Key('groups-to-list'),
+                        onPressed: onEntries,
+                        icon: const Icon(Icons.arrow_back),
+                        label: const Text('条目'),
+                      ),
               ),
             if (heading case final heading?) heading,
             sections,
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 15, 0, 6),
-              child: Text(
-                '分组',
-                style: KDesign.of(context).typography.caption
-                    .copyWith(color: KDesign.of(context).secondary),
-              ),
+            SizedBox(
+              height: 45,
+              child: compact
+                  ? Center(
+                      child: SizedBox(
+                        width: 24,
+                        child: Divider(
+                          color: KDesign.of(context).palette[KColorRole.border],
+                        ),
+                      ),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 17, 6, 5),
+                      child: Row(
+                        children: [
+                          Text(
+                            '分组',
+                            style: KDesign.of(context)
+                                .typography
+                                .workspaceListSection
+                                .copyWith(color: KDesign.of(context).secondary),
+                          ),
+                          const Spacer(),
+                          if (groupCount case final count?)
+                            Text(
+                              '$count',
+                              style: KDesign.of(context)
+                                  .typography
+                                  .workspaceListSection
+                                  .copyWith(
+                                    color: KDesign.of(context).secondary,
+                                  ),
+                            ),
+                        ],
+                      ),
+                    ),
             ),
           ];
-          final minimumHeight = MediaQuery.textScalerOf(context).scale(320);
+          final minimumHeight = MediaQuery.textScalerOf(context).scale(400);
           if (bounds.maxHeight < minimumHeight) {
             return ListView(
               primary: false,
@@ -121,7 +168,7 @@ class VaultSidebarPane extends StatelessWidget {
             );
           }
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ...header,
               Expanded(child: ListView(primary: false, children: groups)),
@@ -134,6 +181,179 @@ class VaultSidebarPane extends StatelessWidget {
   );
 }
 
+/// Brand and vault identities remain visible at both sidebar widths.
+class VaultSidebarIdentity extends StatelessWidget {
+  const VaultSidebarIdentity({
+    super.key,
+    required this.title,
+    required this.writable,
+    this.compact = false,
+  });
+
+  final String title;
+  final bool writable, compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final design = KDesign.of(context);
+    final name = title.trim().isEmpty ? '密码库' : title.trim();
+    final status = writable ? '可编辑' : '只读';
+    final mark = Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: design.palette[KColorRole.workspaceVaultIdentity],
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Text(
+        name.characters.first,
+        style: design.typography
+            .role(17, 22, FontWeight.w600)
+            .copyWith(color: design.palette[KColorRole.onWorkspaceVaultIdentity]),
+      ),
+    );
+    final statusDot = Container(
+      width: 5,
+      height: 5,
+      decoration: BoxDecoration(
+        color: design.palette[KColorRole.onWorkspaceSky],
+        shape: BoxShape.circle,
+      ),
+    );
+    return SizedBox(
+      height: MediaQuery.textScalerOf(context).scale(132),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 40,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  KTooltip(
+                    message: 'Keelune',
+                    child: Image.asset(
+                      'branding/keeplune-mark.png',
+                      width: 36,
+                      height: 36,
+                      filterQuality: FilterQuality.high,
+                      semanticLabel: 'Keelune',
+                    ),
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Text(
+                        'Keelune',
+                        maxLines: 1,
+                        style: design.typography
+                            .role(19, 26, FontWeight.w600)
+                            .copyWith(color: design.text, letterSpacing: -.4),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          KMenu<void>(
+            key: const Key('workspace-vault-identity'),
+            tooltip: '$name · $status',
+            position: PopupMenuPosition.under,
+            constraints: const BoxConstraints(minWidth: 240, maxWidth: 280),
+            style: ButtonStyle(
+              minimumSize: const WidgetStatePropertyAll(Size(0, 60)),
+              padding: WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: compact ? 0 : 4, vertical: 8),
+              ),
+              alignment: Alignment.centerLeft,
+              foregroundColor: WidgetStatePropertyAll(design.text),
+            ),
+            itemBuilder: (_) => [
+              KMenuItem<void>(
+                enabled: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        name,
+                        style: design.typography.workspaceVaultTitle.copyWith(
+                          color: design.text,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        writable
+                            ? '可以查看和编辑当前密码库。'
+                            : '当前文件只读，可以查看和复制。收藏保存在本机，不受此权限影响。',
+                        style: design.typography.caption.copyWith(
+                          color: design.secondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            child: compact
+                ? Center(
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        mark,
+                        Positioned(right: -1, bottom: -1, child: statusDot),
+                      ],
+                    ),
+                  )
+                : Row(
+                    children: [
+                      mark,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: design.typography.role(
+                                14,
+                                20,
+                                FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                statusDot,
+                                const SizedBox(width: 5),
+                                Text(
+                                  status,
+                                  style: design.typography.workspaceListSection
+                                      .copyWith(color: design.secondary),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class VaultSidebarItem extends StatelessWidget {
   const VaultSidebarItem({
     super.key,
@@ -144,34 +364,74 @@ class VaultSidebarItem extends StatelessWidget {
     this.onLongPress,
     this.selected = false,
     this.groupIndent,
+    this.compact = false,
+    this.tooltip,
   });
 
   final Widget title, leading;
   final Widget? trailing;
   final VoidCallback? onTap, onLongPress;
-  final bool selected;
+  final bool selected, compact;
   final double? groupIndent;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    return KItem(
-      minTileHeight: 47,
-      minVerticalPadding: 0,
-      visualDensity: VisualDensity.standard,
-      selectedTileColor: design.navigationSelection,
-      selectedColor: design.onNavigationSelection,
-      contentPadding: EdgeInsets.only(left: 2 + (groupIndent ?? 0), right: 8),
-      dense: groupIndent == null ? null : true,
-      minLeadingWidth: 32,
-      horizontalTitleGap: 10,
-      selected: selected,
-      title: title,
-      leading: leading,
-      trailing: trailing,
-      onTap: onTap,
-      onLongPress: onLongPress,
-    );
+    final label = tooltip;
+    final Widget control;
+    if (compact) {
+      control = Semantics(
+        label: label,
+        selected: selected,
+        child: KTextAction(
+          onPressed: onTap,
+          onLongPress: onLongPress,
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(44, 48)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+            ),
+            backgroundColor: WidgetStatePropertyAll(
+              selected ? design.navigationSelection : Colors.transparent,
+            ),
+            foregroundColor: WidgetStatePropertyAll(
+              selected ? design.onNavigationSelection : design.text,
+            ),
+          ),
+          child: ExcludeSemantics(child: leading),
+        ),
+      );
+    } else {
+      control = KItem(
+        minTileHeight: 48,
+        minVerticalPadding: 0,
+        visualDensity: VisualDensity.standard,
+        selectedTileColor: design.navigationSelection,
+        selectedColor: design.onNavigationSelection,
+        contentPadding: EdgeInsets.only(left: 6 + (groupIndent ?? 0), right: 6),
+        minLeadingWidth: 32,
+        horizontalTitleGap: 10,
+        selected: selected,
+        titleTextStyle: design.typography.workspaceNavigation.copyWith(
+          color: selected ? design.onNavigationSelection : design.text,
+        ),
+        title: title,
+        leading: leading,
+        trailing: trailing,
+        onTap: onTap,
+        onLongPress: onLongPress,
+      );
+    }
+    return label == null
+        ? control
+        : KTooltip(
+            message: label,
+            excludeFromSemantics: true,
+            triggerMode: onLongPress == null ? null : TooltipTriggerMode.manual,
+            child: control,
+          );
   }
 }
 
@@ -184,19 +444,24 @@ class VaultSidebarSections extends StatelessWidget {
     required this.onAll,
     required this.onFavorites,
     required this.onTags,
+    this.compact = false,
   });
 
   final VaultNavigationSection section;
   final String? tag;
   final int? favoriteCount;
   final VoidCallback? onAll, onFavorites, onTags;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       VaultSidebarItem(
         selected: section == VaultNavigationSection.all && tag == null,
+        compact: compact,
+        tooltip: '全部条目',
         leading: _SidebarGlyph(
           Icons.key_outlined,
           KColorRole.workspaceSky,
@@ -212,9 +477,10 @@ class VaultSidebarSections extends StatelessWidget {
           selected: section == VaultNavigationSection.favorites,
           count: count,
           onTap: onFavorites,
+          compact: compact,
         ),
       const SizedBox(height: 6),
-      VaultTagFilterItem(tag: tag, onTap: onTags),
+      VaultTagFilterItem(tag: tag, onTap: onTags, compact: compact),
     ],
   );
 }
@@ -225,9 +491,10 @@ class VaultFavoriteEntriesItem extends StatelessWidget {
     required this.selected,
     required this.count,
     required this.onTap,
+    this.compact = false,
   });
 
-  final bool selected;
+  final bool selected, compact;
   final int count;
   final VoidCallback? onTap;
 
@@ -235,6 +502,8 @@ class VaultFavoriteEntriesItem extends StatelessWidget {
   Widget build(BuildContext context) => VaultSidebarItem(
     key: const Key('favorites-filter'),
     selected: selected,
+    compact: compact,
+    tooltip: count == 0 ? '收藏' : '收藏 · $count 个条目',
     leading: _SidebarGlyph(
       Icons.star_rounded,
       KColorRole.workspaceRose,
@@ -417,6 +686,8 @@ List<Widget> vaultSidebarGroupRows<T>({
   required ValueChanged<String> onSelect,
   required ValueChanged<String> onToggle,
   VoidCallback? onLoadMore,
+  bool compact = false,
+  bool hideRoot = false,
   Widget Function(T, Widget)? decorate,
 }) {
   final rows = groups.map((group) => (source: group, row: describe(group)));
@@ -424,11 +695,14 @@ List<Widget> vaultSidebarGroupRows<T>({
     for (final item in visibleSidebarGroups(
       rows,
       depthOf: (item) => item.row.depth,
-      collapsed: (item) => collapsed.contains(item.row.id),
-    ))
+      collapsed: (item) =>
+          !(hideRoot && item.row.root) && collapsed.contains(item.row.id),
+    ).where((item) => !hideRoot || !item.row.root))
       _sidebarGroupRow(
         group: item.row,
         width: width,
+        compact: compact,
+        depthOffset: hideRoot ? 1 : 0,
         collapsed: collapsed.contains(item.row.id),
         selected: selected == item.row.id,
         writable: writable,
@@ -438,13 +712,21 @@ List<Widget> vaultSidebarGroupRows<T>({
         decorate: decorate == null ? null : (row) => decorate(item.source, row),
       ),
     if (onLoadMore != null)
-      KTextAction(onPressed: onLoadMore, child: const Text('更多分组')),
+      compact
+          ? KIconButton(
+              tooltip: '更多分组',
+              onPressed: onLoadMore,
+              icon: const Icon(Icons.more_horiz),
+            )
+          : KTextAction(onPressed: onLoadMore, child: const Text('更多分组')),
   ];
 }
 
 Widget _sidebarGroupRow({
   required SidebarGroup group,
   required double width,
+  required bool compact,
+  required int depthOffset,
   required bool collapsed,
   required bool selected,
   required bool writable,
@@ -458,8 +740,9 @@ Widget _sidebarGroupRow({
     id: group.id,
     name: group.name,
     path: group.path,
-    depth: group.depth,
+    depth: (group.depth - depthOffset).clamp(0, group.depth).toInt(),
     sidebarWidth: width,
+    compact: compact,
     root: group.root,
     recycleBin: group.recycleBin,
     collapsed: collapsed,
@@ -499,50 +782,97 @@ class VaultSidebarGroup extends StatelessWidget {
     this.onToggle,
     this.onLongPress,
     this.trailing,
+    this.compact = false,
   });
 
   final String id, name, path;
   final int depth;
   final double sidebarWidth;
-  final bool root, recycleBin, collapsed, selected;
+  final bool root, recycleBin, collapsed, selected, compact;
   final VoidCallback onSelect;
   final VoidCallback? onToggle, onLongPress;
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => VaultSidebarItem(
-    key: ValueKey('group-$id'),
-    selected: selected,
-    groupIndent: sidebarGroupIndent(depth, sidebarWidth),
-    leading: onToggle != null
-        ? KIconButton(
-            key: Key('group-disclosure-$id'),
-            tooltip: collapsed ? '展开分组' : '折叠分组',
-            onPressed: onToggle,
-            icon: Icon(
-              collapsed ? Icons.chevron_right : Icons.expand_more,
-              size: 18,
-            ),
-          )
-        : _SidebarGlyph(
-            recycleBin ? Icons.delete_outline : Icons.folder_outlined,
-            KColorRole.workspaceAmber,
-            KColorRole.onWorkspaceAmber,
+  Widget build(BuildContext context) {
+    final design = KDesign.of(context);
+    final label = name.trim().isEmpty ? '未命名分组' : name.trim();
+    // Stable colors aid navigation; no classification or content is changed.
+    final tone =
+        id.runes.fold<int>(
+          0,
+          (value, rune) => (value * 31 + rune) & 0x7fffffff,
+        ) %
+        3;
+    final (fill, ink) = switch (tone) {
+      0 => (KColorRole.workspaceAmber, KColorRole.onWorkspaceAmber),
+      1 => (KColorRole.workspaceMint, KColorRole.onWorkspaceMint),
+      _ => (KColorRole.workspaceRose, KColorRole.onWorkspaceRose),
+    };
+    final trailingWidth = (onToggle == null ? 0.0 : 28.0) +
+        (trailing == null ? 0.0 : design.metrics.target);
+    // Keep room for a label when a nested row has both controls.
+    final availableIndent = sidebarWidth - 32 - 12 - 42 -
+        math.max(32.0, trailingWidth + 10) - 24;
+    final indent = math.min(
+      sidebarGroupIndent(depth, sidebarWidth),
+      math.max(0.0, availableIndent),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: VaultSidebarItem(
+        key: ValueKey('group-$id'),
+        selected: selected,
+        compact: compact,
+        tooltip: path.isEmpty ? label : path,
+        groupIndent: indent,
+        leading: Container(
+          width: 32,
+          height: 32,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: design.palette[fill],
+            borderRadius: BorderRadius.circular(10),
           ),
-    title: KTooltip(
-      message: path,
-      triggerMode: onLongPress == null ? null : TooltipTriggerMode.manual,
-      child: Text(
-        name.isEmpty ? '密码库' : name,
-        style: root ? const TextStyle(fontWeight: FontWeight.w500) : null,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+          child: recycleBin
+              ? Icon(Icons.delete_outline, size: 20, color: design.palette[ink])
+              : Text(
+                  label.characters.first,
+                  style: design.typography.workspaceNavigation.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: design.palette[ink],
+                  ),
+                ),
+        ),
+        title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        onTap: onSelect,
+        onLongPress: onLongPress,
+        trailing: compact || (onToggle == null && trailing == null)
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onToggle != null)
+                    KIconButton(
+                      key: Key('group-disclosure-$id'),
+                      tooltip: collapsed ? '展开子分组' : '收起子分组',
+                      onPressed: onToggle,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 28,
+                        height: 32,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        collapsed ? Icons.chevron_right : Icons.expand_more,
+                        size: 18,
+                      ),
+                    ),
+                  if (trailing case final actions?) actions,
+                ],
+              ),
       ),
-    ),
-    onTap: onSelect,
-    onLongPress: onLongPress,
-    trailing: trailing,
-  );
+    );
+  }
 }
 
 double sidebarGroupIndent(int depth, double width) =>
@@ -604,15 +934,23 @@ Future<String?> chooseVaultTag(BuildContext context, String? current) async {
 }
 
 class VaultTagFilterItem extends StatelessWidget {
-  const VaultTagFilterItem({super.key, required this.tag, required this.onTap});
+  const VaultTagFilterItem({
+    super.key,
+    required this.tag,
+    required this.onTap,
+    this.compact = false,
+  });
 
   final String? tag;
   final VoidCallback? onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => VaultSidebarItem(
     key: const Key('tag-filter'),
     selected: tag != null,
+    compact: compact,
+    tooltip: tag == null ? '标签' : '标签：$tag',
     leading: _SidebarGlyph(
       Icons.label_outline,
       KColorRole.workspaceMint,
@@ -644,9 +982,15 @@ class _SidebarGlyph extends StatelessWidget {
         color: palette[fill],
         borderRadius: BorderRadius.circular(KRadius.control),
       ),
-      child: Center(child: glyph == null
-          ? Icon(icon, size: 21, color: palette[foreground])
-          : KEntryGlyphIcon(glyph: glyph!, size: 21, color: palette[foreground])),
+      child: Center(
+        child: glyph == null
+            ? Icon(icon, size: 21, color: palette[foreground])
+            : KEntryGlyphIcon(
+                glyph: glyph!,
+                size: 21,
+                color: palette[foreground],
+              ),
+      ),
     );
   }
 }

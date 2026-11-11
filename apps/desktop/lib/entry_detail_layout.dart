@@ -171,22 +171,36 @@ class EntryDetailHeader extends StatelessWidget {
         spacing: KSpace.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (showFavorite && editable)
-            KIconButton(
-              key: const Key('favorite-entry'),
-              tooltip: favoriteLabel,
-              onPressed: commands.callback(AppCommand.favoriteEntry),
-              style: favorite && commands.isEnabled(AppCommand.favoriteEntry)
-                  ? ButtonStyle(
-                      backgroundColor: WidgetStatePropertyAll(
-                        design.palette[KColorRole.favoriteContainer],
-                      ),
-                    )
-                  : null,
-              icon: Icon(
-                favorite ? Icons.star_rounded : Icons.star_border_rounded,
-                color: favorite ? design.palette[KColorRole.favorite] : null,
-                semanticLabel: favoriteLabel,
+          // Favorites are local metadata, available independently of vault
+          // write access. The command still owns busy/selection availability.
+          if (showFavorite)
+            Semantics(
+              toggled: favorite,
+              child: KIconButton(
+                key: const Key('favorite-entry'),
+                tooltip: favoriteLabel,
+                onPressed: commands.callback(AppCommand.favoriteEntry),
+                isSelected: favorite,
+                iconSize: 22,
+                color: favorite
+                    ? design.palette[KColorRole.favorite]
+                    : design.secondary,
+                style: ButtonStyle(
+                  fixedSize: WidgetStatePropertyAll(
+                    Size.square(design.metrics.target),
+                  ),
+                  backgroundColor: WidgetStatePropertyAll(
+                    design.palette[
+                      favorite
+                          ? KColorRole.favoriteContainer
+                          : KColorRole.workspaceActionSurface
+                    ],
+                  ),
+                ),
+                icon: Icon(
+                  favorite ? Icons.star_rounded : Icons.star_border_rounded,
+                  semanticLabel: favoriteLabel,
+                ),
               ),
             ),
           EntryDetailMoreMenu(

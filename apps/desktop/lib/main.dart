@@ -4319,22 +4319,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   ) {
     final writable = canWriteVault;
     final palette = KDesign.of(context).palette;
-    final toggle = SizedBox(
-      width: 36,
-      height: 36,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: KDesign.of(context).separator.withValues(alpha: .48),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: KIconButton(
-          key: const Key('workspace-sidebar'),
-          tooltip: layout.sidebarCollapsed ? '展开侧栏' : '收起侧栏',
-          icon: const Icon(Icons.view_sidebar_outlined, size: 20),
-          onPressed: commands.callback(AppCommand.toggleSidebar),
-        ),
-      ),
-    );
     final lockButton = DecoratedBox(
       decoration: BoxDecoration(
         color: palette[KColorRole.workspaceLock],
@@ -4352,107 +4336,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ),
       ),
     );
-    if (layout.sidebarCollapsed) {
-      Widget railItem({
-        required String tooltip,
-        required Widget icon,
-        required KColorRole fill,
-        required KColorRole ink,
-        required bool isSelected,
-        required VoidCallback? onPressed,
-      }) => Padding(
-        padding: const EdgeInsets.only(bottom: 5),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: palette[isSelected ? KColorRole.workspaceSky : fill],
-            borderRadius: BorderRadius.circular(KRadius.control),
-          ),
-          child: KIconButton(
-            tooltip: tooltip,
-            icon: icon,
-            color: palette[isSelected ? KColorRole.onWorkspaceSky : ink],
-            isSelected: isSelected,
-            onPressed: onPressed,
-          ),
-        ),
-      );
-      return Material(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              toggle,
-              const SizedBox(height: KSpace.md),
-              Expanded(
-                child: ListView(
-                  primary: false,
-                  children: [
-                    railItem(
-                      tooltip: '全部条目',
-                      fill: KColorRole.workspaceSky,
-                      ink: KColorRole.onWorkspaceSky,
-                      icon: const KEntryGlyphIcon(glyph: KEntryGlyph.login, size: 22),
-                      isSelected:
-                          sidebarLocation.section ==
-                              VaultNavigationSection.all &&
-                          tagFilter == null,
-                      onPressed: () => chooseGroup(null),
-                    ),
-                    railItem(
-                      tooltip: '收藏',
-                      fill: KColorRole.workspaceRose,
-                      ink: KColorRole.onWorkspaceRose,
-                      icon: const Icon(Icons.star_rounded),
-                      isSelected:
-                          sidebarLocation.section ==
-                          VaultNavigationSection.favorites,
-                      onPressed: busy || editing
-                          ? null
-                          : () => selectSidebarSection(
-                              VaultNavigationSection.favorites,
-                            ),
-                    ),
-                    railItem(
-                      tooltip: '标签',
-                      fill: KColorRole.workspaceMint,
-                      ink: KColorRole.onWorkspaceMint,
-                      icon: const Icon(Icons.label_outline),
-                      isSelected: tagFilter != null,
-                      onPressed: busy || editing ? null : filterByTag,
-                    ),
-                    for (final group in visibleSidebarGroups(
-                      groupList.groups,
-                      depthOf: (group) => group.depth,
-                      collapsed: (group) => collapsedGroups.contains(group.id),
-                    ))
-                      railItem(
-                        fill: KColorRole.workspaceAmber,
-                        ink: KColorRole.onWorkspaceAmber,
-                        tooltip: group.name.isEmpty ? '密码库' : group.name,
-                        icon: Icon(
-                          group.recycleBin
-                              ? Icons.delete_outline
-                              : Icons.folder_outlined,
-                        ),
-                        isSelected: sidebarLocation.group == group.id,
-                        onPressed: () => chooseGroup(group.id),
-                      ),
-                  ],
-                ),
-              ),
-              if (showAppActions)
-                VaultAppActions(
-                  commands: commands,
-                  inWorkspace: true,
-                  compact: true,
-                ),
-              lockButton,
-            ],
-          ),
-        ),
-      );
-    }
     return VaultSidebarPane.workspace(
       location: sidebarLocation,
       tag: tagFilter,
@@ -4471,63 +4354,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onToggle: navigationController.toggleGroup,
       dragScope: () => (operation: operation, session: token),
       onLoadMore: groupList.hasMore ? () => loadGroups(more: true) : null,
-      heading: Padding(
-        padding: const EdgeInsets.only(bottom: KSpace.md),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!layout.narrow) ...[toggle, const SizedBox(width: KSpace.sm)],
-            Image.asset('branding/keeplune-mark.png', width: 32, height: 32),
-            const SizedBox(width: KSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  KTooltip(
-                    message: title,
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: KDesign.of(context).typography.workspaceVaultTitle,
-                    ),
-                  ),
-                  SizedBox(
-                    height: 22,
-                    child: writable
-                        ? null
-                        : Align(
-                            alignment: Alignment.centerLeft,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: palette[KColorRole.workspaceSky],
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                ),
-                                child: Text(
-                                  '只读',
-                                  maxLines: 1,
-                                  style: KDesign.of(context).typography.caption
-                                      .copyWith(
-                                        color:
-                                            palette[KColorRole.onWorkspaceSky],
-                                      ),
-                                ),
-                              ),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      compact: layout.sidebarCollapsed,
+      heading: VaultSidebarIdentity(
+        title: title,
+        writable: writable,
+        compact: layout.sidebarCollapsed,
       ),
       footer: [
-        if (writable)
+        if (writable && !layout.sidebarCollapsed)
           KTextAction.icon(
             key: const Key('new-group'),
             onPressed:
@@ -4540,8 +4374,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             icon: const Icon(Icons.create_new_folder_outlined),
             label: const Text('新建分组'),
           ),
-        if (dirty) const Text('有未保存的修改'),
-        if (!layout.narrow)
+        if (dirty)
+          if (layout.sidebarCollapsed)
+            const KTooltip(
+              message: '有未保存的修改',
+              child: Icon(Icons.edit_outlined, size: 18),
+            )
+          else
+            const Text('有未保存的修改'),
+        if (layout.sidebarCollapsed) ...[
+          if (showAppActions)
+            VaultAppActions(commands: commands, inWorkspace: true, compact: true),
+          Center(child: lockButton),
+        ] else if (!layout.narrow)
           Row(
             children: [
               lockButton,
@@ -4571,10 +4416,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  Widget entryListPane(VoidCallback? onGroups) {
+  Widget entryListPane(VaultWorkspaceLayout layout, VoidCallback? onGroups) {
     final shown = entries;
     return EntryListPane.workspace(
       onGroups: onGroups,
+      leading: layout.narrow
+          ? null
+          : KIconButton(
+              key: const Key('workspace-sidebar'),
+              tooltip: layout.sidebarCollapsed ? '展开侧栏' : '收起侧栏',
+              constraints: const BoxConstraints.tightFor(width: 32, height: 36),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.view_sidebar_outlined, size: 20),
+              onPressed: commands.callback(AppCommand.toggleSidebar),
+            ),
       onCreate: commands.callback(AppCommand.newEntry),
       section: sidebarLocation.section,
       tag: tagFilter,
@@ -4687,7 +4542,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     sidebar: (_, layout, onEntries) => sidebarPane(
       layout, navigation.collapsedGroups, onEntries, title, !services.hasSystemAppMenu,
     ),
-    entries: (_, _, onGroups) => entryListPane(onGroups),
+    entries: (_, layout, onGroups) => entryListPane(layout, onGroups),
     inspectorFocus: inspectorActionFocus,
     inspector: (_) => workspaceOpen ? entryEditor() : selectedReadingPane(),
   );

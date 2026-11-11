@@ -1540,10 +1540,11 @@ void main() {
       });
     }
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('group-disclosure-depth-0')));
+    expect(find.byKey(const ValueKey('group-depth-0')), findsNothing);
+    await tester.tap(find.byKey(const Key('group-disclosure-depth-1')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('group-depth-1')), findsNothing);
-    await tester.tap(find.byKey(const Key('group-disclosure-depth-0')));
+    expect(find.byKey(const ValueKey('group-depth-2')), findsNothing);
+    await tester.tap(find.byKey(const Key('group-disclosure-depth-1')));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView).first, const Offset(0, -330));
     await tester.pumpAndSettle();
@@ -4693,7 +4694,10 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failSave = true;
       await prepare(tester, core);
-      await tester.tap(find.byKey(const ValueKey('group-root')));
+      await tester.tap(find.descendant(
+        of: find.byKey(const Key('sidebar-pane')),
+        matching: find.text('全部条目'),
+      ));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('new-entry')));
       await tester.pumpAndSettle();
@@ -5510,7 +5514,13 @@ void main() {
     await tester.tap(find.byKey(const Key('favorite-entry')));
     await tester.pumpAndSettle();
     expect(core.favorites, {'synthetic-id'});
-    expect(find.byIcon(Icons.star), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('favorite-entry')),
+        matching: find.byIcon(Icons.star_rounded),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('favorites-filter')));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic title'), findsOneWidget);

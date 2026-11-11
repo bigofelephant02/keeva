@@ -4,6 +4,8 @@
 
 当前接续重点是 Android 欢迎页到解锁的闭环。共享 Flutter 页面和 Rust 认证已在用，Android 原生遮蔽输入与恢复目录读取已接入。包含这两项的 Release APK 已在 API 37 模拟器启动，主密码输入和完整普通解锁仍待用户验证。欢迎页的仅新建目标授权待接入，恢复续存和 SAF 安全回写也是独立缺口。
 
+Dashboard 侧栏收放、只读收藏和列表分段已按 [确认稿](../design/reference/dashboard-navigation-review.html) 实现到共享 Flutter，待用户验证。详见 [设计交接](../design/FLUTTER_DESIGN_HANDOFF.md)。
+
 继续沿 Flutter 交互、Rust 业务、平台原子能力的边界推进。缺失能力保留明确的错误和 TODO；不可绕过文件授权、事务和撤销门禁。平台验证以用户要求为准，构建与启动记录不替代产品验收。
 
 逐次实现与证据见 [进度记录](progress.md)。旧交接及旧「当前实现」汇总见 [历史交接](../archive/specification-history/AGENT_HANDOFF.md) 和 [2026-11-02 快照](../archive/specification-history/current-implementation.md)。

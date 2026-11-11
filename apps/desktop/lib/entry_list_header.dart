@@ -14,6 +14,7 @@ class EntryListHeader extends StatelessWidget {
     required this.onSearch,
     required this.sort,
     required this.onSort,
+    this.leading,
     this.searchFocus,
     this.onNavigate,
     this.onAll,
@@ -26,6 +27,7 @@ class EntryListHeader extends StatelessWidget {
   final TextEditingController search;
   final ValueChanged<String> onSearch;
   final EntryListSort sort;
+  final Widget? leading;
   final ValueChanged<EntryOrder>? onSort;
   final FocusNode? searchFocus;
   final ValueChanged<int>? onNavigate;
@@ -98,22 +100,38 @@ class EntryListHeader extends StatelessWidget {
             KSpace.lg,
             0,
           ),
-          child: Row(
-            children: [
-              Expanded(child: Text(title, style: design.typography.title)),
-              if (!design.profile.touch && onCreate != null)
-                KButton(
-                  '新建',
-                  key: const Key('new-entry'),
-                  kind: KButtonKind.primary,
-                  colors: (
-                    design.palette[KColorRole.workspaceAmber],
-                    design.palette[KColorRole.onWorkspaceAmber],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Row(
+              children: [
+                if (leading case final control?) ...[
+                  control,
+                  const SizedBox(width: KSpace.sm),
+                ],
+                Expanded(
+                  child: Text(
+                    title,
+                    style: design.profile.touch
+                        ? design.typography.title
+                        : design.typography.workspaceListHeading,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  icon: Icons.add,
-                  onPressed: onCreate,
                 ),
-            ],
+                if (!design.profile.touch && onCreate != null)
+                  KButton(
+                    '新建',
+                    key: const Key('new-entry'),
+                    kind: KButtonKind.primary,
+                    colors: (
+                      design.palette[KColorRole.workspaceAmber],
+                      design.palette[KColorRole.onWorkspaceAmber],
+                    ),
+                    icon: Icons.add,
+                    onPressed: onCreate,
+                  ),
+              ],
+            ),
           ),
         ),
         Padding(

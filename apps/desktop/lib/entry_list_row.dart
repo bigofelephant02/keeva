@@ -34,6 +34,7 @@ class EntryListPane extends StatelessWidget {
     required int total,
     required int offset,
     required bool compact,
+    Widget? leading,
     Set<String> favorites = const {},
     Object? scrollIdentity,
     VoidCallback? onAll,
@@ -77,6 +78,7 @@ class EntryListPane extends StatelessWidget {
     return EntryListPane(
       onGroups: onGroups,
       header: EntryListHeader(
+        leading: leading,
         section: section,
         tag: tag,
         search: search,
@@ -296,6 +298,7 @@ class EntryListContent extends StatelessWidget {
         ),
       );
     }
+    final groups = [for (final entry in entries) entryOrderGroup(entry, order)];
     return ListView.builder(
       key: PageStorageKey(scrollIdentity ?? 'entries'),
       primary: false,
@@ -303,11 +306,29 @@ class EntryListContent extends StatelessWidget {
       itemCount: entries.length,
       itemBuilder: (_, index) {
         final entry = entries[index];
+        final startsGroup = index == 0 || groups[index] != groups[index - 1];
+        final continuesGroup = index + 1 < entries.length &&
+            groups[index] == groups[index + 1];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (startsGroup) ...[
+              if (index > 0) const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 9, 8, 5),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    groups[index],
+                    style: design.typography.workspaceListSection.copyWith(
+                      color: design.secondary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
             buildRow(index, entry),
-            if (index + 1 < entries.length)
+            if (continuesGroup)
               Divider(height: 1, indent: KSpace.sm, endIndent: KSpace.sm,
                 color: design.separator.withValues(alpha: .45)),
           ],
