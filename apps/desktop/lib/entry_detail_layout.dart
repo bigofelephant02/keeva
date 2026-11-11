@@ -155,7 +155,8 @@ class EntryDetailHeader extends StatelessWidget {
               message: editTooltip,
               child: KButton(
                 '编辑',
-                kind: KButtonKind.accentTonal,
+                kind: KButtonKind.secondary,
+                colors: (design.background, design.text),
                 key: const Key('edit-entry-workspace'),
                 onPressed: commands.callback(AppCommand.editEntry),
                 icon: Icons.edit_outlined,
@@ -392,6 +393,7 @@ class EntryDetailReadingPane extends StatelessWidget {
       entryType: entryType,
       iconIndex: iconIndex,
       bytes: snapshot.icon,
+      entryId: entryId,
       size: 56,
     );
     if (buildEditor != null) return buildEditor(avatar);

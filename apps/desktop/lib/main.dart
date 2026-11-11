@@ -4193,6 +4193,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Widget entryIcon({double size = 40}) => EntryAvatar(
     title: selectedTitle ?? '',
+    entryId: selected,
     bytes: selectedIconBytes,
     size: size,
     entryType: selectedEntrySummary?['entryType'] as String?,

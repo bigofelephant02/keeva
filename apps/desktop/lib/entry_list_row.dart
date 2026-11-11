@@ -175,6 +175,7 @@ class EntryListRow extends StatelessWidget {
         id: entry['id'] as String,
         avatar: (bytes) => EntryAvatar(
           title: title ?? '',
+          entryId: entry['id'] as String?,
           entryType: entry['entryType'] as String?,
           iconIndex: entry['iconIndex'] as int?,
           bytes: bytes ?? iconBytes,

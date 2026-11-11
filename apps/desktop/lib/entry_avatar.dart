@@ -8,12 +8,14 @@ class EntryAvatar extends StatelessWidget {
     super.key,
     required this.title,
     this.bytes,
+    this.entryId,
     this.size = 36,
     this.entryType,
     this.iconIndex,
     this.username,
   });
   final String title;
+  final String? entryId;
   final Uint8List? bytes;
   final double size;
   final String? entryType, username;
@@ -42,7 +44,7 @@ class EntryAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = KEntryIcon(size: size, glyph: _glyph);
+    final fallback = KEntryIcon(size: size, glyph: _glyph, identity: entryId ?? title);
     final image = bytes;
     if (image == null || image.isEmpty) return fallback;
     return Image.memory(

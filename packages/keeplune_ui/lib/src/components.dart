@@ -89,17 +89,25 @@ enum KEntryGlyph {
 }
 
 class KEntryIcon extends StatelessWidget {
-  const KEntryIcon({super.key, required this.size, required this.glyph, this.image});
+  const KEntryIcon({super.key, required this.size, required this.glyph, this.image, this.identity});
 
   final double size;
   final KEntryGlyph glyph;
   final Widget? image;
+  final String? identity;
 
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    final tones = mcu.TonalPalette.fromHct(mcu.Hct.fromInt(glyph.seed));
-    final ink = Color(tones.get(design.dark ? 86 : 32));
+    const seeds = [0xffee438e, 0xff00ab98, 0xffef8723];
+    var hash = 0;
+    for (final unit in (identity ?? '').codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    final seed = identity == null ? glyph.seed : seeds[hash % seeds.length];
+    final tones = mcu.TonalPalette.fromHct(mcu.Hct.fromInt(seed));
+    final ink = Color(tones.get(design.dark ? 88 : 34));
+    final highlight = Color(tones.get(design.dark ? 48 : 73));
     final fill = image == null
         ? Color(tones.get(design.dark ? 24 : 93))
         : design.background;
@@ -116,7 +124,25 @@ class KEntryIcon extends StatelessWidget {
           ),
         ),
         alignment: Alignment.center,
-        child: image ?? Icon(glyph.icon, size: size * .55, color: ink),
+        child: image ?? Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              left: size * .14,
+              top: size * .14,
+              child: SizedBox.square(
+                dimension: size * .38,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: highlight,
+                  ),
+                ),
+              ),
+            ),
+            Icon(glyph.icon, size: size * .58, color: ink),
+          ],
+        ),
       ),
     );
   }
@@ -233,12 +259,14 @@ class KButton extends StatelessWidget {
     this.busy = false,
     this.autofocus = false,
     this.disabledFill,
+    this.colors,
   });
   final String label;
   final VoidCallback? onPressed;
   final KButtonKind kind;
   final IconData? icon;
   final Color? disabledFill;
+  final (Color background, Color foreground)? colors;
   final bool busy, autofocus;
   @override
   Widget build(BuildContext context) {
@@ -251,6 +279,8 @@ class KButton extends StatelessWidget {
     final disabled = onPressed == null && !busy;
     final foreground = disabled
         ? d.disabled
+        : colors != null
+        ? colors!.$2
         : filled
         ? d.onAccent
         : accentTonal
@@ -336,6 +366,7 @@ class KButton extends StatelessWidget {
         backgroundColor: WidgetStatePropertyAll(
           disabled && disabledFill != null ? disabledFill!
           : disabled && (filled || secondary || accentTonal) ? d.navigation
+          : colors != null ? colors!.$1
           : filled ? d.actionFill
           : accentTonal ? d.primaryContainer
           : secondary ? d.secondaryContainer
