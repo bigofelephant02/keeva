@@ -150,7 +150,7 @@ class EntryDetailHeader extends StatelessWidget {
       title: title,
       subtitle: subtitle,
       locationSegments: locationSegments,
-      primaryAction: !recycled
+      primaryAction: editable && !recycled
           ? KTooltip(
               message: editTooltip,
               child: KButton(
@@ -167,7 +167,7 @@ class EntryDetailHeader extends StatelessWidget {
         spacing: KSpace.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (showFavorite)
+          if (showFavorite && editable)
             KIconButton(
               key: const Key('favorite-entry'),
               tooltip: favoriteLabel,
@@ -393,7 +393,7 @@ class EntryDetailReadingPane extends StatelessWidget {
       iconIndex: iconIndex,
       bytes: snapshot.icon,
       entryId: entryId,
-      size: 56,
+      size: 62,
     );
     if (buildEditor != null) return buildEditor(avatar);
     final fields = detail.fields;

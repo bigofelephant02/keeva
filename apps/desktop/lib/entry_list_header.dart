@@ -90,7 +90,7 @@ class EntryListHeader extends StatelessWidget {
           child: Row(
             children: [
               Expanded(child: Text(title, style: design.typography.title)),
-              if (!design.profile.touch)
+              if (!design.profile.touch && onCreate != null)
                 KButton('新建', key: const Key('new-entry'), kind: KButtonKind.primary,
                   colors: (design.palette[KColorRole.warningContainer],
                     design.palette[KColorRole.onWarningContainer]),
@@ -128,12 +128,13 @@ class EntryListHeader extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
+                  backgroundColor: WidgetStatePropertyAll(design.background),
                   overlayColor: WidgetStatePropertyAll(
                     design.text.withValues(alpha: .04),
                   ),
                 ),
                 splashRadius: 18,
-                icon: const Icon(Icons.sort, size: 18),
+                icon: const Icon(Icons.tune, size: 20),
                 enabled: onSort != null,
                 onSelected: onSort,
                 itemBuilder: (_) => [

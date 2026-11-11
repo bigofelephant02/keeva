@@ -87,7 +87,7 @@ class VaultSidebarPane extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainerLow,
     child: Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(20),
       child: LayoutBuilder(
         builder: (context, bounds) {
           final header = [
@@ -148,7 +148,7 @@ class VaultSidebarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
     return KItem(
-      minTileHeight: 38,
+      minTileHeight: 47,
       minVerticalPadding: 0,
       visualDensity: VisualDensity.standard,
       selectedTileColor: design.navigationSelection,
@@ -189,7 +189,7 @@ class VaultSidebarSections extends StatelessWidget {
     children: [
       VaultSidebarItem(
         selected: section == VaultNavigationSection.all && tag == null,
-        leading: _SidebarGlyph(Icons.key_outlined, KColorRole.secondaryContainer, KColorRole.onSecondaryContainer),
+        leading: _SidebarGlyph(Icons.key_outlined, KColorRole.workspaceSky, KColorRole.onWorkspaceSky),
         title: const Text('全部条目'),
         onTap: onAll,
       ),
@@ -201,7 +201,6 @@ class VaultSidebarSections extends StatelessWidget {
         ),
       VaultTagFilterItem(tag: tag, onTap: onTags),
       const SizedBox(height: 8),
-      const Divider(height: 1),
       const SizedBox(height: 8),
     ],
   );
@@ -223,7 +222,7 @@ class VaultFavoriteEntriesItem extends StatelessWidget {
   Widget build(BuildContext context) => VaultSidebarItem(
     key: const Key('favorites-filter'),
     selected: selected,
-    leading: _SidebarGlyph(Icons.star_outline, KColorRole.favoriteContainer, KColorRole.favorite),
+    leading: _SidebarGlyph(Icons.star_rounded, KColorRole.workspaceRose, KColorRole.onWorkspaceRose),
     title: const Text('收藏'),
     trailing: count == 0 ? null : Text('$count'),
     onTap: onTap,
@@ -583,7 +582,7 @@ class VaultTagFilterItem extends StatelessWidget {
   Widget build(BuildContext context) => VaultSidebarItem(
     key: const Key('tag-filter'),
     selected: tag != null,
-    leading: _SidebarGlyph(Icons.label_outline, KColorRole.successContainer, KColorRole.onSuccessContainer),
+    leading: _SidebarGlyph(Icons.label_outline, KColorRole.workspaceMint, KColorRole.onWorkspaceMint),
     title: Text(
       tag == null ? '标签' : '标签：$tag',
       overflow: TextOverflow.ellipsis,

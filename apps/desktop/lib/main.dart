@@ -4383,8 +4383,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 tooltip: '锁定密码库',
                 icon: const Icon(Icons.lock_outline),
                 style: ButtonStyle(
-                  backgroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.secondaryContainer]),
-                  foregroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.onSecondaryContainer]),
+                  backgroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.workspaceSky]),
+                  foregroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.onWorkspaceSky]),
                 ),
                 onPressed: commands.callback(AppCommand.lock),
               ),

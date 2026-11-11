@@ -122,16 +122,7 @@ class EntryListPane extends StatelessWidget {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(KRadius.row),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border.all(color: KDesign.of(context).separator),
-                  borderRadius: BorderRadius.circular(KRadius.row),
-                ),
-                child: content,
-              ),
-            ),
+            child: content,
           ),
         ),
         footer,
@@ -308,7 +299,7 @@ class EntryListContent extends StatelessWidget {
     return ListView.builder(
       key: PageStorageKey(scrollIdentity ?? 'entries'),
       primary: false,
-      padding: const EdgeInsets.symmetric(horizontal: KSpace.xs, vertical: KSpace.xs),
+      padding: EdgeInsets.zero,
       itemCount: entries.length,
       itemBuilder: (_, index) {
         final entry = entries[index];
@@ -317,7 +308,7 @@ class EntryListContent extends StatelessWidget {
           children: [
             buildRow(index, entry),
             if (index + 1 < entries.length)
-              Divider(height: 1, indent: design.metrics.workspaceRowIcon + 24),
+              Divider(height: 1, color: design.separator.withValues(alpha: .55)),
           ],
         );
       },

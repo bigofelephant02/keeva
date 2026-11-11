@@ -44,6 +44,12 @@ enum KColorRole {
   success,
   successContainer,
   onSuccessContainer,
+  workspaceSky,
+  onWorkspaceSky,
+  workspaceRose,
+  onWorkspaceRose,
+  workspaceMint,
+  onWorkspaceMint,
   scrim,
   shadow,
 }
@@ -143,6 +149,12 @@ class KPalette {
         KColorRole.success: success.primary,
         KColorRole.successContainer: success.primaryContainer,
         KColorRole.onSuccessContainer: success.onPrimaryContainer,
+        KColorRole.workspaceSky: neutral(0xffe2f3ff, 0xff24475d),
+        KColorRole.onWorkspaceSky: neutral(0xff176399, 0xffb5e3ff),
+        KColorRole.workspaceRose: neutral(0xffffe9ed, 0xff633541),
+        KColorRole.onWorkspaceRose: neutral(0xffa23752, 0xffffbdcc),
+        KColorRole.workspaceMint: neutral(0xffdff8f5, 0xff214b49),
+        KColorRole.onWorkspaceMint: neutral(0xff166970, 0xffa3e9e4),
         KColorRole.scrim: c.scrim.withValues(alpha: dark ? .60 : .40),
         KColorRole.shadow: c.shadow.withValues(alpha: dark ? .40 : .14),
         if (product) ...{
@@ -163,12 +175,12 @@ class KPalette {
           KColorRole.separator: neutral(0xffdce2ee, 0xff343e53),
           KColorRole.selection: contrast
               ? neutral(0xffdbe3ff, 0xff405184)
-              : neutral(0xffe8e6ff, 0xff303e67),
+              : neutral(0xffe2f3ff, 0xff303e67),
           KColorRole.navigationSelection: contrast
               ? neutral(0xffdbe3ff, 0xff405184)
-              : neutral(0xffe8e6ff, 0xff303e67),
+              : neutral(0xffe2f3ff, 0xff303e67),
           KColorRole.onSelection: neutral(0xff20283d, 0xffedf0fa),
-          KColorRole.onNavigationSelection: neutral(0xff283f9c, 0xffedf0fa),
+          KColorRole.onNavigationSelection: neutral(0xff19577f, 0xffedf0fa),
           KColorRole.accent: contrast
               ? neutral(0xff384da8, 0xffdbe2ff)
               : neutral(0xff4d5ed2, 0xffbcc8ff),
@@ -176,8 +188,8 @@ class KPalette {
               ? neutral(0xff384da8, 0xffdbe2ff)
               : neutral(0xff4d5ed2, 0xffbcc8ff),
           KColorRole.onAccent: neutral(0xffffffff, 0xff17244e),
-          KColorRole.primaryContainer: neutral(0xffe8e6ff, 0xff303e67),
-          KColorRole.onPrimaryContainer: neutral(0xff283f9c, 0xffedf0fa),
+          KColorRole.primaryContainer: neutral(0xffe2f3ff, 0xff303e67),
+          KColorRole.onPrimaryContainer: neutral(0xff19577f, 0xffedf0fa),
           KColorRole.focus: neutral(0xff4d5ed2, 0xffbcc8ff),
         },
         if (curated) ...{
