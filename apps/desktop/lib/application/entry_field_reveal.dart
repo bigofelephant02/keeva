@@ -11,7 +11,6 @@ class EntryFieldReveal {
 
   String? value(String field) => _values[field];
   bool isReading(String field) => _pending.contains(field);
-  bool get hasRevealedFields => _values.isNotEmpty;
 
   Future<void> toggle(
     String field, {

@@ -16,6 +16,7 @@ class VaultSidebarPane extends StatelessWidget {
     required this.groups,
     this.onEntries,
     this.footer = const [],
+    this.heading,
   });
 
   factory VaultSidebarPane.workspace({
@@ -35,6 +36,7 @@ class VaultSidebarPane extends StatelessWidget {
     VoidCallback? onLoadMore,
     Object? Function()? dragScope,
     List<Widget> footer = const [],
+    Widget? heading,
   }) => VaultSidebarPane(
     key: const Key('sidebar-pane'),
     onEntries: onEntries,
@@ -73,31 +75,22 @@ class VaultSidebarPane extends StatelessWidget {
       ),
     ],
     footer: footer,
+    heading: heading,
   );
 
   final VaultSidebarSections sections;
+  final Widget? heading;
   final List<Widget> groups, footer;
   final VoidCallback? onEntries;
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainer,
+    color: Theme.of(context).colorScheme.surfaceContainerLow,
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: LayoutBuilder(
         builder: (context, bounds) {
           final header = [
-            if (!KDesign.of(context).profile.touch)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(KSpace.sm, KSpace.sm, KSpace.sm, KSpace.lg),
-                child: Row(
-                  children: [
-                    Image.asset('branding/keeplune-mark.png', width: 36, height: 36),
-                    const SizedBox(width: KSpace.md),
-                    Expanded(child: Text('Keelune', style: KDesign.of(context).typography.title)),
-                  ],
-                ),
-              ),
             if (onEntries != null)
               Align(
                 alignment: Alignment.centerLeft,
@@ -108,6 +101,7 @@ class VaultSidebarPane extends StatelessWidget {
                   label: const Text('条目'),
                 ),
               ),
+            if (heading case final heading?) heading,
             sections,
             Padding(
               padding: const EdgeInsets.fromLTRB(KSpace.md, KSpace.sm, KSpace.md, KSpace.xs),
@@ -195,7 +189,7 @@ class VaultSidebarSections extends StatelessWidget {
     children: [
       VaultSidebarItem(
         selected: section == VaultNavigationSection.all && tag == null,
-        leading: const Icon(Icons.key_outlined),
+        leading: _SidebarGlyph(Icons.key_outlined, KColorRole.secondaryContainer, KColorRole.onSecondaryContainer),
         title: const Text('全部条目'),
         onTap: onAll,
       ),
@@ -229,7 +223,7 @@ class VaultFavoriteEntriesItem extends StatelessWidget {
   Widget build(BuildContext context) => VaultSidebarItem(
     key: const Key('favorites-filter'),
     selected: selected,
-    leading: const Icon(Icons.star_outline),
+    leading: _SidebarGlyph(Icons.star_outline, KColorRole.favoriteContainer, KColorRole.favorite),
     title: const Text('收藏'),
     trailing: count == 0 ? null : Text('$count'),
     onTap: onTap,
@@ -589,11 +583,32 @@ class VaultTagFilterItem extends StatelessWidget {
   Widget build(BuildContext context) => VaultSidebarItem(
     key: const Key('tag-filter'),
     selected: tag != null,
-    leading: const Icon(Icons.label_outline),
+    leading: _SidebarGlyph(Icons.label_outline, KColorRole.successContainer, KColorRole.onSuccessContainer),
     title: Text(
       tag == null ? '标签' : '标签：$tag',
       overflow: TextOverflow.ellipsis,
     ),
     onTap: onTap,
   );
+}
+
+class _SidebarGlyph extends StatelessWidget {
+  const _SidebarGlyph(this.icon, this.fill, this.foreground);
+
+  final IconData icon;
+  final KColorRole fill, foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = KDesign.of(context).palette;
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: palette[fill],
+        borderRadius: BorderRadius.circular(KRadius.control),
+      ),
+      child: Icon(icon, size: 19, color: palette[foreground]),
+    );
+  }
 }

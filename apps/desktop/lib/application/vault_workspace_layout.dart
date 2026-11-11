@@ -376,24 +376,15 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
           widget.navigation.pane != NavigationPane.detail &&
           showPane != null &&
           commands != null;
-      final body = Column(
+      final content = Column(
         children: [
-          ...widget.notices,
-          if (_widthStorageError case final message?)
-            KNotice(
-              message,
-              kind: KNoticeKind.error,
-              action: KTextAction(
-                onPressed: () => setState(() => _widthStorageError = null),
-                child: const Text('关闭'),
-              ),
-            ),
           if (commands != null)
             VaultWorkspaceToolbar(
               title: widget.toolbarTitle ?? '密码库',
               commands: commands,
               showAppActions: widget.showAppActions,
               compact: layout.narrow,
+              sidebarVisible: visible.sidebar && !layout.narrow,
               compactNavigation: compactNavigation,
               returnFrom: returnFrom,
               onBack: layout.narrow && widget.editorOpen
@@ -407,6 +398,38 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
               onShowPane: showPane!,
               settings: commands!.callback(AppCommand.settings),
               showSettings: widget.showAppActions,
+            ),
+        ],
+      );
+      final body = Stack(
+        children: [
+          Positioned.fill(child: content),
+          if (widget.notices.isNotEmpty || _widthStorageError != null)
+            Positioned(
+              top: KSpace.sm,
+              left: KSpace.md,
+              right: KSpace.md,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ...widget.notices,
+                      if (_widthStorageError case final message?)
+                        KNotice(
+                          message,
+                          kind: KNoticeKind.error,
+                          action: KTextAction(
+                            onPressed: () => setState(() => _widthStorageError = null),
+                            child: const Text('关闭'),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
         ],
       );
@@ -473,13 +496,14 @@ class VaultWorkspaceToolbar extends StatelessWidget
     this.showAppActions = false,
     this.compact = false,
     this.compactNavigation = false,
+    this.sidebarVisible = false,
   });
 
   final String title;
   final NavigationPane? returnFrom;
   final ActionRegistry commands;
   final VoidCallback? onBack;
-  final bool showAppActions, compact, compactNavigation;
+  final bool showAppActions, compact, compactNavigation, sidebarVisible;
 
   @override
   Size get preferredSize => const Size.fromHeight(48);
@@ -511,6 +535,9 @@ class VaultWorkspaceToolbar extends StatelessWidget
                         onBack ?? commands.callback(AppCommand.toggleSidebar),
                   ),
                   const SizedBox(width: 8),
+                  if (sidebarVisible)
+                    const Spacer()
+                  else
                   Expanded(
                     child: Text(
                       switch (returnFrom) {
@@ -530,6 +557,7 @@ class VaultWorkspaceToolbar extends StatelessWidget
                       icon: const Icon(Icons.add),
                       onPressed: commands.callback(AppCommand.newEntry),
                     ),
+                  if (!sidebarVisible)
                   Semantics(
                     container: true,
                     button: true,

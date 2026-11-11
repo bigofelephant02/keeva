@@ -92,7 +92,8 @@ class EntryListHeader extends StatelessWidget {
               Expanded(child: Text(title, style: design.typography.title)),
               if (!design.profile.touch)
                 KButton('新建', key: const Key('new-entry'), kind: KButtonKind.primary,
-                  colors: (design.text, design.surface),
+                  colors: (design.palette[KColorRole.warningContainer],
+                    design.palette[KColorRole.onWarningContainer]),
                   icon: Icons.add, onPressed: onCreate),
             ],
           ),

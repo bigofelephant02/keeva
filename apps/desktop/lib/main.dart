@@ -4314,6 +4314,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     VaultWorkspaceLayout layout,
     Set<String> collapsedGroups,
     VoidCallback? onEntries,
+    String title,
   ) {
     final writable = canWriteVault;
     return VaultSidebarPane.workspace(
@@ -4336,6 +4337,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onLoadMore: groupList.hasMore
           ? () => loadGroups(more: true)
           : null,
+      heading: Padding(
+        padding: const EdgeInsets.fromLTRB(KSpace.sm, KSpace.sm, KSpace.sm, KSpace.md),
+        child: Row(
+          children: [
+            Image.asset('branding/keeplune-mark.png', width: 32, height: 32),
+            const SizedBox(width: KSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: KDesign.of(context).typography.section),
+                  SizedBox(
+                    height: 22,
+                    child: writable ? null : Text('只读',
+                      style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
       footer: [
         if (writable)
           KTextAction.icon(
@@ -4349,7 +4373,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             icon: const Icon(Icons.create_new_folder_outlined),
             label: const Text('新建分组'),
           ),
-        if (dirty || !writable) Text(dirty ? '有未保存的修改' : '只读'),
+        if (dirty) const Text('有未保存的修改'),
+        if (!layout.narrow)
+          KIconButton(
+            key: const Key('lock'),
+            tooltip: '锁定密码库',
+            icon: const Icon(Icons.lock_outline),
+            style: ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.secondaryContainer]),
+              foregroundColor: WidgetStatePropertyAll(KDesign.of(context).palette[KColorRole.onSecondaryContainer]),
+            ),
+            onPressed: commands.callback(AppCommand.lock),
+          ),
       ],
     );
   }
@@ -4478,7 +4513,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     paneWidthStorage: services.paneWidthStorage,
     onEditorBack: () => unawaited(closeEntryWorkspace()),
     sidebar: (_, layout, onEntries) => sidebarPane(
-      layout, navigation.collapsedGroups, onEntries,
+      layout, navigation.collapsedGroups, onEntries, title,
     ),
     entries: (_, _, onGroups) => entryListPane(onGroups),
     inspectorFocus: inspectorActionFocus,

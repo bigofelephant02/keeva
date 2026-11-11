@@ -179,7 +179,7 @@ class EntryDetailHeader extends StatelessWidget {
                   : null,
               icon: Icon(
                 favorite ? Icons.star_rounded : Icons.star_border_rounded,
-                color: favorite && commands.isEnabled(AppCommand.favoriteEntry)
+                color: favorite
                     ? design.palette[KColorRole.favorite]
                     : null,
                 semanticLabel: favoriteLabel,
@@ -339,7 +339,6 @@ class EntryDetailReadingPane extends StatelessWidget {
     required this.header,
     this.tags = const [],
     this.inheritedTags = const [],
-    this.hasRevealedFields = false,
     this.notice,
     this.totp,
     required this.fields,
@@ -415,7 +414,6 @@ class EntryDetailReadingPane extends StatelessWidget {
       ),
       tags: detail.tags,
       inheritedTags: detail.inheritedTags,
-      hasRevealedFields: inspector.fields.hasRevealedFields,
       notice: notice,
       totp: access == null
           ? null
@@ -450,7 +448,6 @@ class EntryDetailReadingPane extends StatelessWidget {
 
   final EntryDetailHeader header;
   final List<String> tags, inheritedTags;
-  final bool hasRevealedFields;
   final Widget? notice, totp;
   final List<BridgeEntryField> fields;
   final Widget Function(BridgeEntryField) buildField;
@@ -462,10 +459,6 @@ class EntryDetailReadingPane extends StatelessWidget {
     children: [
       header,
       EntryDetailTags(tags: tags, inheritedTags: inheritedTags),
-      if (hasRevealedFields) ...[
-        const SizedBox(height: 8),
-        const Text('已显示的字段将在 30 秒后隐藏'),
-      ],
       if (notice != null) ...[const SizedBox(height: KSpace.fieldGap), notice!],
       const SizedBox(height: KSpace.xl),
       if (totp != null) totp!,

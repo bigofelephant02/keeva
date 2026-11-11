@@ -56,7 +56,9 @@ class VaultDetailField extends StatelessWidget {
         ),
       if (!showsEntryFieldByDefault(name, protected: protected))
         KIconButton(
-          tooltip: revealedValue == null ? '查看' : '隐藏',
+          tooltip: revealedValue == null
+              ? '查看'
+              : '隐藏（显示后 ${entryFieldRevealDuration.inSeconds} 秒自动隐藏）',
           onPressed: onToggle,
           icon: Icon(
             revealedValue == null

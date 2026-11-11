@@ -2165,10 +2165,10 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      expect(find.text('已显示的字段将在 30 秒后隐藏'), findsNothing);
+      expect(find.byTooltip('隐藏（显示后 30 秒自动隐藏）'), findsNothing);
       await tester.tap(find.byTooltip('查看').first);
       await tester.pumpAndSettle();
-      expect(find.text('已显示的字段将在 30 秒后隐藏'), findsOneWidget);
+      expect(find.byTooltip('隐藏（显示后 30 秒自动隐藏）'), findsOneWidget);
     },
   );
   testWidgets('inspector omits empty fields without removing their metadata', (

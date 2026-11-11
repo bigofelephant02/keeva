@@ -154,7 +154,6 @@ class WorkspaceEntryFieldActions {
   final _copy = EntryFieldCopyAction();
   final _website = EntryWebsiteAction();
 
-  bool get hasRevealedFields => _reveal.hasRevealedFields;
 
   void reset() {
     _reveal.reset();

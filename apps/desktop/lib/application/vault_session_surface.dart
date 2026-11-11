@@ -324,16 +324,51 @@ class VaultWorkspaceNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     liveRegion: error,
-    child: KNotice(
-      message,
-      kind: error ? KNoticeKind.error : KNoticeKind.info,
-      action: actions.isEmpty ? null : Wrap(
-        alignment: WrapAlignment.end,
-        spacing: KSpace.sm,
-        children: [
-          for (final action in actions)
-            KTextAction(onPressed: action.run, child: Text(action.label)),
-        ],
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: KSpace.xs),
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        elevation: 3,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                error ? Icons.error_outline : Icons.info_outline,
+                size: 20,
+                color: error ? Theme.of(context).colorScheme.error : null,
+              ),
+              const SizedBox(width: KSpace.sm),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(message),
+                    if (actions.isNotEmpty)
+                      Wrap(
+                        spacing: KSpace.sm,
+                        children: [
+                          for (final action in actions)
+                            if (action.label == '关闭')
+                              KIconButton(
+                                tooltip: action.label,
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: action.run,
+                              )
+                            else
+                              KTextAction(onPressed: action.run, child: Text(action.label)),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );
