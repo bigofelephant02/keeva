@@ -26,6 +26,7 @@ class CoreBridge {
     private var readBookmark: Data?
     private var writeAccess: NativeWriteDirectoryAccess?
     private var writeCapability: WriteDirectoryCapability?
+    private var selectedFileWritable = false
     private let preferencesStore = NativePreferencesStore()
     private let navigationStore = NativeNavigationStore()
     private var preferences: NativeAppPreferences?
@@ -202,6 +203,11 @@ class CoreBridge {
         let snapshot: EncryptedFileRead
         let workspace: NativeRecoveryWorkspace
         let id: Data
+    }
+
+    private struct OpenFileAccess {
+        let writable: Bool
+        let restoredWriter: RestoredSelectionWriter?
     }
 
     // A restored grant stays owned by the in-flight selection until it is
@@ -429,7 +435,7 @@ class CoreBridge {
             fields["host"] = host
             fields["source"] = source.source
             fields["selection"] = selectionID
-            fields["requestEditable"] = true
+            fields["requestEditable"] = selectedFileWritable || register != nil
             fields["ticket"] = ticket
             result(fields)
         } catch FlutterUnlockScopeError.recoveryPermission {
@@ -532,7 +538,7 @@ class CoreBridge {
 
     private func closeSourceCapabilities() {
         access?.shutdown(); access = nil; binding = nil
-        writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
+        writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil; selectedFileWritable = false
         workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
     }
 
@@ -665,7 +671,7 @@ class CoreBridge {
             guard panel.runModal() == .OK else { result(nil); return }
             guard let url = panel.url else { throw FileAccessFailure.unavailable }
             guard started == generation, locationIntent === intent else { throw FileAccessFailure.revoked }
-            let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
+            let bookmark = try SecurityScopedBookmarks.bookmarkForVaultSelection(url)
             prepareLocation(url: url, bookmark: bookmark, intent: intent, result: result)
         } catch { result(failure(error)) }
     }
@@ -760,13 +766,21 @@ class CoreBridge {
             guard self.locationIntent === intent, self.openCandidate === candidate else {
                 throw FileAccessFailure.revoked
             }
-            let writes = candidate.selectedWrites ?? (payload as? RestoredSelectionWriter)?.take()
+            guard let fileAccess = payload as? OpenFileAccess else { throw FileAccessFailure.unavailable }
+            let writes = candidate.selectedWrites ?? fileAccess.restoredWriter?.take()
             self.selectionID = selection
             candidate.transferGrants()
             self.access = candidate.readAccess; self.binding = source; self.readCapability = candidate.readCapability
             self.vaultURL = candidate.url; self.readBookmark = candidate.bookmark
-            self.writeAccess = writes?.access ?? NativeWriteDirectoryAccess()
-            self.writeCapability = writes?.capability
+            if fileAccess.writable, let writes {
+                self.writeAccess = writes.access
+                self.writeCapability = writes.capability
+            } else {
+                writes?.access.shutdown()
+                self.writeAccess = NativeWriteDirectoryAccess()
+                self.writeCapability = nil
+            }
+            self.selectedFileWritable = fileAccess.writable
             self.workspace = prepared.workspace; self.sourceID = prepared.id
             return true
         }) {
@@ -778,11 +792,25 @@ class CoreBridge {
                 lastOpened: Date()), replacing: previous?.version,
                 publication: intent.publish)
             try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
-            if candidate.selectedWrites == nil, let stored = previous?.location.writeDirectoryBookmark,
-               let restored = try? Self.restoreSelectionWriter(stored, for: candidate.url) {
-                return RestoredSelectionWriter(restored)
+            let restored = candidate.selectedWrites == nil
+                ? previous?.location.writeDirectoryBookmark.flatMap {
+                    try? Self.restoreSelectionWriter($0, for: candidate.url)
+                }
+                : nil
+            let writer = candidate.selectedWrites ?? restored
+            func probe() -> Bool {
+                candidate.readAccess.canOpenForWriting(candidate.readCapability,
+                                                       matching: prepared.snapshot.observation)
             }
-            return NSNull()
+            // Older saved locations use a read-only file bookmark. Include an
+            // already effective directory scope when checking those files.
+            let writable: Bool
+            if let writer {
+                writable = (try? writer.access.withDirectory(writer.capability) { _ in probe() }) ?? probe()
+            } else {
+                writable = probe()
+            }
+            return OpenFileAccess(writable: writable, restoredWriter: restored.map(RestoredSelectionWriter.init))
         }
     }
 
