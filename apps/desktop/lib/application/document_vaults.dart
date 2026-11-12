@@ -275,17 +275,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       final previousHost = _adoptedSource?.host;
       final revokeClipboard = _windowSession.value.session != null;
       final revokeCapabilities = revokeClipboard ? _revokeClipboard : null;
-      try {
-        if (previousHost != null) _closeHost(previousHost);
-      } catch (_) {
-        _adoptedSource = null;
-        _windowSession.requireReopeningAfterConnectionLoss();
-        _windowSession.retireSession(
-          retainSelection: true,
-          revokeCapabilities: revokeCapabilities,
-        );
-        rethrow;
-      }
+      core.adoptVaultSource(
+        candidateHost: candidate,
+        candidateSource: source,
+        previousHost: previousHost,
+      );
       _adoptedSource = (host: candidate, source: source, selection: selected.id);
       _openingHost = null;
       if (!commit(revokeCapabilities: revokeCapabilities)) {

@@ -211,7 +211,27 @@ class CoreBridge {
         let id: Data
     }
 
+    private final class CandidateHost: @unchecked Sendable {
+        let handle: UInt64
+        private var ownsHandle = true
+
+        init() throws {
+            var handle: UInt64 = 0
+            let status = kl_host_create(&handle)
+            guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+            self.handle = handle
+        }
+
+        func transfer() { ownsHandle = false }
+
+        deinit {
+            if ownsHandle { _ = kl_host_destroy(handle) }
+        }
+    }
+
     private struct OpenFileAccess {
+        let owner: CandidateHost
+        let source: NativeReadSourceBinding
         let writable: Bool
         let restoredWriter: RestoredSelectionWriter?
     }
@@ -433,7 +453,7 @@ class CoreBridge {
         let register: (() throws -> NativeRestoreScopeRegistration)?
         if let original = originalFileAccess(sourceID: id, requireWritable: true) {
             register = {
-                try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: id,
+                try NativeRestoreScopeRegistration(host: source.host, source: source.source, sourceID: id,
                     name: url.lastPathComponent, original: original,
                     recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
             }
@@ -520,15 +540,26 @@ class CoreBridge {
     }
 
     private enum SelectionRetirement {
-        case termination, transfer, release, windowClose
+        case termination, release, windowClose
     }
 
     @discardableResult
     private func reset(_ retirement: SelectionRetirement = .termination) -> UInt32 {
         let previousSelection = selectionID
         let retiringSelection = previousSelection ?? pendingSelectionRevocation
-        let transferring = retirement == .transfer
-        if !transferring { replaceLocationIntent() }
+        replaceLocationIntent()
+        retirePlatformSelection()
+        let status = revokeHostSources(retiringSelection)
+        if let previousSelection,
+           retirement == .release || (retirement == .windowClose && status != KL_OK) {
+            channel?.invokeMethod("sourceInvalidated", arguments: [
+                "selection": previousSelection, "preserveTransfer": false,
+            ])
+        }
+        return status
+    }
+
+    private func retirePlatformSelection() {
         closeSessionScopes()
         generation += 1
         closeRestoreUnlockScope()
@@ -537,14 +568,6 @@ class CoreBridge {
         clearClipboard()
         closeSourceCapabilities()
         vaultURL = nil; readCapability = nil; readBookmark = nil; local = nil; selectionID = nil
-        let status = revokeHostSources(retiringSelection)
-        if let previousSelection,
-           transferring || retirement == .release || (retirement == .windowClose && status != KL_OK) {
-            channel?.invokeMethod("sourceInvalidated", arguments: [
-                "selection": previousSelection, "preserveTransfer": transferring,
-            ])
-        }
-        return status
     }
 
     private func closeSourceCapabilities() {
@@ -765,27 +788,29 @@ class CoreBridge {
             self.discardOpenCandidate(candidate)
             result(value)
         }
-        let status = reset(.transfer)
-        guard status == KL_OK else {
-            finish(failure(NativeCoreFailure(status: status)))
-            return
-        }
-        let source: NativeReadSourceBinding
-        do {
-            source = try NativeReadSourceBinding(host: host, access: candidate.readAccess, capability: candidate.readCapability)
-        } catch {
-            finish(failure(error))
-            return
-        }
+        let previousHost = host
+        let previousSelection = selectionID
         work(finish, publish: { payload in
             guard self.locationIntent === intent, self.openCandidate === candidate else {
                 throw FileAccessFailure.revoked
             }
-            guard let fileAccess = payload as? OpenFileAccess else { throw FileAccessFailure.unavailable }
+            guard self.host == previousHost,
+                  let fileAccess = payload as? OpenFileAccess else { throw FileAccessFailure.revoked }
+            let status = kl_adopt_vault_source(fileAccess.owner.handle, fileAccess.source.source, previousHost)
+            guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+            fileAccess.owner.transfer()
+            self.retirePlatformSelection()
+            self.host = fileAccess.owner.handle
+            if let previousSelection {
+                self.channel?.invokeMethod("sourceInvalidated", arguments: [
+                    "selection": previousSelection, "preserveTransfer": true,
+                ])
+            }
             let writes = candidate.selectedWrites ?? fileAccess.restoredWriter?.take()
             self.selectionID = selection
             candidate.transferGrants()
-            self.access = candidate.readAccess; self.binding = source; self.readCapability = candidate.readCapability
+            self.access = candidate.readAccess; self.binding = fileAccess.source
+            self.readCapability = candidate.readCapability
             self.vaultURL = candidate.url; self.readBookmark = candidate.bookmark
             if fileAccess.writable, let writes {
                 self.writeAccess = writes.access
@@ -799,6 +824,9 @@ class CoreBridge {
             self.workspace = prepared.workspace; self.sourceID = prepared.id
             return true
         }) {
+            let owner = try CandidateHost()
+            let source = try NativeReadSourceBinding(host: owner.handle, access: candidate.readAccess,
+                                                     capability: candidate.readCapability)
             _ = try source.publishInitialSnapshot(prepared.snapshot)
             let workspace = prepared.workspace, id = prepared.id
             let previous = try workspace.location(sourceID: id)
@@ -825,7 +853,8 @@ class CoreBridge {
             } else {
                 writable = probe()
             }
-            return OpenFileAccess(writable: writable, restoredWriter: restored.map(RestoredSelectionWriter.init))
+            return OpenFileAccess(owner: owner, source: source, writable: writable,
+                                  restoredWriter: restored.map(RestoredSelectionWriter.init))
         }
     }
 
@@ -997,7 +1026,7 @@ class CoreBridge {
                         readBookmark: readBookmark, writeDirectoryBookmark: bookmark.storedData(),
                         lastOpened: saved?.location.lastOpened ?? Date()), replacing: saved?.version)
                     let scope = try token.map { _ in
-                        try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
+                        try NativeRestoreScopeRegistration(host: source.host, source: source.source, sourceID: sourceID,
                             name: url.lastPathComponent, vaultAccess: writes, vault: capability,
                             recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
                     }
@@ -1174,6 +1203,10 @@ class CoreBridge {
         }
     }
     private func attachmentSessionIsCurrent(_ handle: UInt64, _ epoch: UInt64) -> Bool {
+        Self.sessionIsCurrent(host: host, handle: handle, epoch: epoch)
+    }
+
+    private static func sessionIsCurrent(host: UInt64, handle: UInt64, epoch: UInt64) -> Bool {
         var status = KlSessionStatus()
         return kl_session_status(host, handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == epoch
     }
@@ -1250,7 +1283,7 @@ class CoreBridge {
     }
 
     private func initializeVaultHost(_ result: @escaping FlutterResult) {
-        guard kl_abi_version() == 29 else {
+        guard kl_abi_version() == 30 else {
             result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil))
             return
         }
@@ -1280,7 +1313,7 @@ class CoreBridge {
             result(preferences.transport)
             return
         }
-        guard host != 0, kl_abi_version() == 29 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 30 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "selectTotpQrImage": qrImages.selectQRCodeImage(imageResult(result))
@@ -1409,7 +1442,7 @@ class CoreBridge {
                 return ["host": self.host, "source": source.source, "registration": scope.registration, "selection": selectionID]
             }) {
                 _ = try source.refresh()
-                return try NativeRecoveryReadScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
+                return try NativeRecoveryReadScopeRegistration(host: source.host, source: source.source, sourceID: sourceID,
                     access: workspace.recoveryAccess, capability: workspace.recovery)
             }
         case "closeRecoveryReadScope":
@@ -1614,7 +1647,7 @@ class CoreBridge {
                 return ["host": self.host, "source": source.source, "selection": selectionID,
                         "registration": capability.scope.registration]
             }) {
-                let scope = try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
+                let scope = try NativeRestoreScopeRegistration(host: source.host, source: source.source, sourceID: sourceID,
                     name: url.lastPathComponent, original: original,
                     recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
                 return RecoveryCleanupCapability(scope: scope)
@@ -1801,11 +1834,15 @@ class CoreBridge {
                 self.closeRestoreUnlockScope()
                 return true
             }) {
-                guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
+                guard Self.sessionIsCurrent(host: restoreScope.host, handle: token.handle, epoch: token.epoch) else {
+                    throw FileAccessFailure.revoked
+                }
                 let local = try restoreScope.adoptRecovery(token: token, writer: writer, authority: authority)
-                let owned = ClaimedUnlockPublication(host: self.host,
+                let owned = ClaimedUnlockPublication(host: restoreScope.host,
                     payload: UnlockPayload(token: token, local: local))
-                guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
+                guard Self.sessionIsCurrent(host: restoreScope.host, handle: token.handle, epoch: token.epoch) else {
+                    throw FileAccessFailure.revoked
+                }
                 return owned
             }
         default: result(FlutterMethodNotImplemented)

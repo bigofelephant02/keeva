@@ -152,6 +152,15 @@ class _Core extends SyntheticRustApi {
   void crateApiCloseDocumentHost({required BigInt hostHandle}) {
     closed++;
   }
+
+  @override
+  void crateApiAdoptVaultSource({
+    required BigInt candidateHost,
+    required BigInt candidateSource,
+    BigInt? previousHost,
+  }) {
+    if (previousHost != null) closed++;
+  }
 }
 
 class _RecoveryCore extends _Core {

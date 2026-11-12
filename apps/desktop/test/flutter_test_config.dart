@@ -9,6 +9,17 @@ import 'synthetic_macos_host.dart';
 /// Synthetic typed transport for Widget tests only; never bundled with the app.
 class SyntheticRustApi implements RustLibApi {
   @override
+  void crateApiAdoptVaultSource({
+    required BigInt candidateHost,
+    required BigInt candidateSource,
+    BigInt? previousHost,
+  }) {}
+
+  @override
+  int crateApiIdleLockRemainingMs({required int elapsedMs, required int timeoutMs}) =>
+      (timeoutMs - elapsedMs).clamp(0, timeoutMs);
+
+  @override
   frb.BridgeClipboardWindow crateApiPrepareClipboardWindow({
     required BigInt now,
     int? lifetime,

@@ -685,6 +685,25 @@ BigInt createDocumentHost() =>
 void closeDocumentHost({required BigInt hostHandle}) =>
     RustLib.instance.api.crateApiCloseDocumentHost(hostHandle: hostHandle);
 
+/// Publish a prepared source and retire the exact previous owner.
+void adoptVaultSource({
+  required BigInt candidateHost,
+  required BigInt candidateSource,
+  BigInt? previousHost,
+}) => RustLib.instance.api.crateApiAdoptVaultSource(
+  candidateHost: candidateHost,
+  candidateSource: candidateSource,
+  previousHost: previousHost,
+);
+
+/// The UI schedules a wake-up and supplies the monotonic elapsed time. Zero
+/// means the current workspace has reached its configured lock threshold.
+int idleLockRemainingMs({required int elapsedMs, required int timeoutMs}) =>
+    RustLib.instance.api.crateApiIdleLockRemainingMs(
+      elapsedMs: elapsedMs,
+      timeoutMs: timeoutMs,
+    );
+
 Future<BigInt> openDocumentSource({
   required BigInt hostHandle,
   required String encryptedPath,

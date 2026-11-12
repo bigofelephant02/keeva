@@ -403,6 +403,7 @@ struct HostState {
     configuration_bindings: BTreeMap<u64, quick_unlock::configuration::ConfigurationBinding>,
     generation: u64,
     closed: bool,
+    adopted: bool,
     sessions: BTreeMap<u64, Session>,
     sources: BTreeMap<u64, RegisteredSource>,
     source_bytes: usize,
@@ -416,6 +417,17 @@ struct HostState {
 }
 
 impl HostState {
+    fn retire(&mut self) {
+        self.closed = true;
+        quick_unlock::clear(self);
+        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+        self.saves.invalidate_all();
+        self.sessions.clear();
+        self.recovery_retirements.clear();
+        self.sources.clear();
+        self.source_bytes = 0;
+    }
+
     fn changed(&mut self) -> Result<(), CoreError> {
         quick_unlock::prune(self);
         self.configuration_bindings
@@ -1440,6 +1452,50 @@ impl CoreHost {
         Ok(status)
     }
 
+    /// Adopt a complete, unopened candidate and retire the previous host
+    /// under the same replacement transaction. The registry serializes calls
+    /// that hold two host locks.
+    pub fn adopt_prepared_source(
+        &self,
+        source: u64,
+        previous: Option<&CoreHost>,
+    ) -> Result<(), CoreError> {
+        if previous.is_some_and(|host| std::ptr::eq(host, self)) {
+            return Err(CoreError::InvalidArgument);
+        }
+        let mut candidate = self.state()?;
+        if candidate.adopted || candidate.sources.len() != 1
+            || !candidate.sessions.is_empty() || candidate.unlocks_in_flight != 0
+        {
+            return Err(CoreError::Conflict);
+        }
+        let source = candidate.sources.get(&source).ok_or(CoreError::InvalidHandle)?;
+        if !source.has_snapshot || source.pending.is_some() {
+            return Err(CoreError::Conflict);
+        }
+        if let Some(previous) = previous {
+            let mut previous = previous.state()?;
+            #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+            if previous.encoders_in_flight != 0
+                || previous.sessions.iter().any(|(&handle, session)| {
+                    if session.document.is_none() {
+                        return false;
+                    }
+                    let (uncertain, recovery) = previous.saves.session_write_flags(SessionToken {
+                        handle,
+                        epoch: session.epoch,
+                    });
+                    session.revision != session.saved_revision || uncertain || recovery
+                })
+            {
+                return Err(CoreError::Conflict);
+            }
+            previous.retire();
+        }
+        candidate.adopted = true;
+        Ok(())
+    }
+
     /// Lock every session while retaining source handles and their bounded
     /// ciphertext cache. Native uses this for "lock" so the same selected file
     /// can be unlocked again without reopening the file panel; full close uses
@@ -1513,14 +1569,7 @@ impl CoreHost {
             .state
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        state.closed = true;
-        quick_unlock::clear(&mut state);
-        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
-        state.saves.invalidate_all();
-        state.sessions.clear();
-        state.recovery_retirements.clear();
-        state.sources.clear();
-        state.source_bytes = 0;
+        state.retire();
     }
 }
 

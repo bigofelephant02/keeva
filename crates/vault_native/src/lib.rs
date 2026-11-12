@@ -185,7 +185,7 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    29
+    30
 }
 
 /// Update the global navigation preference from the native settings host.
@@ -250,8 +250,7 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
     })
 }
 
-fn destroy_host(handle: u64) -> Result<(), CoreError> {
-    let host = hosts().remove(handle)?;
+fn retire_host_capabilities(handle: u64) {
     protected_keychain::registration::clear(Some(handle), None, true);
     #[cfg(all(unix, feature = "local-product"))]
     typed_quick::clear(Some(handle), None);
@@ -260,9 +259,31 @@ fn destroy_host(handle: u64) -> Result<(), CoreError> {
     typed_website::clear_host(Some(handle));
     typed_unlock::attempts::clear(Some(handle));
     #[cfg(all(unix, feature = "local-product"))]
-    local::remove_host(handle);
+    {
+        local::attachment_lifecycle(|| local::clear_staged_host(Some(handle)));
+        local::remove_host(handle);
+    }
+}
+
+fn destroy_host(handle: u64) -> Result<(), CoreError> {
+    let host = hosts().remove(handle)?;
+    retire_host_capabilities(handle);
     host.shutdown();
     Ok(())
+}
+
+fn adopt_vault_source(candidate: u64, source: u64, previous: Option<u64>) -> Result<(), CoreError> {
+    hosts().adopt_source(candidate, source, previous)?;
+    if let Some(handle) = previous {
+        retire_host_capabilities(handle);
+    }
+    Ok(())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_adopt_vault_source(candidate: u64, source: u64, previous: u64) -> u32 {
+    guard(|| adopt_vault_source(candidate, source, (previous != 0).then_some(previous))
+        .map_err(Status::from))
 }
 
 #[unsafe(no_mangle)]
@@ -1361,7 +1382,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 29);
+            assert_eq!(kl_abi_version(), 30);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),

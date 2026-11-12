@@ -51,6 +51,29 @@ impl HostRegistry {
         Ok(result)
     }
 
+    /// Replace the exact old owner only after the candidate has a usable
+    /// source. Failed adoption leaves the old owner registered and usable.
+    pub fn adopt_source(
+        &self,
+        candidate: u64,
+        source: u64,
+        previous: Option<u64>,
+    ) -> Result<(), CoreError> {
+        if previous == Some(candidate) {
+            return Err(CoreError::InvalidArgument);
+        }
+        let mut hosts = self.hosts.lock().map_err(|_| CoreError::Internal)?;
+        let new_host = hosts.get(&candidate).ok_or(CoreError::InvalidHandle)?;
+        let old_host = previous
+            .map(|id| hosts.get(&id).ok_or(CoreError::InvalidHandle))
+            .transpose()?;
+        new_host.adopt_prepared_source(source, old_host.map(Arc::as_ref))?;
+        if let Some(id) = previous {
+            hosts.remove(&id);
+        }
+        Ok(())
+    }
+
     pub fn remove(&self, handle: u64) -> Result<Arc<CoreHost>, CoreError> {
         self.hosts
             .lock()
@@ -79,6 +102,34 @@ impl HostRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adoption_requires_a_complete_candidate_and_retires_the_old_host_once() {
+        let registry = HostRegistry::default();
+        let old = registry.create().unwrap();
+        let old_host = registry.get(old).unwrap();
+        let new = registry.create().unwrap();
+        let new_host = registry.get(new).unwrap();
+        let source = new_host.source_create().unwrap();
+        assert_eq!(
+            registry.adopt_source(new, source, Some(old)),
+            Err(CoreError::Conflict)
+        );
+        assert!(registry.get(old).is_ok());
+        let read = new_host.source_read_begin(source).unwrap();
+        new_host.source_read_publish(read, b"synthetic").unwrap();
+        registry.adopt_source(new, source, Some(old)).unwrap();
+        assert!(registry.get(old).is_err());
+        assert!(matches!(
+            old_host.source_create(),
+            Err(CoreError::InvalidHandle)
+        ));
+        assert!(new_host.source_read_begin(source).is_ok());
+        assert_eq!(
+            registry.adopt_source(new, source, None),
+            Err(CoreError::Conflict)
+        );
+    }
 
     #[test]
     fn owner_registration_is_serialized_with_removal() {

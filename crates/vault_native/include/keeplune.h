@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v29. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v30. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -145,6 +145,10 @@ uint32_t kl_entries_search(uint64_t host, KlSessionToken token, const uint8_t *q
     size_t query_len, uint64_t offset, uint32_t limit,
     uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_abi_version(void);
+/* V30: adopt a complete candidate source and retire the exact old host.
+ * previous=0 means the first selection. Failure preserves the previous host.
+ * Success consumes previous and revokes all its sessions and capabilities. */
+uint32_t kl_adopt_vault_source(uint64_t candidate, uint64_t source, uint64_t previous);
 /* V29: set navigation availability for the app's private metadata directory.
  * Disabling atomically clears saved locations and retires old imports. */
 uint32_t kl_set_workspace_navigation_enabled(const uint8_t *directory, size_t len, uint32_t previous, uint32_t enabled, uint32_t *out_clear_legacy);

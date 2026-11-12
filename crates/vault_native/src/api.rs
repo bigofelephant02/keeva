@@ -2545,6 +2545,24 @@ pub fn close_document_host(host_handle: u64) -> Result<(), BridgeReadError> {
         Err(error) => Err(error.into()),
     }
 }
+/// Publish a prepared source and retire the exact previous owner.
+#[flutter_rust_bridge::frb(sync)]
+pub fn adopt_vault_source(
+    candidate_host: u64,
+    candidate_source: u64,
+    previous_host: Option<u64>,
+) -> Result<(), BridgeReadError> {
+    super::adopt_vault_source(candidate_host, candidate_source, previous_host)
+        .map_err(BridgeReadError::from)
+}
+
+/// The UI schedules a wake-up and supplies the monotonic elapsed time. Zero
+/// means the current workspace has reached its configured lock threshold.
+#[flutter_rust_bridge::frb(sync)]
+pub fn idle_lock_remaining_ms(elapsed_ms: u32, timeout_ms: u32) -> u32 {
+    timeout_ms.saturating_sub(elapsed_ms)
+}
+
 pub fn open_document_source(
     host_handle: u64,
     encrypted_path: String,

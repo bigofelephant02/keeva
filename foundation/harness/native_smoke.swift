@@ -128,7 +128,7 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
 
 func run() throws {
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
-    try require(kl_abi_version() == 29, "ABI version mismatch")
+    try require(kl_abi_version() == 30, "ABI version mismatch")
     let metadataDirectory = FileManager.default.temporaryDirectory
         .appendingPathComponent("keelune-native-metadata-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: metadataDirectory, withIntermediateDirectories: false)
@@ -141,6 +141,24 @@ func run() throws {
     try require(clearLegacy == 1, "legacy navigation cleanup not requested")
     try require(MemoryLayout<KlProtectedKeychainCallbacks>.size == 80, "protected provider ABI layout mismatch")
     let encrypted = [UInt8](try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+    var previous: UInt64 = 0, candidate: UInt64 = 0, candidateSource: UInt64 = 0
+    try expect(kl_host_create(&previous), Int(KL_OK), "create previous host")
+    try expect(kl_host_create(&candidate), Int(KL_OK), "create candidate host")
+    defer { _ = kl_host_destroy(previous); _ = kl_host_destroy(candidate) }
+    try expect(kl_source_create(candidate, &candidateSource), Int(KL_OK), "create candidate source")
+    try expect(kl_adopt_vault_source(candidate, candidateSource, previous),
+               Int(KL_CONFLICT), "incomplete candidate keeps old host")
+    var oldSource: UInt64 = 0
+    try expect(kl_source_create(previous, &oldSource), Int(KL_OK), "old host still available")
+    var candidateRead = KlSourceReadTicket(source: 0, request: 0), candidateVersion: UInt64 = 0
+    try expect(kl_source_read_begin(candidate, candidateSource, &candidateRead),
+               Int(KL_OK), "begin candidate snapshot")
+    try expect(encrypted.withUnsafeBufferPointer {
+        kl_source_read_publish(candidate, candidateRead, $0.baseAddress, $0.count, &candidateVersion)
+    }, Int(KL_OK), "complete candidate snapshot")
+    try expect(kl_adopt_vault_source(candidate, candidateSource, previous),
+               Int(KL_OK), "adopt candidate and retire previous")
+    try expect(kl_source_create(previous, &oldSource), Int(KL_INVALID_HANDLE), "retired host rejected")
     var host: UInt64 = 0
     try expect(kl_host_create(&host), Int(KL_OK), "create host")
     defer { _ = kl_host_destroy(host) }

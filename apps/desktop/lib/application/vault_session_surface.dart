@@ -12,6 +12,7 @@ import '../entry_theme.dart';
 import '../keelune_theme.dart';
 import '../platform/contracts.dart' show WindowActivity;
 import '../platform/protected_clipboard.dart' show ClipboardNotice;
+import '../src/rust/api.dart' show idleLockRemainingMs;
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 
@@ -93,11 +94,21 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   void _scheduleIdleLock() {
     _idleTimer?.cancel();
     if (!_observesIdle) return;
-    final remaining = widget.idleLockAfter! - _idleElapsed.elapsed;
-    _idleTimer = Timer(remaining, () {
-      if (mounted && _observesIdle) unawaited(widget.commands.invoke(AppCommand.lock));
+    final timeoutMs = widget.idleLockAfter!.inMilliseconds;
+    _idleTimer = Timer(Duration(milliseconds: _idleRemainingMs(timeoutMs)), () {
+      if (!mounted || !_observesIdle) return;
+      if (_idleRemainingMs(timeoutMs) == 0) {
+        unawaited(widget.commands.invoke(AppCommand.lock));
+      } else {
+        _scheduleIdleLock();
+      }
     });
   }
+
+  int _idleRemainingMs(int timeoutMs) => idleLockRemainingMs(
+    elapsedMs: _idleElapsed.elapsedMilliseconds.clamp(0, 0xffffffff),
+    timeoutMs: timeoutMs,
+  );
 
   void _pointerActivity(PointerEvent event) {
     if (event is PointerDownEvent ||
@@ -146,6 +157,7 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     switch (state) {
       case AppLifecycleState.resumed:
         widget.onResume?.call();
+        _scheduleIdleLock();
       case AppLifecycleState.detached:
         widget.onWindowEvent?.call(VaultWindowEvent.detach);
       case AppLifecycleState.hidden || AppLifecycleState.paused:
