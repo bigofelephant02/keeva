@@ -11,7 +11,7 @@ Before editing, inspect this repository's `AGENTS.md`, current plan/progress and
 
 For substantial work, define the user task, layout behavior, interaction states, accessibility needs, and applicable verification before implementation. Reuse established components and theme tokens. Prefer constraint-based layout, native window controls, and narrow platform capability adapters. Preserve selection, edits, and focus through resize and lifecycle changes. Check sensitive content and lock behavior when platform events affect a window.
 
-For Keelune visual and interaction decisions, read `docs/design/KEEPLUNE_UI_GUIDE.md` from the repository root. It is the single project UI guide; references below are generic workflow guidance, not competing product specifications.
+For Keelune visual and interaction decisions, read `docs/design/KEEPLUNE_UI_GUIDE.md` and follow its links to the latest user-approved references for the affected page. When the conversation mentions a recent HTML review, check the related design commits as well. Use the November 11 navigation review for Dashboard sidebar, favorites and list grouping, and the base Dashboard for proportions, color and detail hierarchy. A newer user decision takes precedence for the part it changes. Update conflicting guidance before applying the design to Flutter. Preview fixtures and demo actions stay in the preview. The references below are generic workflow guidance.
 
 Read only the relevant reference:
 
