@@ -48,7 +48,11 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .sky { --tile:#e2f3ff; --tone:#176399; }.rose { --tile:var(--rose); --tone:var(--rose-ink); }.mint { --tile:var(--mint); --tone:var(--mint-ink); }.amber { --tile:var(--amber); --tone:var(--amber-ink); }
 .nav-item[aria-pressed=true] .nav-icon { background:transparent; }
 .count { margin-left:auto; color:var(--secondary); font-size:12px; }
-.group-heading { display:flex; align-items:center; justify-content:space-between; height:45px; padding:17px 6px 5px; color:var(--secondary); font-size:12px; flex:none; }
+.group-heading { display:flex; align-items:center; justify-content:space-between; height:45px; padding:12px 6px 4px; color:var(--secondary); font-size:12px; flex:none; }
+.group-heading-actions { display:flex; align-items:center; gap:8px; }
+.group-add { display:grid; place-items:center; width:28px; height:28px; padding:0; border-radius:8px; }
+.group-add:hover { background:#edf1f6; color:var(--ink); }
+.group-add svg { width:18px; height:18px; }
 .group-monogram { font-size:15px; font-weight:600; }
 .group-list { flex:1; min-height:0; overflow-y:auto; overflow-x:clip; }
 .group-list .nav-item { margin-bottom:6px; }
@@ -63,8 +67,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .rail .vault { justify-content:center; padding:8px 0; }
 .rail .vault::before { content:""; position:absolute; width:7px; height:7px; border-radius:50%; background:#4b98c2; right:2px; bottom:8px; border:2px solid var(--nav); box-sizing:content-box; }
 .rail .nav-item { justify-content:center; padding:6px; }
-.rail .group-heading span { display:none; }
-.rail .group-heading::after { content:""; height:1px; width:24px; background:#dce2ec; margin:0 auto; }
 .rail [data-tip]:hover::after,.rail [data-tip]:focus-visible::after { content:attr(data-tip); position:absolute; left:calc(100% + 11px); top:50%; transform:translateY(-50%); white-space:nowrap; background:#fff; color:var(--ink); border:1px solid var(--line); box-shadow:0 4px 14px #20283d10; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:400; pointer-events:none; z-index:10; }
 .rail .group-list { overflow:visible; }
 .list { min-width:0; min-height:0; border-right:1px solid var(--line); display:flex; flex-direction:column; padding:20px 16px 10px; }
@@ -109,12 +111,21 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 @media(max-width:1100px) { .workspace { --sidebar:220px; grid-template-columns:var(--sidebar) 330px minmax(0,1fr); } .preview{padding:0 12px;} .detail{padding:18px;} }
 @media(max-width:930px) and (min-width:621px) { .workspace{--sidebar:76px;grid-template-columns:76px 310px minmax(0,1fr);} .workspace:not(.rail){grid-template-columns:220px minmax(0,1fr);} .workspace:not(.rail) .detail{display:none;} }
 @media(max-width:620px) { .preview{padding:0 8px;margin:14px auto;} .review-bar .spacer{display:none;} .workspace,.workspace.rail{--sidebar:64px;grid-template-columns:64px minmax(0,1fr);height:calc(100dvh - 110px);min-height:480px;} .sidebar{padding:16px 10px!important;} .sidebar .brand strong,.sidebar .vault-copy,.sidebar .nav-label,.sidebar .count,.sidebar .group-heading span{display:none;} .brand{padding:0 4px;} .vault{justify-content:center;padding:8px 0;} .nav-item{justify-content:center;padding:6px;} .sidebar-toggle{display:none;} .list{border:0;padding:16px 12px 10px;} .detail{display:none;} .workspace.show-detail .list{display:none;} .workspace.show-detail .detail{display:block;} .mobile-back{display:inline-grid;margin-right:auto;} .list-heading h1{font-size:21px;} }
+.rail .group-heading { justify-content:center; padding:0; }
+.rail .group-heading span { display:none; }
+.rail .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
+.rail .group-add { width:36px; height:36px; }
+@media(max-width:620px) {
+  .sidebar .group-heading { justify-content:center; padding:0; }
+  .sidebar .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
+  .sidebar .group-add { width:44px; height:44px; }
+}
 @media(prefers-reduced-motion:no-preference) { button { transition:background-color .12s,color .12s; } }
 </style>
 </head>
 <body>
 <main class="preview">
-  <div class="review-bar"><strong>Dashboard · 导航与列表分段</strong><span>合成数据 · 交互样稿</span><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write">可编辑</option></select></label></div>
+  <div class="review-bar"><strong>Dashboard · 导航与列表分段</strong><span>合成数据 · 交互样稿</span><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label></div>
   <article class="workspace" id="workspace">
     <aside class="sidebar">
       <div class="identity">
@@ -127,7 +138,13 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
         <button class="nav-item rose" data-nav="favorite" aria-label="收藏" aria-pressed="false" data-tip="收藏"><span class="nav-icon" data-icon="star"></span><span class="nav-label">收藏</span><span class="count" id="favorite-count"></span></button>
         <button class="nav-item mint" data-nav="tags" aria-label="标签" aria-pressed="false" data-tip="标签"><span class="nav-icon" data-icon="tag"></span><span class="nav-label">标签</span></button>
       </nav>
-      <div class="group-heading"><span>分组</span><span id="group-count"></span></div>
+      <div class="group-heading">
+        <span>分组</span>
+        <div class="group-heading-actions">
+          <span id="group-count"></span>
+          <button type="button" class="group-add" id="new-group" title="新建分组" aria-label="新建分组" data-icon="plus" hidden></button>
+        </div>
+      </div>
       <nav class="group-list" id="group-list" aria-label="分组"></nav>
       <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库" data-icon="lock"></button></div>
     </aside>
@@ -214,7 +231,7 @@ function renderDetail(){
  const field=(name,value)=>`<div class="field"><div class="field-copy"><small>${name}</small><div class="field-value ${name==='网址'?'url':''}">${value}</div></div>${name==='密码'?`<button class="icon-button" data-preview="显示密码" aria-label="查看密码" title="查看密码">${svg('eye')}</button>`:''}<button class="icon-button" data-copy="${name}" aria-label="复制${name}" title="复制${name}">${svg('copy')}</button></div>`;
  $('#detail').innerHTML=`<div class="detail-actions"><button class="icon-button mobile-back" id="back" aria-label="返回列表">${svg('back')}</button><button class="text-action" data-preview="编辑条目" ${state.access==='read'?'disabled':''}>编辑</button><button class="icon-button favorite" id="favorite" aria-label="${e.favorite?'取消收藏':'收藏'}" title="${e.favorite?'取消收藏':'收藏'}" aria-pressed="${e.favorite}">${svg('star')}</button><button class="icon-button" data-preview="更多操作" aria-label="更多操作" title="更多操作">${svg('more')}</button></div><div class="detail-head">${badge(e)}<div class="detail-identity"><h2>${e.title}</h2><small class="location">${svg('folder')}个人密码库 › 工作</small></div></div><div class="card">${field('用户名',e.username)}${field('密码','••••••••')}${field('网址','https://example.invalid')}</div><div class="card notes"><strong>备注</strong><p>独立合成条目，用于查看界面效果。</p></div><div class="modified">最近修改 · ${e.modified.replaceAll('-',' / ')}</div>`;
 }
-function renderAccess(){state.access=$('#access').value;const readonly=state.access==='read';const label=readonly?'只读':'可编辑';$('#access-label').textContent=label;$('#vault').dataset.tip=`个人密码库 · ${label}`;$('#vault').setAttribute('aria-label',`当前密码库：个人密码库，${label}`);$('#access-note').textContent=readonly?'当前文件只读，可以查看和复制。收藏保存在本机，不受此权限影响。':'当前文件可读写，编辑保存沿用已有流程。';$('#new-entry').disabled=readonly;renderDetail();}
+function renderAccess(){state.access=$('#access').value;const readonly=state.access==='read';const label=readonly?'只读':'可编辑';$('#access-label').textContent=label;$('#vault').dataset.tip=`个人密码库 · ${label}`;$('#vault').setAttribute('aria-label',`当前密码库：个人密码库，${label}`);$('#access-note').textContent=readonly?'当前文件只读，可以查看和复制。收藏保存在本机，不受此权限影响。':'当前文件可读写，编辑保存沿用已有流程。';$('#new-entry').disabled=readonly;$('#new-group').hidden=readonly;renderDetail();}
 $('#toggle').onclick=()=>{const collapsed=$('#workspace').classList.toggle('rail');$('#toggle').setAttribute('aria-expanded',String(!collapsed));$('#toggle').setAttribute('aria-label',collapsed?'展开侧栏':'收起侧栏');$('#toggle').title=collapsed?'展开侧栏':'收起侧栏';$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');};
 $('.sidebar').addEventListener('click',event=>{const nav=event.target.closest('[data-nav]');if(!nav)return;state.section=nav.dataset.nav;render();$('#rows').scrollTop=0;$('#workspace').classList.remove('show-detail');});
 $('#rows').addEventListener('click',event=>{const row=event.target.closest('[data-entry]');if(!row)return;state.active=Number(row.dataset.entry);render();$('#workspace').classList.add('show-detail');});
@@ -226,6 +243,7 @@ $('#detail').onclick=event=>{if(event.target.closest('#favorite')){const e=entri
 $('#access').onchange=renderAccess;
 $('#vault').onclick=()=>{const open=$('#vault-info').hidden;$('#vault-info').hidden=!open;$('#vault').setAttribute('aria-expanded',String(open));};
 $('#new-entry').onclick=()=>notice('新建条目沿用现有流程，本页仅预览导航与列表。');
+$('#new-group').onclick=()=>notice('新建分组沿用现有流程，本页仅预览入口。');
 $('#lock').onclick=()=>notice('锁定入口保留，此样稿不连接密码库。');
 document.addEventListener('click',event=>{if(!event.target.closest('.sort-wrap')){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');}if(!event.target.closest('.identity')){$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');}});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
