@@ -42,6 +42,7 @@ unsafe extern "C" fn restore_scopes(
                 pointer as *mut c_void,
                 KlLocalScope {
                     descriptor: vault,
+                    selected_file: std::ptr::null(),
                     reserved: 0,
                     callbacks: KlLocalCallbacks {
                         context: std::ptr::null_mut(),
@@ -52,6 +53,7 @@ unsafe extern "C" fn restore_scopes(
                 },
                 KlLocalScope {
                     descriptor: recovery,
+                    selected_file: std::ptr::null(),
                     reserved: 0,
                     callbacks: KlLocalCallbacks {
                         context: std::ptr::null_mut(),

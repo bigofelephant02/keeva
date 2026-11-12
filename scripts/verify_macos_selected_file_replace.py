@@ -76,20 +76,50 @@ def run_case(work, bundle, cli, mode, initial, candidate, external):
     checked(cli, "db-info", "-q", str(target), input=SECRET)
     return {"expected_ciphertext": True, "independent_reopen": True, **expected_report}
 
-def cold_reopen(work, bundle, label):
+def cold_reopen(work, bundle, label, mode="cold-reopen"):
     report = work / f"{label}.jsonl"
     subprocess.run(["open", "-W", "-g", "-n", "-a", str(bundle),
         "--stdout", str(report), "--stderr", str(work / f"{label}.stderr"),
-        "--args", "cold-reopen"], check=True, timeout=25)
+        "--args", mode], check=True, timeout=25)
     entries = receipts(report)
     if len(entries) != 1:
         raise RuntimeError(f"Unexpected {label} outcome: {entries}")
     return entries[0]
 
+def core_case(work, bundle, cli, fixture, mode, checkpoint, cold_mode, expected_name):
+    target = work / "synthetic-target.kdbx"
+    target.unlink(missing_ok=True)
+    shutil.copyfile(fixture, target)
+    report = work / f"{mode}.jsonl"
+    subprocess.run(["open", "-W", "-g", "-n", "-a", str(bundle),
+        "--stdout", str(report), "--stderr", str(work / f"{mode}.stderr"),
+        str(target), "--args", mode], timeout=40)
+    entries = receipts(report)
+    if entries != [checkpoint]:
+        raise RuntimeError(f"Unexpected {mode} outcome: {entries}")
+    at_checkpoint = target.read_bytes()
+    original_unchanged = at_checkpoint == fixture.read_bytes()
+    if original_unchanged != (mode == "core-before"):
+        raise RuntimeError(f"Unexpected original-file publication at {mode}")
+    reopened = cold_reopen(work, bundle, f"{mode}-cold", cold_mode)
+    expected = ({"draft_recovered_and_saved": True} if mode == "core-before"
+                else {"published_draft_recognized": True})
+    if reopened != expected:
+        raise RuntimeError(f"Unexpected {mode} cold outcome: {reopened}")
+    if (target.read_bytes() == at_checkpoint) != (mode != "core-before"):
+        raise RuntimeError(f"Unexpected rewrite during {mode} cold reopen")
+    exported = subprocess.run([cli, "export", "-q", str(target)], input=b"fixture-only\n",
+        capture_output=True, check=True).stdout
+    if f"<DatabaseName>{expected_name}</DatabaseName>".encode() not in exported:
+        raise RuntimeError(f"KeePassXC did not read the expected committed name in {mode}")
+    return {"checkpoint": checkpoint, "cold": reopened, "independent_reopen": True}
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--keepassxc", default="/Applications/KeePassXC.app/Contents/MacOS/keepassxc-cli")
+    parser.add_argument("--archive", type=Path, default=ROOT / "target/local-product/release/libvault_native.a")
+    parser.add_argument("--fixture-maker", type=Path, default=ROOT / "target/release/examples/make_fixture")
     args = parser.parse_args()
     root = ROOT / "target/ui-acceptance"
     root.mkdir(parents=True, exist_ok=True)
@@ -123,9 +153,11 @@ def main():
             "com.apple.security.files.user-selected.read-write": True,
             "com.apple.security.files.bookmarks.app-scope": True}))
         subprocess.run(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
-            str(ROOT / "native/apple/FileAccess.swift"), str(ROOT / "native/apple/SelectedVaultReplacement.swift"),
+            str(ROOT / "native/apple/FileAccess.swift"),
             str(ROOT / "native/apple/RecoveryWorkspace.swift"), str(ROOT / "native/apple/WriteDirectoryAccess.swift"),
-            str(ROOT / "foundation/harness/selected_file_replace_probe.swift"), "-o", str(executable)], check=True)
+            str(ROOT / "native/apple/ReadSourceBinding.swift"), str(ROOT / "native/apple/LocalWriteBinding.swift"),
+            str(ROOT / "foundation/harness/selected_file_replace_probe.swift"),
+            "-I", str(ROOT / "crates/vault_native/include"), str(args.archive), "-o", str(executable)], check=True)
         checked("codesign", "--force", "--sign", "-", "--entitlements", str(entitlements), str(bundle))
         checked("codesign", "--verify", "--strict", str(bundle))
         results = {mode: run_case(work, bundle, args.keepassxc, mode, initial, candidate, external)
@@ -137,6 +169,13 @@ def main():
         results["cold-reopen-read-only"] = cold_reopen(work, bundle, "cold-reopen-read-only")
         results["bookmark"] = run_case(work, bundle, args.keepassxc, "bookmark", initial, candidate, external)
         results["cold-reopen"] = cold_reopen(work, bundle, "cold-reopen")
+        fixture = work / "rust-fixture.kdbx"
+        checked(str(args.fixture_maker), str(fixture))
+        for mode, checkpoint, cold, name in [
+                ("core-normal", {"two_saves": True}, "core-reopen", "Synthetic second selected-file save"),
+                ("core-before", {"interrupted": "durable-draft"}, "core-resume", "Synthetic selected-file save"),
+                ("core-after", {"interrupted": "before-bookmark-refresh"}, "core-reopen", "Synthetic selected-file save")]:
+            results[mode] = core_case(work, bundle, args.keepassxc, fixture, mode, checkpoint, cold, name)
         (work / "results.json").write_text(json.dumps(results, indent=2) + "\n")
         for key, writable, renewed in [("cold-reopen", True, False),
                 ("cold-reopen-after-interruption", True, True), ("cold-reopen-read-only", False, True)]:

@@ -20,8 +20,146 @@ func withLocalDirectoryScope<T>(_ lease: NativeWriteDirectoryLease, _ action: (K
         do { return try localOwner(raw).lease.publish { _ in operation(context) } }
         catch { return UInt32(KL_STALE_EPOCH) }
     }, io_denied: { raw in localOwner(raw).lease.notePermissionDenied() })
-    return try lease.withDescriptor { try action(KlLocalScope(descriptor: $0, reserved: 0, callbacks: callbacks)) }
+    return try lease.withDescriptor { try action(KlLocalScope(descriptor: $0, reserved: 0, callbacks: callbacks, selected_file: nil)) }
 }
+// Exactly one original-file capability. The recovery and backup directories
+// are separate leases, regardless of how the original was selected.
+enum NativeVaultWriteAccess: Sendable {
+    case directory(NativeWriteDirectoryAccess, WriteDirectoryCapability)
+    case selectedFile(NativeFileAccess, FileCapability, sourceID: Data)
+
+    func observeRevocation(_ callback: @escaping @Sendable () -> Void) throws -> UUID {
+        switch self {
+        case let .directory(access, capability): try access.observeRevocation(capability, callback)
+        case let .selectedFile(access, capability, _): try access.observeRevocation(capability, callback)
+        }
+    }
+
+    func removeRevocationObserver(_ observer: UUID) {
+        switch self {
+        case let .directory(access, _): access.removeRevocationObserver(observer)
+        case let .selectedFile(access, _, _): access.removeRevocationObserver(observer)
+        }
+    }
+
+    func withScope<T>(_ body: (KlLocalScope) throws -> T) throws -> T {
+        switch self {
+        case let .directory(access, capability):
+            return try access.withDirectory(capability) { try withLocalDirectoryScope($0, body) }
+        case let .selectedFile(access, capability, sourceID):
+            return try access.withScopedURL(capability) { url in
+                let lease = SelectedFileLease(access: access, capability: capability, url: url)
+                return try lease.withScope(sourceID: sourceID, body)
+            }
+        }
+    }
+
+    func bookmark(for url: URL) throws -> Data {
+        switch self {
+        case let .directory(access, capability):
+            return try access.withDirectory(capability) { lease in
+                try lease.withDescriptor { _ in () }
+                return try SecurityScopedBookmarks.bookmarkForReadSelection(URL(fileURLWithPath: url.path))
+            }
+        case let .selectedFile(access, capability, _):
+            return try access.withScopedURL(capability) { selected in
+                guard selected.standardizedFileURL == url.standardizedFileURL else {
+                    throw FileAccessFailure.conflict
+                }
+                return try SecurityScopedBookmarks.bookmarkForVaultSelection(selected)
+            }
+        }
+    }
+}
+
+private final class SelectedFileAction {
+    let action: () throws -> Void
+    init(_ action: @escaping () throws -> Void) { self.action = action }
+}
+
+private final class SelectedFileLease {
+    let access: NativeFileAccess
+    let capability: FileCapability
+    let url: URL
+    var observed: FileObservation?
+
+    init(access: NativeFileAccess, capability: FileCapability, url: URL) {
+        self.access = access; self.capability = capability; self.url = url
+    }
+
+    static func from(_ raw: UnsafeMutableRawPointer?) -> SelectedFileLease {
+        Unmanaged<SelectedFileLease>.fromOpaque(raw!).takeUnretainedValue()
+    }
+
+    private static func status(_ error: Error) -> UInt32 {
+        switch error {
+        case let failure as NativeCoreFailure: failure.status
+        case is SelectedVaultReplacementFailure: UInt32(KL_COMMIT_UNCERTAIN)
+        case FileAccessFailure.revoked: UInt32(KL_STALE_EPOCH)
+        case FileAccessFailure.conflict: UInt32(KL_CONFLICT)
+        case FileAccessFailure.notFound: UInt32(KL_NOT_FOUND)
+        case FileAccessFailure.resourceLimit: UInt32(KL_RESOURCE_LIMIT)
+        default: UInt32(KL_STORAGE_UNAVAILABLE)
+        }
+    }
+
+    func withScope<T>(sourceID: Data, _ body: (KlLocalScope) throws -> T) throws -> T {
+        guard sourceID.count == 32 else { throw FileAccessFailure.invalidGrant }
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        defer { withExtendedLifetime(self) {} }
+        var ops = KlSelectedFileOps()
+        ops.context = context
+        withUnsafeMutableBytes(of: &ops.source_id) { $0.copyBytes(from: sourceID) }
+        ops.read = { raw, receive, receiveContext in
+            guard let receive else { return UInt32(KL_INVALID_ARGUMENT) }
+            let lease = SelectedFileLease.from(raw)
+            do {
+                let read = try lease.access.read(lease.capability)
+                lease.observed = read.observation
+                return read.bytes.withUnsafeBytes { bytes in
+                    receive(receiveContext, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count)
+                }
+            } catch { return SelectedFileLease.status(error) }
+        }
+        ops.replace = { raw, bytes, count, publish, publishContext in
+            guard let bytes, let publish, count > 0, count <= NativeFileAccess.maxSnapshotBytes else {
+                return UInt32(KL_INVALID_ARGUMENT)
+            }
+            let lease = SelectedFileLease.from(raw)
+            guard let expected = lease.observed else { return UInt32(KL_CONFLICT) }
+            do {
+                _ = try SelectedVaultReplacement.replace(at: lease.url, matching: expected,
+                    encrypted: Data(bytes: bytes, count: count)) { replace in
+                        try withoutActuallyEscaping(replace) { action in
+                            let box = SelectedFileAction(action)
+                            let code = publish(publishContext, { raw in
+                                let box = Unmanaged<SelectedFileAction>.fromOpaque(raw!).takeUnretainedValue()
+                                do { try box.action(); return UInt32(KL_OK) }
+                                catch { return SelectedFileLease.status(error) }
+                            }, Unmanaged.passUnretained(box).toOpaque())
+                            withExtendedLifetime(box) {}
+                            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+                        }
+                    }
+                return UInt32(KL_OK)
+            } catch { return SelectedFileLease.status(error) }
+        }
+        let callbacks = KlLocalCallbacks(context: context, check: { raw in
+            let lease = SelectedFileLease.from(raw)
+            do { try lease.access.checkCurrent(lease.capability); return UInt32(KL_OK) }
+            catch { return SelectedFileLease.status(error) }
+        }, publish: { raw, action, actionContext in
+            guard let action else { return UInt32(KL_INVALID_ARGUMENT) }
+            let lease = SelectedFileLease.from(raw)
+            do { return try lease.access.publish(lease.capability) { action(actionContext) } }
+            catch { return SelectedFileLease.status(error) }
+        }, io_denied: nil)
+        return try withUnsafePointer(to: &ops) {
+            try body(KlLocalScope(descriptor: -1, reserved: 0, callbacks: callbacks, selected_file: $0))
+        }
+    }
+}
+
 // App-owned directory location and permissions only; Rust selects backup policy.
 enum NativeBackupDirectory {
     private static let selected = NativeBackupLocationSelection()
@@ -274,13 +412,12 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
 
 // Owns only platform capabilities: never a Binding, CoreBridge or business state.
 private final class NativeSaveScopeProvider: @unchecked Sendable {
-    let vaultAccess: NativeWriteDirectoryAccess
-    let vault: WriteDirectoryCapability
+    let original: NativeVaultWriteAccess
     let recoveryAccess: NativeWriteDirectoryAccess
     let recovery: WriteDirectoryCapability
-    init(_ vaultAccess: NativeWriteDirectoryAccess, _ vault: WriteDirectoryCapability,
+    init(_ original: NativeVaultWriteAccess,
          _ recoveryAccess: NativeWriteDirectoryAccess, _ recovery: WriteDirectoryCapability) {
-        self.vaultAccess = vaultAccess; self.vault = vault
+        self.original = original
         self.recoveryAccess = recoveryAccess; self.recovery = recovery
     }
     func descriptor() -> KlSaveScopePort {
@@ -292,28 +429,26 @@ private final class NativeSaveScopeProvider: @unchecked Sendable {
                 guard let action, requested == 3 || requested == 7 else { return UInt32(KL_INVALID_ARGUMENT) }
                 let provider = Unmanaged<NativeSaveScopeProvider>.fromOpaque(raw!).takeUnretainedValue()
                 do {
-                    return try provider.vaultAccess.withDirectory(provider.vault) { vault in
+                    return try provider.original.withScope { v in
                         try provider.recoveryAccess.withDirectory(provider.recovery) { recovery in
-                            try withLocalDirectoryScope(vault) { v in
-                                try withLocalDirectoryScope(recovery) { r in
-                                    if requested == 3 {
-                                        let absent = KlLocalScope(descriptor: -1, reserved: 0,
-                                            callbacks: KlLocalCallbacks(context: nil, check: nil, publish: nil, io_denied: nil))
-                                        _ = action(context, v, r, absent)
-                                        return UInt32(KL_OK)
-                                    }
-                                    do {
-                                        return try NativeBackupDirectory.withSelectedDirectory { access, capability in
-                                            try access.withDirectory(capability) { backup in
-                                                try withLocalDirectoryScope(backup) { b in
-                                                    // Rust owns action result, backup policy and commit uncertainty.
-                                                    _ = action(context, v, r, b)
-                                                    return UInt32(KL_OK)
-                                                }
+                            try withLocalDirectoryScope(recovery) { r in
+                                if requested == 3 {
+                                    let absent = KlLocalScope(descriptor: -1, reserved: 0,
+                                        callbacks: KlLocalCallbacks(context: nil, check: nil, publish: nil, io_denied: nil), selected_file: nil)
+                                    _ = action(context, v, r, absent)
+                                    return UInt32(KL_OK)
+                                }
+                                do {
+                                    return try NativeBackupDirectory.withSelectedDirectory { access, capability in
+                                        try access.withDirectory(capability) { backup in
+                                            try withLocalDirectoryScope(backup) { b in
+                                                // Rust owns action result, backup policy and commit uncertainty.
+                                                _ = action(context, v, r, b)
+                                                return UInt32(KL_OK)
                                             }
                                         }
-                                    } catch { return UInt32(KL_BACKUP_FAILED) }
-                                }
+                                    }
+                                } catch { return UInt32(KL_BACKUP_FAILED) }
                             }
                         }
                     }
@@ -402,8 +537,7 @@ private final class NativeSavedLocationPublication {
 final class NativeLocalWriteBinding: @unchecked Sendable {
     private let owner: LocalHandle
     let boundAuthority: UInt64
-    private let vaultAccess: NativeWriteDirectoryAccess
-    private let vault: WriteDirectoryCapability
+    private let original: NativeVaultWriteAccess
     private let recoveryAccess: NativeWriteDirectoryAccess
     private let recovery: WriteDirectoryCapability
     private let vaultObserver: UUID
@@ -411,8 +545,14 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     #if KEEPLUNE_LEGACY_HARNESS
     // Internal compatibility harness access to platform capabilities only.
     // These accessors do not exist in the product build.
-    var legacyVaultAccess: NativeWriteDirectoryAccess { vaultAccess }
-    var legacyVault: WriteDirectoryCapability { vault }
+    var legacyVaultAccess: NativeWriteDirectoryAccess {
+        guard case let .directory(access, _) = original else { preconditionFailure("Expected directory scope") }
+        return access
+    }
+    var legacyVault: WriteDirectoryCapability {
+        guard case let .directory(_, capability) = original else { preconditionFailure("Expected directory scope") }
+        return capability
+    }
     var legacyRecoveryAccess: NativeWriteDirectoryAccess { recoveryAccess }
     var legacyRecovery: WriteDirectoryCapability { recovery }
     #endif
@@ -420,16 +560,16 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     private var saveScopeRegistration: NativeSaveScopeRegistration?
 
     private init(owner: LocalHandle, authority: UInt64,
-                 vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
+                 original: NativeVaultWriteAccess,
                  recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws {
-        let first = try vaultAccess.observeRevocation(vault) { owner.revoke(authority) }
+        let first = try original.observeRevocation { owner.revoke(authority) }
         do {
             let second = try recoveryAccess.observeRevocation(recovery) { owner.revoke(authority) }
-            self.owner = owner; self.boundAuthority = authority; self.vaultAccess = vaultAccess; self.vault = vault
+            self.owner = owner; self.boundAuthority = authority; self.original = original
             self.recoveryAccess = recoveryAccess; self.recovery = recovery
             self.vaultObserver = first; self.recoveryObserver = second
         } catch {
-            vaultAccess.removeRevocationObserver(first); owner.revoke(authority); throw error
+            original.removeRevocationObserver(first); owner.revoke(authority); throw error
         }
     }
     #if KEEPLUNE_LEGACY_HARNESS
@@ -444,7 +584,7 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
               kl_session_status(host, token.handle, &session) == KL_OK,
               session.unlocked == 1, session.epoch == token.epoch else { throw FileAccessFailure.revoked }
         return try Self(owner: LocalHandle(host: host, context: context, token: token, ownsContext: true), authority: authority,
-                        vaultAccess: vaultAccess, vault: vault, recoveryAccess: recoveryAccess, recovery: recovery)
+                        original: .directory(vaultAccess, vault), recoveryAccess: recoveryAccess, recovery: recovery)
     }
     #endif
     var writerHandle: UInt64 { owner.context }
@@ -454,9 +594,20 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     }
     func claimEditingOwnership() { owner.claimContextOwnership() }
     func revokeBoundAuthority() { owner.revoke(boundAuthority) }
+    #if KEEPLUNE_LEGACY_HARNESS
     static func adoptEditing(host: UInt64, token: KlSessionToken, context: UInt64, authority: UInt64,
                              previous: NativeLocalWriteBinding?,
                              vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
+                             recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
+        try adoptEditing(host: host, token: token, context: context, authority: authority,
+            previous: previous, original: .directory(vaultAccess, vault),
+            recoveryAccess: recoveryAccess, recovery: recovery)
+    }
+    #endif
+
+    static func adoptEditing(host: UInt64, token: KlSessionToken, context: UInt64, authority: UInt64,
+                             previous: NativeLocalWriteBinding?,
+                             original: NativeVaultWriteAccess,
                              recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
         guard context != 0, authority != 0 else { throw FileAccessFailure.invalidGrant }
         var state = KlLocalState(), session = KlSessionStatus()
@@ -477,11 +628,11 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             // installation must not close a later authority unconditionally.
             owner = LocalHandle(host: host, context: context, token: token, ownsContext: false)
         }
-        return try Self(owner: owner, authority: authority, vaultAccess: vaultAccess, vault: vault,
+        return try Self(owner: owner, authority: authority, original: original,
                         recoveryAccess: recoveryAccess, recovery: recovery)
     }
     deinit {
-        vaultAccess.removeRevocationObserver(vaultObserver)
+        original.removeRevocationObserver(vaultObserver)
         recoveryAccess.removeRevocationObserver(recoveryObserver)
     }
     func acceptsSession(handle: UInt64, epoch: UInt64) -> Bool {
@@ -507,6 +658,8 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         }
         return String(decoding: token.prefix(64), as: UTF8.self)
     }
+    func savedFileBookmark(for url: URL) throws -> Data { try original.bookmark(for: url) }
+
     func checkSavedLocation(revision: UInt64) throws {
         let code = kl_local_saved_location_check(owner.host, owner.context, owner.token,
             boundAuthority, revision)
@@ -538,7 +691,7 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             throw NativeCoreFailure(status: UInt32(KL_STALE_EPOCH))
         }
         if let registration = saveScopeRegistration, !registration.isWithdrawn { return registration }
-        let provider = NativeSaveScopeProvider(vaultAccess, vault, recoveryAccess, recovery)
+        let provider = NativeSaveScopeProvider(original, recoveryAccess, recovery)
         var identity: UInt64 = 0
         let status = kl_local_save_port_register(owner.host, owner.context, owner.token,
                                                 provider.descriptor(), &identity)

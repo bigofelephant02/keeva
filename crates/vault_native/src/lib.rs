@@ -40,7 +40,7 @@ mod typed_write_state;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_local_abi_version() -> u32 {
-    u32::from(cfg!(all(unix, feature = "local-product")))
+    2 * u32::from(cfg!(all(unix, feature = "local-product")))
 }
 
 #[cfg(test)]
@@ -1292,7 +1292,7 @@ mod tests {
         let _gate = ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
         assert_eq!(
             kl_local_abi_version(),
-            u32::from(cfg!(all(unix, feature = "local-product")))
+            2 * u32::from(cfg!(all(unix, feature = "local-product")))
         );
         unsafe {
             assert_eq!(

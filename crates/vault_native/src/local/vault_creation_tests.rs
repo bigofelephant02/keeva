@@ -1,4 +1,5 @@
 //! Synthetic encrypted candidates; no production KDF shortcuts enter the app.
+use std::sync::atomic::AtomicUsize;
 use super::*;
 use std::{
     fs::{self, File},
@@ -16,6 +17,7 @@ impl Provider {
     fn scope(&self) -> KlLocalScope {
         KlLocalScope {
             descriptor: self.file.as_raw_fd(),
+            selected_file: std::ptr::null(),
             reserved: 0,
             callbacks: KlLocalCallbacks {
                 context: std::ptr::null_mut(),
@@ -77,6 +79,7 @@ unsafe extern "C" fn scopes(
                 raw as *mut c_void,
                 KlLocalScope {
                     descriptor: fd,
+                    selected_file: std::ptr::null(),
                     reserved: 0,
                     callbacks: KlLocalCallbacks {
                         context: std::ptr::null_mut(),

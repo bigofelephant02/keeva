@@ -277,7 +277,7 @@ uint32_t kl_entries_by_tag(uint64_t host, KlSessionToken token,
                            const uint8_t *tag, size_t tag_len, uint64_t offset, uint32_t limit,
                            uint8_t *buffer, size_t capacity, size_t *out_len);
 
-/* Optional formal local-product extension, ABI1. Main ABI is v13; this extension layout remains ABI1.
+/* Optional formal local-product extension, ABI2. This version adds the selected-file scope.
  * kl_local_abi_version is always present: 0 means extension NOT LINKED; other
  * kl_local_* functions exist only with local-product. Never link a calling target
  * to a default reader archive. There are no fixture/stage/debug callbacks here.
@@ -315,7 +315,25 @@ typedef struct {
     uint32_t (*publish)(void *context, KlLocalAction action, void *action_context);
     void (*io_denied)(void *context);
 } KlLocalCallbacks;
-typedef struct { int32_t descriptor; uint32_t reserved; KlLocalCallbacks callbacks; } KlLocalScope;
+/* Scoped original-file IO only. The owner keeps the exact file observation
+ * from read through replace. replace stages outside publication and invokes
+ * publish exactly once around the namespace operation. Data and callbacks
+ * are synchronous borrows. A selected file scope uses descriptor=-1. */
+typedef uint32_t (*KlSelectedFileReceive)(void *context, const uint8_t *bytes, size_t length);
+typedef uint32_t (*KlSelectedFilePublish)(void *context, KlLocalAction action, void *action_context);
+typedef struct {
+    void *context;
+    uint8_t source_id[32];
+    uint32_t (*read)(void *context, KlSelectedFileReceive receive, void *receive_context);
+    uint32_t (*replace)(void *context, const uint8_t *bytes, size_t length,
+                        KlSelectedFilePublish publish, void *publish_context);
+} KlSelectedFileOps;
+typedef struct {
+    int32_t descriptor;
+    uint32_t reserved;
+    KlLocalCallbacks callbacks;
+    const KlSelectedFileOps *selected_file;
+} KlLocalScope;
 /* Owned platform capability only; does not save or select backup/recovery policy.
  * writer is the context returned by kl_local_bind, not a Core binding ID.
  * ABI=2 (version 1 rejected), reserved=0; all pointers/callbacks nonnull. Rust retains context once
@@ -419,7 +437,7 @@ typedef struct { uint32_t phase; uint32_t reserved; uint64_t revision;
 uint32_t kl_local_source_unlock(uint64_t host, uint64_t source,
     const uint8_t *password, size_t password_len, const uint8_t *keyfile,
     size_t keyfile_len, uint32_t flags, KlSessionToken *out_token);
-/* Fresh scoped directory read must equal the formal unlocked session's source.
+/* Fresh scoped original-file read must equal the formal unlocked session's source.
  * Registers a Core binding, no file modification. out_context/authority zeroed.
  */
 uint32_t kl_local_bind(uint64_t host, KlSessionToken token, KlLocalScope vault,
@@ -571,7 +589,7 @@ uint32_t kl_groups_page(uint64_t host, KlSessionToken token, uint64_t offset, ui
     uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_t *group, size_t group_len,
     uint64_t offset, uint32_t limit, uint8_t *buffer, size_t capacity, size_t *out_len);
-/* Local ABI1 mutation JSON, <=5MiB, unknown keys rejected:
+/* Local ABI2 mutation JSON, <=5MiB, unknown keys rejected:
  * {kind:create_group,parent:null|uuid,name:string}, {kind:rename_group,id:uuid,name:string},
  * {kind:create_entry,group:null|uuid,fields:[same bounded fields as local_edit]},
  * {kind:move_entry,id:uuid,group:uuid}, {kind:move_group,id:uuid,parent:uuid}.
@@ -664,7 +682,7 @@ uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
  */
 uint32_t kl_local_mutate(uint64_t host, uint64_t context, KlLocalScope recovery, const uint8_t *json, size_t json_len);
 
-/* Local ABI1 new KDBX4.1 vault. Begin BEFORE async dispatch captures generation
+/* Local ABI2 new KDBX4.1 vault. Begin BEFORE async dispatch captures generation
  * and a one-use cancellation ticket; max64 pending requests. No secrets retained
  * by a request. Out request is zero on errors. Credentials never configure KDF:
  * production Argon2id v1.3,64MiB,3 passes,2 lanes; AES256/GZip/ChaCha20 inner.

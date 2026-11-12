@@ -115,7 +115,7 @@ KlOutputScopePort DirectoryGrant::OutputPort() {
 
 
 KlLocalScope DirectoryGrant::Scope() {
-  return {descriptor_, 0, {this, Check, Publish, nullptr}};
+  return {descriptor_, 0, {this, Check, Publish, nullptr}, nullptr};
 }
 
 uint32_t DirectoryGrant::WithRestoreScope(DirectoryGrant& recovery,
@@ -177,7 +177,7 @@ KlSaveScopePort DocumentDirectoryScopes::SavePort() {
         [](void* raw_call, KlLocalScope vault, KlLocalScope recovery) -> uint32_t {
           auto* call = static_cast<Call*>(raw_call);
           if (call->backup == nullptr) {
-            return call->action(call->data, vault, recovery, {-1, 0, {}});
+            return call->action(call->data, vault, recovery, {-1, 0, {}, nullptr});
           }
           struct BackupCall {
             Call* save;

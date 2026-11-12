@@ -1,6 +1,8 @@
 //! Formal local-product transport. No fixture APIs, credentials, debug hooks or paths.
 use super::*;
 mod attachments;
+mod original_file;
+use original_file::{KlSelectedFileOps, OriginalFile, OriginalScope};
 mod output_scope;
 mod recovery_read;
 pub(super) use output_scope::export_entry_attachment_typed;
@@ -89,6 +91,7 @@ pub struct KlLocalScope {
     descriptor: i32,
     reserved: u32,
     callbacks: KlLocalCallbacks,
+    selected_file: *const KlSelectedFileOps,
 }
 #[repr(C)]
 #[derive(Default, Clone, Copy)]
@@ -104,7 +107,7 @@ struct Context {
     host: Arc<CoreHost>,
     token: SessionToken,
     binding: u64,
-    file: AuthorizedFileState,
+    file: OriginalFile,
     recovery: RecoveryFileState,
     id: RecoveryId,
     name: String,
@@ -292,25 +295,28 @@ impl NamespaceFence for Fence {
         }
     }
 }
+impl Fence {
+    fn from_callbacks(callbacks: KlLocalCallbacks) -> Result<Self, Status> {
+        if callbacks.check.is_none() || callbacks.publish.is_none() {
+            return Err(Status::InvalidArgument);
+        }
+        let fence = Self {
+            callbacks,
+            thread: std::thread::current().id(),
+            refused: AtomicU32::new(0),
+            core: None,
+            preliminary: None,
+        };
+        fence.check().map_err(|_| Status::StaleEpoch)?;
+        Ok(fence)
+    }
+}
 unsafe fn scope<'a>(scope: KlLocalScope) -> Result<(BorrowedFd<'a>, Fence), Status> {
-    if scope.descriptor < 0
-        || scope.reserved != 0
-        || scope.callbacks.check.is_none()
-        || scope.callbacks.publish.is_none()
-    {
+    if scope.descriptor < 0 || scope.reserved != 0 || !scope.selected_file.is_null() {
         return Err(Status::InvalidArgument);
     }
-    // SAFETY: caller borrows a live directory descriptor for this call only.
     let fd = unsafe { BorrowedFd::borrow_raw(scope.descriptor) };
-    let fence = Fence {
-        callbacks: scope.callbacks,
-        thread: std::thread::current().id(),
-        refused: AtomicU32::new(0),
-        core: None,
-        preliminary: None,
-    };
-    fence.check().map_err(|_| Status::StaleEpoch)?;
-    Ok((fd, fence))
+    Ok((fd, Fence::from_callbacks(scope.callbacks)?))
 }
 unsafe fn identity(pointer: *const u8) -> Result<RecoveryId, Status> {
     let raw = unsafe { bytes(pointer, 32, 32)? };
@@ -406,14 +412,10 @@ pub unsafe extern "C" fn kl_local_bind(
         };
         let name = unsafe { text(name, len, 255)? }.to_owned();
         let id = unsafe { identity(id)? };
-        let (fd, fence) = unsafe { scope(vault)? };
+        let original = unsafe { OriginalScope::borrow(vault)? };
         let (rfd, rfence) = unsafe { scope(recovery)? };
-        let file = AuthorizedFileState::new(fd, &name, &fence).map_err(storage)?;
-        let observed = file
-            .bind(fd, &fence)
-            .map_err(storage)?
-            .read_snapshot(&name)
-            .map_err(storage)?;
+        let file = original.bind_new(id, &name)?;
+        let observed = original.read(&file, &name).map_err(storage)?;
         let recovery = RecoveryFileState::new(rfd, id, &rfence).map_err(storage)?;
         let binding = host
             .save_attach_formal(token, &observed)
@@ -1071,10 +1073,9 @@ fn save_scoped(
     recovery: KlLocalScope,
     expected_revision: Option<u64>,
 ) -> Result<(), Status> {
-    let (fd, mut fence) = unsafe { scope(vault)? };
+    let mut original = unsafe { OriginalScope::borrow(vault)? };
     let (rfd, rfence) = unsafe { scope(recovery)? };
-    let provider = c.file.bind(fd, &fence).map_err(storage)?;
-    let observed = provider.read_snapshot(&c.name).map_err(storage)?;
+    let observed = original.read(&c.file, &c.name).map_err(storage)?;
     c.host
         .save_check_base(c.binding, &observed)
         .map_err(Status::from)?;
@@ -1095,18 +1096,8 @@ fn save_scoped(
         Status::from(error)
     })?;
     c.host.save_begin(plan.ticket).map_err(Status::from)?;
-    drop(provider);
-    fence.core = Some((c.host.clone(), plan.ticket));
-    let outcome = (|| {
-        let p = c.file.bind(fd, &fence)?;
-        // Storage versions belong to this provider's exact observation, not
-        // to the KDBX bytes. Metadata-only changes can refresh that version
-        // while save_check_base above still proves identical encrypted bytes.
-        // Fence the commit against that verified observation; the provider
-        // still rejects any content/identity/stamp change after the read.
-        p.commit(&c.name, plan.encrypted(), Some(observed.version))?;
-        p.read_snapshot(&c.name)
-    })();
+    original.fence.core = Some((c.host.clone(), plan.ticket));
+    let outcome = original.commit(&c.file, &c.name, plan.encrypted(), observed.version);
     let result = match outcome {
         Ok(snapshot) => CommitOutcome::Committed(snapshot),
         Err(error) => CommitOutcome::Failed(error),
@@ -1120,7 +1111,7 @@ fn save_scoped(
         SavePhase::Clean => Ok(()),
         SavePhase::Uncertain => Err(Status::CommitUncertain),
         SavePhase::Conflict => Err(Status::Conflict),
-        _ => Err(fence.error(Status::RecoveryRequired)),
+        _ => Err(original.fence.error(Status::RecoveryRequired)),
     }
 }
 
@@ -1355,14 +1346,10 @@ pub unsafe extern "C" fn kl_local_restore(
         let name = unsafe { text(name, len, 255)? }.to_owned();
         let id = unsafe { identity(id)? };
         let host = host(host_handle)?;
-        let (fd, fence) = unsafe { scope(vault)? };
+        let original = unsafe { OriginalScope::borrow(vault)? };
         let (rfd, rfence) = unsafe { scope(recovery)? };
-        let file = AuthorizedFileState::new(fd, &name, &fence).map_err(storage)?;
-        let observed = file
-            .bind(fd, &fence)
-            .map_err(storage)?
-            .read_snapshot(&name)
-            .map_err(storage)?;
+        let file = original.bind_new(id, &name)?;
+        let observed = original.read(&file, &name).map_err(storage)?;
         let recovery = RecoveryFileState::new(rfd, id, &rfence).map_err(storage)?;
         let blob = recovery
             .bind(rfd, &rfence)
@@ -1426,10 +1413,9 @@ unsafe fn reconcile_context(
     vault: KlLocalScope,
     witness: Option<vault_application::editing_authorization::EditingAuthorizationWitness>,
 ) -> Result<Option<vault_application::editing_authorization::EditingReconciliation>, Status> {
-    let (fd, fence) = unsafe { scope(vault)? };
-    let provider = c.file.bind(fd, &fence).map_err(storage)?;
-    provider.recover(&c.name).map_err(storage)?;
-    let observed = provider.read_snapshot(&c.name).map_err(storage)?;
+    let original = unsafe { OriginalScope::borrow(vault)? };
+    original.recover(&c.file, &c.name).map_err(storage)?;
+    let observed = original.read(&c.file, &c.name).map_err(storage)?;
     let status = c.host.save_status(c.binding).map_err(Status::from)?;
     if let Some(attempt) = status.attempt {
         if let Some(w) = witness {
@@ -1496,13 +1482,8 @@ unsafe fn reauthorize_context(
     ),
     Status,
 > {
-    let (fd, fence) = unsafe { scope(vault)? };
-    let observed = c
-        .file
-        .bind(fd, &fence)
-        .map_err(storage)?
-        .read_snapshot(&c.name)
-        .map_err(storage)?;
+    let original = unsafe { OriginalScope::borrow(vault)? };
+    let observed = original.read(&c.file, &c.name).map_err(storage)?;
     let previous_authority = c
         .host
         .save_status(c.binding)
@@ -1574,6 +1555,7 @@ mod tests {
     fn invalid() -> KlLocalScope {
         KlLocalScope {
             descriptor: -1,
+            selected_file: std::ptr::null(),
             reserved: 0,
             callbacks: KlLocalCallbacks {
                 context: std::ptr::null_mut(),

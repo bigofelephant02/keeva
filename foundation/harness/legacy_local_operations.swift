@@ -40,7 +40,7 @@ extension NativeLocalWriteBinding {
     static func bindLegacy(host: UInt64, token: KlSessionToken, name: String, sourceID: Data,
                      vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
                      recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
-        guard kl_local_abi_version() == 1, sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_UNSUPPORTED_FORMAT)) }
+        guard kl_local_abi_version() == 2, sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_UNSUPPORTED_FORMAT)) }
         var context: UInt64 = 0, authority: UInt64 = 0
         do {
             let status = try Self.legacyScopes(vaultAccess, vault, recoveryAccess, recovery) { v, r in
@@ -239,7 +239,7 @@ extension NativeLocalWriteBinding {
                         password: Data?, keyfile: Data?, vaultAccess: NativeWriteDirectoryAccess,
                         vault: WriteDirectoryCapability, recoveryAccess: NativeWriteDirectoryAccess,
                         recovery: WriteDirectoryCapability) throws -> (NativeLocalWriteBinding, KlSessionToken) {
-        guard kl_local_abi_version() == 1 else { throw NativeCoreFailure(status: UInt32(KL_UNSUPPORTED_FORMAT)) }
+        guard kl_local_abi_version() == 2 else { throw NativeCoreFailure(status: UInt32(KL_UNSUPPORTED_FORMAT)) }
         var context: UInt64 = 0, authority: UInt64 = 0, token = KlSessionToken()
         var p = password ?? Data(), k = keyfile ?? Data()
         defer { p.resetBytes(in: 0..<p.count); k.resetBytes(in: 0..<k.count) }

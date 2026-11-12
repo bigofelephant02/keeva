@@ -171,6 +171,7 @@ unsafe extern "C" fn publish(_: *mut c_void, action: Action, context: *mut c_voi
 fn lease(file: &File) -> KlLocalScope {
     KlLocalScope {
         descriptor: file.as_raw_fd(),
+        selected_file: std::ptr::null(),
         reserved: 0,
         callbacks: KlLocalCallbacks {
             context: std::ptr::null_mut(),
@@ -208,6 +209,7 @@ unsafe extern "C" fn scopes(
     } else {
         KlLocalScope {
             descriptor: -1,
+            selected_file: std::ptr::null(),
             reserved: 0,
             callbacks: KlLocalCallbacks {
                 context: std::ptr::null_mut(),
@@ -278,7 +280,7 @@ impl Fixture {
             host,
             token,
             binding,
-            file,
+            file: file.into(),
             recovery,
             id,
             name: "synthetic.kdbx".into(),
@@ -384,11 +386,9 @@ impl Fixture {
     }
     pub(super) fn original_snapshot(&self) -> vault_application::storage::EncryptedSnapshot {
         let c = self.owner();
-        let (fd, fence) = unsafe { scope(lease(&self.provider.vault)) }.unwrap();
-        c.file
-            .bind(fd, &fence)
-            .unwrap()
-            .read_snapshot(&c.name)
+        let original = unsafe { OriginalScope::borrow(lease(&self.provider.vault)) }.unwrap();
+        original
+            .read(&c.file, &c.name)
             .unwrap()
     }
     pub(super) fn backup_ciphers(&self) -> Vec<Vec<u8>> {
@@ -967,12 +967,9 @@ fn genuinely_uncertain_save_cannot_use_clean_confirmation_or_advance_history() {
         .unwrap();
     let before = f.query();
     assert!(before.pending && !before.can_undo && !before.can_redo);
-    let (vfd, vfence) = unsafe { scope(lease(&f.provider.vault)) }.unwrap();
-    let observed = c
-        .file
-        .bind(vfd, &vfence)
-        .unwrap()
-        .read_snapshot(&c.name)
+    let original = unsafe { OriginalScope::borrow(lease(&f.provider.vault)) }.unwrap();
+    let observed = original
+        .read(&c.file, &c.name)
         .unwrap();
     assert!(matches!(
         c.host.save_confirm_clean(

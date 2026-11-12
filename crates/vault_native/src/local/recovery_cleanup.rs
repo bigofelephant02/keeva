@@ -86,6 +86,7 @@ impl Scoped<'_> {
     fn borrowed(&self) -> KlLocalScope {
         KlLocalScope {
             descriptor: self.original.descriptor,
+            selected_file: self.original.selected_file,
             reserved: 0,
             callbacks: KlLocalCallbacks {
                 context: std::ptr::from_ref(self).cast_mut().cast(),
@@ -98,7 +99,7 @@ impl Scoped<'_> {
 }
 fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(), Status> {
     check(call)?;
-    let _ = unsafe { scope(vault)? };
+    let _ = unsafe { OriginalScope::borrow(vault)? };
     let _ = unsafe { scope(recovery)? };
     let v = Scoped {
         original: vault,
@@ -108,18 +109,15 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
         original: recovery,
         call,
     };
-    let (fd, fence) = unsafe { scope(v.borrowed())? };
-    let file = AuthorizedFileState::new(fd, &call.reg.name, &fence).map_err(storage)?;
-    let provider = file.bind(fd, &fence).map_err(storage)?;
-    let before = provider
-        .read_snapshot(&call.reg.name)
-        .map_err(|e| fence.error(storage(e)))?;
+    let original = unsafe { OriginalScope::borrow(v.borrowed())? };
+    let id = RecoveryId::new(call.reg.id).map_err(Status::from)?;
+    let file = original.bind_new(id, &call.reg.name)?;
+    let before = original.read(&file, &call.reg.name).map_err(storage)?;
     call.reg
         .host
         .check_recovery_retirement_original(call.ticket, &before.bytes)
         .map_err(Status::from)?;
     let (rfd, rfence) = unsafe { scope(r.borrowed())? };
-    let id = RecoveryId::new(call.reg.id).map_err(Status::from)?;
     let recovery = RecoveryFileState::new(rfd, id, &rfence).map_err(storage)?;
     let store = recovery.bind(rfd, &rfence).map_err(storage)?;
     let fingerprint = match store.read() {
@@ -130,12 +128,8 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
         Err(StorageError::NotFound) => None,
         Err(e) => return Err(rfence.error(storage(e))),
     };
-    provider
-        .recover(&call.reg.name)
-        .map_err(|e| fence.error(storage(e)))?;
-    if provider
-        .read_snapshot(&call.reg.name)
-        .map_err(|e| fence.error(storage(e)))?
+    original.recover(&file, &call.reg.name).map_err(storage)?;
+    if original.read(&file, &call.reg.name).map_err(storage)?
         .bytes
         != before.bytes
     {
@@ -149,9 +143,7 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
             .retire(fingerprint)
             .map_err(|e| rfence.error(storage(e)))?;
     }
-    if provider
-        .read_snapshot(&call.reg.name)
-        .map_err(|e| fence.error(storage(e)))?
+    if original.read(&file, &call.reg.name).map_err(storage)?
         .bytes
         != before.bytes
     {

@@ -132,6 +132,7 @@ impl Lease<'_> {
     fn borrowed(&self) -> KlLocalScope {
         KlLocalScope {
             descriptor: self.original.descriptor,
+            selected_file: self.original.selected_file,
             reserved: 0,
             callbacks: KlLocalCallbacks {
                 context: std::ptr::from_ref(self).cast_mut().cast(),
@@ -149,7 +150,7 @@ fn run(
 ) -> Result<BridgeEditingAuthorization, Status> {
     let initial = *call.witness.lock().map_err(|_| Status::Internal)?;
     check(call.reg, initial)?;
-    let _ = unsafe { scope(vault)? };
+    let _ = unsafe { OriginalScope::borrow(vault)? };
     let _ = unsafe { scope(recovery)? };
     let v = Lease {
         original: vault,

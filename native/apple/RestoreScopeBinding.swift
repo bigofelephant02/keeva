@@ -1,16 +1,15 @@
 import Foundation
 import KeepluneNative
 
-// Owned macOS directory leases only. Rust owns draft authentication, file
+// Owned macOS file and directory leases only. Rust owns draft authentication, file
 // transaction settlement, writer creation and recovery publication rules.
 private final class NativeRestoreScopeProvider: @unchecked Sendable {
-    let vaultAccess: NativeWriteDirectoryAccess
-    let vault: WriteDirectoryCapability
+    let original: NativeVaultWriteAccess
     let recoveryAccess: NativeWriteDirectoryAccess
     let recovery: WriteDirectoryCapability
-    init(_ vaultAccess: NativeWriteDirectoryAccess, _ vault: WriteDirectoryCapability,
+    init(_ original: NativeVaultWriteAccess,
          _ recoveryAccess: NativeWriteDirectoryAccess, _ recovery: WriteDirectoryCapability) {
-        self.vaultAccess = vaultAccess; self.vault = vault
+        self.original = original
         self.recoveryAccess = recoveryAccess; self.recovery = recovery
     }
     func descriptor() -> KlRestoreScopePort {
@@ -22,13 +21,9 @@ private final class NativeRestoreScopeProvider: @unchecked Sendable {
                 guard let raw, let action else { return UInt32(KL_INVALID_ARGUMENT) }
                 let provider = Unmanaged<NativeRestoreScopeProvider>.fromOpaque(raw).takeUnretainedValue()
                 do {
-                    return try provider.vaultAccess.withDirectory(provider.vault) { vault in
+                    return try provider.original.withScope { v in
                         try provider.recoveryAccess.withDirectory(provider.recovery) { recovery in
-                            try withLocalDirectoryScope(vault) { v in
-                                try withLocalDirectoryScope(recovery) { r in
-                                    return action(context, v, r)
-                                }
-                            }
+                            try withLocalDirectoryScope(recovery) { r in action(context, v, r) }
                         }
                     }
                 } catch { return UInt32(KL_STALE_EPOCH) }
@@ -43,11 +38,18 @@ final class NativeRestoreScopeRegistration: @unchecked Sendable {
     private let provider: NativeRestoreScopeProvider
     private let mutex = NSLock()
     private var closed = false
-    init(host: UInt64, source: UInt64, sourceID: Data, name: String,
+    convenience init(host: UInt64, source: UInt64, sourceID: Data, name: String,
          vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
          recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws {
+        try self.init(host: host, source: source, sourceID: sourceID, name: name,
+            original: .directory(vaultAccess, vault), recoveryAccess: recoveryAccess, recovery: recovery)
+    }
+
+    init(host: UInt64, source: UInt64, sourceID: Data, name: String,
+         original: NativeVaultWriteAccess,
+         recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws {
         guard sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
-        let provider = NativeRestoreScopeProvider(vaultAccess, vault, recoveryAccess, recovery)
+        let provider = NativeRestoreScopeProvider(original, recoveryAccess, recovery)
         let nameBytes = Array(name.utf8)
         var registration: UInt64 = 0
         let code = nameBytes.withUnsafeBufferPointer { name in sourceID.withUnsafeBytes { identity in
@@ -74,7 +76,7 @@ final class NativeRestoreScopeRegistration: @unchecked Sendable {
     private func makeCandidate(token: KlSessionToken, writer: UInt64, authority: UInt64,
                                previous: NativeLocalWriteBinding?) throws -> NativeLocalWriteBinding {
         try NativeLocalWriteBinding.adoptEditing(host: host, token: token, context: writer, authority: authority,
-            previous: previous, vaultAccess: provider.vaultAccess, vault: provider.vault,
+            previous: previous, original: provider.original,
             recoveryAccess: provider.recoveryAccess, recovery: provider.recovery)
     }
 

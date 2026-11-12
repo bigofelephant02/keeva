@@ -44,8 +44,8 @@ pub(crate) fn change_master_password_typed(
         .as_secs();
     let mut accepted = None;
     invoke(&r, 7, true, |vault, recovery, backup| {
-        let (fd, mut fence) = unsafe { scope(vault)? };
-        let original = read_checked_original(&c, fd, &mut fence, r.authority, expected_revision)?;
+        let mut original_scope = unsafe { OriginalScope::borrow(vault)? };
+        let original = read_checked_original(&c, &mut original_scope, r.authority, expected_revision)?;
         // Clean and base are checked again under one Core lock before the
         // mandatory snapshot. The later candidate admission binds this same
         // expected revision atomically with Encoding, including epoch/revoke.
@@ -61,7 +61,7 @@ pub(crate) fn change_master_password_typed(
         unsafe {
             ensure_scoped_backup(
                 backup,
-                &fence,
+                &original_scope.fence,
                 c.id,
                 policy.retention_limit as usize,
                 now,

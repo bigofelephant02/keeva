@@ -357,6 +357,7 @@ unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
             };
             let scoped = KlLocalScope {
                 descriptor: value.descriptor,
+                selected_file: std::ptr::null(),
                 reserved: 0,
                 callbacks: KlLocalCallbacks {
                     context: std::ptr::from_ref(&lease).cast_mut().cast(),

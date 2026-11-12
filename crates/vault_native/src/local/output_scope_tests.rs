@@ -17,6 +17,7 @@ impl Provider {
     fn scope(&self) -> KlLocalScope {
         KlLocalScope {
             descriptor: self.file.as_raw_fd(),
+            selected_file: std::ptr::null(),
             reserved: 0,
             callbacks: KlLocalCallbacks {
                 context: std::ptr::from_ref(self).cast_mut().cast(),
@@ -75,6 +76,7 @@ unsafe extern "C" fn scopes(raw: *mut c_void, action: OutputAction, context: *mu
                 pointer as *mut c_void,
                 KlLocalScope {
                     descriptor: fd,
+                    selected_file: std::ptr::null(),
                     reserved: 0,
                     callbacks: KlLocalCallbacks {
                         context: std::ptr::null_mut(),

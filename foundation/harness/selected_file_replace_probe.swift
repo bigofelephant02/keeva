@@ -1,5 +1,6 @@
 import AppKit
 import Darwin
+import KeepluneNative
 
 @MainActor
 final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
@@ -11,8 +12,13 @@ final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard CommandLine.arguments.last == "cold-reopen" else { return }
-        finish(coldReopen())
+        switch CommandLine.arguments.last {
+        case "cold-reopen": finish(coldReopen())
+        case "core-resume", "core-reopen":
+            do { finish(try exerciseCore(mode: CommandLine.arguments.last!, selected: nil)) }
+            catch { finish(coreFailure(error)) }
+        default: return
+        }
     }
 
     private func workspace() throws -> (NativeRecoveryWorkspace, URL) {
@@ -73,6 +79,141 @@ final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
             readBookmark: bookmark, writeDirectoryBookmark: nil, lastOpened: Date()), replacing: nil)
     }
 
+    private func requireCore(_ code: UInt32) throws {
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
+
+    private func coreFailure(_ error: Error) -> [String: Any] {
+        if let failure = error as? NativeCoreFailure { return ["core_status": failure.status] }
+        let failure = error as NSError
+        return ["error_domain": failure.domain, "error_code": failure.code]
+    }
+
+    private func exerciseCore(mode: String, selected: URL?) throws -> [String: Any] {
+        guard let expectedRoot else { throw FileAccessFailure.invalidGrant }
+        let expected = URL(fileURLWithPath: expectedRoot, isDirectory: true)
+            .appendingPathComponent("synthetic-target.kdbx")
+        let (workspace, support) = try workspace()
+        defer { if selected == nil { try? FileManager.default.removeItem(at: support) } }
+        let id = try workspace.sourceIdentity(forVaultAt: expected)
+        if let selected { try saveBookmark(for: selected) }
+        let selection = try workspace.recentReadSelection(sourceID: id)
+        guard selection.url.standardizedFileURL == expected.standardizedFileURL else {
+            throw FileAccessFailure.conflict
+        }
+        let access = NativeFileAccess()
+        defer { access.shutdown() }
+        let grant = try access.openBookmark(selection.bookmark)
+        let original = NativeVaultWriteAccess.selectedFile(access, grant, sourceID: id)
+        let before = try access.read(grant)
+        guard access.canOpenForWriting(grant, matching: before.observation) else {
+            throw FileAccessFailure.permissionDenied
+        }
+        var host: UInt64 = 0
+        try requireCore(kl_host_create(&host))
+        defer { _ = kl_host_destroy(host) }
+        let source = try NativeReadSourceBinding(host: host, access: access, capability: grant)
+        try source.refresh()
+        let filename = Array(expected.lastPathComponent.utf8)
+        let password = Array("fixture-only".utf8)
+        var token = KlSessionToken(), writer: UInt64 = 0, authority: UInt64 = 0
+        func withRecovery<T>(_ body: (KlLocalScope) throws -> T) throws -> T {
+            try workspace.recoveryAccess.withDirectory(workspace.recovery) { lease in
+                try withLocalDirectoryScope(lease, body)
+            }
+        }
+        func disposition() throws -> UInt32 {
+            try withRecovery { recovery in
+                var value: UInt32 = 0
+                let status = id.withUnsafeBytes { identity in
+                    before.bytes.withUnsafeBytes { observed in
+                        kl_local_recovery_probe(recovery, identity.bindMemory(to: UInt8.self).baseAddress,
+                            observed.bindMemory(to: UInt8.self).baseAddress, observed.count, &value)
+                    }
+                }
+                try requireCore(status)
+                return value
+            }
+        }
+        func save() throws {
+            try original.withScope { vault in
+                try withRecovery { recovery in try requireCore(kl_local_save(host, writer, vault, recovery)) }
+            }
+            var state = KlLocalState()
+            try requireCore(kl_local_state(host, writer, &state))
+            guard state.phase == 0, state.revision == state.saved_revision else {
+                throw FileAccessFailure.conflict
+            }
+        }
+        func registerSaveScope() throws -> NativeLocalWriteBinding {
+            let binding = try NativeLocalWriteBinding.adoptEditing(host: host, token: token, context: writer,
+                authority: authority, previous: nil, original: original,
+                recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+            binding.claimEditingOwnership()
+            let registration = try binding.prepareSaveScopePort()
+            guard registration.scopeIdentity.writer == writer else { throw FileAccessFailure.conflict }
+            return binding
+        }
+        if mode == "core-resume" {
+            guard try disposition() == 1 else { throw FileAccessFailure.conflict }
+            try original.withScope { vault in try withRecovery { recovery in
+                try filename.withUnsafeBufferPointer { name in try id.withUnsafeBytes { identity in
+                    try password.withUnsafeBufferPointer { secret in
+                        try requireCore(kl_local_restore(host, source.source, vault, recovery,
+                            name.baseAddress, name.count, identity.bindMemory(to: UInt8.self).baseAddress,
+                            secret.baseAddress, secret.count, nil, 0, 1, &token, &writer, &authority))
+                    }
+                } }
+            } }
+            let binding = try registerSaveScope()
+            try withExtendedLifetime(binding) { try save() }
+            return ["draft_recovered_and_saved": true]
+        }
+        try password.withUnsafeBufferPointer { secret in
+            try requireCore(kl_local_source_unlock(host, source.source, secret.baseAddress, secret.count,
+                nil, 0, 1, &token))
+        }
+        if mode == "core-reopen" {
+            guard try disposition() == 2 else { throw FileAccessFailure.conflict }
+            return ["published_draft_recognized": true]
+        }
+        try original.withScope { vault in try withRecovery { recovery in
+            try filename.withUnsafeBufferPointer { name in try id.withUnsafeBytes { identity in
+                try requireCore(kl_local_bind(host, token, vault, recovery, name.baseAddress, name.count,
+                    identity.bindMemory(to: UInt8.self).baseAddress, &writer, &authority))
+            } }
+        } }
+        let binding = try registerSaveScope()
+        defer { withExtendedLifetime(binding) {} }
+        func edit(_ name: String) throws {
+            var state = KlLocalState()
+            try requireCore(kl_local_state(host, writer, &state))
+            let mutation = try JSONSerialization.data(withJSONObject: [
+                "kind": "edit_metadata", "revision": state.revision, "name": name,
+            ])
+            try withRecovery { recovery in try mutation.withUnsafeBytes { bytes in
+                try requireCore(kl_local_mutate(host, writer, recovery,
+                    bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count))
+            } }
+        }
+        try edit("Synthetic selected-file save")
+        if mode == "core-before" {
+            guard try access.read(grant).bytes == before.bytes, try disposition() == 1 else {
+                throw FileAccessFailure.conflict
+            }
+            emit(["interrupted": "durable-draft"])
+            kill(getpid(), SIGKILL)
+        }
+        try save()
+        if mode == "core-after" {
+            emit(["interrupted": "before-bookmark-refresh"])
+            kill(getpid(), SIGKILL)
+        }
+        try edit("Synthetic second selected-file save")
+        try save()
+        return ["two_saves": true]
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         guard urls.count == 1, let url = urls.first,
               url.lastPathComponent == "synthetic-target.kdbx",
@@ -92,6 +233,11 @@ final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
         if parent >= 0 { Darwin.close(parent) }
         guard parentDenied else { finish(["parent_denied": false]); return }
         let mode = CommandLine.arguments.last
+        if let mode, mode.hasPrefix("core-") {
+            do { finish(try exerciseCore(mode: mode, selected: url)) }
+            catch { finish(coreFailure(error)) }
+            return
+        }
         do {
             if mode == "after-replace" { try saveBookmark(for: url) }
             let before = try NativeFileAccess.readBounded(url).observation
@@ -122,7 +268,10 @@ final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
             finish(["commit_uncertain": true])
         } catch {
             let failure = error as NSError
-            finish(["error_domain": failure.domain, "error_code": failure.code])
+            let fd = Darwin.open(url.path, O_RDWR | O_NOFOLLOW | O_CLOEXEC)
+            let openError = fd < 0 ? errno : 0
+            if fd >= 0 { Darwin.close(fd) }
+            finish(["error_domain": failure.domain, "error_code": failure.code, "open_error": openError])
         }
     }
 

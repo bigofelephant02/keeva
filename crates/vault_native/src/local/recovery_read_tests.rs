@@ -24,6 +24,7 @@ unsafe extern "C" fn read_scope(
                 pointer as *mut c_void,
                 KlLocalScope {
                     descriptor: fd,
+                    selected_file: std::ptr::null(),
                     reserved: 0,
                     callbacks: KlLocalCallbacks {
                         context: std::ptr::null_mut(),

@@ -217,6 +217,7 @@ impl ScopedGuard<'_> {
     fn scope(&mut self) -> KlLocalScope {
         KlLocalScope {
             descriptor: self.original.descriptor,
+            selected_file: self.original.selected_file,
             reserved: self.original.reserved,
             callbacks: KlLocalCallbacks {
                 context: (self as *mut Self).cast(),
@@ -373,24 +374,18 @@ fn exact_registration(
 }
 fn read_checked_original(
     context: &Context,
-    fd: BorrowedFd<'_>,
-    fence: &mut Fence,
+    original: &mut OriginalScope<'_>,
     authority: u64,
     revision: u64,
 ) -> Result<vault_application::storage::EncryptedSnapshot, Status> {
-    fence.preliminary = Some((
+    original.fence.preliminary = Some((
         context.host.clone(),
         context.token,
         context.binding,
         authority,
         revision,
     ));
-    let original = context
-        .file
-        .bind(fd, fence)
-        .map_err(storage)?
-        .read_snapshot(&context.name)
-        .map_err(storage)?;
+    let original = original.read(&context.file, &context.name).map_err(storage)?;
     context
         .host
         .save_check_base(context.binding, &original)
@@ -455,7 +450,7 @@ pub(crate) fn safe_save_typed(
         .as_secs();
     invoke(&r, mask, !initially_clean, |vault, recovery, backup| {
         // Refuse an externally replaced original before writing any backup.
-        let (fd, mut fence) = unsafe { scope(vault)? };
+        let mut original_scope = unsafe { OriginalScope::borrow(vault)? };
         let state = c.host.save_status(c.binding).map_err(Status::from)?;
         if state.revision != expected_revision
             || (initially_clean && !state.is_clean_at(expected_revision))
@@ -463,9 +458,9 @@ pub(crate) fn safe_save_typed(
             eprintln!("[save-conflict] stage=save-scope reason=state-changed");
             return Err(Status::Conflict);
         }
-        let original = read_checked_original(&c, fd, &mut fence, r.authority, state.revision)?;
+        let original = read_checked_original(&c, &mut original_scope, r.authority, state.revision)?;
         if state.is_clean_at(expected_revision) {
-            fence.check().map_err(|_| Status::StaleEpoch)?;
+            original_scope.fence.check().map_err(|_| Status::StaleEpoch)?;
             confirmed = Some(
                 c.host
                     .save_confirm_clean(
@@ -483,7 +478,7 @@ pub(crate) fn safe_save_typed(
             unsafe {
                 ensure_scoped_backup(
                     backup,
-                    &fence,
+                    &original_scope.fence,
                     c.id,
                     policy.retention_limit as usize,
                     now,
@@ -581,11 +576,11 @@ pub unsafe extern "C" fn kl_local_save_port_register(
             ports.insert(writer, r.clone());
         }
         let result = invoke(&r, 3, false, |vault, recovery, _backup| {
-            let (fd, fence) = unsafe { scope(vault)? };
+            let original_scope = unsafe { OriginalScope::borrow(vault)? };
             let (rfd, rfence) = unsafe { scope(recovery)? };
-            let _vault = c.file.bind(fd, &fence).map_err(storage)?;
+            original_scope.verify(&c.file).map_err(storage)?;
             let _recovery = c.recovery.bind(rfd, &rfence).map_err(storage)?;
-            fence.check().map_err(|_| Status::StaleEpoch)?;
+            original_scope.fence.check().map_err(|_| Status::StaleEpoch)?;
             rfence.check().map_err(|_| Status::StaleEpoch)?;
             Ok(())
         });
@@ -748,6 +743,7 @@ mod tests {
         }
         let scope = KlLocalScope {
             descriptor: -1,
+            selected_file: std::ptr::null(),
             reserved: 0,
             callbacks: KlLocalCallbacks {
                 context: std::ptr::null_mut(),
@@ -796,6 +792,7 @@ mod tests {
         {
             let scope = KlLocalScope {
                 descriptor: -1,
+                selected_file: std::ptr::null(),
                 reserved: 0,
                 callbacks: KlLocalCallbacks {
                     context: std::ptr::null_mut(),
@@ -920,6 +917,7 @@ mod tests {
         fn lease(file: &File) -> KlLocalScope {
             KlLocalScope {
                 descriptor: file.as_raw_fd(),
+                selected_file: std::ptr::null(),
                 reserved: 0,
                 callbacks: KlLocalCallbacks {
                     context: std::ptr::null_mut(),
@@ -954,6 +952,7 @@ mod tests {
             } else {
                 KlLocalScope {
                     descriptor: -1,
+                    selected_file: std::ptr::null(),
                     reserved: 0,
                     callbacks: KlLocalCallbacks {
                         context: std::ptr::null_mut(),
@@ -1030,7 +1029,7 @@ mod tests {
                     host,
                     token,
                     binding,
-                    file,
+                    file: file.into(),
                     recovery,
                     id,
                     name: "synthetic.kdbx".into(),

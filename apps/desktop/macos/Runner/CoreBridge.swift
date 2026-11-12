@@ -41,11 +41,8 @@ class CoreBridge {
     }
     private final class RecoveryCleanupCapability: @unchecked Sendable {
         let scope: NativeRestoreScopeRegistration
-        let access: NativeWriteDirectoryAccess
-        init(scope: NativeRestoreScopeRegistration, access: NativeWriteDirectoryAccess) {
-            self.scope = scope; self.access = access
-        }
-        deinit { scope.close(); access.shutdown() }
+        init(scope: NativeRestoreScopeRegistration) { self.scope = scope }
+        deinit { scope.close() }
     }
     private final class EditingAuthorizationSelection: @unchecked Sendable {
         let scope: NativeRestoreScopeRegistration?
@@ -369,28 +366,22 @@ class CoreBridge {
     // This only renews platform location metadata under the existing write grant.
     private static func refreshSavedBookmark(_ local: NativeLocalWriteBinding, revision: UInt64,
         workspace: NativeRecoveryWorkspace?, identity: Data?, url: URL?,
-        writes: NativeWriteDirectoryAccess?, grant: WriteDirectoryCapability?,
         checkCurrent: () throws -> Void) throws -> Data {
-        guard let workspace, let identity, let url, let writes, let grant else { throw FileAccessFailure.unavailable }
-        return try writes.withDirectory(grant) { lease in
-            try lease.withDescriptor { _ in () }
-            guard let previous = try workspace.location(sourceID: identity),
-                  previous.location.filename == url.lastPathComponent,
-                  try workspace.sourceIdentity(forVaultAt: url) == identity else { throw FileAccessFailure.conflict }
-            let currentURL = URL(fileURLWithPath: url.path)
-            let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(currentURL)
-            let resolved = try SecurityScopedBookmarks().resolve(bookmark)
-            guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
-                throw FileAccessFailure.staleBookmark
-            }
-            try checkCurrent()
-            try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
-                readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
-                lastOpened: previous.location.lastOpened), replacing: previous.version,
-                publication: { action in try local.publishSavedLocation(revision: revision, action: action) })
-            try lease.withDescriptor { _ in () }
-            return bookmark
+        guard let workspace, let identity, let url else { throw FileAccessFailure.unavailable }
+        guard let previous = try workspace.location(sourceID: identity),
+              previous.location.filename == url.lastPathComponent,
+              try workspace.sourceIdentity(forVaultAt: url) == identity else { throw FileAccessFailure.conflict }
+        let bookmark = try local.savedFileBookmark(for: url)
+        let resolved = try SecurityScopedBookmarks().resolve(bookmark)
+        guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
+            throw FileAccessFailure.staleBookmark
         }
+        try checkCurrent()
+        try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
+            readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
+            lastOpened: previous.location.lastOpened), replacing: previous.version,
+            publication: { action in try local.publishSavedLocation(revision: revision, action: action) })
+        return bookmark
     }
 
     private func systemLock() {
@@ -403,6 +394,16 @@ class CoreBridge {
     private func retireUnlockScopes() {
         closeRestoreUnlockScope()
         closeOrdinaryUnlockScope()
+    }
+
+    private func originalFileAccess(sourceID: Data, requireWritable: Bool) -> NativeVaultWriteAccess? {
+        if let writes = writeAccess, let write = writeCapability, writes.isCurrent(write) {
+            return .directory(writes, write)
+        }
+        if (!requireWritable || selectedFileWritable), let access, let readCapability {
+            return .selectedFile(access, readCapability, sourceID: sourceID)
+        }
+        return nil
     }
 
     private func withUnlockFileScope(
@@ -421,10 +422,10 @@ class CoreBridge {
             return
         }
         let register: (() throws -> NativeRestoreScopeRegistration)?
-        if let writes = writeAccess, let write = writeCapability, writes.isCurrent(write) {
+        if let original = originalFileAccess(sourceID: id, requireWritable: true) {
             register = {
                 try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: id,
-                    name: url.lastPathComponent, vaultAccess: writes, vault: write,
+                    name: url.lastPathComponent, original: original,
                     recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
             }
         } else {
@@ -435,7 +436,7 @@ class CoreBridge {
             fields["host"] = host
             fields["source"] = source.source
             fields["selection"] = selectionID
-            fields["requestEditable"] = selectedFileWritable || register != nil
+            fields["requestEditable"] = register != nil
             fields["ticket"] = ticket
             result(fields)
         } catch FlutterUnlockScopeError.recoveryPermission {
@@ -945,24 +946,9 @@ class CoreBridge {
             }
         }
         do {
-            let bookmark: DirectoryWriteBookmark
-            let capability: WriteDirectoryCapability
-            if let restored = restoredGrant() {
-                (bookmark, capability) = restored
-            } else {
-                guard started == generation else { throw FileAccessFailure.revoked }
-                let panel = NSOpenPanel()
-                panel.title = "允许保存密码库"
-                panel.message = "选择密码库所在文件夹，以便安全保存文件并保留备份。"
-                panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = false
-                panel.directoryURL = url.deletingLastPathComponent()
-                guard panel.runModal() == .OK else { result(nil); return }
-                guard let selected = panel.url else { throw FileAccessFailure.unavailable }
-                guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else {
-                    throw FileAccessFailure.invalidGrant
-                }
-                bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
-                capability = try writes.openBookmark(bookmark)
+            guard let (bookmark, capability) = restoredGrant() else {
+                result(FlutterError(code: "file_access", message: "请重新打开密码库以检查当前文件的读写权限", details: nil))
+                return
             }
             guard started == generation else { writes.revoke(capability); throw FileAccessFailure.revoked }
             guard pending < 4 else {
@@ -1598,7 +1584,7 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
             let workspace = self.workspace, identity = sourceID, url = vaultURL
-            let writes = writeAccess, grant = writeCapability, host = self.host
+            let host = self.host
             func checkCurrent() throws {
                 try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
             }
@@ -1612,14 +1598,15 @@ class CoreBridge {
                 try checkCurrent()
                 // Optional bookmark IO must not turn an accepted save into failure.
                 let bookmark = try? Self.refreshSavedBookmark(local, revision: revision, workspace: workspace,
-                    identity: identity, url: url, writes: writes, grant: grant, checkCurrent: checkCurrent)
+                    identity: identity, url: url, checkCurrent: checkCurrent)
                 try checkCurrent()
                 return bookmark as Any? ?? NSNull()
             }
         case "prepareCleanupRecoveryScope":
             guard args["selection"] as? String == selectionID, let selectionID,
                   activeSession == nil, local == nil,
-                  let workspace, let sourceID, let url = vaultURL, let source = binding else {
+                  let workspace, let sourceID, let url = vaultURL, let source = binding,
+                  let original = originalFileAccess(sourceID: sourceID, requireWritable: false) else {
                 result(FlutterError(code: "stale", message: "请重新打开密码库后重试", details: nil)); return
             }
             recoveryCleanupCapability = nil
@@ -1629,22 +1616,10 @@ class CoreBridge {
                 return ["host": self.host, "source": source.source, "selection": selectionID,
                         "registration": capability.scope.registration]
             }) {
-                // Restore only the existing same-directory grant. Rust owns the
-                // record classification, exact file witnesses and retirement.
-                guard let stored = try workspace.location(sourceID: sourceID)?.location.writeDirectoryBookmark else {
-                    throw FileAccessFailure.invalidGrant
-                }
-                let bookmark = try DirectoryWriteBookmark.restore(stored)
-                let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
-                guard selected.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
-                let writes = NativeWriteDirectoryAccess()
-                do {
-                    let vault = try writes.openBookmark(bookmark)
-                    let scope = try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
-                        name: url.lastPathComponent, vaultAccess: writes, vault: vault,
-                        recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-                    return RecoveryCleanupCapability(scope: scope, access: writes)
-                } catch { writes.shutdown(); throw error }
+                let scope = try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
+                    name: url.lastPathComponent, original: original,
+                    recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+                return RecoveryCleanupCapability(scope: scope)
             }
         case "closeCleanupRecoveryScope":
             guard let capability = recoveryCleanupCapability,

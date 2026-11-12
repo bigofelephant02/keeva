@@ -351,7 +351,7 @@ private final class HarnessSaveProvider: @unchecked Sendable {
                         try owner.rAccess.withDirectory(owner.recovery) { r in
                             try withLocalDirectoryScope(v) { vs in try withLocalDirectoryScope(r) { rs in
                                 let absent = KlLocalScope(descriptor: -1, reserved: 0,
-                                    callbacks: KlLocalCallbacks(context: nil, check: nil, publish: nil, io_denied: nil))
+                                    callbacks: KlLocalCallbacks(context: nil, check: nil, publish: nil, io_denied: nil), selected_file: nil)
                                 _ = action(context, vs, rs, absent)
                                 if owner.duplicate { _ = action(context, vs, rs, absent) }
                             } }
@@ -488,7 +488,7 @@ private func callbackRefusal(_ original: Data) throws {
             },io_denied:{ raw in badOwner(raw).lease.notePermissionDenied() })
             return try lease.withDescriptor { fd in
                 entry.withUnsafeBufferPointer { e in payload.withUnsafeBytes { json in
-                    kl_local_edit(host,handle,KlLocalScope(descriptor:fd,reserved:0,callbacks:callbacks),e.baseAddress,e.count,json.bindMemory(to:UInt8.self).baseAddress,json.count)
+                    kl_local_edit(host,handle,KlLocalScope(descriptor:fd,reserved:0,callbacks:callbacks, selected_file: nil),e.baseAddress,e.count,json.bindMemory(to:UInt8.self).baseAddress,json.count)
                 } }
             }
         }
@@ -521,7 +521,7 @@ private func gatedScope<T>(_ lease: NativeWriteDirectoryLease, _ gate: Gate, _ b
         guard let action else { return UInt32(KL_INVALID_ARGUMENT) }
         do { return try gateOwner(raw).lease.publish { _ in action(context) } } catch { return UInt32(KL_STALE_EPOCH) }
     }, io_denied: { raw in gateOwner(raw).lease.notePermissionDenied() })
-    return try lease.withDescriptor { try body(KlLocalScope(descriptor: $0, reserved: 0, callbacks: callbacks)) }
+    return try lease.withDescriptor { try body(KlLocalScope(descriptor: $0, reserved: 0, callbacks: callbacks, selected_file: nil)) }
 }
 private final class CodeBox: @unchecked Sendable {
     private let lock = NSLock()
@@ -629,7 +629,7 @@ private func interop(_ work: URL, _ mode: Int) throws {
 struct LocalProductSmoke {
     static func main() {
         do {
-            try check(kl_abi_version() == 27 && kl_local_abi_version() == 1)
+            try check(kl_abi_version() == 27 && kl_local_abi_version() == 2)
             if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "interop" {
                 let modes = ["password":0,"combo":1,"keyfile":2,"empty-combo":3]
                 guard let mode = modes[CommandLine.arguments[3]] else { throw Failed.invariant(#line) }

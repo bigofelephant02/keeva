@@ -14,6 +14,7 @@ unsafe extern "C" fn namespace(_: *mut c_void, a: Action, c: *mut c_void) -> u32
 fn lease(file: &File) -> KlLocalScope {
     KlLocalScope {
         descriptor: file.as_raw_fd(),
+        selected_file: std::ptr::null(),
         reserved: 0,
         callbacks: KlLocalCallbacks {
             context: std::ptr::null_mut(),

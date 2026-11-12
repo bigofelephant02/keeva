@@ -290,9 +290,10 @@ unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlL
         }
         let result = (|| {
             validate(call.reg)?;
-            raw_status(unsafe {
-                kl_local_file_recover(vault, call.reg.name.as_ptr(), call.reg.name.len())
-            })?;
+            let id = RecoveryId::new(call.reg.id).map_err(Status::from)?;
+            let original = unsafe { OriginalScope::borrow(vault)? };
+            let file = original.bind_new(id, &call.reg.name)?;
+            original.recover(&file, &call.reg.name).map_err(storage)?;
             validate(call.reg)?;
             let mut token = KlSessionToken::default();
             let mut writer = 0;
