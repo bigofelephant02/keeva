@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keelune · 导航与列表分段</title>
+<title>Keelune · Dashboard 与条目编辑</title>
 <style>
 :root { color-scheme:light; --bg:#f6f7fb; --surface:#fff; --nav:#f7f8fb; --ink:#20283d; --secondary:#626c80; --line:#e3e7ef; --selection:#e2f3ff; --blue:#176399; --action:#f1f3f7; --rose:#ffe9ed; --rose-ink:#ab3f59; --mint:#dff8f5; --mint-ink:#197b80; --amber:#fff0dc; --amber-ink:#a2591f; --gold:#e0a000; }
 * { box-sizing:border-box; }
@@ -114,6 +114,54 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .group-dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
 .group-dialog-actions .confirm { background:var(--selection); color:var(--blue); }
 .group-dialog-actions .confirm:disabled { opacity:1; background:var(--action); color:var(--secondary); }
+.detail.editing { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; }
+.entry-editor { display:flex; flex-direction:column; flex:1; min-height:0; width:100%; max-width:720px; }
+.editor-scroll { min-height:0; flex:1; overflow-y:auto; padding:0 3px 16px; margin:0 -3px; }
+.editor-toolbar { justify-content:space-between; }
+.editor-history { margin-inline-start:auto; display:flex; align-items:center; gap:2px; padding:2px; background:var(--action); border-radius:9px; }
+.editor-history .icon-button { width:32px; height:32px; background:transparent; color:var(--secondary); }
+.editor-history .icon-button:hover:enabled,.editor-icon:hover:enabled { background:var(--selection); color:var(--blue); }
+.editor-history svg,.editor-icon svg { width:18px; height:18px; }
+.editor-title { display:block; width:100%; border:0; border-radius:6px; outline:1px solid transparent; padding:0; min-height:32px; resize:none; field-sizing:content; background:transparent; color:var(--ink); font:inherit; line-height:32px; }
+.editor-title:hover { outline-color:var(--line); }
+.editor-title:focus { outline-color:var(--blue); }
+.editor-section { margin-bottom:18px; }
+.editor-row { display:grid; grid-template-columns:minmax(4.5rem,6rem) minmax(0,1fr); align-items:center; gap:8px; margin-bottom:9px; }
+.editor-label { font-size:13px; color:var(--secondary); }
+.editor-control { display:flex; align-items:center; width:100%; min-height:42px; border:1px solid var(--line); border-radius:9px; background:var(--bg); padding:0 4px 0 10px; }
+.editor-control:focus-within { border-color:var(--blue); background:var(--surface); }
+.editor-control input,.editor-control textarea { flex:1; min-width:0; border:0; outline:0; padding:8px 0; background:transparent; color:var(--ink); font:inherit; }
+.editor-icon { display:grid; place-items:center; flex:none; width:32px; height:32px; color:var(--secondary); border-radius:7px; }
+.editor-control.notes-control { align-items:flex-start; padding-top:4px; }
+.notes-control textarea { min-height:72px; resize:vertical; }
+.editor-notes-label { display:block; margin-bottom:6px; }
+.editor-metadata { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 12px; }
+.editor-choice { position:relative; min-width:0; }
+.editor-choice > label,.editor-choice-label { display:block; margin-bottom:5px; }
+.editor-select { position:relative; display:flex; align-items:center; gap:7px; min-height:40px; width:100%; border:1px solid var(--line); border-radius:9px; padding:0 9px; background:var(--bg); color:var(--ink); text-align:start; }
+.editor-select:focus-within { border-color:var(--blue); }
+.editor-select svg { width:16px; height:16px; color:var(--secondary); }
+.editor-select select { appearance:none; width:100%; min-width:0; align-self:stretch; border:0; outline:0; background:transparent; color:inherit; font-size:14px; text-overflow:ellipsis; }
+.editor-select span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+.editor-select::-webkit-details-marker { display:none; }
+.editor-tags summary { cursor:pointer; list-style:none; }
+.editor-tags[open] .editor-select { border-color:var(--blue); }
+.editor-tag-options { position:absolute; inset-inline:0; top:100%; z-index:2; margin-top:4px; padding:5px; border:1px solid var(--line); border-radius:9px; background:var(--surface); box-shadow:0 5px 14px #20283d14; }
+.editor-tag-options label { display:flex; gap:5px; align-items:center; padding:5px; font-size:13px; }
+.editor-tag-options input { accent-color:var(--blue); }
+.editor-extra { border-top:1px solid var(--line); }
+.editor-extra summary { cursor:pointer; min-height:42px; display:flex; align-items:center; justify-content:space-between; list-style:none; color:var(--ink); font-size:14px; }
+.editor-extra summary::-webkit-details-marker { display:none; }
+.editor-extra summary svg { width:16px; height:16px; color:var(--secondary); }
+.editor-extra[open] summary svg { transform:rotate(180deg); }
+.editor-extra-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.editor-footer { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding:10px 0 12px; background:var(--surface); }
+.editor-footer .text-action { min-width:68px; }
+.editor-cancel { background:transparent; color:var(--secondary); }
+.editor-cancel:hover { background:var(--action); }
+.editor-save { background:var(--blue); color:var(--surface); }
+.editor-save:disabled { opacity:1; background:var(--action); color:var(--secondary); }
+.editor-error { color:#a12b42; font-size:13px; margin:5px 0 0; }
 .mobile-back { display:none; }
 @media(max-width:1100px) { .workspace { --sidebar:220px; grid-template-columns:var(--sidebar) 330px minmax(0,1fr); } .preview{padding:0 12px;} .detail{padding:18px;} }
 @media(max-width:930px) and (min-width:621px) { .workspace{--sidebar:76px;grid-template-columns:76px 310px minmax(0,1fr);} .workspace:not(.rail){grid-template-columns:220px minmax(0,1fr);} .workspace:not(.rail) .detail{display:none;} }
@@ -126,13 +174,28 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
   .sidebar .group-heading { justify-content:center; padding:0; }
   .sidebar .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
   .sidebar .group-add { width:44px; height:44px; }
+  .workspace.show-detail { grid-template-columns:minmax(0,1fr); }
+  .workspace.show-detail .sidebar { display:none; }
+  .workspace.show-detail .detail.editing { display:flex; }
+  .editor-footer .text-action,.editor-select { min-height:44px; }
 }
+@media(max-width:930px) and (min-width:621px) {
+  .workspace.editing:not(.rail) .list { display:none; }
+  .workspace.editing:not(.rail) .detail { display:flex; }
+}
+@container editor (max-width:420px) {
+  .editor-row { grid-template-columns:minmax(0,1fr); gap:4px; margin-bottom:10px; }
+  .editor-metadata { grid-template-columns:minmax(0,1fr); gap:9px; }
+}
+.editor-scroll { container:editor / inline-size; }
+.workspace.editing .row:not([aria-pressed=true]):hover,
+.workspace.editing .nav-item:not([aria-pressed=true]):hover { background:transparent; }
 @media(prefers-reduced-motion:no-preference) { button { transition:background-color .12s,color .12s; } }
 </style>
 </head>
 <body>
 <main class="preview">
-  <div class="review-bar"><strong>Dashboard · 导航与列表分段</strong><span>合成数据 · 交互样稿</span><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label></div>
+  <div class="review-bar"><strong>Dashboard · 导航、列表与条目编辑</strong><span>合成数据 · 交互样稿</span><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label></div>
   <article class="workspace" id="workspace">
     <aside class="sidebar">
       <div class="identity">
@@ -178,6 +241,90 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
     </div>
   </form>
 </dialog>
+<template id="entry-editor-template">
+  <form class="entry-editor" aria-label="编辑条目" autocomplete="off" novalidate tabindex="-1">
+    <div class="editor-scroll">
+      <div class="detail-actions editor-toolbar">
+        <button type="button" class="icon-button mobile-back" data-editor="cancel" aria-label="返回详情" title="返回详情" data-icon="back"></button>
+        <div class="editor-history" role="group" aria-label="编辑历史">
+          <button type="button" class="icon-button" data-editor="undo" aria-label="撤销" title="撤销" data-icon="undo" disabled></button>
+          <button type="button" class="icon-button" data-editor="redo" aria-label="重做" title="重做" data-icon="redo" disabled></button>
+        </div>
+      </div>
+      <div class="detail-head">
+        <span id="editor-badge"></span>
+        <div class="detail-identity">
+          <h2><textarea class="editor-title" name="title" rows="1" aria-label="条目标题" placeholder="条目标题" aria-describedby="editor-title-error"></textarea></h2>
+          <p class="editor-error" id="editor-title-error" hidden>请输入条目标题。</p>
+          <small class="location"><span data-icon="folder"></span><span id="editor-location"></span></small>
+        </div>
+      </div>
+      <section class="editor-section" aria-label="登录信息">
+        <div class="editor-row">
+          <label class="editor-label" for="editor-username">用户名</label>
+          <div class="editor-control"><input id="editor-username" name="username"><button type="button" class="editor-icon" data-preview="用户名选项" aria-label="用户名选项" title="用户名选项" data-icon="more"></button></div>
+        </div>
+        <div class="editor-row">
+          <label class="editor-label" for="editor-password">密码</label>
+          <div class="editor-control">
+            <input id="editor-password" name="password" type="password" autocomplete="new-password">
+            <button type="button" class="editor-icon" data-editor="reveal" aria-label="显示密码" title="显示密码" data-icon="eye" aria-pressed="false"></button>
+            <button type="button" class="editor-icon" data-editor="generate" aria-label="生成密码" title="生成密码" data-icon="dice"></button>
+            <button type="button" class="editor-icon" data-preview="密码选项" aria-label="密码选项" title="密码选项" data-icon="more"></button>
+          </div>
+        </div>
+        <div class="editor-row">
+          <label class="editor-label" for="editor-url">网址</label>
+          <div class="editor-control"><input id="editor-url" name="url" inputmode="url"><button type="button" class="editor-icon" data-preview="网址选项" aria-label="网址选项" title="网址选项" data-icon="more"></button></div>
+        </div>
+      </section>
+      <div class="editor-section">
+        <label class="editor-label editor-notes-label" for="editor-notes">备注</label>
+        <div class="editor-control notes-control"><textarea id="editor-notes" name="notes" rows="3"></textarea><button type="button" class="editor-icon" data-preview="备注选项" aria-label="备注选项" title="备注选项" data-icon="more"></button></div>
+      </div>
+      <div class="editor-metadata">
+        <div class="editor-choice">
+          <label class="editor-label" for="editor-group">分组</label>
+          <div class="editor-select"><i data-icon="folder" aria-hidden="true"></i><select id="editor-group" name="group"></select><i data-icon="chevron" aria-hidden="true"></i></div>
+        </div>
+        <div class="editor-choice">
+          <div class="editor-label editor-choice-label" id="editor-tags-label">标签</div>
+          <details class="editor-tags">
+            <summary class="editor-select" aria-labelledby="editor-tags-label editor-tag-summary"><i data-icon="tag" aria-hidden="true"></i><span id="editor-tag-summary"></span><i data-icon="chevron" aria-hidden="true"></i></summary>
+            <div class="editor-tag-options">
+              <label><input type="checkbox" name="tags" value="个人">个人</label>
+              <label><input type="checkbox" name="tags" value="工作">工作</label>
+            </div>
+          </details>
+        </div>
+        <div class="editor-choice">
+          <label class="editor-label" for="editor-type">类型</label>
+          <div class="editor-select"><i data-icon="key" aria-hidden="true"></i><select id="editor-type" name="type"><option value="key">登录信息</option><option value="card">银行卡</option><option value="wifi">网络</option><option value="terminal">服务器</option><option value="note">安全笔记</option></select><i data-icon="chevron" aria-hidden="true"></i></div>
+        </div>
+      </div>
+      <details class="editor-extra">
+        <summary>补充信息 <span data-icon="chevron"></span></summary>
+        <div class="editor-extra-actions">
+          <button type="button" class="text-action" data-preview="添加自定义字段">添加自定义字段</button>
+          <button type="button" class="text-action" data-preview="添加附件">添加附件</button>
+        </div>
+      </details>
+    </div>
+    <div class="editor-footer">
+      <button type="button" class="text-action editor-cancel" data-editor="cancel">取消</button>
+      <button type="submit" class="text-action editor-save" id="editor-save" disabled>保存</button>
+    </div>
+  </form>
+</template>
+<dialog class="group-dialog" id="discard-entry" aria-labelledby="discard-title">
+  <form method="dialog">
+    <h2 id="discard-title">放弃未保存的修改？</h2>
+    <div class="group-dialog-actions">
+      <button class="text-action" value="continue" autofocus>继续编辑</button>
+      <button class="text-action confirm" value="discard">放弃修改</button>
+    </div>
+  </form>
+</dialog>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -199,10 +346,17 @@ const glyphs = {
  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/>',
  more:'<circle cx="5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="19" cy="12" r=".8"/>',
  back:'<path d="m14 5-7 7 7 7"/>',
- empty:'<path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5"/>'
+ empty:'<path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5"/>',
+ undo:'<path d="M9 7 4 12l5 5M4 12h9a5 5 0 0 1 5 5"/>',
+ redo:'<path d="m15 7 5 5-5 5m5-5h-9a5 5 0 0 0-5 5"/>',
+ dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/>',
+ chevron:'<path d="m6 9 6 6 6-6"/>'
 };
 const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${glyphs[name]}</svg>`;
-document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML=svg(el.dataset.icon));
+function drawIcons(root){
+ root.querySelectorAll('[data-icon]').forEach(el => el.innerHTML=svg(el.dataset.icon));
+}
+drawIcons(document);
 // Independent synthetic fixtures; titleKey demonstrates the existing pinyin grouping.
 const groups=[{id:'work',name:'工作',tone:'amber'},{id:'empty',name:'空分组',tone:'mint'}];
 const entries=[
@@ -215,10 +369,16 @@ const entries=[
  {id:7,title:'开发服务器',titleKey:'KAIFA',icon:'terminal',tone:'rose',favorite:false,created:'2026-08-01',modified:'2026-09-03',tag:'工作'},
  {id:8,title:'云端控制台',titleKey:'YUNDUAN',icon:'key',tone:'amber',favorite:false,created:'2026-07-21',modified:'2026-08-19',tag:'工作'},
  {id:9,title:'资料同步服务：一个用于检查截断和留白的长标题',titleKey:'ZILIAO',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作'}
-].map(e=>({...e,group:'work',username:`demo${String(e.id).padStart(2,'0')}@example.invalid`}));
+].map(e=>({
+ ...e,group:'work',username:`demo${String(e.id).padStart(2,'0')}@example.invalid`,
+ password:'synthetic-only',url:'https://example.invalid',
+ notes:'独立合成条目，用于查看界面效果。',tags:[e.tag],type:e.icon,
+}));
 const state={section:'all',active:1,order:'title',descending:false,query:'',access:$('#access').value};
 let noticeTimer;
 const badge=e=>`<span class="badge ${e.tone}">${svg(e.icon)}</span>`;
+const escapeText=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const locationName=id=>['个人密码库',groups.find(group=>group.id===id)?.name].filter(Boolean).join(' › ');
 function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,2300);}
 function renderGroups(){
  $('#group-count').textContent=groups.length;
@@ -247,12 +407,13 @@ function render(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nav===state.section)));
  const group=groups.find(g=>g.id===state.section);
  $('#list-title').textContent=state.query?'搜索结果':group?group.name:({all:'全部条目',favorite:'收藏',tags:'标签：工作'}[state.section]);
- const list=entries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||e.tag==='工作')&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
+ const list=entries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||e.tags.includes('工作'))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
    const key=state.order==='title'?'titleKey':state.order;return (a[key].localeCompare(b[key])||a.titleKey.localeCompare(b.titleKey))*(state.descending?-1:1);
  });
  if(!list.some(e=>e.id===state.active))state.active=list[0]?.id??null;
  let current=null,html='';for(const e of list){const next=bucket(e);if(next!==current){if(current!==null)html+='</section>';html+=`<section class="list-section" aria-label="${next}"><h3 class="section-label">${next}</h3>`;current=next;}
- html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${e.title}${e.favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${e.title}">${e.title}</span><small>${e.username}</small></span>${e.favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
+ const title=escapeText(e.title);
+ html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${e.favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(e.username)}</small></span>${e.favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
  if(current!==null)html+='</section>';
  $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${state.query?'没有搜索结果':'暂无条目'}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
  $('#total').textContent=`${list.length} 个条目`;
@@ -261,8 +422,138 @@ function render(){
 function renderDetail(){
  const e=entries.find(e=>e.id===state.active);
  if(!e){$('#detail').innerHTML='<div class="empty">选择条目查看详情</div>';return;}
- const field=(name,value)=>`<div class="field"><div class="field-copy"><small>${name}</small><div class="field-value ${name==='网址'?'url':''}">${value}</div></div>${name==='密码'?`<button class="icon-button" data-preview="显示密码" aria-label="查看密码" title="查看密码">${svg('eye')}</button>`:''}<button class="icon-button" data-copy="${name}" aria-label="复制${name}" title="复制${name}">${svg('copy')}</button></div>`;
- $('#detail').innerHTML=`<div class="detail-actions"><button class="icon-button mobile-back" id="back" aria-label="返回列表">${svg('back')}</button><button class="text-action" data-preview="编辑条目" ${state.access==='read'?'disabled':''}>编辑</button><button class="icon-button favorite" id="favorite" aria-label="${e.favorite?'取消收藏':'收藏'}" title="${e.favorite?'取消收藏':'收藏'}" aria-pressed="${e.favorite}">${svg('star')}</button><button class="icon-button" data-preview="更多操作" aria-label="更多操作" title="更多操作">${svg('more')}</button></div><div class="detail-head">${badge(e)}<div class="detail-identity"><h2>${e.title}</h2><small class="location">${svg('folder')}个人密码库 › 工作</small></div></div><div class="card">${field('用户名',e.username)}${field('密码','••••••••')}${field('网址','https://example.invalid')}</div><div class="card notes"><strong>备注</strong><p>独立合成条目，用于查看界面效果。</p></div><div class="modified">最近修改 · ${e.modified.replaceAll('-',' / ')}</div>`;
+ const field=(name,value)=>`<div class="field"><div class="field-copy"><small>${name}</small><div class="field-value ${name==='网址'?'url':''}">${escapeText(value)}</div></div>${name==='密码'?`<button class="icon-button" data-preview="显示密码" aria-label="查看密码" title="查看密码">${svg('eye')}</button>`:''}<button class="icon-button" data-copy="${name}" aria-label="复制${name}" title="复制${name}">${svg('copy')}</button></div>`;
+ $('#detail').innerHTML=`<div class="detail-actions"><button class="icon-button mobile-back" id="back" aria-label="返回列表">${svg('back')}</button><button class="text-action" id="edit-entry" ${state.access==='read'?'disabled':''}>编辑</button><button class="icon-button favorite" id="favorite" aria-label="${e.favorite?'取消收藏':'收藏'}" title="${e.favorite?'取消收藏':'收藏'}" aria-pressed="${e.favorite}">${svg('star')}</button><button class="icon-button" data-preview="更多操作" aria-label="更多操作" title="更多操作">${svg('more')}</button></div><div class="detail-head">${badge(e)}<div class="detail-identity"><h2>${escapeText(e.title)}</h2><small class="location">${svg('folder')}${escapeText(locationName(e.group))}</small></div></div><div class="card">${field('用户名',e.username)}${field('密码',e.password?'••••••••':'未填写')}${field('网址',e.url)}</div><div class="card notes"><strong>备注</strong><p>${escapeText(e.notes)}</p></div><div class="modified">最近修改 · ${e.modified.replaceAll('-',' / ')}</div>`;
+}
+function editSelectedEntry(){
+ const entry=entries.find(e=>e.id===state.active);
+ if(!entry || state.access!=='write' || $('.entry-editor'))return;
+ const workspace=$('#workspace'), detail=$('#detail');
+ const discard=$('#discard-entry');
+ const template=$('#entry-editor-template').content.cloneNode(true);
+ const form=template.querySelector('form');
+ const field=name=>form.elements.namedItem(name);
+ const textFields=['title','username','password','url','notes','group','type'];
+ const checks=[...form.querySelectorAll('[name=tags]')];
+ const groupSelect=field('group');
+ const titleError=form.querySelector('#editor-title-error');
+ groupSelect.replaceChildren(new Option('密码库根目录',''),...groups.map(g=>new Option(g.name,g.id)));
+ drawIcons(form);
+ const undo=[], redo=[];
+ function read(){
+   return {...Object.fromEntries(textFields.map(name=>[name,field(name).value])),
+     tags:checks.filter(input=>input.checked).map(input=>input.value)};
+ }
+ function write(snapshot){
+   textFields.forEach(name=>{field(name).value=snapshot[name];});
+   checks.forEach(input=>{input.checked=snapshot.tags.includes(input.value);});
+ }
+ write(entry);
+ const original=read();
+ let current=original;
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ function update(){
+   form.querySelector('#editor-save').disabled=same(current,original);
+   form.querySelector('[data-editor=undo]').disabled=!undo.length;
+   form.querySelector('[data-editor=redo]').disabled=!redo.length;
+   form.querySelector('#editor-tag-summary').textContent=current.tags.join('、') || '无标签';
+   form.querySelector('#editor-location').textContent=locationName(current.group);
+   form.querySelector('#editor-badge').innerHTML=badge({...entry,icon:current.type});
+   if(current.title.trim()){
+     titleError.hidden=true;
+     field('title').removeAttribute('aria-invalid');
+   }
+ }
+ function record(){
+   const next=read();
+   if(same(current,next))return;
+   undo.push(current);
+   redo.length=0;
+   current=next;
+   update();
+ }
+ function step(from,to){
+   if(!from.length)return;
+   to.push(current);
+   current=from.pop();
+   write(current);
+   update();
+ }
+ const muted=[$('.sidebar'),$('.list'),$('#access')];
+ function close(){
+   muted.forEach(element=>{element.inert=false;});
+   workspace.classList.remove('editing');
+   detail.classList.remove('editing');
+   discard.onclose=null;
+   render();
+   $('#edit-entry')?.focus();
+ }
+ function cancel(){
+   if(same(current,original)){close();return;}
+   discard.returnValue='';
+   discard.onclose=()=>{if(discard.returnValue==='discard')close();};
+   discard.showModal();
+ }
+ form.addEventListener('input',record);
+ form.addEventListener('change',record);
+ form.addEventListener('click',event=>{
+   const tags=form.querySelector('.editor-tags');
+   if(tags.open && !tags.contains(event.target))tags.open=false;
+   const button=event.target.closest('[data-editor]');
+   if(!button)return;
+   switch(button.dataset.editor){
+     case 'cancel': cancel(); break;
+     case 'undo': step(undo,redo); break;
+     case 'redo': step(redo,undo); break;
+     case 'reveal': {
+       const input=field('password');
+       const visible=input.type==='password';
+       input.type=visible?'text':'password';
+       button.setAttribute('aria-pressed',String(visible));
+       button.setAttribute('aria-label',visible?'隐藏密码':'显示密码');
+       button.title=visible?'隐藏密码':'显示密码';
+       break;
+     }
+     case 'generate': {
+       const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
+       field('password').value=Array.from(crypto.getRandomValues(new Uint8Array(20)),n=>alphabet[n%alphabet.length]).join('');
+       record();
+       break;
+     }
+   }
+ });
+ form.addEventListener('submit',event=>{
+   event.preventDefault();
+   if(same(current,original))return;
+   const title=current.title.trim();
+   if(!title){
+     titleError.hidden=false;
+     field('title').setAttribute('aria-invalid','true');
+     field('title').focus();
+     return;
+   }
+   if(title!==entry.title)entry.titleKey=title.toUpperCase();
+   Object.assign(entry,current,{title,icon:current.type});
+   close();
+ });
+ form.addEventListener('keydown',event=>{
+   if((event.metaKey || event.ctrlKey) && event.key.toLowerCase()==='s'){
+     event.preventDefault();
+     form.requestSubmit();
+   }else if(event.key==='Escape'){
+     event.preventDefault();
+     event.stopPropagation();
+     const tags=form.querySelector('.editor-tags');
+     if(tags.open){tags.open=false;tags.querySelector('summary').focus();}
+     else cancel();
+   }
+ });
+ muted.forEach(element=>{element.inert=true;});
+ workspace.classList.add('editing','show-detail');
+ detail.classList.add('editing');
+ detail.replaceChildren(form);
+ update();
+ form.focus({preventScroll:true});
 }
 function renderAccess(){
  state.access=$('#access').value;
@@ -284,7 +575,7 @@ $('#query').addEventListener('input',event=>{state.query=event.target.value.trim
 $('#sort').onclick=()=>{const open=$('#sort-menu').hidden;$('#sort-menu').hidden=!open;$('#sort').setAttribute('aria-expanded',String(open));if(open)$('#sort-menu [aria-checked=true]').focus();};
 $('#sort-menu').onclick=event=>{const option=event.target.closest('[data-order]');if(!option)return;const next=option.dataset.order;state.descending=next===state.order?!state.descending:next!=='title';state.order=next;$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');render();$('#rows').scrollTop=0;$('#sort').focus();};
 $('#sort-menu').onkeydown=event=>{const options=[...$('#sort-menu').querySelectorAll('button')];const index=options.indexOf(document.activeElement);if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();options[(index+(event.key==='ArrowDown'?1:2))%3].focus();}};
-$('#detail').onclick=event=>{if(event.target.closest('#favorite')){const e=entries.find(e=>e.id===state.active);e.favorite=!e.favorite;render();return;}if(event.target.closest('#back')){$('#workspace').classList.remove('show-detail');return;}const copy=event.target.closest('[data-copy]');if(copy){notice(`样稿演示：已复制${copy.dataset.copy}`);return;}const preview=event.target.closest('[data-preview]');if(preview)notice(`${preview.dataset.preview}沿用现有流程，本页仅预览导航与列表。`);};
+$('#detail').onclick=event=>{if(event.target.closest('#edit-entry')){editSelectedEntry();return;}if(event.target.closest('#favorite')){const e=entries.find(e=>e.id===state.active);e.favorite=!e.favorite;render();return;}if(event.target.closest('#back')){$('#workspace').classList.remove('show-detail');return;}const copy=event.target.closest('[data-copy]');if(copy){notice(`样稿演示：已复制${copy.dataset.copy}`);return;}const preview=event.target.closest('[data-preview]');if(preview)notice(`${preview.dataset.preview}沿用现有流程，本页预览界面。`);};
 $('#access').onchange=renderAccess;
 $('#vault').onclick=()=>{const open=$('#vault-info').hidden;$('#vault-info').hidden=!open;$('#vault').setAttribute('aria-expanded',String(open));};
 $('#new-entry').onclick=()=>notice('新建条目沿用现有流程，本页仅预览导航与列表。');
@@ -312,8 +603,9 @@ groupForm.onsubmit=event=>{
 };
 $('#lock').onclick=()=>notice('锁定入口保留，此样稿不连接密码库。');
 document.addEventListener('click',event=>{if(!event.target.closest('.sort-wrap')){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');}if(!event.target.closest('.identity')){$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');}});
-document.addEventListener('keydown',event=>{if(event.key==='Escape' && !groupDialog.open){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
+document.addEventListener('keydown',event=>{if(event.key==='Escape' && !groupDialog.open && !$('#discard-entry').open){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
 render();renderAccess();
+if(new URLSearchParams(location.search).has('edit'))editSelectedEntry();
 </script>
 </body>
 </html>
