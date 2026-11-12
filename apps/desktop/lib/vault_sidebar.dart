@@ -191,7 +191,7 @@ class VaultSidebarPane extends StatelessWidget {
   );
 }
 
-/// Brand and vault identities remain visible at both sidebar widths.
+/// A single vault identity control at both sidebar widths.
 class VaultSidebarIdentity extends StatelessWidget {
   const VaultSidebarIdentity({
     super.key,
@@ -209,26 +209,22 @@ class VaultSidebarIdentity extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
     final name = title.trim().isEmpty ? '密码库' : title.trim();
-    final status = writable ? '可编辑' : '只读';
-    final palette = design.palette;
     final logo = Image.asset(
       'branding/keeplune-mark.png',
-      width: 34,
-      height: 34,
+      width: 36,
+      height: 36,
       filterQuality: FilterQuality.high,
-      semanticLabel: 'Keelune',
+      excludeFromSemantics: true,
     );
     final vault = KMenu<void>(
       key: const Key('workspace-vault-identity'),
-      tooltip: '$name · $status',
+      tooltip: writable ? name : '$name · 只读',
       position: PopupMenuPosition.under,
       constraints: const BoxConstraints(minWidth: 240, maxWidth: 280),
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
         padding: WidgetStatePropertyAll(
-          compact
-              ? EdgeInsets.zero
-              : const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          compact ? EdgeInsets.zero : const EdgeInsets.all(4),
         ),
         alignment: Alignment.centerLeft,
         foregroundColor: WidgetStatePropertyAll(design.text),
@@ -246,18 +242,21 @@ class VaultSidebarIdentity extends StatelessWidget {
                   color: design.text,
                 ),
               ),
-              Text(
-                status,
-                style: design.typography.caption.copyWith(
-                  color: design.secondary,
+              if (!writable)
+                Text(
+                  '只读',
+                  style: design.typography.caption.copyWith(
+                    color: design.secondary,
+                  ),
                 ),
-              ),
               if (accessExplanation case final String explanation when !writable)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     explanation,
-                    style: design.typography.caption.copyWith(color: design.secondary),
+                    style: design.typography.caption.copyWith(
+                      color: design.secondary,
+                    ),
                   ),
                 ),
             ],
@@ -265,23 +264,34 @@ class VaultSidebarIdentity extends StatelessWidget {
         ),
       ],
       child: compact
-          ? Center(
-              child: Container(
-                width: 28,
-                height: 28,
+          ? SizedBox(
+              width: 44,
+              height: 44,
+              child: Stack(
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: palette[KColorRole.workspaceVaultIdentity],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  name.characters.first,
-                  maxLines: 1,
-                  style: design.typography.control.copyWith(
-                    color: palette[KColorRole.onWorkspaceVaultIdentity],
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                children: [
+                  logo,
+                  if (!writable)
+                    PositionedDirectional(
+                      end: 1,
+                      bottom: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: design.palette[KColorRole.workspaceVaultIdentity],
+                          border: Border.all(color: design.navigation),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(
+                            Icons.lock_outline,
+                            size: 12,
+                            color: design.palette[KColorRole.onWorkspaceVaultIdentity],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             )
           : Row(
@@ -299,13 +309,15 @@ class VaultSidebarIdentity extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: design.typography.workspaceVaultTitle,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        status,
-                        style: design.typography.workspaceListSection.copyWith(
-                          color: design.secondary,
+                      if (!writable) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          '只读',
+                          style: design.typography.workspaceListSection.copyWith(
+                            color: design.secondary,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -313,18 +325,15 @@ class VaultSidebarIdentity extends StatelessWidget {
             ),
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 14),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: compact
-            ? Column(
-                children: [
-                  Center(child: logo),
-                  const SizedBox(height: 2),
-                  vault,
-                ],
-              )
-            : Align(alignment: Alignment.centerLeft, child: vault),
+        constraints: const BoxConstraints(minHeight: 68),
+        child: Align(
+          alignment: compact
+              ? Alignment.center
+              : AlignmentDirectional.centerStart,
+          child: vault,
+        ),
       ),
     );
   }

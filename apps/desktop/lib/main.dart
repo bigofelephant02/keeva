@@ -3201,9 +3201,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       },
       onConflict: () => conflict = true,
     );
+    final design = KDesign.of(context);
     route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
+      barrierColor: group != null
+          ? Colors.black54
+          : design.dark || design.highContrast
+          ? design.scrim
+          : design.text.withValues(alpha: .20),
       builder: (dialog) {
         editorContext = dialog;
         return confirmation;

@@ -5007,11 +5007,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建子分组…'));
     await tester.pumpAndSettle();
+    final create = find.byKey(const Key('apply-create'));
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
     await tester.enterText(
       find.byKey(const Key('new-name')),
       'Synthetic group',
     );
-    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
+    await tester.tap(create);
     await tester.pumpAndSettle();
     expect(core.lastMutation?['parent'], 'root');
     await tester.tap(find.byKey(const Key('group-created-group')));
