@@ -4,7 +4,7 @@
 
 ## Dashboard 新建分组入口
 
-按已确认的 [Dashboard HTML](../design/reference/dashboard-navigation-review.html) 将共享 Flutter 的新建分组按钮移到侧栏分组标题右侧。收起侧栏时加号留在分组列表上方，只读时隐藏。沿用现有命令与禁用规则。已实现，待用户验证。
+按已确认的 [Dashboard HTML](../design/reference/dashboard-navigation-review.html) 将共享 Flutter 的新建分组按钮移到侧栏分组标题右侧。收起侧栏时加号留在分组列表上方，只读时隐藏。沿用现有命令与禁用规则。macOS 项目本地 Release 已构建并通过签名与部署版本检查，待用户验证界面。
 
 ## 逐页收敛业务规则和平台接线
 
