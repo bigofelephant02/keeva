@@ -85,8 +85,14 @@ class EntryDetailHeader extends StatelessWidget {
       title: title,
       subtitle: subtitle,
       locationSegments: locationSegments,
-      primaryAction: editable && !recycled
-          ? KTooltip(
+      actions: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: KSpace.sm,
+        runSpacing: KSpace.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (editable && !recycled)
+            KTooltip(
               message: editTooltip,
               child: KButton(
                 '编辑',
@@ -97,14 +103,8 @@ class EntryDetailHeader extends StatelessWidget {
                 ),
                 key: const Key('edit-entry-workspace'),
                 onPressed: commands.callback(AppCommand.editEntry),
-                icon: Icons.edit_outlined,
               ),
-            )
-          : null,
-      actions: Wrap(
-        spacing: KSpace.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
+            ),
           // Favorites are local metadata, available independently of vault
           // write access. The command still owns busy/selection availability.
           if (showFavorite)

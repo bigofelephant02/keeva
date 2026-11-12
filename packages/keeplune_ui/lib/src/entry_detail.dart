@@ -224,7 +224,13 @@ class KDetailHeader extends StatelessWidget {
             children: [
               Expanded(child: identity),
               const SizedBox(width: KSpace.sm),
-              SizedBox(width: 156, child: toolbar),
+              SizedBox(
+                width:
+                    design.metrics.buttonMinWidth +
+                    2 * design.metrics.target +
+                    3 * KSpace.sm,
+                child: toolbar,
+              ),
             ],
           );
         },

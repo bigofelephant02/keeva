@@ -4040,6 +4040,23 @@ void main() {
     expect(find.byKey(const Key('workspace-otp')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('wide entry header separates edit, favorite and more on one row', (
+    tester,
+  ) async {
+    await prepare(tester, SyntheticCore());
+    tester.view.physicalSize = const Size(1512, 900);
+    await tester.pumpAndSettle();
+
+    final edit = tester.getRect(find.byKey(const Key('edit-entry-workspace')));
+    final favorite = tester.getRect(find.byKey(const Key('favorite-entry')));
+    final more = tester.getRect(find.byKey(const Key('entry-more-actions')));
+    expect(edit.center.dy, closeTo(favorite.center.dy, 1));
+    expect(favorite.center.dy, closeTo(more.center.dy, 1));
+    expect(favorite.left - edit.right, greaterThanOrEqualTo(6));
+    expect(more.left - favorite.right, greaterThanOrEqualTo(6));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('reading and editing share the same entry layout anchors', (tester) async {
     await prepare(tester, SyntheticCore());
     final anchors = [KDetailHeader, KEntryFields, KEntryMetadata];
