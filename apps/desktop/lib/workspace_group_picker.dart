@@ -36,9 +36,7 @@ Widget workspaceGroupPicker({
                     onTap: () => update(() => destination = null),
                   ),
                   for (final group in groups())
-                    if (group['parent'] != null &&
-                        group['recycled'] != true &&
-                        group['recycle_bin'] != true)
+                    if (group['canReceiveEntries'] == true)
                       KTooltip(
                         message: groupChoiceLabel(group, groups()),
                         child: KItem(

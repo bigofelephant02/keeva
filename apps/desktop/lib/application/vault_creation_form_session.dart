@@ -3,9 +3,9 @@ import 'dart:async';
 import '../bridge/vault_creation.dart' show VaultCreationAttempt, VaultCreationOutcome, nextVaultCreationOutcome;
 import '../platform/contracts.dart' show PlatformFailure, VaultLocation;
 import '../platform/vault_creation_access.dart' show VaultCreationAccess;
+import '../src/rust/api.dart' as core;
 import '../vault_creation_fields.dart';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'vault_open_flow.dart';
@@ -26,14 +26,14 @@ class VaultCreationDestination {
     required VaultCreationAccess access,
     required this.originalSelection,
     required bool Function() isCurrent,
-    ({int id, void Function() close})? targetHost,
+    required ({int id, void Function() close}) targetHost,
   }) : attempt = VaultCreationAttempt(
          access: access,
-         selection: targetHost == null ? originalSelection : null,
-         destinationHost: targetHost?.id,
+         selection: originalSelection,
+         destinationHost: targetHost.id,
          isCurrent: isCurrent,
        ),
-       _closeHost = targetHost?.close;
+       _closeHost = targetHost.close;
 
   final String? originalSelection;
   final VaultCreationAttempt attempt;
@@ -120,8 +120,124 @@ Future<VaultCreationSubmission?> submitCreatedVault<T extends VaultLocation>({
       : null;
 }
 
-/// Binds creation to the source and intent accepted by the window.
-VaultCreationFormSession bindScopedVaultCreation({
+/// Keeps form retries and handoff on one destination across all file providers.
+class VaultCreationFlow<T extends VaultLocation> {
+  VaultCreationFlow({
+    required this.access,
+    required this.openFlow,
+    required this.session,
+    required this.unlock,
+    this.beforeDestination,
+    this.closeHost,
+  });
+
+  final VaultCreationAccess access;
+  final VaultOpenFlow<T> openFlow;
+  final WindowSessionController session;
+  final Future<void> Function(String, bool Function()) unlock;
+  final VoidCallback? beforeDestination;
+  final void Function(BigInt)? closeHost;
+  VaultCreationDestination? _destination;
+
+  VaultCreationDestination? _takeDestination() {
+    final destination = _destination;
+    _destination = null;
+    return destination;
+  }
+
+  Future<void> close() async => _takeDestination()?.finish();
+
+  void cancel(void Function(PlatformException) onFailure) {
+    _takeDestination()?.cancel(onFailure);
+  }
+
+  Future<VaultCreationSubmission?> submit(
+    String title,
+    String password, {
+    required bool Function() isCurrent,
+    required bool Function() canOpen,
+  }) async {
+    if (!isCurrent()) return null;
+    try {
+      final previous = _destination;
+      final current = await prepareVaultCreationSelection(
+        openFlow: openFlow,
+        isCurrent: isCurrent,
+        previous: previous == null
+            ? null
+            : (attempt: previous.attempt, retire: close),
+      );
+      if (current == null || !current()) return null;
+      var destination = _destination;
+      if (destination == null) {
+        beforeDestination?.call();
+        if (!current()) return null;
+        final originalSelection = openFlow.currentSelection;
+        final host = core.createDocumentHost();
+        destination = VaultCreationDestination(
+          access: access,
+          originalSelection: originalSelection,
+          isCurrent: () => current() && openFlow.currentSelection == originalSelection,
+          targetHost: (id: host.toInt(), close: () {
+            final release = closeHost;
+            if (release == null) {
+              core.closeDocumentHost(hostHandle: host);
+            } else {
+              release(host);
+            }
+          }),
+        );
+        _destination = destination;
+      }
+      final activeDestination = destination;
+      return await submitCreatedVault(
+        destination: activeDestination,
+        openFlow: openFlow,
+        session: session,
+        title: title,
+        password: password,
+        canOpen: canOpen,
+        isCurrent: current,
+        finishTransfer: () async {
+          if (identical(_destination, activeDestination)) await close();
+        },
+        afterAdoption: (retained) => unlock(password, retained),
+      );
+    } on UnimplementedError {
+      await close();
+      rethrow;
+    } on PlatformFailure catch (failure) {
+      return isCurrent()
+          ? (outcome: VaultCreationOutcome.retry, error: failure.message)
+          : null;
+    } on core.BridgeReadError {
+      return isCurrent()
+          ? (outcome: VaultCreationOutcome.retry, error: '无法准备新建密码库。')
+          : null;
+    } on PlatformException catch (failure) {
+      if (!isCurrent()) return null;
+      final outcome = nextVaultCreationOutcome(_destination?.attempt, failure: failure);
+      if (shouldRetireCreationDestination(outcome)) {
+        try {
+          await close();
+        } on PlatformException catch (cleanup) {
+          return isCurrent()
+              ? (
+                  outcome: nextVaultCreationOutcome(null, failure: cleanup),
+                  error: cleanup.message ?? '无法确认创建操作已取消。',
+                )
+              : null;
+        }
+      }
+      return isCurrent()
+          ? (outcome: outcome, error: failure.message ?? '无法打开新建的密码库。')
+          : null;
+    }
+  }
+}
+
+/// Binds the shared creation flow to one live dialog and window operation.
+VaultCreationFormSession bindVaultCreationForm({
   required VaultCreationAccess access,
   required VaultOpenFlow<VaultLocation> openFlow,
   required WindowSessionController session,
@@ -131,96 +247,25 @@ VaultCreationFormSession bindScopedVaultCreation({
 }) {
   var operation = session.value.operation;
   bool isCurrent() => isWindowActive() && session.value.accepts(operation);
-  VaultCreationDestination? destination;
-  bool closed = false;
-
-  Future<void> finish(VaultCreationDestination creation) async {
-    try {
-      await creation.finish();
-    } finally {
-      if (identical(destination, creation)) destination = null;
-    }
-  }
-
+  var closed = false;
+  final flow = VaultCreationFlow(
+    access: access,
+    openFlow: openFlow,
+    session: session,
+    unlock: (password, _) => onAdopted(password),
+    beforeDestination: () => operation = session.advanceKeepingWorkspace(),
+  );
   return (
-    submit: (title, password, formCurrent) async {
-      bool current() => !closed && isCurrent() && formCurrent();
-      if (!current()) return null;
-      final previous = destination;
-      final bool Function()? intent;
-      try {
-        intent = await prepareVaultCreationSelection(
-          openFlow: openFlow,
-          isCurrent: current,
-          previous: previous == null
-              ? null
-              : (attempt: previous.attempt, retire: () => finish(previous)),
-        );
-      } on PlatformFailure catch (failure) {
-        return current()
-            ? (outcome: VaultCreationOutcome.retry, error: failure.message)
-            : null;
-      } on PlatformException catch (failure) {
-        return current()
-            ? (
-                outcome: nextVaultCreationOutcome(destination?.attempt, failure: failure),
-                error: failure.message ?? '无法准备新建密码库。',
-              )
-            : null;
-      }
-      final currentIntent = intent;
-      if (currentIntent == null || !currentIntent()) return null;
-      var creation = destination;
-      if (creation == null) {
-        operation = session.advanceKeepingWorkspace();
-        final originalSelection = openFlow.currentSelection;
-        creation = VaultCreationDestination(
-          access: access,
-          originalSelection: originalSelection,
-          isCurrent: () =>
-              currentIntent() && openFlow.currentSelection == originalSelection,
-        );
-        destination = creation;
-      }
-      final activeDestination = creation;
-      try {
-        return await submitCreatedVault(
-          destination: activeDestination,
-          openFlow: openFlow,
-          session: session,
-          title: title,
-          password: password,
-          canOpen: formCurrent,
-          isCurrent: currentIntent,
-          finishTransfer: () => finish(activeDestination),
-          afterAdoption: (_) => onAdopted(password),
-        );
-      } on PlatformException catch (failure) {
-        if (!current()) return null;
-        final outcome = nextVaultCreationOutcome(activeDestination.attempt, failure: failure);
-        if (identical(destination, activeDestination) &&
-            shouldRetireCreationDestination(outcome)) {
-          try {
-            await finish(activeDestination);
-          } on PlatformException catch (cleanup) {
-            if (!current()) return null;
-            return (
-              outcome: nextVaultCreationOutcome(null, failure: cleanup),
-              error: cleanup.message ?? '无法确认创建操作已取消。',
-            );
-          }
-        }
-        return current()
-            ? (outcome: outcome, error: failure.message ?? '无法打开新建的密码库。')
-            : null;
-      }
-    },
+    submit: (title, password, formCurrent) => flow.submit(
+      title,
+      password,
+      canOpen: formCurrent,
+      isCurrent: () => !closed && isCurrent() && formCurrent(),
+    ),
     close: () async {
       closed = true;
-      final creation = destination;
-      if (creation == null) return;
       try {
-        await finish(creation);
+        await flow.close();
       } on PlatformException catch (failure) {
         if (isCurrent()) onFailure(failure);
       }

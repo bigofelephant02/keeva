@@ -413,7 +413,8 @@ class SyntheticCore {
       case 'cancelCreate':
         throw StateError('Legacy creation business route forbidden');
       case 'prepareCreationScope':
-        expectSync(args.keys.toSet(), {'selection', 'filename', 'attempt'});
+        expectSync(args.keys.toSet(), {'host', 'selection', 'filename', 'attempt'});
+        expectSync(args['host'], 2);
         expectSync(args['selection'], expectedSource);
         creationTargetSelections++;
         creationAttempt = args['attempt'] as String;

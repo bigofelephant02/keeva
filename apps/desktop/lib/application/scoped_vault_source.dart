@@ -25,7 +25,7 @@ VaultEntryBinding bindScopedVaultEntry({
   prepareCreation: () async {
     final access = requireVaultCreationAccess(services().vaultCreationAccess);
     if (opening.opening) return null;
-    return bindScopedVaultCreation(
+    return bindVaultCreationForm(
       access: access,
       openFlow: opening,
       session: session,

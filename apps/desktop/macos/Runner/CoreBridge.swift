@@ -31,22 +31,9 @@ class CoreBridge {
     private let navigationStore = NativeNavigationStore()
     private var preferences: NativeAppPreferences?
     var currentPreferences: NativeAppPreferences? { preferences }
-    func updatePreferences(_ value: NativeAppPreferences) throws {
-        let directory = try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory
-        let path = Data(directory.path.utf8)
-        var clearLegacy: UInt32 = 0
-        let status = path.withUnsafeBytes {
-            kl_set_workspace_navigation_enabled(
-                $0.bindMemory(to: UInt8.self).baseAddress, $0.count,
-                preferences?.restoreNavigation == true ? 1 : 0, value.restoreNavigation ? 1 : 0, &clearLegacy)
-        }
-        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
-        if clearLegacy == 1 { navigationStore.clearLegacy() }
-        try preferencesStore.save(value)
-        if value.clipboardLifetime != preferences?.clipboardLifetime { clearClipboard() }
-        preferences = value
-        applyAppearance()
-        channel?.invokeMethod("preferencesChanged", arguments: value.transport)
+    func requestPreferencesSave(_ value: NativeAppPreferences, result: @escaping FlutterResult) {
+        guard let channel else { result(FlutterMethodNotImplemented); return }
+        channel.invokeMethod("saveApplicationPreferences", arguments: value.transport, result: result)
     }
     private final class RecoveryCleanupCapability: @unchecked Sendable {
         let scope: NativeRestoreScopeRegistration
@@ -323,8 +310,6 @@ class CoreBridge {
 
     init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
         self.revokeInputs = revokeInputs
-        preferences = try? preferencesStore.load()
-        applyAppearance()
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
         screenLockObserver = NativeSystemLockEvents.observe(center: DistributedNotificationCenter.default(), name: NSNotification.Name("com.apple.screenIsLocked")) { [weak self] in self?.systemLock() }
         terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in _ = self?.reset() }
@@ -1082,11 +1067,12 @@ class CoreBridge {
     }
 
     private func creationTransport(_ choice: CreationSelection) -> [String: Any] {
-        ["host": host, "registration": choice.scope.registration,
+        ["host": choice.scope.host, "registration": choice.scope.registration,
          "selection": choice.selection.map { $0 as Any } ?? NSNull(), "ticket": choice.attempt]
     }
     private func prepareCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard Set(args.keys) == Set(["selection", "filename", "attempt"]),
+        guard Set(args.keys) == Set(["host", "selection", "filename", "attempt"]),
+              let targetHost = args["host"] as? UInt64, targetHost != 0, targetHost != host,
               args["selection"] is NSNull || args["selection"] is String,
               args["selection"] as? String == selectionID,
               let filename = args["filename"] as? String, !filename.isEmpty, filename.utf8.count <= 512,
@@ -1103,7 +1089,7 @@ class CoreBridge {
             let location = NewLocation(url: selected.url, access: selected.access, capability: selected.capability, bookmark: selected.bookmark)
             do {
                 guard generation == started, selectionID == selection, creationSelection == nil else { throw FileAccessFailure.revoked }
-                let scope = try NativeCreationScopeRegistration(host: host, name: location.url.lastPathComponent,
+                let scope = try NativeCreationScopeRegistration(host: targetHost, name: location.url.lastPathComponent,
                     access: location.access, capability: location.capability)
                 let choice = CreationSelection(attempt: attempt, selection: selection, generation: started, location: location, scope: scope)
                 creationSelection = choice
@@ -1112,8 +1098,9 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
     private func renewCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard Set(args.keys) == Set(["host", "request", "attempt"]), args["host"] as? UInt64 == host,
-              let choice = creationSelection, args["attempt"] as? String == choice.attempt,
+        guard Set(args.keys) == Set(["host", "request", "attempt"]),
+              let choice = creationSelection, args["host"] as? UInt64 == choice.scope.host,
+              args["attempt"] as? String == choice.attempt,
               let request = args["request"] as? UInt64, request != 0,
               choice.selection == selectionID, choice.generation == generation else {
             result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
@@ -1146,7 +1133,7 @@ class CoreBridge {
             do {
                 guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
                 // Rust retires the previous registration as part of renewal.
-                let scope = try NativeCreationScopeRegistration(host: host, request: request, name: location.url.lastPathComponent,
+                let scope = try NativeCreationScopeRegistration(host: choice.scope.host, request: request, name: location.url.lastPathComponent,
                     access: location.access, capability: location.capability)
                 let replacement = CreationSelection(attempt: choice.attempt, selection: choice.selection,
                     generation: choice.generation, location: location, scope: scope)
@@ -1158,7 +1145,7 @@ class CoreBridge {
     }
     private func activateCreatedVault(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard Set(args.keys) == Set(["host", "request", "registration", "attempt"]),
-              args["host"] as? UInt64 == host, let choice = creationSelection,
+              let choice = creationSelection, args["host"] as? UInt64 == choice.scope.host,
               args["attempt"] as? String == choice.attempt,
               args["registration"] as? UInt64 == choice.scope.registration,
               let request = args["request"] as? UInt64, request != 0,
@@ -1283,7 +1270,7 @@ class CoreBridge {
     }
 
     private func initializeVaultHost(_ result: @escaping FlutterResult) {
-        guard kl_abi_version() == 30 else {
+        guard kl_abi_version() == 31 else {
             result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil))
             return
         }
@@ -1304,16 +1291,29 @@ class CoreBridge {
             initializeVaultHost(result)
             return
         }
-        // The Flutter shell reads application preferences before the vault host is ready.
+        // Read-only migration from the previous host store.
         if call.method == "preferences" {
-            guard let preferences else {
+            guard let legacy = try? preferencesStore.load() else {
                 result(FlutterError(code: "preferences", message: "无法读取应用设置，请重新打开应用。", details: nil))
                 return
             }
-            result(preferences.transport)
+            result(legacy.transport)
             return
         }
-        guard host != 0, kl_abi_version() == 30 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        if call.method == "applyPreferencesPresentation" {
+            guard let payload = call.arguments as? [String: Any],
+                  let raw = payload["preferences"] as? [String: Any],
+                  let value = NativeAppPreferences(transport: raw),
+                  let clearLegacy = payload["clearLegacyNavigation"] as? Bool else {
+                result(false); return
+            }
+            if clearLegacy { navigationStore.clearLegacy() }
+            preferences = value
+            applyAppearance()
+            result(true)
+            return
+        }
+        guard host != 0, kl_abi_version() == 31 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "selectTotpQrImage": qrImages.selectQRCodeImage(imageResult(result))

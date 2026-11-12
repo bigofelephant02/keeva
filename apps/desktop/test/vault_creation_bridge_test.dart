@@ -4,7 +4,6 @@ import 'package:keeplune/platform/vault_creation_access.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/platform/document_files.dart';
-import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/bridge/vault_creation.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';

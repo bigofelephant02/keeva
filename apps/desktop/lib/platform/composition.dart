@@ -91,8 +91,11 @@ PlatformServices _documentServices({
     clipboard: clipboard,
     entryMetadataStore: metadata,
     vaultNavigationStore: metadata,
-    setWorkspaceNavigationEnabled: metadata.setNavigationEnabled,
-    preferences: preferences,
+    preferences: RustPreferenceStorage(
+      directory: () => _entryMetadataDirectory(metadataChannel),
+      legacy: preferences,
+      clearClipboard: clipboard.clearOwned,
+    ),
     paneWidthStorage: paneWidthStorage,
     vaultCreationAccess: creation,
     attachmentExportAccess: attachmentExport,
@@ -175,7 +178,18 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       vaultNavigationStore: metadata,
       entryMetadataStore: metadata,
       settingsPresentation: SettingsPresentation.window(() => openMacosPreferencesWindow(channel)),
-      preferences: const ChannelPreferenceReader(channel),
+      preferences: RustPreferenceStorage(
+        directory: () => _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
+        legacy: const ChannelPreferenceReader(channel),
+        clearClipboard: clipboard.clearOwned,
+        publish: (preferences, clearLegacyNavigation) async {
+          final accepted = await channel.invokeMethod<bool>('applyPreferencesPresentation', {
+            'preferences': preferences,
+            'clearLegacyNavigation': clearLegacyNavigation,
+          });
+          if (accepted != true) throw PlatformException(code: 'preferences');
+        },
+      ),
     );
   }
   return PlatformServices(

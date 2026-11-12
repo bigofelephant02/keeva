@@ -400,8 +400,8 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
           if (compactNavigation && MediaQuery.viewInsetsOf(context).bottom == 0)
             _CompactWorkspaceNavigation(
               pane: widget.navigation.pane,
-              onShowPane: showPane!,
-              settings: commands!.callback(AppCommand.settings),
+              onShowPane: showPane,
+              settings: commands.callback(AppCommand.settings),
               showSettings: widget.showAppActions,
             ),
         ],

@@ -174,12 +174,6 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     );
   }
 
-  void clearTag() {
-    if (state.tagFilter != null) {
-      state = state.copyWith(clearTagFilter: true);
-    }
-  }
-
   void toggleGroup(String id) {
     final collapsed = {...state.collapsedGroups};
     if (!collapsed.add(id)) collapsed.remove(id);

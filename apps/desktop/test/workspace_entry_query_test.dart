@@ -42,7 +42,7 @@ void main() {
     final older = Completer<BridgeEntryPage>();
     final newer = Completer<BridgeEntryPage>();
     Future<void> load(Completer<BridgeEntryPage> result) => list.load(
-      read: (_, {query = '', group, tag}) => result.future,
+      read: (_, {query = '', group, tag, favorites, order = EntryOrder.title, descending = false}) => result.future,
       location: const VaultNavigationLocation(VaultNavigationSection.all),
       query: '',
       order: EntryOrder.title,
@@ -88,18 +88,18 @@ void main() {
       query: 'match',
       tag: 'previous-tag',
       favorites: const ['favorite'],
-      read: (offset, {query = '', group, tag}) async {
+      read: (offset, {query = '', group, tag, favorites, order = EntryOrder.title, descending = false}) async {
         expect(query, 'match');
         expect(group, isNull);
         expect(tag, isNull);
+        expect(favorites, ['favorite']);
         return BridgeEntryPage(
           epoch: 1,
           revision: 1,
-          total: 2,
+          total: 1,
           offset: offset,
           entries: const [
             {'id': 'favorite', 'title': 'Favorite'},
-            {'id': 'other', 'title': 'Other'},
           ],
         );
       },
@@ -112,43 +112,29 @@ void main() {
     expect(result?.total, 1);
   });
 
-  test('a changed Rust snapshot restarts at the first visible page', () async {
+  test('workspace takes the single Rust page and keeps both search and group', () async {
     final offsets = <int>[];
     final result = await readWorkspaceEntryPage(
-      location: const VaultNavigationLocation(VaultNavigationSection.all),
-      query: '',
-      read: (offset, {query = '', group, tag}) async {
+      location: const VaultNavigationLocation(VaultNavigationSection.group, group: 'group-id'),
+      query: 'needle',
+      read: (offset, {query = '', group, tag, favorites, order = EntryOrder.title, descending = false}) async {
         offsets.add(offset);
-        final revision = offsets.length == 1 ? 1 : 2;
+        expect(query, 'needle');
+        expect(group, 'group-id');
+        expect(order, EntryOrder.created);
+        expect(descending, isTrue);
         return BridgeEntryPage(
-          epoch: 1,
-          revision: revision,
-          total: 101,
-          offset: offset,
-          entries: [
-            for (var index = offset; index < (offset == 0 ? 100 : 101); index++)
-              {
-                'id': 'entry-$index',
-                'title': 'Revision $revision entry $index',
-              },
-          ],
+          epoch: 1, revision: 2, total: 1, offset: 0,
+          entries: const [{'id': 'entry', 'title': 'Needle'}],
         );
       },
       isCurrent: () => true,
-      order: EntryOrder.title,
-      descending: false,
+      order: EntryOrder.created,
+      descending: true,
       offset: 100,
     );
-
-    expect(offsets, [0, 100, 0, 100]);
+    expect(offsets, [100]);
     expect(result?.offset, 0);
-    expect(result?.total, 101);
-    expect(result?.entries, hasLength(100));
-    expect(
-      result?.entries.every(
-        (entry) => (entry['title'] as String).startsWith('Revision 2 '),
-      ),
-      isTrue,
-    );
+    expect(result?.entries.single['id'], 'entry');
   });
 }

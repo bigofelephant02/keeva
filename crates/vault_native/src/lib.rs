@@ -17,6 +17,9 @@ use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_
 mod acceptance_probe;
 mod api;
 mod clipboard_policy;
+mod interaction_policy;
+mod app_preferences;
+mod backup_location;
 mod document_entry;
 mod frb_generated;
 mod frb_handler;
@@ -185,7 +188,7 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    30
+    31
 }
 
 /// Update the global navigation preference from the native settings host.
@@ -215,6 +218,40 @@ pub unsafe extern "C" fn kl_set_workspace_navigation_enabled(
             .map_err(|_| Status::Internal)?;
         unsafe { out_clear_legacy.write(u32::from(clear)) };
         Ok(())
+    })
+}
+
+/// Read the selected directory reference. Zero bytes designate the default.
+/// # Safety
+/// The directory must be readable UTF-8 and output storage must not alias it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_location_read(
+    directory: *const u8, directory_len: usize, buffer: *mut u8,
+    capacity: usize, out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, backup_location::MAX_REFERENCE, || {
+            let path = std::str::from_utf8(bytes(directory, directory_len, 16 * 1024)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            backup_location::load(path.as_ref())
+        })
+    })
+}
+
+/// Persist one opaque reference, or the default when the input is empty.
+/// # Safety
+/// Both inputs must reference readable storage for their stated lengths.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_location_write(
+    directory: *const u8, directory_len: usize, reference: *const u8,
+    reference_len: usize, migrate_only: u32,
+) -> u32 {
+    guard(|| {
+        if migrate_only > 1 { return Err(Status::InvalidArgument); }
+        let path = std::str::from_utf8(unsafe { bytes(directory, directory_len, 16 * 1024)? })
+            .map_err(|_| Status::InvalidArgument)?;
+        let reference = unsafe { bytes(reference, reference_len, backup_location::MAX_REFERENCE)? };
+        backup_location::save(path.as_ref(), reference, migrate_only == 1)
     })
 }
 
@@ -799,8 +836,17 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
 /// Close only the exact accepted epoch after a platform adoption failure. A
 /// stale cleanup never closes a later session epoch or clears its capabilities.
 fn close_session_token(host_handle: u64, token: SessionToken) -> Result<(), CoreError> {
+    let host = hosts().get(host_handle)?;
+    close_session_token_in(host_handle, &host, token)
+}
+
+fn close_session_token_in(
+    host_handle: u64,
+    host: &CoreHost,
+    token: SessionToken,
+) -> Result<(), CoreError> {
     let close = || {
-        hosts().get(host_handle)?.close_token(token)?;
+        host.close_token(token)?;
         typed_website::clear_session(host_handle, token.handle);
         #[cfg(all(unix, feature = "local-product"))]
         local::clear_staged_session(host_handle, token.handle);
@@ -1385,7 +1431,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 30);
+            assert_eq!(kl_abi_version(), 31);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),

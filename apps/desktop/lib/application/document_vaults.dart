@@ -1,19 +1,16 @@
 import '../bridge/local_entry_metadata.dart';
 import '../bridge/recovery_state.dart' show VaultUnlockRoute;
 import '../platform/vault_navigation_store.dart';
-import '../bridge/vault_unlock.dart' show unlockDocumentVault;
+import '../bridge/vault_unlock.dart' show unlockDocumentVault, unlockRecoveredDocument;
 import 'package:flutter/services.dart';
-import '../bridge/vault_creation.dart';
 import '../platform/recovery_directory_access.dart';
-import '../bridge/document_restore.dart';
 import '../platform/safe_write_access.dart';
 import '../platform/vault_creation_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
 import 'vault_entry_binding.dart';
 import 'vault_creation_form_session.dart'
-    show VaultCreationDestination, VaultCreationSubmission, VaultCreationFormSession,
-        prepareVaultCreationSelection, shouldRetireCreationDestination, submitCreatedVault;
+    show VaultCreationFlow, VaultCreationSubmission, VaultCreationFormSession;
 import 'window_session.dart';
 
 import 'dart:async';
@@ -154,7 +151,24 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   ({BigInt host, BigInt source, String selection})? _adoptedSource;
   BigInt? _openingHost;
   final _pendingHostClosures = <BigInt>{};
-  VaultCreationDestination? _creation;
+  VaultCreationFlow<SelectedDocument>? _creation;
+  VaultCreationFlow<SelectedDocument> _creationFlow() =>
+      _creation ??= VaultCreationFlow(
+        access: requireVaultCreationAccess(creationAccess),
+        openFlow: vaultOpenFlow,
+        session: _windowSession,
+        beforeDestination: _retryPendingHostClosures,
+        closeHost: _closeHost,
+        unlock: (password, retained) async {
+          try {
+            await _unlock(password, retained);
+          } on UnimplementedError {
+            rethrow;
+          } catch (failure) {
+            if (retained()) _reportOperationFailure(failure);
+          }
+        },
+      );
   final WindowSessionController _windowSession;
   int get _generation => _windowSession.value.operation;
   @override
@@ -304,96 +318,19 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     String password, {
     bool Function()? formIsCurrent,
   }) async {
-    final access = requireVaultCreationAccess(creationAccess);
+    final flow = _creationFlow();
     VaultCreationSubmission? result;
     await _run((currentOperation) async {
       bool active() => currentOperation() && (formIsCurrent?.call() ?? true);
-      final attempt = _creation?.attempt;
       try {
-        final current = await prepareVaultCreationSelection(
-          openFlow: vaultOpenFlow,
-          isCurrent: active,
-          previous: attempt == null
-              ? null
-              : (attempt: attempt, retire: _finishCreation),
-        );
-        if (current == null || !current()) return;
-        result = await _createWithDestination(access, title, password, current);
-      } on PlatformException catch (failure) {
-        if (!active()) return;
-        final outcome = nextVaultCreationOutcome(_creation?.attempt, failure: failure);
-        if (shouldRetireCreationDestination(outcome)) cancelCreation();
-        result = (
-          outcome: outcome,
-          error: vaultFileFailureFeedback(failure)?.message ?? _message(failure),
-        );
-        rethrow;
-      } on UnimplementedError {
-        rethrow;
-      } catch (failure) {
-        if (active()) {
-          result = (
-            outcome: VaultCreationOutcome.retry,
-            error: vaultFileFailureFeedback(failure)?.message ?? _message(failure),
-          );
-        }
-        rethrow;
+        result = await flow.submit(title, password, isCurrent: active, canOpen: active);
+        final message = result?.error;
+        if (active() && message != null) error = message;
+      } finally {
+        if (!active() && identical(_creation, flow)) cancelCreation();
       }
     });
     return result;
-  }
-
-  Future<VaultCreationSubmission?> _createWithDestination(
-    VaultCreationAccess access,
-    String title,
-    String password,
-    bool Function() current,
-  ) async {
-    _retryPendingHostClosures();
-    var destination = _creation;
-    if (destination == null) {
-      final host = core.createDocumentHost();
-      destination = VaultCreationDestination(
-        access: access,
-        originalSelection: selectedSource,
-        isCurrent: current,
-        targetHost: (id: host.toInt(), close: () => _closeHost(host)),
-      );
-      _creation = destination;
-    }
-    final creation = destination.attempt;
-    try {
-      final result = await submitCreatedVault(
-        destination: destination,
-        openFlow: vaultOpenFlow,
-        session: _windowSession,
-        title: title,
-        password: password,
-        canOpen: current,
-        isCurrent: current,
-        finishTransfer: () async {
-          if (identical(_creation?.attempt, creation)) await _finishCreation();
-        },
-        afterAdoption: (retained) async {
-          try {
-            await _unlock(password, retained);
-          } on UnimplementedError {
-            rethrow;
-          } catch (failure) {
-            if (retained()) error = _message(failure);
-          }
-        },
-      );
-      if (result != null && result.outcome != VaultCreationOutcome.opened && current()) {
-        error = result.error;
-      }
-      return result;
-    } on UnimplementedError {
-      if (identical(_creation?.attempt, creation)) cancelCreation();
-      rethrow;
-    } finally {
-      if (!current() && identical(_creation?.attempt, creation)) cancelCreation();
-    }
   }
 
   Future<bool> unlock(String password) async {
@@ -548,19 +485,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  VaultCreationDestination? _takeCreation() {
-    final creation = _creation;
-    _creation = null;
-    return creation;
-  }
-
-  Future<void> _finishCreation() async {
-    await _takeCreation()?.finish();
-  }
-
   @override
   void cancelCreation() {
-    final creation = _takeCreation();
+    final creation = _creation;
+    _creation = null;
     if (creation == null) return;
     final generation = _generation;
     creation.cancel((failure) {

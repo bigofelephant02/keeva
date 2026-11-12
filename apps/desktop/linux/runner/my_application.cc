@@ -196,6 +196,7 @@ struct CreationDestination {
   uint64_t host;
   uint64_t registration;
   std::string attempt;
+  std::optional<std::string> selection;
   std::string path;
   std::string basename;
   DirectoryGrant* directory;
@@ -487,7 +488,8 @@ void respond_creation_scope(FlMethodCall* call, const CreationDestination& targe
   g_autoptr(FlValue) value = fl_value_new_map();
   fl_value_set_string_take(value, "host", fl_value_new_int(target.host));
   fl_value_set_string_take(value, "registration", fl_value_new_int(target.registration));
-  fl_value_set_string_take(value, "selection", fl_value_new_null());
+  fl_value_set_string_take(value, "selection", target.selection
+      ? fl_value_new_string(target.selection->c_str()) : fl_value_new_null());
   fl_value_set_string_take(value, "ticket", fl_value_new_string(target.attempt.c_str()));
   fl_method_call_respond_success(call, value, nullptr);
 }
@@ -537,6 +539,7 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
   }
   const bool prepare = g_strcmp0(method, "prepareCreationScope") == 0;
   const auto* filename = string_argument(args, "filename");
+  const auto* selection = string_argument(args, "selection");
   if (prepare && target == nullptr && attempt != nullptr && filename != nullptr &&
       g_object_get_data(G_OBJECT(window), creation_picker_key) == nullptr) {
     g_object_set_data(G_OBJECT(window), creation_picker_key, GINT_TO_POINTER(1));
@@ -563,7 +566,9 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
         if (register_scope(host, 0, reinterpret_cast<const uint8_t*>(basename),
             strlen(basename), output->OutputPort(),
             &registration) == KL_OK) {
-          target = new CreationDestination{host, registration, attempt, path, basename, output};
+          target = new CreationDestination{host, registration, attempt,
+              selection ? std::optional<std::string>(selection) : std::nullopt,
+              path, basename, output};
           g_object_set_data_full(G_OBJECT(window), creation_key, target, release_creation);
           dlclose(library);
           respond_creation_scope(call, *target);
@@ -657,9 +662,8 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
     app_state(call, "recent.json", false);
     return;
   }
-  if (g_strcmp0(method, "readPreferences") == 0 ||
-      g_strcmp0(method, "writePreferences") == 0) {
-    app_state(call, "preferences.json", g_strcmp0(method, "writePreferences") == 0);
+  if (g_strcmp0(method, "readPreferences") == 0) {
+    app_state(call, "preferences.json", false);
     return;
   }
   if (g_strcmp0(method, "readPaneWidths") == 0 ||

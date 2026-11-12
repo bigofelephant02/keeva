@@ -275,29 +275,22 @@ void main() {
     expect(backend.writes, 2);
     expect(backend.preferences['appearance'], 'light');
   });
-  testWidgets('a native update wins over a late startup preferences read', (
-    tester,
-  ) async {
-    final backend = PreferencesBackend()..pendingRead = Completer<Object?>();
+  testWidgets('a native settings request uses the shared preferences save', (tester) async {
+    final backend = PreferencesBackend();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(coreChannel, backend.handle);
     addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
     await tester.pumpWidget(preferencesFixtureApp());
-    await tester.pump();
-    await native('preferencesChanged', {
+    await tester.pumpAndSettle();
+
+    await native('saveApplicationPreferences', {
       ...backend.preferences,
       'appearance': 'dark',
       'listDensity': 'compact',
     });
-    backend.pendingRead!.complete(backend.preferences);
     await tester.pumpAndSettle();
 
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.dark);
-    expect(tester.widget<VaultWindow>(find.byType(VaultWindow)).listDensity, 'compact');
-
-    await native('preferencesChanged', {'appearance': 'light'});
-    await tester.pumpAndSettle();
-
+    expect(backend.writes, 1);
     expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.dark);
     expect(tester.widget<VaultWindow>(find.byType(VaultWindow)).listDensity, 'compact');
   });

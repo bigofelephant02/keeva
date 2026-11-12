@@ -37,11 +37,12 @@ Flutter 负责共享内容、响应式布局和用户流程。Rust 负责密码�
 
 | 业务 | Rust 接口 |
 | --- | --- |
-| 启动与会话 | `unlock_vault`, `abandon_vault_unlock`, `bridge_abi_version`, `host_state_typed`, `create_document_host`, `close_document_host`, `lock_vault_sessions`, `open_document_source`, `unlock_document_source` |
-| 最近密码库 | `recent_vaults`, `remember_recent_vault` |
+| 启动与会话 | `unlock_vault`, `prepare_unlock_attempt`, `claim_unlock_attempt`, `close_unlock_attempt`, `abandon_vault_unlock`, `bridge_abi_version`, `host_state_typed`, `create_document_host`, `close_document_host`, `lock_vault_sessions`, `open_document_source` |
+| 最近密码库 | `recent_vaults`, `remember_recent_vault`, `startup_recent_vault` |
+| 应用设置与备份位置 | `app_preferences`, `update_app_preferences`。系统备份目录通过 C ABI 的 `kl_backup_location_read`、`kl_backup_location_write` 使用同一 Rust 存储 |
 | 创建与恢复 | `restore_vault`, `abandon_recovery_unlock`, `cleanup_saved_recovery`, `query_recovery_state`, `plan_unlock_recovery`, `prepare_vault_creation`, `query_vault_creation`, `run_vault_creation`, `cancel_vault_creation` |
 | 内容查询 | `query_entry_field`, `query_attachment_text_preview`, `query_entry_history_page`, `query_history_detail`, `query_history_field`, `query_entry_attachments`, `query_entry_page`, `query_vault_settings`, `query_entry_detail`, `query_group_page` |
-| 内容修改 | `commit_entry_workspace`, `discard_staged_attachments`, `query_structural_history`, `execute_structural_history`, `mutate_entries`, `mutate_group`, `mutate_metadata`, `mutate_entry_content`, `empty_recycle_bin` |
+| 内容修改 | `commit_entry_workspace`, `discard_staged_attachments`, `query_structural_history`, `execute_structural_history`, `mutate_entries`, `mutate_group`, `mutate_metadata`, `mutate_entry_content`, `empty_recycle_bin`, `entry_template_fields`, `check_draft_field`, `check_vault_metadata`, `mutation_retry_action`, `accepted_mutation_revision` |
 | 授权与保存 | `query_session_write_state`, `query_save_state`, `change_master_password`, `safe_save`, `authorize_vault_editing`, `confirm_editing_authorization`, `abandon_editing_authorization` |
 | 生成器、验证码及系统交接 | `generate_password`, `generate_passphrase`, `prepare_entry_website`, `validate_totp_uri`, `query_entry_totp`, `export_entry_attachment` |
 | 生物识别快速解锁 | `query_vault_quick_unlock`, `enable_vault_quick_unlock`, `disable_vault_quick_unlock`, `cancel_vault_quick_unlock`, `quick_unlock_vault` |

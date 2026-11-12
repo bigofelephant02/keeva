@@ -1,3 +1,5 @@
+import 'src/rust/api.dart' as core;
+
 typedef TemplateField = ({String name, bool protected});
 
 enum EntryTemplate {
@@ -10,43 +12,13 @@ enum EntryTemplate {
   const EntryTemplate(this.label);
   final String label;
 
-  List<TemplateField> get fields {
-    TemplateField field(String name, {bool protected = false}) =>
-        (name: name, protected: protected);
-
-    return switch (this) {
-      login => [
-        field('Title'),
-        field('UserName'),
-        field('Password', protected: true),
-        field('URL'),
-        field('Notes'),
-      ],
-      secureNote => [field('Title'), field('Notes')],
-      bankCard => [
-        field('Title'),
-        field('持卡人'),
-        field('卡号', protected: true),
-        field('有效期'),
-        field('安全码', protected: true),
-        field('Notes'),
-      ],
-      identity => [
-        field('Title'),
-        field('姓名'),
-        field('证件号码', protected: true),
-        field('出生日期'),
-        field('Notes'),
-      ],
-      server => [
-        field('Title'),
-        field('UserName'),
-        field('Password', protected: true),
-        field('主机'),
-        field('端口'),
-        field('私钥', protected: true),
-        field('Notes'),
-      ],
-    };
-  }
+  List<TemplateField> get fields => core.entryTemplateFields(
+    template: switch (this) {
+      login => core.BridgeEntryTemplate.login,
+      secureNote => core.BridgeEntryTemplate.secureNote,
+      bankCard => core.BridgeEntryTemplate.bankCard,
+      identity => core.BridgeEntryTemplate.identity,
+      server => core.BridgeEntryTemplate.server,
+    },
+  ).map((field) => (name: field.name, protected: field.protected)).toList(growable: false);
 }

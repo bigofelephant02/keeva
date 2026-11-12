@@ -3,6 +3,7 @@ import 'dart:async';
 import '../platform/vault_navigation_store.dart';
 import '../bridge/session_write_state.dart';
 import 'accepted_mutation_save.dart';
+import 'entry_order.dart';
 import 'draft_save.dart';
 import 'draft_submission.dart';
 import 'draft_attachments.dart';
@@ -92,6 +93,9 @@ abstract interface class VaultWorkspaceAccess {
     String query = '',
     String? group,
     String? tag,
+    List<String>? favorites,
+    EntryOrder order = EntryOrder.title,
+    bool descending = false,
   });
   Future<core.BridgeGroupPage> groups(int offset);
   Future<core.BridgeEntryDetail> detail(String id);
@@ -1018,7 +1022,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String query = '',
     String? group,
     String? tag,
-  }) => _read(() => readEntryPage(session, offset, query: query, group: group, tag: tag));
+    List<String>? favorites,
+    EntryOrder order = EntryOrder.title,
+    bool descending = false,
+  }) => _read(() => readEntryPage(
+    session, offset, query: query, group: group, tag: tag,
+    favorites: favorites, order: order, descending: descending,
+  ));
 
   Future<List<String>> tags() => _read(() => core.queryTagCatalog(
     hostHandle: BigInt.from(session.host),

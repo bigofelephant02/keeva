@@ -154,7 +154,7 @@ fn document_entry_session_cannot_bind_a_writer_with_a_directory_scope() {
     let path = f.root.path().join("vault/synthetic.kdbx");
     let source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
     let registration = register_restore(&f, source, &provider);
-    let session = crate::api::unlock_document_source(owner, source, PASSWORD.into(), false).unwrap();
+    let session = crate::typed_unlock::attempts::unlock_and_claim(owner, source, PASSWORD, false).unwrap();
     assert!(!session.editable);
     let authorization = crate::api::authorize_vault_editing(
         owner,
@@ -187,11 +187,11 @@ fn document_file_can_use_formal_editable_unlock_and_safe_save() {
     let reg = register_restore(&f, source, &provider);
 
     assert!(matches!(
-        crate::api::unlock_document_source(owner, source, "wrong synthetic password".into(), true),
-        Err(crate::api::BridgeReadError::AuthenticationFailed)
+        crate::typed_unlock::attempts::unlock_and_claim(owner, source, "wrong synthetic password", true),
+        Err(crate::api::BridgeUnlockError::AuthenticationFailed)
     ));
     assert_eq!(f.bytes(), before);
-    let unlocked = crate::api::unlock_document_source(owner, source, PASSWORD.into(), true).unwrap();
+    let unlocked = crate::typed_unlock::attempts::unlock_and_claim(owner, source, PASSWORD, true).unwrap();
     assert!(unlocked.editable);
     let token = SessionToken {
         handle: unlocked.session_handle,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-const entryFieldRevealDuration = Duration(seconds: 30);
+import 'src/rust/api.dart' show sensitiveFieldRevealSeconds;
+
+Duration get entryFieldRevealDuration => Duration(seconds: sensitiveFieldRevealSeconds());
 
 bool showsEntryFieldByDefault(String name, {required bool protected}) =>
     !protected && (name == 'UserName' || name == 'URL');

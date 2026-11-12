@@ -247,8 +247,8 @@ pub(crate) fn mutate_metadata_typed(
     {
         return Err(Status::InvalidArgument);
     }
-    if let Some(name) = &input.name {
-        text(name, 4096)?;
+    if input.name.as_deref().is_some_and(|name| !crate::interaction_policy::valid_vault_name(name)) {
+        return Err(Status::InvalidArgument);
     }
     let high_risk = input.history_max_items.is_some() || input.history_max_size.is_some();
     if high_risk && !input.confirm_history_pruning {

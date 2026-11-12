@@ -112,11 +112,4 @@ class RustWorkspaceMetadata implements EntryMetadataStore, VaultNavigationStore 
           next: _location(location),
         );
       }, feature: '浏览位置');
-
-  Future<void> setNavigationEnabled(bool previous, bool enabled) =>
-      _call(() async {
-        await core.setWorkspaceNavigationEnabled(
-          directory: await directory(), previous: previous, enabled: enabled,
-        );
-      }, feature: '浏览位置');
 }

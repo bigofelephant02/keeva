@@ -21,6 +21,7 @@ pub mod quick_unlock;
 pub mod recovery_retirement;
 pub mod source;
 mod source_snapshot;
+pub mod workspace_entries;
 pub mod storage;
 pub mod totp;
 

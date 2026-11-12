@@ -1366,11 +1366,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         revokeCapabilities: invalidateClipboardPresentation,
       );
       if (retired) clearAuthenticationForm();
-    }, onCloseRequested: requestWindowClose, onPreferencesChanged: (snapshot) {
-      if (mounted) {
-        ref.read(appPreferencesProvider.notifier).acceptPlatformUpdate(snapshot);
-      }
-    });
+    }, onSavePreferences: (snapshot) async {
+      final next = AppPreferences.parseSnapshot(snapshot);
+      if (!mounted || next == null) throw PlatformException(code: 'preferences');
+      final saved = await ref.read(appPreferencesProvider.notifier).save(next);
+      return saved.toMap();
+    }, onCloseRequested: requestWindowClose);
     unawaited(openingFlow.restore(
       readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
       active: () => mounted,
@@ -2080,7 +2081,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void searchChanged(String value) => entryList.searchChanged(
-    navigation: navigationController,
     update: setState,
     clearSelection: clearSelection,
     reload: () => page(0),
@@ -3266,7 +3266,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       try {
         final result = await saveConfirmedMutation(
           current!,
-          (onCommitted) => submitGroupMutation(current!, BridgeGroupMutation(
+          (onCommitted) => submitGroupMutation(current, BridgeGroupMutation(
             kind: BridgeGroupMutationKind.move,
             id: id,
             parent: target['parent'] == null ? null : dropTarget,

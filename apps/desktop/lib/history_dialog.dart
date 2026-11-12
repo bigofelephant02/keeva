@@ -1,3 +1,4 @@
+import 'vault_detail_field.dart' show entryFieldRevealDuration;
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:async';
 
@@ -260,7 +261,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
         return;
       widget.controllers[position].text = data;
       setState(() => shown.add(position));
-      timers[position] = Timer(const Duration(seconds: 30), () {
+      timers[position] = Timer(entryFieldRevealDuration, () {
         widget.controllers[position].clear();
         if (current(request)) {
           setState(() => shown.remove(position));

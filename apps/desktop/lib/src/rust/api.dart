@@ -333,6 +333,30 @@ Future<BridgeSaveState> emptyRecycleBin({
   policy: policy,
 );
 
+Future<BridgeAppPreferences?> appPreferences({
+  required String directory,
+  String? legacy,
+}) => RustLib.instance.api.crateApiAppPreferences(
+  directory: directory,
+  legacy: legacy,
+);
+
+Future<BridgeAppPreferencesUpdate> updateAppPreferences({
+  required String directory,
+  required BridgeAppPreferences value,
+}) => RustLib.instance.api.crateApiUpdateAppPreferences(
+  directory: directory,
+  value: value,
+);
+
+String? startupRecentVault({
+  required bool enabled,
+  required List<String> references,
+}) => RustLib.instance.api.crateApiStartupRecentVault(
+  enabled: enabled,
+  references: references,
+);
+
 Future<List<BridgeRecentVault>?> recentVaults({
   required String directory,
   List<BridgeRecentVault>? legacy,
@@ -361,6 +385,47 @@ BridgeClipboardWindow prepareClipboardWindow({
   notAfter: notAfter,
 );
 
+BridgeMutationRetryAction mutationRetryAction({
+  BigInt? revision,
+  required bool staged,
+}) => RustLib.instance.api.crateApiMutationRetryAction(
+  revision: revision,
+  staged: staged,
+);
+
+BigInt? acceptedMutationRevision({required BridgeSaveState result}) =>
+    RustLib.instance.api.crateApiAcceptedMutationRevision(result: result);
+
+List<BridgeTemplateField> entryTemplateFields({
+  required BridgeEntryTemplate template,
+}) => RustLib.instance.api.crateApiEntryTemplateFields(template: template);
+
+BridgeDraftFieldCheck checkDraftField({
+  required String name,
+  required int bytes,
+  required bool blank,
+  required bool isNew,
+}) => RustLib.instance.api.crateApiCheckDraftField(
+  name: name,
+  bytes: bytes,
+  blank: blank,
+  isNew: isNew,
+);
+
+int sensitiveFieldRevealSeconds() =>
+    RustLib.instance.api.crateApiSensitiveFieldRevealSeconds();
+
+bool clipboardAcceptsTextBytes({required int bytes}) =>
+    RustLib.instance.api.crateApiClipboardAcceptsTextBytes(bytes: bytes);
+
+BridgeVaultMetadataCheck checkVaultMetadata({
+  String? name,
+  required bool historyChanged,
+}) => RustLib.instance.api.crateApiCheckVaultMetadata(
+  name: name,
+  historyChanged: historyChanged,
+);
+
 Future<BridgeFavoriteState?> workspaceFavorites({
   required String directory,
   required BridgeMetadataScope scope,
@@ -383,16 +448,6 @@ Future<BridgeNavigationLocation?> workspaceNavigation({
   scope: scope,
   legacy: legacy,
   next: next,
-);
-
-Future<bool> setWorkspaceNavigationEnabled({
-  required String directory,
-  required bool previous,
-  required bool enabled,
-}) => RustLib.instance.api.crateApiSetWorkspaceNavigationEnabled(
-  directory: directory,
-  previous: previous,
-  enabled: enabled,
 );
 
 Future<int> bridgeAbiVersion() =>
@@ -729,17 +784,109 @@ Future<BigInt> openDocumentSource({
   encryptedPath: encryptedPath,
 );
 
-Future<BridgeVaultUnlock> unlockDocumentSource({
+BigInt prepareUnlockAttempt({
   required BigInt hostHandle,
   required BigInt sourceHandle,
-  required String password,
-  required bool requestEditable,
-}) => RustLib.instance.api.crateApiUnlockDocumentSource(
+}) => RustLib.instance.api.crateApiPrepareUnlockAttempt(
   hostHandle: hostHandle,
   sourceHandle: sourceHandle,
-  password: password,
-  requestEditable: requestEditable,
 );
+
+void claimUnlockAttempt({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt attempt,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+}) => RustLib.instance.api.crateApiClaimUnlockAttempt(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  attempt: attempt,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+);
+
+void closeUnlockAttempt({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt attempt,
+}) => RustLib.instance.api.crateApiCloseUnlockAttempt(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  attempt: attempt,
+);
+
+class BridgeAppPreferences {
+  final String appearance;
+  final String listDensity;
+  final int idleMinutes;
+  final int clipboardSeconds;
+  final bool restoreRecentVault;
+  final bool restoreNavigation;
+  final bool backupEnabled;
+  final int backupLimit;
+
+  const BridgeAppPreferences({
+    required this.appearance,
+    required this.listDensity,
+    required this.idleMinutes,
+    required this.clipboardSeconds,
+    required this.restoreRecentVault,
+    required this.restoreNavigation,
+    required this.backupEnabled,
+    required this.backupLimit,
+  });
+
+  @override
+  int get hashCode =>
+      appearance.hashCode ^
+      listDensity.hashCode ^
+      idleMinutes.hashCode ^
+      clipboardSeconds.hashCode ^
+      restoreRecentVault.hashCode ^
+      restoreNavigation.hashCode ^
+      backupEnabled.hashCode ^
+      backupLimit.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeAppPreferences &&
+          runtimeType == other.runtimeType &&
+          appearance == other.appearance &&
+          listDensity == other.listDensity &&
+          idleMinutes == other.idleMinutes &&
+          clipboardSeconds == other.clipboardSeconds &&
+          restoreRecentVault == other.restoreRecentVault &&
+          restoreNavigation == other.restoreNavigation &&
+          backupEnabled == other.backupEnabled &&
+          backupLimit == other.backupLimit;
+}
+
+class BridgeAppPreferencesUpdate {
+  final BridgeAppPreferences value;
+  final bool clearClipboard;
+  final bool clearLegacyNavigation;
+
+  const BridgeAppPreferencesUpdate({
+    required this.value,
+    required this.clearClipboard,
+    required this.clearLegacyNavigation,
+  });
+
+  @override
+  int get hashCode =>
+      value.hashCode ^ clearClipboard.hashCode ^ clearLegacyNavigation.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeAppPreferencesUpdate &&
+          runtimeType == other.runtimeType &&
+          value == other.value &&
+          clearClipboard == other.clearClipboard &&
+          clearLegacyNavigation == other.clearLegacyNavigation;
+}
 
 enum BridgeAttachmentExportError {
   invalidArgument,
@@ -886,6 +1033,8 @@ class BridgeClipboardWindow {
           notBefore == other.notBefore &&
           notAfter == other.notAfter;
 }
+
+enum BridgeDraftFieldCheck { keep, omit, titleRequired, tooLong }
 
 class BridgeEditingAuthorization {
   final BigInt host;
@@ -1206,6 +1355,8 @@ enum BridgeEntryMutationKind {
   delete,
 }
 
+enum BridgeEntryOrder { title, created, modified }
+
 class BridgeEntryPage {
   final BigInt epoch;
   final BigInt revision;
@@ -1242,19 +1393,25 @@ class BridgeEntryPage {
 }
 
 class BridgeEntryQuery {
+  final BridgeWorkspaceEntryOptions? workspace;
   final BridgeEntryQueryKind kind;
   final String value;
 
-  const BridgeEntryQuery({required this.kind, required this.value});
+  const BridgeEntryQuery({
+    this.workspace,
+    required this.kind,
+    required this.value,
+  });
 
   @override
-  int get hashCode => kind.hashCode ^ value.hashCode;
+  int get hashCode => workspace.hashCode ^ kind.hashCode ^ value.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is BridgeEntryQuery &&
           runtimeType == other.runtimeType &&
+          workspace == other.workspace &&
           kind == other.kind &&
           value == other.value;
 }
@@ -1263,6 +1420,7 @@ enum BridgeEntryQueryKind { all, search, group, tag }
 
 class BridgeEntrySummary {
   final String id;
+  final String? titleGroup;
   final String? title;
   final String? username;
   final int? iconIndex;
@@ -1272,6 +1430,7 @@ class BridgeEntrySummary {
 
   const BridgeEntrySummary({
     required this.id,
+    this.titleGroup,
     this.title,
     this.username,
     this.iconIndex,
@@ -1283,6 +1442,7 @@ class BridgeEntrySummary {
   @override
   int get hashCode =>
       id.hashCode ^
+      titleGroup.hashCode ^
       title.hashCode ^
       username.hashCode ^
       iconIndex.hashCode ^
@@ -1296,6 +1456,7 @@ class BridgeEntrySummary {
       other is BridgeEntrySummary &&
           runtimeType == other.runtimeType &&
           id == other.id &&
+          titleGroup == other.titleGroup &&
           title == other.title &&
           username == other.username &&
           iconIndex == other.iconIndex &&
@@ -1303,6 +1464,8 @@ class BridgeEntrySummary {
           createdAt == other.createdAt &&
           modifiedAt == other.modifiedAt;
 }
+
+enum BridgeEntryTemplate { login, secureNote, bankCard, identity, server }
 
 class BridgeEntryTotp {
   final BigInt epoch;
@@ -1535,6 +1698,7 @@ class BridgeGroupPage {
 
 class BridgeGroupSummary {
   final String id;
+  final bool? canReceiveEntries;
   final String? parent;
   final String name;
   final String path;
@@ -1547,6 +1711,7 @@ class BridgeGroupSummary {
 
   const BridgeGroupSummary({
     required this.id,
+    this.canReceiveEntries,
     this.parent,
     required this.name,
     required this.path,
@@ -1561,6 +1726,7 @@ class BridgeGroupSummary {
   @override
   int get hashCode =>
       id.hashCode ^
+      canReceiveEntries.hashCode ^
       parent.hashCode ^
       name.hashCode ^
       path.hashCode ^
@@ -1577,6 +1743,7 @@ class BridgeGroupSummary {
       other is BridgeGroupSummary &&
           runtimeType == other.runtimeType &&
           id == other.id &&
+          canReceiveEntries == other.canReceiveEntries &&
           parent == other.parent &&
           name == other.name &&
           path == other.path &&
@@ -1771,6 +1938,8 @@ class BridgeMetadataScope {
           session == other.session &&
           epoch == other.epoch;
 }
+
+enum BridgeMutationRetryAction { submit, persistAccepted, requireConfirmation }
 
 class BridgeNavigationLocation {
   final String section;
@@ -2327,6 +2496,24 @@ enum BridgeStructuralHistoryBlocked { none, unsavedChanges, commitUncertain }
 
 enum BridgeStructuralHistoryDirection { undo, redo }
 
+class BridgeTemplateField {
+  final String name;
+  final bool protected;
+
+  const BridgeTemplateField({required this.name, required this.protected});
+
+  @override
+  int get hashCode => name.hashCode ^ protected.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeTemplateField &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          protected == other.protected;
+}
+
 enum BridgeTotpAlgorithm { sha1, sha256, sha512 }
 
 class BridgeTotpMetadata {
@@ -2419,6 +2606,8 @@ class BridgeVaultCreationReceipt {
           registration == other.registration &&
           phase == other.phase;
 }
+
+enum BridgeVaultMetadataCheck { valid, invalidName, confirmHistoryChange }
 
 class BridgeVaultMetadataMutation {
   final String? name;
@@ -2562,4 +2751,43 @@ class BridgeWebsiteLaunch {
           epoch == other.epoch &&
           revision == other.revision &&
           launchToken == other.launchToken;
+}
+
+class BridgeWorkspaceEntryOptions {
+  final String search;
+  final String? group;
+  final String? tag;
+  final List<String>? favorites;
+  final BridgeEntryOrder order;
+  final bool descending;
+
+  const BridgeWorkspaceEntryOptions({
+    required this.search,
+    this.group,
+    this.tag,
+    this.favorites,
+    required this.order,
+    required this.descending,
+  });
+
+  @override
+  int get hashCode =>
+      search.hashCode ^
+      group.hashCode ^
+      tag.hashCode ^
+      favorites.hashCode ^
+      order.hashCode ^
+      descending.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeWorkspaceEntryOptions &&
+          runtimeType == other.runtimeType &&
+          search == other.search &&
+          group == other.group &&
+          tag == other.tag &&
+          favorites == other.favorites &&
+          order == other.order &&
+          descending == other.descending;
 }

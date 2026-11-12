@@ -1,10 +1,11 @@
+import 'package:keeplune/application/entry_order.dart';
 import 'dart:async';
 
 import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_open_flow.dart';
-import 'package:keeplune/platform/contracts.dart' show PlatformFailure, RecentVaultLocation;
+import 'package:keeplune/platform/contracts.dart' show RecentVaultLocation;
 import 'package:keeplune/main.dart' show VaultWindow;
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
@@ -35,8 +36,10 @@ class _UsernameOnlyAccess extends RustVaultWorkspaceAccess {
 
   @override
   Future<page.BridgeEntryPage> entries(
-    int offset, {String query = '', String? group, String? tag}
-  ) async => page.BridgeEntryPage(
+    int offset, {
+    String query = '', String? group, String? tag, List<String>? favorites,
+    EntryOrder order = EntryOrder.title, bool descending = false,
+  }) async => page.BridgeEntryPage(
     epoch: 1,
     total: 1,
     revision: 1,

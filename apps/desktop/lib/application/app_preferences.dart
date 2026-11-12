@@ -32,7 +32,11 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     if (disposed) return null;
     final started = revision;
     try {
-      final value = AppPreferences.decodeStored(await ref.read(platformServicesProvider).requirePreferenceReader().read());
+      final storage = ref.read(platformServicesProvider).requirePreferenceReader();
+      if (storage is RustPreferenceStorage) {
+        await ref.read(sharedCoreRuntimeProvider).initialize();
+      }
+      final value = AppPreferences.decodeStored(await storage.read());
       if (!disposed && started == revision) state = value;
       return null;
     } on Exception {
@@ -47,9 +51,8 @@ class AppPreferencesController extends Notifier<AppPreferences> {
 
   Future<void> ensureLoaded() async {
     final failure = await _loadFailure;
-    // A pushed snapshot can replace stale data, but cannot supply storage.
     if (failure is UnimplementedError) throw failure;
-    if (failure != null && revision == 0) throw failure;
+    if (failure != null) throw failure;
   }
 
   Future<bool> restoreRecentOnStartup() async {
@@ -77,21 +80,10 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     );
   }
 
-  void acceptPlatformUpdate(Object? snapshot) {
-    if (disposed) return;
-    final value = AppPreferences.parseSnapshot(snapshot);
-    if (value == null) {
-      throw PlatformException(code: 'invalid_preferences_snapshot');
-    }
-    revision++;
-    state = value;
-  }
-
   Future<AppPreferences> save(AppPreferences value) async {
     await ensureLoaded();
     final port = _storage;
     final started = ++revision;
-    final navigation = ref.read(platformServicesProvider).setWorkspaceNavigationEnabled;
     final saved = await AppPreferences.confirmSave(
       value,
       isCurrent: () => !disposed && started == revision,
@@ -99,9 +91,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
       readBack: port.read,
     );
     if (!disposed && started == revision) {
-      final previous = state.restoreNavigation;
       state = saved;
-      await navigation?.call(previous, saved.restoreNavigation);
     }
     return saved;
   }
@@ -118,6 +108,7 @@ Future<void> runAppPreferences({
   final services = ref.read(platformServicesProvider);
   if (!isCurrent()) return;
   if (services.settingsPresentation.openWindow case final open?) {
+    await ref.read(appPreferencesProvider.notifier).ensureLoaded();
     await open();
     return;
   }

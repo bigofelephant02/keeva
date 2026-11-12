@@ -283,7 +283,7 @@ class MacosWorkspaceWindow implements WorkspaceWindow, WorkspacePaneWidthStorage
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,
-    void Function(Object?)? onPreferencesChanged,
+    Future<Map<String, dynamic>> Function(Object?)? onSavePreferences,
     bool Function(bool enabled, String presentation)? onQuickUnlockChange,
     void Function()? onQuickUnlockRefresh,
     Future<void> Function(String presentation)? onQuickUnlockCancel,
@@ -325,9 +325,12 @@ class MacosWorkspaceWindow implements WorkspaceWindow, WorkspacePaneWidthStorage
           }
           return onCloseRequested(conflictExit);
         }
-        if (call.method == 'preferencesChanged') {
-          onPreferencesChanged?.call(call.arguments);
-          return null;
+        if (call.method == 'saveApplicationPreferences') {
+          if (onSavePreferences == null) {
+            // TODO: Supply the common preference handler when composing this window.
+            throw UnimplementedError('Application preferences handler is not registered');
+          }
+          return onSavePreferences(call.arguments);
         }
         if (call.method == 'windowActivity') {
           final raw = call.arguments;
@@ -353,14 +356,14 @@ class MacosWorkspaceWindow implements WorkspaceWindow, WorkspacePaneWidthStorage
               presentation.isNotEmpty && presentation.length <= 128;
           if (call.method == 'quickUnlockCancelRequested') {
             if (raw is Map && raw.length == 1 && validPresentation) {
-              await onQuickUnlockCancel?.call(presentation as String);
+              await onQuickUnlockCancel?.call(presentation);
             }
             return null;
           }
           final action = raw is Map ? raw['action'] : null;
           if (raw is! Map || raw.length != 2 || !validPresentation ||
               (action != 'enable' && action != 'disable')) return false;
-          return onQuickUnlockChange?.call(action == 'enable', presentation as String) ?? false;
+          return onQuickUnlockChange?.call(action == 'enable', presentation) ?? false;
         }
         final command = _commands[call.method];
         if (command != null && onCommand != null) {

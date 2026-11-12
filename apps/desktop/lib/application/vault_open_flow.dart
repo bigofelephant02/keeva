@@ -616,8 +616,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       }
       if (!canRestore()) return;
       _publishRecent(files);
-      if (!restore) return;
-      if (files.firstOrNull?.reference case final String savedLocator) {
+      if (_history?.startupCandidate(restore, files) case final String savedLocator) {
         await _requestOpen(
           recentId: _recentId(savedLocator),
           readLocation: (selection) => _readExisting(

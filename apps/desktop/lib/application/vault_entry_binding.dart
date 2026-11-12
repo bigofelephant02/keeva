@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart' show VoidCallback;
-import 'package:flutter/services.dart' show PlatformException;
 
 import 'vault_creation_form_session.dart';
 import 'vault_open_flow.dart';

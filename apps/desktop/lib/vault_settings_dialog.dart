@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'src/rust/api.dart' show BridgeVaultMetadataCheck, checkVaultMetadata;
 
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -144,10 +144,9 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
         widget.snapshot.historyMaxSize,
       );
       final maximum = BigInt.from(0x7fffffffffffffff);
-      if ((name != (widget.snapshot.name ?? '') &&
-              (name.trim().isEmpty ||
-                  utf8.encode(name).length > 4096 ||
-                  RegExp(r'[\x00-\x1f\x7f]').hasMatch(name))) ||
+      final nameChanged = name != (widget.snapshot.name ?? '');
+      final check = checkVaultMetadata(name: nameChanged ? name : null, historyChanged: historyChanged);
+      if (check == BridgeVaultMetadataCheck.invalidName ||
           (itemsMode == VaultSettingsLimitMode.limited &&
               (items == null || items < BigInt.zero || items > maximum)) ||
           (sizeMode == VaultSettingsLimitMode.limited &&
@@ -155,20 +154,20 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
         setState(() => error = '请输入有效的库名称和非负整数上限；上限过大时请使用“不限”');
         return;
       }
-      if (historyChanged && !confirmed) {
+      if (check == BridgeVaultMetadataCheck.confirmHistoryChange && !confirmed) {
         setState(() { confirmed = true; error = null; });
         return;
       }
       if (!changed) return;
       pending = BridgeVaultMetadataMutation(
-        name: name != (widget.snapshot.name ?? '') ? name : null,
+        name: nameChanged ? name : null,
         historyMaxItems: items != widget.snapshot.historyMaxItems
             ? items!.toInt()
             : null,
         historyMaxSize: size != widget.snapshot.historyMaxSize
             ? size!.toInt()
             : null,
-        confirmHistoryPruning: historyChanged,
+        confirmHistoryPruning: check == BridgeVaultMetadataCheck.confirmHistoryChange,
         recycleBinEnabled: recycleEnabled != widget.snapshot.recycleBinEnabled
             ? recycleEnabled
             : null,

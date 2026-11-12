@@ -48,6 +48,10 @@ class RustRecentVaults implements VaultRecentHistory {
   }
 
   @override
+  String? startupCandidate(bool enabled, List<VaultFileReference> files) =>
+      startupRecentVault(enabled: enabled, references: files.map((file) => file.reference).toList());
+
+  @override
   Future<VaultFileReference> remember(VaultLocation selection) {
     final operation = _pending.then((_) => _remember(selection));
     _pending = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});

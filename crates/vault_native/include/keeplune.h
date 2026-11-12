@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v30. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v31. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -152,6 +152,13 @@ uint32_t kl_adopt_vault_source(uint64_t candidate, uint64_t source, uint64_t pre
 /* V29: set navigation availability for the app's private metadata directory.
  * Disabling atomically clears saved locations and retires old imports. */
 uint32_t kl_set_workspace_navigation_enabled(const uint8_t *directory, size_t len, uint32_t previous, uint32_t enabled, uint32_t *out_clear_legacy);
+/* Read/write the opaque backup location reference. An empty reference selects the
+ * application default. KL_NOT_FOUND on read requests migration of a legacy store.
+ * migrate_only=1 never replaces an existing selection. Inputs and outputs may not alias. */
+uint32_t kl_backup_location_read(const uint8_t *directory, size_t directory_len,
+                                 uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_backup_location_write(const uint8_t *directory, size_t directory_len,
+                                  const uint8_t *reference, size_t reference_len, uint32_t migrate_only);
 /* V28: check up to the first 12 bytes of a candidate KDBX file before replacing
  * the current source. Does not authenticate or create any session or handle. */
 uint32_t kl_vault_check_header(const uint8_t *encrypted, size_t len);

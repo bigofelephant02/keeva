@@ -9,47 +9,6 @@ import 'vault_navigation_location.dart';
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
-/// Collects one stable, bounded Rust projection for sorting and local filters.
-Future<List<Map<String, dynamic>>?> _collectWorkspaceEntries({
-  required Future<BridgeEntryPage> Function(int offset) read,
-  required bool Function() isCurrent,
-  Set<String>? wanted,
-}) async {
-  final matches = <Map<String, dynamic>>[];
-  if (wanted?.isEmpty == true) return matches;
-  final seen = <String>{};
-  int? revision, epoch, total;
-  var offset = 0;
-  do {
-    final page = await read(offset);
-    if (!isCurrent()) return null;
-    if ((revision != null && revision != page.revision) ||
-        (epoch != null && epoch != page.epoch) ||
-        (total != null && total != page.total)) {
-      throw PlatformException(code: 'core_10', message: '条目列表已改变，请重试加载');
-    }
-    revision = page.revision;
-    epoch = page.epoch;
-    total = page.total;
-    if (total > 50000) {
-      throw PlatformException(code: 'list_limit', message: '条目较多，请先缩小搜索或分组范围');
-    }
-    for (final entry in page.entries) {
-      final id = entry['id'] as String;
-      if (!seen.add(id)) {
-        throw PlatformException(code: 'core_10', message: '条目列表已改变，请重试加载');
-      }
-      if (wanted == null || wanted.contains(id)) matches.add(entry);
-    }
-    offset += page.entries.length;
-    if (page.entries.isEmpty && offset < total) {
-      throw PlatformException(code: 'core_10', message: '条目列表已改变，请重试加载');
-    }
-  } while (offset < total &&
-      (wanted == null || matches.length < wanted.length));
-  return matches;
-}
-
 const workspaceSearchDelay = KSearchDebounce.delay;
 
 Map<String, dynamic>? adjacentWorkspaceEntry(
@@ -133,13 +92,11 @@ class WorkspaceEntryListState {
   }
 
   void searchChanged({
-    required WindowNavigationController navigation,
     required void Function(void Function()) update,
     required void Function() clearSelection,
     required Future<void> Function() reload,
     required bool immediate,
   }) {
-    navigation.clearTag();
     update(() {
       beginSearch(reload, immediate: immediate);
       clearSelection();
@@ -246,9 +203,11 @@ typedef WorkspaceEntryReader = Future<BridgeEntryPage> Function(
   String query,
   String? group,
   String? tag,
+  List<String>? favorites,
+  EntryOrder order,
+  bool descending,
 });
 
-/// Retry once from the start when the Rust snapshot changes mid-query.
 Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
   required WorkspaceEntryReader read,
   required VaultNavigationLocation location,
@@ -260,49 +219,17 @@ Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
   required bool descending,
   required int offset,
 }) async {
-  final wanted = location.favorites ? favorites.toSet() : null;
-  for (var attempt = 0; attempt < 2 && isCurrent(); attempt++) {
-    try {
-      final matches = await _collectWorkspaceEntries(
-        read: (offset) => read(
-          offset,
-          query: query,
-          group: location.favorites ? null : location.group,
-          tag: location.favorites ? null : tag,
-        ),
-        isCurrent: isCurrent,
-        wanted: wanted,
-      );
-      if (matches == null || !isCurrent()) return null;
-      return _sortWorkspaceEntryPage(
-        matches,
-        order: order,
-        descending: descending,
-        offset: attempt == 0 ? offset : 0,
-      );
-    } on PlatformException catch (failure) {
-      if (!isCurrent()) return null;
-      if (attempt != 0 || (failure.code != 'core_10' && failure.code != 'conflict')) {
-        rethrow;
-      }
-    }
-  }
-  return null;
-}
-
-WorkspaceEntryPage _sortWorkspaceEntryPage(
-  List<Map<String, dynamic>> matches, {
-  required EntryOrder order,
-  required bool descending,
-  required int offset,
-}) {
-  orderEntries(matches, order, descending);
-  final last = matches.isEmpty ? 0
-      : (matches.length - 1) ~/ workspaceEntryPageSize * workspaceEntryPageSize;
-  final start = offset.clamp(0, last);
-  return (
-    entries: matches.skip(start).take(workspaceEntryPageSize).toList(),
-    total: matches.length,
-    offset: start,
+  if (!isCurrent()) return null;
+  final page = await read(
+    offset,
+    query: query,
+    group: location.favorites ? null : location.group,
+    tag: location.favorites ? null : tag,
+    favorites: location.favorites ? favorites.toList(growable: false) : null,
+    order: order,
+    descending: descending,
   );
+  return isCurrent()
+      ? (entries: page.entries, total: page.total, offset: page.offset)
+      : null;
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import '../application/entry_order.dart';
 import 'editing_state.dart';
 import 'entry_page.dart';
 
@@ -11,20 +12,30 @@ Future<BridgeEntryPage> readEntryPage(
   String query = '',
   String? group,
   String? tag,
+  List<String>? favorites,
+  EntryOrder order = EntryOrder.title,
+  bool descending = false,
 }) async {
-  final request = query.isNotEmpty
-      ? frb.BridgeEntryQuery(
-          kind: frb.BridgeEntryQueryKind.search,
-          value: query,
-        )
+  final (kind, value) = query.isNotEmpty
+      ? (frb.BridgeEntryQueryKind.search, query)
       : tag != null
-      ? frb.BridgeEntryQuery(kind: frb.BridgeEntryQueryKind.tag, value: tag)
-      : group != null
-      ? frb.BridgeEntryQuery(kind: frb.BridgeEntryQueryKind.group, value: group)
-      : const frb.BridgeEntryQuery(
-          kind: frb.BridgeEntryQueryKind.all,
-          value: '',
-        );
+          ? (frb.BridgeEntryQueryKind.tag, tag)
+          : group != null
+              ? (frb.BridgeEntryQueryKind.group, group)
+              : (frb.BridgeEntryQueryKind.all, '');
+  final request = frb.BridgeEntryQuery(
+    kind: kind,
+    value: value,
+    workspace: frb.BridgeWorkspaceEntryOptions(
+      search: query, group: group, tag: tag, favorites: favorites,
+      order: switch (order) {
+        EntryOrder.title => frb.BridgeEntryOrder.title,
+        EntryOrder.created => frb.BridgeEntryOrder.created,
+        EntryOrder.modified => frb.BridgeEntryOrder.modified,
+      },
+      descending: descending,
+    ),
+  );
   try {
     final typed = await frb.queryEntryPage(
       hostHandle: BigInt.from(session.host),
@@ -40,7 +51,7 @@ Future<BridgeEntryPage> readEntryPage(
       );
     }
     final page = BridgeEntryPage.fromFrb(typed);
-    if (page == null || page.offset != offset) throw StateError('Invalid typed entry projection');
+    if (page == null || page.offset > offset) throw StateError('Invalid typed entry projection');
     return page;
   } on frb.BridgeReadError catch (error) {
     throw PlatformException(

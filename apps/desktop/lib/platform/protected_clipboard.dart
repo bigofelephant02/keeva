@@ -1,4 +1,4 @@
-import '../src/rust/api.dart' show prepareClipboardWindow;
+import '../src/rust/api.dart' show clipboardAcceptsTextBytes, prepareClipboardWindow;
 import 'content_actions.dart';
 import 'secure_input_access.dart' show InputPrivacyContext;
 
@@ -254,8 +254,9 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     final revision = _revision, context = _context;
     bool copied = false;
     try {
-      if (context != null && text.length <= 1024 * 1024 &&
-          utf8.encode(text).length <= 1024 * 1024) {
+      if (context != null &&
+          clipboardAcceptsTextBytes(bytes: text.length) &&
+          clipboardAcceptsTextBytes(bytes: utf8.encode(text).length)) {
         final window = prepareClipboardWindow(
           now: BigInt.from(clock.now().millisecondsSinceEpoch ~/ 1000),
           lifetime: lifetimeSeconds,

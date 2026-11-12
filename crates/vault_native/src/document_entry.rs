@@ -78,7 +78,8 @@ pub fn open(_owner: u64, _path: &str) -> Result<u64, Error> {
 #[cfg(all(test, unix, feature = "local-product"))]
 mod tests {
     use super::*;
-    use crate::api::{lock_vault_sessions, unlock_document_source};
+    use crate::api::{BridgeUnlockError, lock_vault_sessions};
+    use crate::typed_unlock::attempts::unlock_and_claim;
     #[test]
     fn document_unlock_validates_credentials_and_revocation() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
@@ -94,23 +95,85 @@ mod tests {
         .unwrap();
         let source = open(owner, path.to_str().unwrap()).unwrap();
         assert!(matches!(
-            unlock_document_source(owner, source, "wrong-synthetic".to_owned(), false),
-            Err(Error::AuthenticationFailed)
+            unlock_and_claim(owner, source, "wrong-synthetic", false),
+            Err(BridgeUnlockError::AuthenticationFailed)
         ));
-        let token = unlock_document_source(owner, source, "fixture-only".to_owned(), false).unwrap();
+        let token = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
         assert!(!token.editable);
         lock_vault_sessions(owner).unwrap();
         let host = crate::hosts().get(owner).unwrap();
         assert!(host.host_snapshot().unwrap().sessions.is_empty());
-        let reopened =
-            unlock_document_source(owner, source, "fixture-only".to_owned(), false).unwrap();
+        let reopened = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
         assert_ne!(
             (token.session_handle, token.epoch),
             (reopened.session_handle, reopened.epoch)
         );
         assert_eq!(crate::kl_host_destroy(owner), 0);
-        assert!(unlock_document_source(owner, source, "fixture-only".to_owned(), false).is_err());
+        assert!(unlock_and_claim(owner, source, "fixture-only", false).is_err());
     }
+    #[test]
+    fn workspace_query_intersects_search_group_and_favorites_before_sorting() {
+        use crate::api::{
+            BridgeEntryOrder, BridgeEntryQuery, BridgeEntryQueryKind, BridgeWorkspaceEntryOptions,
+            query_entry_page,
+        };
+
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let owner = crate::hosts().create().unwrap();
+        let mut db = keepass::db::Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let mut root = db.root_mut();
+        root.add_entry()
+            .set_unprotected("Title", "needle elsewhere");
+        let mut group = root.add_group();
+        group.name = "Synthetic".into();
+        let group_id = group.id().uuid().to_string();
+        let mut favorite = group.add_entry();
+        favorite.set_unprotected("Title", "张 needle");
+        let favorite_id = favorite.id().uuid().to_string();
+        group.add_entry().set_unprotected("Title", "Alice needle");
+        group.add_entry().set_unprotected("Title", "Bob");
+        let path = directory.path().join("workspace.kdbx");
+        db.save(
+            &mut std::fs::File::create(&path).unwrap(),
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        let source = open(owner, path.to_str().unwrap()).unwrap();
+        let session = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
+        let query = |favorites| {
+            query_entry_page(
+                owner,
+                session.session_handle,
+                session.epoch,
+                0,
+                BridgeEntryQuery {
+                    kind: BridgeEntryQueryKind::All,
+                    value: String::new(),
+                    workspace: Some(BridgeWorkspaceEntryOptions {
+                        search: "needle".into(),
+                        group: Some(group_id.clone()),
+                        tag: None,
+                        favorites,
+                        order: BridgeEntryOrder::Title,
+                        descending: false,
+                    }),
+                },
+            )
+            .unwrap()
+        };
+        let matches = query(None);
+        assert_eq!(matches.total, 2);
+        assert_eq!(matches.entries[0].title.as_deref(), Some("Alice needle"));
+        assert_eq!(matches.entries[1].title_group.as_deref(), Some("Z"));
+        assert_eq!(
+            query(Some(vec![favorite_id.clone()])).entries[0].id,
+            favorite_id
+        );
+        assert_eq!(crate::kl_host_destroy(owner), 0);
+    }
+
     #[test]
     fn invalid_document_does_not_create_a_source() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();

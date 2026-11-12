@@ -16,6 +16,96 @@ class SyntheticRustApi implements RustLibApi {
   }) {}
 
   @override
+  bool crateApiClipboardAcceptsTextBytes({required int bytes}) => bytes <= 8192;
+
+  @override
+  int crateApiSensitiveFieldRevealSeconds() => 30;
+
+  @override
+  frb.BridgeMutationRetryAction crateApiMutationRetryAction({BigInt? revision, required bool staged}) =>
+      revision != null && revision > BigInt.zero
+          ? frb.BridgeMutationRetryAction.persistAccepted
+          : staged || revision != null
+              ? frb.BridgeMutationRetryAction.requireConfirmation
+              : frb.BridgeMutationRetryAction.submit;
+
+  @override
+  BigInt? crateApiAcceptedMutationRevision({required frb.BridgeSaveState result}) =>
+      result.phase == frb.BridgeSavePhase.dirty && result.revision > BigInt.zero
+          ? result.revision : null;
+
+  @override
+  frb.BridgeVaultMetadataCheck crateApiCheckVaultMetadata({
+    String? name,
+    required bool historyChanged,
+  }) {
+    if (name != null && (name.trim().isEmpty || utf8.encode(name).length > 4096)) {
+      return frb.BridgeVaultMetadataCheck.invalidName;
+    }
+    return historyChanged
+        ? frb.BridgeVaultMetadataCheck.confirmHistoryChange
+        : frb.BridgeVaultMetadataCheck.valid;
+  }
+
+  @override
+  frb.BridgeDraftFieldCheck crateApiCheckDraftField({
+    required String name, required int bytes, required bool blank, required bool isNew,
+  }) {
+    if (bytes > 8192) return frb.BridgeDraftFieldCheck.tooLong;
+    if (name == 'Title' && blank) return frb.BridgeDraftFieldCheck.titleRequired;
+    if (name == 'otp' && isNew && blank) return frb.BridgeDraftFieldCheck.omit;
+    return frb.BridgeDraftFieldCheck.keep;
+  }
+
+  @override
+  List<frb.BridgeTemplateField> crateApiEntryTemplateFields({
+    required frb.BridgeEntryTemplate template,
+  }) {
+    final fields = switch (template) {
+      frb.BridgeEntryTemplate.login => ['Title', 'UserName', 'Password', 'URL', 'Notes'],
+      frb.BridgeEntryTemplate.secureNote => ['Title', 'Notes'],
+      frb.BridgeEntryTemplate.bankCard => ['Title', '持卡人', '卡号', '有效期', '安全码', 'Notes'],
+      frb.BridgeEntryTemplate.identity => ['Title', '姓名', '证件号码', '出生日期', 'Notes'],
+      frb.BridgeEntryTemplate.server => ['Title', 'UserName', 'Password', '主机', '端口', '私钥', 'Notes'],
+    };
+    return [
+      for (final name in fields)
+        frb.BridgeTemplateField(
+          name: name,
+          protected: ['Password', '卡号', '安全码', '证件号码', '私钥'].contains(name),
+        ),
+    ];
+  }
+
+  @override
+  BigInt crateApiCreateDocumentHost() => BigInt.two;
+
+  @override
+  void crateApiCloseDocumentHost({required BigInt hostHandle}) {}
+
+  @override
+  BigInt crateApiPrepareUnlockAttempt({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+  }) => BigInt.one;
+
+  @override
+  void crateApiClaimUnlockAttempt({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt attempt,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) {}
+
+  @override
+  void crateApiCloseUnlockAttempt({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt attempt,
+  }) {}
+
+  @override
   void crateApiLockVaultSessions({required BigInt hostHandle}) {}
 
   @override
@@ -612,6 +702,7 @@ class SyntheticRustApi implements RustLibApi {
           frb.BridgeEntrySummary(
             id: entry['id'] as String,
             title: entry['title'] as String?,
+            titleGroup: RegExp(r'^[A-Z]').stringMatch((entry['title'] as String? ?? '').trim().toUpperCase()) ?? '#',
             username: entry['username'] as String?,
             iconIndex: entry['iconIndex'] as int?, entryType: entry['entryType'] as String?, createdAt: null, modifiedAt: null,
           ),
@@ -651,6 +742,7 @@ class SyntheticRustApi implements RustLibApi {
         for (final group in state?['groups'] as List? ?? [])
           frb.BridgeGroupSummary(
             id: group['id'] as String,
+            canReceiveEntries: group['parent'] != null && group['recycled'] != true && group['recycle_bin'] != true,
             parent: group['parent'] as String?,
             name: (group['name'] as String?) ?? '',
             path: (group['path'] as String?) ?? '',

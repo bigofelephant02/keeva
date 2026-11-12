@@ -24,6 +24,7 @@ class WorkspaceGroupList {
         'has_children': group.hasChildren,
         'entries': group.entries.toInt(),
         'recycle_bin': group.recycleBin,
+        'canReceiveEntries': group.canReceiveEntries,
         'recycled': group.recycled,
       }),
   };

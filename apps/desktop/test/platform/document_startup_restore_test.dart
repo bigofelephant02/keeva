@@ -207,7 +207,8 @@ class _RecoveryCore extends _Core {
   }
 
   @override
-  Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
+  Future<BridgeVaultUnlock> crateApiUnlockVault({
+    required BigInt unlockAttempt,
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required String password,
@@ -351,7 +352,8 @@ class _EditingCore extends _ResumeCore {
   BridgeRecoveryDisposition get disposition => BridgeRecoveryDisposition.none;
 
   @override
-  Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
+  Future<BridgeVaultUnlock> crateApiUnlockVault({
+    required BigInt unlockAttempt,
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required String password,
@@ -458,7 +460,8 @@ class _ReadOnlyDetailCore extends _EditingCore {
   }
 
   @override
-  Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
+  Future<BridgeVaultUnlock> crateApiUnlockVault({
+    required BigInt unlockAttempt,
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required String password,
@@ -569,7 +572,8 @@ class _WorkspaceSaveCore extends _EditingCore {
   final writes = <(String, int)>[];
 
   @override
-  Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({
+  Future<BridgeVaultUnlock> crateApiUnlockVault({
+    required BigInt unlockAttempt,
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required String password,
@@ -1410,8 +1414,8 @@ void main() {
     expect(find.byKey(const Key('filter')), findsOneWidget);
     final contentScope = ProviderScope.containerOf(tester.element(workspace), listen: false);
     expect(contentScope.read(windowNavigationProvider.notifier), same(navigation));
-    final access = contentScope.read(windowSessionProvider).workspace!;
-    access.onVaultRenamed?.call('Renamed synthetic');
+    final controller = contentScope.read(windowSessionProvider);
+    controller.updateVaultTitle(controller.value.session!, 'Renamed synthetic');
     await tester.pumpAndSettle();
     expect(find.text('Renamed synthetic'), findsWidgets);
 

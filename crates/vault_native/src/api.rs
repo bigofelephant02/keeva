@@ -17,6 +17,7 @@ pub struct BridgeHostState {
 
 pub struct BridgeEntrySummary {
     pub id: String,
+    pub title_group: Option<String>,
     pub title: Option<String>,
     pub username: Option<String>,
     pub icon_index: Option<u32>,
@@ -35,6 +36,7 @@ pub struct BridgeEntryPage {
 
 pub struct BridgeGroupSummary {
     pub id: String,
+    pub can_receive_entries: Option<bool>,
     pub parent: Option<String>,
     pub name: String,
     pub path: String,
@@ -111,7 +113,23 @@ pub enum BridgeEntryQueryKind {
     Tag,
 }
 
+pub enum BridgeEntryOrder {
+    Title,
+    Created,
+    Modified,
+}
+
+pub struct BridgeWorkspaceEntryOptions {
+    pub search: String,
+    pub group: Option<String>,
+    pub tag: Option<String>,
+    pub favorites: Option<Vec<String>>,
+    pub order: BridgeEntryOrder,
+    pub descending: bool,
+}
+
 pub struct BridgeEntryQuery {
+    pub workspace: Option<BridgeWorkspaceEntryOptions>,
     pub kind: BridgeEntryQueryKind,
     pub value: String,
 }
@@ -1035,6 +1053,44 @@ pub fn empty_recycle_bin(
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct BridgeAppPreferences {
+    pub appearance: String,
+    pub list_density: String,
+    pub idle_minutes: u32,
+    pub clipboard_seconds: u32,
+    pub restore_recent_vault: bool,
+    pub restore_navigation: bool,
+    pub backup_enabled: bool,
+    pub backup_limit: u32,
+}
+
+pub struct BridgeAppPreferencesUpdate {
+    pub value: BridgeAppPreferences,
+    pub clear_clipboard: bool,
+    pub clear_legacy_navigation: bool,
+}
+
+pub fn app_preferences(
+    directory: String,
+    legacy: Option<String>,
+) -> Result<Option<BridgeAppPreferences>, BridgeReadError> {
+    super::app_preferences::load(directory.as_ref(), legacy.as_deref())
+}
+
+pub fn update_app_preferences(
+    directory: String,
+    value: BridgeAppPreferences,
+) -> Result<BridgeAppPreferencesUpdate, BridgeReadError> {
+    super::app_preferences::save(directory.as_ref(), value)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn startup_recent_vault(enabled: bool, references: Vec<String>) -> Option<String> {
+    if enabled { references.into_iter().next() } else { None }
+}
+
 /// Public metadata and an opaque host file-access reference. No vault secrets.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct BridgeRecentVault {
@@ -1070,6 +1126,86 @@ pub fn prepare_clipboard_window(
     not_after: Option<u64>,
 ) -> Result<BridgeClipboardWindow, BridgeReadError> {
     super::clipboard_policy::prepare(now, lifetime, not_before, not_after)
+}
+
+pub enum BridgeEntryTemplate {
+    Login,
+    SecureNote,
+    BankCard,
+    Identity,
+    Server,
+}
+
+pub struct BridgeTemplateField {
+    pub name: String,
+    pub protected: bool,
+}
+
+pub enum BridgeMutationRetryAction {
+    Submit,
+    PersistAccepted,
+    RequireConfirmation,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn mutation_retry_action(revision: Option<u64>, staged: bool) -> BridgeMutationRetryAction {
+    match (revision, staged) {
+        (Some(revision), _) if revision > 0 && revision <= i64::MAX as u64 =>
+            BridgeMutationRetryAction::PersistAccepted,
+        (None, false) => BridgeMutationRetryAction::Submit,
+        _ => BridgeMutationRetryAction::RequireConfirmation,
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn accepted_mutation_revision(result: BridgeSaveState) -> Option<u64> {
+    matches!(result.phase, BridgeSavePhase::Dirty)
+        .then_some(result.revision)
+        .filter(|revision| *revision > 0 && *revision <= i64::MAX as u64)
+}
+
+pub enum BridgeDraftFieldCheck {
+    Keep,
+    Omit,
+    TitleRequired,
+    TooLong,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn entry_template_fields(template: BridgeEntryTemplate) -> Vec<BridgeTemplateField> {
+    super::interaction_policy::template(template)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn check_draft_field(name: String, bytes: u32, blank: bool, is_new: bool) -> BridgeDraftFieldCheck {
+    super::interaction_policy::draft_field(&name, bytes, blank, is_new)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn sensitive_field_reveal_seconds() -> u32 {
+    super::interaction_policy::FIELD_REVEAL_SECONDS
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn clipboard_accepts_text_bytes(bytes: u32) -> bool {
+    bytes as usize <= vault_domain::MAX_INTERACTIVE_FIELD_BYTES
+}
+
+pub enum BridgeVaultMetadataCheck {
+    Valid,
+    InvalidName,
+    ConfirmHistoryChange,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn check_vault_metadata(name: Option<String>, history_changed: bool) -> BridgeVaultMetadataCheck {
+    if name.as_deref().is_some_and(|name| !super::interaction_policy::valid_vault_name(name)) {
+        BridgeVaultMetadataCheck::InvalidName
+    } else if history_changed {
+        BridgeVaultMetadataCheck::ConfirmHistoryChange
+    } else {
+        BridgeVaultMetadataCheck::Valid
+    }
 }
 
 pub struct BridgeMetadataScope {
@@ -1108,14 +1244,6 @@ pub fn workspace_navigation(
     super::workspace_metadata::navigation(directory.as_ref(), scope, legacy, next)
 }
 
-pub fn set_workspace_navigation_enabled(
-    directory: String,
-    previous: bool,
-    enabled: bool,
-) -> Result<bool, BridgeReadError> {
-    super::workspace_metadata::set_navigation_enabled(directory.as_ref(), previous, enabled)
-}
-
 pub fn bridge_abi_version() -> u32 {
     2
 }
@@ -1142,7 +1270,22 @@ pub fn query_entry_page(
         handle: session_handle,
         epoch,
     };
-    let page = match query.kind {
+    use vault_application::workspace_entries::{EntryOrder, WorkspaceEntryQuery, title_group, title_key};
+    let page = if let Some(options) = query.workspace {
+        host.workspace_entries(token, offset, WorkspaceEntryQuery {
+            search: &options.search,
+            group: options.group.as_deref(),
+            tag: options.tag.as_deref(),
+            favorites: options.favorites.as_deref(),
+            order: match options.order {
+                BridgeEntryOrder::Title => EntryOrder::Title,
+                BridgeEntryOrder::Created => EntryOrder::Created,
+                BridgeEntryOrder::Modified => EntryOrder::Modified,
+            },
+            descending: options.descending,
+        })
+    } else {
+        match query.kind {
         BridgeEntryQueryKind::All => {
             if !query.value.is_empty() {
                 return Err(BridgeReadError::InvalidArgument);
@@ -1159,6 +1302,7 @@ pub fn query_entry_page(
             host.page_by_tag(token, &query.value, offset, vault_domain::MAX_PAGE_SIZE)
         }
     }
+    }
     .map_err(BridgeReadError::from)?;
     Ok(BridgeEntryPage {
         epoch: page.epoch,
@@ -1169,6 +1313,7 @@ pub fn query_entry_page(
             .entries
             .into_iter()
             .map(|entry| BridgeEntrySummary {
+                title_group: Some(title_group(&title_key(entry.title.as_deref())).to_string()),
                 id: entry.id,
                 title: entry.title,
                 username: entry.username,
@@ -1305,6 +1450,7 @@ pub fn query_group_page(
             .groups
             .into_iter()
             .map(|group| BridgeGroupSummary {
+                can_receive_entries: Some(group.parent.is_some() && !group.recycled && !group.recycle_bin),
                 id: group.id,
                 parent: group.parent,
                 name: group.name,
@@ -1847,6 +1993,7 @@ mod tests {
                 token.epoch,
                 7,
                 BridgeEntryQuery {
+                    workspace: None,
                     kind,
                     value: value.into(),
                 },
@@ -1872,7 +2019,7 @@ mod tests {
                     token.handle,
                     token.epoch,
                     7,
-                    BridgeEntryQuery { kind, value }
+                    BridgeEntryQuery { workspace: None, kind, value }
                 ),
                 Err(BridgeReadError::InvalidArgument)
             ));
@@ -1933,6 +2080,7 @@ mod tests {
                         token.epoch,
                         0,
                         super::BridgeEntryQuery {
+                            workspace: None,
                             kind,
                             value: if kind == super::BridgeEntryQueryKind::All {
                                 String::new()
@@ -1966,6 +2114,7 @@ mod tests {
                         token.epoch,
                         0,
                         super::BridgeEntryQuery {
+                            workspace: None,
                             kind,
                             value: if kind == super::BridgeEntryQueryKind::All {
                                 String::new()
@@ -1985,6 +2134,7 @@ mod tests {
                         token.epoch,
                         0,
                         super::BridgeEntryQuery {
+                            workspace: None,
                             kind,
                             value: if kind == super::BridgeEntryQueryKind::All {
                                 String::new()
@@ -2605,31 +2755,37 @@ pub fn open_document_source(
 ) -> Result<u64, BridgeReadError> {
     super::document_entry::open(host_handle, &encrypted_path)
 }
-pub fn unlock_document_source(
+#[flutter_rust_bridge::frb(sync)]
+pub fn prepare_unlock_attempt(
     host_handle: u64,
     source_handle: u64,
-    password: String,
-    request_editable: bool,
-) -> Result<BridgeVaultUnlock, BridgeReadError> {
-    let password = zeroize::Zeroizing::new(password);
-    super::typed_unlock::attempts::unlock_and_claim(
-        host_handle,
-        source_handle,
-        &password,
-        request_editable,
-    )
-    .map_err(|error| match error {
-        BridgeUnlockError::InvalidArgument => BridgeReadError::InvalidArgument,
-        BridgeUnlockError::InvalidHandle => BridgeReadError::InvalidHandle,
-        BridgeUnlockError::Locked => BridgeReadError::Locked,
-        BridgeUnlockError::StaleEpoch => BridgeReadError::StaleEpoch,
-        BridgeUnlockError::AuthenticationFailed => BridgeReadError::AuthenticationFailed,
-        BridgeUnlockError::InvalidDatabase => BridgeReadError::InvalidDatabase,
-        BridgeUnlockError::InvalidKeyFile => BridgeReadError::InvalidKeyFile,
-        BridgeUnlockError::UnsupportedFormat => BridgeReadError::UnsupportedFormat,
-        BridgeUnlockError::Conflict => BridgeReadError::Conflict,
-        BridgeUnlockError::NotFound => BridgeReadError::NotFound,
-        BridgeUnlockError::ResourceLimit => BridgeReadError::ResourceLimit,
-        BridgeUnlockError::Internal => BridgeReadError::Internal,
-    })
+) -> Result<u64, BridgeUnlockError> {
+    super::typed_unlock::attempts::register(host_handle, source_handle)
+        .map_err(super::typed_unlock::error)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn claim_unlock_attempt(
+    host_handle: u64,
+    source_handle: u64,
+    attempt: u64,
+    session_handle: u64,
+    epoch: u64,
+) -> Result<(), BridgeUnlockError> {
+    super::typed_unlock::attempts::claim(
+        host_handle, source_handle, attempt,
+        vault_application::SessionToken { handle: session_handle, epoch },
+    ).map_err(super::typed_unlock::error)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn close_unlock_attempt(
+    host_handle: u64,
+    source_handle: u64,
+    attempt: u64,
+) -> Result<(), BridgeUnlockError> {
+    match super::typed_unlock::attempts::close(host_handle, source_handle, attempt) {
+        Ok(()) | Err(vault_domain::CoreError::InvalidHandle) => Ok(()),
+        Err(error) => Err(super::typed_unlock::error(error)),
+    }
 }

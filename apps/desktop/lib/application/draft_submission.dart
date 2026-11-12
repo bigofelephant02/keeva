@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../src/rust/api.dart' as core;
 import 'draft_history.dart';
 
 /// One immutable submission. It contains no Widgets, controllers or transport.
@@ -31,7 +32,7 @@ class DraftSubmission {
             (field.isNew
                 ? !field.removed
                 : field.removed || field.value != field.original || field.protected != field.originalProtected || field.name != field.originalName) &&
-            !(field.name == 'otp' && field.isNew && field.value.trim().isEmpty),
+            _check(field) != core.BridgeDraftFieldCheck.omit,
       )
       .toList(growable: false);
   bool get groupChanged => !creating && draft.group != initialGroup;
@@ -50,15 +51,18 @@ class DraftSubmission {
       attachmentTokens.isNotEmpty ||
       removedAttachments.isNotEmpty;
 
+  core.BridgeDraftFieldCheck _check(DraftFieldState field) => core.checkDraftField(
+    name: field.name,
+    bytes: utf8.encode(field.value).length,
+    blank: field.value.trim().isEmpty,
+    isNew: field.isNew,
+  );
+
   String? get validationError {
-    if (draft.fields.any(
-      (field) => !field.removed && utf8.encode(field.value).length > 8192,
-    ))
+    final checks = draft.fields.where((field) => !field.removed).map(_check).toSet();
+    if (checks.contains(core.BridgeDraftFieldCheck.tooLong))
       return '内容过长，请缩短后重试';
-    if (draft.fields.any(
-      (field) =>
-          !field.removed && field.name == 'Title' && field.value.trim().isEmpty,
-    ))
+    if (checks.contains(core.BridgeDraftFieldCheck.titleRequired))
       return '请输入标题';
     return null;
   }

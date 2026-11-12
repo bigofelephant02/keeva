@@ -83,7 +83,7 @@ pub unsafe extern "C" fn kl_unlock_attempt_register(owner: u64, source: u64, out
         Ok(())
     })
 }
-fn register(owner: u64, source: u64) -> Result<u64, CoreError> {
+pub(crate) fn register(owner: u64, source: u64) -> Result<u64, CoreError> {
     let fence = SourceFence::capture(owner, source)?;
     let a = Arc::new(Attempt {
         fence,
@@ -141,7 +141,7 @@ pub extern "C" fn kl_unlock_attempt_claim(
         .map_err(crate::Status::from)
     })
 }
-fn claim(owner: u64, source: u64, attempt: u64, expected: SessionToken) -> Result<(), CoreError> {
+pub(crate) fn claim(owner: u64, source: u64, attempt: u64, expected: SessionToken) -> Result<(), CoreError> {
     let a = get(owner, source, attempt)?;
     let mut state = a.state.lock().map_err(|_| CoreError::Internal)?;
     if !matches!(&*state,State::Receipt(owned) if *owned==expected) {
@@ -155,7 +155,7 @@ fn claim(owner: u64, source: u64, attempt: u64, expected: SessionToken) -> Resul
 pub extern "C" fn kl_unlock_attempt_close(owner: u64, source: u64, attempt: u64) -> u32 {
     crate::guard(|| close(owner, source, attempt).map_err(crate::Status::from))
 }
-fn close(owner: u64, source: u64, attempt: u64) -> Result<(), CoreError> {
+pub(crate) fn close(owner: u64, source: u64, attempt: u64) -> Result<(), CoreError> {
     let a = {
         let mut attempts = ATTEMPTS.lock().map_err(|_| CoreError::Internal)?;
         let a = attempts
@@ -238,8 +238,8 @@ pub(crate) fn unlock(
     })
 }
 
-/// A document host needs no native presentation claim. Rust owns the
-/// attempt until the exact authenticated session has been claimed.
+/// Authenticate and claim without an application transport in fixtures.
+#[cfg(test)]
 pub(crate) fn unlock_and_claim(
     owner: u64,
     source: u64,

@@ -162,7 +162,7 @@ private final class SelectedFileLease {
 
 // App-owned directory location and permissions only; Rust selects backup policy.
 enum NativeBackupDirectory {
-    private static let selected = NativeBackupLocationSelection()
+    private static let selected = NativeBackupLocationSelection(store: RustBackupLocationStore())
     static func defaultLocationURL() -> URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
@@ -223,6 +223,50 @@ final class NativeBackupUserDefaultsStore: NativeBackupLocationStore, @unchecked
         }
     }
 }
+
+/// Rust persists the choice. AppKit serializes and resolves its opaque bookmark.
+struct RustBackupLocationStore: NativeBackupLocationStore {
+    private let legacy = NativeBackupUserDefaultsStore()
+
+    private func directory() throws -> [UInt8] {
+        Array(try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory.path.utf8)
+    }
+
+    func load() throws -> Data? {
+        let path = try directory()
+        func read() throws -> (found: Bool, reference: Data?) {
+            var buffer = [UInt8](repeating: 0, count: NativeWriteDirectoryAccess.maxBookmarkBytes + 65536)
+            var length = 0
+            let status = path.withUnsafeBufferPointer { path in
+                buffer.withUnsafeMutableBufferPointer { buffer in
+                    kl_backup_location_read(path.baseAddress, path.count,
+                        buffer.baseAddress, buffer.count, &length)
+                }
+            }
+            if status == KL_NOT_FOUND { return (false, nil) }
+            guard status == KL_OK, length <= buffer.count else { throw NativeCoreFailure(status: status) }
+            return (true, length == 0 ? nil : Data(buffer.prefix(length)))
+        }
+        let stored = try read()
+        if stored.found { return stored.reference }
+        try write(legacy.load(), in: path, migrate: true)
+        let migrated = try read()
+        guard migrated.found else { throw FileAccessFailure.unavailable }
+        return migrated.reference
+    }
+
+    func save(_ value: Data?) throws { try write(value, in: directory(), migrate: false) }
+
+    private func write(_ value: Data?, in directory: [UInt8], migrate: Bool) throws {
+        let status = directory.withUnsafeBufferPointer { directory in
+            (value ?? Data()).withUnsafeBytes { reference in
+                kl_backup_location_write(directory.baseAddress, directory.count,
+                    reference.bindMemory(to: UInt8.self).baseAddress, reference.count, migrate ? 1 : 0)
+            }
+        }
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+    }
+}
 protocol NativeBackupLocationBackend: Sendable {
     var defaultDisplayPath: String { get }
     func bookmark(forSelected url: URL) throws -> Data
@@ -260,7 +304,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     private var generation: UInt64 = 1
     private var active = 0
     private var changing = false
-    init(store: any NativeBackupLocationStore = NativeBackupUserDefaultsStore(),
+    init(store: any NativeBackupLocationStore,
          backend: any NativeBackupLocationBackend = NativeBackupSystemLocationBackend()) {
         self.store = store; self.backend = backend; self.defaultPath = backend.defaultDisplayPath
         do {

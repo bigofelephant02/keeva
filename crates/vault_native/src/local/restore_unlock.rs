@@ -278,7 +278,14 @@ struct Invocation<'a> {
     result: Mutex<Option<Result<BridgeRecoveryUnlock, Status>>>,
 }
 fn cleanup(r: &Registration, value: &BridgeRecoveryUnlock) {
-    let _ = abandon(r.owner, value.session_handle, value.epoch, value.writer);
+    if abandon(r.owner, value.session_handle, value.epoch, value.writer).is_err() {
+        // The scope still knows the exact owner even after registry removal.
+        let _ = crate::close_session_token_in(
+            r.owner,
+            &r.host,
+            SessionToken { handle: value.session_handle, epoch: value.epoch },
+        );
+    }
 }
 unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlLocalScope) -> u32 {
     let call = unsafe { &*raw.cast::<Invocation<'_>>() };
@@ -501,7 +508,7 @@ pub(super) fn abandon(owner: u64, session: u64, epoch: u64, writer: u64) -> Resu
     let _ = c.host.save_revoke(c.binding);
     let _ = c.host.save_abandon(c.binding);
     drop(removed);
-    crate::close_session_token(owner, c.token).map_err(Status::from)
+    crate::close_session_token_in(owner, &c.host, c.token).map_err(Status::from)
 }
 fn bridge(s: Status) -> BridgeRecoveryUnlockError {
     match s {

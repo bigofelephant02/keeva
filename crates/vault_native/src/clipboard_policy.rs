@@ -1,4 +1,7 @@
-use crate::api::{BridgeClipboardWindow, BridgeReadError};
+use crate::{
+    api::{BridgeClipboardWindow, BridgeReadError},
+    interaction_policy::{CLIPBOARD_LIFETIMES, DEFAULT_CLIPBOARD_LIFETIME},
+};
 
 pub(crate) fn prepare(
     now: u64,
@@ -6,12 +9,12 @@ pub(crate) fn prepare(
     not_before: Option<u64>,
     not_after: Option<u64>,
 ) -> Result<BridgeClipboardWindow, BridgeReadError> {
-    let lifetime = match lifetime.unwrap_or(30) {
-        seconds @ (15 | 30 | 60) => u64::from(seconds),
-        _ => return Err(BridgeReadError::InvalidArgument),
-    };
+    let lifetime = lifetime.unwrap_or(DEFAULT_CLIPBOARD_LIFETIME);
+    if !CLIPBOARD_LIFETIMES.contains(&lifetime) {
+        return Err(BridgeReadError::InvalidArgument);
+    }
     let deadline = now
-        .checked_add(lifetime)
+        .checked_add(u64::from(lifetime))
         .ok_or(BridgeReadError::InvalidArgument)?;
     let (start, end) = match (not_before, not_after) {
         (None, None) => (now, deadline),

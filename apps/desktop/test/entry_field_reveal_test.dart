@@ -17,10 +17,10 @@ void main() {
       update: (change) => change(),
       onFailure: (error) => fail('unexpected read error: $error'),
     );
-    expect(reveal.hasRevealedFields, isTrue);
+    expect(reveal.value('Password'), 'synthetic-only');
     operation++;
     await tester.pump(entryFieldRevealDuration);
-    expect(reveal.hasRevealedFields, isFalse);
+    expect(reveal.value('Password'), isNull);
   });
 
   test('reset blocks a late reveal and permits a fresh read', () async {

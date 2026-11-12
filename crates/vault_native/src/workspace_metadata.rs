@@ -22,7 +22,7 @@ const FAVORITES_LIMIT: usize = 4096;
 const NAVIGATION: &str = "workspace-navigation-v1.json";
 const LOCK: &str = "workspace-metadata.lock";
 
-struct Scope {
+pub(crate) struct Scope {
     host: Arc<CoreHost>,
     token: SessionToken,
     root: String,
@@ -54,7 +54,7 @@ impl Scope {
     }
 }
 
-fn read<T: DeserializeOwned>(
+pub(crate) fn read<T: DeserializeOwned>(
     directory: &Path,
     name: &str,
     legacy: bool,
@@ -83,7 +83,7 @@ fn read<T: DeserializeOwned>(
         .map_err(|_| Error::InvalidDatabase)
 }
 
-fn persist(
+pub(crate) fn persist(
     directory: &Path,
     name: &str,
     value: &impl Serialize,

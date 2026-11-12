@@ -153,12 +153,11 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  test('a settings update cannot hide missing persistent storage', () async {
+  test('missing persistent storage is reported before reading the save policy', () async {
     final container = ProviderContainer.test(overrides: [
       platformServicesProvider.overrideWithValue(PlatformServices()),
     ]);
     final preferences = container.read(appPreferencesProvider.notifier);
-    preferences.acceptPlatformUpdate(const AppPreferences().toMap());
 
     await expectLater(
       preferences.readSavePolicy(),

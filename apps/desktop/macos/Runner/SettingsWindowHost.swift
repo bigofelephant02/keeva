@@ -52,14 +52,18 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
               let value = NativeAppPreferences(transport: raw) else {
           result(FlutterError(code: "invalid_preferences", message: nil, details: nil)); return
         }
-        do {
-          let saved = try main.updatePreferences(value)
-          let receipt = ["presentation": self.quickPresentationID, "operation": operation]
-          self.preferenceWrite = receipt
-          result(["preferences": saved.transport,
-                  "presentation": self.quickPresentationID, "operation": operation])
+        let origin = self.quickPresentationID
+        main.requestPreferencesSave(value) { [weak self] reply in
+          guard let self, self.quickPresentationID == origin else {
+            result(FlutterError(code: "stale", message: nil, details: nil)); return
+          }
+          guard let saved = reply as? [String: Any] else {
+            result(FlutterError(code: "preferences_io", message: nil, details: nil)); return
+          }
+          self.preferenceWrite = ["presentation": origin, "operation": operation]
+          result(["preferences": saved, "presentation": origin, "operation": operation])
           self.publishSnapshot()
-        } catch { result(FlutterError(code: "preferences_io", message: nil, details: nil)) }
+        }
       case "quickUnlockAction":
         guard self.window.isVisible,
               let payload = call.arguments as? [String: Any],

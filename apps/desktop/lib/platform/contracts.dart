@@ -104,6 +104,7 @@ abstract interface class VaultFileReferenceAccess {
 
 abstract interface class VaultRecentHistory {
   Future<List<VaultFileReference>> read();
+  String? startupCandidate(bool enabled, List<VaultFileReference> files);
   Future<VaultFileReference> remember(VaultLocation selection);
 }
 
@@ -184,7 +185,7 @@ abstract interface class WorkspaceWindow {
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit)? onCloseRequested,
-    void Function(Object?)? onPreferencesChanged,
+    Future<Map<String, dynamic>> Function(Object?)? onSavePreferences,
     bool Function(bool enabled, String presentation)? onQuickUnlockChange,
     void Function()? onQuickUnlockRefresh,
     Future<void> Function(String presentation)? onQuickUnlockCancel,
@@ -222,7 +223,6 @@ class PlatformServices {
     this.documentEditingSaveAccess,
     this.attachmentExportAccess,
     this.vaultCreationAccess,
-    this.setWorkspaceNavigationEnabled,
     this.entryMetadataStore,
     this.vaultNavigationStore,
     this.systemLockEvents,
@@ -253,7 +253,6 @@ class PlatformServices {
   final DocumentSaveAccessFactory? documentEditingSaveAccess;
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? vaultCreationAccess;
-  final Future<void> Function(bool previous, bool enabled)? setWorkspaceNavigationEnabled;
   final EntryMetadataStore? entryMetadataStore;
   final VaultNavigationStore? vaultNavigationStore;
   final Stream<Object?>? systemLockEvents;

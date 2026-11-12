@@ -59,13 +59,6 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                 "readPreferences" -> try {
                     result.success(preferences.getString("value", null))
                 } catch (_: Exception) { result.error("preferences", "无法读取设置。", null) }
-                "writePreferences" -> try {
-                    val encoded = call.arguments as? String ?: throw IllegalArgumentException()
-                    require(encoded.length <= 4096)
-                    check(preferences.edit().putString("value", encoded).commit())
-                    clearOwned()
-                    result.success(encoded)
-                } catch (_: Exception) { result.error("preferences", "无法保存设置，请重试。", null) }
                 "clearSensitiveClipboard" -> {
                     result.success(clearOwned())
                 }
@@ -82,7 +75,6 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                 }
                 "copySensitiveText" -> try {
                     val text = call.argument<String>("text") ?: throw IllegalArgumentException()
-                    require(text.toByteArray(Charsets.UTF_8).size <= 8192)
                     require(activity.hasWindowFocus())
                     val nonce = UUID.randomUUID().toString()
                     val clip = ClipData.newPlainText("Keelune", text)

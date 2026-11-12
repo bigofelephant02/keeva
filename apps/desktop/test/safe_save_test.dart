@@ -6,7 +6,7 @@ import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/document_files.dart';
-import 'package:keeplune/bridge/document_restore.dart';
+import 'package:keeplune/bridge/vault_unlock.dart' show unlockRecoveredDocument;
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/safe_save.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
