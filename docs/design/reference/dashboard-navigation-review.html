@@ -96,13 +96,10 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .row-star { color:var(--gold); flex:none; margin-left:5px; }.row-star svg { width:19px; height:19px; fill:currentColor; stroke-width:1.2; }
 .list-footer { color:var(--secondary); font-size:12px; padding:9px 8px 0; }
 .detail { padding:20px; overflow-y:auto; min-width:0; }
-.detail-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; height:36px; margin-bottom:14px; }
 .text-action { height:36px; padding:0 12px; border-radius:9px; background:var(--action); font-size:14px; }
 .favorite[aria-pressed=true] { background:#fff4d8; color:var(--gold); }.favorite[aria-pressed=true] svg { fill:currentColor; stroke-width:1.2; }
-.detail-head { display:flex; align-items:center; gap:13px; margin-bottom:23px; }
-.detail-head .badge { width:62px; height:62px; border-radius:15px; }.detail-identity { min-width:0; flex:1; }.detail-identity h2 { overflow-wrap:anywhere; }.location { margin-top:6px; display:flex; gap:6px; align-items:center; }.location svg { width:14px; height:14px; }
-.card { border:1px solid #dce1ec; border-radius:12px; padding:2px 14px; margin-bottom:16px; }
-.field { min-height:66px; padding:12px 0; display:flex; align-items:center; gap:8px; }.field + .field { border-top:1px solid #e9edf4; }.field-copy { flex:1; min-width:0; }.field small { display:block; margin-bottom:2px; }.field-value { font-size:15px; overflow-wrap:anywhere; }.field .icon-button { background:transparent; color:var(--secondary); }.field .icon-button:hover { background:var(--action); }.field svg { width:19px; height:19px; }.url { color:var(--blue); }.notes { padding:14px; }.notes strong { font-size:14px; font-weight:550; }.notes p { margin-top:9px; font-size:15px; }.modified { font-size:12px; color:var(--secondary); margin-top:18px; }
+.detail-identity { min-width:0; flex:1; }.detail-identity h2 { overflow-wrap:anywhere; }.location { margin-top:6px; display:flex; gap:6px; align-items:center; }.location svg { width:14px; height:14px; }
+.url { color:var(--blue); }.modified { font-size:12px; color:var(--secondary); margin-top:18px; }
 .empty { height:100%; min-height:180px; display:grid; place-content:center; text-align:center; color:var(--secondary); gap:10px; font-size:14px; }.empty svg { margin:auto; width:28px; height:28px; color:#8d98aa; }.empty p { font-size:13px; }
 .notice { position:fixed; z-index:20; top:20px; left:50%; transform:translateX(-50%); padding:10px 15px; max-width:calc(100% - 32px); background:#fff; border:1px solid var(--line); border-radius:11px; box-shadow:0 5px 20px #27345012; font-size:14px; }
 .group-dialog { width:min(320px,calc(100vw - 32px)); padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:0 12px 36px #20283d22; }
@@ -117,7 +114,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .detail.editing { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; }
 .entry-editor { display:flex; flex-direction:column; flex:1; min-height:0; width:100%; max-width:720px; }
 .editor-scroll { min-height:0; flex:1; overflow-y:auto; padding:0 3px 16px; margin:0 -3px; }
-.editor-toolbar { justify-content:space-between; }
 .editor-history { margin-inline-start:auto; display:flex; align-items:center; gap:2px; padding:2px; background:var(--action); border-radius:9px; }
 .editor-history .icon-button { width:32px; height:32px; background:transparent; color:var(--secondary); }
 .editor-history .icon-button:hover:enabled,.editor-icon:hover:enabled { background:var(--selection); color:var(--blue); }
@@ -144,17 +140,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-select select { appearance:none; width:100%; min-width:0; align-self:stretch; border:0; outline:0; background:transparent; color:inherit; font-size:14px; text-overflow:ellipsis; }
 .editor-select span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
 .editor-select::-webkit-details-marker { display:none; }
-.editor-tags summary { cursor:pointer; list-style:none; }
-.editor-tags[open] .editor-select { border-color:var(--blue); }
-.editor-tag-options { position:absolute; inset-inline:0; top:100%; z-index:2; margin-top:4px; padding:5px; border:1px solid var(--line); border-radius:9px; background:var(--surface); box-shadow:0 5px 14px #20283d14; }
-.editor-tag-options label { display:flex; gap:5px; align-items:center; padding:5px; font-size:13px; }
-.editor-tag-options input { accent-color:var(--blue); }
-.editor-extra { border-top:1px solid var(--line); }
-.editor-extra summary { cursor:pointer; min-height:42px; display:flex; align-items:center; justify-content:space-between; list-style:none; color:var(--ink); font-size:14px; }
-.editor-extra summary::-webkit-details-marker { display:none; }
-.editor-extra summary svg { width:16px; height:16px; color:var(--secondary); }
-.editor-extra[open] summary svg { transform:rotate(180deg); }
-.editor-extra-actions { display:flex; gap:8px; flex-wrap:wrap; }
 .editor-footer { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding:10px 0 12px; background:var(--surface); }
 .editor-footer .text-action { min-width:68px; }
 .editor-cancel { background:transparent; color:var(--secondary); }
@@ -191,11 +176,176 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .workspace.editing .row:not([aria-pressed=true]):hover,
 .workspace.editing .nav-item:not([aria-pressed=true]):hover { background:transparent; }
 @media(prefers-reduced-motion:no-preference) { button { transition:background-color .12s,color .12s; } }
+.entry-editor,.editor-dialog { --editor-border:#dfe5ef; --editor-hover:#edf4fa; --danger:#a12b42; }
+.editor-scroll { padding-bottom:22px; }
+.editor-identity { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:13px; margin-bottom:24px; }
+.editor-identity .badge { width:62px; height:62px; border-radius:15px; }
+.editor-identity h2 { min-width:0; }
+.editor-identity .location { overflow-wrap:anywhere; }
+.editor-history { align-self:start; margin-top:1px; }
+.editor-title { padding-block:2px; }
+.editor-title::placeholder { color:#6b768b; }
+.editor-section { margin:0; }
+.editor-section + .editor-section { border-top:1px solid var(--line); padding-top:17px; margin-top:18px; }
+.editor-section-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; min-height:36px; margin-bottom:9px; }
+.editor-section-head h3 { margin:0; font-size:15px; font-weight:650; }
+.editor-add { min-height:34px; border-radius:8px; display:inline-flex; align-items:center; gap:5px; background:var(--selection); color:var(--blue); padding:0 9px; font-size:13px; font-weight:550; }
+.editor-add:hover { background:#d4edff; }
+.editor-add svg,.editor-quiet svg { width:16px; height:16px; }
+.editor-quiet { min-height:34px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:5px; color:var(--blue); padding:0 8px; font-size:13px; }
+.editor-quiet:hover,.editor-icon:hover:not(:disabled) { background:var(--editor-hover); }
+.editor-row { grid-template-columns:88px minmax(0,1fr); margin-bottom:9px; }
+.editor-row:has(textarea) { align-items:start; }
+.editor-row:has(textarea) > label { margin-top:10px; }
+.editor-row:last-child { margin-bottom:0; }
+.editor-control { min-height:42px; }
+.editor-control:focus-within { outline:2px solid #277cba1a; }
+.editor-control textarea { width:100%; min-height:72px; resize:vertical; }
+.editor-metadata { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
+.editor-select { min-height:42px; }
+.editor-select[data-action]:hover { background:var(--editor-hover); }
+.editor-associated { display:flex; align-items:center; gap:9px; min-height:48px; padding:6px 8px; border-radius:10px; border:1px solid var(--editor-border); }
+.editor-associated + .editor-associated { margin-top:7px; }
+.editor-associated .nav-icon { width:30px; height:30px; border-radius:8px; }
+.editor-associated .nav-icon svg { width:17px; height:17px; }
+.editor-associated strong { display:block; font-size:14px; font-weight:550; overflow-wrap:anywhere; }
+.editor-associated small { display:block; font-size:12px; }
+.editor-item-copy { flex:1; min-width:0; }
+.editor-associated .editor-quiet { flex:none; }
+.editor-associated .danger { color:var(--danger); }
+.editor-files { margin:7px 0 0; padding:0; list-style:none; }
+.editor-files:empty { display:none; }
+.editor-files li { display:flex; align-items:center; gap:8px; padding:3px 8px 3px 13px; font-size:13px; }
+.editor-files li span { flex:1; overflow-wrap:anywhere; }
+.editor-files li button { color:var(--danger); }
+.editor-footer .editor-cancel { color:var(--blue); }
+.editor-dialog { width:min(408px,calc(100% - 28px)); max-height:calc(100dvh - 30px); overflow:auto; }
+.editor-dialog h2 { margin-bottom:12px; }
+.editor-dialog label { display:block; }
+.editor-dialog .editor-dialog-input { margin-top:6px; }
+.editor-dialog .group-dialog-actions { position:sticky; bottom:-20px; background:var(--surface); padding:8px 0 5px; margin-top:9px; }
+.editor-dialog .solid { background:var(--blue); color:white; }
+.editor-dialog .solid:disabled { background:var(--action); color:var(--secondary); opacity:1; }
+.editor-choice-list { margin:4px 0 8px; display:grid; gap:3px; }
+.editor-choice-list button,.tag-option { min-height:42px; display:flex; align-items:center; gap:9px; text-align:left; padding:5px 8px; border-radius:8px; width:100%; }
+.editor-choice-list button:hover,.tag-option:hover { background:var(--editor-hover); }
+.editor-choice-list svg { width:17px; height:17px; color:var(--blue); }
+.editor-choice-list button strong { flex:1; font-weight:550; }
+.editor-dialog summary { cursor:pointer; font-size:13px; color:var(--blue); padding:10px 2px; }
+.editor-dialog .tag-option { display:flex; color:var(--ink); font-size:14px; margin-bottom:0; cursor:pointer; }
+.editor-dialog input[type=checkbox] { width:16px; height:16px; padding:0; accent-color:var(--blue); margin:0; }
+.editor-dialog .editor-check { display:flex; gap:8px; align-items:center; margin-top:13px; }
+.editor-dialog .selected-tags { display:flex; flex-wrap:wrap; gap:5px; margin:10px 0; }
+.editor-dialog .selected-tags:empty { display:none; }
+.editor-dialog .selected-tags button { background:var(--mint); color:#12646b; border-radius:7px; padding:4px 8px; overflow-wrap:anywhere; }
+.editor-dialog .tag-empty { color:var(--secondary); font-size:13px; padding:8px; }
+.editor-dialog .template-mark { width:32px; height:32px; border-radius:8px; }
+.editor-dialog .template-mark svg { width:20px; height:20px; color:inherit; }
+.editor-dialog .editor-error { margin-top:8px; }
+.workspace.editing .detail { padding-bottom:0; }
+@container editor (max-width:420px) {
+  .editor-row { grid-template-columns:minmax(0,1fr); }
+  .editor-row:has(textarea) > label { margin-top:0; }
+  .editor-identity { grid-template-columns:auto minmax(0,1fr); gap:9px 11px; margin-bottom:15px; }
+  .editor-identity .badge { width:49px; height:49px; border-radius:12px; }
+  .editor-identity .editor-history { grid-column:1/-1; grid-row:1; }
+  .editor-identity h2,.editor-title { font-size:22px; line-height:28px; }
+  .editor-metadata { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:620px) {
+  body:has(.workspace.editing) .preview { height:100dvh; margin:0 auto; padding-block:12px; display:flex; flex-direction:column; }
+  .workspace.editing { min-height:0; height:auto; flex:1; }
+  .workspace.editing .detail { padding:14px 14px 0; }
+  .editor-dialog .tag-option,.editor-choice-list button,.editor-quiet { min-height:44px; }
+  .editor-add { min-height:44px; }
+}
+.entry-shell { --editor-border:#dfe5ef; --editor-hover:#edf4fa; --danger:#a12b42; }
+.detail.entry-view { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; }
+.entry-shell .editor-scroll { padding-bottom:20px; }
+.entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr) 130px; min-height:62px; margin-bottom:14px; }
+.entry-shell .editor-title { padding:0; min-height:32px; line-height:32px; }
+.entry-shell .entry-title-value { display:block; border-bottom:1px solid transparent; line-height:32px; white-space:pre-wrap; }
+.entry-shell .entry-actions { display:flex; align-self:start; align-items:center; justify-content:flex-end; gap:5px; min-height:36px; }
+.entry-shell .entry-actions .editor-history { margin:0; }
+.entry-shell .editor-section + .editor-section { border:0; padding-top:0; margin-top:18px; }
+.entry-shell .editor-section-head { margin-bottom:5px; }
+.entry-shell .field-tools { display:flex; align-items:center; gap:5px; }
+.entry-shell .editor-add { color:var(--blue); background:transparent; padding-inline:8px; }
+.entry-shell .editor-add:hover,.entry-shell .editor-add[aria-expanded=true] { background:var(--selection); }
+.entry-shell .manage-fields[aria-pressed=true] { color:var(--blue); background:var(--selection); }
+.entry-fields-card { border:1px solid var(--editor-border); border-radius:12px; padding:0 12px; }
+.entry-fields-card:empty { display:none; }
+.entry-shell .editor-row { display:block; margin:0; padding:8px 0; }
+.entry-shell .editor-row + .editor-row { border-top:1px solid var(--line); }
+.entry-shell .editor-row:has(textarea) > label { margin:0; }
+.entry-shell .editor-label { display:block; padding-inline:7px; }
+.entry-shell .editor-control { gap:1px; padding:0 3px 0 6px; margin-top:1px; min-height:36px; background:transparent; border-color:transparent; }
+.entry-shell .editor-control input,.entry-shell .editor-control textarea { padding:6px 0; min-height:34px; line-height:22px; }
+.entry-shell .editor-control textarea { field-sizing:content; resize:none; }
+.entry-shell .editor-control:has(textarea) { align-items:start; }
+.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg); }
+.entry-shell .editor-control:focus-within:has(input:focus,textarea:focus) { border-color:#5591b5; background:var(--bg); outline:2px solid #277cba15; }
+.entry-shell .reading-value { flex:1; min-width:0; padding:6px 0; line-height:22px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.entry-shell .reading-value.url { text-decoration:underline; }
+.entry-shell .reading-value.empty-value { color:var(--secondary); }
+.entry-shell .editor-choice .editor-label { padding:0; }
+.entry-shell .editor-select { min-height:40px; }
+.entry-shell .reading-select { background:var(--surface); }
+.entry-shell .reading-select span { white-space:normal; }
+.entry-shell .editor-associated { border-color:var(--editor-border); }
+.entry-shell .editor-associated .editor-quiet { padding-inline:7px; }
+.entry-shell .editor-quiet.danger { color:var(--danger); }
+.entry-shell .editor-custom { margin:8px 0 0; border:1px solid var(--editor-border); background:var(--bg); border-radius:10px; padding:12px; }
+.entry-shell .editor-custom h4 { margin:0 0 8px; font-size:14px; }
+.entry-shell .editor-custom label { padding:0; }
+.entry-shell .editor-custom input[type=text] { width:100%; min-height:37px; padding:0 8px; margin:4px 0 9px; border:1px solid var(--editor-border); border-radius:7px; background:var(--surface); color:var(--ink); }
+.entry-shell .editor-custom .editor-check { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; color:var(--secondary); }
+.entry-shell .editor-custom .group-dialog-actions { margin-top:8px; }
+.field-popover { position:fixed; inset:auto; margin:0; width:min(184px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:4px; background:var(--surface); color:var(--ink); border:1px solid #dce3ee; border-radius:9px; box-shadow:0 6px 18px #20283d15; }
+.field-popover button { width:100%; min-height:34px; padding:4px 8px; display:flex; align-items:center; gap:7px; border-radius:6px; text-align:start; font-size:13px; }
+.field-popover button:hover,.field-popover button:focus-visible { background:var(--selection); color:var(--blue); outline-offset:-2px; }
+.field-popover svg { width:16px; height:16px; color:var(--blue); }
+.entry-shell .editor-row .field-manage-action { height:32px; min-height:32px; }
+.entry-shell .title-manage-row { display:flex; align-items:center; justify-content:space-between; padding:6px 5px; }
+.entry-shell .title-manage-row .editor-label { padding-inline:2px; }
+@container editor (max-width:480px) {
+  .entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr); min-height:0; }
+  .entry-shell .entry-actions { grid-column:1/-1; grid-row:1; }
+  .entry-shell .editor-title,.entry-shell .entry-title-value { line-height:28px; min-height:28px; }
+}
+@media (max-width:930px) and (min-width:621px) {
+  .workspace.show-detail:not(.rail) .list { display:none; }
+  .workspace.show-detail:not(.rail) .detail.entry-view { display:flex; }
+  .workspace.show-detail:not(.rail) .entry-actions .mobile-back { display:inline-grid; margin-right:auto; }
+}
+@media (max-width:620px) {
+  body:has(.workspace.show-detail) .preview { height:100dvh; margin:0 auto; padding-block:12px; display:flex; flex-direction:column; }
+  .workspace.show-detail { min-height:0; height:auto; flex:1; }
+  .workspace.show-detail .detail.entry-view { display:flex; padding:14px 14px 0; }
+  .entry-shell .entry-actions .mobile-back { display:inline-grid; margin-right:auto; }
+  .field-popover button { min-height:44px; }
+}
+@container editor (max-width:420px) {
+  .entry-shell .detail-identity h2 { font-size:22px; line-height:28px; }
+}
+@media (max-width:620px) {
+  .workspace:not(.show-detail) .detail.entry-view { display:none; }
+}
+.entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr) 140px; }
+.entry-shell .entry-actions #edit-entry { white-space:nowrap; min-width:52px; }
+form.entry-shell .editor-control { background:#f7f9fc; }
+form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg); }
+@container editor (max-width:480px) {
+  .entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr); }
+}
+@media (max-width:620px) {
+  .entry-shell .editor-section-head { min-height:44px; }
+}
 </style>
 </head>
 <body>
 <main class="preview">
-  <div class="review-bar"><strong>Dashboard · 导航、列表与条目编辑</strong><span>合成数据 · 交互样稿</span><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label></div>
+  <div class="review-bar"><strong>Keelune · Dashboard 与条目编辑</strong><span>合成数据 · 交互样稿</span><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label></div>
   <article class="workspace" id="workspace">
     <aside class="sidebar">
       <div class="identity">
@@ -242,80 +392,81 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
   </form>
 </dialog>
 <template id="entry-editor-template">
-  <form class="entry-editor" aria-label="编辑条目" autocomplete="off" novalidate tabindex="-1">
+  <form class="entry-editor entry-shell" aria-label="编辑条目" autocomplete="off" novalidate tabindex="-1">
     <div class="editor-scroll">
-      <div class="detail-actions editor-toolbar">
-        <button type="button" class="icon-button mobile-back" data-editor="cancel" aria-label="返回详情" title="返回详情" data-icon="back"></button>
-        <div class="editor-history" role="group" aria-label="编辑历史">
-          <button type="button" class="icon-button" data-editor="undo" aria-label="撤销" title="撤销" data-icon="undo" disabled></button>
-          <button type="button" class="icon-button" data-editor="redo" aria-label="重做" title="重做" data-icon="redo" disabled></button>
-        </div>
-      </div>
-      <div class="detail-head">
+      <header class="editor-identity">
         <span id="editor-badge"></span>
         <div class="detail-identity">
-          <h2><textarea class="editor-title" name="title" rows="1" aria-label="条目标题" placeholder="条目标题" aria-describedby="editor-title-error"></textarea></h2>
+          <h2><textarea rows="1" class="editor-title" name="title" aria-label="条目标题" placeholder="条目标题" aria-describedby="editor-title-error"></textarea><span class="entry-title-value" id="editor-no-title" hidden>无标题</span></h2>
           <p class="editor-error" id="editor-title-error" hidden>请输入条目标题。</p>
           <small class="location"><span data-icon="folder"></span><span id="editor-location"></span></small>
         </div>
-      </div>
-      <section class="editor-section" aria-label="登录信息">
-        <div class="editor-row">
-          <label class="editor-label" for="editor-username">用户名</label>
-          <div class="editor-control"><input id="editor-username" name="username"><button type="button" class="editor-icon" data-preview="用户名选项" aria-label="用户名选项" title="用户名选项" data-icon="more"></button></div>
-        </div>
-        <div class="editor-row">
-          <label class="editor-label" for="editor-password">密码</label>
-          <div class="editor-control">
-            <input id="editor-password" name="password" type="password" autocomplete="new-password">
-            <button type="button" class="editor-icon" data-editor="reveal" aria-label="显示密码" title="显示密码" data-icon="eye" aria-pressed="false"></button>
-            <button type="button" class="editor-icon" data-editor="generate" aria-label="生成密码" title="生成密码" data-icon="dice"></button>
-            <button type="button" class="editor-icon" data-preview="密码选项" aria-label="密码选项" title="密码选项" data-icon="more"></button>
+        <div class="entry-actions"><button type="button" class="icon-button mobile-back" data-action="cancel" aria-label="返回详情" data-icon="back"></button><div class="editor-history" role="group" aria-label="草稿撤销与重做">
+          <button type="button" class="icon-button" data-action="undo" aria-label="撤销" title="撤销" data-icon="undo" disabled></button>
+          <button type="button" class="icon-button" data-action="redo" aria-label="重做" title="重做" data-icon="redo" disabled></button>
+        </div></div>
+      </header>
+      <section class="editor-section" aria-labelledby="editor-fields-label">
+        <div class="editor-section-head">
+          <h3 id="editor-fields-label">字段</h3>
+          <div class="field-tools">
+            <button type="button" class="editor-add" data-action="fields" aria-controls="field-popover" aria-expanded="false"><span data-icon="plus"></span>添加字段</button>
+            <button type="button" class="editor-icon manage-fields" data-action="manage-fields" aria-label="管理字段" title="管理字段" aria-pressed="false" data-icon="more"></button>
+            <div class="field-popover" id="field-popover" popover aria-label="添加字段"></div>
           </div>
         </div>
-        <div class="editor-row">
-          <label class="editor-label" for="editor-url">网址</label>
-          <div class="editor-control"><input id="editor-url" name="url" inputmode="url"><button type="button" class="editor-icon" data-preview="网址选项" aria-label="网址选项" title="网址选项" data-icon="more"></button></div>
+        <div id="editor-fields" class="entry-fields-card"></div>
+        <div class="editor-custom" hidden>
+          <h4>自定义字段</h4>
+          <label class="editor-label" for="draft-field-name">字段名称</label>
+          <input type="text" id="draft-field-name">
+          <label class="editor-check"><input type="checkbox" id="draft-protected">保护此字段</label>
+          <p class="editor-error" role="alert" hidden></p>
+          <div class="group-dialog-actions">
+            <button type="button" class="editor-quiet" data-action="cancel-custom">取消</button>
+            <button type="button" class="text-action confirm" data-action="apply-custom">添加</button>
+          </div>
         </div>
       </section>
-      <div class="editor-section">
-        <label class="editor-label editor-notes-label" for="editor-notes">备注</label>
-        <div class="editor-control notes-control"><textarea id="editor-notes" name="notes" rows="3"></textarea><button type="button" class="editor-icon" data-preview="备注选项" aria-label="备注选项" title="备注选项" data-icon="more"></button></div>
-      </div>
-      <div class="editor-metadata">
-        <div class="editor-choice">
-          <label class="editor-label" for="editor-group">分组</label>
-          <div class="editor-select"><i data-icon="folder" aria-hidden="true"></i><select id="editor-group" name="group"></select><i data-icon="chevron" aria-hidden="true"></i></div>
+      <section class="editor-section" aria-label="分组与标签">
+        <div class="editor-metadata">
+          <div class="editor-choice">
+            <label class="editor-label" for="editor-group">分组</label>
+            <div class="editor-select"><i data-icon="folder" aria-hidden="true"></i><select id="editor-group" name="group"></select><i data-icon="chevron" aria-hidden="true"></i></div>
+          </div>
+          <div class="editor-choice">
+            <div class="editor-label editor-choice-label" id="editor-tags-label">标签</div>
+            <button type="button" class="editor-select" data-action="tags" aria-haspopup="dialog" aria-labelledby="editor-tags-label editor-tag-summary"><i data-icon="tag"></i><span id="editor-tag-summary"></span><i data-icon="chevron"></i></button>
+          </div>
         </div>
-        <div class="editor-choice">
-          <div class="editor-label editor-choice-label" id="editor-tags-label">标签</div>
-          <details class="editor-tags">
-            <summary class="editor-select" aria-labelledby="editor-tags-label editor-tag-summary"><i data-icon="tag" aria-hidden="true"></i><span id="editor-tag-summary"></span><i data-icon="chevron" aria-hidden="true"></i></summary>
-            <div class="editor-tag-options">
-              <label><input type="checkbox" name="tags" value="个人">个人</label>
-              <label><input type="checkbox" name="tags" value="工作">工作</label>
-            </div>
-          </details>
+      </section>
+      <section class="editor-section" aria-label="验证码与附件">
+        <div id="editor-otp" class="editor-associated"></div>
+        <div class="editor-associated">
+          <span class="nav-icon amber" data-icon="paperclip"></span>
+          <div class="editor-item-copy"><strong>附件</strong><small id="editor-file-count" hidden></small></div>
+          <button type="button" class="editor-quiet" data-action="files">添加附件</button>
+          <input id="editor-files-input" type="file" multiple hidden>
         </div>
-        <div class="editor-choice">
-          <label class="editor-label" for="editor-type">类型</label>
-          <div class="editor-select"><i data-icon="key" aria-hidden="true"></i><select id="editor-type" name="type"><option value="key">登录信息</option><option value="card">银行卡</option><option value="wifi">网络</option><option value="terminal">服务器</option><option value="note">安全笔记</option></select><i data-icon="chevron" aria-hidden="true"></i></div>
-        </div>
-      </div>
-      <details class="editor-extra">
-        <summary>补充信息 <span data-icon="chevron"></span></summary>
-        <div class="editor-extra-actions">
-          <button type="button" class="text-action" data-preview="添加自定义字段">添加自定义字段</button>
-          <button type="button" class="text-action" data-preview="添加附件">添加附件</button>
-        </div>
-      </details>
+        <ul id="editor-files" class="editor-files"></ul>
+      </section>
     </div>
     <div class="editor-footer">
-      <button type="button" class="text-action editor-cancel" data-editor="cancel">取消</button>
+      <button type="button" class="text-action editor-cancel" data-action="cancel">取消</button>
       <button type="submit" class="text-action editor-save" id="editor-save" disabled>保存</button>
     </div>
   </form>
 </template>
+<dialog class="group-dialog editor-dialog" id="editor-dialog" aria-labelledby="editor-dialog-title">
+  <form id="editor-dialog-form" novalidate autocomplete="off">
+    <h2 id="editor-dialog-title"></h2>
+    <div id="editor-dialog-content"></div>
+    <div class="group-dialog-actions">
+      <button type="button" class="text-action" id="editor-dialog-cancel">关闭</button>
+      <button type="submit" class="text-action solid" id="editor-dialog-apply" hidden>完成</button>
+    </div>
+  </form>
+</dialog>
 <dialog class="group-dialog" id="discard-entry" aria-labelledby="discard-title">
   <form method="dialog">
     <h2 id="discard-title">放弃未保存的修改？</h2>
@@ -372,7 +523,7 @@ const entries=[
 ].map(e=>({
  ...e,group:'work',username:`demo${String(e.id).padStart(2,'0')}@example.invalid`,
  password:'synthetic-only',url:'https://example.invalid',
- notes:'独立合成条目，用于查看界面效果。',tags:[e.tag],type:e.icon,
+ notes:'用于登录演示工作区。',tags:[e.tag],type:e.icon,otp:e.id===2 ? 1 : false,
 }));
 const state={section:'all',active:1,order:'title',descending:false,query:'',access:$('#access').value};
 let noticeTimer;
@@ -413,147 +564,584 @@ function render(){
  if(!list.some(e=>e.id===state.active))state.active=list[0]?.id??null;
  let current=null,html='';for(const e of list){const next=bucket(e);if(next!==current){if(current!==null)html+='</section>';html+=`<section class="list-section" aria-label="${next}"><h3 class="section-label">${next}</h3>`;current=next;}
  const title=escapeText(e.title);
- html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${e.favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(e.username)}</small></span>${e.favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
+ html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${e.favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(e.username || '')}</small></span>${e.favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
  if(current!==null)html+='</section>';
  $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${state.query?'没有搜索结果':'暂无条目'}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
  $('#total').textContent=`${list.length} 个条目`;
  renderDetail();
 }
-function renderDetail(){
- const e=entries.find(e=>e.id===state.active);
- if(!e){$('#detail').innerHTML='<div class="empty">选择条目查看详情</div>';return;}
- const field=(name,value)=>`<div class="field"><div class="field-copy"><small>${name}</small><div class="field-value ${name==='网址'?'url':''}">${escapeText(value)}</div></div>${name==='密码'?`<button class="icon-button" data-preview="显示密码" aria-label="查看密码" title="查看密码">${svg('eye')}</button>`:''}<button class="icon-button" data-copy="${name}" aria-label="复制${name}" title="复制${name}">${svg('copy')}</button></div>`;
- $('#detail').innerHTML=`<div class="detail-actions"><button class="icon-button mobile-back" id="back" aria-label="返回列表">${svg('back')}</button><button class="text-action" id="edit-entry" ${state.access==='read'?'disabled':''}>编辑</button><button class="icon-button favorite" id="favorite" aria-label="${e.favorite?'取消收藏':'收藏'}" title="${e.favorite?'取消收藏':'收藏'}" aria-pressed="${e.favorite}">${svg('star')}</button><button class="icon-button" data-preview="更多操作" aria-label="更多操作" title="更多操作">${svg('more')}</button></div><div class="detail-head">${badge(e)}<div class="detail-identity"><h2>${escapeText(e.title)}</h2><small class="location">${svg('folder')}${escapeText(locationName(e.group))}</small></div></div><div class="card">${field('用户名',e.username)}${field('密码',e.password?'••••••••':'未填写')}${field('网址',e.url)}</div><div class="card notes"><strong>备注</strong><p>${escapeText(e.notes)}</p></div><div class="modified">最近修改 · ${e.modified.replaceAll('-',' / ')}</div>`;
+const fieldOrder = {username:0,password:1,url:2,notes:4};
+function fieldsFor(entry) {
+  return entry.fields || Object.keys(standardFields)
+    .filter(key => entry[key] !== undefined).map(key => makeField(key,entry[key]));
 }
-function editSelectedEntry(){
- const entry=entries.find(e=>e.id===state.active);
- if(!entry || state.access!=='write' || $('.entry-editor'))return;
- const workspace=$('#workspace'), detail=$('#detail');
- const discard=$('#discard-entry');
- const template=$('#entry-editor-template').content.cloneNode(true);
- const form=template.querySelector('form');
- const field=name=>form.elements.namedItem(name);
- const textFields=['title','username','password','url','notes','group','type'];
- const checks=[...form.querySelectorAll('[name=tags]')];
- const groupSelect=field('group');
- const titleError=form.querySelector('#editor-title-error');
- groupSelect.replaceChildren(new Option('密码库根目录',''),...groups.map(g=>new Option(g.name,g.id)));
- drawIcons(form);
- const undo=[], redo=[];
- function read(){
-   return {...Object.fromEntries(textFields.map(name=>[name,field(name).value])),
-     tags:checks.filter(input=>input.checked).map(input=>input.value)};
- }
- function write(snapshot){
-   textFields.forEach(name=>{field(name).value=snapshot[name];});
-   checks.forEach(input=>{input.checked=snapshot.tags.includes(input.value);});
- }
- write(entry);
- const original=read();
- let current=original;
- const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
- function update(){
-   form.querySelector('#editor-save').disabled=same(current,original);
-   form.querySelector('[data-editor=undo]').disabled=!undo.length;
-   form.querySelector('[data-editor=redo]').disabled=!redo.length;
-   form.querySelector('#editor-tag-summary').textContent=current.tags.join('、') || '无标签';
-   form.querySelector('#editor-location').textContent=locationName(current.group);
-   form.querySelector('#editor-badge').innerHTML=badge({...entry,icon:current.type});
-   if(current.title.trim()){
-     titleError.hidden=true;
-     field('title').removeAttribute('aria-invalid');
-   }
- }
- function record(){
-   const next=read();
-   if(same(current,next))return;
-   undo.push(current);
-   redo.length=0;
-   current=next;
-   update();
- }
- function step(from,to){
-   if(!from.length)return;
-   to.push(current);
-   current=from.pop();
-   write(current);
-   update();
- }
- const muted=[$('.sidebar'),$('.list'),$('#access')];
- function close(){
-   muted.forEach(element=>{element.inert=false;});
-   workspace.classList.remove('editing');
-   detail.classList.remove('editing');
-   discard.onclose=null;
-   render();
-   $('#edit-entry')?.focus();
- }
- function cancel(){
-   if(same(current,original)){close();return;}
-   discard.returnValue='';
-   discard.onclose=()=>{if(discard.returnValue==='discard')close();};
-   discard.showModal();
- }
- form.addEventListener('input',record);
- form.addEventListener('change',record);
- form.addEventListener('click',event=>{
-   const tags=form.querySelector('.editor-tags');
-   if(tags.open && !tags.contains(event.target))tags.open=false;
-   const button=event.target.closest('[data-editor]');
-   if(!button)return;
-   switch(button.dataset.editor){
-     case 'cancel': cancel(); break;
-     case 'undo': step(undo,redo); break;
-     case 'redo': step(redo,undo); break;
-     case 'reveal': {
-       const input=field('password');
-       const visible=input.type==='password';
-       input.type=visible?'text':'password';
-       button.setAttribute('aria-pressed',String(visible));
-       button.setAttribute('aria-label',visible?'隐藏密码':'显示密码');
-       button.title=visible?'隐藏密码':'显示密码';
-       break;
-     }
-     case 'generate': {
-       const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
-       field('password').value=Array.from(crypto.getRandomValues(new Uint8Array(20)),n=>alphabet[n%alphabet.length]).join('');
-       record();
-       break;
-     }
-   }
- });
- form.addEventListener('submit',event=>{
-   event.preventDefault();
-   if(same(current,original))return;
-   const title=current.title.trim();
-   if(!title){
-     titleError.hidden=false;
-     field('title').setAttribute('aria-invalid','true');
-     field('title').focus();
-     return;
-   }
-   if(title!==entry.title)entry.titleKey=title.toUpperCase();
-   Object.assign(entry,current,{title,icon:current.type});
-   close();
- });
- form.addEventListener('keydown',event=>{
-   if((event.metaKey || event.ctrlKey) && event.key.toLowerCase()==='s'){
-     event.preventDefault();
-     form.requestSubmit();
-   }else if(event.key==='Escape'){
-     event.preventDefault();
-     event.stopPropagation();
-     const tags=form.querySelector('.editor-tags');
-     if(tags.open){tags.open=false;tags.querySelector('summary').focus();}
-     else cancel();
-   }
- });
- muted.forEach(element=>{element.inert=true;});
- workspace.classList.add('editing','show-detail');
- detail.classList.add('editing');
- detail.replaceChildren(form);
- update();
- form.focus({preventScroll:true});
+function orderedFields(fields) {
+  return fields.filter(field => field.key !== 'title')
+    .sort((a,b) => (fieldOrder[a.key] ?? 3) - (fieldOrder[b.key] ?? 3));
+}
+function entryAction(label, icon, attributes) {
+  return '<button type="button" class="editor-icon" aria-label="' + escapeText(label) +
+    '" title="' + escapeText(label) + '" ' + attributes + '>' + svg(icon) + '</button>';
+}
+function entryFieldRow(label, value, actions='', id='') {
+  const caption = id ? '<label class="editor-label" for="' + id + '">' + escapeText(label) + '</label>'
+    : '<div class="editor-label">' + escapeText(label) + '</div>';
+  return '<div class="editor-row">' + caption + '<div class="editor-control">' + value + actions + '</div></div>';
+}
+function renderDetail() {
+  const entry = entries.find(item => item.id === state.active);
+  const detail = $('#detail');
+  detail.classList.remove('entry-view');
+  if (!entry) {
+    detail.innerHTML = '<div class="empty">选择条目查看详情</div>';
+    return;
+  }
+  const form = $('#entry-editor-template').content.firstElementChild.cloneNode(true);
+  const view = document.createElement('div');
+  view.className = 'entry-editor entry-shell';
+  view.append(form.querySelector('.editor-scroll'));
+  const find = selector => view.querySelector(selector);
+  find('.editor-title').remove();
+  find('#editor-title-error').remove();
+  const title = find('#editor-no-title');
+  title.hidden = false;
+  title.textContent = entry.title;
+  find('#editor-badge').innerHTML = badge(entry);
+  find('#editor-location').textContent = locationName(entry.group);
+  find('.entry-actions').innerHTML =
+    '<button type="button" class="icon-button mobile-back" id="back" aria-label="返回列表">' + svg('back') + '</button>' +
+    (state.access === 'write' ? '<button type="button" class="text-action" id="edit-entry">编辑</button>' : '') +
+    '<button type="button" class="icon-button favorite" id="favorite" aria-label="' + (entry.favorite ? '取消收藏' : '收藏') +
+    '" aria-pressed="' + entry.favorite + '">' + svg('star') + '</button>' +
+    '<button type="button" class="icon-button" data-preview="更多操作" aria-label="更多操作">' + svg('more') + '</button>';
+  find('.field-tools').remove();
+  find('.editor-custom').remove();
+  const fields = orderedFields(fieldsFor(entry));
+  find('#editor-fields').innerHTML = fields.map((field,index) => {
+    const masked = field.protected && field.value;
+    const value = masked ? '••••••••••' : field.value;
+    const content = '<span class="reading-value' + (field.key === 'url' && value ? ' url' : '') +
+      (value ? '' : ' empty-value') + '">' + escapeText(value || '未填写') + '</span>';
+    const actions = (masked ? entryAction('显示' + field.label,'eye','data-read-reveal="' + index + '" aria-pressed="false"') : '') +
+      (field.value ? entryAction('复制' + field.label,'copy','data-copy="' + escapeText(field.label) + '"') : '');
+    return entryFieldRow(field.label,content,actions);
+  }).join('');
+  find('#editor-fields').onclick = event => {
+    const button = event.target.closest('[data-read-reveal]');
+    if (!button) return;
+    const field = fields[Number(button.dataset.readReveal)];
+    const visible = button.getAttribute('aria-pressed') === 'true';
+    button.closest('.editor-control').querySelector('.reading-value').textContent = visible ? '••••••••••' : field.value;
+    button.setAttribute('aria-pressed',String(!visible));
+    button.title = (visible ? '显示' : '隐藏') + field.label;
+    button.setAttribute('aria-label',button.title);
+  };
+  const groupName = groups.find(item => item.id === entry.group)?.name || '密码库根目录';
+  const readChoice = (selector, icon, value) => {
+    const control = document.createElement('div');
+    control.className = 'editor-select reading-select';
+    control.innerHTML = svg(icon) + '<span>' + escapeText(value) + '</span>';
+    find(selector).replaceWith(control);
+  };
+  readChoice('#editor-group','folder',groupName);
+  find('.editor-select:has(.reading-select)').replaceWith(find('.reading-select'));
+  readChoice('[data-action=tags]','tag',entry.tags.join('、') || '无标签');
+  find('label[for=editor-group]').removeAttribute('for');
+  const otp = find('#editor-otp');
+  otp.hidden = !entry.otp;
+  if (entry.otp) otp.innerHTML = '<span class="nav-icon mint">' + svg('timer') +
+    '</span><div class="editor-item-copy"><strong>一次性验证码</strong><small>已设置</small></div>';
+  const files = entry.files || [];
+  find('#editor-files-input').remove();
+  find('[data-action=files]').remove();
+  const count = find('#editor-file-count');
+  count.hidden = false;
+  count.textContent = files.length + ' 个附件';
+  count.closest('.editor-associated').hidden = !files.length;
+  find('#editor-files').innerHTML = files.map(name => '<li><span>' + escapeText(name) + '</span></li>').join('');
+  find('[aria-label=验证码与附件]').hidden = !entry.otp && !files.length;
+  const modified = document.createElement('p');
+  modified.className = 'modified';
+  modified.textContent = '最近修改 · ' + entry.modified.replaceAll('-',' / ');
+  find('.editor-scroll').append(modified);
+  drawIcons(view);
+  detail.classList.add('entry-view');
+  detail.replaceChildren(view);
+}
+const standardFields = {title:'标题', username:'用户名', password:'密码', url:'网址', notes:'备注'};
+const templates = [
+  {name:'登录账号', icon:'key', tone:'rose', fields:['title','username','password','url','notes']},
+  {name:'安全笔记', icon:'note', tone:'amber', fields:['title','notes']},
+  {name:'银行卡', icon:'card', tone:'mint', fields:['title','持卡人','卡号','有效期','安全码','notes']},
+  {name:'身份信息', icon:'identity', tone:'sky', fields:['title','姓名','证件号码','出生日期','notes']},
+  {name:'服务器 / SSH', icon:'terminal', tone:'rose', fields:['title','username','password','主机','端口','私钥','notes']},
+];
+Object.assign(glyphs, {
+  timer:'<circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 6v5l3 2m4-9 2-2"/>',
+  paperclip:'<path d="m9 14 6.7-6.7a2 2 0 0 1 2.8 2.8l-8.1 8.1a4 4 0 0 1-5.7-5.7l9.2-9.2"/>',
+  identity:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><path d="M5.5 16a3 3 0 0 1 6 0m3-6h4m-4 4h4"/>',
+});
+const makeField = (key, value='') => ({
+  key, label:standardFields[key] || key, value,
+  protected:['password','卡号','安全码','证件号码','私钥'].includes(key),
+});
+const dialog = $('#editor-dialog');
+const dialogContent = $('#editor-dialog-content');
+const dialogApply = $('#editor-dialog-apply');
+let submitPanel;
+function editorPanel(title, content, {action, onApply, focus, onDismiss} = {}) {
+  $('#editor-dialog-title').textContent = title;
+  dialogContent.innerHTML = content;
+  dialogApply.textContent = action || '';
+  dialogApply.hidden = !action;
+  dialogApply.disabled = false;
+  $('#editor-dialog-cancel').textContent = action ? '取消' : '关闭';
+  submitPanel = onApply;
+  if (!dialog.open) dialog.showModal();
+  dialog.onclose = onDismiss || null;
+  if (focus) dialogContent.querySelector(focus)?.focus();
+}
+$('#editor-dialog-cancel').onclick = () => dialog.close();
+$('#editor-dialog-form').onsubmit = event => {
+  event.preventDefault();
+  if (!dialogApply.hidden && !dialogApply.disabled) submitPanel?.();
+};
+const draftButton = (action, label, className='editor-quiet') =>
+  '<button type="button" class="' + className + '" data-action="' + action + '">' + label + '</button>';
+function newEditor() {
+  if (state.access !== 'write' || $('form.entry-editor')) return;
+  editorPanel('新建条目', '<div class="editor-choice-list">' +
+    templates.map((template,index) => '<button type="button" data-template="' + index +
+      '"><span class="nav-icon template-mark ' + template.tone + '">' + svg(template.icon) +
+      '</span><strong>' + template.name + '</strong>' + svg('chevron') + '</button>').join('') + '</div>');
+  dialogContent.querySelectorAll('[data-template]').forEach(button => {
+    button.onclick = () => {
+      dialog.close();
+      editSelectedEntry(templates[Number(button.dataset.template)]);
+    };
+  });
+}
+
+function editSelectedEntry(template) {
+  const entry = template ? null : entries.find(item => item.id === state.active);
+  if ((!entry && !template) || state.access !== 'write' || $('form.entry-editor')) return;
+  const workspace = $('#workspace'), detail = $('#detail'), discard = $('#discard-entry');
+  const form = $('#entry-editor-template').content.firstElementChild.cloneNode(true);
+  const find = selector => form.querySelector(selector);
+  const title = find('[name=title]'), group = find('[name=group]');
+  const addButton = find('[data-action=fields]'), addMenu = find('#field-popover');
+  const detailsScroll = detail.querySelector('.editor-scroll')?.scrollTop || 0;
+  let managing = false;
+  const artwork = entry || template;
+  const initialGroup = groups.some(item => item.id === state.section) ? state.section : '';
+  const initial = {
+    fields: entry ? fieldsFor(entry) : template.fields.map(key => makeField(key)),
+    group: entry?.group ?? initialGroup,
+    tags: entry?.tags ?? [],
+    otp: entry?.otp ?? false,
+    files: entry?.files ?? [],
+  };
+  let current = structuredClone(initial);
+  const undo = [], redo = [], visible = new Set();
+  let previousInput = null;
+  const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+  const dirty = () => !same(current,initial);
+  const baseFields = () => orderedFields(current.fields);
+  const titleField = () => current.fields.find(field => field.key === 'title');
+  const fieldMarkup = (field,index) => {
+    const id = 'draft-field-' + index;
+    const control = field.key === 'notes'
+      ? '<textarea id="' + id + '" rows="1" data-index="' + index + '"></textarea>'
+      : '<input id="' + id + '" data-index="' + index + '" ' +
+        (field.protected && !visible.has(field.key) ? 'type="password" autocomplete="new-password"' : 'type="text"') +
+        (field.key === 'url' ? ' inputmode="url"' : '') + '>';
+    const icon = (action,description,name) => entryAction(description,name,'data-action="' + action + '" data-index="' + index + '"');
+    const actions = managing
+      ? (Object.hasOwn(standardFields,field.key) ? '' : manageAction(field,'edit-field','编辑')) + manageAction(field,'remove-field','移除')
+      : (field.protected ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,'eye') : '') +
+        (field.key === 'password' ? icon('generate','生成密码','dice') : '');
+    return entryFieldRow(field.label,control,actions,id);
+  };
+  function update() {
+    find('#editor-save').disabled = !dirty();
+    find('[data-action=undo]').disabled = !undo.length;
+    find('[data-action=redo]').disabled = !redo.length;
+    find('#editor-location').textContent = locationName(current.group);
+    if (!titleField() || titleField().value.trim()) {
+      find('#editor-title-error').hidden = true;
+      title.removeAttribute('aria-invalid');
+    }
+  }
+  function renderEditor() {
+    title.hidden = !titleField();
+    title.value = titleField()?.value || '';
+    find('#editor-no-title').hidden = Boolean(titleField());
+    const fields = baseFields();
+    const titleAction = managing && titleField() ?
+      '<div class="title-manage-row"><span class="editor-label">标题</span>' + manageAction(titleField(),'remove-field','移除') + '</div>' : '';
+    find('#editor-fields').innerHTML = fields.map(fieldMarkup).join('') + titleAction;
+    find('[data-action=manage-fields]').setAttribute('aria-pressed',String(managing));
+    find('[data-action=manage-fields]').disabled = !current.fields.length && !managing;
+    fields.forEach((field,index) => { find('#draft-field-' + index).value = field.value; });
+    group.value = current.group;
+    const tags = current.tags.join('、') || '无标签';
+    find('#editor-tag-summary').textContent = tags;
+    find('[data-action=tags]').title = tags;
+    find('#editor-otp').innerHTML = '<span class="nav-icon mint">' + svg('timer') +
+      '</span><div class="editor-item-copy"><strong>一次性验证码</strong>' +
+      (current.otp ? '<small>已设置</small>' : '') + '</div>' +
+      draftButton('otp',current.otp ? '更换' : '设置') +
+      (current.otp ? draftButton('remove-otp','移除','editor-quiet danger') : '');
+    const count = find('#editor-file-count');
+    count.hidden = !current.files.length;
+    count.textContent = current.files.length + ' 个附件';
+    find('#editor-files').innerHTML = current.files.map((name,index) => '<li><span>' + escapeText(name) +
+      '</span><button type="button" class="editor-quiet" data-action="remove-file" data-index="' + index +
+      '" aria-label="移除附件 ' + escapeText(name) + '">移除</button></li>').join('');
+    update();
+  }
+  function change(edit, key = null) {
+    const next = structuredClone(current);
+    edit(next);
+    if (same(next,current)) return;
+    if (!key || previousInput !== key) undo.push(current);
+    redo.length = 0;
+    previousInput = key;
+    current = next;
+    if (key) update();
+    else renderEditor();
+  }
+  function step(from,to) {
+    if (!from.length) return;
+    to.push(current);
+    current = from.pop();
+    previousInput = null;
+    visible.clear();
+    renderEditor();
+  }
+
+  function openAddFields() {
+    const options = Object.entries(standardFields).filter(([key]) => !current.fields.some(field => field.key === key));
+    if (!options.length) { customField(); return; }
+    addMenu.innerHTML = [...options,['custom','自定义字段']].map(([key,label]) =>
+      '<button type="button" data-add="' + key + '">' + svg('plus') + label + '</button>').join('');
+    addMenu.showPopover();
+    positionAddMenu();
+    addButton.setAttribute('aria-expanded','true');
+    addMenu.firstElementChild.focus({preventScroll:true});
+  }
+  function positionAddMenu() {
+    const anchor = addButton.getBoundingClientRect();
+    const menu = addMenu.getBoundingClientRect();
+    addMenu.style.left = Math.max(12,Math.min(innerWidth - menu.width - 12, anchor.right - menu.width)) + 'px';
+    addMenu.style.top = (anchor.bottom + menu.height + 18 <= innerHeight
+      ? anchor.bottom + 6 : Math.max(12,anchor.top - menu.height - 6)) + 'px';
+  }
+  function closeAddMenu() {
+    if (!addMenu.matches(':popover-open')) return;
+    addMenu.hidePopover();
+    addButton.setAttribute('aria-expanded','false');
+  }
+  addMenu.addEventListener('toggle', () => {
+    addButton.setAttribute('aria-expanded',String(addMenu.matches(':popover-open')));
+  });
+  addMenu.addEventListener('keydown', event => {
+    if (!['ArrowDown','ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    const items = [...addMenu.querySelectorAll('button')];
+    const index = items.indexOf(document.activeElement);
+    items[(index + items.length + (event.key === 'ArrowDown' ? 1 : -1)) % items.length].focus();
+  });
+  addMenu.onclick = event => {
+    const button = event.target.closest('[data-add]');
+    if (!button) return;
+    const key = button.dataset.add;
+    closeAddMenu();
+    if (key === 'custom') { customField(); return; }
+    change(next => next.fields.push(makeField(key)));
+    focusField(key);
+  };
+  function focusField(key) {
+    const position = baseFields().findIndex(field => field.key === key);
+    (key === 'title' ? title : find('#draft-field-' + position))?.focus();
+  }
+  const custom = find('.editor-custom'), customName = find('#draft-field-name');
+  const customProtection = find('#draft-protected'), customError = find('.editor-custom .editor-error');
+  const customApply = find('[data-action=apply-custom]');
+  let customKey;
+  function customField(key) {
+    const existing = current.fields.find(field => field.key === key);
+    customKey = key;
+    custom.hidden = false;
+    customError.hidden = true;
+    customName.value = existing?.label || '';
+    customProtection.checked = existing?.protected ?? true;
+    find('.editor-custom h4').textContent = existing ? '编辑自定义字段' : '自定义字段';
+    customApply.textContent = existing ? '完成' : '添加';
+    customApply.disabled = !customName.value.trim();
+    customName.focus();
+  }
+  function closeCustom() {
+    custom.hidden = true;
+    customName.value = '';
+    customKey = undefined;
+  }
+  customName.oninput = () => {
+    customError.hidden = true;
+    customApply.disabled = !customName.value.trim();
+  };
+  function applyCustom() {
+    const name = customName.value.trim(), key = customKey;
+    const existing = current.fields.find(field => field.key === key);
+    const reserved = Object.keys(standardFields).some(item => item === name.toLowerCase()) ||
+      Object.values(standardFields).includes(name) || name.toLowerCase() === 'otp';
+    const duplicate = current.fields.some(field => field.key !== key && field.key.toLowerCase() === name.toLowerCase());
+    if (!name || reserved || duplicate) {
+      customError.hidden = false;
+      customError.textContent = !name ? '请输入字段名称。' : '请使用其他字段名称。';
+      customName.focus();
+      return;
+    }
+    const replacement = {key:name, label:name, value:existing?.value || '', protected:customProtection.checked};
+    closeCustom();
+    if (existing) visible.delete(key);
+    change(next => {
+      if (existing) next.fields = next.fields.map(field => field.key === key ? replacement : field);
+      else next.fields.push(replacement);
+    });
+    focusField(name);
+  }
+  function manageAction(field, action, label) {
+    return '<button type="button" class="editor-quiet field-manage-action' + (action === 'remove-field' ? ' danger' : '') +
+      '" data-action="' + action + '" data-key="' + escapeText(field.key) +
+      '" aria-label="' + label + escapeText(field.label) + '">' + label + '</button>';
+  }
+  function tagsPanel() {
+    const chosen = new Set(current.tags);
+    const tags = new Set([...entries.flatMap(entry => entry.tags),...current.tags,'常用','基础设施','家庭']);
+    editorPanel('选择标签',
+      '<label for="editor-tag-query">搜索或新建标签</label><input id="editor-tag-query" type="search" placeholder="搜索标签">' +
+      '<div id="editor-selected-tags" class="selected-tags"></div><div id="editor-tag-list"></div>',
+      {action:'完成', focus:'#editor-tag-query', onApply() {
+        change(next => { next.tags = [...chosen]; });
+        dialog.close();
+      }});
+    const search = $('#editor-tag-query'), list = $('#editor-tag-list'), picked = $('#editor-selected-tags');
+    function paintTags() {
+      const query = search.value.trim(), visibleTags = [...tags].filter(tag => tag.toLowerCase().includes(query.toLowerCase()));
+      picked.innerHTML = [...chosen].map(tag => '<button type="button" data-untag="' + escapeText(tag) +
+        '" aria-label="取消选择' + escapeText(tag) + '">' + escapeText(tag) + ' ×</button>').join('');
+      list.innerHTML = visibleTags.map(tag => '<label class="tag-option"><input type="checkbox" data-tag="' + escapeText(tag) +
+        '" ' + (chosen.has(tag) ? 'checked' : '') + '><span>' + escapeText(tag) + '</span></label>').join('');
+      if (query && ![...tags].some(tag => tag.toLowerCase() === query.toLowerCase())) {
+        list.insertAdjacentHTML('beforeend','<div class="editor-choice-list"><button type="button" id="draft-new-tag">' +
+          svg('plus') + '<strong>新建「' + escapeText(query) + '」</strong></button></div>');
+      }
+      if (!list.childElementCount) list.innerHTML = '<p class="tag-empty">没有匹配的标签。</p>';
+    }
+    search.oninput = paintTags;
+    list.onchange = event => {
+      const tag = event.target.dataset.tag;
+      if (!tag) return;
+      event.target.checked ? chosen.add(tag) : chosen.delete(tag);
+      paintTags();
+      [...list.querySelectorAll('input')].find(input => input.dataset.tag === tag)?.focus();
+    };
+    list.onclick = event => {
+      if (!event.target.closest('#draft-new-tag')) return;
+      const tag = search.value.trim();
+      tags.add(tag);
+      chosen.add(tag);
+      search.value = '';
+      paintTags();
+      search.focus();
+    };
+    picked.onclick = event => {
+      const button = event.target.closest('[data-untag]');
+      if (!button) return;
+      chosen.delete(button.dataset.untag);
+      paintTags();
+      search.focus();
+    };
+    paintTags();
+  }
+  function otpPanel() {
+    editorPanel(current.otp ? '更换验证码' : '设置验证码',
+      '<label for="editor-otp-key">密钥或配置链接</label><input id="editor-otp-key" type="password" placeholder="粘贴密钥或 otpauth 链接">' +
+      '<p class="editor-error" role="alert" hidden></p>', {
+        action:current.otp ? '更换' : '添加', focus:'#editor-otp-key',
+        onApply() {
+          const value = $('#editor-otp-key').value.trim();
+          const uri = URL.canParse(value) ? new URL(value) : null;
+          const key = uri?.protocol === 'otpauth:' && uri.host === 'totp' ? uri.searchParams.get('secret') || '' : value;
+          if (!/^[a-z2-7]{8,}=*$/i.test(key.replace(/\s+/g,''))) {
+            const error = dialogContent.querySelector('.editor-error');
+            error.textContent = '请输入有效的密钥或 TOTP 配置链接。';
+            error.hidden = false;
+            return;
+          }
+          change(next => { next.otp = (Number(next.otp) || 0) + 1; });
+          dialog.close();
+        },
+        onDismiss:() => {
+          if (dialog.open) return;
+          dialogContent.replaceChildren();
+          find('[data-action=otp]')?.focus();
+        },
+      });
+  }
+
+  const muted = [$('.sidebar'),$('.list'),$('#access')];
+  function closeEditor() {
+    muted.forEach(element => { element.inert = false; });
+    workspace.classList.remove('editing');
+    detail.classList.remove('editing');
+    const scroll = find('.editor-scroll').scrollTop;
+    discard.onclose = null;
+    render();
+    if (entry) {
+      detail.querySelector('.editor-scroll')?.scrollTo({top:scroll});
+      $('#edit-entry')?.focus({preventScroll:true});
+    } else if (innerWidth <= 930) {
+      detail.querySelector('#edit-entry')?.focus({preventScroll:true});
+    } else {
+      $('#new-entry')?.focus({preventScroll:true});
+    }
+  }
+  function cancel() {
+    if (!dirty()) { closeEditor(); return; }
+    discard.returnValue = '';
+    discard.onclose = () => { if (discard.returnValue === 'discard') closeEditor(); };
+    discard.showModal();
+  }
+  drawIcons(form);
+  find('#editor-badge').innerHTML = badge(artwork);
+  group.replaceChildren(new Option('密码库根目录',''),...groups.map(item => new Option(item.name,item.id)));
+  form.addEventListener('focusout', () => { previousInput = null; });
+  form.addEventListener('input', event => {
+    const target = event.target;
+    if (target === title) change(next => { next.fields.find(field => field.key === 'title').value = target.value; },'title');
+    else if (target.dataset.index !== undefined && target.matches('input,textarea')) {
+      const key = baseFields()[Number(target.dataset.index)].key;
+      change(next => { next.fields.find(field => field.key === key).value = target.value; },key);
+    }
+  });
+  group.onchange = () => change(next => { next.group = group.value; });
+  const filesInput = find('#editor-files-input');
+  filesInput.onchange = () => {
+    change(next => { next.files = [...new Set([...next.files,...Array.from(filesInput.files,file => file.name)])]; });
+    filesInput.value = '';
+  };
+  form.addEventListener('click', event => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const index = Number(button.dataset.index);
+    switch (button.dataset.action) {
+      case 'cancel': cancel(); break;
+      case 'undo': step(undo,redo); break;
+      case 'redo': step(redo,undo); break;
+      case 'fields':
+        if (addMenu.matches(':popover-open')) closeAddMenu();
+        else openAddFields();
+        break;
+      case 'manage-fields':
+        closeCustom();
+        managing = !managing;
+        renderEditor();
+        break;
+      case 'edit-field': customField(button.dataset.key); break;
+      case 'remove-field': {
+        const key = button.dataset.key;
+        if (customKey === key) closeCustom();
+        visible.delete(key);
+        change(next => { next.fields = next.fields.filter(field => field.key !== key); });
+        (find('[data-action=remove-field]') || find('[data-action=manage-fields]')).focus({preventScroll:true});
+        break;
+      }
+      case 'apply-custom': applyCustom(); break;
+      case 'cancel-custom':
+        closeCustom();
+        addButton.focus();
+        break;
+      case 'tags': tagsPanel(); break;
+      case 'otp': otpPanel(); break;
+      case 'remove-otp':
+        change(next => { next.otp = false; });
+        find('[data-action=otp]').focus();
+        break;
+      case 'files': filesInput.click(); break;
+      case 'remove-file': change(next => next.files.splice(index,1)); break;
+      case 'reveal': {
+        const field = baseFields()[index], input = find('#draft-field-' + index);
+        const show = !visible.has(field.key);
+        show ? visible.add(field.key) : visible.delete(field.key);
+        input.type = show ? 'text' : 'password';
+        button.title = (show ? '隐藏' : '显示') + field.label;
+        button.setAttribute('aria-label',button.title);
+        break;
+      }
+      case 'generate': {
+        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
+        const value = Array.from(crypto.getRandomValues(new Uint8Array(20)),n => alphabet[n % alphabet.length]).join('');
+        visible.delete('password');
+        change(next => { next.fields.find(field => field.key === 'password').value = value; });
+        find('[data-action=generate]')?.focus();
+        break;
+      }
+    }
+  });
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!custom.hidden) { applyCustom(); return; }
+    if (!dirty()) return;
+    const titleValue = titleField()?.value.trim();
+    if (titleField() && !titleValue) {
+      find('#editor-title-error').hidden = false;
+      title.setAttribute('aria-invalid','true');
+      title.focus();
+      return;
+    }
+    const now = new Date().toISOString().slice(0,10);
+    const saved = entry || {id:Math.max(...entries.map(item => item.id)) + 1,
+      icon:artwork.icon, tone:artwork.tone, favorite:false, created:now};
+    const fallbackTitle = titleValue || '无标题';
+    const titleKey = saved.title === fallbackTitle ? saved.titleKey : fallbackTitle.toUpperCase();
+    Object.assign(saved, current, {title:fallbackTitle, titleKey, modified:now});
+    for (const key of ['username','password','url','notes']) saved[key] = current.fields.find(field => field.key === key)?.value;
+    if (!entry) {
+      entries.push(saved);
+      state.section = 'all';
+      state.query = '';
+      $('#query').value = '';
+      state.active = saved.id;
+    }
+    closeEditor();
+  };
+  form.addEventListener('keydown', event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      form.requestSubmit();
+    } else if (event.key === 'Enter' && event.target === customName) {
+      event.preventDefault();
+      if (!customApply.disabled) applyCustom();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (addMenu.matches(':popover-open')) { closeAddMenu(); addButton.focus(); }
+      else if (!custom.hidden) { closeCustom(); addButton.focus(); }
+      else cancel();
+    }
+  });
+  muted.forEach(element => { element.inert = true; });
+  workspace.classList.add('editing','show-detail');
+  detail.classList.add('editing');
+  detail.replaceChildren(form);
+  renderEditor();
+  find('.editor-scroll').scrollTop = entry ? detailsScroll : 0;
+  find('.editor-scroll').addEventListener('scroll',() => {
+    if (addMenu.matches(':popover-open')) closeAddMenu();
+  });
+  form.focus({preventScroll:true});
 }
 function renderAccess(){
  state.access=$('#access').value;
@@ -578,7 +1166,7 @@ $('#sort-menu').onkeydown=event=>{const options=[...$('#sort-menu').querySelecto
 $('#detail').onclick=event=>{if(event.target.closest('#edit-entry')){editSelectedEntry();return;}if(event.target.closest('#favorite')){const e=entries.find(e=>e.id===state.active);e.favorite=!e.favorite;render();return;}if(event.target.closest('#back')){$('#workspace').classList.remove('show-detail');return;}const copy=event.target.closest('[data-copy]');if(copy){notice(`样稿演示：已复制${copy.dataset.copy}`);return;}const preview=event.target.closest('[data-preview]');if(preview)notice(`${preview.dataset.preview}沿用现有流程，本页预览界面。`);};
 $('#access').onchange=renderAccess;
 $('#vault').onclick=()=>{const open=$('#vault-info').hidden;$('#vault-info').hidden=!open;$('#vault').setAttribute('aria-expanded',String(open));};
-$('#new-entry').onclick=()=>notice('新建条目沿用现有流程，本页仅预览导航与列表。');
+$('#new-entry').onclick=newEditor;
 const groupDialog=$('#group-dialog'), groupForm=$('#group-form'), groupName=$('#group-name'), createGroup=$('#create-group');
 $('#new-group').onclick=()=>{
  groupForm.reset();
@@ -602,10 +1190,14 @@ groupForm.onsubmit=event=>{
  $('#rows').scrollTop=0;
 };
 $('#lock').onclick=()=>notice('锁定入口保留，此样稿不连接密码库。');
+window.addEventListener('resize',() => {
+  if (!document.querySelector('#field-popover:popover-open')) return;
+  $('#field-popover').hidePopover();
+});
 document.addEventListener('click',event=>{if(!event.target.closest('.sort-wrap')){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');}if(!event.target.closest('.identity')){$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');}});
-document.addEventListener('keydown',event=>{if(event.key==='Escape' && !groupDialog.open && !$('#discard-entry').open){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
+document.addEventListener('keydown',event=>{if(event.key==='Escape' && !groupDialog.open && !$('#discard-entry').open && !dialog.open){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
 render();renderAccess();
-if(new URLSearchParams(location.search).has('edit'))editSelectedEntry();
+if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
 </script>
 </body>
 </html>

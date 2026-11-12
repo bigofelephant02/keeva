@@ -57,7 +57,6 @@ abstract final class KLayout {
       editorMax = 720.0,
       authMax = 360.0;
   static const dialogMax = 420.0;
-  static const detailInlineLabels = 440.0, detailLabelWidth = 112.0;
 }
 
 abstract final class KMotion {

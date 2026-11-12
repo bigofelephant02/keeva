@@ -8,6 +8,8 @@ Dashboard 侧栏收放、只读收藏和列表分段已按 [确认稿](../design
 
 Dashboard 后续修复调整了共享排序菜单、压缩了侧栏身份区，并把标签筛选改为从当前库已有标签中选择。目录从 Rust 会话读取，待用户验证。
 
+条目阅读和编辑已按最新 [HTML](../design/reference/dashboard-navigation-review.html?edit) 共用标题、字段卡和分组标签。添加字段使用锚定菜单或行内表单，既有字段管理回到原行。标签选取、验证码更换和五个新建模板沿用当前 Rust 能力与保存链路。实际界面待用户验证。
+
 欢迎与解锁已迁移 [确认稿](../design/reference/vault-access-review.html)。最近库索引由 Rust 管理，Flutter 显示列表，macOS、Linux、Android 适配器交付并重开各自的文件引用。已构建并启动 macOS 本地 Release。跨平台实际重开和界面验收待验证。
 
 收藏、上次浏览位置和剪贴板期限也已移入 Rust。收藏与浏览位置共用密码库根 UUID，旧数据走只读迁移。平台剪贴板只消费绝对时间窗并核对系统内容所有权。此切片待实际运行验证。

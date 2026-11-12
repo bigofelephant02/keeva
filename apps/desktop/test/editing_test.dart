@@ -1,7 +1,7 @@
 import 'package:keeplune/save_conflict_dialog.dart';
 import 'package:keeplune/group_editor_dialog.dart';
 import 'package:keeplune/keelune_theme.dart';
-import 'package:keeplune_ui/keeplune_ui.dart' show KButton;
+import 'package:keeplune_ui/keeplune_ui.dart' show KButton, KDetailHeader, KEntryFields, KEntryMetadata;
 import 'dart:async';
 import 'dart:convert';
 
@@ -1080,16 +1080,40 @@ Future<void> tapWorkspaceAttachmentAction(
   await tester.pumpAndSettle();
 }
 
-Future<void> openWorkspaceExtras(WidgetTester tester) async {
-  final disclosure = find.text('补充信息');
-  await tester.scrollUntilVisible(disclosure.hitTestable(), 96,
-      scrollable: workspaceScrollable());
-  await tester.tap(disclosure);
+Future<void> chooseNewEntryTemplate(
+  WidgetTester tester, {
+  String template = 'login',
+}) async {
+  await tester.tap(find.byKey(const Key('new-entry')));
+  await selectEntryTemplate(tester, template);
+}
+
+Future<void> selectEntryTemplate(WidgetTester tester, String template) async {
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('entry-template-$template')));
+}
+
+Future<void> openCustomFieldForm(WidgetTester tester) async {
+  final trigger = find.byKey(const Key('workspace-add-field'));
+  await tester.ensureVisible(trigger);
+  await tester.tap(trigger);
+  await tester.pumpAndSettle();
+  final input = find.byKey(const Key('workspace-new-field-name'));
+  if (input.evaluate().isEmpty) {
+    await tester.tap(find.text('自定义字段'));
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> openFieldManagement(WidgetTester tester) async {
+  final manage = find.byKey(const Key('workspace-manage-fields'));
+  await tester.ensureVisible(manage);
+  await tester.tap(manage);
   await tester.pumpAndSettle();
 }
 
 Future<void> submitTotpSetup(WidgetTester tester, String uri) async {
-  await openWorkspaceExtras(tester);
+
   final add = find.byKey(const Key('workspace-add-totp'));
   await tester.scrollUntilVisible(add.hitTestable(), 96,
       scrollable: workspaceScrollable());
@@ -1555,12 +1579,14 @@ void main() {
       await prepare(tester, core);
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      Future<void> native(String name) async {
-        await messenger.handlePlatformMessage(
+      Future<void> sendNative(String name) => messenger.handlePlatformMessage(
           coreChannel.name,
           StandardMethodCodec().encodeMethodCall(MethodCall(name, core.reportedInterface)),
           (_) {},
         );
+
+      Future<void> native(String name) async {
+        await sendNative(name);
         await tester.pumpAndSettle();
       }
 
@@ -1575,7 +1601,10 @@ void main() {
         matching: find.byType(EditableText),
       );
       expect(tester.widget<EditableText>(search).focusNode.hasFocus, isTrue);
-      await native('newEntryRequested');
+      final newEntry = sendNative('newEntryRequested');
+      await selectEntryTemplate(tester, 'login');
+      await tester.pumpAndSettle();
+      await newEntry;
       expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
       await tester.enterText(
         find.byKey(const Key('workspace-Title')),
@@ -2210,7 +2239,12 @@ void main() {
   ) async {
     final core = SyntheticCore()..entryGroupId = 'not-loaded';
     await prepare(tester, core);
-    expect(find.text('Work'), findsOneWidget);
+    for (final section in [KDetailHeader, KEntryMetadata]) {
+      expect(
+        find.descendant(of: find.byType(section), matching: find.text('Work')),
+        findsOneWidget,
+      );
+    }
   });
   testWidgets('inspector labels an unnamed KDBX root as the vault root', (
     tester,
@@ -2219,7 +2253,12 @@ void main() {
     core.groupItems.first['name'] = '';
     core.groupItems.first['path'] = '';
     await prepare(tester, core);
-    expect(find.text('密码库根目录'), findsOneWidget);
+    for (final section in [KDetailHeader, KEntryMetadata]) {
+      expect(
+        find.descendant(of: find.byType(section), matching: find.text('密码库根目录')),
+        findsOneWidget,
+      );
+    }
   });
   Future<void> conflict(WidgetTester tester, SyntheticCore core) async {
     await prepare(tester, core);
@@ -2618,7 +2657,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('workspace-Title')),
@@ -2699,7 +2738,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await openGenerator(tester);
       await tester.tap(find.text('易记密码短语'));
@@ -2757,7 +2796,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await openGenerator(tester);
       for (final label in ['大写字母', '小写字母', '数字', '符号']) {
@@ -2795,7 +2834,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final core = SyntheticCore()..generatedEntropyBits = 0;
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await openGenerator(tester);
     expect(find.textContaining('随机性下界：0 位。建议增加长度'), findsOneWidget);
@@ -2819,7 +2858,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failGeneration = true;
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       final field = tester.widget<TextField>(
         find.byKey(const Key('workspace-Password')),
@@ -2850,7 +2889,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await openGenerator(tester);
       await tester.ensureVisible(find.byKey(const Key('generator-excluded')));
@@ -2880,7 +2919,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..invalidGeneration = true;
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await openGenerator(tester);
     await tester.ensureVisible(find.byKey(const Key('generator-excluded')));
@@ -2899,7 +2938,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await openGenerator(tester);
     core.generationCompletion = Completer<Object?>();
@@ -2935,7 +2974,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await openGenerator(tester);
     core.generationCompletion = Completer<Object?>();
@@ -2968,7 +3007,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(320, 640);
     await tester.pumpAndSettle();
@@ -2993,7 +3032,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await openGenerator(tester);
     core.generationCompletion = Completer<Object?>();
@@ -3647,7 +3686,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    expect(find.text('登录信息'), findsOneWidget);
+    expect(find.text('字段'), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Synthetic revised title',
@@ -3932,7 +3971,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
@@ -3953,7 +3992,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
@@ -3984,7 +4023,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
@@ -4001,6 +4040,109 @@ void main() {
     expect(find.byKey(const Key('workspace-otp')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('reading and editing share the same entry layout anchors', (tester) async {
+    await prepare(tester, SyntheticCore());
+    final anchors = [KDetailHeader, KEntryFields, KEntryMetadata];
+    final reading = [for (final anchor in anchors) tester.getTopLeft(find.byType(anchor))];
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < anchors.length; i++) {
+      final editing = tester.getTopLeft(find.byType(anchors[i]));
+      expect(editing.dx, closeTo(reading[i].dx, 1));
+      expect(editing.dy, closeTo(reading[i].dy, 2));
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('editing uses existing vault tags without writing until save', (tester) async {
+    final core = SyntheticCore()..tagCatalog = ['Shared work', 'Personal'];
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-tags'));
+    await tester.tap(find.byKey(const Key('workspace-tags')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('workspace-tag-input')), 'shared');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shared work'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-tags-apply')));
+    await tester.pumpAndSettle();
+    expect(core.saves, 0);
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(core.editedTags!) as List, ['Shared work']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('add field menu restores a missing standard field', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-URL')), findsNothing);
+    await tester.tap(find.byKey(const Key('workspace-add-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('网址'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('workspace-URL')), 'https://example.invalid');
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    final edits = jsonDecode(core.editedFields!) as List;
+    expect(edits.single['name'], 'URL');
+    expect(core.saves, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('new card template uses the Rust field defaults', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await chooseNewEntryTemplate(tester, template: 'bankCard');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-持卡人')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-UserName')), findsNothing);
+    await tester.enterText(find.byKey(const Key('workspace-Title')), 'Synthetic card');
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect((core.lastMutation!['fields'] as List).any((field) =>
+      field['name'] == 'Keeplune.Type' && field['value'] == 'bankCard'), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('TOTP replacement can be cancelled or saved through the existing draft', (tester) async {
+    final core = SyntheticCore()..totpField = true;
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-add-totp'));
+    await tester.tap(find.byKey(const Key('workspace-add-totp')));
+    await tester.pumpAndSettle();
+    final picker = find.ancestor(
+      of: find.byKey(const Key('totp-setup-input')), matching: find.byType(AlertDialog)).first;
+    await tester.tap(find.descendant(of: picker, matching: find.text('取消')));
+    await tester.pumpAndSettle();
+    expect(find.text('更换'), findsOneWidget);
+    expect(tester.widget<KButton>(find.byKey(const Key('workspace-save'))).onPressed, isNull);
+    expect(core.saves, 0);
+
+    await tester.tap(find.byKey(const Key('workspace-add-totp')));
+    await tester.pumpAndSettle();
+    const replacement = 'otpauth://totp/Replacement?secret=JBSWY3DPEHPK3PXP';
+    await tester.enterText(find.byKey(const Key('totp-setup-input')), replacement);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: picker, matching: find.text('更换')));
+    await tester.pumpAndSettle();
+    expect(core.saves, 0);
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    final edits = jsonDecode(core.editedFields!) as List;
+    expect(edits.single['name'], 'otp');
+    expect(edits.single['value'], replacement);
+    expect(edits.single['protected'], isTrue);
+    expect(core.saves, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('workspace edits tags only in one edit and one save', (
     tester,
   ) async {
@@ -4008,17 +4150,19 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-tags'));
     await tester.tap(find.byKey(const Key('workspace-tags')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-tag-legacy')), findsOneWidget);
     tester
-        .widget<InputChip>(find.byKey(const Key('workspace-tag-legacy')))
+         .widget<Chip>(find.byKey(const Key('workspace-tag-legacy')))
         .onDeleted!();
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-tag-input')),
       '合成标签',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-add-tag')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-tag-合成标签')), findsOneWidget);
@@ -4035,18 +4179,20 @@ void main() {
   testWidgets('new entry saves tags in the creation mutation', (tester) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Synthetic tagged entry',
     );
+    await revealWorkspaceControl(tester, const Key('workspace-tags'));
     await tester.tap(find.byKey(const Key('workspace-tags')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-tag-input')),
       'new-entry-tag',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-add-tag')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-tags-apply')));
@@ -4064,12 +4210,14 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-tags'));
     await tester.tap(find.byKey(const Key('workspace-tags')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-tag-input')),
       'invalid;tag',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-add-tag')));
     await tester.pumpAndSettle();
     expect(find.text('标签不能包含分号'), findsOneWidget);
@@ -4077,6 +4225,7 @@ void main() {
       find.byKey(const Key('workspace-tag-input')),
       'undo-tag',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-add-tag')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-tag-undo-tag')), findsOneWidget);
@@ -4095,9 +4244,7 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await revealWorkspaceControl(tester, const Key('workspace-add-field'));
-    await tester.tap(find.byKey(const Key('workspace-add-field')));
-    await tester.pumpAndSettle();
+    await openCustomFieldForm(tester);
     await tester.enterText(
       find.byKey(const Key('workspace-new-field-name')),
       'Synthetic custom',
@@ -4157,16 +4304,20 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('workspace-order-Title')));
-    await tester.pumpAndSettle();
+    await openFieldManagement(tester);
+    await revealWorkspaceControl(tester, const Key('workspace-remove-Title'));
     await tester.tap(find.byKey(const Key('workspace-remove-Title')));
     await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-restore-Title'));
     expect(find.byKey(const Key('workspace-restore-Title')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('workspace-undo')).hitTestable(), -96, scrollable: workspaceScrollable());
     await tester.tap(find.byKey(const Key('workspace-undo')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
     await tester.tap(find.byKey(const Key('workspace-redo')));
     await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-restore-Title'));
     expect(find.byKey(const Key('workspace-restore-Title')), findsOneWidget);
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
@@ -4185,13 +4336,12 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       FocusManager.instance.primaryFocus?.unfocus();
-      for (final name in ['Title', 'UserName', 'Password', 'URL', 'Notes']) {
-        await tester.ensureVisible(find.byKey(Key('workspace-order-$name')));
-        await tester.tap(find.byKey(Key('workspace-order-$name')));
-        await tester.pumpAndSettle();
+      await openFieldManagement(tester);
+      for (final name in ['UserName', 'Password', 'URL', 'Notes', 'Title']) {
+        await revealWorkspaceControl(tester, Key('workspace-remove-$name'));
         await tester.tap(find.byKey(Key('workspace-remove-$name')));
         await tester.pumpAndSettle();
       }
@@ -4216,11 +4366,8 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic revised without custom',
     );
-    await tester.ensureVisible(
-      find.byKey(const Key('workspace-order-Synthetic custom')),
-    );
-    await tester.tap(find.byKey(const Key('workspace-order-Synthetic custom')));
-    await tester.pumpAndSettle();
+    await openFieldManagement(tester);
+    await revealWorkspaceControl(tester, const Key('workspace-remove-Synthetic custom'));
     await tester.tap(
       find.byKey(const Key('workspace-remove-Synthetic custom')),
     );
@@ -4232,8 +4379,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-Synthetic custom')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('workspace-order-Synthetic custom')));
-    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const Key('workspace-remove-Synthetic custom')),
     );
@@ -4635,7 +4780,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
@@ -4665,7 +4810,7 @@ void main() {
       'entries': 0,
     });
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-group')));
     await tester.pumpAndSettle();
@@ -4696,7 +4841,7 @@ void main() {
         matching: find.text('全部条目'),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('workspace-Title')),
@@ -4704,7 +4849,7 @@ void main() {
       );
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      await openWorkspaceExtras(tester);
+
       await tester.scrollUntilVisible(
         find.byKey(const Key('workspace-add-attachment')).hitTestable(),
         96,
@@ -4755,7 +4900,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failMutation = true;
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('workspace-Title')),
@@ -4763,7 +4908,7 @@ void main() {
       );
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      await openWorkspaceExtras(tester);
+
       await tester.scrollUntilVisible(
         find.byKey(const Key('workspace-add-attachment')).hitTestable(),
         96,
@@ -4800,17 +4945,15 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Synthetic with custom',
     );
-    await openWorkspaceExtras(tester);
 
-    await revealWorkspaceControl(tester, const Key('workspace-add-field'));
-    await tester.tap(find.byKey(const Key('workspace-add-field')));
-    await tester.pumpAndSettle();
+
+    await openCustomFieldForm(tester);
     await tester.enterText(
       find.byKey(const Key('workspace-new-field-name')),
       'Synthetic token',
@@ -4838,13 +4981,11 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
-      await openWorkspaceExtras(tester);
 
-      await revealWorkspaceControl(tester, const Key('workspace-add-field'));
-      await tester.tap(find.byKey(const Key('workspace-add-field')));
-      await tester.pumpAndSettle();
+
+      await openCustomFieldForm(tester);
       await tester.enterText(
         find.byKey(const Key('workspace-new-field-name')),
         'Title',
@@ -4861,7 +5002,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failSave = true;
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('workspace-Title')),
@@ -4889,7 +5030,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..failSave = true;
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
@@ -4913,7 +5054,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..conflictSave = true;
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
@@ -4932,7 +5073,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
@@ -4951,7 +5092,7 @@ void main() {
   testWidgets('new entry editor waits for confirmed disk save', (tester) async {
     final core = SyntheticCore()..saveCompletion = Completer<Object?>();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
@@ -4973,7 +5114,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..saveCompletion = Completer<Object?>();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
@@ -5154,7 +5295,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..mutationCompletion = Completer<Object?>();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('workspace-Title')),
@@ -5583,46 +5724,20 @@ void main() {
     expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
   });
 
-  testWidgets('workspace custom field order moves up and is undoable', (
-    tester,
-  ) async {
+  testWidgets('field management retains standard and custom field order', (tester) async {
     final core = SyntheticCore()
       ..existingCustomField = true
       ..secondCustomField = true;
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await revealWorkspaceControl(
-      tester,
-      const Key('workspace-order-Synthetic second'),
-    );
-    await tester.tap(find.byKey(const Key('workspace-order-Synthetic second')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('上移'));
-    await tester.pumpAndSettle();
-    final first = tester.getTopLeft(
-      find.byKey(const Key('workspace-Synthetic second')),
-    );
-    final second = tester.getTopLeft(
-      find.byKey(const Key('workspace-Synthetic custom')),
-    );
-    expect(first.dy, lessThan(second.dy));
-    final undo = find.byKey(const Key('workspace-undo')).hitTestable();
-    await tester.scrollUntilVisible(undo, -96, scrollable: workspaceScrollable());
-    await tester.tap(undo);
-    await tester.pumpAndSettle();
-    await revealWorkspaceControl(
-      tester,
-      const Key('workspace-order-Synthetic second'),
-    );
-    expect(
-      tester.getTopLeft(find.byKey(const Key('workspace-Synthetic second'))).dy,
-      greaterThan(
-        tester
-            .getTopLeft(find.byKey(const Key('workspace-Synthetic custom')))
-            .dy,
-      ),
-    );
+    await openFieldManagement(tester);
+    await revealWorkspaceControl(tester, const Key('workspace-remove-Synthetic second'));
+    expect(find.text('上移'), findsNothing);
+    expect(find.text('下移'), findsNothing);
+    expect(tester.getTopLeft(find.byKey(const Key('workspace-Synthetic custom'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('workspace-Synthetic second'))).dy));
+    expect(core.fieldEdits, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -5885,15 +6000,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    final extras = find.text('补充信息');
-    await tester.ensureVisible(extras);
-    await tester.tap(extras);
-    await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-add-attachment'));
     await tester.ensureVisible(
       find.byKey(const Key('workspace-add-attachment')),
     );
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
     await tester.pumpAndSettle();
+    expect(core.stagedAttachmentTokens, ['staged-token']);
     expect(find.byKey(const Key('workspace-added-draft.bin')), findsOneWidget);
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
@@ -5912,10 +6025,7 @@ void main() {
     core.stagedAttachmentTokens.add('unrelated-token');
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    final extras = find.text('补充信息');
-    await tester.ensureVisible(extras);
-    await tester.tap(extras);
-    await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-add-attachment'));
     await tester.ensureVisible(find.byKey(const Key('workspace-add-attachment')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
@@ -5936,10 +6046,7 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    final extras = find.text('补充信息');
-    await tester.ensureVisible(extras);
-    await tester.tap(extras);
-    await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-add-attachment'));
     await tester.ensureVisible(find.byKey(const Key('workspace-add-attachment')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
@@ -5962,10 +6069,7 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    final extras = find.text('补充信息');
-    await tester.ensureVisible(extras);
-    await tester.tap(extras);
-    await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-add-attachment'));
     await tester.ensureVisible(find.byKey(const Key('workspace-add-attachment')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
@@ -6001,11 +6105,7 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    final extras = find.text('补充信息');
-    await tester.ensureVisible(extras);
-    await tester.pumpAndSettle();
-    await tester.tap(extras);
-    await tester.pumpAndSettle();
+    await revealWorkspaceControl(tester, const Key('workspace-add-attachment'));
     await tester.ensureVisible(
       find.byKey(const Key('workspace-add-attachment')),
     );
@@ -6098,7 +6198,7 @@ void main() {
       ..entryTags = ['direct']
       ..inheritedTags = ['group'];
     await prepare(tester, core);
-    expect(find.byKey(const Key('tag-direct')), findsOneWidget);
+    expect(find.text('direct'), findsOneWidget);
     expect(find.byKey(const Key('inherited-tag-group')), findsOneWidget);
     expect(find.text('group · 继承'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'editing_test.dart' show SyntheticCore, prepare, openGenerator;
+import 'editing_test.dart' show chooseNewEntryTemplate, SyntheticCore, prepare, openGenerator;
 
 void main() {
   testWidgets(
@@ -13,7 +13,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..generationCompletion = Completer<Object?>();
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-entry')));
+      await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('workspace-Title')),

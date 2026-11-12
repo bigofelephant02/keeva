@@ -1,20 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'entry_presentation.dart';
 import 'src/rust/api.dart' show sensitiveFieldRevealSeconds;
 
-Duration get entryFieldRevealDuration => Duration(seconds: sensitiveFieldRevealSeconds());
+Duration get entryFieldRevealDuration =>
+    Duration(seconds: sensitiveFieldRevealSeconds());
 
 bool showsEntryFieldByDefault(String name, {required bool protected}) =>
     !protected && (name == 'UserName' || name == 'URL');
 
-String entryFieldLabel(String name) => const {
-  'Title': '标题',
-  'UserName': '用户名',
-  'Password': '密码',
-  'URL': '网址',
-  'Notes': '备注',
-}[name] ?? name;
+String entryFieldLabel(String name) =>
+    const {
+      'Title': '标题',
+      'UserName': '用户名',
+      'Password': '密码',
+      'URL': '网址',
+      'Notes': '备注',
+    }[name] ??
+    name;
+
+/// Reading and editing keep standard fields in the same order.
+List<T> orderedEntryFields<T>(Iterable<T> fields, String Function(T) name) {
+  const credentials = ['UserName', 'Password', 'URL'];
+  final available = fields
+      .where((field) {
+        final key = name(field);
+        return key != 'Title' && key != 'otp' && !isEntryPresentationField(key);
+      })
+      .toList(growable: false);
+  return [
+    for (final key in credentials)
+      ...available.where((field) => name(field) == key),
+    ...available.where(
+      (field) => !credentials.contains(name(field)) && name(field) != 'Notes',
+    ),
+    ...available.where((field) => name(field) == 'Notes'),
+  ];
+}
 
 /// Shared reading row. The workspace supplies only authorized field values
 /// and the commands available for the current session.
@@ -39,10 +62,20 @@ class VaultDetailField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => KDetailField(
-    label: name == 'Notes' ? null : label,
+    label: label,
     monospace: name == 'Password',
-    value: showsEntryFieldByDefault(name, protected: protected) && publicValue != null
-        ? SelectableText(publicValue!, style: name == 'URL' && showWebsite ? TextStyle(color: KDesign.of(context).palette[KColorRole.onWorkspaceSky]) : null)
+    value:
+        showsEntryFieldByDefault(name, protected: protected) &&
+            publicValue != null
+        ? SelectableText(
+            publicValue!,
+            style: name == 'URL' && showWebsite
+                ? TextStyle(
+                    color: KDesign.of(context)
+                        .palette[KColorRole.onWorkspaceSky],
+                  )
+                : null,
+          )
         : Text(
             revealedValue ??
                 (protected && name != 'Notes' ? '••••••••' : '未显示'),

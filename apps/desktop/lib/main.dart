@@ -2386,13 +2386,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         busy ||
         editing ||
         leaving ||
-        recycledGroup)
+        recycledGroup ||
+        draftDialogs.isOpen)
       return;
     if (!await mayLeave() ||
         !mounted ||
         started != operation ||
         !identical(current, token))
       return;
+    final template = await draftDialogs.show<EntryTemplate>(
+      context,
+      (_) => const EntryTemplatePicker(),
+      barrierDismissible: true,
+    );
+    if (template == null ||
+        !mounted ||
+        started != operation ||
+        !identical(current, token) ||
+        editing ||
+        busy ||
+        leaving ||
+        !canWriteVault) {
+      return;
+    }
     if (!authorized) {
       await authorize();
       if (!mounted || started != operation || !authorized) return;
@@ -2402,7 +2418,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final instance = draftLifecycleController.begin(creating: true);
     draftAttachmentsController.begin(instance);
     setState(() {
-      workspaceTemplate = EntryTemplate.login;
+      workspaceTemplate = template;
       workspaceFields = newEntryDraftFields(workspaceTemplate);
       workspaceGroup = selectedGroup;
       workspaceInitialGroup = selectedGroup;
@@ -2460,21 +2476,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       update: setState,
       onChanged: () => recordWorkspaceChange(immediate: true),
     );
-  }
-
-  void moveWorkspaceField(int index, int delta) {
-    final next = index + delta;
-    if (index < 0 ||
-        index >= workspaceFields.length ||
-        next < 0 ||
-        next >= workspaceFields.length) {
-      return;
-    }
-    setState(() {
-      final field = workspaceFields.removeAt(index);
-      workspaceFields.insert(next, field);
-    });
-    recordWorkspaceChange(immediate: true);
   }
 
   WorkspaceDraft _snapshotWorkspace() {
@@ -4267,16 +4268,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (workspaceLoading) return const Center(child: CircularProgressIndicator());
     final instance = workspaceInstance;
     final access = workspaceAccess;
+    final location = entryGroupLocation(workspaceGroup, groupLocationNode);
     return EntryWorkspace(
           fields: workspaceFields,
-          leading: workspaceCreating ? null : entryIcon(size: 62),
-          onPresentationChanged: (name, value) {
-            _pushWorkspaceDraft();
-            setState(() {
-              workspaceFields = updateEntryDraftPresentation(workspaceFields, name, value);
-            });
-            recordWorkspaceChange(immediate: true);
-          },
+          leading: workspaceCreating
+              ? EntryAvatar(
+                  title: workspaceTemplate.label,
+                  entryType: workspaceTemplate.name,
+                  size: 62,
+                )
+              : entryIcon(size: 62),
           creating: workspaceCreating,
           saving: workspaceSaving,
           staged: workspaceStaged,
@@ -4309,7 +4310,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             }
           },
           groupName: workspaceGroupLabel,
-          locationSegments: entryGroupLocation(workspaceGroup, groupLocationNode).segments,
+          locationSegments: location.segments,
           onChooseGroup: () => unawaited(chooseWorkspaceGroup()),
           canUndo: commands.isEnabled(AppCommand.undoDraft),
           canRedo: commands.isEnabled(AppCommand.redoDraft),
@@ -4317,7 +4318,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onRedo: () => unawaited(commands.invoke(AppCommand.redoDraft)),
           onDraftChanged: recordWorkspaceChange,
           onAddTotp: addWorkspaceTotp,
-          onMoveField: moveWorkspaceField,
           attachments: workspaceAttachments,
           attachmentTotal: workspaceAttachmentTotal,
           loadingMoreAttachments: loadingMoreWorkspaceAttachments,
@@ -4332,6 +4332,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onToggleAttachmentRemoval: (name) =>
               draftAttachmentsController.toggleRemoval(workspaceInstance, name),
           tags: workspaceTags,
+          loadTags: access?.tags,
+          dialogs: draftDialogs,
+          scrollIdentity: workspaceCreating ? null : ('entry-content', selected),
           onTagsChanged: setWorkspaceTags,
         );
   }

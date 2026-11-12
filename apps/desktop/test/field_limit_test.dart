@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'editing_test.dart' show SyntheticCore, prepare, startEdit;
+import 'editing_test.dart' show chooseNewEntryTemplate, SyntheticCore, prepare, startEdit;
 
 const limitMessage = '字段内容太长，请精简后再应用。输入内容已保留，没有被截断。';
 
@@ -52,7 +52,7 @@ void main() {
   ) async {
     final core = LimitCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-entry')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),

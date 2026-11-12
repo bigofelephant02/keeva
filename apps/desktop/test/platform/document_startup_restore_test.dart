@@ -1642,17 +1642,14 @@ void main() {
       }
       await tester.tap(create);
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('entry-template-login')));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('workspace-Title')), 'Saved synthetic entry');
-      final extras = find.text('补充信息');
       final editorScroll = find.descendant(
         of: find.byKey(const Key('workspace-scroll')),
         matching: find.byType(Scrollable),
       ).first;
       FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(extras, 250, scrollable: editorScroll);
-      await tester.pumpAndSettle();
-      await tester.tap(extras);
       await tester.pumpAndSettle();
       final addAttachment = find.byKey(const Key('workspace-add-attachment'));
       await tester.scrollUntilVisible(addAttachment, 250, scrollable: editorScroll);
@@ -1676,6 +1673,8 @@ void main() {
       expect(find.byType(VaultWindow), findsOneWidget);
       expect(find.text('Saved synthetic entry'), findsWidgets);
       await tester.tap(create);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('entry-template-login')));
       await tester.pumpAndSettle();
       final title = find.byKey(const Key('workspace-Title'));
       await tester.enterText(title, 'Unsubmitted synthetic entry');

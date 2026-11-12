@@ -6,7 +6,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'entry_theme.dart';
 import 'entry_avatar.dart';
-import 'entry_presentation.dart';
+import 'vault_detail_field.dart' show orderedEntryFields;
 import 'src/rust/api.dart' show BridgeEntryField;
 import 'application/workspace_entry_detail.dart';
 import 'application/vault_workspace_access.dart';
@@ -53,72 +53,6 @@ class EntryDetailLoadStatus extends StatelessWidget {
         );
 }
 
-const entryDetailCredentialNames = {'UserName', 'Password', 'URL'};
-
-Widget? entryDetailCredentials({
-  required Widget? Function(String name) field,
-  required bool isLogin,
-}) {
-  final username = field('UserName');
-  final password = field('Password');
-  final website = field('URL');
-  final fields = [
-    if (username != null) username,
-    if (password != null)
-      password
-    else if (username != null || isLogin)
-      const KDetailField(label: '密码'),
-    if (website != null) website,
-  ];
-  return fields.isEmpty ? null : KDetailSection('登录信息', showTitle: false, children: fields);
-}
-
-/// The Mac reading layout is shared across all session hosts.
-class EntryDetailSections extends StatelessWidget {
-  const EntryDetailSections({
-    super.key,
-    required this.fields,
-    required this.buildField,
-    required this.isLogin,
-  });
-
-  final Iterable<BridgeEntryField> fields;
-  final Widget Function(BridgeEntryField) buildField;
-  final bool isLogin;
-
-  @override
-  Widget build(BuildContext context) {
-    final byName = {
-      for (final field in fields)
-        if (!field.empty &&
-            field.name != 'Title' &&
-            field.name != 'otp' &&
-            !isEntryPresentationField(field.name))
-          field.name: field,
-    };
-    final credentials = entryDetailCredentials(
-      field: (name) =>
-          byName.containsKey(name) ? buildField(byName[name]!) : null,
-      isLogin: isLogin,
-    );
-    final extra = [
-      for (final entry in byName.entries)
-        if (!entryDetailCredentialNames.contains(entry.key) &&
-            entry.key != 'Notes')
-          buildField(entry.value),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (credentials != null) credentials,
-        if (extra.isNotEmpty) KDetailSection('其他字段', children: extra),
-        if (byName.containsKey('Notes'))
-          KDetailSection('备注', children: [buildField(byName['Notes']!)]),
-      ],
-    );
-  }
-}
-
 class EntryDetailHeader extends StatelessWidget {
   const EntryDetailHeader({
     super.key,
@@ -146,7 +80,7 @@ class EntryDetailHeader extends StatelessWidget {
     final favoriteLabel = favorite ? '取消收藏' : '收藏';
     final design = KDesign.of(context);
     return KDetailHeader(
-      actionsAboveTitle: true,
+      alignedActions: true,
       leading: leading,
       title: title,
       subtitle: subtitle,
@@ -190,11 +124,9 @@ class EntryDetailHeader extends StatelessWidget {
                     Size.square(design.metrics.target),
                   ),
                   backgroundColor: WidgetStatePropertyAll(
-                    design.palette[
-                      favorite
-                          ? KColorRole.favoriteContainer
-                          : KColorRole.workspaceActionSurface
-                    ],
+                    design.palette[favorite
+                        ? KColorRole.favoriteContainer
+                        : KColorRole.workspaceActionSurface],
                   ),
                 ),
                 icon: Icon(
@@ -309,30 +241,20 @@ class EntryDetailMoreMenu extends StatelessWidget {
   }
 }
 
-class EntryDetailTags extends StatelessWidget {
-  const EntryDetailTags({
-    super.key,
-    required this.tags,
-    required this.inheritedTags,
-  });
+class _InheritedEntryTags extends StatelessWidget {
+  const _InheritedEntryTags(this.inheritedTags);
 
-  final List<String> tags, inheritedTags;
+  final List<String> inheritedTags;
 
   @override
   Widget build(BuildContext context) {
-    if (tags.isEmpty && inheritedTags.isEmpty) return const SizedBox.shrink();
+    if (inheritedTags.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Wrap(
         spacing: 8,
         runSpacing: 4,
         children: [
-          for (final tag in tags)
-            KTag(
-              key: Key('tag-$tag'),
-              label: Text(tag),
-              visualDensity: VisualDensity.compact,
-            ),
           for (final tag in inheritedTags)
             KTag(
               key: Key('inherited-tag-$tag'),
@@ -348,14 +270,19 @@ class EntryDetailTags extends StatelessWidget {
 }
 
 class EntryDetailSurface extends StatelessWidget {
-  const EntryDetailSurface({super.key, required this.children});
+  const EntryDetailSurface({
+    super.key,
+    required this.children,
+    this.scrollIdentity,
+  });
 
   final List<Widget> children;
+  final Object? scrollIdentity;
 
   @override
   Widget build(BuildContext context) => EntryTheme(
     colorway: KColorway.keelune,
-    child: KDetailPane(children: children),
+    child: KDetailPane(children: children, scrollIdentity: scrollIdentity),
   );
 }
 
@@ -370,7 +297,8 @@ class EntryDetailReadingPane extends StatelessWidget {
     this.totp,
     required this.fields,
     required this.buildField,
-    required this.isLogin,
+    required this.groupName,
+    required this.scrollIdentity,
     this.modifiedAt,
   });
 
@@ -430,7 +358,7 @@ class EntryDetailReadingPane extends StatelessWidget {
       header: EntryDetailHeader(
         leading: avatar,
         title: title.isEmpty ? '条目' : title,
-        subtitle: location.label,
+        subtitle: location.label ?? '密码库根目录',
         locationSegments: location.segments,
         favorite: favorite,
         showFavorite: showFavorite,
@@ -468,7 +396,8 @@ class EntryDetailReadingPane extends StatelessWidget {
           onFailure: onFailure,
         ),
       ),
-      isLogin: entryType == 'login',
+      groupName: location.label ?? '密码库根目录',
+      scrollIdentity: ('entry-content', entryId),
       modifiedAt: modifiedAt,
     );
   }
@@ -478,22 +407,36 @@ class EntryDetailReadingPane extends StatelessWidget {
   final Widget? notice, totp;
   final List<BridgeEntryField> fields;
   final Widget Function(BridgeEntryField) buildField;
-  final bool isLogin;
+  final String groupName;
+  final Object scrollIdentity;
   final int? modifiedAt;
 
   @override
   Widget build(BuildContext context) => EntryDetailSurface(
+    scrollIdentity: scrollIdentity,
     children: [
       header,
-      EntryDetailTags(tags: tags, inheritedTags: inheritedTags),
       if (notice != null) ...[const SizedBox(height: KSpace.fieldGap), notice!],
-      const SizedBox(height: KSpace.xl),
-      if (totp != null) totp!,
-      EntryDetailSections(
-        fields: fields,
-        buildField: buildField,
-        isLogin: isLogin,
+      const SizedBox(height: KSpace.md),
+      KEntryFields(
+        fields: [
+          for (final field in orderedEntryFields(
+            fields.where((field) => !field.empty),
+            (field) => field.name,
+          ))
+            buildField(field),
+        ],
       ),
+      KEntryMetadata(
+        group: KEntryMetadataValue(groupName, icon: Icons.folder_outlined),
+        tags: KEntryMetadataValue(
+          tags.isEmpty ? '无标签' : tags.join('、'),
+          icon: Icons.label_outline,
+        ),
+      ),
+      if (inheritedTags.isNotEmpty) _InheritedEntryTags(inheritedTags),
+      const SizedBox(height: KSpace.lg),
+      if (totp != null) totp!,
       EntryDetailModified(modifiedAt),
     ],
   );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'product_controls.dart' show KTextAction, KTooltip;
 import 'tokens.dart';
 
 class KDetailPane extends StatelessWidget {
@@ -10,15 +11,17 @@ class KDetailPane extends StatelessWidget {
     required this.children,
     this.footer,
     this.scrollKey,
+    this.scrollIdentity,
   });
 
   final List<Widget> children;
   final Widget? footer;
   final Key? scrollKey;
+  final Object? scrollIdentity;
 
   @override
   Widget build(BuildContext context) {
-    final scroll = ListView(
+    final list = ListView(
       primary: false,
       key: scrollKey,
       padding: const EdgeInsets.all(contentInset),
@@ -27,12 +30,13 @@ class KDetailPane extends StatelessWidget {
           : ScrollViewKeyboardDismissBehavior.onDrag,
       children: children,
     );
+    final scroll = scrollIdentity == null
+        ? list
+        : KeyedSubtree(key: PageStorageKey(scrollIdentity), child: list);
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: footer == null ? double.infinity : KLayout.editorMax,
-        ),
+        constraints: BoxConstraints(maxWidth: KLayout.editorMax),
         child: footer == null
             ? scroll
             : Column(
@@ -63,7 +67,7 @@ class KDetailHeader extends StatelessWidget {
     this.locationSegments = const [],
     this.selectableTitle = true,
     this.titleEditor,
-    this.actionsAboveTitle = false,
+    this.alignedActions = false,
   });
 
   final Widget? leading, titleEditor;
@@ -72,7 +76,7 @@ class KDetailHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final List<String> locationSegments;
-  final bool selectableTitle, actionsAboveTitle;
+  final bool selectableTitle, alignedActions;
 
   static InputDecoration titleDecoration(BuildContext context, {String? hint}) {
     final d = KDesign.of(context);
@@ -115,12 +119,14 @@ class KDetailHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (titleEditor != null)
-                titleEditor!
-              else if (selectableTitle)
-                SelectableText(title, style: style)
-              else
-                Text(title, style: style),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 32),
+                child:
+                    titleEditor ??
+                    (selectableTitle
+                        ? SelectableText(title, style: style)
+                        : Text(title, style: style)),
+              ),
               if (location.isNotEmpty) ...[
                 const SizedBox(height: KSpace.labelField),
                 Semantics(
@@ -191,17 +197,37 @@ class KDetailHeader extends StatelessWidget {
               ),
             ],
           );
-    if (actionsAboveTitle && (!design.profile.touch || titleEditor != null)) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: headerActions,
-          ),
-          const SizedBox(height: KSpace.md),
-          identity,
-        ],
+    if (alignedActions) {
+      final toolbar = ConstrainedBox(
+        constraints: BoxConstraints(minHeight: design.metrics.target + 2),
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          heightFactor: 1,
+          child: headerActions,
+        ),
+      );
+      return LayoutBuilder(
+        builder: (context, bounds) {
+          if (bounds.maxWidth < 480 ||
+              MediaQuery.textScalerOf(context).scale(14) > 18) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                toolbar,
+                const SizedBox(height: KSpace.sm),
+                identity,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: identity),
+              const SizedBox(width: KSpace.sm),
+              SizedBox(width: 156, child: toolbar),
+            ],
+          );
+        },
       );
     }
     return LayoutBuilder(
@@ -229,7 +255,12 @@ class KDetailHeader extends StatelessWidget {
 
 /// Related fields share a surface and a single action rail.
 class KDetailSection extends StatelessWidget {
-  const KDetailSection(this.title, {super.key, required this.children, this.showTitle = true});
+  const KDetailSection(
+    this.title, {
+    super.key,
+    required this.children,
+    this.showTitle = true,
+  });
 
   final String title;
   final bool showTitle;
@@ -240,31 +271,39 @@ class KDetailSection extends StatelessWidget {
     final d = KDesign.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: KSpace.lg),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: d.dark ? d.background : d.surface,
-          border: Border.all(color: d.highContrast ? d.border : d.separator),
+      child: Material(
+        color: d.dark ? d.background : d.surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: d.highContrast ? d.border : d.separator),
           borderRadius: BorderRadius.circular(KRadius.row),
         ),
         child: Padding(
-          padding: EdgeInsets.only(top: showTitle ? KSpace.md : KSpace.sm, bottom: KSpace.sm),
+          padding: EdgeInsets.only(
+            top: showTitle ? KSpace.md : KSpace.sm,
+            bottom: KSpace.sm,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (showTitle) Padding(
-                padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: d.typography.section.copyWith(color: d.text),
+              if (showTitle)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: d.typography.section.copyWith(color: d.text),
+                    ),
                   ),
                 ),
-              ),
               if (showTitle) const SizedBox(height: KSpace.sm),
               for (var index = 0; index < children.length; index++) ...[
                 if (index > 0)
-                  const Divider(height: 1, indent: KSpace.lg, endIndent: KSpace.lg),
+                  const Divider(
+                    height: 1,
+                    indent: KSpace.lg,
+                    endIndent: KSpace.lg,
+                  ),
                 children[index],
               ],
             ],
@@ -303,7 +342,7 @@ class KDetailField extends StatelessWidget {
           child:
               input ??
               Padding(
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsetsDirectional.only(start: KSpace.sm),
                 child: DefaultTextStyle.merge(
                   style: valueStyle.copyWith(color: d.text),
                   child:
@@ -327,46 +366,160 @@ class KDetailField extends StatelessWidget {
             ),
           );
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: KSpace.lg,
-        vertical: input == null && !d.profile.touch ? KSpace.xs : _rowInset,
+      padding: const EdgeInsets.symmetric(
+        horizontal: KSpace.md,
+        vertical: KSpace.sm,
       ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: d.metrics.fieldHeight),
-        child: LayoutBuilder(
-          builder: (context, bounds) {
-            if (labelText == null) return valueRow;
-            final inline =
-                input != null &&
-                !d.profile.touch &&
-                bounds.maxWidth >= KLayout.detailInlineLabels &&
-                MediaQuery.textScalerOf(context).scale(12) <= 16;
-            return inline
-                ? Row(
-                    children: [
-                      SizedBox(
-                        width: KLayout.detailLabelWidth,
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            end: KSpace.md,
-                          ),
-                          child: labelText,
-                        ),
-                      ),
-                      Expanded(child: valueRow),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      labelText,
-                      const SizedBox(height: 2),
-                      valueRow,
-                    ],
-                  );
-          },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (labelText != null) ...[
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: KSpace.sm),
+              child: labelText,
+            ),
+            const SizedBox(height: 2),
+          ],
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: d.metrics.fieldHeight),
+            child: valueRow,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class KEntryFields extends StatelessWidget {
+  const KEntryFields({super.key, required this.fields, this.actions});
+
+  final List<Widget> fields;
+  final Widget? actions;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: KDesign.of(context).profile.touch ? 48 : 40,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  '字段',
+                  style: KDesign.of(context).typography.section,
+                ),
+              ),
+            ),
+            if (actions != null) actions!,
+          ],
         ),
       ),
+      if (fields.isNotEmpty)
+        KDetailSection('字段', showTitle: false, children: fields),
+    ],
+  );
+}
+
+class KEntryMetadata extends StatelessWidget {
+  const KEntryMetadata({super.key, required this.group, required this.tags});
+
+  final Widget group, tags;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final d = KDesign.of(context);
+      final controls = [
+        for (final (label, control) in [('分组', group), ('标签', tags)])
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(label, style: d.typography.workspaceFieldLabel),
+              const SizedBox(height: KSpace.xs),
+              control,
+            ],
+          ),
+      ];
+      if (bounds.maxWidth <= 420 ||
+          MediaQuery.textScalerOf(context).scale(13) > 17) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            controls.first,
+            const SizedBox(height: KSpace.sm),
+            controls.last,
+          ],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: controls.first),
+          const SizedBox(width: KSpace.sm),
+          Expanded(child: controls.last),
+        ],
+      );
+    },
+  );
+}
+
+class KEntryMetadataValue extends StatelessWidget {
+  const KEntryMetadataValue(
+    this.value, {
+    super.key,
+    required this.icon,
+    this.onPressed,
+  });
+
+  final String value;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = KDesign.of(context);
+    final content = Row(
+      children: [
+        Icon(icon, size: 16, color: d.secondary),
+        const SizedBox(width: KSpace.iconLabel),
+        Expanded(
+          child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        if (onPressed != null) const Icon(Icons.keyboard_arrow_down, size: 18),
+      ],
+    );
+    final side = BorderSide(color: d.highContrast ? d.border : d.separator);
+    const padding = EdgeInsets.symmetric(horizontal: KSpace.sm);
+    final size = Size(0, d.metrics.fieldHeight);
+    return KTooltip(
+      message: value,
+      child: onPressed != null
+          ? KTextAction(
+              onPressed: onPressed,
+              style: ButtonStyle(
+                backgroundColor: WidgetStatePropertyAll(d.input),
+                foregroundColor: WidgetStatePropertyAll(d.text),
+                side: WidgetStatePropertyAll(side),
+                minimumSize: WidgetStatePropertyAll(size),
+                padding: const WidgetStatePropertyAll(padding),
+              ),
+              child: content,
+            )
+          : Container(
+              constraints: BoxConstraints(minHeight: size.height),
+              padding: padding,
+              decoration: BoxDecoration(
+                border: Border.fromBorderSide(side),
+                borderRadius: BorderRadius.circular(KRadius.control),
+              ),
+              child: content,
+            ),
     );
   }
 }

@@ -30,6 +30,11 @@ Future<void> trigger(
       await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     case 'create':
       await tester.tap(find.byKey(const Key('new-entry')));
+      if (settle) {
+        await tester.pumpAndSettle();
+        final template = find.byKey(const Key('entry-template-login'));
+        if (template.evaluate().isNotEmpty) await tester.tap(template);
+      }
     case 'history-restore':
       await confirmRestore(tester, settle: settle);
     case 'history-delete':

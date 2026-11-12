@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
+import 'editing_test.dart' show chooseNewEntryTemplate, SyntheticCore, openEntryAction, prepare;
 
 class AccessibleCore extends SyntheticCore {
   int fieldReads = 0;
@@ -61,7 +61,7 @@ void main() {
       try {
         final core = AccessibleCore();
         await prepare(tester, core);
-        await tester.tap(find.byKey(const Key('new-entry')));
+        await chooseNewEntryTemplate(tester);
         await tester.pumpAndSettle();
         for (final pair in const {
           'Title': '标题',

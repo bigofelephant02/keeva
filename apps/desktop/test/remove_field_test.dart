@@ -5,17 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'editing_test.dart' show SyntheticCore, prepare;
+import 'editing_test.dart' show SyntheticCore, openFieldManagement, prepare, revealWorkspaceControl;
 import 'synthetic_macos_host.dart';
 
 Future<void> removeCustom(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('edit-entry-workspace')));
   await tester.pumpAndSettle();
-  await tester.ensureVisible(
-    find.byKey(const Key('workspace-order-Synthetic custom')),
-  );
-  await tester.tap(find.byKey(const Key('workspace-order-Synthetic custom')));
-  await tester.pumpAndSettle();
+  await openFieldManagement(tester);
+  await revealWorkspaceControl(tester, const Key('workspace-remove-Synthetic custom'));
   await tester.tap(find.byKey(const Key('workspace-remove-Synthetic custom')));
   await tester.pumpAndSettle();
 }
