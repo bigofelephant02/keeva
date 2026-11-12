@@ -281,7 +281,7 @@
      Io(#[from] std::io::Error),
 --- a/src/db/save.rs
 +++ b/src/db/save.rs
-@@ -2,7 +2,39 @@
+@@ -2,7 +2,71 @@
  
  use crate::{config::DatabaseVersion, db::Database, DatabaseKey};
  
@@ -300,7 +300,39 @@
 +}
 +
  impl Database {
-+    /// Saves KDBX 4.1 with bounded XML/payload/compression buffers. Errors may
++    /// Checks whether the configured KDBX version can represent this model.
++    pub fn validate_kdbx4_write_version(&self) -> Result<(), DatabaseSaveError> {
++        use crate::db::{CustomDataItem, Entry};
++        use std::collections::HashMap;
++
++        fn timestamped(items: &HashMap<String, CustomDataItem>) -> bool {
++            items.values().any(|item| item.last_modification_time.is_some())
++        }
++
++        fn entry_requires_41(entry: &Entry) -> bool {
++            !entry.quality_check
++                || timestamped(&entry.custom_data)
++                || entry.history.as_ref().is_some_and(|history| {
++                    history.get_entries().iter().any(entry_requires_41)
++                })
++        }
++
++        match self.config.version {
++            DatabaseVersion::KDB4(1) => Ok(()),
++            DatabaseVersion::KDB4(0)
++                if !timestamped(&self.meta.custom_data)
++                    && !self.groups.values().any(|group| {
++                        !group.tags.is_empty() || timestamped(&group.custom_data)
++                    })
++                    && !self.entries.values().any(entry_requires_41)
++                    && !self.custom_icons.values().any(|icon| {
++                        icon.name.is_some() || icon.last_modification_time.is_some()
++                    }) => Ok(()),
++            _ => Err(DatabaseSaveError::UnsupportedVersion),
++        }
++    }
++
++    /// Saves KDBX 4.0 or 4.1 with bounded XML/payload/compression buffers. Errors may
 +    /// leave a partial destination; use a staging writer, never an original file.
 +    pub fn save_kdbx4_limited(
 +        &self,
@@ -321,7 +353,7 @@
      /// Saves the database to the given destination, using the provided key for encryption.
      pub fn save(
          &self,
-@@ -24,6 +56,9 @@
+@@ -24,6 +88,9 @@
  #[derive(Debug, Error)]
  #[non_exhaustive]
  pub enum DatabaseSaveError {
@@ -331,7 +363,7 @@
      /// I/O errors that can occur while writing the database to the destination, such as file system errors
      #[error(transparent)]
      Io(#[from] std::io::Error),
-@@ -48,3 +83,55 @@
+@@ -48,3 +115,55 @@
      #[error("Unsupported database version")]
      UnsupportedVersion,
  }
@@ -2337,23 +2369,36 @@
  pub(crate) fn get_hmac_block_key(block_index: u64, key: &GenericArray<u8, U64>) -> GenericArray<u8, U64> {
 --- a/src/format/kdbx4/dump.rs
 +++ b/src/format/kdbx4/dump.rs
-@@ -28,6 +28,15 @@
+@@ -15,7 +15,6 @@
+             INNER_HEADER_RANDOM_STREAM_KEY,
+         },
+         variant_dictionary::VariantDictionary,
+-        DatabaseVersion,
+     },
+     key::DatabaseKey,
+ };
+@@ -28,10 +27,17 @@
      db_key: &DatabaseKey,
      writer: &mut dyn Write,
  ) -> Result<(), DatabaseSaveError> {
+-    if !matches!(db.config.version, DatabaseVersion::KDB4(1)) {
+-        return Err(DatabaseSaveError::UnsupportedVersion);
+-    }
 +    dump_kdbx4_limited(db, db_key, writer, None)
 +}
-+
+
 +pub(crate) fn dump_kdbx4_limited(
 +    db: &Database,
 +    db_key: &DatabaseKey,
 +    writer: &mut dyn Write,
 +    limits: Option<crate::db::Kdbx4SaveLimits>,
 +) -> Result<(), DatabaseSaveError> {
-     if !matches!(db.config.version, DatabaseVersion::KDB4(1)) {
-         return Err(DatabaseSaveError::UnsupportedVersion);
-     }
-@@ -93,32 +102,52 @@
++    db.validate_kdbx4_write_version()?;
++
+     // generate encryption keys and seeds on the fly when saving
+     let mut master_seed = vec![0; HEADER_MASTER_SEED_SIZE];
+     getrandom::fill(&mut master_seed)?;
+@@ -93,32 +99,52 @@
          .get_cipher(&inner_random_stream_key)?;
  
      // convert database to XML and header attachments
@@ -2380,18 +2425,17 @@
      .dump(&attachments, &mut payload)?;
  
 -    payload.extend(xml);
--
--    let payload_compressed = db
--        .config
--        .compression_config
--        .get_compression()
--        .compress(&payload)?;
 +    payload.write_all(&xml)?;
 +    drop(xml);
 +    drop(attachments);
 +    drop(owned_attachments);
 +    let payload = payload.into_vec();
-+
+
+-    let payload_compressed = db
+-        .config
+-        .compression_config
+-        .get_compression()
+-        .compress(&payload)?;
 +    let compression = db.config.compression_config.get_compression();
 +    let payload_compressed = match limits {
 +        Some(limits) => compression.compress_limited(&payload, limits.compressed_bytes)?,
@@ -2404,11 +2448,10 @@
          .outer_cipher_config
          .get_cipher(&master_key, &outer_iv)?
          .encrypt(&payload_compressed)?;
--
++    drop(payload_compressed);
+
 -    let payload_hmac = hmac_block_stream::write_hmac_block_stream(&payload_encrypted, &hmac_key);
 -    writer.write_all(&payload_hmac)?;
-+    drop(payload_compressed);
-+
 +    if limits.is_some() {
 +        hmac_block_stream::write_hmac_block_stream_to(&payload_encrypted, &hmac_key, writer)?;
 +    } else {
@@ -2418,7 +2461,7 @@
  
      Ok(())
  }
-@@ -162,7 +191,7 @@
+@@ -162,7 +188,7 @@
  impl KDBX4InnerHeader {
      fn dump(
          &self,
@@ -2692,8 +2735,11 @@
              Some(crate::db::Icon::Custom(ci))
          } else {
              self.icon_id.map(crate::db::Icon::BuiltIn)
-@@ -160,7 +162,7 @@
+@@ -158,9 +160,10 @@
+     pub(crate) fn db_to_xml(
+         db: crate::db::EntryRef<'_>,
          inner_encryptor: &mut dyn Cipher,
++        write_quality_check: bool,
      ) -> Result<Self, CryptographyError> {
          let (icon_id, custom_icon_uuid) = match db.icon {
 -            Some(crate::db::Icon::Custom(cid)) => (None, Some(UUID(cid.uuid()))),
@@ -2701,6 +2747,24 @@
              Some(crate::db::Icon::BuiltIn(i)) => (Some(i), None),
              _ => (None, None),
          };
+@@ -200,7 +203,7 @@
+
+         let history = if let Some(h) = db.history.as_ref() {
+             let entries = (0..h.entries.len())
+-                .filter_map(|i| Some(Entry::db_to_xml(db.historical(i)?, inner_encryptor)))
++                .filter_map(|i| Some(Entry::db_to_xml(db.historical(i)?, inner_encryptor, write_quality_check)))
+                 .collect::<Result<Vec<_>, CryptographyError>>()?;
+
+             Some(History { entries })
+@@ -228,7 +231,7 @@
+             auto_type: db.autotype.as_ref().map(|at| at.clone().into()),
+             history,
+             custom_data,
+-            quality_check: Some(db.quality_check),
++            quality_check: write_quality_check.then_some(db.quality_check),
+             previous_parent_group: db.previous_parent_group.map(|g| UUID(g.uuid())),
+         })
+     }
 --- a/src/format/xml_db/group.rs
 +++ b/src/format/xml_db/group.rs
 @@ -89,10 +89,12 @@
@@ -2716,7 +2780,26 @@
              Some(crate::db::Icon::Custom(ci))
          } else {
              self.icon_id.map(crate::db::Icon::BuiltIn)
-@@ -149,7 +151,7 @@
+@@ -131,15 +133,16 @@
+     pub(crate) fn db_to_xml(
+         source: crate::db::GroupRef<'_>,
+         inner_cipher: &mut dyn Cipher,
++        write_quality_check: bool,
+     ) -> Result<Self, CryptographyError> {
+         let mut children = Vec::new();
+
+         for g in source.groups() {
+-            children.push(GroupOrEntry::Group(Group::db_to_xml(g, inner_cipher)?));
++            children.push(GroupOrEntry::Group(Group::db_to_xml(g, inner_cipher, write_quality_check)?));
+         }
+
+         for e in source.entries() {
+-            children.push(GroupOrEntry::Entry(Entry::db_to_xml(e, inner_cipher)?));
++            children.push(GroupOrEntry::Entry(Entry::db_to_xml(e, inner_cipher, write_quality_check)?));
+         }
+
+         let custom_data: Option<crate::format::xml_db::meta::CustomData> = if source.custom_data.is_empty() {
+@@ -149,7 +152,7 @@
          };
  
          let (icon_id, custom_icon_uuid) = match source.icon {
@@ -2860,11 +2943,10 @@
  }
  
  /// Errors that can occur during parsing of the inner XML database of a KDBX file
-@@ -58,6 +87,16 @@
- pub fn to_xml(
+@@ -59,6 +88,16 @@
      db: &crate::db::Database,
      inner_encryptor: &mut dyn Cipher,
-+) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
+ ) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
 +    to_xml_limited(db, inner_encryptor, None)
 +}
 +
@@ -2874,10 +2956,11 @@
 +    db: &crate::db::Database,
 +    inner_encryptor: &mut dyn Cipher,
 +    limit: Option<usize>,
- ) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
++) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
      // The file refers to attachments by their position in the inner header,
      // so the IDs must run 0..n; removing an attachment leaves a gap.
-@@ -69,9 +108,9 @@
+     let renumbered;
+@@ -69,10 +108,10 @@
          &renumbered
      };
      let kdbx = KeePassFile::db_to_xml(db, inner_encryptor)?;
@@ -2885,17 +2968,16 @@
 -        .as_bytes()
 -        .to_vec();
 +    let xml = serialize_xml(&kdbx, limit)?;
-+
+
 +    drop(kdbx);
- 
++
      let mut attachments: Vec<(usize, Value<Vec<u8>>)> = db
          .attachments
-@@ -84,6 +123,67 @@
-     let attachments = attachments.into_iter().map(|(_, data)| data).collect();
- 
+         .iter()
+@@ -86,6 +125,67 @@
      Ok((xml, attachments))
-+}
-+
+ }
+
 +#[cfg(feature = "save_kdbx4")]
 +fn serialize_xml(kdbx: &KeePassFile, limit: Option<usize>) -> Result<Vec<u8>, DatabaseSaveError> {
 +    let xml = if let Some(limit) = limit {
@@ -2955,9 +3037,11 @@
 +    remap_group(&mut kdbx.root.group, &attachments)?;
 +    let xml = serialize_xml(&kdbx, Some(limit))?;
 +    Ok((xml, attachments.into_iter().map(|(_, data)| data).collect()))
- }
- 
++}
++
  #[derive(Debug, Serialize, Deserialize)]
+ #[serde(rename_all = "PascalCase")]
+ struct KeePassFile {
 @@ -99,6 +199,7 @@
          mut self,
          inner_decryptor: &mut dyn Cipher,
@@ -2990,10 +3074,21 @@
  
                  attachments.insert(
                      id,
-@@ -319,8 +428,156 @@
+@@ -222,7 +331,8 @@
+     fn db_to_xml(db: &crate::db::Database, inner_cipher: &mut dyn Cipher) -> Result<Self, CryptographyError> {
+         use crate::format::xml_db::meta::Icon;
+
+-        let group = Group::db_to_xml(db.root(), inner_cipher)?;
++        let write_quality_check = !matches!(db.config.version, crate::config::DatabaseVersion::KDB4(0));
++        let group = Group::db_to_xml(db.root(), inner_cipher, write_quality_check)?;
+
+         let mut meta: Meta = db.meta.clone().into();
+         meta.custom_icons.get_or_insert_default().icons =
+@@ -318,11 +428,159 @@
+ mod tests {
  
      use super::*;
- 
++
 +    #[cfg(feature = "save_kdbx4")]
 +    #[test]
 +    fn keeplune_legacy_xml_gzip_binaries_share_total_budget() {
@@ -3011,11 +3106,11 @@
 +        let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
 +        assert!(parse_xml_limited(source.as_bytes(), &[], &mut *cipher, Some(2048)).is_ok());
 +    }
-+
+
      #[derive(Serialize, Deserialize)]
      struct Test<T>(T);
-+
-+    #[test]
+
+     #[test]
 +    fn keeplune_parse_charge_checks_layout_growth_and_overflow() {
 +        use crate::db::Database;
 +        let base = Database::xml_read_allocation_charge(0, 0, 0).unwrap();
@@ -3144,9 +3239,11 @@
 +            assert!(child.custom_icon_uuid.is_none());
 +        }
 +    }
- 
-     #[test]
++
++    #[test]
      fn test_deserialize_uuid() {
+         let uuid_str = "AAECAwQFBgcICQoLDA0ODw==";
+         let uuid: UUID = quick_xml::de::from_str(uuid_str).unwrap();
 --- a/src/key/mod.rs
 +++ b/src/key/mod.rs
 @@ -129,9 +129,10 @@

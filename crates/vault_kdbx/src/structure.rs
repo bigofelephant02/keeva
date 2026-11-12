@@ -380,6 +380,9 @@ fn stage_model_capturing_creation(
         }
         VaultMutation::RenameGroup { id, name, tags } => {
             if let Some(tags) = tags {
+                if !tags.is_empty() && !document.supports_group_tags() {
+                    return Err(CoreError::UnsupportedFormat);
+                }
                 editing::checked_tags(tags)?;
             }
             (

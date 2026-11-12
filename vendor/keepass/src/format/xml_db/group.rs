@@ -133,15 +133,16 @@ impl Group {
     pub(crate) fn db_to_xml(
         source: crate::db::GroupRef<'_>,
         inner_cipher: &mut dyn Cipher,
+        write_quality_check: bool,
     ) -> Result<Self, CryptographyError> {
         let mut children = Vec::new();
 
         for g in source.groups() {
-            children.push(GroupOrEntry::Group(Group::db_to_xml(g, inner_cipher)?));
+            children.push(GroupOrEntry::Group(Group::db_to_xml(g, inner_cipher, write_quality_check)?));
         }
 
         for e in source.entries() {
-            children.push(GroupOrEntry::Entry(Entry::db_to_xml(e, inner_cipher)?));
+            children.push(GroupOrEntry::Entry(Entry::db_to_xml(e, inner_cipher, write_quality_check)?));
         }
 
         let custom_data: Option<crate::format::xml_db::meta::CustomData> = if source.custom_data.is_empty() {

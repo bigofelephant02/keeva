@@ -15,7 +15,6 @@ use crate::{
             INNER_HEADER_RANDOM_STREAM_KEY,
         },
         variant_dictionary::VariantDictionary,
-        DatabaseVersion,
     },
     key::DatabaseKey,
 };
@@ -37,9 +36,7 @@ pub(crate) fn dump_kdbx4_limited(
     writer: &mut dyn Write,
     limits: Option<crate::db::Kdbx4SaveLimits>,
 ) -> Result<(), DatabaseSaveError> {
-    if !matches!(db.config.version, DatabaseVersion::KDB4(1)) {
-        return Err(DatabaseSaveError::UnsupportedVersion);
-    }
+    db.validate_kdbx4_write_version()?;
 
     // generate encryption keys and seeds on the fly when saving
     let mut master_seed = vec![0; HEADER_MASTER_SEED_SIZE];

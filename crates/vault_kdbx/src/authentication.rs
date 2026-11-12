@@ -189,12 +189,11 @@ mod tests {
             assert!(editable.supports_recovery_save());
             let encoded = editable.encode_session().unwrap();
             assert!(KdbxCodec.unlock(&encoded, "synthetic-edit-quick").is_ok());
-            // Header dispatch only: mutation invalidates authentication and is
-            // not evidence of an authenticated 4.0 read or successful upgrade.
-            let mut old = bytes.clone();
-            old[8..10].copy_from_slice(&0u16.to_le_bytes());
+            // Unknown minor versions cannot use the 4.0 or 4.1 writer.
+            let mut unknown = bytes.clone();
+            unknown[8..10].copy_from_slice(&2u16.to_le_bytes());
             assert!(matches!(
-                EditableKdbxCodec.unlock_with_password_digest(&old, digest),
+                EditableKdbxCodec.unlock_with_password_digest(&unknown, digest),
                 Err(CoreError::UnsupportedFormat)
             ));
         });

@@ -1,15 +1,23 @@
 //! Development data only. These deliberately cheap KDF settings are NOT product defaults.
-use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
+use keepass::{
+    Database, DatabaseKey,
+    config::{DatabaseVersion, KdfConfig},
+    db::fields,
+};
 use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let destination = std::env::args_os()
         .nth(1)
         .ok_or("expected output fixture path")?;
-    let mode = std::env::args().nth(2);
+    let mut options = std::env::args().skip(2);
+    let first = options.next();
+    let four_zero = first.as_deref() == Some("--kdbx-4.0");
+    let mode = if four_zero { options.next() } else { first };
     if mode
         .as_deref()
         .is_some_and(|mode| !matches!(mode, "combo" | "keyfile-only" | "empty-combo"))
+        || options.next().is_some()
     {
         return Err("invalid synthetic fixture mode".into());
     }
@@ -37,6 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         key = key.with_keyfile(&mut xml.as_bytes())?;
     }
     let mut database = Database::new();
+    database.config.version = DatabaseVersion::KDB4(u16::from(!four_zero));
     database.meta.database_name = Some("Synthetic vault".into());
     database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
     for (title, username) in [
@@ -55,6 +64,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .create_new(true)
         .open(destination)?;
     database.save(&mut file, key)?;
-    println!("Created synthetic KDBX 4.1 fixture (development only).");
+    println!(
+        "Created synthetic KDBX 4.{} fixture (development only).",
+        u16::from(!four_zero)
+    );
     Ok(())
 }

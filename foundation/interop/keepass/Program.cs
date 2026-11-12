@@ -757,8 +757,11 @@ partial class Program
     {
         var expected = Load(work, "input.kdbx", mode);
         var actual = Load(work, candidate, mode);
-        // Match Rust UUID byte ordering, not titles, group traversal or histories.
+        // The workspace excludes the enabled recycle bin before UUID sorting.
+        var recycle = expected.RecycleBinEnabled
+            ? expected.RootGroup.FindGroup(expected.RecycleBinUuid, true) : null;
         var entry = expected.RootGroup.GetEntries(true)
+            .Where(e => recycle == null || !e.IsContainedIn(recycle))
             .OrderBy(e => Convert.ToHexString(e.Uuid.UuidBytes), StringComparer.Ordinal).First();
         var edited = actual.RootGroup.FindEntry(entry.Uuid, true);
         if (edited == null || Math.Abs((DateTime.UtcNow - edited.LastModificationTime).TotalMinutes) > 10)

@@ -1,4 +1,6 @@
 import 'package:keeplune/save_conflict_dialog.dart';
+import 'package:keeplune/group_editor_dialog.dart';
+import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune_ui/keeplune_ui.dart' show KButton;
 import 'dart:async';
 import 'dart:convert';
@@ -6146,6 +6148,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.lastMutation?['kind'], 'rename_group');
     expect(core.lastMutation?['tags'], ['GroupTag', 'Other']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('group rename hides tags when the format cannot store them', (
+    tester,
+  ) async {
+    final name = TextEditingController(text: 'Synthetic group');
+    final tags = TextEditingController();
+    addTearDown(name.dispose);
+    addTearDown(tags.dispose);
+    for (final supported in [false, true]) {
+      await tester.pumpWidget(
+        KeeluneAppShell(
+          home: GroupEditorDialog(
+            creating: false,
+            canEditTags: supported,
+            name: name,
+            tags: tags,
+            saving: false,
+            staged: false,
+            error: null,
+            onSave: () {},
+            onCancel: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('group-tags')),
+        supported ? findsOneWidget : findsNothing,
+      );
+      expect(find.byKey(const Key('new-name')), findsOneWidget);
+    }
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

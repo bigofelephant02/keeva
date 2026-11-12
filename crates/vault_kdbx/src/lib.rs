@@ -368,6 +368,12 @@ impl KdbxDocument {
     }
 }
 impl VaultDocument for KdbxDocument {
+    #[cfg(feature = "local-write")]
+    fn supports_group_tags(&self) -> bool {
+        session_codec::WriteVersion::from_header(&self.database.config.version)
+            .is_ok_and(session_codec::WriteVersion::supports_group_tags)
+    }
+
     fn has_quick_unlock_material(&self) -> bool {
         self.authentication.material.is_some()
     }

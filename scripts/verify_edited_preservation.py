@@ -22,7 +22,17 @@ from verify_preservation import check_algorithm_header, normalize
 
 def expected_edit(before_xml, after_xml, full_fields=False):
     expected = ET.fromstring(before_xml)
-    entries = expected.findall('.//Group/Entry')
+    recycle_id = (expected.findtext('Meta/RecycleBinUUID')
+                  if expected.findtext('Meta/RecycleBinEnabled', '').lower() == 'true' else None)
+
+    def active_entries(group):
+        if recycle_id and group.findtext('UUID') == recycle_id:
+            return
+        yield from group.findall('Entry')
+        for child in group.findall('Group'):
+            yield from active_entries(child)
+
+    entries = active_entries(expected.find('Root/Group'))
     target = min(entries, key=lambda entry: base64.b64decode(entry.findtext('UUID')))
     actual = next(entry for entry in ET.fromstring(after_xml).findall('.//Group/Entry') if entry.findtext('UUID') == target.findtext('UUID'))
     snapshot = copy.deepcopy(target)
@@ -69,11 +79,16 @@ def main():
     parser.add_argument('--authorized-directory', action='store_true', help='formal single-file directory adapter with mandatory Core fence')
     parser.add_argument('--recoverable', action='store_true', help='persist draft, lock, fresh-credential recovery and exact candidate save')
     parser.add_argument('--local-product', action='store_true', help='formal Native ABI and production Swift write binding')
+    parser.add_argument('--kdbx-4.0', dest='four_zero', action='store_true',
+                        help='use independent KDBX 4.0 fixtures and verify the saved minor version')
     args = parser.parse_args()
     if args.local_product: args.recoverable = True
     if args.recoverable: args.authorized_directory = True
     if args.authorized_directory: args.staged_fields = True
     if args.staged_fields: args.session_key = True
+    version = b'\x00\x00\x04\x00' if args.four_zero else b'\x01\x00\x04\x00'
+    fixture_command = ('create-four-zero' if args.four_zero
+                       else 'create-fields' if args.staged_fields else 'create')
     engine = json.loads(checked(['python3', 'scripts/verify_keepass_engine.py'], stage='verify independent source/engine').stdout)
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
     features = 'vault_storage/dev-fixtures,vault_kdbx/dev-fixtures' + (',vault_storage/local-write' if args.session_key else '')
@@ -92,8 +107,10 @@ def main():
                     work = Path(temporary) / (profile + '-' + mode)
                     work.mkdir()
                     (work / '.keeplune-interop-fixture').write_bytes(b'synthetic-only-v1\n')
-                    checked([str(SDK), str(DLL), 'create-fields' if args.staged_fields else 'create', str(work), profile, mode], stage='independent rich source')
+                    checked([str(SDK), str(DLL), fixture_command, str(work), profile, mode], stage='independent rich source')
                     original = (work / 'input.kdbx').read_bytes()
+                    if original[8:12] != version:
+                        raise RuntimeError('Independent fixture has an unexpected KDBX version')
                     secret, auth, _ = authentication(mode, work)
                     before_xml = xc_export(XC, work / 'input.kdbx', auth, secret)
                     before_pool = xc_attachments(work / 'input.kdbx', before_xml, auth, secret, work)
@@ -103,6 +120,8 @@ def main():
                         checked([str(ROOT / 'target/release/examples/edit_synthetic_fixture'), str(work), mode, *(['--recoverable'] if args.recoverable else ['--authorized-directory'] if args.authorized_directory else ['--staged-fields'] if args.staged_fields else ['--session-key'] if args.session_key else [])], stage='Core synthetic edit/FD save/backup')
                     output = work / 'rust-edited.kdbx'
                     content = output.read_bytes()
+                    if content[8:12] != version:
+                        raise RuntimeError('Edited candidate did not preserve the KDBX version')
                     check_algorithm_header(content, profile)
                     if profile == 'aes-aes' and mode == 'password':
                         checked([str(ROOT / 'target/release/examples/storage_fault_harness'), str(work / 'input.kdbx'), str(output)], stage='edited candidate 32 actual SIGKILL/recovery points')

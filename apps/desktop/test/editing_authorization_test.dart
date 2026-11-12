@@ -27,6 +27,7 @@ class AuthorizationApi extends SyntheticRustApi {
       revision: BigInt.from(7),
       dirty: true,
       canSave: false,
+      canEditGroupTags: false,
       needsRecovery: false,
       readOnlyReasons: const [],
     );

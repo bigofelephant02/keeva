@@ -86,13 +86,13 @@ def cold_reopen(work, bundle, label, mode="cold-reopen"):
         raise RuntimeError(f"Unexpected {label} outcome: {entries}")
     return entries[0]
 
-def core_case(work, bundle, cli, fixture, mode, checkpoint, cold_mode, expected_name):
+def core_case(work, bundle, cli, fixture, mode, checkpoint, cold_mode, expected_name, label):
     target = work / "synthetic-target.kdbx"
     target.unlink(missing_ok=True)
     shutil.copyfile(fixture, target)
-    report = work / f"{mode}.jsonl"
+    report = work / f"{label}.jsonl"
     subprocess.run(["open", "-W", "-g", "-n", "-a", str(bundle),
-        "--stdout", str(report), "--stderr", str(work / f"{mode}.stderr"),
+        "--stdout", str(report), "--stderr", str(work / f"{label}.stderr"),
         str(target), "--args", mode], timeout=40)
     entries = receipts(report)
     if entries != [checkpoint]:
@@ -101,13 +101,15 @@ def core_case(work, bundle, cli, fixture, mode, checkpoint, cold_mode, expected_
     original_unchanged = at_checkpoint == fixture.read_bytes()
     if original_unchanged != (mode == "core-before"):
         raise RuntimeError(f"Unexpected original-file publication at {mode}")
-    reopened = cold_reopen(work, bundle, f"{mode}-cold", cold_mode)
+    reopened = cold_reopen(work, bundle, f"{label}-cold", cold_mode)
     expected = ({"draft_recovered_and_saved": True} if mode == "core-before"
                 else {"published_draft_recognized": True})
     if reopened != expected:
         raise RuntimeError(f"Unexpected {mode} cold outcome: {reopened}")
     if (target.read_bytes() == at_checkpoint) != (mode != "core-before"):
         raise RuntimeError(f"Unexpected rewrite during {mode} cold reopen")
+    if target.read_bytes()[8:12] != fixture.read_bytes()[8:12]:
+        raise RuntimeError(f"Original KDBX version changed during {mode}")
     exported = subprocess.run([cli, "export", "-q", str(target)], input=b"fixture-only\n",
         capture_output=True, check=True).stdout
     if f"<DatabaseName>{expected_name}</DatabaseName>".encode() not in exported:
@@ -169,13 +171,18 @@ def main():
         results["cold-reopen-read-only"] = cold_reopen(work, bundle, "cold-reopen-read-only")
         results["bookmark"] = run_case(work, bundle, args.keepassxc, "bookmark", initial, candidate, external)
         results["cold-reopen"] = cold_reopen(work, bundle, "cold-reopen")
-        fixture = work / "rust-fixture.kdbx"
-        checked(str(args.fixture_maker), str(fixture))
-        for mode, checkpoint, cold, name in [
-                ("core-normal", {"two_saves": True}, "core-reopen", "Synthetic second selected-file save"),
-                ("core-before", {"interrupted": "durable-draft"}, "core-resume", "Synthetic selected-file save"),
-                ("core-after", {"interrupted": "before-bookmark-refresh"}, "core-reopen", "Synthetic selected-file save")]:
-            results[mode] = core_case(work, bundle, args.keepassxc, fixture, mode, checkpoint, cold, name)
+        for minor, options in ((1, []), (0, ["--kdbx-4.0"])):
+            fixture = work / f"rust-fixture-4.{minor}.kdbx"
+            checked(str(args.fixture_maker), str(fixture), *options)
+            if fixture.read_bytes()[8:12] != bytes((minor, 0, 4, 0)):
+                raise RuntimeError("Synthetic fixture maker emitted the wrong KDBX version")
+            for mode, checkpoint, cold, name in [
+                    ("core-normal", {"two_saves": True}, "core-reopen", "Synthetic second selected-file save"),
+                    ("core-before", {"interrupted": "durable-draft"}, "core-resume", "Synthetic selected-file save"),
+                    ("core-after", {"interrupted": "before-bookmark-refresh"}, "core-reopen", "Synthetic selected-file save")]:
+                label = mode if minor == 1 else f"{mode}-4.0"
+                results[label] = core_case(
+                    work, bundle, args.keepassxc, fixture, mode, checkpoint, cold, name, label)
         (work / "results.json").write_text(json.dumps(results, indent=2) + "\n")
         for key, writable, renewed in [("cold-reopen", True, False),
                 ("cold-reopen-after-interruption", True, True), ("cold-reopen-read-only", False, True)]:

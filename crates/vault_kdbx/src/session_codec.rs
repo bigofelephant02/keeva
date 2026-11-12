@@ -78,15 +78,39 @@ impl SessionKey {
 /// Formal writable-model codec, not enabled in Native until storage/recovery
 /// qualification. Accepts ordinary credentials, never fixed fixture passwords.
 pub struct EditableKdbxCodec;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum WriteVersion {
+    V4_0,
+    V4_1,
+}
+
+impl WriteVersion {
+    pub(super) fn from_header(version: &DatabaseVersion) -> Result<Self, CoreError> {
+        match version {
+            DatabaseVersion::KDB4(0) => Ok(Self::V4_0),
+            DatabaseVersion::KDB4(1) => Ok(Self::V4_1),
+            _ => Err(CoreError::UnsupportedFormat),
+        }
+    }
+
+    pub(super) fn supports_group_tags(self) -> bool {
+        match self {
+            Self::V4_0 => false,
+            Self::V4_1 => true,
+        }
+    }
+}
+
 impl VaultCodec for EditableKdbxCodec {
     fn unlock_with_password_digest(
         &self,
         input: &[u8],
         digest: &[u8],
     ) -> Result<Box<dyn VaultDocument>, CoreError> {
-        qualify_input(input)?;
+        let version = qualify_input(input)?;
         let key = SessionKey::from_password_digest(authentication::digest(digest)?);
-        let mut document = decode_editable(input, key)?;
+        let mut document = decode_editable(input, key, version)?;
         document.authentication = authentication::Authentication::quick();
         Ok(Box::new(document))
     }
@@ -105,36 +129,43 @@ impl VaultCodec for EditableKdbxCodec {
         input: &[u8],
         credentials: UnlockCredentials<'_>,
     ) -> Result<Box<dyn VaultDocument>, CoreError> {
-        qualify_input(input)?;
+        let version = qualify_input(input)?;
         let authentication = authentication::Authentication::primary(&credentials)?;
         let key = SessionKey::new(&credentials)?;
-        let mut document = decode_editable(input, key)?;
+        let mut document = decode_editable(input, key, version)?;
         document.authentication = authentication;
         Ok(Box::new(document))
     }
 }
-fn qualify_input(input: &[u8]) -> Result<(), CoreError> {
+fn qualify_input(input: &[u8]) -> Result<WriteVersion, CoreError> {
     if input.len() > MAX_DATABASE_BYTES {
         return Err(CoreError::ResourceLimit);
     }
-    let version = Database::get_version(&mut &input[..]).map_err(map_error)?;
-    if !matches!(version, DatabaseVersion::KDB4(1)) {
-        return Err(CoreError::UnsupportedFormat);
-    }
-    Ok(())
+    WriteVersion::from_header(&Database::get_version(&mut &input[..]).map_err(map_error)?)
 }
-fn decode_editable(input: &[u8], key: SessionKey) -> Result<KdbxDocument, CoreError> {
+fn decode_editable(
+    input: &[u8],
+    key: SessionKey,
+    version: WriteVersion,
+) -> Result<KdbxDocument, CoreError> {
     let mut document = key.decode(input)?;
-    if !matches!(document.database.config.version, DatabaseVersion::KDB4(1))
-        || document.restrictions != [ReadOnlyReason::FormatNotFullyValidated]
-    {
-        return Err(CoreError::UnsupportedFormat);
-    }
+    validate_write_document(&document, version)?;
     document.session_key = Some(key);
     Ok(document)
 }
 
+fn validate_write_document(document: &KdbxDocument, version: WriteVersion) -> Result<(), CoreError> {
+    if WriteVersion::from_header(&document.database.config.version)? != version
+        || document.restrictions != [ReadOnlyReason::FormatNotFullyValidated]
+        || document.database.validate_kdbx4_write_version().is_err()
+    {
+        return Err(CoreError::UnsupportedFormat);
+    }
+    Ok(())
+}
+
 pub(super) fn encode(document: &KdbxDocument) -> Result<Vec<u8>, CoreError> {
+    let version = WriteVersion::from_header(&document.database.config.version)?;
     let key = document
         .session_key
         .as_ref()
@@ -148,9 +179,7 @@ pub(super) fn encode(document: &KdbxDocument) -> Result<Vec<u8>, CoreError> {
         || {},
     )?;
     let verified = key.decode(&bytes)?;
-    if verified.restrictions != [ReadOnlyReason::FormatNotFullyValidated] {
-        return Err(CoreError::UnsupportedFormat);
-    }
+    validate_write_document(&verified, version)?;
     Ok(bytes)
 }
 
@@ -189,8 +218,11 @@ mod tests {
     }
     #[test]
     fn core_session_key_repeated_saves_all_credential_modes_and_lock_revocation() {
-        for mode in 0..4 {
-            let encrypted = fixture(mode, DatabaseVersion::KDB4(1));
+        for (minor, mode) in [0, 1]
+            .into_iter()
+            .flat_map(|minor| (0..4).map(move |mode| (minor, mode)))
+        {
+            let encrypted = fixture(mode, DatabaseVersion::KDB4(minor));
             let storage = MemoryStorage::default();
             storage.commit("session", &encrypted, None).unwrap();
             let mut observed = storage.read_snapshot("session").unwrap();
@@ -218,6 +250,10 @@ mod tests {
                     .commit("session", plan.encrypted(), Some(plan.expected))
                     .unwrap();
                 observed = storage.read_snapshot("session").unwrap();
+                assert_eq!(
+                    Database::get_version(&mut observed.bytes.as_slice()).unwrap(),
+                    DatabaseVersion::KDB4(minor)
+                );
                 let status = host
                     .save_complete(
                         plan.ticket,
@@ -249,7 +285,7 @@ mod tests {
         }
     }
     #[test]
-    fn ordinary_reader_stays_read_only_and_four_zero_requires_explicit_upgrade() {
+    fn ordinary_reader_stays_read_only_and_unknown_minor_has_no_writer() {
         let encrypted = fixture(0, DatabaseVersion::KDB4(1));
         let model = KdbxCodec
             .unlock(&encrypted, "synthetic-session-password")
@@ -259,13 +295,39 @@ mod tests {
             Err(CoreError::UnsupportedFormat)
         ));
         // Header dispatch only; changing version invalidates authentication.
-        // Independent existing 4.0 read fixtures remain separately validated.
-        let mut old = encrypted.clone();
-        old[8..10].copy_from_slice(&0u16.to_le_bytes());
+        let mut unknown = encrypted;
+        unknown[8..10].copy_from_slice(&2u16.to_le_bytes());
         assert!(matches!(
-            EditableKdbxCodec.unlock(&old, "synthetic-session-password"),
+            EditableKdbxCodec.unlock(&unknown, "synthetic-session-password"),
             Err(CoreError::UnsupportedFormat)
         ));
+    }
+    #[test]
+    fn group_tag_capability_matches_staged_write() {
+        for minor in [0, 1] {
+            let encrypted = fixture(0, DatabaseVersion::KDB4(minor));
+            let model = EditableKdbxCodec
+                .unlock(&encrypted, "synthetic-session-password")
+                .unwrap();
+            let (_, groups) = model.groups(0, 1).unwrap();
+            let id = &groups[0].id;
+            let with_tags = model.stage_mutation(vault_domain::VaultMutation::RenameGroup {
+                id,
+                name: "Renamed group",
+                tags: Some(&["synthetic tag".into()]),
+            });
+            assert_eq!(model.supports_group_tags(), minor == 1);
+            if minor == 0 {
+                assert!(matches!(with_tags, Err(CoreError::UnsupportedFormat)));
+            } else {
+                assert!(with_tags.is_ok());
+            }
+            assert!(model.stage_mutation(vault_domain::VaultMutation::RenameGroup {
+                id,
+                name: "Renamed group",
+                tags: None,
+            }).is_ok());
+        }
     }
     fn setup_edit(
         mode: u8,

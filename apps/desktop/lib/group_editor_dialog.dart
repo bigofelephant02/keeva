@@ -13,6 +13,7 @@ class GroupEditorDialog extends StatelessWidget {
   const GroupEditorDialog({
     super.key,
     required this.creating,
+    required this.canEditTags,
     required this.name,
     required this.tags,
     required this.saving,
@@ -22,7 +23,7 @@ class GroupEditorDialog extends StatelessWidget {
     required this.onCancel,
   });
 
-  final bool creating, saving, staged;
+  final bool creating, canEditTags, saving, staged;
   final TextEditingController name, tags;
   final String? error;
   final VoidCallback? onSave, onCancel;
@@ -102,7 +103,7 @@ class GroupEditorDialog extends StatelessWidget {
                       ),
               ),
             ),
-            if (!creating) ...[
+            if (!creating && canEditTags) ...[
               const SizedBox(height: 12),
               KTextInput(
                 key: const Key('group-tags'),
@@ -184,6 +185,7 @@ Widget groupEditorMutation({
   required String? parent,
   required TextEditingController name,
   required TextEditingController tags,
+  required bool canEditTags,
   required bool Function() isCurrent,
   required bool Function() isStaged,
   required bool Function() retryBlocked,
@@ -204,6 +206,7 @@ Widget groupEditorMutation({
       const unconfirmed = '无法确认修改结果，请关闭后重新打开密码库核对';
       return GroupEditorDialog(
         creating: id == null,
+        canEditTags: canEditTags,
         name: name,
         tags: tags,
         saving: saving,
@@ -235,7 +238,7 @@ Widget groupEditorMutation({
                       id: id,
                       parent: id == null ? parent : null,
                       name: name.text,
-                      tags: id == null
+                      tags: id == null || !canEditTags
                           ? null
                           : tags.text
                                 .split(RegExp(r'[,，]'))

@@ -76,6 +76,8 @@ pub(super) fn encode_with_key(
         .map_err(|error| {
             if output.limit_hit || matches!(error, keepass::db::DatabaseSaveError::ResourceLimit) {
                 CoreError::ResourceLimit
+            } else if matches!(error, keepass::db::DatabaseSaveError::UnsupportedVersion) {
+                CoreError::UnsupportedFormat
             } else {
                 CoreError::InvalidDatabase
             }

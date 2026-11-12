@@ -4455,15 +4455,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return BridgeSessionWriteState(
       epoch: dco_decode_u_64(arr[0]),
       revision: dco_decode_u_64(arr[1]),
       dirty: dco_decode_bool(arr[2]),
       canSave: dco_decode_bool(arr[3]),
-      needsRecovery: dco_decode_bool(arr[4]),
-      readOnlyReasons: dco_decode_list_bridge_read_only_reason(arr[5]),
+      canEditGroupTags: dco_decode_bool(arr[4]),
+      needsRecovery: dco_decode_bool(arr[5]),
+      readOnlyReasons: dco_decode_list_bridge_read_only_reason(arr[6]),
     );
   }
 
@@ -6079,6 +6080,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_revision = sse_decode_u_64(deserializer);
     var var_dirty = sse_decode_bool(deserializer);
     var var_canSave = sse_decode_bool(deserializer);
+    var var_canEditGroupTags = sse_decode_bool(deserializer);
     var var_needsRecovery = sse_decode_bool(deserializer);
     var var_readOnlyReasons = sse_decode_list_bridge_read_only_reason(
       deserializer,
@@ -6088,6 +6090,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       revision: var_revision,
       dirty: var_dirty,
       canSave: var_canSave,
+      canEditGroupTags: var_canEditGroupTags,
       needsRecovery: var_needsRecovery,
       readOnlyReasons: var_readOnlyReasons,
     );
@@ -7725,6 +7728,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.revision, serializer);
     sse_encode_bool(self.dirty, serializer);
     sse_encode_bool(self.canSave, serializer);
+    sse_encode_bool(self.canEditGroupTags, serializer);
     sse_encode_bool(self.needsRecovery, serializer);
     sse_encode_list_bridge_read_only_reason(self.readOnlyReasons, serializer);
   }

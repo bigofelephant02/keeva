@@ -12,7 +12,12 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
+        Self::with_minor(1)
+    }
+
+    fn with_minor(minor: u16) -> Self {
         let mut db = keepass::db::Database::new();
+        db.config.version = keepass::config::DatabaseVersion::KDB4(minor);
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
         #[cfg(feature = "local-product")]
         let id;
@@ -86,6 +91,19 @@ fn gate() -> std::sync::MutexGuard<'static, ()> {
     crate::ABI_TEST_GATE
         .lock()
         .unwrap_or_else(|p| p.into_inner())
+}
+#[cfg(feature = "local-product")]
+#[test]
+fn group_tag_capability_is_independent_of_versioned_file_write_access() {
+    let _gate = gate();
+    for minor in [0, 1] {
+        let fixture = Fixture::with_minor(minor);
+        assert!(!fixture.query().unwrap().can_edit_group_tags);
+        fixture.attach();
+        let state = fixture.query().unwrap();
+        assert!(state.can_save);
+        assert_eq!(state.can_edit_group_tags, minor == 1);
+    }
 }
 #[test]
 fn read_only_session_needs_no_writer_or_platform_scope() {

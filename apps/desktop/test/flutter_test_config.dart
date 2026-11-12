@@ -1574,6 +1574,7 @@ class SyntheticRustApi implements RustLibApi {
       revision: BigInt.from(state?['revision'] as int? ?? 0),
       dirty: state?['dirty'] == true,
       canSave: state?['authorized'] == true,
+      canEditGroupTags: state?['authorized'] == true,
       needsRecovery: state?['needsRecovery'] == true,
       readOnlyReasons: const [],
     );

@@ -331,7 +331,8 @@ impl KeePassFile {
     fn db_to_xml(db: &crate::db::Database, inner_cipher: &mut dyn Cipher) -> Result<Self, CryptographyError> {
         use crate::format::xml_db::meta::Icon;
 
-        let group = Group::db_to_xml(db.root(), inner_cipher)?;
+        let write_quality_check = !matches!(db.config.version, crate::config::DatabaseVersion::KDB4(0));
+        let group = Group::db_to_xml(db.root(), inner_cipher, write_quality_check)?;
 
         let mut meta: Meta = db.meta.clone().into();
         meta.custom_icons.get_or_insert_default().icons =

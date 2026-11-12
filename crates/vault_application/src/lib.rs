@@ -44,6 +44,7 @@ use vault_domain::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionWriteState {
     pub status: WriteStatus,
+    pub can_edit_group_tags: bool,
     pub dirty: bool,
     pub needs_recovery: bool,
 }
@@ -80,6 +81,10 @@ pub trait QuickUnlockMaterial: Send {
 }
 
 pub trait VaultDocument: Send {
+    fn supports_group_tags(&self) -> bool {
+        false
+    }
+
     fn has_quick_unlock_material(&self) -> bool {
         false
     }
@@ -953,13 +958,13 @@ impl CoreHost {
         let document = self.document(token)?;
         // Model work never holds the host lifecycle mutex. Encoding will use
         // this same model mutex; lock/revoke must remain able to advance epochs.
-        let (restrictions, writer) = {
+        let (restrictions, writer, supports_group_tags) = {
             let model = document.lock().map_err(|_| CoreError::Internal)?;
             #[cfg(feature = "local-write")]
             let writer = model.supports_recovery_save();
             #[cfg(not(feature = "local-write"))]
             let writer = false;
-            (model.format_restrictions(), writer)
+            (model.format_restrictions(), writer, model.supports_group_tags())
         };
         let state = self.state()?;
         let session = state
@@ -1006,13 +1011,15 @@ impl CoreHost {
         let dirty = session.revision != session.saved_revision || uncertain;
         #[cfg(not(any(test, feature = "dev-fixtures", feature = "local-write")))]
         let dirty = uncertain;
+        let can_save = writer && authorized && session.source.is_some() && reasons.is_empty();
         Ok(SessionWriteState {
             status: WriteStatus {
                 epoch: session.epoch,
                 revision: session.revision,
-                can_save: writer && authorized && session.source.is_some() && reasons.is_empty(),
+                can_save,
                 read_only_reasons: reasons,
             },
+            can_edit_group_tags: can_save && supports_group_tags,
             dirty,
             needs_recovery,
         })

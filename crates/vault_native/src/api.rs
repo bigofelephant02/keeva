@@ -287,6 +287,7 @@ pub struct BridgeSessionWriteState {
     pub revision: u64,
     pub dirty: bool,
     pub can_save: bool,
+    pub can_edit_group_tags: bool,
     pub needs_recovery: bool,
     pub read_only_reasons: Vec<BridgeReadOnlyReason>,
 }

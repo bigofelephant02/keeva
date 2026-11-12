@@ -160,6 +160,7 @@ impl Entry {
     pub(crate) fn db_to_xml(
         db: crate::db::EntryRef<'_>,
         inner_encryptor: &mut dyn Cipher,
+        write_quality_check: bool,
     ) -> Result<Self, CryptographyError> {
         let (icon_id, custom_icon_uuid) = match db.icon {
             Some(crate::db::Icon::Custom(cid)) => (db.custom_icon_fallback, Some(UUID(cid.uuid()))),
@@ -202,7 +203,7 @@ impl Entry {
 
         let history = if let Some(h) = db.history.as_ref() {
             let entries = (0..h.entries.len())
-                .filter_map(|i| Some(Entry::db_to_xml(db.historical(i)?, inner_encryptor)))
+                .filter_map(|i| Some(Entry::db_to_xml(db.historical(i)?, inner_encryptor, write_quality_check)))
                 .collect::<Result<Vec<_>, CryptographyError>>()?;
 
             Some(History { entries })
@@ -230,7 +231,7 @@ impl Entry {
             auto_type: db.autotype.as_ref().map(|at| at.clone().into()),
             history,
             custom_data,
-            quality_check: Some(db.quality_check),
+            quality_check: write_quality_check.then_some(db.quality_check),
             previous_parent_group: db.previous_parent_group.map(|g| UUID(g.uuid())),
         })
     }

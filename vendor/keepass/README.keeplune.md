@@ -133,3 +133,10 @@ all three explicitly enumerated added files. No codec source or upstream
 fingerprint was changed by this refresh. `verify_vendor.py` rejects unknown or
 missing files both in this directory and after reverse/replay; adding one path
 to the reviewed additions list does not exempt any other path.
+
+The shared KDBX 4 writer accepts 4.0 and 4.1 and writes the configured minor
+version before calculating the header hashes. For 4.0 it omits the default
+password-quality element and refuses models with non-default quality flags,
+group tags, or custom-icon/custom-data metadata requiring 4.1. Existing previous
+parent references remain representable in both versions. The bounded writer
+uses the same size limits and encryption path for both versions.

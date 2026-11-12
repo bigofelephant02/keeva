@@ -253,6 +253,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
   String? readOnlyReason;
+  bool canEditGroupTags = false;
   WindowNavigation get navigation => ref.read(windowNavigationProvider);
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
@@ -1483,6 +1484,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     dirty = false;
     authorized = false;
     readOnlyReason = null;
+    canEditGroupTags = false;
     recovery = VaultRecoveryStatus.none;
     entryList.reset();
     clearSelection();
@@ -2809,6 +2811,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       dirty = state.dirty;
       authorized = state.canSave && !state.needsRecovery;
       readOnlyReason = writeAccessExplanation(state);
+      canEditGroupTags = state.canEditGroupTags;
     });
   }
 
@@ -3174,6 +3177,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       parent: parentID,
       name: controller,
       tags: tagsController,
+      canEditTags: canEditGroupTags,
       isCurrent: () => mounted && started == operation && route.isActive,
       isStaged: () => staged,
       retryBlocked: () => coordinator.retryBlocked,

@@ -2381,6 +2381,7 @@ class BridgeSessionWriteState {
   final BigInt revision;
   final bool dirty;
   final bool canSave;
+  final bool canEditGroupTags;
   final bool needsRecovery;
   final List<BridgeReadOnlyReason> readOnlyReasons;
 
@@ -2389,6 +2390,7 @@ class BridgeSessionWriteState {
     required this.revision,
     required this.dirty,
     required this.canSave,
+    required this.canEditGroupTags,
     required this.needsRecovery,
     required this.readOnlyReasons,
   });
@@ -2399,6 +2401,7 @@ class BridgeSessionWriteState {
       revision.hashCode ^
       dirty.hashCode ^
       canSave.hashCode ^
+      canEditGroupTags.hashCode ^
       needsRecovery.hashCode ^
       readOnlyReasons.hashCode;
 
@@ -2411,6 +2414,7 @@ class BridgeSessionWriteState {
           revision == other.revision &&
           dirty == other.dirty &&
           canSave == other.canSave &&
+          canEditGroupTags == other.canEditGroupTags &&
           needsRecovery == other.needsRecovery &&
           readOnlyReasons == other.readOnlyReasons;
 }

@@ -17,7 +17,39 @@ pub struct Kdbx4SaveLimits {
 }
 
 impl Database {
-    /// Saves KDBX 4.1 with bounded XML/payload/compression buffers. Errors may
+    /// Checks whether the configured KDBX version can represent this model.
+    pub fn validate_kdbx4_write_version(&self) -> Result<(), DatabaseSaveError> {
+        use crate::db::{CustomDataItem, Entry};
+        use std::collections::HashMap;
+
+        fn timestamped(items: &HashMap<String, CustomDataItem>) -> bool {
+            items.values().any(|item| item.last_modification_time.is_some())
+        }
+
+        fn entry_requires_41(entry: &Entry) -> bool {
+            !entry.quality_check
+                || timestamped(&entry.custom_data)
+                || entry.history.as_ref().is_some_and(|history| {
+                    history.get_entries().iter().any(entry_requires_41)
+                })
+        }
+
+        match self.config.version {
+            DatabaseVersion::KDB4(1) => Ok(()),
+            DatabaseVersion::KDB4(0)
+                if !timestamped(&self.meta.custom_data)
+                    && !self.groups.values().any(|group| {
+                        !group.tags.is_empty() || timestamped(&group.custom_data)
+                    })
+                    && !self.entries.values().any(entry_requires_41)
+                    && !self.custom_icons.values().any(|icon| {
+                        icon.name.is_some() || icon.last_modification_time.is_some()
+                    }) => Ok(()),
+            _ => Err(DatabaseSaveError::UnsupportedVersion),
+        }
+    }
+
+    /// Saves KDBX 4.0 or 4.1 with bounded XML/payload/compression buffers. Errors may
     /// leave a partial destination; use a staging writer, never an original file.
     pub fn save_kdbx4_limited(
         &self,

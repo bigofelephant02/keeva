@@ -4092,6 +4092,7 @@ impl SseDecode for crate::api::BridgeSessionWriteState {
         let mut var_revision = <u64>::sse_decode(deserializer);
         let mut var_dirty = <bool>::sse_decode(deserializer);
         let mut var_canSave = <bool>::sse_decode(deserializer);
+        let mut var_canEditGroupTags = <bool>::sse_decode(deserializer);
         let mut var_needsRecovery = <bool>::sse_decode(deserializer);
         let mut var_readOnlyReasons =
             <Vec<crate::api::BridgeReadOnlyReason>>::sse_decode(deserializer);
@@ -4100,6 +4101,7 @@ impl SseDecode for crate::api::BridgeSessionWriteState {
             revision: var_revision,
             dirty: var_dirty,
             can_save: var_canSave,
+            can_edit_group_tags: var_canEditGroupTags,
             needs_recovery: var_needsRecovery,
             read_only_reasons: var_readOnlyReasons,
         };
@@ -6447,6 +6449,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeSessionWriteState {
             self.revision.into_into_dart().into_dart(),
             self.dirty.into_into_dart().into_dart(),
             self.can_save.into_into_dart().into_dart(),
+            self.can_edit_group_tags.into_into_dart().into_dart(),
             self.needs_recovery.into_into_dart().into_dart(),
             self.read_only_reasons.into_into_dart().into_dart(),
         ]
@@ -7820,6 +7823,7 @@ impl SseEncode for crate::api::BridgeSessionWriteState {
         <u64>::sse_encode(self.revision, serializer);
         <bool>::sse_encode(self.dirty, serializer);
         <bool>::sse_encode(self.can_save, serializer);
+        <bool>::sse_encode(self.can_edit_group_tags, serializer);
         <bool>::sse_encode(self.needs_recovery, serializer);
         <Vec<crate::api::BridgeReadOnlyReason>>::sse_encode(self.read_only_reasons, serializer);
     }
