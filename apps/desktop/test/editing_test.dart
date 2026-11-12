@@ -38,7 +38,7 @@ class SyntheticCore {
   int opens = 0, saves = 0, discards = 0, reloads = 0;
   int discardPreparations = 0, discardScopeCloses = 0;
   int abandonedUnlocks = 0, revokedUnlocks = 0;
-  bool existingUnlockGrant = false, failUnlockObserver = false;
+  bool existingUnlockGrant = true, failUnlockObserver = false;
   int unlockWriterAdmissions = 0;
   String? ordinaryUnlockTicket, restoreUnlockTicket;
   bool conflictSave = false;

@@ -8,6 +8,8 @@ Dashboard 侧栏收放、只读收藏和列表分段已按 [确认稿](../design
 
 Dashboard 后续修复调整了共享排序菜单、压缩了侧栏身份区，并把标签筛选改为从当前库已有标签中选择。目录从 Rust 会话读取，待用户验证。
 
+macOS 普通打开自动复用已有、仍指向所选文件的目录授权。Flutter 由 Rust 会话确认可保存后才启用编辑，并显示只读原因。已实现，待用户验证。首次仅选文件的写回仍需在合成 KDBX 上验证安全替换、外部修改冲突、故障恢复和独立客户端重开，再按 F2 放行。
+
 继续沿 Flutter 交互、Rust 业务、平台原子能力的边界推进。缺失能力保留明确的错误和 TODO；不可绕过文件授权、事务和撤销门禁。平台验证以用户要求为准，构建与启动记录不替代产品验收。
 
 逐次实现与证据见 [进度记录](progress.md)。旧交接及旧「当前实现」汇总见 [历史交接](../archive/specification-history/AGENT_HANDOFF.md) 和 [2026-11-02 快照](../archive/specification-history/current-implementation.md)。

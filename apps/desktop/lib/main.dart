@@ -252,6 +252,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   List<TextEditingController> structureControllers = [];
   List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
+  String? readOnlyReason;
   WindowNavigation get navigation => ref.read(windowNavigationProvider);
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
@@ -636,7 +637,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCommandCurrent: current,
       ),
       onWriteAuthorizationChanged: (canSave) {
-        if (mounted) setState(() => authorized = canSave);
+        if (mounted && current()) {
+          setState(() {
+            authorized = canSave;
+            readOnlyReason = canSave ? null : '当前会话无法安全保存到原文件。';
+          });
+        }
       },
     );
   }
@@ -651,7 +657,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   RustVaultWorkspaceAccess? get workspaceAccess =>
       mounted ? sessionController.workspace : null;
 
-  bool get canWriteVault => workspaceAccess?.writeAccess != null;
+  bool get canWriteVault => authorized && workspaceAccess?.writeAccess != null;
 
   List<Map<String, dynamic>> get entries => entryList.entries;
   final Set<String> favoriteIDs = {};
@@ -1221,7 +1227,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         isCurrent: current,
         prepare: () async {
           await loadEntryMetadata();
-          if (!current() || (access.writeAccess == null && access.authorizeWrite == null)) return;
+          if (!current()) return;
           try {
             await refreshEditingState();
           } on PlatformException catch (failure) {
@@ -1474,6 +1480,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
     dirty = false;
     authorized = false;
+    readOnlyReason = null;
     recovery = VaultRecoveryStatus.none;
     entryList.reset();
     clearSelection();
@@ -2782,7 +2789,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() {
       dirty = state.dirty;
       authorized = state.canSave && !state.needsRecovery;
+      readOnlyReason = writeAccessExplanation(state);
     });
+  }
+
+  String? writeAccessExplanation(BridgeSessionWriteState state) {
+    if (state.needsRecovery) return '上次保存尚待恢复，请重新打开密码库。';
+    if (state.canSave) return null;
+    if (state.readOnlyReasons.any(const {
+      BridgeReadOnlyReason.formatNotFullyValidated,
+      BridgeReadOnlyReason.unmodeledData,
+      BridgeReadOnlyReason.ambiguousKeys,
+      BridgeReadOnlyReason.unresolvedReferences,
+    }.contains)) {
+      return '当前密码库包含暂不支持安全写入的内容。';
+    }
+    if (state.readOnlyReasons.contains(BridgeReadOnlyReason.writePermissionRequired)) {
+      return '当前会话没有将修改安全保存到原文件的权限。';
+    }
+    return '当前密码库无法安全保存到原文件。';
   }
 
   Future<void> saveSubmittedChangesForTask(
@@ -3698,7 +3723,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       try {
         final granted = await authorizeWorkspaceEditing(current);
         if (!valid() || granted != true) return;
-        setState(() => authorized = true);
+        await refreshEditingState();
       } on PlatformException catch (error) {
         if (valid())
           setState(() => this.error = credentialsErrorMessage(error));
@@ -4297,7 +4322,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       editable: canWriteVault,
       editTooltip: canWriteVault
           ? '编辑条目'
-          : '当前密码库为只读，无法编辑条目',
+          : readOnlyReason ?? '当前密码库为只读，无法编辑条目',
       inspector: inspector,
       access: access,
       entryId: id,
@@ -4365,6 +4390,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       heading: VaultSidebarIdentity(
         title: title,
         writable: writable,
+        accessExplanation: writable ? null : readOnlyReason,
         compact: layout.sidebarCollapsed,
       ),
       footer: [

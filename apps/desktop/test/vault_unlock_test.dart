@@ -166,6 +166,18 @@ void main() {
     },
   );
   testWidgets(
+    'ordinary unlock without a writer keeps browsing available in read-only mode',
+    (tester) async {
+      final core = SyntheticCore()..existingUnlockGrant = false;
+      await prepare(tester, core);
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+      expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
+      expect(core.unlockWriterAdmissions, 0);
+      expect(core.authorizations, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
     'ordinary read-only unlock never binds a writer from an existing grant',
     (tester) async {
       final core = SyntheticCore()

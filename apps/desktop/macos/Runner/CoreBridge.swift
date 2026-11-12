@@ -203,6 +203,37 @@ class CoreBridge {
         let workspace: NativeRecoveryWorkspace
         let id: Data
     }
+
+    // A restored grant stays owned by the in-flight selection until it is
+    // published. Cancellation discards it without touching the live grant.
+    private final class RestoredSelectionWriter {
+        private var location: NewLocation?
+
+        init(_ location: NewLocation) { self.location = location }
+
+        func take() -> NewLocation? {
+            defer { location = nil }
+            return location
+        }
+
+        deinit { location?.access.shutdown() }
+    }
+
+    private static func restoreSelectionWriter(_ stored: Data, for url: URL) throws -> NewLocation {
+        let bookmark = try DirectoryWriteBookmark.restore(stored)
+        let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
+        guard selected.url.standardizedFileURL == url.standardizedFileURL else {
+            throw FileAccessFailure.invalidGrant
+        }
+        let writes = NativeWriteDirectoryAccess()
+        do {
+            let capability = try writes.openBookmark(bookmark)
+            return NewLocation(url: url, access: writes, capability: capability, bookmark: bookmark)
+        } catch {
+            writes.shutdown()
+            throw error
+        }
+    }
     // The main thread owns the active intent. A worker may only use its
     // captured intent to publish an already prepared namespace operation.
     private final class LocationIntent: @unchecked Sendable {
@@ -725,16 +756,17 @@ class CoreBridge {
             finish(failure(error))
             return
         }
-        work(finish, publish: { _ in
+        work(finish, publish: { payload in
             guard self.locationIntent === intent, self.openCandidate === candidate else {
                 throw FileAccessFailure.revoked
             }
+            let writes = candidate.selectedWrites ?? (payload as? RestoredSelectionWriter)?.take()
             self.selectionID = selection
             candidate.transferGrants()
             self.access = candidate.readAccess; self.binding = source; self.readCapability = candidate.readCapability
             self.vaultURL = candidate.url; self.readBookmark = candidate.bookmark
-            self.writeAccess = candidate.selectedWrites?.access ?? NativeWriteDirectoryAccess()
-            self.writeCapability = candidate.selectedWrites?.capability
+            self.writeAccess = writes?.access ?? NativeWriteDirectoryAccess()
+            self.writeCapability = writes?.capability
             self.workspace = prepared.workspace; self.sourceID = prepared.id
             return true
         }) {
@@ -746,7 +778,11 @@ class CoreBridge {
                 lastOpened: Date()), replacing: previous?.version,
                 publication: intent.publish)
             try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
-            return true
+            if candidate.selectedWrites == nil, let stored = previous?.location.writeDirectoryBookmark,
+               let restored = try? Self.restoreSelectionWriter(stored, for: candidate.url) {
+                return RestoredSelectionWriter(restored)
+            }
+            return NSNull()
         }
     }
 

@@ -66,7 +66,9 @@ PreparedUnlockSource bindScopedUnlockSource({
       revokePlatformVaultUnlock(services.requireVaultUnlockAccess(), receipt),
   bindWriter: (receipt, _) {
     final makeWriteAccess = services.safeWriteAccess;
-    if (!receipt.session.editable || makeWriteAccess == null) return null;
+    if (receipt.writer == null || !receipt.session.editable || makeWriteAccess == null) {
+      return null;
+    }
     return () => makeWriteAccess(readSavePolicy);
   },
   bindWorkspace: bindWorkspace,

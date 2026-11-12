@@ -325,6 +325,7 @@ void main() {
       final core = HistoryCore()..cancelAuthorization = true;
       await prepare(tester, core);
       await openHistory(tester);
+      core.authorized = false;
       await confirmRestore(tester);
       expect(find.text('尚未授权保存，未恢复历史版本'), findsOneWidget);
       expect(core.mutations, 0);

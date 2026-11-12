@@ -187,10 +187,12 @@ class VaultSidebarIdentity extends StatelessWidget {
     super.key,
     required this.title,
     required this.writable,
+    this.accessExplanation,
     this.compact = false,
   });
 
   final String title;
+  final String? accessExplanation;
   final bool writable, compact;
 
   @override
@@ -240,6 +242,14 @@ class VaultSidebarIdentity extends StatelessWidget {
                   color: design.secondary,
                 ),
               ),
+              if (accessExplanation case final String explanation when !writable)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    explanation,
+                    style: design.typography.caption.copyWith(color: design.secondary),
+                  ),
+                ),
             ],
           ),
         ),

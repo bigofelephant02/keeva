@@ -400,6 +400,7 @@ void main() {
     final core = SettingsCore()..cancelAuthorization = true;
     await prepare(tester, core);
     await nativeSettings(tester, core);
+    core.authorized = false;
     await tester.enterText(
       find.byKey(const Key('vault-settings-name')),
       'Kept after cancel',
