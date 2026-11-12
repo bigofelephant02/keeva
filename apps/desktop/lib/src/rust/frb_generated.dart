@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 369160225;
+  int get rustContentHash => -1481714254;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -404,6 +404,16 @@ abstract class RustLibApi extends BaseApi {
     required BigInt sourceHandle,
     required bool requestEditable,
     required BigInt unlockAttempt,
+  });
+
+  Future<List<BridgeRecentVault>?> crateApiRecentVaults({
+    required String directory,
+    List<BridgeRecentVault>? legacy,
+  });
+
+  Future<String?> crateApiRememberRecentVault({
+    required String directory,
+    required BridgeRecentVault entry,
   });
 
   Future<BridgeRecoveryUnlock> crateApiRestoreVault({
@@ -2480,6 +2490,75 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<List<BridgeRecentVault>?> crateApiRecentVaults({
+    required String directory,
+    List<BridgeRecentVault>? legacy,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(directory, serializer);
+          sse_encode_opt_list_bridge_recent_vault(legacy, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 49,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_list_bridge_recent_vault,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiRecentVaultsConstMeta,
+        argValues: [directory, legacy],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRecentVaultsConstMeta => const TaskConstMeta(
+    debugName: "recent_vaults",
+    argNames: ["directory", "legacy"],
+  );
+
+  @override
+  Future<String?> crateApiRememberRecentVault({
+    required String directory,
+    required BridgeRecentVault entry,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(directory, serializer);
+          sse_encode_box_autoadd_bridge_recent_vault(entry, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 50,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiRememberRecentVaultConstMeta,
+        argValues: [directory, entry],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRememberRecentVaultConstMeta =>
+      const TaskConstMeta(
+        debugName: "remember_recent_vault",
+        argNames: ["directory", "entry"],
+      );
+
+  @override
   Future<BridgeRecoveryUnlock> crateApiRestoreVault({
     required BigInt hostHandle,
     required BigInt sourceHandle,
@@ -2497,7 +2576,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 49,
+            funcId: 51,
             port: port_,
           );
         },
@@ -2535,7 +2614,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 50,
+            funcId: 52,
             port: port_,
           );
         },
@@ -2571,7 +2650,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 51,
+            funcId: 53,
             port: port_,
           );
         },
@@ -2609,7 +2688,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 52,
+            funcId: 54,
             port: port_,
           );
         },
@@ -2650,7 +2729,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 53,
+            funcId: 55,
             port: port_,
           );
         },
@@ -2692,7 +2771,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 54,
+            funcId: 56,
             port: port_,
           );
         },
@@ -2783,6 +2862,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_bridge_password_options(raw);
+  }
+
+  @protected
+  BridgeRecentVault dco_decode_box_autoadd_bridge_recent_vault(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_recent_vault(raw);
   }
 
   @protected
@@ -3369,6 +3454,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeRecentVault dco_decode_bridge_recent_vault(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return BridgeRecentVault(
+      reference: dco_decode_String(arr[0]),
+      filename: dco_decode_String(arr[1]),
+      directory: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
   BridgeRecoveryCleanupError dco_decode_bridge_recovery_cleanup_error(
     dynamic raw,
   ) {
@@ -3772,6 +3870,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<BridgeRecentVault> dco_decode_list_bridge_recent_vault(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_bridge_recent_vault).toList();
+  }
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint8List;
@@ -3852,6 +3956,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<String>? dco_decode_opt_list_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_list_String(raw);
+  }
+
+  @protected
+  List<BridgeRecentVault>? dco_decode_opt_list_bridge_recent_vault(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_bridge_recent_vault(raw);
   }
 
   @protected
@@ -3960,6 +4072,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_bridge_password_options(deserializer));
+  }
+
+  @protected
+  BridgeRecentVault sse_decode_box_autoadd_bridge_recent_vault(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_recent_vault(deserializer));
   }
 
   @protected
@@ -4654,6 +4774,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeRecentVault sse_decode_bridge_recent_vault(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_reference = sse_decode_String(deserializer);
+    var var_filename = sse_decode_String(deserializer);
+    var var_directory = sse_decode_opt_String(deserializer);
+    return BridgeRecentVault(
+      reference: var_reference,
+      filename: var_filename,
+      directory: var_directory,
+    );
+  }
+
+  @protected
   BridgeRecoveryCleanupError sse_decode_bridge_recovery_cleanup_error(
     SseDeserializer deserializer,
   ) {
@@ -5196,6 +5331,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<BridgeRecentVault> sse_decode_list_bridge_recent_vault(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BridgeRecentVault>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_bridge_recent_vault(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -5337,6 +5486,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<BridgeRecentVault>? sse_decode_opt_list_bridge_recent_vault(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_bridge_recent_vault(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint32();
@@ -5447,6 +5609,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bridge_password_options(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bridge_recent_vault(
+    BridgeRecentVault self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_recent_vault(self, serializer);
   }
 
   @protected
@@ -5997,6 +6168,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_recent_vault(
+    BridgeRecentVault self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.reference, serializer);
+    sse_encode_String(self.filename, serializer);
+    sse_encode_opt_String(self.directory, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_recovery_cleanup_error(
     BridgeRecoveryCleanupError self,
     SseSerializer serializer,
@@ -6435,6 +6617,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_bridge_recent_vault(
+    List<BridgeRecentVault> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_bridge_recent_vault(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
@@ -6572,6 +6766,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_list_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_bridge_recent_vault(
+    List<BridgeRecentVault>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_bridge_recent_vault(self, serializer);
     }
   }
 

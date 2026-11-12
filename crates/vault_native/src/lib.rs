@@ -28,6 +28,7 @@ mod history;
 mod local;
 mod panic_boundary;
 mod password;
+mod recent_vaults;
 pub mod protected_keychain;
 mod typed_generator;
 mod typed_history_reads;

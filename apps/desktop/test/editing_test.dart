@@ -258,11 +258,11 @@ class SyntheticCore {
         historyTotal++;
         dirty = true;
         return {'dirty': true, 'authorized': true};
-      case 'lastOpenedVault':
+      case 'syntheticLastOpened':
         if (failRecentRead)
           throw PlatformException(code: 'file_access', message: '无法读取最近记录');
         return null;
-      case 'reopenLastOpened':
+      case 'reopenFileReference':
         opens++;
         return {'name': 'recent.kdbx', 'selection': expectedSource};
       case 'adoptSelection':
@@ -273,7 +273,7 @@ class SyntheticCore {
           dirty = false;
         }
         return true;
-      case 'rememberOpenedSelection':
+      case 'syntheticRemember':
         return true;
       case 'closeSelection':
         releasedSelections.add(args['selection']);

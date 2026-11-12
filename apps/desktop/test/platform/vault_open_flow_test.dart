@@ -1,3 +1,4 @@
+import '../synthetic_recent_history.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -23,24 +24,17 @@ class _PreparedLocation extends PreparedVaultLocation {
 }
 
 class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
-  _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record, this.retire);
+  _SelectionAccess(this.pick, this.read, this.retire);
 
   final Future<VaultLocation?> Function() pick;
   final Future<VaultLocation> Function(String) read;
-  final Future<String?> Function() readLastOpened;
-  final Future<void> Function(String) record, retire;
+  final Future<void> Function(String) retire;
 
   @override
   Future<VaultLocation?> choose({String? currentSelection}) => pick();
 
   @override
   Future<VaultLocation> reopen(String id, {String? currentSelection}) => read(id);
-
-  @override
-  Future<String?> lastOpened() => readLastOpened();
-
-  @override
-  Future<void> remember(String selection) => record(selection);
 
   @override
   Future<void> release(String selection) async {
@@ -61,7 +55,11 @@ VaultOpenFlow<VaultLocation> _flow({
   int Function()? windowOperation,
   void Function(Object)? onOpenFailure,
 }) => VaultOpenFlow<VaultLocation>(
-  files: _SelectionAccess(choose, reopen, readLastOpened, remember, release),
+  files: _SelectionAccess(choose, reopen, release),
+  history: SyntheticRecentHistory(() async {
+    final id = await readLastOpened();
+    return id == null ? [] : [syntheticFileReference(id)];
+  }, onRemember: remember),
   resolveCreated: (created) async => created,
   prepareReplacement: prepareReplacement ?? (_) async => true,
   adopt: (location, current, commit) async {
@@ -85,8 +83,6 @@ void main() {
       files: _SelectionAccess(
         () async => null,
         (_) async => fail('unexpected reopen'),
-        () async => null,
-        (_) async => fail('unexpected remember'),
         (_) async {},
       ),
       prepareReplacement: (_) async => true,
@@ -498,8 +494,6 @@ void main() {
       files: _SelectionAccess(
         () async => null,
         (_) async => fail('unexpected reopen'),
-        () async => null,
-        (_) async => fail('unexpected remember'),
         (id) async => released.add(id),
       ),
       prepareReplacement: (_) async => true,

@@ -45,10 +45,10 @@ void main() {
   }
 
   Object? base(String method, Map args) => switch (method) {
-    'lastOpenedVault' => null,
+    'syntheticLastOpened' => null,
     'preferences' => {'restoreRecentVault': false},
     'clipboardContext' => 'synthetic-context',
-    'adoptSelection' || 'rememberOpenedSelection' => true,
+    'adoptSelection' || 'syntheticRemember' => true,
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},
     'prepareUnlock' => {
       'host': 2,

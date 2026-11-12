@@ -261,15 +261,15 @@ void main() {
       calls.add(call);
       return switch (call.method) {
         'open' => {'name': 'Synthetic.kdbx', 'selection': 'picked'},
-        'reopenLastOpened' => {'name': 'Recent.kdbx', 'selection': 'reopened'},
+        'reopenFileReference' => {'name': 'Recent.kdbx', 'selection': 'reopened'},
         'adoptSelection' => (call.arguments as Map)['selection'] == 'picked',
         _ => fail('unexpected vault location call'),
       };
     });
     final picked = await adapter.choose(currentSelection: 'old');
     final reopened = await adapter.reopen('recent-id', currentSelection: 'old');
-    expect(calls.map((call) => call.method), ['open', 'reopenLastOpened']);
-    expect(calls[1].arguments, {'selection': 'old', 'id': 'recent-id'});
+    expect(calls.map((call) => call.method), ['open', 'reopenFileReference']);
+    expect(calls[1].arguments, {'selection': 'old', 'reference': 'recent-id'});
 
     await (picked as PreparedVaultLocation).adopt();
     await expectLater(
@@ -328,7 +328,7 @@ void main() {
       throwsA(isA<UnimplementedError>()),
     );
   });
-  test('last opened vault rejects list payloads', () async {
+  test('file reference capture rejects list payloads', () async {
     messenger.setMockMethodCallHandler(
       channel,
       (_) async => [
@@ -336,7 +336,7 @@ void main() {
         {'id': 'same', 'name': 'Synthetic B'},
       ],
     );
-    await expectLater(adapter.lastOpened(), throwsA(isA<PlatformFailure>()));
+    await expectLater(adapter.retainFileReference('synthetic-selection'), throwsA(isA<PlatformFailure>()));
   });
   test('unimplemented host never reports success or empty records', () async {
     final services = createPlatformServices(TargetPlatform.iOS);

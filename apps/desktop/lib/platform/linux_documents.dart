@@ -2,11 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
-
 import 'package:flutter/services.dart';
 
-import 'last_opened_file.dart';
 import '../bridge/editing_state.dart';
 import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
 import 'attachment_staging_access.dart';
@@ -45,27 +42,21 @@ class LinuxWorkspacePaneWidths implements WorkspacePaneWidthStorage {
 }
 
 class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
-    DocumentRestoreAccess, DocumentEditingAccess {
+    DocumentRestoreAccess, DocumentEditingAccess, VaultFileReferenceAccess {
   const LinuxDocumentFiles();
 
   static const _channel = MethodChannel('dev.keeplune/linux-documents');
-  static final _history = LastOpenedFile(
-    () async {
-      final reply = await _channel.invokeMethod<Object>('readLastOpened');
-      if (reply == null || reply is String) return reply as String?;
-      throw const FormatException('Invalid startup locator response');
-    },
-    (value) async {
-      final reply = await _channel.invokeMethod<Object>('writeLastOpened', value);
-      if (reply != value) {
-        throw const PlatformFailure('invalid', '无法确认上次打开位置是否已保存。');
-      }
-    },
-  );
-
   String _name(String path) => File(path).uri.pathSegments.last;
 
-  String _recentId(String path) => sha256.convert(utf8.encode(path)).toString();
+  VaultFileReference _reference(String path) {
+    final file = File(path).absolute;
+    return (
+      reference: file.path,
+      filename: _name(file.path),
+      directory: file.parent.path,
+      readOnly: false,
+    );
+  }
 
   @override
   Future<SelectedDocument?> choose({String? currentSelection}) async {
@@ -91,49 +82,36 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
   }
 
   @override
-  Future<String?> lastOpened() async {
-    final path = await _readLastOpened();
-    return path == null ? null : _recentId(path);
-  }
-
-  Future<String?> _readLastOpened() async {
-    try {
-      return await _history.lastOpened();
-    } on MissingPluginException {
-      // TODO: Register last-opened location storage on the Linux host.
-      throw UnimplementedError('Linux startup location reader is not registered');
-    } on PlatformException catch (failure) {
-      throw PlatformFailure(failure.code, failure.message ?? '暂时无法读取上次打开的密码库');
-    } on FormatException {
-      throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
-    }
-  }
+  Future<VaultFileReference> retainFileReference(String selection) async => _reference(selection);
 
   @override
-  Future<void> remember(String selectionId) async {
+  Future<List<VaultFileReference>> legacyFileReferences() async {
     try {
-      await _history.remember(selectionId);
-    } on MissingPluginException {
-      // TODO: Register last-opened location storage on the Linux host.
-      throw UnimplementedError('Linux startup location writer is not registered');
-    } on PlatformException catch (failure) {
-      throw PlatformFailure(failure.code, '未能记住本次打开的密码库。');
+      final stored = await _channel.invokeMethod<String>('readLastOpened');
+      if (stored == null) return const [];
+      return switch (jsonDecode(stored)) {
+        final String path when path.isNotEmpty => [_reference(path)],
+        final List paths => [
+          for (final path in paths.whereType<String>())
+            if (path.isNotEmpty) _reference(path),
+        ],
+        _ => throw const FormatException('Invalid startup locator'),
+      };
+    } on PlatformException {
+      throw const PlatformFailure('recent_history', '无法读取以前打开的密码库。');
+    } on FormatException {
+      throw const PlatformFailure('recent_history', '无法读取以前打开的密码库。');
     }
   }
 
   @override
   Future<void> release(String id) async {
-    // The selection owns no persistent grant. Borrowed file scopes close independently.
+    // Local paths own no persistent grant.
   }
 
   @override
-  Future<SelectedDocument> reopen(String id, {String? currentSelection}) async {
-    final path = await _readLastOpened();
-    if (path == null || _recentId(path) != id) {
-      throw const PlatformFailure.reselectVault('无法重新打开上次使用的密码库，请重新选择文件。');
-    }
-    return refresh(path);
-  }
+  Future<SelectedDocument> reopen(String reference, {String? currentSelection}) =>
+      refresh(reference);
 
   Future<T?> _invokeScope<T>(String method, Map<String, Object?> arguments) async {
     try {

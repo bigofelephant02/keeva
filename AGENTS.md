@@ -1,5 +1,6 @@
 # Keelune 开发约定
 
+- 第一原则（2026-11-12 用户重申）：Flutter 负责共享 UI、导航与用户交互。Rust 负责跨平台业务规则、状态和持久化，包括最近记录、收藏等应用数据的增删、去重、排序、上限与迁移。平台适配器只提供依赖操作系统的原子能力，例如文件引用、系统授权、窗口、菜单与剪贴板读写。增加第二个平台时只补能力实现，共用同一条产品流程。
 - Keelune V1 的产品范围与验收以 `docs/specification/Keelune_V1_SPEC.md` 为准，当前执行入口见 `docs/specification/AGENT_HANDOFF.md`。旧计划和 ADR 仅作历史证据。
 - 早期开发计划、进度、ADR 和验收证据见 `docs/archive/README.md`。完成切片后更新 `docs/specification/progress.md` 的实际进度。
 - Rust 为业务状态源。Domain/Application 不依赖 Flutter、FRB、Swift/Kotlin 或具体 KDBX 库。第三方类型在适配器内转换。

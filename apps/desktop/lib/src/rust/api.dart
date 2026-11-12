@@ -333,6 +333,22 @@ Future<BridgeSaveState> emptyRecycleBin({
   policy: policy,
 );
 
+Future<List<BridgeRecentVault>?> recentVaults({
+  required String directory,
+  List<BridgeRecentVault>? legacy,
+}) => RustLib.instance.api.crateApiRecentVaults(
+  directory: directory,
+  legacy: legacy,
+);
+
+Future<String?> rememberRecentVault({
+  required String directory,
+  required BridgeRecentVault entry,
+}) => RustLib.instance.api.crateApiRememberRecentVault(
+  directory: directory,
+  entry: entry,
+);
+
 Future<int> bridgeAbiVersion() =>
     RustLib.instance.api.crateApiBridgeAbiVersion();
 
@@ -1724,6 +1740,32 @@ enum BridgeReadOnlyReason {
   noStorageSource,
   readOnlySource,
   writePermissionRequired,
+}
+
+/// Public metadata and an opaque host file-access reference. No vault secrets.
+class BridgeRecentVault {
+  final String reference;
+  final String filename;
+  final String? directory;
+
+  const BridgeRecentVault({
+    required this.reference,
+    required this.filename,
+    this.directory,
+  });
+
+  @override
+  int get hashCode =>
+      reference.hashCode ^ filename.hashCode ^ directory.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRecentVault &&
+          runtimeType == other.runtimeType &&
+          reference == other.reference &&
+          filename == other.filename &&
+          directory == other.directory;
 }
 
 enum BridgeRecoveryCleanupError {

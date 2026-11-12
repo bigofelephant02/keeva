@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'document_files.dart';
 import 'contracts.dart';
 
-class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess {
+class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess, VaultFileReferenceAccess {
   const AndroidDocumentFiles();
   static const _channel = MethodChannel('dev.keeplune/documents');
   Future<Map<Object?, Object?>?> _call(String method, [Object? args]) async {
@@ -43,20 +43,25 @@ class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess {
   }
 
   @override
-  Future<void> remember(String selectionId) async {
-    final saved = await _invoke('remember', {'id': selectionId});
-    if (saved != true) {
-      throw const PlatformFailure('invalid', '未能保存上次打开的密码库');
+  Future<VaultFileReference> retainFileReference(String selection) async =>
+      decodeVaultFileReference(await _invoke('retainFileReference', {'id': selection}));
+
+  @override
+  Future<List<VaultFileReference>> legacyFileReferences() async =>
+      decodeLegacyVaultReferences(await _invoke('legacyFileReferences'));
+
+  Future<void> releaseFileReference(String reference) async {
+    if (await _invoke('releaseFileReference', {'reference': reference}) != true) {
+      throw const PlatformFailure('recent_history', '未能释放旧文件访问。');
     }
   }
 
   @override
-  Future<String?> lastOpened() async =>
-      decodeLastOpenedSelection(await _invoke('lastOpened'));
-
-  @override
-  Future<SelectedDocument> reopen(String id, {String? currentSelection}) =>
-      _readSelection('reopen', id);
+  Future<SelectedDocument> reopen(String reference, {String? currentSelection}) async {
+    final raw = await _call('reopenFileReference', {'reference': reference});
+    if (raw == null) throw const PlatformFailure.reselectVault();
+    return _decode(raw);
+  }
 
   @override
   Future<SelectedDocument> refresh(String selectionId) =>

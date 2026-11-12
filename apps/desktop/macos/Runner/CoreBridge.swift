@@ -276,7 +276,6 @@ class CoreBridge {
     // A new file request can supersede a candidate before the session changes.
     private var locationIntent = LocationIntent()
     private var displayVaultName: String?
-    private var recentVaultTitles: [Data: String] = [:]
     private var screenLockObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
@@ -1333,13 +1332,6 @@ class CoreBridge {
                 quickUnlockPresentation = value
                 if activeSession != nil, let name = args["vaultName"] as? String, name.utf8.count <= 32768 {
                     displayVaultName = name
-                    if let sourceID, !name.isEmpty, name.utf8.count <= 1024 {
-                        if recentVaultTitles[sourceID] == nil, recentVaultTitles.count >= 10,
-                           let previous = recentVaultTitles.keys.first {
-                            recentVaultTitles.removeValue(forKey: previous)
-                        }
-                        recentVaultTitles[sourceID] = name
-                    }
                 } else {
                     displayVaultName = nil
                 }
@@ -1490,57 +1482,44 @@ class CoreBridge {
             let status = reset(.release)
             if status == KL_OK { result(true) }
             else { result(failure(NativeCoreFailure(status: status))) }
-        case "rememberOpenedSelection":
+        case "vaultMetadataDirectory":
+            work(result) { try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory.path }
+        case "retainFileReference":
             guard Set(args.keys) == Set(["selection"]),
                   let selection = args["selection"] as? String, selection == selectionID,
-                  let workspace, let sourceID, binding != nil else {
-                result(false); return
+                  let sourceID, let url = vaultURL, binding != nil else {
+                result(failure(FileAccessFailure.revoked)); return
             }
-            let intent = locationIntent
-            work(result) {
-                try workspace.rememberOpenedSource(sourceID, publication: intent.publish)
-                return true
-            }
-        case "lastOpenedVault":
-            work(result) {
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                guard let location = try workspace.lastOpenedLocation() else { return NSNull() }
-                return location.sourceID.base64EncodedString()
-            }
-        case "recentVaults":
-            let currentSource = sourceID
-            let currentReadOnly = !selectedFileWritable
-            let titles = recentVaultTitles
+            result([
+                "reference": sourceID.base64EncodedString(),
+                "filename": url.lastPathComponent,
+                "directory": url.deletingLastPathComponent().path,
+                "readOnly": !selectedFileWritable,
+            ])
+        case "legacyFileReferences":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                let locations = try workspace.recentLocations()
-                let filenames = Dictionary(grouping: locations, by: \.filename)
-                return locations.map { location -> [String: Any] in
+                return try workspace.legacyRecentLocations().map { location -> [String: Any] in
                     var record: [String: Any] = [
-                        "id": location.sourceID.base64EncodedString(),
+                        "reference": location.sourceID.base64EncodedString(),
                         "filename": location.filename,
-                        "current": location.sourceID == currentSource,
-                        "readOnly": location.sourceID == currentSource && currentReadOnly,
                     ]
-                    record["title"] = titles[location.sourceID]
-                    if filenames[location.filename, default: []].count > 1,
-                       let file = try? SecurityScopedBookmarks().resolve(location.readBookmark) {
+                    if let file = try? SecurityScopedBookmarks().resolve(location.readBookmark) {
                         record["directory"] = file.url.deletingLastPathComponent().path
                     }
                     return record
                 }
             }
-        case "reopenLastOpened", "reopenRecentVault":
-            guard Set(args.keys) == Set(["selection", "id"]),
+        case "reopenFileReference":
+            guard Set(args.keys) == Set(["selection", "reference"]),
                   args["selection"] is NSNull || args["selection"] is String,
-                  args["selection"] as? String == selectionID, let value = args["id"] as? String,
+                  args["selection"] as? String == selectionID, let value = args["reference"] as? String,
                   value.utf8.count <= 64, let identity = Data(base64Encoded: value), identity.count == 32 else {
-                result(FlutterError(code: "stale", message: "无法重新打开上次使用的密码库，请重新选择文件", details: nil)); return
+                result(failure(FileAccessFailure.invalidGrant)); return
             }
             do { try finishPendingSelectionRevocation() }
             catch { result(failure(error)); return }
             let intent = replaceLocationIntent()
-            let reopenRecent = call.method == "reopenRecentVault"
             work(result, publish: { payload in
                 guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
                 guard let read = payload as? NativeRecoveryWorkspace.RecentReadSelection else { throw FileAccessFailure.invalidGrant }
@@ -1549,10 +1528,7 @@ class CoreBridge {
                 return DeferredResult.pending
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                if reopenRecent {
-                    return try workspace.reopenRecent(sourceID: identity, publication: intent.publish)
-                }
-                return try workspace.reopenLastOpened(sourceID: identity, publication: intent.publish)
+                return try workspace.recentReadSelection(sourceID: identity, publication: intent.publish)
             }
 
         case "prepareCreationScope": prepareCreationScope(args, result)

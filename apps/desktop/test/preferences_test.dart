@@ -55,13 +55,13 @@ class PreferencesBackend {
         preferences = value;
         return call.arguments;
       case 'adoptSelection':
-      case 'rememberOpenedSelection':
+      case 'syntheticRemember':
         return true;
       case 'open':
         return vaultName == null
             ? null
             : {'name': vaultName, 'selection': vaultCore.expectedSource};
-      case 'lastOpenedVault':
+      case 'syntheticLastOpened':
         return null;
       default:
         return vaultCore.handle(call);

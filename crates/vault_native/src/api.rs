@@ -1035,6 +1035,28 @@ pub fn empty_recycle_bin(
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
+/// Public metadata and an opaque host file-access reference. No vault secrets.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct BridgeRecentVault {
+    pub reference: String,
+    pub filename: String,
+    pub directory: Option<String>,
+}
+
+pub fn recent_vaults(
+    directory: String,
+    legacy: Option<Vec<BridgeRecentVault>>,
+) -> Result<Option<Vec<BridgeRecentVault>>, BridgeReadError> {
+    super::recent_vaults::read(directory.as_ref(), legacy)
+}
+
+pub fn remember_recent_vault(
+    directory: String,
+    entry: BridgeRecentVault,
+) -> Result<Option<String>, BridgeReadError> {
+    super::recent_vaults::remember(directory.as_ref(), entry)
+}
+
 pub fn bridge_abi_version() -> u32 {
     2
 }

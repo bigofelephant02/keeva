@@ -1,0 +1,209 @@
+//! Persistent, cross-platform recent-vault metadata. Host references stay opaque.
+use crate::api::{BridgeReadError as Error, BridgeRecentVault as Entry};
+use std::{
+    collections::HashSet,
+    fs::{File, OpenOptions},
+    io::{ErrorKind, Read, Write},
+    path::Path,
+};
+
+const LIMIT: usize = 10;
+const MAX_BYTES: u64 = 512 * 1024;
+const INDEX: &str = "recent-vaults-v1.json";
+
+fn private_options() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    options
+}
+
+fn require_private_file(file: &File) -> Result<(), Error> {
+    let metadata = file.metadata().map_err(|_| Error::Internal)?;
+    if !metadata.is_file() {
+        return Err(Error::InvalidDatabase);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if metadata.uid() != unsafe { libc::geteuid() }
+            || metadata.nlink() != 1
+            || metadata.mode() & 0o7777 != 0o600
+        {
+            return Err(Error::InvalidDatabase);
+        }
+    }
+    Ok(())
+}
+
+fn lock(directory: &Path) -> Result<File, Error> {
+    if !directory.is_absolute() || !directory.symlink_metadata().is_ok_and(|info| info.is_dir()) {
+        return Err(Error::InvalidArgument);
+    }
+    let file = private_options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(directory.join("recent-vaults.lock"))
+        .map_err(|_| Error::Internal)?;
+    require_private_file(&file)?;
+    file.lock().map_err(|_| Error::Internal)?;
+    Ok(file)
+}
+
+fn valid(entry: &Entry) -> bool {
+    let valid_text =
+        |value: &str, max: usize| !value.is_empty() && value.len() <= max && !value.contains('\0');
+    valid_text(&entry.reference, 16 * 1024)
+        && valid_text(&entry.filename, 1024)
+        && entry
+            .directory
+            .as_ref()
+            .is_none_or(|value| valid_text(value, 16 * 1024))
+}
+
+fn load(directory: &Path) -> Result<Option<Vec<Entry>>, Error> {
+    let file = match private_options().open(directory.join(INDEX)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(Error::Internal),
+    };
+    require_private_file(&file)?;
+    let mut bytes = Vec::new();
+    file.take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| Error::Internal)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(Error::ResourceLimit);
+    }
+    let entries: Vec<Entry> = serde_json::from_slice(&bytes).map_err(|_| Error::InvalidDatabase)?;
+    let mut seen = HashSet::new();
+    if entries.len() > LIMIT
+        || entries
+            .iter()
+            .any(|entry| !valid(entry) || !seen.insert(&entry.reference))
+    {
+        return Err(Error::InvalidDatabase);
+    }
+    Ok(Some(entries))
+}
+
+fn persist(directory: &Path, entries: &[Entry]) -> Result<(), Error> {
+    let bytes = serde_json::to_vec(entries).map_err(|_| Error::Internal)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(Error::ResourceLimit);
+    }
+    let mut staged = tempfile::NamedTempFile::new_in(directory).map_err(|_| Error::Internal)?;
+    staged.write_all(&bytes).map_err(|_| Error::Internal)?;
+    staged.as_file().sync_all().map_err(|_| Error::Internal)?;
+    staged
+        .persist(directory.join(INDEX))
+        .map_err(|_| Error::Internal)?;
+    #[cfg(unix)]
+    File::open(directory)
+        .and_then(|file| file.sync_all())
+        .map_err(|_| Error::Internal)?;
+    Ok(())
+}
+
+pub(crate) fn read(
+    directory: &Path,
+    legacy: Option<Vec<Entry>>,
+) -> Result<Option<Vec<Entry>>, Error> {
+    let _lock = lock(directory)?;
+    if let Some(entries) = load(directory)? {
+        return Ok(Some(entries));
+    }
+    let Some(mut legacy) = legacy else {
+        return Ok(None);
+    };
+    let mut seen = HashSet::new();
+    legacy.retain(|entry| valid(entry) && seen.insert(entry.reference.clone()));
+    legacy.truncate(LIMIT);
+    persist(directory, &legacy)?;
+    Ok(Some(legacy))
+}
+
+pub(crate) fn remember(directory: &Path, entry: Entry) -> Result<Option<String>, Error> {
+    if !valid(&entry) {
+        return Err(Error::InvalidArgument);
+    }
+    let _lock = lock(directory)?;
+    let mut entries = load(directory)?.unwrap_or_default();
+    entries.retain(|old| old.reference != entry.reference);
+    entries.insert(0, entry);
+    let retired = (entries.len() > LIMIT).then(|| entries.pop().unwrap().reference);
+    persist(directory, &entries)?;
+    Ok(retired)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(reference: &str, filename: &str) -> Entry {
+        Entry {
+            reference: reference.into(),
+            filename: filename.into(),
+            directory: None,
+        }
+    }
+
+    #[test]
+    fn imports_once_and_reopens_newest_distinct_references() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        assert!(read(root, None).unwrap().is_none());
+        read(
+            root,
+            Some(vec![entry("one", "Same.kdbx"), entry("two", "Same.kdbx")]),
+        )
+        .unwrap();
+        remember(root, entry("two", "Renamed.kdbx")).unwrap();
+        let result = read(root, Some(vec![entry("old", "Other.kdbx")]))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            result
+                .iter()
+                .map(|item| item.reference.as_str())
+                .collect::<Vec<_>>(),
+            ["two", "one"]
+        );
+        assert_eq!(result[0].filename, "Renamed.kdbx");
+    }
+
+    #[test]
+    fn retires_only_the_oldest_and_preserves_a_damaged_index() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        for index in 0..LIMIT {
+            assert_eq!(
+                remember(root, entry(&index.to_string(), "Same.kdbx")).unwrap(),
+                None
+            );
+        }
+        assert_eq!(
+            remember(root, entry("latest", "Same.kdbx"))
+                .unwrap()
+                .as_deref(),
+            Some("0")
+        );
+        assert_eq!(read(root, None).unwrap().unwrap().len(), LIMIT);
+        std::fs::write(root.join(INDEX), "damaged").unwrap();
+        assert_eq!(
+            remember(root, entry("later", "Other.kdbx")),
+            Err(Error::InvalidDatabase)
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join(INDEX)).unwrap(),
+            "damaged"
+        );
+    }
+}

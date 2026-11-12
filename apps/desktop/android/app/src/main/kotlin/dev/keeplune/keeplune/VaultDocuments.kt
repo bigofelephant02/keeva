@@ -28,46 +28,48 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     private data class Refresh(val id: String, val previous: Selection)
     private val selections = mutableMapOf<String, Selection>()
     private val retiringSelections = mutableMapOf<String, Selection>()
-    private val pendingStartupGrantReleases = mutableSetOf<Uri>()
+    private val retiredGrants = mutableSetOf<Uri>()
     // Accessed on the UI thread, like the published selections.
     private val pendingReads = mutableMapOf<Uri, Int>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
-    private data class StartupLocation(val id: String, val uri: Uri)
 
-    private fun startupLocation(item: JSONObject): StartupLocation {
-        val id = item.get("id") as? String ?: throw IllegalArgumentException()
-        val locator = item.get("uri") as? String ?: throw IllegalArgumentException()
-        val uri = Uri.parse(locator)
-        require(id.isNotBlank() && uri.scheme == "content" && !uri.authority.isNullOrBlank())
-        return StartupLocation(id, uri)
+    private fun referenceUri(reference: String?): Uri = Uri.parse(requireNotNull(reference)).also {
+        require(it.scheme == "content" && !it.authority.isNullOrBlank())
     }
 
-    private fun startupLocations(): List<StartupLocation> {
+    private fun hasReadGrant(uri: Uri) = activity.contentResolver.persistedUriPermissions.any {
+        it.uri == uri && it.isReadPermission
+    }
+
+    private fun displayName(uri: Uri): String =
+        activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }?.takeIf { it.isNotBlank() } ?: "密码库.kdbx"
+
+    // Decode the old preference for migration. Rust owns the new file index.
+    private fun legacyReferences(): List<Map<String, String>> {
         val stored = preferences.getString("recent", null) ?: return emptyList()
-        return when (val value = JSONTokener(stored).nextValue()) {
-            is JSONObject -> listOf(startupLocation(value))
-            // Older versions retained a list of read grants. Read it so the
-            // next successful selection can release the superseded grants.
+        val records = when (val value = JSONTokener(stored).nextValue()) {
+            is JSONObject -> listOf(value)
             is JSONArray -> {
                 require(value.length() <= 10)
-                (0 until value.length()).map { startupLocation(value.getJSONObject(it)) }
+                (0 until value.length()).map { value.getJSONObject(it) }
             }
             else -> throw IllegalArgumentException()
         }
+        return records.map { item ->
+            val uri = referenceUri(item.getString("uri"))
+            val filename = try { displayName(uri) } catch (_: Exception) { "密码库.kdbx" }
+            mapOf("reference" to uri.toString(), "filename" to filename)
+        }
     }
 
-    private fun store(item: StartupLocation) {
-        val value = JSONObject().put("id", item.id).put("uri", item.uri.toString())
-        check(preferences.edit().putString("recent", value.toString()).commit())
-    }
-    private fun releaseUnrecordedGrant(uri: Uri): Boolean = try {
-        if (uri !in pendingReads &&
-            selections.values.none { it.uri == uri } &&
-            startupLocations().none { it.uri == uri }) {
-            val resolver = activity.contentResolver
-            if (resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) {
-                resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    private fun releaseRetiredGrant(uri: Uri): Boolean = try {
+        if (uri in retiredGrants && uri !in pendingReads && selections.values.none { it.uri == uri }) {
+            if (hasReadGrant(uri)) {
+                activity.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            retiredGrants.remove(uri)
         }
         true
     } catch (_: Exception) {
@@ -90,7 +92,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         } catch (_: Exception) {
             false
         }
-        val grantReleased = releaseUnrecordedGrant(selected.uri)
+        val grantReleased = releaseRetiredGrant(selected.uri)
         check(deleted && grantReleased)
         retiringSelections.remove(id)
         return true
@@ -102,7 +104,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         channel.setMethodCallHandler(::call)
     }
     private fun fail(result: MethodChannel.Result, code: String = "file_access") {
-        result.error(code, "无法访问文件，请重新选择", null)
+        result.error(code, "无法访问文件，请重新选择", mapOf("canReselect" to true))
     }
     private fun transport(id: String, s: Selection) = mapOf("id" to id, "name" to s.name, "path" to s.file.path)
 
@@ -167,30 +169,32 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     }, 4701)
                 } catch (_: Exception) { pending = null; fail(result) }
             }
-            "lastOpened" -> try {
-                result.success(startupLocations().firstOrNull()?.id)
-            } catch (_: Exception) { result.error("startup_location", "暂时无法读取上次打开的位置", null) }
-            "remember" -> try {
-                val selected = selections[call.argument<String>("id")] ?: throw IllegalArgumentException()
-                val uri = selected.uri
-                check(activity.contentResolver.persistedUriPermissions.any {
-                    it.uri == uri && it.isReadPermission
-                })
-                val old = startupLocations()
-                val record = StartupLocation(old.firstOrNull { it.uri == uri }?.id ?: UUID.randomUUID().toString(), uri)
-                store(record)
-                pendingStartupGrantReleases.addAll(old.map { it.uri }.filter { it != uri })
-                pendingStartupGrantReleases.remove(uri)
-                pendingStartupGrantReleases.removeAll { releaseUnrecordedGrant(it) }
-                if (pendingStartupGrantReleases.isEmpty()) {
-                    result.success(true)
-                } else {
-                    result.error("startup_grant_cleanup", "已记住当前密码库，但暂时无法释放旧文件授权。", null)
+            "legacyFileReferences" -> worker.execute {
+                try {
+                    val entries = legacyReferences()
+                    activity.runOnUiThread { result.success(entries) }
+                } catch (_: Exception) {
+                    activity.runOnUiThread { result.error("recent_history", "暂时无法读取以前打开的密码库。", null) }
                 }
-            } catch (_: Exception) { result.error("startup_location", "未能记住本次打开的密码库", null) }
-            "reopen" -> try {
-                val item = startupLocations().firstOrNull()?.takeIf { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()
-                readDocument(item.uri, result)
+            }
+            "retainFileReference" -> try {
+                val selection = selections[call.argument<String>("id")] ?: throw IllegalArgumentException()
+                val uri = selection.uri
+                if (!hasReadGrant(uri)) {
+                    activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                check(hasReadGrant(uri))
+                retiredGrants.remove(uri)
+                result.success(mapOf("reference" to uri.toString(), "filename" to selection.name, "readOnly" to true))
+            } catch (_: Exception) { result.error("recent_history", "未能记住本次打开的密码库。", null) }
+            "releaseFileReference" -> try {
+                val uri = referenceUri(call.argument<String>("reference"))
+                retiredGrants.add(uri)
+                result.success(releaseRetiredGrant(uri))
+            } catch (_: Exception) { result.success(false) }
+            "reopenFileReference" -> try {
+                val uri = referenceUri(call.argument<String>("reference"))
+                if (hasReadGrant(uri)) readDocument(uri, result) else fail(result)
             } catch (_: Exception) { fail(result) }
             "refresh" -> {
                 val id = call.argument<String>("id")
@@ -223,15 +227,6 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             uri.scheme != "content" || uri.authority.isNullOrBlank()) {
             fail(result); return true
         }
-        try {
-            val flags = data?.flags ?: 0
-            val required = Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
-            if ((flags and required) == required) {
-                activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-        } catch (_: Exception) {
-            // A temporary grant can still open the selected document now.
-        }
         readDocument(uri, result)
         return true
     }
@@ -241,9 +236,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             var temporary: File? = null
             try {
                 val resolver = activity.contentResolver
-                val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    if (it.moveToFirst()) it.getString(0) else null
-                }?.takeIf { it.isNotBlank() } ?: "密码库.kdbx"
+                val name = displayName(uri)
                 val stagingId = UUID.randomUUID().toString()
                 val dir = File(root, stagingId).apply { check(mkdir()) }; temporary = dir
                 val file = File(dir, "vault.kdbx")
@@ -258,7 +251,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     if (refresh != null && selections[id] !== refresh.previous) {
                         // A release or another refresh won while copying the encrypted file.
                         dir.deleteRecursively()
-                        releaseUnrecordedGrant(uri)
+                        releaseRetiredGrant(uri)
                         fail(result)
                     } else {
                         selections[id] = selected
@@ -273,8 +266,8 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 temporary?.deleteRecursively()
                 activity.runOnUiThread {
                     finishRead(uri)
-                    releaseUnrecordedGrant(uri)
-                    result.error("file_access", "文件访问已失效，请重新选择密码库。", null)
+                    releaseRetiredGrant(uri)
+                    fail(result)
                 }
             }
         }

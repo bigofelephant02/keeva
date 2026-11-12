@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'contracts.dart';
 import 'core_runtime.dart';
 import 'android_documents.dart';
+import 'rust_recent_vaults.dart';
 import 'document_files.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
@@ -43,22 +44,35 @@ final sharedCoreRuntimeProvider = Provider<SharedCoreRuntime>(
   (ref) => SharedCoreRuntime(ref.watch(platformServicesProvider).requireCoreRuntime()),
 );
 
-Future<String> _entryMetadataDirectory(MethodChannel channel) async {
+Future<String> _privateMetadataDirectory(MethodChannel channel, String method) async {
   final String? path;
   try {
-    path = await channel.invokeMethod<String>('entryMetadataDirectory');
+    path = await channel.invokeMethod<String>(method);
   } on MissingPluginException {
     // TODO: Provide private metadata storage when bringing up each host.
     throw UnimplementedError('Entry metadata directory is not registered for this host');
+  } on PlatformException catch (error) {
+    throw PlatformFailure(error.code, '无法访问应用存储。');
   }
-  if (path == null || path.isEmpty) throw PlatformException(code: 'metadata_unavailable');
+  if (path == null || path.isEmpty) {
+    throw const PlatformFailure('metadata_unavailable', '无法访问应用存储。');
+  }
   return path;
+}
+
+Future<String> _entryMetadataDirectory(MethodChannel channel) async {
+  try {
+    return await _privateMetadataDirectory(channel, 'entryMetadataDirectory');
+  } on PlatformFailure catch (error) {
+    throw PlatformException(code: error.code, message: error.message, details: error.details);
+  }
 }
 
 PlatformServices _documentServices({
   required TargetPlatform platform,
   required CoreRuntime runtime,
   required DocumentFiles files,
+  required VaultRecentHistory recentHistory,
   required MethodChannel metadataChannel,
   required PreferenceReader preferences,
   WorkspacePaneWidthStorage? paneWidthStorage,
@@ -73,6 +87,7 @@ PlatformServices _documentServices({
     runtime: runtime,
     secureInput: secureInput?.call(clipboard) ?? UnsupportedSecureInput(platform.name),
     vaultFiles: files,
+    recentHistory: recentHistory,
     websiteLauncher: const ChannelWebsiteLauncher(_contentChannel),
     clipboard: clipboard,
     documentEntryMetadata: DirectoryEntryMetadataAccess(
@@ -88,21 +103,32 @@ PlatformServices _documentServices({
 PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.android) {
     // TODO: Bind a Rust-controlled writer once SAF supports conditional publication and recovery.
+    const files = AndroidDocumentFiles();
     return _documentServices(
       platform: platform,
       runtime: DynamicRustRuntime(() => 'libvault_native.so'),
-      files: const AndroidDocumentFiles(),
+      files: files,
+      recentHistory: RustRecentVaults(
+        directory: () => _privateMetadataDirectory(_contentChannel, 'vaultMetadataDirectory'),
+        files: files,
+        releaseFileReference: files.releaseFileReference,
+      ),
       secureInput: AndroidSecureInputAccess.new,
       metadataChannel: _contentChannel,
       preferences: const JsonPreferenceStorage(_contentChannel),
     );
   }
   if (platform == TargetPlatform.linux) {
+    const files = LinuxDocumentFiles();
     return _documentServices(
       platform: platform,
       runtime: DynamicRustRuntime(() => File(Platform.resolvedExecutable)
           .parent.uri.resolve('lib/libvault_native.so').toFilePath()),
-      files: const LinuxDocumentFiles(),
+      files: files,
+      recentHistory: RustRecentVaults(
+        directory: () => _privateMetadataDirectory(_linuxDocumentChannel, 'entryMetadataDirectory'),
+        files: files,
+      ),
       metadataChannel: _linuxDocumentChannel,
       preferences: const JsonPreferenceStorage(_linuxDocumentChannel),
       paneWidthStorage: const LinuxWorkspacePaneWidths(),
@@ -118,6 +144,10 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     return PlatformServices(
       hasSystemAppMenu: true,
       vaultFiles: files,
+      recentHistory: RustRecentVaults(
+        directory: () => _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
+        files: files,
+      ),
       runtime: const MacosCoreRuntime(channel),
       vaultUnlockAccess: const ChannelVaultUnlockAccess(channel),
       editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(channel),

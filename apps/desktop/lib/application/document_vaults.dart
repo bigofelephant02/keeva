@@ -103,6 +103,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   DocumentVaults(
     this.files, {
     this.content = const VaultWorkspaceContent(),
+    this.recentHistory,
     this.documentEntryMetadata,
     this.creationAccess,
     this.recoverySaveAccess,
@@ -129,6 +130,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     return DocumentVaults(
       files,
       windowSession: windowSession,
+      recentHistory: services.recentHistory,
       content: VaultWorkspaceContent.fromServices(services, clipboardSeconds),
       documentEntryMetadata: services.documentEntryMetadata,
       creationAccess: services.vaultCreationAccess,
@@ -149,6 +151,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final DocumentEntryMetadataAccess? documentEntryMetadata;
   final VaultCreationAccess? creationAccess;
   final DocumentFiles files;
+  final VaultRecentHistory? recentHistory;
   ({BigInt host, BigInt source, String selection})? _adoptedSource;
   BigInt? _openingHost;
   final _pendingHostClosures = <BigInt>{};
@@ -160,6 +163,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     session: _windowSession,
     isWindowActive: () => !_disposed,
     files: files,
+    history: recentHistory,
     resolveCreated: (created) => files.refresh(created.selection),
     prepareReplacement: prepareReplacement,
     adopt: _adopt,

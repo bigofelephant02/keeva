@@ -653,8 +653,8 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
     attachment_output(call, GTK_WINDOW(user_data), prepare_export);
     return;
   }
-  if (g_strcmp0(method, "readLastOpened") == 0 || g_strcmp0(method, "writeLastOpened") == 0) {
-    app_state(call, "recent.json", g_strcmp0(method, "writeLastOpened") == 0);
+  if (g_strcmp0(method, "readLastOpened") == 0) {
+    app_state(call, "recent.json", false);
     return;
   }
   if (g_strcmp0(method, "readPreferences") == 0 ||

@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:flutter/services.dart' show PlatformException;
 
@@ -54,6 +57,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required WindowSessionController session,
     required bool Function() isWindowActive,
     required VaultSelectionAccess<T> files,
+    VaultRecentHistory? history,
     required Future<T> Function(VaultLocation) resolveCreated,
     required Future<bool> Function(bool Function()) prepareReplacement,
     FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? adopt,
@@ -66,6 +70,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required void Function(String) onRememberFailure,
   }) => VaultOpenFlow<T>(
     files: files,
+    history: history,
+    selectedTitle: () => session.vaultTitle,
     resolveCreated: resolveCreated,
     prepareReplacement: prepareReplacement,
     adopt: adopt,
@@ -88,6 +94,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
 
   VaultOpenFlow({
     required VaultSelectionAccess<T> files,
+    VaultRecentHistory? history,
+    String? Function()? selectedTitle,
     required Future<T> Function(VaultLocation) resolveCreated,
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
     FutureOr<void> Function(
@@ -109,6 +117,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     void Function(String)? onReleaseFailure,
     required void Function(String) onRememberFailure,
   }) : _files = files,
+       _history = history,
+       _selectedTitle = selectedTitle,
        _resolveCreated = resolveCreated,
        _prepareReplacement = prepareReplacement,
        _adopt = adopt,
@@ -127,6 +137,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
        _onRememberFailure = onRememberFailure;
 
   final VaultSelectionAccess<T> _files;
+  final VaultRecentHistory? _history;
+  final String? Function()? _selectedTitle;
   final Future<T> Function(VaultLocation) _resolveCreated;
   final Future<bool> Function(bool Function()) _prepareReplacement;
   final FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? _adopt;
@@ -157,42 +169,75 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   final unavailableRecentVaults = <String>{};
   int _recentRequest = 0;
 
-  VaultRecentAccess<T>? get _history => switch (_files) {
-    final VaultRecentAccess<T> history => history,
-    _ => null,
-  };
+  ({String selection, VaultFileReference file})? _currentRecent;
+  final _recentTitles = <String, String>{};
+  Map<String, String> _recentReferences = const {};
+
+  String _recentId(String reference) => sha256.convert(utf8.encode(reference)).toString();
+
+  void _cacheCurrentTitle() {
+    final current = _currentRecent;
+    final title = _selectedTitle?.call();
+    if (current != null && current.selection == _retainedSelection() && title != null) {
+      _recentTitles[current.file.reference] = title;
+    }
+  }
 
   @override
   Future<void> refreshRecent() async {
     final history = _history;
     if (history == null) return;
+    _cacheCurrentTitle();
     final operation = _windowOperation();
     if (operation < 0) return;
     final request = ++_recentRequest;
     try {
-      final locations = await history.recentVaults();
+      final files = await history.read();
       if (request != _recentRequest || operation != _windowOperation()) return;
-      recentVaults = locations;
-      unavailableRecentVaults.retainAll(locations.map((item) => item.id));
-      _onOpeningChanged?.call();
+      _publishRecent(files);
     } on PlatformFailure {
-      // An unavailable list does not affect the active file or startup restore.
+      // History cannot affect the active file or its access.
     }
   }
 
-  @override
-  Future<bool> requestRecent(String id) async {
-    final history = _history;
-    if (history == null) {
-      // TODO: Register recent-file persistence and reopening on the other hosts.
-      throw UnimplementedError('Recent vault access is not registered for this host');
+  void _publishRecent(List<VaultFileReference> files) {
+    final references = {for (final file in files) _recentId(file.reference): file.reference};
+    _recentTitles.removeWhere((reference, _) => !references.containsValue(reference));
+    unavailableRecentVaults.retainAll(references.keys);
+    _recentReferences = references;
+    final names = <String>{};
+    final duplicateNames = <String>{};
+    for (final file in files) {
+      if (!names.add(file.filename)) duplicateNames.add(file.filename);
     }
+    recentVaults = files.map((file) {
+      final current = _currentRecent;
+      final isCurrent = current != null &&
+          current.selection == _retainedSelection() &&
+          file.reference == current.file.reference;
+      return (
+        id: _recentId(file.reference),
+        filename: file.filename,
+        title: _recentTitles[file.reference],
+        directory: duplicateNames.contains(file.filename) ? file.directory : null,
+        current: isCurrent,
+        readOnly: isCurrent && current.file.readOnly,
+      );
+    }).toList(growable: false);
+    _onOpeningChanged?.call();
+  }
+
+  @override
+  Future<bool> requestRecent(String id) {
+    final reference = _recentReferences[id];
+    if (reference == null) return Future.value(false);
     return _requestOpen(
       recentId: id,
       readLocation: (selection) =>
-          _readExisting(() => history.reopenRecent(id, currentSelection: selection)),
+          _readExisting(() => _files.reopen(reference, currentSelection: selection)),
     );
   }
+
   bool _restoring = true;
   bool get restoring => _restoring;
   bool Function()? _openingIsCurrent;
@@ -354,8 +399,13 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     bool current() => isCurrent() && _retainedSelection() == id;
     if (!current()) return;
     try {
-      await _files.remember(id);
-      if (current()) await refreshRecent();
+      final history = _history;
+      if (history == null) return;
+      final file = await history.remember(selected);
+      if (current()) {
+        _currentRecent = (selection: id, file: file);
+        await refreshRecent();
+      }
     } on PlatformFailure catch (failure) {
       if (current()) _onRememberFailure(failure.message);
     } on Exception {
@@ -462,6 +512,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     String? recentId,
   }) async {
     if (opening || !_canOpen()) return false;
+    _cacheCurrentTitle();
     candidateFileFailure = null;
     var selectionStarted = false;
     var operation = _windowOperation();
@@ -550,10 +601,10 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         if (canRestore()) _onOpenFailure(failure);
         return;
       }
-      if (!restore || !canRestore()) return;
-      final String? locator;
+      if (!canRestore()) return;
+      final List<VaultFileReference> files;
       try {
-        locator = await _files.lastOpened();
+        files = await _history?.read() ?? const [];
       } on PlatformFailure catch (failure) {
         if (canRestore()) {
           _onOpenFailure(PlatformFailure(
@@ -564,9 +615,11 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         return;
       }
       if (!canRestore()) return;
-      if (locator case final String savedLocator) {
+      _publishRecent(files);
+      if (!restore) return;
+      if (files.firstOrNull?.reference case final String savedLocator) {
         await _requestOpen(
-          recentId: _history == null ? null : savedLocator,
+          recentId: _recentId(savedLocator),
           readLocation: (selection) => _readExisting(
             () => _files.reopen(savedLocator, currentSelection: selection),
           ),
@@ -577,7 +630,6 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       if (revision == _revision) {
         _restoring = false;
         if (active()) changed();
-        if (active()) unawaited(refreshRecent());
       }
     }
   }

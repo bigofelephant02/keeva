@@ -69,20 +69,10 @@ void confirmSelectionRelease(Object? reply) {
   }
 }
 
-String? decodeLastOpenedSelection(Object? reply) {
-  if (reply == null) return null;
-  if (reply is! String || reply.trim().isEmpty) {
-    throw const PlatformFailure('invalid', '暂时无法读取上次打开的密码库');
-  }
-  return reply;
-}
-
 abstract interface class VaultSelectionAccess<T extends VaultLocation> {
   /// Null means user cancellation.
   Future<T?> choose({String? currentSelection});
   Future<T> reopen(String id, {String? currentSelection});
-  Future<void> remember(String selection);
-  Future<String?> lastOpened();
 
   /// Release access to the exact selection without deleting user files.
   /// An already retired selection is treated as released.
@@ -99,9 +89,50 @@ typedef RecentVaultLocation = ({
   bool readOnly,
 });
 
-abstract interface class VaultRecentAccess<T extends VaultLocation> {
-  Future<List<RecentVaultLocation>> recentVaults();
-  Future<T> reopenRecent(String id, {String? currentSelection});
+typedef VaultFileReference = ({
+  String reference,
+  String filename,
+  String? directory,
+  bool readOnly,
+});
+
+/// Opaque access reference for an already accepted file. The host may retain a
+/// system grant here. List membership and ordering belong to the shared store.
+abstract interface class VaultFileReferenceAccess {
+  Future<VaultFileReference> retainFileReference(String selection);
+  Future<List<VaultFileReference>> legacyFileReferences();
+}
+
+abstract interface class VaultRecentHistory {
+  Future<List<VaultFileReference>> read();
+  Future<VaultFileReference> remember(VaultLocation selection);
+}
+
+VaultFileReference decodeVaultFileReference(Object? raw) {
+  if (raw case {
+    'reference': final String reference,
+    'filename': final String filename,
+  } when reference.isNotEmpty && filename.isNotEmpty) {
+    final map = raw as Map;
+    final directory = map['directory'];
+    if (directory != null && directory is! String) {
+      throw const PlatformFailure('invalid', '无法读取密码库文件位置。');
+    }
+    return (
+      reference: reference,
+      filename: filename,
+      directory: directory as String?,
+      readOnly: map['readOnly'] == true,
+    );
+  }
+  throw const PlatformFailure('invalid', '无法读取密码库文件位置。');
+}
+
+List<VaultFileReference> decodeLegacyVaultReferences(Object? raw) {
+  if (raw is! List) {
+    throw const PlatformFailure('invalid', '无法读取以前打开的密码库。');
+  }
+  return raw.map(decodeVaultFileReference).toList(growable: false);
 }
 
 abstract interface class CoreRuntime {
@@ -174,6 +205,7 @@ class PlatformServices {
     this.hasSystemAppMenu = false,
     this.vaultFiles,
     this.runtime,
+    this.recentHistory,
     this.vaultUnlockAccess,
     this.editingAuthorizationAccess,
     this.recoveryReadAccess,
@@ -204,6 +236,7 @@ class PlatformServices {
   final bool hasSystemAppMenu;
   final VaultSelectionAccess<VaultLocation>? vaultFiles;
   final CoreRuntime? runtime;
+  final VaultRecentHistory? recentHistory;
   final VaultUnlockAccess? vaultUnlockAccess;
   final EditingAuthorizationAccess? editingAuthorizationAccess;
   final RecoveryDirectoryAccess? recoveryReadAccess;

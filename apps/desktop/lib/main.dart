@@ -231,6 +231,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     session: sessionController,
     isWindowActive: () => mounted,
     files: vaultLocations,
+    history: ref.read(platformServicesProvider).recentHistory,
     resolveCreated: (created) async => created,
     prepareReplacement: prepareVaultReplacement,
     revokeSelectionCapabilities: invalidateClipboardPresentation,

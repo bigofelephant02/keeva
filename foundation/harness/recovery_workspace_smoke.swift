@@ -26,7 +26,7 @@ struct RecoveryWorkspaceSmoke {
                 let id = try store.sourceIdentity(forVaultAt: root.appendingPathComponent("合成 密码🌙.kdbx"))
                 let location = try store.location(sourceID: id)
                 try check(location?.location.filename == "合成 密码🌙.kdbx" && location?.location.readBookmark == Data("synthetic-read-updated".utf8))
-                try check(store.lastOpenedLocation()?.sourceID == id)
+                try check(store.legacyRecentLocations().first?.sourceID == id)
                 FileHandle.standardOutput.write(id)
                 return
             }
@@ -102,53 +102,29 @@ struct RecoveryWorkspaceSmoke {
             try check(updated.version != selected.version && store.location(sourceID: identity)?.location == refreshed)
             try refuses { _ = try store.rememberSelection(location, replacing: selected.version) }
             try check(store.location(sourceID: identity)?.location == refreshed)
-            // The most recent locations survive reopening in the same order.
-            for index in 1...12 {
-                let sourceID = Data(repeating: UInt8(index), count: 32)
-                _ = try store.rememberSelection(.init(sourceID: sourceID,
-                    filename: "合成最近-\(index).kdbx", readBookmark: Data("synthetic-recent".utf8),
-                    writeDirectoryBookmark: nil, lastOpened: Date()), replacing: nil)
-                try store.rememberOpenedSource(sourceID)
-            }
-            let lastOpened = try store.lastOpenedLocation()
-            try check(lastOpened?.sourceID == Data(repeating: 12, count: 32))
-            try check(try workspace(root).lastOpenedLocation() == lastOpened)
-            let recent = try workspace(root).recentLocations().map(\.sourceID)
-            try check(recent == (3...12).reversed().map { Data(repeating: UInt8($0), count: 32) })
-            try store.rememberOpenedSource(recent[3])
-            let reordered = try store.recentLocations().map(\.sourceID)
-            try check(reordered == [recent[3]] + recent.filter { $0 != recent[3] })
-            updated = try store.rememberSelection(refreshed, replacing: updated.version)
-            try store.rememberOpenedSource(identity)
-            try check(store.lastOpenedLocation() == refreshed)
-            updated = try store.rememberSelection(refreshed, replacing: updated.version)
-            try store.rememberOpenedSource(identity)
+            // Legacy history remains importable and is never rewritten by the host.
             let recentPath = root.appendingPathComponent(appID + "/Sources/recent.index")
-            let validRecent = try Data(contentsOf: recentPath)
-            var damagedRecent = validRecent; damagedRecent[8] ^= 1; try damagedRecent.write(to: recentPath)
-            try refuses { _ = try store.lastOpenedLocation() }
-            // A broken optional index must not block required bookmark updates.
-            updated = try store.rememberSelection(refreshed, replacing: updated.version)
-            try store.rememberOpenedSource(identity)
-            try check(store.recentLocations() == [refreshed])
-            try check(store.lastOpenedLocation() == refreshed)
-            try check(chmod(recentPath.path, 0o644) == 0)
-            try refuses { _ = try store.lastOpenedLocation() }
+            var validRecent = Data("KLREC001".utf8)
+            validRecent.append(identity)
+            validRecent.append(contentsOf: SHA256.hash(data: validRecent))
+            try validRecent.write(to: recentPath)
             try check(chmod(recentPath.path, 0o600) == 0)
-            let recentOversize = Darwin.open(recentPath.path, O_WRONLY | O_CLOEXEC)
-            try check(recentOversize >= 0 && ftruncate(recentOversize, 361) == 0); Darwin.close(recentOversize)
-            try refuses { _ = try store.lastOpenedLocation() }
+            try check(store.legacyRecentLocations() == [refreshed])
+            var damagedRecent = validRecent
+            damagedRecent[8] ^= 1
+            try damagedRecent.write(to: recentPath)
+            try refuses { _ = try store.legacyRecentLocations() }
             updated = try store.rememberSelection(refreshed, replacing: updated.version)
-            try store.rememberOpenedSource(identity)
+            try check(Data(contentsOf: recentPath) == damagedRecent)
             let outsideRecent = root.appendingPathComponent("outside-recent")
             try validRecent.write(to: outsideRecent)
             try FileManager.default.removeItem(at: recentPath)
             try FileManager.default.createSymbolicLink(at: recentPath, withDestinationURL: outsideRecent)
-            try refuses { _ = try store.lastOpenedLocation() }
-            updated = try store.rememberSelection(refreshed, replacing: updated.version)
-            try store.rememberOpenedSource(identity)
+            try refuses { _ = try store.legacyRecentLocations() }
             try check(Data(contentsOf: outsideRecent) == validRecent)
-            try check(store.lastOpenedLocation() == refreshed)
+            try FileManager.default.removeItem(at: recentPath)
+            try validRecent.write(to: recentPath)
+            try check(chmod(recentPath.path, 0o600) == 0)
             let locationPath = root.appendingPathComponent(appID + "/Sources/" + identity.map { String(format: "%02x", $0) }.joined() + ".location")
             let validLocation = try Data(contentsOf: locationPath)
             var damagedLocation = validLocation; damagedLocation[8] ^= 1; try damagedLocation.write(to: locationPath)

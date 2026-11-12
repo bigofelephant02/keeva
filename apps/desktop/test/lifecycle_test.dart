@@ -49,11 +49,11 @@ void main() {
       switch (call.method) {
         case 'adoptSelection':
           fail('a retired candidate must not be adopted');
-        case 'rememberOpenedSelection':
+        case 'syntheticRemember':
           return true;
         case 'open':
           return pending.future;
-        case 'lastOpenedVault':
+        case 'syntheticLastOpened':
           return null;
         case 'closeSelection':
           closed.add((call.arguments as Map)['selection']);
@@ -96,7 +96,7 @@ void main() {
             'candidate' => pending.future,
             _ => false,
           };
-        case 'rememberOpenedSelection':
+        case 'syntheticRemember':
           return true;
         case 'open':
           selections.add((call.arguments as Map)['selection']);
@@ -105,7 +105,7 @@ void main() {
             2 => {'name': 'Candidate.kdbx', 'selection': 'candidate'},
             _ => null,
           };
-        case 'lastOpenedVault':
+        case 'syntheticLastOpened':
           return null;
         case 'closeSelection':
           expect((call.arguments as Map)['selection'], 'candidate');
@@ -147,10 +147,10 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
-            case 'lastOpenedVault':
+            case 'syntheticLastOpened':
               return null;
             case 'adoptSelection':
-            case 'rememberOpenedSelection':
+            case 'syntheticRemember':
               return true;
             case 'open':
               return {
@@ -225,10 +225,10 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
-            case 'lastOpenedVault':
+            case 'syntheticLastOpened':
               return null;
             case 'adoptSelection':
-            case 'rememberOpenedSelection':
+            case 'syntheticRemember':
               return true;
             case 'open':
               return {

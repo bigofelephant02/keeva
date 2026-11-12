@@ -8,7 +8,7 @@ Dashboard 侧栏收放、只读收藏和列表分段已按 [确认稿](../design
 
 Dashboard 后续修复调整了共享排序菜单、压缩了侧栏身份区，并把标签筛选改为从当前库已有标签中选择。目录从 Rust 会话读取，待用户验证。
 
-欢迎与解锁已迁移 [确认稿](../design/reference/vault-access-review.html)，macOS 接入最近库的记录和重开。其他平台的最近列表能力待接入，沿用同一 Flutter 页面。已实现，待用户验证。
+欢迎与解锁已迁移 [确认稿](../design/reference/vault-access-review.html)。最近库索引由 Rust 管理，Flutter 显示列表，macOS、Linux、Android 适配器交付并重开各自的文件引用。已构建并启动 macOS 本地 Release。跨平台实际重开和界面验收待验证。
 
 macOS 单文件保存已接入正式打开、编辑、恢复及保存链路，待用户验证。Rust 复用原有加密草稿、备份、冲突判断和撤销门禁。签名沙盒合成 KDBX 4.1 连续两次保存、进程中断前后重开与 KeePassXC 独立读取通过。4.0 和未知扩展仍服从既有格式限制。完整 F2 发布矩阵与 Flutter 界面验收仍开放。
 

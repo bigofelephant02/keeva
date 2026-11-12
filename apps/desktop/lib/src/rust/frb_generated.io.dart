@@ -60,6 +60,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecentVault dco_decode_box_autoadd_bridge_recent_vault(dynamic raw);
+
+  @protected
   BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(
     dynamic raw,
   );
@@ -229,6 +232,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw);
 
   @protected
+  BridgeRecentVault dco_decode_bridge_recent_vault(dynamic raw);
+
+  @protected
   BridgeRecoveryCleanupError dco_decode_bridge_recovery_cleanup_error(
     dynamic raw,
   );
@@ -369,6 +375,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<BridgeRecentVault> dco_decode_list_bridge_recent_vault(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -408,6 +417,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String>? dco_decode_opt_list_String(dynamic raw);
+
+  @protected
+  List<BridgeRecentVault>? dco_decode_opt_list_bridge_recent_vault(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -468,6 +480,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePasswordOptions sse_decode_box_autoadd_bridge_password_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecentVault sse_decode_box_autoadd_bridge_recent_vault(
     SseDeserializer deserializer,
   );
 
@@ -697,6 +714,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecentVault sse_decode_bridge_recent_vault(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeRecoveryCleanupError sse_decode_bridge_recovery_cleanup_error(
     SseDeserializer deserializer,
   );
@@ -879,6 +901,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<BridgeRecentVault> sse_decode_list_bridge_recent_vault(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -924,6 +951,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<BridgeRecentVault>? sse_decode_opt_list_bridge_recent_vault(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -991,6 +1023,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_password_options(
     BridgePasswordOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_recent_vault(
+    BridgeRecentVault self,
     SseSerializer serializer,
   );
 
@@ -1283,6 +1321,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_recent_vault(
+    BridgeRecentVault self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_recovery_cleanup_error(
     BridgeRecoveryCleanupError self,
     SseSerializer serializer,
@@ -1508,6 +1552,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_bridge_recent_vault(
+    List<BridgeRecentVault> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
@@ -1563,6 +1613,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_bridge_recent_vault(
+    List<BridgeRecentVault>? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);

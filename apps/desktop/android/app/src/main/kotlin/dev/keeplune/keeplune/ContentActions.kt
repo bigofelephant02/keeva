@@ -49,6 +49,11 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                 "entryMetadataDirectory" -> result.success(
                     java.io.File(activity.filesDir, "entry-metadata").absolutePath
                 )
+                "vaultMetadataDirectory" -> try {
+                    val directory = java.io.File(activity.filesDir, "vault-metadata")
+                    check(directory.isDirectory || directory.mkdir())
+                    result.success(directory.absolutePath)
+                } catch (_: Exception) { result.error("metadata_unavailable", null, null) }
                 "readPreferences" -> try {
                     result.success(preferences.getString("value", null))
                 } catch (_: Exception) { result.error("preferences", "无法读取设置。", null) }

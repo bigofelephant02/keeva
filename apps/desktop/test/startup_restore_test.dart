@@ -29,7 +29,6 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       var opened = 0, unlocks = 0;
       var remembered = 0;
-      var selectedRecent = 'synthetic-id';
       final delayedPreferences = Completer<Object?>();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(coreChannel, (call) async {
@@ -40,64 +39,55 @@ void main() {
                 if (mode == 'unavailable')
                   throw PlatformException(code: 'preferences');
                 return {'restoreRecentVault': mode != 'disabled'};
-              case 'lastOpenedVault':
+              case 'syntheticLastOpened':
                 if (mode == 'records-unavailable') {
                   throw PlatformException(code: 'file_access');
                 }
                 return mode == 'empty'
                     ? null
                     : 'synthetic-id';
-              case 'reopenLastOpened':
-                opened++;
-                expect((call.arguments as Map)['id'], 'synthetic-id');
-                if (mode == 'failed')
-                  throw PlatformException(
-                    code: 'stale',
-                    message: '无法重新打开上次使用的密码库，请重新选择文件',
-                  );
-                return {
-                  'name': 'synthetic.kdbx',
-                  'selection': 'synthetic-selection',
-                  'recovery': 0,
-                };
               case 'adoptSelection':
                 return true;
-              case 'rememberOpenedSelection':
+              case 'syntheticRemember':
                 remembered++;
                 return true;
-              case 'recentVaults':
-                if (mode != 'recent-choices') return [];
+              case 'syntheticRecentFiles':
+                if (mode != 'recent-choices') return null;
                 return [
                   {
-                    'id': 'synthetic-id',
+                    'reference': 'synthetic-id',
                     'filename': 'synthetic.kdbx',
-                    'title': '同名密码库',
-                    'current': selectedRecent == 'synthetic-id',
-                  },
+                                      },
                   {
-                    'id': 'readonly-id',
+                    'reference': 'readonly-id',
                     'filename': 'readonly.kdbx',
-                    'title': '同名密码库',
-                    'current': selectedRecent == 'readonly-id',
-                    'readOnly': true,
+                                        'readOnly': true,
                   },
                   {
-                    'id': 'missing-id',
+                    'reference': 'missing-id',
                     'filename': 'missing.kdbx',
-                    'current': false,
                   },
                 ];
-              case 'reopenRecentVault':
+              case 'reopenFileReference':
                 final args = call.arguments as Map;
+                if (args['reference'] == 'synthetic-id') {
+                  opened++;
+                  if (mode == 'failed') {
+                    throw PlatformException(
+                      code: 'stale',
+                      message: '无法重新打开上次使用的密码库，请重新选择文件',
+                    );
+                  }
+                  return {'name': 'synthetic.kdbx', 'selection': 'synthetic-selection'};
+                }
                 expect(args['selection'], 'synthetic-selection');
-                if (args['id'] == 'missing-id') {
+                if (args['reference'] == 'missing-id') {
                   throw PlatformException(
                     code: 'file_access',
                     details: {'canReselect': true, 'fileReason': 'notFound'},
                   );
                 }
-                expect(args['id'], 'readonly-id');
-                selectedRecent = 'readonly-id';
+                expect(args['reference'], 'readonly-id');
                 return {'name': 'readonly.kdbx', 'selection': 'readonly-selection'};
               case 'open':
                 if (mode == 'replacement-unavailable') {
@@ -231,7 +221,8 @@ void main() {
           await tester.pumpAndSettle();
         }
         await showRecent();
-        expect(find.text('同名密码库'), findsNWidgets(3));
+        expect(find.text('synthetic.kdbx'), findsNWidgets(2));
+        expect(find.text('readonly.kdbx'), findsOneWidget);
         await tester.tap(find.text('missing.kdbx'));
         await tester.pumpAndSettle();
         expect(find.text('找不到所选密码库文件。'), findsOneWidget);

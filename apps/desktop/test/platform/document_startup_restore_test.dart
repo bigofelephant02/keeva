@@ -35,6 +35,7 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import '../flutter_test_config.dart';
 import '../synthetic_macos_host.dart' show SyntheticSecureInput;
+import '../synthetic_recent_history.dart';
 
 const location = (id: 'synthetic-id', name: 'Synthetic.kdbx');
 final document = SelectedDocument(
@@ -58,12 +59,13 @@ class _Preferences implements PreferenceStorage {
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) async => value;
 }
 
+SyntheticRecentHistory _documentHistory() => SyntheticRecentHistory(
+  () async => [syntheticFileReference(location.id, location.name)],
+);
+
 class _Files implements DocumentFiles {
   int reopened = 0, chosen = 0;
   bool accessExpired = false;
-
-  @override
-  Future<String?> lastOpened() async => location.id;
 
   @override
   Future<SelectedDocument> reopen(String id, {String? currentSelection}) async {
@@ -80,9 +82,6 @@ class _Files implements DocumentFiles {
     chosen++;
     return document;
   }
-
-  @override
-  Future<void> remember(String selectionId) async {}
 
   @override
   Future<void> release(String id) async {}
@@ -731,8 +730,6 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async => switch (call.method) {
       'choose' => {'id': document.id, 'name': document.name, 'path': document.encryptedPath},
-      'remember' => throw PlatformException(code: 'recent', message: '未能保存最近记录'),
-      'lastOpened' => null,
       'release' => true,
       _ => fail('Unexpected Android document command'),
     });
@@ -740,6 +737,9 @@ void main() {
     final window = _testWindowSession();
     final model = DocumentVaults(
       const AndroidDocumentFiles(),
+      recentHistory: SyntheticRecentHistory(() async => [], onRemember: (_) async {
+        throw const PlatformFailure('recent', '未能保存最近记录');
+      }),
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
@@ -823,6 +823,7 @@ void main() {
     final window = _testWindowSession();
     final model = DocumentVaults(
       files,
+      recentHistory: _documentHistory(),
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
@@ -1129,33 +1130,21 @@ void main() {
     expect(core.unlocks, 1);
   });
 
-  test('Linux reopens an old stored path by its stable recent ID', () async {
+  test('Linux imports both old paths and reopens by the selected reference', () async {
     final directory = await Directory.systemTemp.createTemp('keelune-recent-id-');
     addTearDown(() => directory.delete(recursive: true));
     final path = (await File('${directory.path}/synthetic.kdbx').writeAsBytes([0])).path;
     const channel = MethodChannel('dev.keeplune/linux-documents');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    var stored = jsonEncode([path, "$path.older"]);
     messenger.setMockMethodCallHandler(channel, (call) async {
-      switch (call.method) {
-        case 'readLastOpened':
-          return stored;
-        case 'writeLastOpened':
-          stored = call.arguments as String;
-          return stored;
-        default:
-          fail('unexpected recent storage call');
-      }
+      expect(call.method, 'readLastOpened');
+      return jsonEncode([path, '$path.older']);
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     const files = LinuxDocumentFiles();
-    final id = (await files.lastOpened())!;
-
-    expect(id, isNot(contains(path)));
-    expect((await files.reopen(id)).encryptedPath, path);
-    await files.remember(path);
-    expect(await files.lastOpened(), id);
-    expect(stored, jsonEncode(path));
+    final imported = await files.legacyFileReferences();
+    expect(imported.map((item) => item.reference), [path, '$path.older']);
+    expect((await files.reopen(imported.last.reference)).encryptedPath, '$path.older');
   });
 
   test('document conflict revokes the source before requesting exit', () async {
@@ -1246,16 +1235,10 @@ void main() {
     const channel = MethodChannel('dev.keeplune/linux-documents');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final calls = <String>[];
-    String? recent;
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'choose':
           return selection;
-        case 'readLastOpened':
-          return recent;
-        case 'writeLastOpened':
-          recent = call.arguments as String;
-          return recent;
       }
       calls.add(call.method);
       const source = {'host': 1, 'source': 2};
@@ -1327,6 +1310,7 @@ void main() {
     final window = _testWindowSession();
     final model = DocumentVaults(
       _Files(),
+      recentHistory: _documentHistory(),
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
@@ -1366,6 +1350,7 @@ void main() {
       runtime: _Runtime(),
       secureInput: const SyntheticSecureInput(),
       vaultFiles: _EditingFiles(),
+      recentHistory: _documentHistory(),
       systemLockEvents: locks.stream,
       preferences: const _Preferences(),
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
@@ -1500,6 +1485,7 @@ void main() {
         runtime: _Runtime(),
         secureInput: const SyntheticSecureInput(),
         vaultFiles: _RecoveryFiles(),
+        recentHistory: _documentHistory(),
         preferences: const _Preferences(),
         clipboard: content.clipboard,
         websiteLauncher: content.websiteLauncher,
@@ -1598,6 +1584,7 @@ void main() {
         runtime: _Runtime(),
         secureInput: const SyntheticSecureInput(),
         vaultFiles: files,
+        recentHistory: _documentHistory(),
         systemLockEvents: locks.stream,
         preferences: const _Preferences(),
         documentEditingSaveAccess: authorized
@@ -1700,6 +1687,7 @@ void main() {
           documentVaultFactoryProvider.overrideWithValue((window, resolveConflict, _, prepareReplacement) {
             return model = DocumentVaults(
               files,
+              recentHistory: _documentHistory(),
               windowSession: window,
               resolveConflict: resolveConflict,
               prepareReplacement: prepareReplacement,
