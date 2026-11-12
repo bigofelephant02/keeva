@@ -5,7 +5,9 @@ import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_open_flow.dart';
-import 'package:keeplune/platform/contracts.dart' show RecentVaultLocation;
+import 'package:keeplune/platform/contracts.dart' show PlatformServices, RecentVaultLocation;
+import 'package:keeplune/platform/composition.dart' show platformServicesProvider;
+import 'package:keeplune/platform/preference_storage.dart' show PreferenceReader;
 import 'package:keeplune/main.dart' show VaultWindow;
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
@@ -22,6 +24,7 @@ import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
+import 'synthetic_macos_host.dart' show SyntheticSecureInput;
 import 'history_restore_save_test.dart' show nativeEvent;
 
 class _UsernameOnlyAccess extends RustVaultWorkspaceAccess {
@@ -200,9 +203,21 @@ class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase, Vault
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _WorkspacePreferences implements PreferenceReader {
+  const _WorkspacePreferences();
+  @override
+  Future<Map<String, dynamic>> read() async => {};
+}
+
 Widget productionWorkspace(RustVaultWorkspaceAccess access) {
   return ProviderScope(
     overrides: [
+      platformServicesProvider.overrideWithValue(
+        PlatformServices(
+          preferences: const _WorkspacePreferences(),
+          secureInput: const SyntheticSecureInput(),
+        ),
+      ),
       documentVaultFactoryProvider.overrideWithValue(
         (_, _, _, _) => _PublishedEntry(),
       ),

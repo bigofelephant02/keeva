@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/platform/preference_storage.dart';
 import 'package:keeplune/platform/secure_input_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/local_entry_metadata.dart';
@@ -38,7 +39,7 @@ PlatformServices syntheticMacosHost() {
     clipboard: host.clipboard,
     websiteLauncher: host.websiteLauncher,
     totpQrImages: host.totpQrImages,
-    preferences: host.preferences,
+    preferences: const ChannelPreferenceReader(coreChannel),
     settingsPresentation: host.settingsPresentation,
     safeWriteAccess: host.safeWriteAccess,
     attachmentExportAccess: host.attachmentExportAccess,

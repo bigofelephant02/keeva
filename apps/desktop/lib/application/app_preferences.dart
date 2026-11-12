@@ -39,13 +39,13 @@ class AppPreferencesController extends Notifier<AppPreferences> {
       final value = AppPreferences.decodeStored(await storage.read());
       if (!disposed && started == revision) state = value;
       return null;
-    } on Exception {
+    } on UnimplementedError catch (error) {
+      return error;
+    } catch (_) {
       return PlatformException(
         code: 'preferences',
         message: '无法读取应用设置，请重新打开应用。',
       );
-    } on UnimplementedError catch (error) {
-      return error;
     }
   }
 

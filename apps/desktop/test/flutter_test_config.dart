@@ -662,43 +662,80 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt offset,
     required frb.BridgeEntryQuery query,
   }) async {
-    String? raw;
-    try {
-      raw = await coreChannel.invokeMethod<String>(
-        switch (query.kind) {
-          frb.BridgeEntryQueryKind.all => 'page',
-          frb.BridgeEntryQueryKind.search => 'search',
-          frb.BridgeEntryQueryKind.group => 'groupPage',
-          frb.BridgeEntryQueryKind.tag => 'tagPage',
-        },
-        {
-          'host': hostHandle.toInt(),
-          'handle': sessionHandle.toInt(),
-          'epoch': epoch.toInt(),
-          'offset': offset.toInt(),
-          'query': query.kind == frb.BridgeEntryQueryKind.search
-              ? query.value
-              : '',
-          if (query.kind == frb.BridgeEntryQueryKind.group)
-            'group': query.value,
-          if (query.kind == frb.BridgeEntryQueryKind.tag) 'tag': query.value,
-        },
-      );
-    } on PlatformException catch (error) {
-      if (error.code == 'synthetic_page_transport')
-        throw StateError('synthetic transport failure');
-      if (error.code == 'synthetic_page_locked')
-        throw frb.BridgeReadError.locked;
-      throw frb.BridgeReadError.internal;
+    Future<Map?> readFixturePage(int offset) async {
+      try {
+        final raw = await coreChannel.invokeMethod<String>(
+          switch (query.kind) {
+            frb.BridgeEntryQueryKind.all => 'page',
+            frb.BridgeEntryQueryKind.search => 'search',
+            frb.BridgeEntryQueryKind.group => 'groupPage',
+            frb.BridgeEntryQueryKind.tag => 'tagPage',
+          },
+          {
+            'host': hostHandle.toInt(),
+            'handle': sessionHandle.toInt(),
+            'epoch': epoch.toInt(),
+            'offset': offset,
+            'query': query.kind == frb.BridgeEntryQueryKind.search
+                ? query.value
+                : '',
+            if (query.kind == frb.BridgeEntryQueryKind.group)
+              'group': query.value,
+            if (query.kind == frb.BridgeEntryQueryKind.tag) 'tag': query.value,
+          },
+        );
+        return raw == null ? null : jsonDecode(raw) as Map;
+      } on PlatformException catch (error) {
+        if (error.code == 'synthetic_page_transport')
+          throw StateError('synthetic transport failure');
+        if (error.code == 'synthetic_page_locked')
+          throw frb.BridgeReadError.locked;
+        throw frb.BridgeReadError.internal;
+      }
     }
-    final state = raw == null ? null : jsonDecode(raw) as Map;
+    final state = await readFixturePage(offset.toInt());
+    final options = query.workspace;
+    final entries = List<Map>.from(state?['entries'] as List? ?? []);
+    final favorites = options?.favorites?.toSet();
+    if (favorites != null) {
+      final total = state?['total'] as int? ?? 0;
+      var next = offset.toInt() + entries.length;
+      entries.removeWhere((entry) => !favorites.contains(entry['id']));
+      while (next < total && entries.length < favorites.length) {
+        final page = await readFixturePage(next);
+        final items = List<Map>.from(page?['entries'] as List? ?? []);
+        if (items.isEmpty) break;
+        next += items.length;
+        entries.addAll(items.where((entry) => favorites.contains(entry['id'])));
+      }
+    }
+    if (options != null) {
+      entries.sort((a, b) {
+        final key = switch (options.order) {
+          frb.BridgeEntryOrder.title => null,
+          frb.BridgeEntryOrder.created => 'createdAt',
+          frb.BridgeEntryOrder.modified => 'modifiedAt',
+        };
+        final aDate = key == null ? null : a[key] as int?;
+        final bDate = key == null ? null : b[key] as int?;
+        if ((aDate == null) != (bDate == null)) return aDate == null ? 1 : -1;
+        final dates = (aDate ?? 0).compareTo(bDate ?? 0);
+        final titles = (a['title'] as String? ?? '').toUpperCase().compareTo(
+          (b['title'] as String? ?? '').toUpperCase(),
+        );
+        final order = dates != 0
+            ? dates
+            : titles != 0 ? titles : (a['id'] as String).compareTo(b['id'] as String);
+        return options.descending ? -order : order;
+      });
+    }
     return frb.BridgeEntryPage(
       epoch: BigInt.from((state?['epoch'] as int?) ?? epoch.toInt()),
       revision: BigInt.from((state?['revision'] as int?) ?? 0),
       offset: offset,
-      total: BigInt.from((state?['total'] as int?) ?? 0),
+      total: BigInt.from(favorites == null ? (state?['total'] as int? ?? 0) : entries.length),
       entries: [
-        for (final entry in state?['entries'] as List? ?? [])
+        for (final entry in entries)
           frb.BridgeEntrySummary(
             id: entry['id'] as String,
             title: entry['title'] as String?,
