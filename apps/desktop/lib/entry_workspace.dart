@@ -638,6 +638,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               : design.typography.body,
           textAlignVertical: TextAlignVertical.center,
           controller: field.controller,
+          selectAllOnFocus: heading ? false : null,
           enabled: !inputBlocked && !generating,
           obscureText: hidden,
           maxLines: hidden

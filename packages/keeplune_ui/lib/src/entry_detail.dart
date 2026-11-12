@@ -76,9 +76,6 @@ class KDetailHeader extends StatelessWidget {
 
   static InputDecoration titleDecoration(BuildContext context, {String? hint}) {
     final d = KDesign.of(context);
-    final shape = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(KRadius.control),
-    );
     return InputDecoration(
       hintText: hint,
       hintStyle: d.typography.workspaceEntryHeading.copyWith(
@@ -88,11 +85,15 @@ class KDetailHeader extends StatelessWidget {
       filled: false,
       contentPadding: EdgeInsets.zero,
       constraints: const BoxConstraints(minHeight: 32),
-      border: shape.copyWith(borderSide: BorderSide.none),
-      enabledBorder: shape.copyWith(borderSide: BorderSide.none),
-      disabledBorder: shape.copyWith(borderSide: BorderSide.none),
-      focusedBorder: shape.copyWith(
-        borderSide: BorderSide(color: d.onNavigationSelection),
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
+      focusedBorder: UnderlineInputBorder(
+        borderRadius: BorderRadius.zero,
+        borderSide: BorderSide(
+          color: d.onNavigationSelection,
+          width: d.highContrast ? KStroke.focus : KStroke.border,
+        ),
       ),
     );
   }
