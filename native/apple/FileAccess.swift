@@ -274,7 +274,7 @@ final class NativeFileAccess: @unchecked Sendable {
                         changedNanos: Int64(value.st_ctimespec.tv_nsec), sha256: digest)
     }
 
-    private static func requireRegularFile(_ url: URL) throws {
+    static func requireRegularFile(_ url: URL) throws {
         var attributes = stat()
         let status = url.withUnsafeFileSystemRepresentation { path in
             path.map { lstat($0, &attributes) } ?? -1
@@ -283,7 +283,7 @@ final class NativeFileAccess: @unchecked Sendable {
         guard attributes.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.invalidGrant }
     }
 
-    private static func readBounded(_ url: URL) throws -> EncryptedFileRead {
+    static func readBounded(_ url: URL) throws -> EncryptedFileRead {
         guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
         let descriptor = url.withUnsafeFileSystemRepresentation { path in
             // Nonblocking open prevents FIFOs/devices from hanging before fstat rejects them.
