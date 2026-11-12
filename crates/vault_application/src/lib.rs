@@ -286,6 +286,9 @@ pub trait VaultDocument: Send {
     fn entry_tags(&self, _id: &str) -> Result<Vec<String>, CoreError> {
         Ok(Vec::new())
     }
+    fn tag_catalog(&self) -> Result<Vec<String>, CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
     fn field_value(&self, _id: &str, _field: &str) -> Result<String, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
@@ -1225,6 +1228,9 @@ impl CoreHost {
     ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
         let page = self.page_by_tag(token, tag, offset, limit)?;
         Ok((page.total, page.entries))
+    }
+    pub fn tag_catalog(&self, token: SessionToken) -> Result<Vec<String>, CoreError> {
+        self.query_document(token, |model, _| model.tag_catalog())
     }
     pub fn page_by_tag(
         &self,

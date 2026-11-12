@@ -606,6 +606,9 @@ impl VaultDocument for KdbxDocument {
     ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
         structure::entries_by_tag(self, tag, offset, limit)
     }
+    fn tag_catalog(&self) -> Result<Vec<String>, CoreError> {
+        structure::tag_catalog(self)
+    }
     fn entry_tags(&self, id: &str) -> Result<Vec<String>, CoreError> {
         let entry = self.selected_entry(id)?;
         if entry.tags.len() > 64 {

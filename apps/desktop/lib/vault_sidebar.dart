@@ -198,157 +198,113 @@ class VaultSidebarIdentity extends StatelessWidget {
     final design = KDesign.of(context);
     final name = title.trim().isEmpty ? '密码库' : title.trim();
     final status = writable ? '可编辑' : '只读';
-    final mark = Container(
-      width: 36,
-      height: 36,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: design.palette[KColorRole.workspaceVaultIdentity],
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: Text(
-        name.characters.first,
-        style: design.typography
-            .role(17, 22, FontWeight.w600)
-            .copyWith(color: design.palette[KColorRole.onWorkspaceVaultIdentity]),
-      ),
+    final palette = design.palette;
+    final logo = Image.asset(
+      'branding/keeplune-mark.png',
+      width: 34,
+      height: 34,
+      filterQuality: FilterQuality.high,
+      semanticLabel: 'Keelune',
     );
-    final statusDot = Container(
-      width: 5,
-      height: 5,
-      decoration: BoxDecoration(
-        color: design.palette[KColorRole.onWorkspaceSky],
-        shape: BoxShape.circle,
+    final vault = KMenu<void>(
+      key: const Key('workspace-vault-identity'),
+      tooltip: '$name · $status',
+      position: PopupMenuPosition.under,
+      constraints: const BoxConstraints(minWidth: 240, maxWidth: 280),
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+        padding: WidgetStatePropertyAll(
+          compact
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        ),
+        alignment: Alignment.centerLeft,
+        foregroundColor: WidgetStatePropertyAll(design.text),
       ),
-    );
-    return SizedBox(
-      height: MediaQuery.textScalerOf(context).scale(132),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 40,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
-                children: [
-                  KTooltip(
-                    message: 'Keelune',
-                    child: Image.asset(
-                      'branding/keeplune-mark.png',
-                      width: 36,
-                      height: 36,
-                      filterQuality: FilterQuality.high,
-                      semanticLabel: 'Keelune',
-                    ),
-                  ),
-                  if (!compact) ...[
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Text(
-                        'Keelune',
-                        maxLines: 1,
-                        style: design.typography
-                            .role(19, 26, FontWeight.w600)
-                            .copyWith(color: design.text, letterSpacing: -.4),
-                      ),
-                    ),
-                  ],
-                ],
+      itemBuilder: (_) => [
+        KMenuItem<void>(
+          enabled: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: design.typography.workspaceVaultTitle.copyWith(
+                  color: design.text,
+                ),
               ),
-            ),
+              Text(
+                status,
+                style: design.typography.caption.copyWith(
+                  color: design.secondary,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 14),
-          KMenu<void>(
-            key: const Key('workspace-vault-identity'),
-            tooltip: '$name · $status',
-            position: PopupMenuPosition.under,
-            constraints: const BoxConstraints(minWidth: 240, maxWidth: 280),
-            style: ButtonStyle(
-              minimumSize: const WidgetStatePropertyAll(Size(0, 60)),
-              padding: WidgetStatePropertyAll(
-                EdgeInsets.symmetric(horizontal: compact ? 0 : 4, vertical: 8),
+        ),
+      ],
+      child: compact
+          ? Center(
+              child: Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: palette[KColorRole.workspaceVaultIdentity],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  name.characters.first,
+                  maxLines: 1,
+                  style: design.typography.control.copyWith(
+                    color: palette[KColorRole.onWorkspaceVaultIdentity],
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-              alignment: Alignment.centerLeft,
-              foregroundColor: WidgetStatePropertyAll(design.text),
-            ),
-            itemBuilder: (_) => [
-              KMenuItem<void>(
-                enabled: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+            )
+          : Row(
+              children: [
+                logo,
+                const SizedBox(width: 10),
+                Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         name,
-                        style: design.typography.workspaceVaultTitle.copyWith(
-                          color: design.text,
-                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: design.typography.workspaceVaultTitle,
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 2),
                       Text(
-                        writable
-                            ? '可以查看和编辑当前密码库。'
-                            : '当前文件只读，可以查看和复制。收藏保存在本机，不受此权限影响。',
-                        style: design.typography.caption.copyWith(
+                        status,
+                        style: design.typography.workspaceListSection.copyWith(
                           color: design.secondary,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
-            child: compact
-                ? Center(
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        mark,
-                        Positioned(right: -1, bottom: -1, child: statusDot),
-                      ],
-                    ),
-                  )
-                : Row(
-                    children: [
-                      mark,
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: design.typography.role(
-                                14,
-                                20,
-                                FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                statusDot,
-                                const SizedBox(width: 5),
-                                Text(
-                                  status,
-                                  style: design.typography.workspaceListSection
-                                      .copyWith(color: design.secondary),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
+              ],
+            ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
+        child: compact
+            ? Column(
+                children: [
+                  Center(child: logo),
+                  const SizedBox(height: 2),
+                  vault,
+                ],
+              )
+            : Align(alignment: Alignment.centerLeft, child: vault),
       ),
     );
   }
@@ -809,11 +765,12 @@ class VaultSidebarGroup extends StatelessWidget {
       1 => (KColorRole.workspaceMint, KColorRole.onWorkspaceMint),
       _ => (KColorRole.workspaceRose, KColorRole.onWorkspaceRose),
     };
-    final trailingWidth = (onToggle == null ? 0.0 : 28.0) +
+    final trailingWidth =
+        (onToggle == null ? 0.0 : 28.0) +
         (trailing == null ? 0.0 : design.metrics.target);
     // Keep room for a label when a nested row has both controls.
-    final availableIndent = sidebarWidth - 32 - 12 - 42 -
-        math.max(32.0, trailingWidth + 10) - 24;
+    final availableIndent =
+        sidebarWidth - 32 - 12 - 42 - math.max(32.0, trailingWidth + 10) - 24;
     final indent = math.min(
       sidebarGroupIndent(depth, sidebarWidth),
       math.max(0.0, availableIndent),
@@ -896,41 +853,83 @@ Iterable<T> visibleSidebarGroups<T>(
   }
 }
 
-Future<String?> chooseVaultTag(BuildContext context, String? current) async {
-  final controller = TextEditingController(text: current ?? '');
-  final tag = await showDialog<String>(
-    useRootNavigator: false,
-    context: context,
-    builder: (dialog) => KAlertDialog(
-      key: const Key('tag-filter-dialog'),
-      title: const Text('按标签筛选'),
-      content: KTextInput(
-        key: const Key('tag-filter-input'),
-        controller: controller,
-        autofocus: true,
-        autofillHints: null,
-        enableIMEPersonalizedLearning: false,
-        decoration: const InputDecoration(
-          labelText: '标签',
-          border: OutlineInputBorder(),
-        ),
-        onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
-      ),
-      actions: [
-        KTextAction(
-          onPressed: () => Navigator.pop(dialog),
-          child: const Text('取消'),
-        ),
-        KPrimaryAction(
-          key: const Key('tag-filter-apply'),
-          onPressed: () => Navigator.pop(dialog, controller.text.trim()),
-          child: const Text('筛选'),
-        ),
-      ],
-    ),
-  );
-  Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
-  return tag;
+class VaultTagPicker extends StatefulWidget {
+  const VaultTagPicker({super.key, required this.current, required this.load});
+
+  final String? current;
+  final Future<List<String>> Function() load;
+
+  @override
+  State<VaultTagPicker> createState() => _VaultTagPickerState();
+}
+
+class _VaultTagPickerState extends State<VaultTagPicker> {
+  late Future<List<String>> _tags = widget.load();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<String>>(
+      future: _tags,
+      builder: (context, snapshot) {
+        final tags = snapshot.data;
+        final waiting = snapshot.connectionState != ConnectionState.done;
+        final canClear = widget.current != null;
+        return KAlertDialog(
+          key: const Key('tag-filter-dialog'),
+          title: const Text('按标签筛选'),
+          content: SizedBox(
+            width: 320,
+            child: waiting
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : tags == null
+                ? const Text('无法读取标签，请重试。')
+                : tags.isEmpty && !canClear
+                ? const Text('当前密码库没有可筛选的标签。')
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 320),
+                    child: ListView.builder(
+                      primary: false,
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      itemCount: tags.length + (canClear ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        final clear = canClear && index == 0;
+                        final tag = clear
+                            ? ''
+                            : tags[index - (canClear ? 1 : 0)];
+                        final selected = tag == widget.current;
+                        return KItem(
+                          selected: selected,
+                          title: Text(
+                            clear ? '清除标签筛选' : tag,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: selected ? const Icon(Icons.check) : null,
+                          onTap: () => Navigator.pop(context, tag),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+          actions: [
+            KTextAction(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            if (!waiting && snapshot.hasError)
+              KPrimaryAction(
+                onPressed: () => setState(() => _tags = widget.load()),
+                child: const Text('重试'),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class VaultTagFilterItem extends StatelessWidget {

@@ -1100,6 +1100,21 @@ pub fn query_entry_page(
     })
 }
 
+pub fn query_tag_catalog(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+) -> Result<Vec<String>, BridgeReadError> {
+    super::hosts()
+        .get(host_handle)
+        .map_err(BridgeReadError::from)?
+        .tag_catalog(vault_application::SessionToken {
+            handle: session_handle,
+            epoch,
+        })
+        .map_err(BridgeReadError::from)
+}
+
 pub fn query_vault_settings(
     host_handle: u64,
     session_handle: u64,

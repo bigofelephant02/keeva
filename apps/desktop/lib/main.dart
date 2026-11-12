@@ -1965,10 +1965,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> filterByTag() async {
+    final access = workspaceAccess;
+    if (access == null || !access.active || busy || editing || leaving) return;
     final started = operation;
     final locationRevision = navigationController.locationRevision;
-    final tag = await chooseVaultTag(context, tagFilter);
-    if (!mounted || started != operation || tag == null ||
+    final tag = await draftDialogs.show<String>(
+      context,
+      (_) => VaultTagPicker(current: tagFilter, load: access.tags),
+      barrierDismissible: true,
+    );
+    if (!mounted || !access.active || started != operation || tag == null ||
+        busy || editing || leaving ||
         navigationController.locationRevision != locationRevision) return;
     await navigationController.navigateToLocation(
       location: const VaultNavigationLocation(VaultNavigationSection.all),

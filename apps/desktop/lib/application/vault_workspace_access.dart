@@ -1021,6 +1021,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String? group,
     String? tag,
   }) => _read(() => readEntryPage(session, offset, query: query, group: group, tag: tag));
+
+  Future<List<String>> tags() => _read(() => core.queryTagCatalog(
+    hostHandle: BigInt.from(session.host),
+    sessionHandle: BigInt.from(session.handle),
+    epoch: BigInt.from(session.epoch),
+  ));
+
   @override
   Future<core.BridgeGroupPage> groups(int offset) =>
       _read(() => readGroupPage(session, offset));

@@ -116,6 +116,7 @@ class SyntheticCore {
   Map<dynamic, dynamic>? creationArguments, unlockArguments;
   Completer<Object?>? creationCompletion;
   String? lastGroup, lastTag;
+  List<String> tagCatalog = const [];
   Map? lastMutation;
   final List<Map<String, dynamic>> groupItems = [
     {
@@ -626,6 +627,8 @@ class SyntheticCore {
                 ]
               : created,
         });
+      case 'tagCatalog':
+        return tagCatalog;
       case 'tagPage':
         lastTag = args['tag'] as String;
         return jsonEncode({
@@ -1433,7 +1436,7 @@ void main() {
   testWidgets(
     'sidebar highlights only the active all favorites or tag view',
     (tester) async {
-      final core = SyntheticCore();
+      final core = SyntheticCore()..tagCatalog = ['shared'];
       core.favorites.add('synthetic-id');
       await prepare(tester, core);
       bool allSelected() => tester
@@ -1448,11 +1451,7 @@ void main() {
       expect(allSelected(), isFalse);
       await tester.tap(find.byKey(const Key('tag-filter')));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const Key('tag-filter-input')),
-        'shared',
-      );
-      await tester.tap(find.byKey(const Key('tag-filter-apply')));
+      await tester.tap(find.text('shared'));
       await tester.pumpAndSettle();
       expect(selected('tag-filter'), isTrue);
       expect(selected('favorites-filter'), isFalse);
@@ -6151,15 +6150,11 @@ void main() {
   });
 
   testWidgets('tag filter queries entries by tag', (tester) async {
-    final core = SyntheticCore();
+    final core = SyntheticCore()..tagCatalog = ['GroupTag'];
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('tag-filter')));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('tag-filter-input')),
-      'GroupTag',
-    );
-    await tester.tap(find.byKey(const Key('tag-filter-apply')));
+    await tester.tap(find.text('GroupTag'));
     await tester.pumpAndSettle();
     expect(core.lastTag, 'GroupTag');
     expect(find.text('标签：GroupTag'), findsOneWidget);

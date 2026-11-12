@@ -353,6 +353,16 @@ Future<BridgeEntryPage> queryEntryPage({
   query: query,
 );
 
+Future<List<String>> queryTagCatalog({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+}) => RustLib.instance.api.crateApiQueryTagCatalog(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+);
+
 Future<BridgeVaultSettings> queryVaultSettings({
   required BigInt hostHandle,
   required BigInt sessionHandle,

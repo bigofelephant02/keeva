@@ -184,7 +184,7 @@ class EntryListHeader extends StatelessWidget {
                     KCheckedMenuItem<EntryOrder>(
                       value: option,
                       checked: sort.order == option,
-                      height: 40,
+                      height: design.profile.touch ? design.metrics.target : 38,
                       child: Row(
                         children: [
                           Expanded(child: Text(option.label)),

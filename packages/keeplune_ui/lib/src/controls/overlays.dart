@@ -66,15 +66,24 @@ class _KMenuState<T> extends PopupMenuButtonState<T> {
     final navigator = Navigator.of(context, rootNavigator: widget.useRootNavigator);
     final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
     final trigger = context.findRenderObject()! as RenderBox;
-    final corner = trigger.localToGlobal(trigger.size.bottomRight(Offset.zero), ancestor: overlay);
-    final anchor = Rect.fromLTWH(corner.dx - width, corner.dy + 4, width, 0);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    RelativeRect position() {
+      final edge = rtl ? trigger.size.bottomLeft(Offset.zero) : trigger.size.bottomRight(Offset.zero);
+      final corner = trigger.localToGlobal(edge, ancestor: overlay);
+      final anchor = Rect.fromLTWH(rtl ? corner.dx : corner.dx - width, corner.dy + 4, width, 0);
+      return RelativeRect.fromSize(anchor, overlay.size);
+    }
+    var lastPosition = position();
     setState(() => _trailingMenuOpen = true);
     T? selection;
     try {
       widget.onOpened?.call();
       selection = await showMenu<T>(
         context: context,
-        position: RelativeRect.fromSize(anchor, overlay.size),
+        positionBuilder: (_, _) {
+          if (trigger.attached && overlay.attached) lastPosition = position();
+          return lastPosition;
+        },
         constraints: BoxConstraints.tightFor(width: width),
         menuPadding: widget.menuPadding,
         items: items,
@@ -272,7 +281,39 @@ class KMenuItem<T> extends PopupMenuItem<T> {
 }
 class KCheckedMenuItem<T> extends CheckedPopupMenuItem<T> {
   const KCheckedMenuItem({super.key, super.value, super.checked, super.enabled,
-    super.height, super.padding, super.mouseCursor, required super.child});
+    super.height, super.padding = const EdgeInsets.symmetric(horizontal: 10),
+    super.mouseCursor, required super.child});
+
+  @override
+  PopupMenuItemState<T, CheckedPopupMenuItem<T>> createState() =>
+      _KCheckedMenuItemState<T>();
+}
+
+class _KCheckedMenuItemState<T>
+    extends PopupMenuItemState<T, CheckedPopupMenuItem<T>> {
+  @override
+  Widget buildChild() => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        SizedBox.square(
+          dimension: 16,
+          child: widget.checked ? const Icon(Icons.done, size: 16) : null,
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: widget.child ?? const SizedBox.shrink()),
+      ],
+    ),
+  );
+
+  @override
+  Widget buildSemantics({required Widget child}) => Semantics(
+    role: SemanticsRole.menuItemCheckbox,
+    enabled: widget.enabled,
+    checked: widget.checked,
+    button: true,
+    child: child,
+  );
 }
 class KMenuDivider extends PopupMenuDivider {
   const KMenuDivider({super.key, super.height});

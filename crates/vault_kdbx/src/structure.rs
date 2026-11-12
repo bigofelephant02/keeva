@@ -61,6 +61,37 @@ pub(super) fn groups(
     }
     Ok((total, result))
 }
+/// Tags that can match the current entry filter, including inherited tags.
+pub(super) fn tag_catalog(document: &KdbxDocument) -> Result<Vec<String>, CoreError> {
+    let mut tags = std::collections::BTreeSet::new();
+    let mut visited = std::collections::HashSet::new();
+    let mut collect = |values: &[String]| {
+        for tag in values {
+            if !tag.is_empty() && tag.len() <= 128 {
+                tags.insert(tag.clone());
+                if tags.len() > 4096 {
+                    return Err(CoreError::ResourceLimit);
+                }
+            }
+        }
+        Ok(())
+    };
+    for id in &document.order {
+        let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
+        collect(&entry.tags)?;
+        let mut current = Some(entry.parent().id());
+        while let Some(id) = current {
+            if !visited.insert(id) {
+                break;
+            }
+            let group = document.database.group(id).ok_or(CoreError::Internal)?;
+            collect(&group.tags)?;
+            current = group.parent().map(|parent| parent.id());
+        }
+    }
+    Ok(tags.into_iter().collect())
+}
+
 pub(super) fn entries_by_tag(
     document: &KdbxDocument,
     tag: &str,

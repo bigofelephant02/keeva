@@ -498,6 +498,17 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<List<String>> crateApiQueryTagCatalog({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async => await coreChannel.invokeListMethod<String>('tagCatalog', {
+    'host': hostHandle.toInt(),
+    'handle': sessionHandle.toInt(),
+    'epoch': epoch.toInt(),
+  }) ?? const [];
+
+  @override
   Future<frb.BridgeEntryPage> crateApiQueryEntryPage({
     required BigInt hostHandle,
     required BigInt sessionHandle,
