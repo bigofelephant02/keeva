@@ -1,5 +1,4 @@
 import '../application/action_registry.dart' show AppCommand;
-import 'directory_entry_metadata.dart';
 import 'secure_input_access.dart';
 import 'editing_authorization_access.dart';
 import 'vault_navigation_store.dart';
@@ -223,7 +222,7 @@ class PlatformServices {
     this.documentEditingSaveAccess,
     this.attachmentExportAccess,
     this.vaultCreationAccess,
-    this.documentEntryMetadata,
+    this.setWorkspaceNavigationEnabled,
     this.entryMetadataStore,
     this.vaultNavigationStore,
     this.systemLockEvents,
@@ -254,7 +253,7 @@ class PlatformServices {
   final DocumentSaveAccessFactory? documentEditingSaveAccess;
   final AttachmentExportAccess? attachmentExportAccess;
   final VaultCreationAccess? vaultCreationAccess;
-  final DocumentEntryMetadataAccess? documentEntryMetadata;
+  final Future<void> Function(bool previous, bool enabled)? setWorkspaceNavigationEnabled;
   final EntryMetadataStore? entryMetadataStore;
   final VaultNavigationStore? vaultNavigationStore;
   final Stream<Object?>? systemLockEvents;

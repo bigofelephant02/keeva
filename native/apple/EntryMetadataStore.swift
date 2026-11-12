@@ -1,9 +1,9 @@
 import Foundation
 import CoreFoundation
 
-enum NativeEntryMetadataFailure: Error { case invalid, conflict, revoked }
+enum NativeEntryMetadataFailure: Error { case invalid, revoked }
 
-// Raw OS preference storage only. Ordering, normalization and limits belong to Flutter.
+// Read-only adapter for migrating legacy favorites into Rust-owned storage.
 final class NativeEntryMetadataStore {
     private let defaults: UserDefaults
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
@@ -42,21 +42,5 @@ final class NativeEntryMetadataStore {
     func read(source: Data, isCurrent: () -> Bool) throws -> [String: Any] {
         guard Thread.isMainThread, isCurrent() else { throw NativeEntryMetadataFailure.revoked }
         return try snapshot(source)
-    }
-    func compareAndSet(source: Data, expected: Int64, favorites: [String],
-                       isCurrent: () -> Bool) throws -> [String: Any] {
-        guard Thread.isMainThread, isCurrent() else { throw NativeEntryMetadataFailure.revoked }
-        guard expected >= 0, expected < Int64.max else { throw NativeEntryMetadataFailure.invalid }
-        let current = try snapshot(source)
-        guard (current["version"] as? NSNumber)?.int64Value == expected else {
-            throw NativeEntryMetadataFailure.conflict
-        }
-        let next: [String: Any] = ["version": expected + 1, "favorites": favorites]
-        guard try JSONSerialization.data(withJSONObject: next).count <= 512 * 1024 else {
-            throw NativeEntryMetadataFailure.invalid
-        }
-        guard isCurrent() else { throw NativeEntryMetadataFailure.revoked }
-        defaults.set(next, forKey: "KeepluneEntryMetadata.v2." + (try suffix(source)))
-        return next
     }
 }

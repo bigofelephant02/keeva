@@ -216,7 +216,7 @@ void main() {
       () => current,
       content: VaultWorkspaceContent(
         clipboard: ClipboardRelay.forTransport(const ChannelSensitiveClipboard(channel)),
-        clipboardSeconds: () => 25,
+        clipboardSeconds: () => 30,
       ),
     );
     var selected = true;
@@ -233,11 +233,10 @@ void main() {
     expect(copies.single.method, 'copySensitiveText');
     final arguments = copies.single.arguments as Map;
     expect(arguments['text'], api.value);
-    expect(arguments['seconds'], 25);
     expect(
       (arguments['notAfterUnixSeconds'] as int) -
           (arguments['notBeforeUnixSeconds'] as int),
-      25,
+      30,
     );
   });
 

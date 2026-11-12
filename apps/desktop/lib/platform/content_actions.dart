@@ -47,7 +47,6 @@ class ChannelSensitiveClipboard implements SensitiveClipboard {
   }) async {
     final copied = await _invoke<Object>('copySensitiveText', {
       'text': value,
-      if (lifetimeSeconds != null) 'seconds': lifetimeSeconds,
       if (notBeforeUnixSeconds != null) 'notBeforeUnixSeconds': notBeforeUnixSeconds,
       if (notAfterUnixSeconds != null) 'notAfterUnixSeconds': notAfterUnixSeconds,
     });

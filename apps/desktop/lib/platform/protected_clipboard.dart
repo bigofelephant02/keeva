@@ -1,3 +1,4 @@
+import '../src/rust/api.dart' show prepareClipboardWindow;
 import 'content_actions.dart';
 import 'secure_input_access.dart' show InputPrivacyContext;
 
@@ -22,7 +23,6 @@ typedef ClipboardCopySource = ({String? entry, String field});
 typedef ClipboardNotice = ({int seconds, ClipboardCopySource? source});
 
 typedef _ClipboardWriteWindow = ({
-  int? lifetime,
   int? notBefore,
   int? notAfter,
 });
@@ -61,7 +61,6 @@ class _NativeClipboardTransport implements _ClipboardTransport {
       await channel.invokeMethod<Object>('copyText', {
         'context': context,
         'text': text,
-        if (window.lifetime != null) 'seconds': window.lifetime,
         if (window.notBefore != null) 'notBeforeUnixSeconds': window.notBefore,
         if (window.notAfter != null) 'notAfterUnixSeconds': window.notAfter,
       }) == true;
@@ -91,7 +90,6 @@ class _LocalClipboardTransport implements _ClipboardTransport {
   Future<bool> copy(String context, String text, _ClipboardWriteWindow window) =>
       transport.copy(
         text,
-        lifetimeSeconds: window.lifetime,
         notBeforeUnixSeconds: window.notBefore,
         notAfterUnixSeconds: window.notAfter,
       );
@@ -256,32 +254,17 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     final revision = _revision, context = _context;
     bool copied = false;
     try {
-      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
-      final usesLifetime = lifetimeSeconds != null &&
-          notBeforeUnixSeconds == null &&
-          notAfterUnixSeconds == null;
-      if (usesLifetime) {
-        notBeforeUnixSeconds = now;
-        notAfterUnixSeconds = now + lifetimeSeconds.clamp(1, 300);
-      }
-      final hasWindow =
-          notBeforeUnixSeconds != null || notAfterUnixSeconds != null;
-      final windowValid =
-          !hasWindow ||
-          (notBeforeUnixSeconds != null &&
-              notAfterUnixSeconds != null &&
-              notBeforeUnixSeconds >= 0 &&
-              notAfterUnixSeconds > notBeforeUnixSeconds &&
-              now >= notBeforeUnixSeconds &&
-              now < notAfterUnixSeconds);
-      if (context != null &&
-          windowValid &&
-          text.length <= 1024 * 1024 &&
+      if (context != null && text.length <= 1024 * 1024 &&
           utf8.encode(text).length <= 1024 * 1024) {
-        copied = await _transport.copy(context, text, (
+        final window = prepareClipboardWindow(
+          now: BigInt.from(clock.now().millisecondsSinceEpoch ~/ 1000),
           lifetime: lifetimeSeconds,
-          notBefore: notBeforeUnixSeconds,
-          notAfter: notAfterUnixSeconds,
+          notBefore: notBeforeUnixSeconds == null ? null : BigInt.from(notBeforeUnixSeconds),
+          notAfter: notAfterUnixSeconds == null ? null : BigInt.from(notAfterUnixSeconds),
+        );
+        copied = await _transport.copy(context, text, (
+          notBefore: window.notBefore.toInt(),
+          notAfter: window.notAfter.toInt(),
         ));
         if (revision != _revision) copied = false;
       }

@@ -770,14 +770,9 @@ class SyntheticCore {
           'version': metadataVersion,
           'favorites': favorites.toList(),
         };
-      case 'compareAndSetEntryMetadata':
-        if (args['version'] != metadataVersion) {
-          throw PlatformException(code: 'metadata_conflict');
-        }
-        favorites
-          ..clear()
-          ..addAll((args['favorites'] as List).cast<String>());
-        expectSync(args.containsKey('recent'), isFalse);
+      case 'syntheticToggleFavorite':
+        final favoriteId = args['id'] as String;
+        if (!favorites.remove(favoriteId)) favorites.add(favoriteId);
         metadataVersion++;
         return {
           'version': metadataVersion,

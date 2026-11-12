@@ -162,7 +162,8 @@ void main() {
       messenger.setMockMethodCallHandler(transport, (call) async {
         calls.add(call.method);
         if (call.method == 'copyText' || call.method == 'copySensitiveText') {
-          expect((call.arguments as Map)['seconds'], 15);
+          final args = call.arguments as Map;
+          expect((args['notAfterUnixSeconds'] as int) - (args['notBeforeUnixSeconds'] as int), 15);
         }
         return switch (call.method) {
           'clipboardContext' => 'synthetic-generation',
@@ -201,7 +202,6 @@ void main() {
       expect(call.method, 'copySensitiveText');
       expect(call.arguments, {
         'text': 'synthetic',
-        'seconds': 15,
         'notBeforeUnixSeconds': 100,
         'notAfterUnixSeconds': 130,
       });

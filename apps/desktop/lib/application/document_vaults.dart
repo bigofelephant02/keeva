@@ -1,10 +1,6 @@
-import '../bridge/editing_state.dart';
-import '../bridge/group_queries.dart';
 import '../bridge/local_entry_metadata.dart';
 import '../bridge/recovery_state.dart' show VaultUnlockRoute;
 import '../platform/vault_navigation_store.dart';
-import 'vault_navigation_location.dart';
-import '../platform/directory_entry_metadata.dart';
 import '../bridge/vault_unlock.dart' show unlockDocumentVault;
 import 'package:flutter/services.dart';
 import '../bridge/vault_creation.dart';
@@ -104,7 +100,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.files, {
     this.content = const VaultWorkspaceContent(),
     this.recentHistory,
-    this.documentEntryMetadata,
+    this.entryMetadataStore,
+    this.vaultNavigationStore,
     this.creationAccess,
     this.recoverySaveAccess,
     this.editingSaveAccess,
@@ -132,7 +129,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       windowSession: windowSession,
       recentHistory: services.recentHistory,
       content: VaultWorkspaceContent.fromServices(services, clipboardSeconds),
-      documentEntryMetadata: services.documentEntryMetadata,
+      entryMetadataStore: services.entryMetadataStore,
+      vaultNavigationStore: services.vaultNavigationStore,
       creationAccess: services.vaultCreationAccess,
       recoverySaveAccess: bind(services.documentRecoverySaveAccess),
       editingSaveAccess: bind(services.documentEditingSaveAccess),
@@ -148,7 +146,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final Future<void> Function(RustVaultWorkspaceAccess)? initializeWorkspace;
   final Future<bool> Function(bool Function()) prepareReplacement;
   final VaultWorkspaceContent content;
-  final DocumentEntryMetadataAccess? documentEntryMetadata;
+  final EntryMetadataStore? entryMetadataStore;
+  final VaultNavigationStore? vaultNavigationStore;
   final VaultCreationAccess? creationAccess;
   final DocumentFiles files;
   final VaultRecentHistory? recentHistory;
@@ -434,19 +433,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
     }
     final UnlockedWorkspaceFactory bindWorkspace = (receipt, sessionCurrent, writeAccess) {
-      final metadataAccess = documentEntryMetadata;
-      final metadata = metadataAccess == null
-          ? null
-          : _DocumentWorkspaceMetadata(metadataAccess, sessionCurrent);
       return RustVaultWorkspaceAccess(
         receipt.session,
         sessionCurrent,
         writeAccess: writeAccess,
         content: content,
-        platformEntryMetadata: metadata == null
-            ? null
-            : LocalEntryMetadataRepository(metadata),
-        vaultNavigationStore: metadata,
+        platformEntryMetadata: entryMetadataStore,
+        vaultNavigationStore: vaultNavigationStore,
       );
     };
     final initialize = initializeWorkspace;
@@ -650,52 +643,4 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       super.dispose();
     }
   }
-}
-
-/// Binds both presentation stores to the same authorized document root.
-class _DocumentWorkspaceMetadata implements EntryMetadataStore, VaultNavigationStore {
-  _DocumentWorkspaceMetadata(this.access, this.isCurrent);
-
-  final DocumentEntryMetadataAccess access;
-  final bool Function() isCurrent;
-  Future<DocumentEntryMetadataStore>? _pendingStore;
-
-  Future<DocumentEntryMetadataStore> _open(BridgeUnlockState session) async {
-    final page = await readGroupPage(session, 0);
-    if (!isCurrent()) throw PlatformException(code: 'metadata_stale');
-    final root = page.groups.firstWhere(
-      (group) => group.depth == 0 && group.parent == null,
-    );
-    return access.open(root.id, isCurrent);
-  }
-
-  Future<DocumentEntryMetadataStore> _store(BridgeUnlockState session) async {
-    final pending = _pendingStore ??= _open(session);
-    try {
-      final store = await pending;
-      if (!isCurrent()) throw PlatformException(code: 'metadata_stale');
-      return store;
-    } catch (_) {
-      if (identical(_pendingStore, pending)) _pendingStore = null;
-      rethrow;
-    }
-  }
-
-  @override
-  Future<Object?> read(BridgeUnlockState session) async =>
-      (await _store(session)).read(session);
-
-  @override
-  Future<Object?> write(BridgeUnlockState session, EntryMetadata value) async =>
-      (await _store(session)).write(session, value);
-
-  @override
-  Future<VaultNavigationLocation?> readLocation(BridgeUnlockState session) async =>
-      (await _store(session)).readNavigation();
-
-  @override
-  Future<void> writeLocation(
-    BridgeUnlockState session,
-    VaultNavigationLocation location,
-  ) => access.writeNavigation(() => _store(session), location);
 }

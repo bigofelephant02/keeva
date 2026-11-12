@@ -11,7 +11,7 @@ const LIMIT: usize = 10;
 const MAX_BYTES: u64 = 512 * 1024;
 const INDEX: &str = "recent-vaults-v1.json";
 
-fn private_options() -> OpenOptions {
+pub(crate) fn private_options() -> OpenOptions {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
@@ -24,7 +24,7 @@ fn private_options() -> OpenOptions {
     options
 }
 
-fn require_private_file(file: &File) -> Result<(), Error> {
+pub(crate) fn require_private_file(file: &File) -> Result<(), Error> {
     let metadata = file.metadata().map_err(|_| Error::Internal)?;
     if !metadata.is_file() {
         return Err(Error::InvalidDatabase);
@@ -42,7 +42,7 @@ fn require_private_file(file: &File) -> Result<(), Error> {
     Ok(())
 }
 
-fn lock(directory: &Path) -> Result<File, Error> {
+pub(crate) fn lock(directory: &Path, lock_name: &str) -> Result<File, Error> {
     if !directory.is_absolute() || !directory.symlink_metadata().is_ok_and(|info| info.is_dir()) {
         return Err(Error::InvalidArgument);
     }
@@ -50,7 +50,7 @@ fn lock(directory: &Path) -> Result<File, Error> {
         .write(true)
         .create(true)
         .truncate(false)
-        .open(directory.join("recent-vaults.lock"))
+        .open(directory.join(lock_name))
         .map_err(|_| Error::Internal)?;
     require_private_file(&file)?;
     file.lock().map_err(|_| Error::Internal)?;
@@ -116,7 +116,7 @@ pub(crate) fn read(
     directory: &Path,
     legacy: Option<Vec<Entry>>,
 ) -> Result<Option<Vec<Entry>>, Error> {
-    let _lock = lock(directory)?;
+    let _lock = lock(directory, "recent-vaults.lock")?;
     if let Some(entries) = load(directory)? {
         return Ok(Some(entries));
     }
@@ -134,7 +134,7 @@ pub(crate) fn remember(directory: &Path, entry: Entry) -> Result<Option<String>,
     if !valid(&entry) {
         return Err(Error::InvalidArgument);
     }
-    let _lock = lock(directory)?;
+    let _lock = lock(directory, "recent-vaults.lock")?;
     let mut entries = load(directory)?.unwrap_or_default();
     entries.retain(|old| old.reference != entry.reference);
     entries.insert(0, entry);

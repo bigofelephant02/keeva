@@ -897,6 +897,26 @@ impl CoreHost {
         let model = document.lock().map_err(|_| CoreError::Internal)?;
         Ok(model.supports_recovery_save())
     }
+    /// Guard publication of nonsecret metadata against lock or source retirement.
+    /// Callers stage bytes first. The callback may perform only the final publish.
+    pub fn publish_session_metadata<T, E: From<CoreError>>(
+        &self,
+        token: SessionToken,
+        publish: impl FnOnce() -> Result<T, E>,
+    ) -> Result<T, E> {
+        let state = self.state()?;
+        let session = state.sessions.get(&token.handle).ok_or(CoreError::InvalidHandle)?;
+        if session.epoch != token.epoch {
+            return Err(CoreError::StaleEpoch.into());
+        }
+        if session.document.is_none() {
+            return Err(CoreError::Locked.into());
+        }
+        let result = publish();
+        drop(state);
+        result
+    }
+
     pub fn session_revision(&self, token: SessionToken) -> Result<u64, CoreError> {
         let state = self.state()?;
         let session = state

@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -347,6 +347,52 @@ Future<String?> rememberRecentVault({
 }) => RustLib.instance.api.crateApiRememberRecentVault(
   directory: directory,
   entry: entry,
+);
+
+BridgeClipboardWindow prepareClipboardWindow({
+  required BigInt now,
+  int? lifetime,
+  BigInt? notBefore,
+  BigInt? notAfter,
+}) => RustLib.instance.api.crateApiPrepareClipboardWindow(
+  now: now,
+  lifetime: lifetime,
+  notBefore: notBefore,
+  notAfter: notAfter,
+);
+
+Future<BridgeFavoriteState?> workspaceFavorites({
+  required String directory,
+  required BridgeMetadataScope scope,
+  BridgeFavoriteState? legacy,
+  String? toggle,
+}) => RustLib.instance.api.crateApiWorkspaceFavorites(
+  directory: directory,
+  scope: scope,
+  legacy: legacy,
+  toggle: toggle,
+);
+
+Future<BridgeNavigationLocation?> workspaceNavigation({
+  required String directory,
+  required BridgeMetadataScope scope,
+  BridgeNavigationLocation? legacy,
+  BridgeNavigationLocation? next,
+}) => RustLib.instance.api.crateApiWorkspaceNavigation(
+  directory: directory,
+  scope: scope,
+  legacy: legacy,
+  next: next,
+);
+
+Future<bool> setWorkspaceNavigationEnabled({
+  required String directory,
+  required bool previous,
+  required bool enabled,
+}) => RustLib.instance.api.crateApiSetWorkspaceNavigationEnabled(
+  directory: directory,
+  previous: previous,
+  enabled: enabled,
 );
 
 Future<int> bridgeAbiVersion() =>
@@ -782,6 +828,27 @@ class BridgeAttachmentTextPreview {
           epoch == other.epoch &&
           revision == other.revision &&
           text == other.text;
+}
+
+class BridgeClipboardWindow {
+  final BigInt notBefore;
+  final BigInt notAfter;
+
+  const BridgeClipboardWindow({
+    required this.notBefore,
+    required this.notAfter,
+  });
+
+  @override
+  int get hashCode => notBefore.hashCode ^ notAfter.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeClipboardWindow &&
+          runtimeType == other.runtimeType &&
+          notBefore == other.notBefore &&
+          notAfter == other.notAfter;
 }
 
 class BridgeEditingAuthorization {
@@ -1308,6 +1375,24 @@ class BridgeEntryWorkspaceResult {
           entryId == other.entryId;
 }
 
+class BridgeFavoriteState {
+  final BigInt version;
+  final List<String> favorites;
+
+  const BridgeFavoriteState({required this.version, required this.favorites});
+
+  @override
+  int get hashCode => version.hashCode ^ favorites.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeFavoriteState &&
+          runtimeType == other.runtimeType &&
+          version == other.version &&
+          favorites == other.favorites;
+}
+
 /// Ephemeral success payload. Never Debug/cache/log generated values.
 class BridgeGeneratedPassword {
   final BigInt epoch;
@@ -1625,6 +1710,48 @@ class BridgeHostState {
           runtimeType == other.runtimeType &&
           generation == other.generation &&
           sessions == other.sessions;
+}
+
+class BridgeMetadataScope {
+  final BigInt host;
+  final BigInt session;
+  final BigInt epoch;
+
+  const BridgeMetadataScope({
+    required this.host,
+    required this.session,
+    required this.epoch,
+  });
+
+  @override
+  int get hashCode => host.hashCode ^ session.hashCode ^ epoch.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeMetadataScope &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          session == other.session &&
+          epoch == other.epoch;
+}
+
+class BridgeNavigationLocation {
+  final String section;
+  final String? group;
+
+  const BridgeNavigationLocation({required this.section, this.group});
+
+  @override
+  int get hashCode => section.hashCode ^ group.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeNavigationLocation &&
+          runtimeType == other.runtimeType &&
+          section == other.section &&
+          group == other.group;
 }
 
 class BridgePasswordOptions {

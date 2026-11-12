@@ -13,7 +13,6 @@ import 'package:keeplune/vault_creation_fields.dart' show VaultCreationSubmissio
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
-import 'package:keeplune/platform/directory_entry_metadata.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/preference_storage.dart';
@@ -193,7 +192,6 @@ void main() {
     final services = PlatformServices(
       secureInput: const SyntheticSecureInput(),
       preferences: const JsonPreferenceStorage(channel),
-      documentEntryMetadata: DirectoryEntryMetadataAccess(() async => '/synthetic/metadata'),
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
     );
     await tester.pumpWidget(entryApp(entry, services: services));

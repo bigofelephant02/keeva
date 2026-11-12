@@ -8,6 +8,26 @@ import 'synthetic_macos_host.dart';
 
 /// Synthetic typed transport for Widget tests only; never bundled with the app.
 class SyntheticRustApi implements RustLibApi {
+  @override
+  frb.BridgeClipboardWindow crateApiPrepareClipboardWindow({
+    required BigInt now,
+    int? lifetime,
+    BigInt? notBefore,
+    BigInt? notAfter,
+  }) {
+    final seconds = lifetime ?? 30;
+    if (![15, 30, 60].contains(seconds) || (notBefore == null) != (notAfter == null) ||
+        (notBefore != null && (notBefore > now || notAfter! <= now))) {
+      throw frb.BridgeReadError.invalidArgument;
+    }
+    final deadline = now + BigInt.from(seconds);
+    return frb.BridgeClipboardWindow(
+      notBefore: notBefore ?? now,
+      notAfter: notAfter != null && notAfter < deadline ? notAfter : deadline,
+    );
+  }
+
+
   frb.BridgeQuickUnlockState quickState(
     Map<String, dynamic> raw,
     BigInt host,

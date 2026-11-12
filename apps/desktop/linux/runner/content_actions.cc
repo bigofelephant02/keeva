@@ -47,27 +47,19 @@ bool copy_text(FlValue* args) {
   if (value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_STRING) {
     return false;
   }
-  auto* lifetime = fl_value_lookup_string(args, "seconds");
-  if (lifetime == nullptr || fl_value_get_type(lifetime) != FL_VALUE_TYPE_INT) {
-    return false;
-  }
-  const gint64 seconds = fl_value_get_int(lifetime);
-  if (seconds < 1 || seconds > 300) return false;
   auto* start = fl_value_lookup_string(args, "notBeforeUnixSeconds");
   auto* end = fl_value_lookup_string(args, "notAfterUnixSeconds");
+  if (start == nullptr || end == nullptr ||
+      fl_value_get_type(start) != FL_VALUE_TYPE_INT ||
+      fl_value_get_type(end) != FL_VALUE_TYPE_INT) return false;
+  const gint64 before = fl_value_get_int(start);
+  const gint64 after = fl_value_get_int(end);
   const gint64 now = g_get_real_time();
-  gint64 remaining = seconds * G_USEC_PER_SEC;
-  if (start != nullptr || end != nullptr) {
-    if (start == nullptr || end == nullptr ||
-        fl_value_get_type(start) != FL_VALUE_TYPE_INT ||
-        fl_value_get_type(end) != FL_VALUE_TYPE_INT) return false;
-    const gint64 before = fl_value_get_int(start);
-    const gint64 after = fl_value_get_int(end);
-    const gint64 now_seconds = now / G_USEC_PER_SEC;
-    if (before < 0 || before > now_seconds || after <= now_seconds ||
-        after - before > 300) return false;
-    remaining = MIN(remaining, after * G_USEC_PER_SEC - now);
-  }
+  const gint64 now_seconds = now / G_USEC_PER_SEC;
+  if (before < 0 || before > now_seconds || after <= now_seconds ||
+      after > G_MAXINT64 / G_USEC_PER_SEC) return false;
+  const gint64 remaining = after * G_USEC_PER_SEC - now;
+  if (remaining / 1000 >= G_MAXUINT) return false;
   g_autoptr(GObject) owner = G_OBJECT(g_object_new(G_TYPE_OBJECT, nullptr));
   g_object_set_data_full(owner, clipboard_text,
                          g_strdup(fl_value_get_string(value)), erase_text);

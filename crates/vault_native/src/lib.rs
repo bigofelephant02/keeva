@@ -16,6 +16,7 @@ use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_
 #[cfg(all(unix, feature = "acceptance-storage-probe"))]
 mod acceptance_probe;
 mod api;
+mod clipboard_policy;
 mod document_entry;
 mod frb_generated;
 mod frb_handler;
@@ -29,6 +30,7 @@ mod local;
 mod panic_boundary;
 mod password;
 mod recent_vaults;
+mod workspace_metadata;
 pub mod protected_keychain;
 mod typed_generator;
 mod typed_history_reads;
@@ -183,7 +185,37 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    28
+    29
+}
+
+/// Update the global navigation preference from the native settings host.
+///
+/// # Safety
+/// Directory must reference readable UTF-8 bytes for the duration of the call.
+/// out_clear_legacy must point to aligned writable storage, separate from directory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_set_workspace_navigation_enabled(
+    directory: *const u8,
+    len: usize,
+    previous: u32,
+    enabled: u32,
+    out_clear_legacy: *mut u32,
+) -> u32 {
+    guard(|| {
+        if out_clear_legacy.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe { out_clear_legacy.write(0) };
+        let path = std::str::from_utf8(unsafe { bytes(directory, len, 16 * 1024)? })
+            .map_err(|_| Status::InvalidArgument)?;
+        if previous > 1 || enabled > 1 {
+            return Err(Status::InvalidArgument);
+        }
+        let clear = workspace_metadata::set_navigation_enabled(path.as_ref(), previous == 1, enabled == 1)
+            .map_err(|_| Status::Internal)?;
+        unsafe { out_clear_legacy.write(u32::from(clear)) };
+        Ok(())
+    })
 }
 
 /// Check the KDBX version header without creating a source or touching the host.
@@ -1329,7 +1361,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 28);
+            assert_eq!(kl_abi_version(), 29);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),

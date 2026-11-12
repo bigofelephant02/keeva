@@ -93,7 +93,6 @@ void main() {
       final write = core.copies.single;
       expect(write['context'], 'synthetic-clipboard');
       expect(write['text'], 'synthetic-secret');
-      expect(write['seconds'], 30);
       expect(
         (write['notAfterUnixSeconds'] as int) -
             (write['notBeforeUnixSeconds'] as int),

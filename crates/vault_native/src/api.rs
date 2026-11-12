@@ -1057,6 +1057,65 @@ pub fn remember_recent_vault(
     super::recent_vaults::remember(directory.as_ref(), entry)
 }
 
+pub struct BridgeClipboardWindow {
+    pub not_before: u64,
+    pub not_after: u64,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn prepare_clipboard_window(
+    now: u64,
+    lifetime: Option<u32>,
+    not_before: Option<u64>,
+    not_after: Option<u64>,
+) -> Result<BridgeClipboardWindow, BridgeReadError> {
+    super::clipboard_policy::prepare(now, lifetime, not_before, not_after)
+}
+
+pub struct BridgeMetadataScope {
+    pub host: u64,
+    pub session: u64,
+    pub epoch: u64,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct BridgeFavoriteState {
+    pub version: u64,
+    pub favorites: Vec<String>,
+}
+
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct BridgeNavigationLocation {
+    pub section: String,
+    pub group: Option<String>,
+}
+
+pub fn workspace_favorites(
+    directory: String,
+    scope: BridgeMetadataScope,
+    legacy: Option<BridgeFavoriteState>,
+    toggle: Option<String>,
+) -> Result<Option<BridgeFavoriteState>, BridgeReadError> {
+    super::workspace_metadata::favorites(directory.as_ref(), scope, legacy, toggle)
+}
+
+pub fn workspace_navigation(
+    directory: String,
+    scope: BridgeMetadataScope,
+    legacy: Option<BridgeNavigationLocation>,
+    next: Option<BridgeNavigationLocation>,
+) -> Result<Option<BridgeNavigationLocation>, BridgeReadError> {
+    super::workspace_metadata::navigation(directory.as_ref(), scope, legacy, next)
+}
+
+pub fn set_workspace_navigation_enabled(
+    directory: String,
+    previous: bool,
+    enabled: bool,
+) -> Result<bool, BridgeReadError> {
+    super::workspace_metadata::set_navigation_enabled(directory.as_ref(), previous, enabled)
+}
+
 pub fn bridge_abi_version() -> u32 {
     2
 }

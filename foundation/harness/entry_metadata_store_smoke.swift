@@ -17,12 +17,9 @@ private func refuses(_ action: () throws -> Void) throws {
             let store = NativeEntryMetadataStore(defaults: defaults)
             let old = try store.read(source: a, isCurrent: { true })
             try check((old["version"] as? NSNumber)?.int64Value == 0 && (old["favorites"] as? [String]) == ["entry-a"])
-            let first = try store.compareAndSet(source: a, expected: 0, favorites: ["entry-a", "entry-b"], isCurrent: { true })
-            try check((first["version"] as? NSNumber)?.int64Value == 1)
-            try refuses { _ = try store.compareAndSet(source: a, expected: 0, favorites: [], isCurrent: { true }) }
-            try refuses { _ = try store.compareAndSet(source: a, expected: 1, favorites: [], isCurrent: { false }) }
-            var checks = 0
-            try refuses { _ = try store.compareAndSet(source: a, expected: 1, favorites: [], isCurrent: { checks += 1; return checks == 1 }) }
+            defaults.set(["version": 1, "favorites": ["entry-a", "entry-b"]],
+                         forKey: "KeepluneEntryMetadata.v2." + suffix)
+            try refuses { _ = try store.read(source: a, isCurrent: { false }) }
             let after = try store.read(source: a, isCurrent: { true })
             try check((after["version"] as? NSNumber)?.int64Value == 1 && (after["favorites"] as? [String]) == ["entry-a", "entry-b"])
             let other = try store.read(source: b, isCurrent: { true })
@@ -33,11 +30,7 @@ private func refuses(_ action: () throws -> Void) throws {
             try refuses { _ = try store.read(source: a, isCurrent: { true }) }
             try refuses { _ = try NativeEntryMetadataStore.versionArgument(true) }
             try refuses { _ = try NativeEntryMetadataStore.versionArgument(1.5) }
-            defaults.set(["version": Int64.max - 1, "favorites": [String]()], forKey: "KeepluneEntryMetadata.v2." + suffix)
-            _ = try store.compareAndSet(source: a, expected: Int64.max - 1, favorites: [], isCurrent: { true })
-            try check(((try store.read(source: a, isCurrent: { true }))["version"] as? NSNumber)?.int64Value == Int64.max)
-            try refuses { _ = try store.compareAndSet(source: a, expected: Int64.max, favorites: [], isCurrent: { true }) }
-            print("PASS: raw preference CAS, legacy read, revoked writes, source isolation and malformed refusal")
+            print("PASS: read-only legacy favorites migration, source isolation and malformed refusal")
         } catch { fputs("Metadata storage invariant failed: \(error)\n", stderr); exit(1) }
     }
 }

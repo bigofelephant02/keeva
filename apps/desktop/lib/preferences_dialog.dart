@@ -98,7 +98,6 @@ class AppPreferences {
   final String appearance, listDensity;
   final int idleMinutes, clipboardSeconds, backupLimit;
   final bool backupEnabled, restoreRecentVault, restoreNavigation;
-  bool get clearSavedNavigation => !restoreNavigation;
   const AppPreferences({
     this.restoreRecentVault = true,
     this.restoreNavigation = false,

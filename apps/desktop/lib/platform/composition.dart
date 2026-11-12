@@ -3,9 +3,6 @@ import 'dart:io';
 import 'android_secure_input.dart';
 
 import 'protected_clipboard.dart';
-import 'vault_navigation_store.dart';
-import 'channel_entry_metadata.dart';
-import 'directory_entry_metadata.dart';
 import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
 import 'preference_storage.dart';
@@ -20,6 +17,7 @@ import 'contracts.dart';
 import 'core_runtime.dart';
 import 'android_documents.dart';
 import 'rust_recent_vaults.dart';
+import 'rust_workspace_metadata.dart';
 import 'document_files.dart';
 import 'linux_documents.dart';
 import 'macos_services.dart';
@@ -80,6 +78,7 @@ PlatformServices _documentServices({
   AttachmentExportAccess? attachmentExport,
   SecureInputAccess Function(InputPrivacyContext)? secureInput,
 }) {
+  final metadata = RustWorkspaceMetadata(() => _entryMetadataDirectory(metadataChannel));
   final clipboard = ClipboardRelay.forTransport(const ChannelSensitiveClipboard(_contentChannel));
   return PlatformServices(
     settingsPresentation: const SettingsPresentation.inline(),
@@ -90,9 +89,9 @@ PlatformServices _documentServices({
     recentHistory: recentHistory,
     websiteLauncher: const ChannelWebsiteLauncher(_contentChannel),
     clipboard: clipboard,
-    documentEntryMetadata: DirectoryEntryMetadataAccess(
-      () => _entryMetadataDirectory(metadataChannel),
-    ),
+    entryMetadataStore: metadata,
+    vaultNavigationStore: metadata,
+    setWorkspaceNavigationEnabled: metadata.setNavigationEnabled,
     preferences: preferences,
     paneWidthStorage: paneWidthStorage,
     vaultCreationAccess: creation,
@@ -141,6 +140,10 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     final window = MacosWorkspaceWindow(channel);
     final clipboard = ClipboardRelay(channel);
     const files = MacosVaultLocations(channel);
+    final metadata = RustWorkspaceMetadata(
+      () => _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
+      legacy: channel,
+    );
     return PlatformServices(
       hasSystemAppMenu: true,
       vaultFiles: files,
@@ -169,8 +172,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
       websiteLauncher: const ChannelWebsiteLauncher(channel),
       clipboard: clipboard,
-      vaultNavigationStore: const ChannelVaultNavigationStore(channel),
-      entryMetadataStore: const PlatformEntryMetadataStore(channel),
+      vaultNavigationStore: metadata,
+      entryMetadataStore: metadata,
       settingsPresentation: SettingsPresentation.window(() => openMacosPreferencesWindow(channel)),
       preferences: const ChannelPreferenceReader(channel),
     );

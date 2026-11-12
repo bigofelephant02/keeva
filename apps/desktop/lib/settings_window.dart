@@ -242,7 +242,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
             expected.toMap(),
             presentation: origin,
             operation: operation,
-            clearNavigation: expected.clearSavedNavigation,
           );
           if (!_matchesWriteReceipt(raw, origin, operation)) return null;
           return raw['preferences'];

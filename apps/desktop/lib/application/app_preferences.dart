@@ -91,10 +91,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     await ensureLoaded();
     final port = _storage;
     final started = ++revision;
-    final navigation = ref.read(platformServicesProvider).documentEntryMetadata;
-    if (value.restoreNavigation && !state.restoreNavigation) {
-      await navigation?.clearNavigation();
-    }
+    final navigation = ref.read(platformServicesProvider).setWorkspaceNavigationEnabled;
     final saved = await AppPreferences.confirmSave(
       value,
       isCurrent: () => !disposed && started == revision,
@@ -102,8 +99,9 @@ class AppPreferencesController extends Notifier<AppPreferences> {
       readBack: port.read,
     );
     if (!disposed && started == revision) {
+      final previous = state.restoreNavigation;
       state = saved;
-      if (saved.clearSavedNavigation) await navigation?.clearNavigation();
+      await navigation?.call(previous, saved.restoreNavigation);
     }
     return saved;
   }

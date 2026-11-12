@@ -76,13 +76,7 @@ struct NativeNavigationLocation: Codable, Equatable {
         if let group { value["group"] = group }
         return value
     }
-    init?(transport: [String: Any]) {
-        guard let raw = transport["section"] as? String, let section = Section(rawValue: raw),
-              Set(transport.keys).isSubset(of: ["section", "group"]) else { return nil }
-        self.section = section
-        group = transport["group"] as? String
-        guard valid, transport["group"] == nil || group != nil else { return nil }
-    }
+
 }
 final class NativeNavigationStore {
     private struct Record: Codable { let source: Data; let location: NativeNavigationLocation }
@@ -101,13 +95,5 @@ final class NativeNavigationStore {
         guard source.count == 32 else { throw PreferencesFailure.invalid }
         return try records().first { $0.source == source }?.location
     }
-    func save(_ location: NativeNavigationLocation, source: Data) throws {
-        guard source.count == 32, location.valid else { throw PreferencesFailure.invalid }
-        let stored = try records()
-        if stored.first(where: { $0.source == source })?.location == location { return }
-        var values = stored.filter { $0.source != source }
-        values.insert(Record(source: source, location: location), at: 0)
-        defaults.set(try JSONEncoder().encode(Array(values.prefix(10))), forKey: key)
-    }
-    func clear() { defaults.removeObject(forKey: key) }
+    func clearLegacy() { defaults.removeObject(forKey: key) }
 }

@@ -6,7 +6,6 @@ abstract interface class SettingsWindowAccess {
     Map<String, dynamic> preferences, {
     required String presentation,
     required String operation,
-    required bool clearNavigation,
   });
   Future<Map<String, dynamic>?> chooseBackupLocation({
     required String presentation,
@@ -69,14 +68,12 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
     Map<String, dynamic> preferences, {
     required String presentation,
     required String operation,
-    required bool clearNavigation,
   }) => _requiredSnapshot(
     'savePreferences',
     {
       'preferences': preferences,
       'presentation': presentation,
       'operation': operation,
-      'clearNavigation': clearNavigation,
     },
   );
 

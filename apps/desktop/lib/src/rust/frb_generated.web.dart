@@ -54,7 +54,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeFavoriteState dco_decode_box_autoadd_bridge_favorite_state(dynamic raw);
+
+  @protected
   BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(dynamic raw);
+
+  @protected
+  BridgeMetadataScope dco_decode_box_autoadd_bridge_metadata_scope(dynamic raw);
+
+  @protected
+  BridgeNavigationLocation dco_decode_box_autoadd_bridge_navigation_location(
+    dynamic raw,
+  );
 
   @protected
   BridgePasswordOptions dco_decode_box_autoadd_bridge_password_options(
@@ -114,6 +125,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeAttachmentTextPreview dco_decode_bridge_attachment_text_preview(
     dynamic raw,
   );
+
+  @protected
+  BridgeClipboardWindow dco_decode_bridge_clipboard_window(dynamic raw);
 
   @protected
   BridgeEditingAuthorization dco_decode_bridge_editing_authorization(
@@ -186,6 +200,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeFavoriteState dco_decode_bridge_favorite_state(dynamic raw);
+
+  @protected
   BridgeGeneratedPassword dco_decode_bridge_generated_password(dynamic raw);
 
   @protected
@@ -217,6 +234,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeHostState dco_decode_bridge_host_state(dynamic raw);
+
+  @protected
+  BridgeMetadataScope dco_decode_bridge_metadata_scope(dynamic raw);
+
+  @protected
+  BridgeNavigationLocation dco_decode_bridge_navigation_location(dynamic raw);
 
   @protected
   BridgePasswordOptions dco_decode_bridge_password_options(dynamic raw);
@@ -400,6 +423,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryTotp? dco_decode_opt_box_autoadd_bridge_entry_totp(dynamic raw);
 
   @protected
+  BridgeFavoriteState? dco_decode_opt_box_autoadd_bridge_favorite_state(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeNavigationLocation?
+  dco_decode_opt_box_autoadd_bridge_navigation_location(dynamic raw);
+
+  @protected
   BridgeStructuralActionKind?
   dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw);
 
@@ -476,7 +508,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeFavoriteState sse_decode_box_autoadd_bridge_favorite_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeGroupMutation sse_decode_box_autoadd_bridge_group_mutation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeMetadataScope sse_decode_box_autoadd_bridge_metadata_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeNavigationLocation sse_decode_box_autoadd_bridge_navigation_location(
     SseDeserializer deserializer,
   );
 
@@ -548,6 +595,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeAttachmentTextPreview sse_decode_bridge_attachment_text_preview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeClipboardWindow sse_decode_bridge_clipboard_window(
     SseDeserializer deserializer,
   );
 
@@ -642,6 +694,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeFavoriteState sse_decode_bridge_favorite_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeGeneratedPassword sse_decode_bridge_generated_password(
     SseDeserializer deserializer,
   );
@@ -691,6 +748,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeHostState sse_decode_bridge_host_state(SseDeserializer deserializer);
+
+  @protected
+  BridgeMetadataScope sse_decode_bridge_metadata_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeNavigationLocation sse_decode_bridge_navigation_location(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgePasswordOptions sse_decode_bridge_password_options(
@@ -932,6 +999,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeFavoriteState? sse_decode_opt_box_autoadd_bridge_favorite_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeNavigationLocation?
+  sse_decode_opt_box_autoadd_bridge_navigation_location(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeStructuralActionKind?
   sse_decode_opt_box_autoadd_bridge_structural_action_kind(
     SseDeserializer deserializer,
@@ -1017,8 +1095,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_favorite_state(
+    BridgeFavoriteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_group_mutation(
     BridgeGroupMutation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_metadata_scope(
+    BridgeMetadataScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_navigation_location(
+    BridgeNavigationLocation self,
     SseSerializer serializer,
   );
 
@@ -1103,6 +1199,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_attachment_text_preview(
     BridgeAttachmentTextPreview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_clipboard_window(
+    BridgeClipboardWindow self,
     SseSerializer serializer,
   );
 
@@ -1227,6 +1329,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_favorite_state(
+    BridgeFavoriteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_generated_password(
     BridgeGeneratedPassword self,
     SseSerializer serializer,
@@ -1289,6 +1397,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_host_state(
     BridgeHostState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_metadata_scope(
+    BridgeMetadataScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_navigation_location(
+    BridgeNavigationLocation self,
     SseSerializer serializer,
   );
 
@@ -1586,6 +1706,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_entry_totp(
     BridgeEntryTotp? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_favorite_state(
+    BridgeFavoriteState? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_navigation_location(
+    BridgeNavigationLocation? self,
     SseSerializer serializer,
   );
 

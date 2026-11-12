@@ -31,9 +31,18 @@ class CoreBridge {
     private let navigationStore = NativeNavigationStore()
     private var preferences: NativeAppPreferences?
     var currentPreferences: NativeAppPreferences? { preferences }
-    func updatePreferences(_ value: NativeAppPreferences, clearNavigation: Bool) throws {
+    func updatePreferences(_ value: NativeAppPreferences) throws {
+        let directory = try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory
+        let path = Data(directory.path.utf8)
+        var clearLegacy: UInt32 = 0
+        let status = path.withUnsafeBytes {
+            kl_set_workspace_navigation_enabled(
+                $0.bindMemory(to: UInt8.self).baseAddress, $0.count,
+                preferences?.restoreNavigation == true ? 1 : 0, value.restoreNavigation ? 1 : 0, &clearLegacy)
+        }
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        if clearLegacy == 1 { navigationStore.clearLegacy() }
         try preferencesStore.save(value)
-        if clearNavigation { navigationStore.clear() }
         if value.clipboardLifetime != preferences?.clipboardLifetime { clearClipboard() }
         preferences = value
         applyAppearance()
@@ -1241,7 +1250,7 @@ class CoreBridge {
     }
 
     private func initializeVaultHost(_ result: @escaping FlutterResult) {
-        guard kl_abi_version() == 28 else {
+        guard kl_abi_version() == 29 else {
             result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil))
             return
         }
@@ -1271,7 +1280,7 @@ class CoreBridge {
             result(preferences.transport)
             return
         }
-        guard host != 0, kl_abi_version() == 28 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 29 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "selectTotpQrImage": qrImages.selectQRCodeImage(imageResult(result))
@@ -1359,18 +1368,17 @@ class CoreBridge {
         case "clipboardContext": result(clipboardContext)
         case "clipboardNoticeSeconds": result(clipboard.noticeSeconds)
         case "copyText":
-            guard args["context"] as? String == clipboardContext, let text = args["text"] as? String,
-                  let seconds = args["seconds"] as? Int else { result(false); return }
+            guard args["context"] as? String == clipboardContext, let text = args["text"] as? String else { result(false); return }
             if let token = activeSession, !attachmentSessionIsCurrent(token.handle, token.epoch) {
                 systemLock(); result(false); return
             }
             do {
                 let window = try NativeClipboardWriteWindow.parse(args)
-                try clipboard.write(text, seconds: seconds, window: window)
+                try clipboard.write(text, window: window)
                 result(true)
             }
             catch { result(false) }
-        case "navigationLocation", "rememberNavigation":
+        case "navigationLocation":
             guard args["host"] as? UInt64 == host, args["selection"] as? String == selectionID,
                   let sourceID, let handle = args["handle"] as? UInt64,
                   let epoch = args["epoch"] as? UInt64,
@@ -1378,23 +1386,8 @@ class CoreBridge {
                   attachmentSessionIsCurrent(handle, epoch) else {
                 result(FlutterError(code: "stale", message: "请重新解锁密码库", details: nil)); return
             }
-            if call.method == "navigationLocation" {
-                do { result(try navigationStore.load(source: sourceID)?.transport) }
-                catch { result(FlutterError(code: "navigation_unavailable", message: "无法读取浏览位置", details: nil)) }
-            } else {
-                // A write queued before settings changed must not repopulate
-                // the store after the same native update cleared it.
-                guard let preferences else {
-                    result(FlutterError(code: "preferences", message: "无法读取应用设置", details: nil)); return
-                }
-                guard preferences.restoreNavigation else { result(false); return }
-                guard let raw = args["location"] as? [String: Any],
-                      let location = NativeNavigationLocation(transport: raw) else {
-                    result(FlutterError(code: "invalid", message: "浏览位置无效", details: nil)); return
-                }
-                do { try navigationStore.save(location, source: sourceID); result(true) }
-                catch { result(FlutterError(code: "navigation_unavailable", message: "无法保存浏览位置", details: nil)) }
-            }
+            do { result(try navigationStore.load(source: sourceID)?.transport) }
+            catch { result(FlutterError(code: "navigation_unavailable", message: "无法读取旧浏览位置", details: nil)) }
         case "showSettingsWindow":
             result((NSApp.delegate as? AppDelegate)?.presentPreferences(nil) == true)
         case "open": select(args, result)
@@ -1424,7 +1417,7 @@ class CoreBridge {
                   let scope = recoveryReadScope, scope.registration == registration else { result(false); return }
             recoveryReadScope = nil
             respondScopeWithdrawal(scope.close(), result)
-        case "entryMetadata", "compareAndSetEntryMetadata":
+        case "entryMetadata":
             guard args["host"] as? UInt64 == host,
                   args["selection"] as? String == selectionID,
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
@@ -1439,23 +1432,12 @@ class CoreBridge {
                 self.attachmentSessionIsCurrent(handle, epoch)
             }
             do {
-                let store = NativeEntryMetadataStore()
-                if call.method == "entryMetadata" { result(try store.read(source: sourceID, isCurrent: isCurrent)) }
-                else {
-                    let version = try NativeEntryMetadataStore.versionArgument(args["version"])
-                    guard let favorites = args["favorites"] as? [String] else {
-                        throw NativeEntryMetadataFailure.invalid
-                    }
-                    result(try store.compareAndSet(source: sourceID, expected: version,
-                        favorites: favorites, isCurrent: isCurrent))
-                }
-            } catch NativeEntryMetadataFailure.conflict {
-                result(FlutterError(code: "metadata_conflict", message: "本地偏好已改变，请重试", details: nil))
-            } catch NativeEntryMetadataFailure.invalid {
-                result(FlutterError(code: "metadata_invalid", message: "无法读取本地条目偏好，请重试", details: nil))
+                result(try NativeEntryMetadataStore().read(source: sourceID, isCurrent: isCurrent))
             } catch NativeEntryMetadataFailure.revoked {
                 result(FlutterError(code: "metadata_stale", message: "操作已失效，请重新选择密码库", details: nil))
-            } catch { result(FlutterError(code: "metadata_unavailable", message: "无法更新本地条目偏好，请重试", details: nil)) }
+            } catch {
+                result(FlutterError(code: "metadata_invalid", message: "无法读取旧收藏记录，请重试", details: nil))
+            }
         case "adoptSelection":
             guard Set(args.keys) == Set(["selection"]),
                   let selection = args["selection"] as? String else { result(false); return }

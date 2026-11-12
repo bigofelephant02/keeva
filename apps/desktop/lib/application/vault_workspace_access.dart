@@ -155,13 +155,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.authorizeWrite,
     this.onWriteAuthorizationChanged,
   }) : _writeAccess = writeAccess;
-  final LocalEntryMetadataRepository? platformEntryMetadata;
+  final EntryMetadataStore? platformEntryMetadata;
   final VaultNavigationStore? vaultNavigationStore;
 
   @override
   bool get canManageEntryMetadata => platformEntryMetadata != null;
 
-  LocalEntryMetadataRepository _metadata() =>
+  EntryMetadataStore _metadata() =>
       platformEntryMetadata ?? _missingPlatformCapability('EntryMetadataStore');
 
   @override
@@ -177,16 +177,14 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     _current();
     final store = vaultNavigationStore;
     if (store == null) _missingPlatformCapability('VaultNavigationStore');
-    await store.writeLocation(session, location);
+    await _read(() => store.writeLocation(session, location));
   }
 
   @override
   Future<EntryMetadata> entryMetadata({String? toggle}) async {
     _current();
-    final repository = _metadata();
-    return toggle == null
-        ? repository.read(session, isCurrent)
-        : repository.change(session, isCurrent, toggle: toggle);
+    final store = _metadata();
+    return _read(() => toggle == null ? store.read(session) : store.toggle(session, toggle));
   }
 
   final SafeWriteAccess Function()? _writeAccess;

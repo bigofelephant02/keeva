@@ -31,22 +31,15 @@ private func check(_ value: @autoclosure () throws -> Bool, _ line: Int = #line)
         let source = Data(repeating: 1, count: 32)
         let other = Data(repeating: 2, count: 32)
         let groupID = UUID().uuidString
-        guard let group = NativeNavigationLocation(transport: ["section": "group", "group": groupID]),
-              let favorites = NativeNavigationLocation(transport: ["section": "favorites"]) else { throw Check.failed(#line) }
         try check(try navigation.load(source: source) == nil)
-        try navigation.save(group, source: source)
-        try navigation.save(favorites, source: other)
-        try check(try NativeNavigationStore(defaults: defaults).load(source: source) == group)
-        try check(try navigation.load(source: other) == favorites)
-        for bad: [String: Any] in [
-            ["section": "group", "group": "not-a-uuid"],
-            ["section": "all", "group": groupID],
-            ["section": "favorites", "query": "synthetic-query"],
-            ["section": "entry"], ["section": "recent"], ["section": "all", "group": 1]
-        ] { try check(NativeNavigationLocation(transport: bad) == nil) }
-        for value in 3...13 { try navigation.save(favorites, source: Data(repeating: UInt8(value), count: 32)) }
-        try check(try navigation.load(source: source) == nil)
-        navigation.clear(); try check(try navigation.load(source: other) == nil)
+        let old: [[String: Any]] = [
+            ["source": source.base64EncodedString(), "location": ["section": "group", "group": groupID]],
+            ["source": other.base64EncodedString(), "location": ["section": "recent"]],
+        ]
+        defaults.set(try JSONSerialization.data(withJSONObject: old), forKey: "KeepluneNavigation.v1")
+        try check(try navigation.load(source: source)?.group == groupID)
+        try check(try navigation.load(source: other)?.section == .all)
+        try check(try navigation.load(source: Data(repeating: 3, count: 32)) == nil)
         guard let disabled = NativeAppPreferences(transport: ["restoreRecentVault": false]) else { throw Check.failed(#line) }
         try store.save(disabled); defaults.synchronize()
         let disabledChild = Process(); disabledChild.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]); disabledChild.arguments = ["--cold-disabled", suite]

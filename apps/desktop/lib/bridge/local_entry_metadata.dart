@@ -1,112 +1,13 @@
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
-
 import 'editing_state.dart';
 
-PlatformException _stale() =>
-    PlatformException(code: 'metadata_stale', message: '操作已失效，请重新选择密码库');
-PlatformException _invalid() =>
-    PlatformException(code: 'metadata_invalid', message: '无法读取本地条目偏好，请重试');
-
 class EntryMetadata {
-  EntryMetadata(this.version, this.favorites);
+  const EntryMetadata(this.version, this.favorites);
+
   final int version;
   final List<String> favorites;
-  static bool validID(String id) =>
-      id.isNotEmpty && !id.contains('\u0000') && utf8.encode(id).length <= 64;
-  static EntryMetadata parse(Object? value, {bool exact = false}) {
-    if (value is! Map ||
-        value['version'] is! int ||
-        (value['version'] as int) < 0 ||
-        (value['version'] as int) > 0x7fffffffffffffff ||
-        value['favorites'] is! List ||
-        !(value['favorites'] as List).every((e) => e is String))
-      throw _invalid();
-    final raw = (value['favorites'] as List).cast<String>();
-    final favorites = List<String>.unmodifiable(
-      raw.where(validID).toSet().take(4096),
-    );
-    if (exact && raw.length != favorites.length) throw _invalid();
-    return EntryMetadata(
-      value['version'] as int,
-      favorites,
-    );
-  }
 }
 
-abstract class EntryMetadataStore {
-  Future<Object?> read(BridgeUnlockState session);
-  Future<Object?> write(BridgeUnlockState session, EntryMetadata value);
-}
-
-class LocalEntryMetadataRepository {
-  LocalEntryMetadataRepository(this.store);
-  final EntryMetadataStore store;
-  Future<void> _tail = Future.value();
-  Future<T> _serial<T>(Future<T> Function() action) {
-    final result = _tail.then((_) => action());
-    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    return result;
-  }
-
-  Future<EntryMetadata> read(
-    BridgeUnlockState session,
-    bool Function() isCurrent,
-  ) => _serial(() async {
-    if (!isCurrent()) throw _stale();
-    final value = EntryMetadata.parse(await store.read(session));
-    if (!isCurrent()) throw _stale();
-    return value;
-  });
-  Future<EntryMetadata> change(
-    BridgeUnlockState session,
-    bool Function() isCurrent, {
-    List<String>? favoriteIDs,
-    bool? favorited,
-    String? toggle,
-  }) => _serial(() async {
-    final ids = List<String>.unmodifiable(
-      favoriteIDs ?? (toggle == null ? [] : [toggle]),
-    );
-    if ((ids.isNotEmpty &&
-            (ids.length > 100 ||
-                ids.toSet().length != ids.length ||
-                ids.any((e) => !EntryMetadata.validID(e)))) ||
-        (favoriteIDs != null && ids.isEmpty))
-      throw _invalid();
-    bool? desired = favorited;
-    for (var attempt = 0; attempt < 3; attempt++) {
-      if (!isCurrent()) throw _stale();
-      final current = EntryMetadata.parse(await store.read(session));
-      if (!isCurrent()) throw _stale();
-      if (toggle != null) desired ??= !current.favorites.contains(toggle);
-      final favorites = current.favorites.toList();
-      if (desired != null) {
-        if (desired) {
-          for (final id in ids) {
-            if (!favorites.contains(id)) favorites.add(id);
-          }
-        } else {
-          favorites.removeWhere(ids.contains);
-        }
-      }
-      if (favorites.length > 4096)
-        throw PlatformException(code: 'metadata_limit', message: '收藏条目已达当前上限');
-      final next = EntryMetadata(current.version, favorites);
-      if (!isCurrent()) throw _stale();
-      try {
-        final saved = EntryMetadata.parse(await store.write(session, next), exact: true);
-        if (!isCurrent()) throw _stale();
-        if (saved.version != current.version + 1 ||
-            jsonEncode(saved.favorites) != jsonEncode(next.favorites))
-          throw _invalid();
-        return saved;
-      } on PlatformException catch (e) {
-        // Only an explicit failed CAS is safe to replay; ambiguous failures aren't.
-        if (e.code != 'metadata_conflict' || attempt == 2) rethrow;
-      }
-    }
-    throw _invalid();
-  });
+abstract interface class EntryMetadataStore {
+  Future<EntryMetadata> read(BridgeUnlockState session);
+  Future<EntryMetadata> toggle(BridgeUnlockState session, String id);
 }

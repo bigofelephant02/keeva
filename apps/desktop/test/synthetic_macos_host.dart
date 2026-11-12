@@ -3,6 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/secure_input_access.dart';
+import 'package:keeplune/bridge/editing_state.dart';
+import 'package:keeplune/bridge/local_entry_metadata.dart';
+import 'package:keeplune/application/vault_navigation_location.dart';
+import 'package:keeplune/platform/vault_navigation_store.dart';
 
 import 'synthetic_recent_history.dart';
 
@@ -39,8 +43,8 @@ PlatformServices syntheticMacosHost() {
     safeWriteAccess: host.safeWriteAccess,
     attachmentExportAccess: host.attachmentExportAccess,
     vaultCreationAccess: host.vaultCreationAccess,
-    entryMetadataStore: host.entryMetadataStore,
-    vaultNavigationStore: host.vaultNavigationStore,
+    entryMetadataStore: const SyntheticWorkspaceMetadata(),
+    vaultNavigationStore: const SyntheticWorkspaceMetadata(),
     secureInput: const SyntheticSecureInput(),
     systemLockEvents: host.systemLockEvents,
     paneWidthStorage: host.paneWidthStorage,
@@ -60,4 +64,44 @@ class SyntheticSecureInput implements SecureInputAccess {
 
   @override
   bool hasFocus(BuildContext context) => false;
+}
+
+
+class SyntheticWorkspaceMetadata implements EntryMetadataStore, VaultNavigationStore {
+  const SyntheticWorkspaceMetadata();
+
+  Map<String, Object> _scope(BridgeUnlockState session) => {
+    'host': session.host,
+    'handle': session.handle,
+    'epoch': session.epoch,
+    'selection': session.selection,
+  };
+
+  Future<EntryMetadata> _favorites(String method, Map<String, Object> scope) async {
+    final value = await coreChannel.invokeMapMethod<String, Object>(method, scope);
+    return EntryMetadata(value?['version'] as int? ?? 0,
+        (value?['favorites'] as List?)?.cast<String>() ?? const []);
+  }
+
+  @override
+  Future<EntryMetadata> read(BridgeUnlockState session) =>
+      _favorites('entryMetadata', _scope(session));
+
+  @override
+  Future<EntryMetadata> toggle(BridgeUnlockState session, String id) =>
+      _favorites('syntheticToggleFavorite', {..._scope(session), 'id': id});
+
+  @override
+  Future<VaultNavigationLocation?> readLocation(BridgeUnlockState session) async =>
+      VaultNavigationLocation.parse(await coreChannel.invokeMethod<Object>(
+        'navigationLocation', _scope(session),
+      ));
+
+  @override
+  Future<void> writeLocation(BridgeUnlockState session, VaultNavigationLocation location) async {
+    await coreChannel.invokeMethod<Object>('rememberNavigation', {
+      ..._scope(session),
+      'location': location.toMap(),
+    });
+  }
 }

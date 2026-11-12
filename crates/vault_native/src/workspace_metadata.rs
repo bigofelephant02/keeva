@@ -1,0 +1,343 @@
+//! Local app data for an authorized vault. Hosts only supply a private directory
+//! and optional snapshots of their old stores.
+use crate::{
+    api::{
+        BridgeFavoriteState as Favorites, BridgeMetadataScope,
+        BridgeNavigationLocation as Location, BridgeReadError as Error,
+    },
+    recent_vaults::{lock, private_options, require_private_file},
+};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::{
+    collections::{BTreeSet, HashSet},
+    fs::{self, File},
+    io::{ErrorKind, Read, Write},
+    path::Path,
+    sync::Arc,
+};
+use vault_application::{CoreHost, SessionToken};
+
+const LIMIT: u64 = 512 * 1024;
+const FAVORITES_LIMIT: usize = 4096;
+const NAVIGATION: &str = "workspace-navigation-v1.json";
+const LOCK: &str = "workspace-metadata.lock";
+
+struct Scope {
+    host: Arc<CoreHost>,
+    token: SessionToken,
+    root: String,
+}
+
+impl Scope {
+    fn open(request: BridgeMetadataScope) -> Result<Self, Error> {
+        let host = crate::hosts().get(request.host)?;
+        let token = SessionToken {
+            handle: request.session,
+            epoch: request.epoch,
+        };
+        let page = host.groups(token, 0, 1)?;
+        let group = page
+            .groups
+            .into_iter()
+            .find(|group| group.depth == 0 && group.parent.is_none())
+            .ok_or(Error::InvalidDatabase)?;
+        let root = group.id;
+        if !valid_root(&root) {
+            return Err(Error::InvalidDatabase);
+        }
+        Ok(Self { host, token, root })
+    }
+
+    fn check(&self) -> Result<(), Error> {
+        self.host.session_revision(self.token)?;
+        Ok(())
+    }
+}
+
+fn read<T: DeserializeOwned>(
+    directory: &Path,
+    name: &str,
+    legacy: bool,
+) -> Result<Option<T>, Error> {
+    let file = match private_options().open(directory.join(name)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(Error::Internal),
+    };
+    if legacy {
+        if !file.metadata().map_err(|_| Error::Internal)?.is_file() {
+            return Err(Error::InvalidDatabase);
+        }
+    } else {
+        require_private_file(&file)?;
+    }
+    let mut bytes = Vec::new();
+    file.take(LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| Error::Internal)?;
+    if bytes.len() as u64 > LIMIT {
+        return Err(Error::ResourceLimit);
+    }
+    serde_json::from_slice(&bytes)
+        .map(Some)
+        .map_err(|_| Error::InvalidDatabase)
+}
+
+fn persist(
+    directory: &Path,
+    name: &str,
+    value: &impl Serialize,
+    scope: Option<&Scope>,
+) -> Result<(), Error> {
+    let bytes = serde_json::to_vec(value).map_err(|_| Error::Internal)?;
+    if bytes.len() as u64 > LIMIT {
+        return Err(Error::ResourceLimit);
+    }
+    let mut staged = tempfile::NamedTempFile::new_in(directory).map_err(|_| Error::Internal)?;
+    staged.write_all(&bytes).map_err(|_| Error::Internal)?;
+    staged.as_file().sync_all().map_err(|_| Error::Internal)?;
+    let publish = || {
+        staged
+            .persist(directory.join(name))
+            .map(|_| ())
+            .map_err(|_| Error::Internal)
+    };
+    if let Some(scope) = scope {
+        scope.host.publish_session_metadata(scope.token, publish)?;
+    } else {
+        publish()?;
+    }
+    #[cfg(unix)]
+    File::open(directory)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|_| Error::Internal)?;
+    Ok(())
+}
+
+fn valid_root(root: &str) -> bool {
+    root.len() == 36
+        && root.bytes().enumerate().all(|(index, byte)| match index {
+            8 | 13 | 18 | 23 => byte == b'-',
+            _ => byte.is_ascii_hexdigit(),
+        })
+}
+
+fn clear_legacy_navigation(directory: &Path) -> Result<(), Error> {
+    for entry in fs::read_dir(directory).map_err(|_| Error::Internal)? {
+        let entry = entry.map_err(|_| Error::Internal)?;
+        let name = entry.file_name();
+        if name
+            .to_str()
+            .and_then(|name| name.strip_suffix(".navigation.json"))
+            .is_some_and(valid_root)
+            && entry.file_type().map_err(|_| Error::Internal)?.is_file()
+        {
+            fs::remove_file(entry.path()).map_err(|_| Error::Internal)?;
+        }
+    }
+    Ok(())
+}
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && !id.contains('\0')
+}
+
+fn normalize(state: &mut Favorites) {
+    let mut seen = HashSet::new();
+    state
+        .favorites
+        .retain(|id| valid_id(id) && seen.insert(id.clone()));
+    state.favorites.truncate(FAVORITES_LIMIT);
+}
+
+fn toggle_favorite(state: &mut Favorites, id: String) -> Result<(), Error> {
+    if !valid_id(&id) {
+        return Err(Error::InvalidArgument);
+    }
+    if let Some(index) = state.favorites.iter().position(|old| *old == id) {
+        state.favorites.remove(index);
+    } else {
+        if state.favorites.len() >= FAVORITES_LIMIT {
+            return Err(Error::ResourceLimit);
+        }
+        state.favorites.push(id);
+    }
+    state.version = state.version.checked_add(1).ok_or(Error::ResourceLimit)?;
+    Ok(())
+}
+
+pub(crate) fn favorites(
+    directory: &Path,
+    request: BridgeMetadataScope,
+    legacy: Option<Favorites>,
+    toggle: Option<String>,
+) -> Result<Option<Favorites>, Error> {
+    let scope = Scope::open(request)?;
+    let _lock = lock(directory, LOCK)?;
+    let name = format!("workspace-favorites-{}.json", scope.root);
+    let stored = read(directory, &name, false)?;
+    let needs_import = stored.is_none();
+    let mut state = match stored {
+        Some(state) => state,
+        None => {
+            let old_name = format!("{}.json", scope.root);
+            let Some(mut state) = read(directory, &old_name, true)?.or(legacy) else {
+                return Ok(None);
+            };
+            normalize(&mut state);
+            state
+        }
+    };
+    let mutate = toggle.is_some();
+    if let Some(id) = toggle {
+        toggle_favorite(&mut state, id)?
+    }
+    if needs_import || mutate {
+        persist(directory, &name, &state, Some(&scope))?;
+    }
+    scope.check()?;
+    Ok(Some(state))
+}
+
+#[derive(Serialize, Deserialize)]
+struct Navigation {
+    enabled: bool,
+    import_legacy: bool,
+    records: Vec<(String, Location)>,
+    imported: BTreeSet<String>,
+}
+
+impl Default for Navigation {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            import_legacy: true,
+            records: Vec::new(),
+            imported: BTreeSet::new(),
+        }
+    }
+}
+
+fn valid_location(location: &Location) -> bool {
+    match (location.section.as_str(), &location.group) {
+        ("all" | "favorites", None) => true,
+        ("group", Some(group)) => valid_id(group),
+        _ => false,
+    }
+}
+
+pub(crate) fn navigation(
+    directory: &Path,
+    request: BridgeMetadataScope,
+    legacy: Option<Location>,
+    next: Option<Location>,
+) -> Result<Option<Location>, Error> {
+    let scope = Scope::open(request)?;
+    let _lock = lock(directory, LOCK)?;
+    let mut index: Navigation = read(directory, NAVIGATION, false)?.unwrap_or_default();
+    if !index.enabled {
+        return Ok(None);
+    }
+    let current = index
+        .records
+        .iter()
+        .find(|(root, _)| *root == scope.root)
+        .map(|(_, location)| location.clone());
+    let can_import =
+        current.is_none() && index.import_legacy && !index.imported.contains(&scope.root);
+    let next = if can_import && next.is_none() {
+        let old = format!("{}.navigation.json", scope.root);
+        read::<Location>(directory, &old, true)?
+            .or(legacy)
+            .map(|mut location| {
+                if location.section == "recent" && location.group.is_none() {
+                    location.section = "all".into();
+                }
+                location
+            })
+            .filter(valid_location)
+    } else {
+        next
+    };
+    if let Some(location) = next {
+        if !valid_location(&location) {
+            return Err(Error::InvalidArgument);
+        }
+        index.records.retain(|(root, _)| *root != scope.root);
+        index
+            .records
+            .insert(0, (scope.root.clone(), location.clone()));
+        index.records.truncate(10);
+        if can_import {
+            index.imported.insert(scope.root.clone());
+        }
+        persist(directory, NAVIGATION, &index, Some(&scope))?;
+        return Ok(Some(location));
+    }
+    scope.check()?;
+    Ok(current)
+}
+
+pub(crate) fn set_navigation_enabled(
+    directory: &Path,
+    previous: bool,
+    enabled: bool,
+) -> Result<bool, Error> {
+    let _lock = lock(directory, LOCK)?;
+    let stored: Option<Navigation> = read(directory, NAVIGATION, false)?;
+    if previous && enabled && stored.as_ref().is_none_or(|index| index.enabled) {
+        return Ok(false);
+    }
+    let mut index = stored.unwrap_or_else(|| Navigation {
+        import_legacy: false,
+        ..Navigation::default()
+    });
+    let clear_legacy = !previous || !enabled;
+    if clear_legacy {
+        index.records.clear();
+        index.imported.clear();
+        index.import_legacy = false;
+        clear_legacy_navigation(directory)?;
+    }
+    index.enabled = enabled;
+    persist(directory, NAVIGATION, &index, None)?;
+    Ok(clear_legacy)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn favorites_are_unique_and_updates_are_versioned() {
+        let mut state = Favorites {
+            version: 7,
+            favorites: vec!["a".into(), "a".into(), "".into()],
+        };
+        normalize(&mut state);
+        toggle_favorite(&mut state, "b".into()).unwrap();
+        assert_eq!(state.favorites, ["a", "b"]);
+        toggle_favorite(&mut state, "a".into()).unwrap();
+        assert_eq!(state.favorites, ["b"]);
+        assert_eq!(state.version, 9);
+    }
+
+    #[test]
+    fn disabling_navigation_clears_current_and_legacy_locations() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        let root = "00000000-0000-0000-0000-000000000001";
+        let legacy = path.join(format!("{root}.navigation.json"));
+        let favorites = path.join(format!("{root}.json"));
+        fs::write(&legacy, b"legacy navigation").unwrap();
+        fs::write(&favorites, b"legacy favorites").unwrap();
+        assert!(set_navigation_enabled(path, true, false).unwrap());
+        assert!(!legacy.exists());
+        assert!(favorites.exists());
+        assert!(set_navigation_enabled(path, false, true).unwrap());
+        let state: Navigation = read(path, NAVIGATION, false).unwrap().unwrap();
+        assert!(state.enabled);
+        assert!(!state.import_legacy);
+        assert!(state.records.is_empty());
+    }
+}

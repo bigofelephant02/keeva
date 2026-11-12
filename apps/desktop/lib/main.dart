@@ -69,7 +69,6 @@ import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/safe_save.dart' show ConfirmedSaveState;
 import 'platform/safe_write_access.dart' show SafeWriteAccess;
-import 'bridge/local_entry_metadata.dart';
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -629,7 +628,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         preferences.readClipboardLifetime,
         clipboardEntryTitle: (id) => selected == id ? selectedTitle : null,
       ),
-      platformEntryMetadata: entryMetadataRepository,
+      platformEntryMetadata: services.entryMetadataStore,
       vaultNavigationStore: services.vaultNavigationStore,
       writeAccess: writeAccess,
       authorizeWrite: () => authorizeSelectedEditing(
@@ -2016,12 +2015,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       load: page,
     );
   }
-
-  late final LocalEntryMetadataRepository? entryMetadataRepository =
-      switch (ref.read(platformServicesProvider).entryMetadataStore) {
-        final store? => LocalEntryMetadataRepository(store),
-        null => null,
-      };
 
   Future<void> loadEntryMetadata() async {
     final current = token, started = operation;

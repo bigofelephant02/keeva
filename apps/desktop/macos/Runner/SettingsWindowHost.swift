@@ -47,14 +47,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
           result(FlutterError(code: "busy", message: "请先完成文件夹选择", details: nil)); return
         }
         guard let args = call.arguments as? [String: Any],
-              let operation = self.settingsOperation(args, keys: ["preferences", "presentation", "operation", "clearNavigation"]),
-              let clearNavigation = args["clearNavigation"] as? Bool,
+              let operation = self.settingsOperation(args, keys: ["preferences", "presentation", "operation"]),
               let raw = args["preferences"] as? [String: Any],
               let value = NativeAppPreferences(transport: raw) else {
           result(FlutterError(code: "invalid_preferences", message: nil, details: nil)); return
         }
         do {
-          let saved = try main.updatePreferences(value, clearNavigation: clearNavigation)
+          let saved = try main.updatePreferences(value)
           let receipt = ["presentation": self.quickPresentationID, "operation": operation]
           self.preferenceWrite = receipt
           result(["preferences": saved.transport,

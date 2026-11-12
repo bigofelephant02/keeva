@@ -46,9 +46,11 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                     }
                 } catch (_: LinkageError) { result.notImplemented() }
                 catch (_: Exception) { result.error("website", "无法打开网址，请重试。", null) }
-                "entryMetadataDirectory" -> result.success(
-                    java.io.File(activity.filesDir, "entry-metadata").absolutePath
-                )
+                "entryMetadataDirectory" -> try {
+                    val directory = java.io.File(activity.filesDir, "entry-metadata")
+                    check(directory.isDirectory || directory.mkdir())
+                    result.success(directory.absolutePath)
+                } catch (_: Exception) { result.error("metadata_unavailable", null, null) }
                 "vaultMetadataDirectory" -> try {
                     val directory = java.io.File(activity.filesDir, "vault-metadata")
                     check(directory.isDirectory || directory.mkdir())
@@ -80,8 +82,7 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                 }
                 "copySensitiveText" -> try {
                     val text = call.argument<String>("text") ?: throw IllegalArgumentException()
-                    val seconds = call.argument<Int>("seconds") ?: throw IllegalArgumentException()
-                    require(text.toByteArray(Charsets.UTF_8).size <= 8192 && seconds in 1..300)
+                    require(text.toByteArray(Charsets.UTF_8).size <= 8192)
                     require(activity.hasWindowFocus())
                     val nonce = UUID.randomUUID().toString()
                     val clip = ClipData.newPlainText("Keelune", text)
@@ -93,17 +94,13 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                     val rawEnd = call.argument<Any>("notAfterUnixSeconds")
                     require(rawStart == null || rawStart is Int || rawStart is Long)
                     require(rawEnd == null || rawEnd is Int || rawEnd is Long)
-                    val start = (rawStart as? Number)?.toLong()
-                    val end = (rawEnd as? Number)?.toLong()
+                    val start = (rawStart as? Number)?.toLong() ?: throw IllegalArgumentException()
+                    val end = (rawEnd as? Number)?.toLong() ?: throw IllegalArgumentException()
                     val now = System.currentTimeMillis()
-                    var remaining = seconds * 1000L
-                    if (start != null || end != null) {
-                        val unixSeconds = now / 1000L
-                        require(start != null && end != null && start in 0..unixSeconds &&
-                            end > unixSeconds && end - start <= 300L)
-                        remaining = minOf(remaining, end * 1000L - now)
-                    }
-                    val deadline = android.os.SystemClock.elapsedRealtime() + remaining
+                    val unixSeconds = now / 1000L
+                    require(start in 0..unixSeconds && end > unixSeconds)
+                    val remaining = Math.subtractExact(Math.multiplyExact(end, 1000L), now)
+                    val deadline = Math.addExact(android.os.SystemClock.elapsedRealtime(), remaining)
                     clipboard.setPrimaryClip(clip)
                     cleared = false
                     owned = nonce

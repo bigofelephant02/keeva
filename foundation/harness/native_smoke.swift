@@ -128,7 +128,17 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
 
 func run() throws {
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
-    try require(kl_abi_version() == 28, "ABI version mismatch")
+    try require(kl_abi_version() == 29, "ABI version mismatch")
+    let metadataDirectory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("keelune-native-metadata-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: metadataDirectory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: metadataDirectory) }
+    let metadataPath = Array(metadataDirectory.path.utf8)
+    var clearLegacy: UInt32 = 0
+    try expect(metadataPath.withUnsafeBufferPointer {
+        kl_set_workspace_navigation_enabled($0.baseAddress, $0.count, 1, 0, &clearLegacy)
+    }, Int(KL_OK), "disable shared navigation")
+    try require(clearLegacy == 1, "legacy navigation cleanup not requested")
     try require(MemoryLayout<KlProtectedKeychainCallbacks>.size == 80, "protected provider ABI layout mismatch")
     let encrypted = [UInt8](try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
     var host: UInt64 = 0
