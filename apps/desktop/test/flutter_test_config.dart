@@ -16,6 +16,31 @@ class SyntheticRustApi implements RustLibApi {
   }) {}
 
   @override
+  void crateApiLockVaultSessions({required BigInt hostHandle}) {}
+
+  @override
+  frb.BridgeUnlockRecoveryAction crateApiPlanUnlockRecovery({
+    required frb.BridgeRecoveryDisposition disposition,
+    required bool canAuthenticateRecovery,
+    required bool recheckingAuthenticationConflict,
+  }) {
+    return switch (disposition) {
+      frb.BridgeRecoveryDisposition.alreadySaved =>
+        frb.BridgeUnlockRecoveryAction.retireSavedRecord,
+      frb.BridgeRecoveryDisposition.conflict =>
+        frb.BridgeUnlockRecoveryAction.reportExternalConflict,
+      _ when recheckingAuthenticationConflict =>
+        frb.BridgeUnlockRecoveryAction.reportAuthenticationConflict,
+      frb.BridgeRecoveryDisposition.none =>
+        frb.BridgeUnlockRecoveryAction.authenticate,
+      frb.BridgeRecoveryDisposition.unsaved when canAuthenticateRecovery =>
+        frb.BridgeUnlockRecoveryAction.resumeSubmittedSave,
+      frb.BridgeRecoveryDisposition.unsaved =>
+        frb.BridgeUnlockRecoveryAction.requirePassword,
+    };
+  }
+
+  @override
   int crateApiIdleLockRemainingMs({required int elapsedMs, required int timeoutMs}) =>
       (timeoutMs - elapsedMs).clamp(0, timeoutMs);
 

@@ -322,34 +322,37 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     })
 }
 
-/// Lock sessions while retaining source handles for a same-file unlock.
-#[unsafe(no_mangle)]
-pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
-    guard(|| {
-        protected_keychain::registration::clear(Some(handle), None, false);
-        #[cfg(all(unix, feature = "local-product"))]
-        typed_quick::clear(Some(handle), None);
-        typed_website::clear_host(Some(handle));
-        typed_unlock::attempts::clear(Some(handle));
-        #[cfg(all(unix, feature = "local-product"))]
-        {
-            local::attachment_lifecycle(|| {
-                let result = host(handle)?.lock_sessions().map_err(Status::from);
-                local::clear_staged_host(Some(handle));
-                local::clear_source_registrations(Some(handle));
-                typed_website::clear_host(Some(handle));
-                typed_unlock::attempts::clear(Some(handle));
-                result
-            })
-        }
-        #[cfg(not(all(unix, feature = "local-product")))]
-        {
-            let result = host(handle)?.lock_sessions().map_err(Status::from);
+/// Revoke session capabilities while retaining the selected ciphertext source.
+fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
+    protected_keychain::registration::clear(Some(handle), None, false);
+    #[cfg(all(unix, feature = "local-product"))]
+    typed_quick::clear(Some(handle), None);
+    typed_website::clear_host(Some(handle));
+    typed_unlock::attempts::clear(Some(handle));
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        local::attachment_lifecycle(|| {
+            let result = hosts().get(handle)?.lock_sessions();
+            local::clear_staged_host(Some(handle));
+            local::clear_source_registrations(Some(handle));
             typed_website::clear_host(Some(handle));
             typed_unlock::attempts::clear(Some(handle));
             result
-        }
-    })
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let result = hosts().get(handle)?.lock_sessions();
+        typed_website::clear_host(Some(handle));
+        typed_unlock::attempts::clear(Some(handle));
+        result
+    }
+}
+
+/// Lock sessions while retaining source handles for a same-file unlock.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
+    guard(|| lock_host_sessions(handle).map_err(Status::from))
 }
 
 #[repr(C)]

@@ -130,7 +130,7 @@ class _Runtime implements CoreRuntime {
 }
 
 class _Core extends SyntheticRustApi {
-  int opened = 0, closed = 0;
+  int opened = 0, closed = 0, locked = 0;
   String? expectedPath;
   Completer<BigInt>? pendingOpen;
 
@@ -151,6 +151,11 @@ class _Core extends SyntheticRustApi {
   @override
   void crateApiCloseDocumentHost({required BigInt hostHandle}) {
     closed++;
+  }
+
+  @override
+  void crateApiLockVaultSessions({required BigInt hostHandle}) {
+    locked++;
   }
 
   @override
@@ -856,7 +861,8 @@ void main() {
 
   test('authenticated database name survives lock and clears on reselection', () async {
     RustLib.dispose();
-    RustLib.initMock(api: _EditingCore());
+    final core = _EditingCore();
+    RustLib.initMock(api: core);
     final window = WindowSessionController();
     addTearDown(window.dispose);
     final model = DocumentVaults(
@@ -876,7 +882,10 @@ void main() {
     expect(model.name, 'Synthetic');
     final session = window.value.session!;
     window.updateVaultTitle(session, 'Renamed synthetic');
+    final closedBeforeLock = core.closed;
     model.retire();
+    expect(core.locked, 1);
+    expect(core.closed, closedBeforeLock);
     window.updateVaultTitle(session, 'Retired title');
     expect(model.name, 'Renamed synthetic');
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
@@ -1213,7 +1222,8 @@ void main() {
         isCurrent: current,
         confirmExit: (_) async => true,
         retirement: (
-          retire: () => fail('missing exit must not revoke the source'),
+          retire: ({required retainSelection}) =>
+              fail('missing exit must not revoke the source'),
           confirmHost: null,
           readLockedRecovery: null,
         ),

@@ -102,7 +102,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   }
 
   @override
-  PlatformException? retire() {
+  PlatformException? retire({bool retainSelection = true}) {
     locks++;
     busy = false;
     unlocked = false;

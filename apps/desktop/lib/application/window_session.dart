@@ -96,7 +96,7 @@ typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
 /// Retires local state. A host confirmation identifies a source whose native
 /// window owns final revocation during application termination.
 typedef VaultSessionRetirement = ({
-  PlatformException? Function() retire,
+  PlatformException? Function({required bool retainSelection}) retire,
   Future<void> Function()? confirmHost,
   RecoveryDirectoryAccess? Function()? readLockedRecovery,
 });
@@ -191,17 +191,21 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   Future<void> finishLock({
-    required VoidCallback retire,
+    required PlatformException? Function() retire,
     required bool Function() isWindowActive,
     required Future<void> Function()? revoke,
     required void Function(bool) onRevoking,
     required void Function(PlatformException) onFailure,
     required Future<void> Function()? inspectRecovery,
   }) async {
-    retire();
+    final failure = retire();
     final locked = value;
     bool current() => !_disposed && isWindowActive() && identical(value, locked);
     if (!current()) return;
+    if (failure != null) {
+      onFailure(failure);
+      return;
+    }
     if (revoke != null) {
       onRevoking(true);
       try {
@@ -364,7 +368,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         throw UnimplementedError('Application exit is not configured for this host');
       }
       if (retirement.confirmHost == null) {
-        final failure = retirement.retire();
+        final failure = retirement.retire(retainSelection: false);
         if (failure != null) throw failure;
         if (_disposed) return;
       } else {
@@ -450,6 +454,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         readAccess: source.readRecovery,
         cleanupAccess: source.cleanupRecovery,
         isCurrent: current,
+        canAuthenticateRecovery: source.authenticateRecovery != null,
       );
       if (route == null || !current()) return null;
       onRecoveryStatus?.call(route.recoveryStatus);
@@ -458,18 +463,17 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         await onConflict(current);
         return null;
       }
+      if (route == VaultUnlockRoute.requirePassword) {
+        throw PlatformException(
+          code: 'quick_unlock',
+          message: '请使用主密码解锁，以完成上次修改。',
+        );
+      }
       final VaultAuthentication authenticateSelected;
       if (route == VaultUnlockRoute.resumeSubmittedSave) {
-        final authenticate = source.authenticateRecovery;
-        if (authenticate == null) {
-          throw PlatformException(
-            code: 'quick_unlock',
-            message: '请使用主密码解锁，以完成上次修改。',
-          );
-        }
         final authorize = source.authorizeRecovery;
         if (authorize != null && !await authorize(selection, current)) return null;
-        authenticateSelected = authenticate;
+        authenticateSelected = source.authenticateRecovery!;
       } else {
         authenticateSelected = source.authenticate;
       }
@@ -510,8 +514,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         );
         if (!current()) return null;
         onRecoveryStatus?.call(status);
-        if (status == VaultRecoveryStatus.alreadySaved ||
-            status == VaultRecoveryStatus.conflict) {
+        if (shouldRecheckUnlockRecovery(status)) {
           return run(source, rechecked: true);
         }
         rethrow;
@@ -591,8 +594,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     VaultUnlockRoute route = VaultUnlockRoute.ordinary,
   }) async {
     if (_disposed || !isCurrent() || connectionInterrupted || !value.accepts(operation)) return null;
-    if (route == VaultUnlockRoute.externalConflict) {
-      throw StateError('A conflicted source cannot publish an unlock');
+    if (route != VaultUnlockRoute.ordinary &&
+        route != VaultUnlockRoute.resumeSubmittedSave) {
+      throw StateError('This recovery action cannot publish an unlock');
     }
     final attempt = Object();
     _authentication = (identity: attempt, operation: operation);

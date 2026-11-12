@@ -329,6 +329,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeUnlockError dco_decode_bridge_unlock_error(dynamic raw);
 
   @protected
+  BridgeUnlockRecoveryAction dco_decode_bridge_unlock_recovery_action(
+    dynamic raw,
+  );
+
+  @protected
   BridgeVaultCreationError dco_decode_bridge_vault_creation_error(dynamic raw);
 
   @protected
@@ -875,6 +880,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeUnlockError sse_decode_bridge_unlock_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeUnlockRecoveryAction sse_decode_bridge_unlock_recovery_action(
     SseDeserializer deserializer,
   );
 
@@ -1563,6 +1573,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_unlock_error(
     BridgeUnlockError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_unlock_recovery_action(
+    BridgeUnlockRecoveryAction self,
     SseSerializer serializer,
   );
 

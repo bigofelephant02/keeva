@@ -78,7 +78,7 @@ pub fn open(_owner: u64, _path: &str) -> Result<u64, Error> {
 #[cfg(all(test, unix, feature = "local-product"))]
 mod tests {
     use super::*;
-    use crate::api::unlock_document_source;
+    use crate::api::{lock_vault_sessions, unlock_document_source};
     #[test]
     fn document_unlock_validates_credentials_and_revocation() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
@@ -99,6 +99,15 @@ mod tests {
         ));
         let token = unlock_document_source(owner, source, "fixture-only".to_owned(), false).unwrap();
         assert!(!token.editable);
+        lock_vault_sessions(owner).unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        assert!(host.host_snapshot().unwrap().sessions.is_empty());
+        let reopened =
+            unlock_document_source(owner, source, "fixture-only".to_owned(), false).unwrap();
+        assert_ne!(
+            (token.session_handle, token.epoch),
+            (reopened.session_handle, reopened.epoch)
+        );
         assert_eq!(crate::kl_host_destroy(owner), 0);
         assert!(unlock_document_source(owner, source, "fixture-only".to_owned(), false).is_err());
     }

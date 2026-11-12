@@ -2297,6 +2297,37 @@ pub enum BridgeRecoveryDisposition {
     AlreadySaved,
     Conflict,
 }
+
+pub enum BridgeUnlockRecoveryAction {
+    Authenticate,
+    ResumeSubmittedSave,
+    RequirePassword,
+    RetireSavedRecord,
+    ReportExternalConflict,
+    ReportAuthenticationConflict,
+}
+
+/// Decide how to proceed from a verified recovery disposition. A failed
+/// recovery authentication may only restart after the recovery state changes
+/// to a confirmed save or an external conflict.
+#[flutter_rust_bridge::frb(sync)]
+pub fn plan_unlock_recovery(
+    disposition: BridgeRecoveryDisposition,
+    can_authenticate_recovery: bool,
+    rechecking_authentication_conflict: bool,
+) -> BridgeUnlockRecoveryAction {
+    use BridgeRecoveryDisposition as Disposition;
+    use BridgeUnlockRecoveryAction as Action;
+
+    match disposition {
+        Disposition::AlreadySaved => Action::RetireSavedRecord,
+        Disposition::Conflict => Action::ReportExternalConflict,
+        _ if rechecking_authentication_conflict => Action::ReportAuthenticationConflict,
+        Disposition::None => Action::Authenticate,
+        Disposition::Unsaved if can_authenticate_recovery => Action::ResumeSubmittedSave,
+        Disposition::Unsaved => Action::RequirePassword,
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeRecoveryStateError {
     InvalidArgument,
@@ -2544,6 +2575,11 @@ pub fn close_document_host(host_handle: u64) -> Result<(), BridgeReadError> {
         Ok(()) | Err(vault_domain::CoreError::InvalidHandle) => Ok(()),
         Err(error) => Err(error.into()),
     }
+}
+/// Lock a selected source without discarding its host or file identity.
+#[flutter_rust_bridge::frb(sync)]
+pub fn lock_vault_sessions(host_handle: u64) -> Result<(), BridgeReadError> {
+    super::lock_host_sessions(host_handle).map_err(BridgeReadError::from)
 }
 /// Publish a prepared source and retire the exact previous owner.
 #[flutter_rust_bridge::frb(sync)]

@@ -12,15 +12,25 @@ PlatformException _unavailable() => PlatformException(
   message: '暂时无法检查此前保留的修改。请重试解锁，或重新选择密码库。',
 );
 
-enum VaultRecoveryStatus { none, unsaved, alreadySaved, conflict }
+typedef VaultRecoveryStatus = frb.BridgeRecoveryDisposition;
 
 enum VaultUnlockRoute {
   ordinary(VaultRecoveryStatus.none),
   resumeSubmittedSave(VaultRecoveryStatus.unsaved),
+  requirePassword(VaultRecoveryStatus.unsaved),
   externalConflict(VaultRecoveryStatus.conflict);
 
   const VaultUnlockRoute(this.recoveryStatus);
   final VaultRecoveryStatus recoveryStatus;
+}
+
+bool shouldRecheckUnlockRecovery(VaultRecoveryStatus status) {
+  final action = frb.planUnlockRecovery(
+    disposition: status,
+    canAuthenticateRecovery: true,
+    recheckingAuthenticationConflict: true,
+  );
+  return action != frb.BridgeUnlockRecoveryAction.reportAuthenticationConflict;
 }
 
 /// Inspect before authenticating. Only Rust's confirmed saved disposition can
@@ -30,6 +40,7 @@ Future<VaultUnlockRoute?> prepareRecoveryForUnlock({
   required RecoveryDirectoryAccess? readAccess,
   required RecoveryDirectoryAccess? cleanupAccess,
   required bool Function() isCurrent,
+  bool canAuthenticateRecovery = true,
 }) async {
   if (!isCurrent()) return null;
   try {
@@ -39,15 +50,23 @@ Future<VaultUnlockRoute?> prepareRecoveryForUnlock({
       isCurrent: isCurrent,
     );
     if (!isCurrent()) return null;
-    switch (status) {
-      case VaultRecoveryStatus.none:
+    switch (frb.planUnlockRecovery(
+      disposition: status,
+      canAuthenticateRecovery: canAuthenticateRecovery,
+      recheckingAuthenticationConflict: false,
+    )) {
+      case frb.BridgeUnlockRecoveryAction.authenticate:
         return VaultUnlockRoute.ordinary;
-      case VaultRecoveryStatus.unsaved:
+      case frb.BridgeUnlockRecoveryAction.resumeSubmittedSave:
         return VaultUnlockRoute.resumeSubmittedSave;
-      case VaultRecoveryStatus.conflict:
+      case frb.BridgeUnlockRecoveryAction.requirePassword:
+        return VaultUnlockRoute.requirePassword;
+      case frb.BridgeUnlockRecoveryAction.reportExternalConflict:
         return VaultUnlockRoute.externalConflict;
-      case VaultRecoveryStatus.alreadySaved:
+      case frb.BridgeUnlockRecoveryAction.retireSavedRecord:
         break;
+      case frb.BridgeUnlockRecoveryAction.reportAuthenticationConflict:
+        throw StateError('Invalid recovery action for a new unlock');
     }
     try {
       await cleanupSavedRecovery(
@@ -152,10 +171,5 @@ Future<VaultRecoveryStatus> _queryRecoveryDisposition(
   )) {
     throw _unavailable();
   }
-  return switch (result.disposition) {
-    frb.BridgeRecoveryDisposition.none => VaultRecoveryStatus.none,
-    frb.BridgeRecoveryDisposition.unsaved => VaultRecoveryStatus.unsaved,
-    frb.BridgeRecoveryDisposition.alreadySaved => VaultRecoveryStatus.alreadySaved,
-    frb.BridgeRecoveryDisposition.conflict => VaultRecoveryStatus.conflict,
-  };
+  return result.disposition;
 }

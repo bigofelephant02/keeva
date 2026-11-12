@@ -13,7 +13,7 @@ Flutter 负责共享内容、响应式布局和用户流程。Rust 负责密码�
 | 组 | 页面与功能 | 当前代码 | 剩余处理 |
 | --- | --- | --- | --- |
 | P01 | 欢迎、打开、切库、启动重开 | 欢迎与解锁共用 VaultAccessPage。候选接管后由 Rust 更新最近库索引并保留十条，平台只提供私有目录及文件访问引用。启动仅尝试第一条。已有索引支持一次性迁移。未确认的旧授权在替换前重试撤销 | macOS 已构建启动，实际开库与重启待用户验证。Linux 和 Android 已接入同一接口，未实机验证 |
-| P02 | 主密码解锁、锁定、自动恢复预检 | 共享控制器负责恢复预检、认证发布、工作区初始化和撤销未确认门禁。切到后台保留已解锁会话，并撤销在途认证 | 两类宿主仍分别准备文件授权和 Rust 加密源。macOS 待验证锁屏、休眠、后台、空闲、安全输入及撤销失败后重开。Android 已接入恢复目录读取，清理及恢复写入待接入 |
+| P02 | 主密码解锁、锁定、自动恢复预检 | Rust 决定恢复预检后的动作，并统一锁定时的会话撤销。两类宿主均保留已选来源，Flutter 负责认证交互和工作区发布。切到后台保留已解锁会话，并撤销在途认证 | 两类宿主仍分别准备文件授权、刷新加密源和交接回执。macOS 待验证锁屏、休眠、后台、空闲、安全输入及撤销失败后重开。Android 已接入恢复目录读取，清理及恢复写入待接入 |
 | P03 | 新建密码库 | 共用 Flutter 表单、提交和重试结果、撤销回执及创建后的授权交接。macOS 与 Linux 注入目标选址 | 两类宿主均在表单提交期间接管并触发解锁，仍分别绑定宿主生命周期。macOS 待验证取消、授权续期、接管失败和重新打开。Android 尚未注入创建能力 |
 | P04 | 主窗口、菜单、导航与生命周期 | 共用响应式工作区与命令表。macOS 系统菜单及标题经类型化窗口接口，其他宿主使用 Flutter 顶栏。共享控制器管理会话发布、初始化与清理 | macOS 待验证菜单、快捷键、宽窄重排、窗口活动与迟到授权事件 |
 | P05 | 侧栏、收藏、搜索、列表、详情、复制与网址 | 共用工作区。收藏和浏览位置按接口注入。敏感复制要求可撤销授权，网址由宿主消费 Rust 一次性许可 | macOS 核对视觉、分页、键盘、自动清除与系统浏览器 |
@@ -37,9 +37,9 @@ Flutter 负责共享内容、响应式布局和用户流程。Rust 负责密码�
 
 | 业务 | Rust 接口 |
 | --- | --- |
-| 启动与会话 | `unlock_vault`, `abandon_vault_unlock`, `bridge_abi_version`, `host_state_typed`, `create_document_host`, `close_document_host`, `open_document_source`, `unlock_document_source` |
+| 启动与会话 | `unlock_vault`, `abandon_vault_unlock`, `bridge_abi_version`, `host_state_typed`, `create_document_host`, `close_document_host`, `lock_vault_sessions`, `open_document_source`, `unlock_document_source` |
 | 最近密码库 | `recent_vaults`, `remember_recent_vault` |
-| 创建与恢复 | `restore_vault`, `abandon_recovery_unlock`, `cleanup_saved_recovery`, `query_recovery_state`, `prepare_vault_creation`, `query_vault_creation`, `run_vault_creation`, `cancel_vault_creation` |
+| 创建与恢复 | `restore_vault`, `abandon_recovery_unlock`, `cleanup_saved_recovery`, `query_recovery_state`, `plan_unlock_recovery`, `prepare_vault_creation`, `query_vault_creation`, `run_vault_creation`, `cancel_vault_creation` |
 | 内容查询 | `query_entry_field`, `query_attachment_text_preview`, `query_entry_history_page`, `query_history_detail`, `query_history_field`, `query_entry_attachments`, `query_entry_page`, `query_vault_settings`, `query_entry_detail`, `query_group_page` |
 | 内容修改 | `commit_entry_workspace`, `discard_staged_attachments`, `query_structural_history`, `execute_structural_history`, `mutate_entries`, `mutate_group`, `mutate_metadata`, `mutate_entry_content`, `empty_recycle_bin` |
 | 授权与保存 | `query_session_write_state`, `query_save_state`, `change_master_password`, `safe_save`, `authorize_vault_editing`, `confirm_editing_authorization`, `abandon_editing_authorization` |
@@ -69,7 +69,7 @@ Linux 具备部分写入底层代码，完整产品写入仍待接线。Android 
 
 ### 本轮代码清理与验证
 
-已下线的密码库操作在正式 Flutter、Rust 桥接和 macOS 通道中无对应业务入口。现有 53 个桥接函数均有正式 Flutter 调用。上表列出 14 组平台能力，macOS 均有产品接线。创建授权在精确撤销旧解锁回执时保留，显式清理剪贴板会撤销旧令牌。
+已下线的密码库操作在正式 Flutter、Rust 桥接和 macOS 通道中无对应业务入口。上表列出 14 组平台能力，macOS 均有产品接线。创建授权在精确撤销旧解锁回执时保留，显式清理剪贴板会撤销旧令牌。
 
 历史切片的轻量验证包括 Flutter 启动、保存、恢复、快速解锁和剪贴板定向测试，Rust 文档解锁、工作区与快速解锁定向测试，以及 macOS 本地 Release 构建。原生剪贴板探针使用独立的合成粘贴板，确认所有权、遮蔽标记、写入时间窗口和实际过期。原生授权交接和用户操作仍待实机确认。上文新增的共享接线待用户验证。
 

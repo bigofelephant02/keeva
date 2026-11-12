@@ -35,9 +35,9 @@ VaultEntryBinding bindScopedVaultEntry({
     );
   },
   retirement: (
-    retire: () {
+    retire: ({required retainSelection}) {
       session.retireSession(
-        retainSelection: true,
+        retainSelection: retainSelection,
         revokeCapabilities: revokePresentation,
       );
       return null;

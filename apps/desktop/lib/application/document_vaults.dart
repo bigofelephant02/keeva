@@ -67,7 +67,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   });
   void cancelCreation();
   Future<bool> unlock(String password);
-  PlatformException? retire();
+  PlatformException? retire({bool retainSelection = true});
   void dispose();
 }
 
@@ -585,28 +585,42 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     notifyListeners();
   }
 
+  void _retirePendingSources() {
+    try {
+      _closeOpeningHosts();
+    } finally {
+      cancelCreation();
+    }
+  }
+
+  void _lockDocumentSessions() {
+    final host = _adoptedSource?.host;
+    try {
+      _retirePendingSources();
+    } finally {
+      if (host != null) core.lockVaultSessions(hostHandle: host);
+    }
+  }
+
   void _closeDocumentSources() {
     final host = _adoptedSource?.host;
     _adoptedSource = null;
     try {
-      try {
-        _closeOpeningHosts();
-      } finally {
-        cancelCreation();
-      }
+      _retirePendingSources();
     } finally {
       if (host != null) _closeHost(host);
     }
   }
 
   @override
-  PlatformException? retire() {
+  PlatformException? retire({bool retainSelection = true}) {
     _clearOperationFeedback();
+    final selection = selectedSource;
     PlatformException? unconfirmed;
     try {
       _windowSession.retireSession(
-        retainSelection: true,
-        closeSource: _closeDocumentSources,
+        retainSelection: retainSelection,
+        closeSource: retainSelection ? _lockDocumentSessions : _closeDocumentSources,
         onSourceRevocationFailure: (failure) {
           unconfirmed = failure;
           error = failure.message;
@@ -614,6 +628,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         revokeCapabilities: _revokeClipboard,
       );
     } finally {
+      if (!retainSelection && selection != null) {
+        unawaited(vaultOpenFlow.releaseUnretainedSelection(selection));
+      }
       _operationBusy = false;
       notifyListeners();
     }

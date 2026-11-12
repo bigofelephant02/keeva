@@ -566,6 +566,19 @@ Future<void> abandonEditingAuthorization({
   reusedWriter: reusedWriter,
 );
 
+/// Decide how to proceed from a verified recovery disposition. A failed
+/// recovery authentication may only restart after the recovery state changes
+/// to a confirmed save or an external conflict.
+BridgeUnlockRecoveryAction planUnlockRecovery({
+  required BridgeRecoveryDisposition disposition,
+  required bool canAuthenticateRecovery,
+  required bool recheckingAuthenticationConflict,
+}) => RustLib.instance.api.crateApiPlanUnlockRecovery(
+  disposition: disposition,
+  canAuthenticateRecovery: canAuthenticateRecovery,
+  recheckingAuthenticationConflict: recheckingAuthenticationConflict,
+);
+
 Future<BridgeRecoveryState> queryRecoveryState({
   required BigInt hostHandle,
   required BigInt sourceHandle,
@@ -684,6 +697,10 @@ BigInt createDocumentHost() =>
 
 void closeDocumentHost({required BigInt hostHandle}) =>
     RustLib.instance.api.crateApiCloseDocumentHost(hostHandle: hostHandle);
+
+/// Lock a selected source without discarding its host or file identity.
+void lockVaultSessions({required BigInt hostHandle}) =>
+    RustLib.instance.api.crateApiLockVaultSessions(hostHandle: hostHandle);
 
 /// Publish a prepared source and retire the exact previous owner.
 void adoptVaultSource({
@@ -2349,6 +2366,15 @@ enum BridgeUnlockError {
   notFound,
   resourceLimit,
   internal,
+}
+
+enum BridgeUnlockRecoveryAction {
+  authenticate,
+  resumeSubmittedSave,
+  requirePassword,
+  retireSavedRecord,
+  reportExternalConflict,
+  reportAuthenticationConflict,
 }
 
 enum BridgeVaultCreationError {

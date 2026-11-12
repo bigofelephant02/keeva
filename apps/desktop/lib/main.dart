@@ -2132,9 +2132,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  void retireToAuthentication() {
+  PlatformException? retireToAuthentication() {
     try {
-      _vaultEntry.retirement.retire();
+      return _vaultEntry.retirement.retire(retainSelection: true);
     } finally {
       clearAuthenticationForm();
     }

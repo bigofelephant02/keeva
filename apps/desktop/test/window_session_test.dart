@@ -104,7 +104,10 @@ void main() {
     ));
     final revocation = Completer<void>();
     final lock = controller.finishLock(
-      retire: () => controller.retireSession(retainSelection: true),
+      retire: () {
+        controller.retireSession(retainSelection: true);
+        return null;
+      },
       isWindowActive: () => true,
       revoke: () => revocation.future,
       onRevoking: (_) {},
