@@ -20,6 +20,7 @@ class VaultSidebarPane extends StatelessWidget {
     this.heading,
     this.compact = false,
     this.groupCount,
+    this.groupAction,
   });
 
   factory VaultSidebarPane.workspace({
@@ -41,6 +42,7 @@ class VaultSidebarPane extends StatelessWidget {
     Object? Function()? dragScope,
     List<Widget> footer = const [],
     Widget? heading,
+    Widget? groupAction,
   }) => VaultSidebarPane(
     key: const Key('sidebar-pane'),
     compact: compact,
@@ -86,10 +88,11 @@ class VaultSidebarPane extends StatelessWidget {
     ],
     footer: footer,
     heading: heading,
+    groupAction: groupAction,
   );
 
   final VaultSidebarSections sections;
-  final Widget? heading;
+  final Widget? heading, groupAction;
   final List<Widget> groups, footer;
   final VoidCallback? onEntries;
   final bool compact;
@@ -126,15 +129,18 @@ class VaultSidebarPane extends StatelessWidget {
               height: 45,
               child: compact
                   ? Center(
-                      child: SizedBox(
-                        width: 24,
-                        child: Divider(
-                          color: KDesign.of(context).palette[KColorRole.border],
-                        ),
-                      ),
+                      child: groupAction ??
+                          SizedBox(
+                            width: 24,
+                            child: Divider(
+                              color: KDesign.of(
+                                context,
+                              ).palette[KColorRole.border],
+                            ),
+                          ),
                     )
                   : Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 17, 6, 5),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Row(
                         children: [
                           Text(
@@ -155,6 +161,10 @@ class VaultSidebarPane extends StatelessWidget {
                                     color: KDesign.of(context).secondary,
                                   ),
                             ),
+                          if (groupAction case final action?) ...[
+                            const SizedBox(width: 8),
+                            action,
+                          ],
                         ],
                       ),
                     ),

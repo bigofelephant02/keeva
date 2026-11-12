@@ -4369,6 +4369,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool showAppActions,
   ) {
     final writable = canWriteVault;
+    final groupActionSize = layout.narrow
+        ? 44.0
+        : layout.sidebarCollapsed
+        ? 36.0
+        : 28.0;
     final palette = KDesign.of(context).palette;
     final lockButton = DecoratedBox(
       decoration: BoxDecoration(
@@ -4412,20 +4417,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         accessExplanation: writable ? null : readOnlyReason,
         compact: layout.sidebarCollapsed,
       ),
+      groupAction: writable
+          ? KIconButton(
+              key: const Key('new-group'),
+              tooltip: '新建分组',
+              constraints: BoxConstraints.tightFor(
+                width: groupActionSize,
+                height: groupActionSize,
+              ),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.add, size: 18),
+              onPressed: commands.isArgumentEnabled(
+                groupEditorCommand,
+                const GroupEditorRequest(),
+              )
+                  ? () => dispatchGroupEditor()
+                  : null,
+            )
+          : null,
       footer: [
-        if (writable && !layout.sidebarCollapsed)
-          KTextAction.icon(
-            key: const Key('new-group'),
-            onPressed:
-                commands.isArgumentEnabled(
-                  groupEditorCommand,
-                  const GroupEditorRequest(),
-                )
-                ? () => dispatchGroupEditor()
-                : null,
-            icon: const Icon(Icons.create_new_folder_outlined),
-            label: const Text('新建分组'),
-          ),
         if (dirty)
           if (layout.sidebarCollapsed)
             const KTooltip(

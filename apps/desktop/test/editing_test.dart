@@ -1564,7 +1564,7 @@ void main() {
 
       expect(find.byKey(const Key('new-group')), findsOneWidget);
       await native('toggleSidebarRequested');
-      expect(find.byKey(const Key('new-group')), findsNothing);
+      expect(find.byKey(const Key('new-group')).hitTestable(), findsOneWidget);
       await native('toggleSidebarRequested');
       expect(find.byKey(const Key('new-group')), findsOneWidget);
       await native('findRequested');
@@ -2485,7 +2485,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('group-bin')));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<TextButton>(find.byKey(const Key('new-group'))).onPressed,
+        tester.widget<IconButton>(find.byKey(const Key('new-group'))).onPressed,
         isNull,
       );
       await tester.tap(find.text('Synthetic title'));

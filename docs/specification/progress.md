@@ -2,9 +2,9 @@
 
 这里按切片保留实现和验证记录。记录中的「当前」对应各自提交；本轮接续见 [开发交接](AGENT_HANDOFF.md)，平台状态见 [能力清单](platform-interface-migration.md)，开放验收见 [任务表](TASKS.md)。
 
-## Dashboard 新建分组入口预览
+## Dashboard 新建分组入口
 
-[Dashboard HTML](../design/reference/dashboard-navigation-review.html) 将新建分组放到侧栏分组标题右侧，收起侧栏时仍保留加号，只有可编辑状态显示。样式待确认，Flutter 尚未迁移。
+按已确认的 [Dashboard HTML](../design/reference/dashboard-navigation-review.html) 将共享 Flutter 的新建分组按钮移到侧栏分组标题右侧。收起侧栏时加号留在分组列表上方，只读时隐藏。沿用现有命令与禁用规则。已实现，待用户验证。
 
 ## 逐页收敛业务规则和平台接线
 
