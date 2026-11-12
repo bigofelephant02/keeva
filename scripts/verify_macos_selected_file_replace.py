@@ -39,6 +39,7 @@ def process_is_probe(pid, executable):
 
 def run_case(work, bundle, cli, mode, initial, candidate, external):
     target = work / "synthetic-target.kdbx"
+    target.unlink(missing_ok=True)
     shutil.copyfile(initial, target)
     report = work / f"{mode}.jsonl"
     launched = subprocess.Popen(["open", "-W", "-g", "-n", "-a", str(bundle),
@@ -123,17 +124,24 @@ def main():
             "com.apple.security.files.bookmarks.app-scope": True}))
         subprocess.run(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/FileAccess.swift"), str(ROOT / "native/apple/SelectedVaultReplacement.swift"),
+            str(ROOT / "native/apple/RecoveryWorkspace.swift"), str(ROOT / "native/apple/WriteDirectoryAccess.swift"),
             str(ROOT / "foundation/harness/selected_file_replace_probe.swift"), "-o", str(executable)], check=True)
         checked("codesign", "--force", "--sign", "-", "--entitlements", str(entitlements), str(bundle))
         checked("codesign", "--verify", "--strict", str(bundle))
         results = {mode: run_case(work, bundle, args.keepassxc, mode, initial, candidate, external)
                    for mode in ("normal", "conflict", "revoked", "before-replace", "after-replace")}
         results["cold-reopen-after-interruption"] = cold_reopen(work, bundle, "cold-reopen-after-interruption")
+        results["after-replace-read-only"] = run_case(work, bundle, args.keepassxc,
+            "after-replace", initial, candidate, external)
+        (work / "synthetic-target.kdbx").chmod(0o400)
+        results["cold-reopen-read-only"] = cold_reopen(work, bundle, "cold-reopen-read-only")
         results["bookmark"] = run_case(work, bundle, args.keepassxc, "bookmark", initial, candidate, external)
         results["cold-reopen"] = cold_reopen(work, bundle, "cold-reopen")
         (work / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-        if results["cold-reopen"] != {"cold_reopen": True, "writable": True}:
-            raise RuntimeError("Refreshed bookmark did not restore writable access")
+        for key, writable, renewed in [("cold-reopen", True, False),
+                ("cold-reopen-after-interruption", True, True), ("cold-reopen-read-only", False, True)]:
+            if results[key] != {"cold_reopen": True, "writable": writable, "renewed": renewed}:
+                raise RuntimeError(f"Saved location did not restore the expected access in {key}")
         print(f"Synthetic sandbox cases passed. Evidence: {work / 'results.json'}")
     finally:
         # Leave fixture files and receipts available for investigation.

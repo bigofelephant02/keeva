@@ -3,8 +3,6 @@ import Darwin
 
 @MainActor
 final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
-    private let bookmarkURL = URL.applicationSupportDirectory
-        .appendingPathComponent("selected-file-probe.bookmark")
     private var expectedRoot: String? {
         guard let config = Bundle.main.url(forResource: "probe-root", withExtension: "txt") else {
             return nil
@@ -14,63 +12,65 @@ final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard CommandLine.arguments.last == "cold-reopen" else { return }
-        let result = coldReopen()
-        try? FileManager.default.removeItem(at: bookmarkURL)
-        finish(result)
+        finish(coldReopen())
+    }
+
+    private func workspace() throws -> (NativeRecoveryWorkspace, URL) {
+        guard let expectedRoot else { throw FileAccessFailure.invalidGrant }
+        let root = URL(fileURLWithPath: expectedRoot, isDirectory: true)
+        let support = URL.applicationSupportDirectory.appendingPathComponent(root.lastPathComponent, isDirectory: true)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        return (try NativeRecoveryWorkspace.open(applicationSupport: support,
+            applicationIdentifier: "synthetic-selected-file-probe"), support)
     }
 
     private func coldReopen() -> [String: Any] {
         do {
-            let bookmark = try Data(contentsOf: bookmarkURL)
+            guard let expectedRoot else { throw FileAccessFailure.invalidGrant }
+            let (workspace, support) = try workspace()
+            defer { try? FileManager.default.removeItem(at: support) }
+            let expected = URL(fileURLWithPath: expectedRoot, isDirectory: true)
+                .appendingPathComponent("synthetic-target.kdbx")
+            let identity = try workspace.sourceIdentity(forVaultAt: expected)
+            guard let stored = try workspace.location(sourceID: identity) else {
+                throw FileAccessFailure.notFound
+            }
+            let stale = try SecurityScopedBookmarks().resolve(stored.location.readBookmark).stale
+            if stale {
+                do {
+                    _ = try workspace.recentReadSelection(sourceID: identity, publication: { _ in
+                        throw FileAccessFailure.revoked
+                    })
+                    return ["revoked_refresh_was_published": true]
+                } catch FileAccessFailure.revoked {
+                    guard try workspace.location(sourceID: identity)?.version == stored.version else {
+                        return ["revoked_refresh_was_published": true]
+                    }
+                }
+            }
+            let selection = try workspace.recentReadSelection(sourceID: identity)
+            guard selection.url.standardizedFileURL == expected.standardizedFileURL,
+                  try workspace.location(sourceID: identity)?.location.readBookmark == selection.bookmark else {
+                throw FileAccessFailure.conflict
+            }
             let access = NativeFileAccess()
             defer { access.shutdown() }
-            let grant = try access.openBookmark(bookmark)
+            let grant = try access.openBookmark(selection.bookmark)
             let observed = try access.read(grant)
             let writable = access.canOpenForWriting(grant, matching: observed.observation)
-            return ["cold_reopen": true, "writable": writable]
-        } catch FileAccessFailure.staleBookmark {
-            return staleBookmarkProbe()
+            return ["cold_reopen": true, "writable": writable, "renewed": stale]
         } catch {
             let failure = error as NSError
             return ["error_domain": failure.domain, "error_code": failure.code]
         }
     }
 
-    private func staleBookmarkProbe() -> [String: Any] {
-        var result = ["cold_reopen": false, "stale_bookmark": true]
-        do {
-            let bookmark = try Data(contentsOf: bookmarkURL)
-            let scope = SecurityScopedBookmarks()
-            let resolved = try scope.resolve(bookmark)
-            guard resolved.stale,
-                  resolved.url.lastPathComponent == "synthetic-target.kdbx",
-                  resolved.url.deletingLastPathComponent().standardizedFileURL.path == expectedRoot else {
-                result["same_path"] = false
-                return result
-            }
-            result["same_path"] = true
-            let started = scope.start(resolved.url)
-            result["scope_started"] = started
-            guard started else { return result }
-            defer { scope.stop(resolved.url) }
-            let fresh = try SecurityScopedBookmarks.bookmarkForVaultSelection(resolved.url)
-            let access = NativeFileAccess()
-            defer { access.shutdown() }
-            let grant = try access.openBookmark(fresh)
-            let read = try access.read(grant)
-            result["refreshed_writable"] = access.canOpenForWriting(grant, matching: read.observation)
-        } catch {
-            result["refreshed_writable"] = false
-        }
-        return result
-    }
-
     private func saveBookmark(for url: URL) throws {
-        try FileManager.default.createDirectory(
-            at: bookmarkURL.deletingLastPathComponent(), withIntermediateDirectories: true
-        )
+        let (workspace, _) = try workspace()
+        let identity = try workspace.sourceIdentity(forVaultAt: url)
         let bookmark = try SecurityScopedBookmarks.bookmarkForVaultSelection(url)
-        try bookmark.write(to: bookmarkURL, options: .atomic)
+        try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
+            readBookmark: bookmark, writeDirectoryBookmark: nil, lastOpened: Date()), replacing: nil)
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {

@@ -85,6 +85,20 @@ struct SecurityScopedBookmarks: BookmarkScopeBackend {
     }
     func start(_ url: URL) -> Bool { url.startAccessingSecurityScopedResource() }
     func stop(_ url: URL) { url.stopAccessingSecurityScopedResource() }
+
+    /// The caller must first verify the stale resolution belongs to the saved source.
+    func refreshStaleVaultBookmark(at url: URL) throws -> Data {
+        guard start(url) else { throw FileAccessFailure.staleBookmark }
+        defer { stop(url) }
+        let observation = try NativeFileAccess.readBounded(url).observation
+        let bookmark = try NativeFileAccess.canOpenForWriting(url, matching: observation)
+            ? Self.bookmarkForVaultSelection(url) : Self.bookmarkForReadSelection(url)
+        let refreshed = try resolve(bookmark)
+        guard !refreshed.stale, refreshed.url.standardizedFileURL == url.standardizedFileURL else {
+            throw FileAccessFailure.staleBookmark
+        }
+        return bookmark
+    }
 }
 
 // NSLock protects the grant table and in-flight admission. Coordinators are touched
@@ -206,8 +220,12 @@ final class NativeFileAccess: @unchecked Sendable {
         }
         guard let grant = currentGrant(), backend.start(grant.url) else { return false }
         defer { backend.stop(grant.url) }
-        guard (try? Self.requireRegularFile(grant.url)) != nil else { return false }
-        let descriptor = grant.url.withUnsafeFileSystemRepresentation { path in
+        return Self.canOpenForWriting(grant.url, matching: expected) && currentGrant() != nil
+    }
+
+    static func canOpenForWriting(_ url: URL, matching expected: FileObservation) -> Bool {
+        guard (try? requireRegularFile(url)) != nil else { return false }
+        let descriptor = url.withUnsafeFileSystemRepresentation { path in
             path.map { Darwin.open($0, O_RDWR | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK) } ?? -1
         }
         guard descriptor >= 0 else { return false }
@@ -216,7 +234,7 @@ final class NativeFileAccess: @unchecked Sendable {
         guard fstat(descriptor, &attributes) == 0,
               attributes.st_mode & S_IFMT == S_IFREG else { return false }
         let observation = Self.stamp(attributes, digest: expected.sha256)
-        return observation == expected && currentGrant() != nil
+        return observation == expected
     }
 
     private func readAuthorized(_ capability: FileCapability) throws -> EncryptedFileRead {

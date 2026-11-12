@@ -103,11 +103,7 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     // A moved/renamed file requires a later explicit relocation flow; old records
     // and encrypted drafts are retained. Never infer a match from vault contents.
     func sourceIdentity(forVaultAt url: URL, publication: LocationPublication? = nil) throws -> Data {
-        guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost" else { throw FileAccessFailure.invalidGrant }
-        let locator = Data(url.standardizedFileURL.absoluteString.utf8)
-        guard !locator.isEmpty, locator.count <= 16 * 1024 else { throw FileAccessFailure.resourceLimit }
-        let digest = Data(SHA256.hash(data: locator))
-        let name = digest.map { String(format: "%02x", $0) }.joined() + ".source"
+        let (name, digest) = try Self.sourceRecord(for: url)
         return try withSourcesForPublication { lease, directory in
             if let existing = try Self.readIdentity(directory: directory, name: name, digest: digest) {
                 // Also settles a previous rename whose directory fsync failed.
@@ -148,6 +144,14 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             }
             return verified
         }
+    }
+
+    private static func sourceRecord(for url: URL) throws -> (name: String, digest: Data) {
+        guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost" else { throw FileAccessFailure.invalidGrant }
+        let locator = Data(url.standardizedFileURL.absoluteString.utf8)
+        guard !locator.isEmpty, locator.count <= 16 * 1024 else { throw FileAccessFailure.resourceLimit }
+        let digest = Data(SHA256.hash(data: locator))
+        return (digest.map { String(format: "%02x", $0) }.joined() + ".source", digest)
     }
 
     private func withSources<T>(_ action: (NativeWriteDirectoryLease, Int32) throws -> T) throws -> T {
@@ -222,12 +226,27 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         let location = snapshot.location
         let sourceID = location.sourceID
         do {
-            let read = try SecurityScopedBookmarks().resolve(location.readBookmark)
-            guard !read.stale, read.url.lastPathComponent == location.filename else { throw FileAccessFailure.staleBookmark }
-            guard try sourceIdentity(forVaultAt: read.url, publication: publication) == sourceID else {
+            let scope = SecurityScopedBookmarks()
+            let read = try scope.resolve(location.readBookmark)
+            guard read.url.lastPathComponent == location.filename else { throw FileAccessFailure.staleBookmark }
+            if !read.stale {
+                guard try sourceIdentity(forVaultAt: read.url, publication: publication) == sourceID else {
+                    throw FileAccessFailure.conflict
+                }
+                return RecentReadSelection(url: read.url, bookmark: location.readBookmark)
+            }
+            let (name, digest) = try Self.sourceRecord(for: read.url)
+            let recordedIdentity = try withSources { _, directory in
+                try Self.readIdentity(directory: directory, name: name, digest: digest)
+            }
+            guard recordedIdentity == sourceID else {
                 throw FileAccessFailure.conflict
             }
-            return RecentReadSelection(url: read.url, bookmark: location.readBookmark)
+            let bookmark = try scope.refreshStaleVaultBookmark(at: read.url)
+            try rememberSelection(.init(sourceID: sourceID, filename: location.filename, readBookmark: bookmark,
+                writeDirectoryBookmark: location.writeDirectoryBookmark, lastOpened: location.lastOpened),
+                replacing: snapshot.version, publication: publication)
+            return RecentReadSelection(url: read.url, bookmark: bookmark)
         } catch let failure as FileAccessFailure {
             switch failure {
             case .invalidGrant, .staleBookmark, .notFound, .unavailable: break
