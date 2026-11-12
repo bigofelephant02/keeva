@@ -435,14 +435,20 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       rethrow;
     } catch (failure) {
       if (current()) {
-        final code = switch (failure) {
-          PlatformFailure() => failure.code,
-          PlatformException() => failure.code,
-          _ => null,
+        final (code, details) = switch (failure) {
+          PlatformFailure() => (failure.code, failure.details),
+          PlatformException() => (failure.code, failure.details),
+          _ => (null, null),
         };
         if (selectionStarted && startupIsCurrent == null && code == 'file_access') {
-          candidateFileFailure = vaultFileFailureFeedback(failure)?.message ??
-              '无法读取所选密码库。';
+          final reason = details is Map ? details['fileReason'] : null;
+          candidateFileFailure = switch (reason) {
+            'permissionDenied' => '没有权限读取所选密码库。',
+            'notFound' => '找不到所选密码库文件。',
+            'resourceLimit' => '所选密码库超过可处理的大小。',
+            'conflict' => '所选密码库在读取期间发生了变化。',
+            _ => '无法读取所选密码库。',
+          };
         } else {
           _onOpenFailure(failure);
         }

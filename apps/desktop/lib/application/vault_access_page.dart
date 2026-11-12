@@ -91,17 +91,17 @@ class VaultAccessPresentation {
           ? null
           : vaultAccessNotice(error: visibleError),
       passwordError: passwordError,
-      alternative: requireReopen || canReselect || quickUnlock == null
+      alternative: requireReopen || quickUnlock == null
           ? null
           : Visibility(
-              visible: showQuickUnlock,
+              visible: showQuickUnlock && !canReselect,
               maintainState: true,
               maintainAnimation: true,
               maintainSize: true,
               child: KButton(
                 '使用生物识别',
                 key: const Key('quick-unlock'),
-                onPressed: showQuickUnlock && !busy ? quickUnlock : null,
+                onPressed: showQuickUnlock && !busy && !canReselect ? quickUnlock : null,
                 icon: Icons.fingerprint,
               ),
             ),
@@ -139,6 +139,19 @@ class VaultAccessPage extends StatelessWidget {
     String title = '解锁密码库',
     String submitLabel = '解锁',
   }) {
+    final switchMenu = VaultSwitchMenu(
+      key: const Key('locked-vault-menu'),
+      name: vaultTitle ?? vaultFileLabel(name ?? '密码库'),
+      enabled: canSwitchSelection,
+      canSwitch: commands.isEnabled(AppCommand.open),
+      canCreate: commands.isEnabled(AppCommand.newVault),
+      onSelected: (action) => unawaited(
+        commands.invoke(switch (action) {
+          VaultMenuAction.switchVault => AppCommand.open,
+          VaultMenuAction.createVault => AppCommand.newVault,
+        }),
+      ),
+    );
     return VaultAccessPage._(
       state: state,
       onOpen: commands.callback(AppCommand.open),
@@ -155,39 +168,39 @@ class VaultAccessPage extends StatelessWidget {
       title: title,
       focusKey: ValueKey(selection),
       selector: reselect
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
+          ? Stack(
+              alignment: Alignment.center,
               children: [
-                Flexible(
-                  child: Text(
-                    vaultTitle ?? vaultFileLabel(name ?? '密码库'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                Visibility(
+                  visible: false,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: switchMenu,
                 ),
-                const SizedBox(width: KSpace.xs),
-                KButton(
-                  '重新选择',
-                  kind: KButtonKind.quiet,
-                  onPressed: canSwitchSelection
-                      ? commands.callback(AppCommand.open)
-                      : null,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        vaultTitle ?? vaultFileLabel(name ?? '密码库'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: KSpace.xs),
+                    KButton(
+                      '重新选择',
+                      kind: KButtonKind.quiet,
+                      onPressed: canSwitchSelection
+                          ? commands.callback(AppCommand.open)
+                          : null,
+                    ),
+                  ],
                 ),
               ],
             )
-          : VaultSwitchMenu(
-              key: const Key('locked-vault-menu'),
-              name: vaultTitle ?? vaultFileLabel(name ?? '密码库'),
-              enabled: canSwitchSelection,
-              canSwitch: commands.isEnabled(AppCommand.open),
-              canCreate: commands.isEnabled(AppCommand.newVault),
-              onSelected: (action) => unawaited(
-                commands.invoke(switch (action) {
-                  VaultMenuAction.switchVault => AppCommand.open,
-                  VaultMenuAction.createVault => AppCommand.newVault,
-                }),
-              ),
-            ),
+          : switchMenu,
     );
   }
 

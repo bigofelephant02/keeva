@@ -91,6 +91,21 @@ void main() {
         access: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
         isCurrent: () => current,
       );
+  test('source access loss keeps the reselect error before recovery lookup', () async {
+    prepareError = PlatformException(
+      code: 'file_access',
+      message: '无法访问文件，请重新选择',
+      details: const {'canReselect': true},
+    );
+    await expectLater(
+      read(),
+      throwsA(isA<PlatformException>()
+          .having((error) => error.code, 'code', 'file_access')
+          .having((error) => error.details, 'details', {'canReselect': true})),
+    );
+    expect(api.calls, 0);
+    expect(closed, isEmpty);
+  });
   for (final revoke in [false, true]) {
     test('failed cleanup cannot turn a saved record into ordinary unlock: revoke=$revoke', () async {
       api.disposition = frb.BridgeRecoveryDisposition.alreadySaved;

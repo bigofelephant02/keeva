@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import '../platform/contracts.dart' show PlatformFailure, vaultAccessCanReselect;
 import '../platform/recovery_directory_access.dart';
 import 'recovery_cleanup.dart';
 
@@ -89,6 +90,17 @@ Future<VaultRecoveryStatus> readRecoveryState({
     lease = await access(selection);
   } on PlatformException catch (failure) {
     if (!isCurrent() || failure.code == 'core_4') throw _stale();
+    if (vaultAccessCanReselect(failure.code, failure.details)) rethrow;
+    throw _unavailable();
+  } on PlatformFailure catch (failure) {
+    if (!isCurrent()) throw _stale();
+    if (failure.canReselect) {
+      throw PlatformException(
+        code: failure.code,
+        message: failure.message,
+        details: failure.details,
+      );
+    }
     throw _unavailable();
   } on UnimplementedError {
     rethrow;

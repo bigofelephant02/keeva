@@ -123,15 +123,21 @@ Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
 void main() {
   testWidgets('expired access shows a toast and keeps the file selection command', (tester) async {
     final entry = Entry()
-      ..name = 'Unavailable.kdbx'
-      ..error = '文件访问已失效，请重新选择密码库。'
-      ..canReselect = true;
+      ..name = 'Unavailable.kdbx';
     await tester.pumpWidget(entryApp(entry));
+    await tester.pumpAndSettle();
+    final unlock = find.byKey(const Key('unlock'));
+    final initialPosition = tester.getTopLeft(unlock);
+    entry
+      ..error = '文件访问已失效，请重新选择密码库。'
+      ..canReselect = true
+      ..notifyListeners();
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('entry-feedback')), findsNothing);
     expect(find.text(entry.error!), findsOneWidget);
-    await tester.tap(find.byKey(const Key('unlock')));
+    expect(tester.getTopLeft(unlock), initialPosition);
+    await tester.tap(unlock);
     expect(entry.unlocks, 0);
     await tester.tap(find.text('重新选择'));
     await tester.pumpAndSettle();

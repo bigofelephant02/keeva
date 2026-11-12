@@ -493,7 +493,8 @@ class CoreBridge {
                 return FlutterError(code: "cancelled", message: message, details: nil)
             }
             return FlutterError(code: "file_access", message: message,
-                details: ["canReselect": e != .resourceLimit && e != .conflict])
+                details: ["canReselect": e != .resourceLimit && e != .conflict,
+                          "fileReason": String(describing: e)])
         }
         return FlutterError(code: "unavailable", message: "无法完成操作", details: nil)
     }
