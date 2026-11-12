@@ -1139,7 +1139,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   !workspaceGenerating &&
                   !selectingWorkspaceAttachment &&
                   !workspaceLoading &&
-                  !workspaceSubmissionBlocked,
+                  !workspaceSubmissionBlocked &&
+                  (workspaceCreating || workspaceStaged || hasWorkspaceEdits),
               execute: saveEntryWorkspace,
             ),
           },
@@ -4268,7 +4269,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final access = workspaceAccess;
     return EntryWorkspace(
           fields: workspaceFields,
-          leading: workspaceCreating ? null : entryIcon(size: 40),
+          leading: workspaceCreating ? null : entryIcon(size: 62),
           onPresentationChanged: (name, value) {
             _pushWorkspaceDraft();
             setState(() {
@@ -4281,6 +4282,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           staged: workspaceStaged,
           submissionBlocked: workspaceSubmissionBlocked,
           error: workspaceError,
+          hasEdits: () => hasWorkspaceEdits,
           onSave: selectingWorkspaceAttachment
               ? null
               : () => unawaited(commands.invoke(AppCommand.save)),

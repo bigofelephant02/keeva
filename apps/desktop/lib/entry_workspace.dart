@@ -23,7 +23,8 @@ Future<void> configureDraftTotp({
   required VoidCallback onChanged,
 }) async {
   bool canAdd() =>
-      isCurrent() && !fields.any((field) => field.name == 'otp' && !field.removed);
+      isCurrent() &&
+      !fields.any((field) => field.name == 'otp' && !field.removed);
   if (!canAdd()) return;
   final uri = await dialogs.show<String>(
     context,
@@ -80,15 +81,16 @@ class EntryDraftField {
     isNew: isNew,
   );
 
-  factory EntryDraftField.fromSnapshot(DraftFieldState field) => EntryDraftField(
-    field.name,
-    field.protected,
-    field.value,
-    isNew: field.isNew,
-    original: field.original,
-    originalProtected: field.originalProtected,
-    originalName: field.originalName,
-  )..removed = field.removed;
+  factory EntryDraftField.fromSnapshot(DraftFieldState field) =>
+      EntryDraftField(
+        field.name,
+        field.protected,
+        field.value,
+        isNew: field.isNew,
+        original: field.original,
+        originalProtected: field.originalProtected,
+        originalName: field.originalName,
+      )..removed = field.removed;
 
   String name;
   final String originalName;
@@ -209,6 +211,7 @@ class EntryWorkspace extends StatefulWidget {
     this.submissionBlocked = false,
     required this.error,
     required this.onSave,
+    required this.hasEdits,
     required this.onCancel,
     required this.onAddField,
     required this.generatePassword,
@@ -246,6 +249,7 @@ class EntryWorkspace extends StatefulWidget {
   final bool submissionBlocked;
   final String? error;
   final VoidCallback? onSave;
+  final bool Function() hasEdits;
   final VoidCallback? onCancel;
   final void Function(String name, bool protected) onAddField;
   final Future<GeneratedPassword?> Function(Map<String, dynamic>)
@@ -486,40 +490,9 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     );
   }
 
-  Widget fieldRow(
-    BuildContext context,
-    EntryDraftField field, {
-    bool showLabel = true,
-  }) {
-    final design = KDesign.of(context);
-    final heading = field.name == 'Title';
+  Widget fieldOrderAction(EntryDraftField field) {
     final custom = !standard.contains(field.name);
-    final canChange = !inputBlocked && !generating;
-    if (field.removed) {
-      final restore = KTextAction(
-        key: Key('workspace-restore-${field.name}'),
-        onPressed: canChange
-            ? () {
-                setState(() => field.removed = false);
-                widget.onDraftChanged();
-              }
-            : null,
-        child: const Text('撤销'),
-      );
-      return heading
-          ? Row(
-              children: [
-                const Expanded(child: Text('标题已移除')),
-                restore,
-              ],
-            )
-          : KDetailField(
-              label: showLabel ? label(field.name) : null,
-              value: const Text('已移除'),
-              actions: [restore],
-            );
-    }
-    final orderAction = Semantics(
+    return Semantics(
       container: true,
       explicitChildNodes: true,
       child: KMenu<String>(
@@ -529,7 +502,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           Icons.adaptive.more,
           semanticLabel: '${label(field.name)}操作',
         ),
-        enabled: canChange,
+        enabled: !inputBlocked && !generating,
+        padding: EdgeInsets.zero,
         onSelected: (value) {
           if (value == 'rename') {
             setState(() {
@@ -577,6 +551,40 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         ],
       ),
     );
+  }
+
+  Widget fieldRow(
+    BuildContext context,
+    EntryDraftField field, {
+    bool showLabel = true,
+  }) {
+    final design = KDesign.of(context);
+    final heading = field.name == 'Title';
+    final canChange = !inputBlocked && !generating;
+    if (field.removed) {
+      final restore = KTextAction(
+        key: Key('workspace-restore-${field.name}'),
+        onPressed: canChange
+            ? () {
+                setState(() => field.removed = false);
+                widget.onDraftChanged();
+              }
+            : null,
+        child: const Text('撤销'),
+      );
+      return heading
+          ? Row(
+              children: [
+                const Expanded(child: Text('标题已移除')),
+                restore,
+              ],
+            )
+          : KDetailField(
+              label: showLabel ? label(field.name) : null,
+              value: const Text('已移除'),
+              actions: [restore],
+            );
+    }
     final sensitive = field.protected || field.name == 'otp';
     final hidden = sensitive && !field.visible;
     final generatorAction = field.name == 'Password'
@@ -599,6 +607,25 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             },
           )
         : null;
+    final actions = [
+      if (sensitive)
+        KIconButton(
+          tooltip: hidden ? '显示${label(field.name)}' : '隐藏${label(field.name)}',
+          padding: EdgeInsets.zero,
+          onPressed: () => setState(() => field.visible = !field.visible),
+          icon: Icon(
+            hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          ),
+        ),
+      if (generatorAction != null) generatorAction,
+      if (!heading) fieldOrderAction(field),
+    ];
+    final reserved = actions.isEmpty
+        ? null
+        : SizedBox(
+            width:
+                KEditorField.actionSize(context) * actions.length + KSpace.xs,
+          );
     final input = Semantics(
       label: sensitive ? null : label(field.name),
       container: sensitive,
@@ -631,50 +658,23 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       ? KDetailHeader.titleDecoration(context, hint: '标题')
                       : KEditorFields.decoration(context))
                   .copyWith(
-                    suffixIcon: sensitive ? const SizedBox(width: 48) : null,
+                    suffixIcon: reserved,
+                    suffixIconConstraints: const BoxConstraints(),
                   ),
           onChanged: (_) {
             setState(() {});
             widget.onDraftChanged();
           },
         ),
-        visibilityControl: sensitive
-            ? Semantics(
-                container: true,
-                explicitChildNodes: true,
-                child: KIconButton(
-                  tooltip: hidden
-                      ? '显示${label(field.name)}'
-                      : '隐藏${label(field.name)}',
-                  onPressed: () =>
-                      setState(() => field.visible = !field.visible),
-                  icon: Icon(
-                    hidden
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    semanticLabel: hidden
-                        ? '显示${label(field.name)}'
-                        : '隐藏${label(field.name)}',
-                  ),
-                ),
-              )
-            : null,
         semanticLabel: label(field.name),
       ),
     );
-    if (heading) {
-      return Row(
-        children: [
-          Expanded(child: input),
-          orderAction,
-        ],
-      );
-    }
-    return KDetailField(
+    return KEditorField(
       key: ObjectKey(field),
-      label: showLabel ? label(field.name) : null,
-      input: input,
-      actions: [if (generatorAction != null) generatorAction, orderAction],
+      label: !heading && showLabel ? label(field.name) : null,
+      multiline: field.name == 'Notes' && !hidden,
+      actions: actions,
+      child: input,
     );
   }
 
@@ -686,7 +686,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     return '$bytes 字节';
   }
 
-  Widget _presentationPicker(BuildContext context, String name, String label) {
+  Widget _presentationPicker(BuildContext context, String name) {
     String? current;
     for (final field in widget.fields) {
       if (field.name == name && !field.removed) current = field.controller.text;
@@ -697,42 +697,149 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     current ??= widget.creating ? 'login' : 'generic';
     if (!choices.containsKey(current))
       current = widget.creating ? 'login' : 'generic';
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(width: 12),
-        KChoice<String>(
-          key: ValueKey('workspace-presentation-$name'),
-          value: current,
-          hint: const Text('类型'),
-          underline: const SizedBox.shrink(),
-          items: [
-            for (final item in choices.entries)
-              DropdownMenuItem(
-                value: item.key,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(item.value.$2, size: 18),
-                    const SizedBox(width: 8),
-                    Text(item.value.$1),
-                  ],
-                ),
-              ),
-          ],
-          onChanged:
-              widget.creating ||
-                  widget.saving ||
-                  widget.staged ||
-                  widget.submissionBlocked
-              ? null
-              : (value) {
-                  if (value != null)
-                    widget.onPresentationChanged?.call(name, value);
-                },
+    final d = KDesign.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: d.input,
+        border: Border.all(color: d.highContrast ? d.border : d.separator),
+        borderRadius: BorderRadius.circular(KRadius.control),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: d.metrics.fieldHeight),
+        child: Center(
+          child: Semantics(
+            label: '类型',
+            child: KChoice<String>(
+              key: ValueKey('workspace-presentation-$name'),
+              value: current,
+              isExpanded: true,
+              isDense: true,
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+              icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+              items: [
+                for (final item in choices.entries)
+                  DropdownMenuItem(
+                    value: item.key,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(item.value.$2, size: 18),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            item.value.$1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              onChanged:
+                  widget.creating ||
+                      widget.saving ||
+                      widget.staged ||
+                      widget.submissionBlocked
+                  ? null
+                  : (value) {
+                      if (value != null)
+                        widget.onPresentationChanged?.call(name, value);
+                    },
+            ),
+          ),
         ),
-      ],
+      ),
+    );
+  }
+
+  Widget _metadataControl({
+    required Key key,
+    required IconData icon,
+    required String value,
+    required VoidCallback? onPressed,
+  }) {
+    final d = KDesign.of(context);
+    return KTextAction(
+      key: key,
+      onPressed: onPressed,
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(d.input),
+        foregroundColor: WidgetStatePropertyAll(d.text),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: d.highContrast ? d.border : d.separator),
+        ),
+        minimumSize: WidgetStatePropertyAll(Size(0, d.metrics.fieldHeight)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: KSpace.sm),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 16),
+          const SizedBox(width: KSpace.iconLabel),
+          Expanded(
+            child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          const Icon(Icons.keyboard_arrow_down, size: 18),
+        ],
+      ),
+    );
+  }
+
+  Widget _metadata(BuildContext context) {
+    final d = KDesign.of(context);
+    final fields = [
+      (
+        '分组',
+        KTooltip(
+          message: widget.groupName,
+          child: _metadataControl(
+            key: const Key('workspace-group'),
+            icon: Icons.folder_outlined,
+            value: widget.groupName,
+            onPressed: inputBlocked ? null : widget.onChooseGroup,
+          ),
+        ),
+      ),
+      (
+        '标签',
+        _metadataControl(
+          key: const Key('workspace-tags'),
+          icon: Icons.label_outline,
+          value: widget.tags.isEmpty ? '无标签' : widget.tags.join('、'),
+          onPressed: inputBlocked ? null : editTags,
+        ),
+      ),
+      ('类型', _presentationPicker(context, entryTypeField)),
+    ];
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final inline =
+            bounds.maxWidth > 420 &&
+            MediaQuery.textScalerOf(context).scale(13) <= 17;
+        final controls = [
+          for (final (label, control) in fields)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(label, style: d.typography.workspaceFieldLabel),
+                const SizedBox(height: KSpace.xs),
+                control,
+              ],
+            ),
+        ];
+        final width = inline
+            ? ((bounds.maxWidth - KSpace.sm * 2) / 3).floorToDouble()
+            : bounds.maxWidth;
+        return Wrap(
+          spacing: KSpace.sm,
+          runSpacing: KSpace.sm,
+          children: [
+            for (final control in controls)
+              SizedBox(width: width, child: control),
+          ],
+        );
+      },
     );
   }
 
@@ -744,7 +851,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
 
   Widget buildEditor(BuildContext context) {
     final design = KDesign.of(context);
-    final inset = design.metrics.pageInset;
     final title = widget.fields
         .where((field) => field.name == 'Title')
         .firstOrNull;
@@ -778,98 +884,85 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               ? const []
               : widget.locationSegments,
           titleEditor: title == null ? null : fieldRow(context, title),
+          actionsAboveTitle: true,
           actions: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              KIconButton(
-                key: const Key('workspace-undo'),
-                tooltip: '撤销草稿修改',
-                onPressed: widget.canUndo && !inputBlocked
-                    ? widget.onUndo
-                    : null,
-                icon: const Icon(Icons.undo, semanticLabel: '撤销草稿修改'),
-              ),
-              KIconButton(
-                key: const Key('workspace-redo'),
-                tooltip: '重做草稿修改',
-                onPressed: widget.canRedo && !inputBlocked
-                    ? widget.onRedo
-                    : null,
-                icon: const Icon(Icons.redo, semanticLabel: '重做草稿修改'),
+              if (title != null && !title.removed) ...[
+                fieldOrderAction(title),
+                const SizedBox(width: KSpace.xs),
+              ],
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: design.palette[KColorRole.workspaceActionSurface],
+                  borderRadius: BorderRadius.circular(KRadius.control),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    KIconButton(
+                      key: const Key('workspace-undo'),
+                      tooltip: '撤销草稿修改',
+                      onPressed: widget.canUndo && !inputBlocked
+                          ? widget.onUndo
+                          : null,
+                      icon: const Icon(Icons.undo, semanticLabel: '撤销草稿修改'),
+                    ),
+                    KIconButton(
+                      key: const Key('workspace-redo'),
+                      tooltip: '重做草稿修改',
+                      onPressed: widget.canRedo && !inputBlocked
+                          ? widget.onRedo
+                          : null,
+                      icon: const Icon(Icons.redo, semanticLabel: '重做草稿修改'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: KSpace.xl),
-        if (login.isNotEmpty)
-          KDetailSection(
-            '登录信息',
-            children: [
-              for (final name in ['UserName', 'Password', 'URL']) ...[
-                for (final field in login.where((field) => field.name == name))
-                  fieldRow(context, field),
-                if (name == 'Password' && canAddPassword)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: KButton(
-                      '添加密码',
-                      kind: KButtonKind.quiet,
-                      icon: Icons.add,
-                      onPressed: inputBlocked || generating
-                          ? null
-                          : () => widget.onAddField('Password', true),
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        KDetailSection(
-          '备注',
-          children: [
-            for (final field in notes)
-              fieldRow(context, field, showLabel: false),
-            if (notes.isEmpty)
+        if (login.isNotEmpty) ...[
+          for (final name in ['UserName', 'Password', 'URL']) ...[
+            for (final field in login.where((field) => field.name == name))
+              Padding(
+                padding: const EdgeInsets.only(bottom: KSpace.sm),
+                child: fieldRow(context, field),
+              ),
+            if (name == 'Password' && canAddPassword)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: KButton(
-                  '添加备注',
+                  '添加密码',
                   kind: KButtonKind.quiet,
                   icon: Icons.add,
                   onPressed: inputBlocked || generating
                       ? null
-                      : () => widget.onAddField('Notes', false),
+                      : () => widget.onAddField('Password', true),
                 ),
               ),
           ],
-        ),
-        Text('分组和标签', style: design.typography.section),
-        const SizedBox(height: KSpace.sm),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: KSpace.sm,
-          runSpacing: KSpace.sm,
-          children: [
-            KTooltip(
-              message: widget.groupName,
-              child: KSecondaryAction.icon(
-                key: const Key('workspace-group'),
-                onPressed: inputBlocked ? null : widget.onChooseGroup,
-                icon: const Icon(Icons.folder_outlined),
-                label: Text(widget.groupName, overflow: TextOverflow.ellipsis),
-              ),
+          const SizedBox(height: KSpace.sm),
+        ],
+        Text('备注', style: design.typography.workspaceFieldLabel),
+        const SizedBox(height: KSpace.xs),
+        for (final field in notes) fieldRow(context, field, showLabel: false),
+        if (notes.isEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: KButton(
+              '添加备注',
+              kind: KButtonKind.quiet,
+              icon: Icons.add,
+              onPressed: inputBlocked || generating
+                  ? null
+                  : () => widget.onAddField('Notes', false),
             ),
-            KSecondaryAction.icon(
-              key: const Key('workspace-tags'),
-              onPressed: inputBlocked ? null : editTags,
-              icon: const Icon(Icons.label_outline),
-              label: Text(
-                widget.tags.isEmpty ? '标签' : '标签 ${widget.tags.length}',
-              ),
-            ),
-            _presentationPicker(context, entryTypeField, '类型'),
-          ],
-        ),
+          ),
         const SizedBox(height: KSpace.lg),
+        _metadata(context),
+        const SizedBox(height: KSpace.md),
         const Divider(height: 1),
         KDisclosure(
           key: const ValueKey('entry-extra-section'),
@@ -1043,7 +1136,10 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         ),
       ],
       footer: Padding(
-        padding: EdgeInsets.symmetric(horizontal: inset, vertical: KSpace.md),
+        padding: const EdgeInsets.symmetric(
+          horizontal: KDetailPane.contentInset,
+          vertical: KSpace.md,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1075,9 +1171,15 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                   key: const Key('workspace-save'),
                   kind: KButtonKind.primary,
                   busy: widget.saving,
+                  colors: (design.onNavigationSelection, design.surface),
                   disabledFill: design.navigation,
                   onPressed:
-                      widget.saving || widget.submissionBlocked || generating
+                      widget.saving ||
+                          widget.submissionBlocked ||
+                          generating ||
+                          !(widget.creating ||
+                              widget.staged ||
+                              widget.hasEdits())
                       ? null
                       : widget.onSave,
                 ),

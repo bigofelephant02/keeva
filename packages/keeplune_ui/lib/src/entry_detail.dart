@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'tokens.dart';
 
 class KDetailPane extends StatelessWidget {
+  static const contentInset = 20.0;
+
   const KDetailPane({
     super.key,
     required this.children,
@@ -19,7 +21,7 @@ class KDetailPane extends StatelessWidget {
     final scroll = ListView(
       primary: false,
       key: scrollKey,
-      padding: EdgeInsets.all(footer == null ? 20 : KDesign.of(context).metrics.pageInset),
+      padding: const EdgeInsets.all(contentInset),
       keyboardDismissBehavior: footer == null
           ? ScrollViewKeyboardDismissBehavior.manual
           : ScrollViewKeyboardDismissBehavior.onDrag,
@@ -28,14 +30,20 @@ class KDetailPane extends StatelessWidget {
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: footer == null ? double.infinity : KLayout.editorMax),
+        constraints: BoxConstraints(
+          maxWidth: footer == null ? double.infinity : KLayout.editorMax,
+        ),
         child: footer == null
             ? scroll
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: scroll),
-                  const Divider(),
+                  const Divider(
+                    height: 1,
+                    indent: contentInset,
+                    endIndent: contentInset,
+                  ),
                   footer!,
                 ],
               ),
@@ -77,13 +85,14 @@ class KDetailHeader extends StatelessWidget {
         color: d.secondary,
       ),
       isDense: true,
-      filled: true,
-      fillColor: d.navigation,
-      contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.md),
-      constraints: BoxConstraints(minHeight: d.metrics.fieldHeight),
+      filled: false,
+      contentPadding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minHeight: 32),
+      border: shape.copyWith(borderSide: BorderSide.none),
       enabledBorder: shape.copyWith(borderSide: BorderSide.none),
+      disabledBorder: shape.copyWith(borderSide: BorderSide.none),
       focusedBorder: shape.copyWith(
-        borderSide: BorderSide(color: d.focus, width: KStroke.focus),
+        borderSide: BorderSide(color: d.onNavigationSelection),
       ),
     );
   }
@@ -181,11 +190,14 @@ class KDetailHeader extends StatelessWidget {
               ),
             ],
           );
-    if (actionsAboveTitle && !design.profile.touch) {
+    if (actionsAboveTitle && (!design.profile.touch || titleEditor != null)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(alignment: AlignmentDirectional.centerEnd, child: headerActions),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: headerActions,
+          ),
           const SizedBox(height: KSpace.md),
           identity,
         ],

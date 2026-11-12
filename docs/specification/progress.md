@@ -2,9 +2,9 @@
 
 这里按切片保留实现和验证记录。记录中的「当前」对应各自提交；本轮接续见 [开发交接](AGENT_HANDOFF.md)，平台状态见 [能力清单](platform-interface-migration.md)，开放验收见 [任务表](TASKS.md)。
 
-## Dashboard 条目编辑 HTML 样稿
+## Dashboard 条目编辑
 
-[Dashboard HTML](../design/reference/dashboard-navigation-review.html) 新增条目编辑交互。阅读和编辑共用标题锚点。编辑字段使用同宽浅底输入，分组、标签和类型并列，底部按钮与表单对齐。窄栏字段标签置于输入上方，保留可滚动内容和固定操作区。已在 Chrome 的宽、中、窄布局核对位置，并验证保存、撤销、重做、放弃草稿和只读入口。样式待确认，Flutter 尚未迁移。
+[Dashboard HTML](../design/reference/dashboard-navigation-review.html) 已确认，并迁移到共享 Flutter 编辑页。宽栏沿用阅读态的标题锚点与图标尺寸。编辑字段使用同宽浅底输入，分组、标签和类型并列，固定操作区与表单对齐。窄栏字段标签置于输入上方，选择控件竖排。已有条目有修改才启用保存，标题字段菜单移至工具区。HTML 已在 Chrome 核对宽、中、窄布局及保存、撤销、重做、放弃草稿和只读入口。macOS 本地 Release 已编译并通过签名检查，实际 Flutter 界面待用户验证。
 
 ## KDBX 4.0 与 4.1 原版本保存（2026-11-12）
 

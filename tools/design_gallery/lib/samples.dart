@@ -376,8 +376,8 @@ class _SamplePagesState extends State<SamplePages> {
     return KDetailPane(
       footer: editing
           ? Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: d.metrics.pageInset,
+              padding: const EdgeInsets.symmetric(
+                horizontal: KDetailPane.contentInset,
                 vertical: KSpace.md,
               ),
               child: Wrap(
