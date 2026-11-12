@@ -65,6 +65,7 @@ void main() {
                   expect((call.arguments as Map)['selection'], 'synthetic-selection');
                   throw PlatformException(
                     code: 'file_access',
+                    message: '无法读取所选密码库。',
                     details: {'canReselect': true},
                   );
                 }
@@ -173,6 +174,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('synthetic'), findsOneWidget);
         expect(find.byKey(const Key('password')), findsOneWidget);
+        expect(find.text('无法读取所选密码库。'), findsOneWidget);
+        expect(find.byKey(const Key('entry-feedback')), findsNothing);
+        expect(tester.widget<EditableText>(find.byType(EditableText)).readOnly, isFalse);
       }
       if (mode == 'failed') {
         expect(find.text('打开密码库'), findsOneWidget);

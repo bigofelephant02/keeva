@@ -1010,7 +1010,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return vaultEntryCommands(
       canChangeSelection: canChangeVaultFromWindow,
       open: open,
-      hasOpenFeedback: () => vaultAccessFeedback.message != null,
+      hasOpenFeedback: () => vaultAccessFeedback.message != null ||
+          openingFlow.candidateFileFailure != null,
       create: newVault,
       canLock: () => mounted && (token != null || windowEntryBusy),
       lock: lock,
@@ -1527,6 +1528,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   int presentationFailureGeneration = 0;
   bool savedContentReloadAvailable = false;
   bool vaultReselectionAvailable = false;
+  String? _blockedAccessSelection;
+  ({String? selection, String message})? _lastAccessToast;
+
+  void showFileAccessToast(String message) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..clearSnackBars()
+      ..showSnackBar(KToast(
+        behavior: SnackBarBehavior.floating,
+        width: MediaQuery.sizeOf(context).width >= 392 ? 360 : null,
+        content: Text(message),
+      ));
+  }
+
   ({String? message, bool canReselect}) get vaultAccessFeedback {
     final feedback = _vaultEntry.feedback();
     if (feedback != null && feedback.message != null) return feedback;
@@ -1646,7 +1660,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!canChangeVaultFromWindow()) return false;
     if (error != null) setState(() => error = null);
     final opened = await openingFlow.requestOpen();
-    if (mounted && opened) password.clear();
+    if (mounted) {
+      if (opened) password.clear();
+      final message = openingFlow.candidateFileFailure;
+      if (!opened && message != null) {
+        showFileAccessToast(message);
+      }
+    }
     return opened;
   }
 
@@ -4639,6 +4659,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final unlocked = workspaceAccess != null;
     final feedback = vaultAccessFeedback;
+    final selection = sourceSelection;
+    if (_blockedAccessSelection != selection) _blockedAccessSelection = null;
+    if (!unlocked && feedback.canReselect) _blockedAccessSelection = selection;
+    final notice = !unlocked && !creatingVault && !entryRestoring && feedback.canReselect
+        ? (selection: selection, message: feedback.message!)
+        : null;
+    if (notice != _lastAccessToast) {
+      _lastAccessToast = notice;
+      if (notice != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _lastAccessToast == notice) showFileAccessToast(notice.message);
+        });
+      }
+    }
     final access = VaultAccessPresentation(
       selection: sourceSelection,
       name: name,
@@ -4646,7 +4680,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       restoring: entryRestoring,
       busy: windowEntryBusy,
       error: creatingVault ? null : feedback.message,
-      canReselect: !creatingVault && feedback.canReselect,
+      canReselect: !creatingVault && (feedback.canReselect ||
+          (selection != null && _blockedAccessSelection == selection)),
       password: password,
       unlock: editing ? null : unlock,
       canSwitchSelection: !leaving,

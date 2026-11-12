@@ -30,6 +30,7 @@ typedef PublishVaultSelection = void Function(
 });
 
 abstract interface class VaultOpening {
+  String? get candidateFileFailure;
   bool get opening;
   bool get selecting;
   bool get restoring;
@@ -144,6 +145,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   final _releasesInProgress = <String, Future<void>>{};
   int _revision = 0;
   int _selectionIntent = 0;
+  @override
+  String? candidateFileFailure;
   bool _restoring = true;
   bool get restoring => _restoring;
   bool Function()? _openingIsCurrent;
@@ -411,6 +414,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     bool Function()? startupIsCurrent,
   }) async {
     if (opening || !_canOpen()) return false;
+    candidateFileFailure = null;
+    var selectionStarted = false;
     var operation = _windowOperation();
     final current = () => operation == _windowOperation();
     _openingIsCurrent = current;
@@ -421,6 +426,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
         onSelectionStarted: () {
+          selectionStarted = true;
           if (_advanceSelection != null) operation = _advanceSelection();
           _onSelectionStarted?.call();
         },
@@ -428,7 +434,19 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     } on UnimplementedError {
       rethrow;
     } catch (failure) {
-      if (current()) _onOpenFailure(failure);
+      if (current()) {
+        final code = switch (failure) {
+          PlatformFailure() => failure.code,
+          PlatformException() => failure.code,
+          _ => null,
+        };
+        if (selectionStarted && startupIsCurrent == null && code == 'file_access') {
+          candidateFileFailure = vaultFileFailureFeedback(failure)?.message ??
+              '无法读取所选密码库。';
+        } else {
+          _onOpenFailure(failure);
+        }
+      }
       return false;
     } finally {
       if (identical(_openingIsCurrent, current)) {

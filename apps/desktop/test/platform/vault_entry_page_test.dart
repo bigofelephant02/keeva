@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_open_flow.dart';
-import 'package:keeplune/application/vault_window_scope.dart';
+import 'package:keeplune/application/window_navigation.dart';
 import 'package:keeplune/vault_creation_fields.dart' show VaultCreationSubmission;
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
@@ -23,6 +23,8 @@ import '../synthetic_macos_host.dart' show SyntheticSecureInput;
 class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   @override
   VaultOpening get vaultOpenFlow => this;
+  @override
+  String? candidateFileFailure;
   @override
   bool get opening => false;
   @override
@@ -72,6 +74,8 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   @override
   Future<bool> requestOpen() async {
     name = 'Synthetic.kdbx';
+    error = null;
+    canReselect = false;
     window.clearSession(selection: (id: name, filename: name));
     notifyListeners();
     return true;
@@ -102,6 +106,7 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
 
 Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
   overrides: [
+    windowNavigationProvider.overrideWith(WindowNavigationController.new),
     windowSessionProvider.overrideWith((_) => WindowSessionController()
       ..clearSession(selection: (id: entry.name, filename: entry.name))),
     documentVaultFactoryProvider.overrideWithValue((window, _, _, _) {
@@ -112,17 +117,22 @@ Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
       services ?? PlatformServices(secureInput: const SyntheticSecureInput()),
     ),
   ],
-  child: const KeepluneApp(home: VaultWindowScope(child: VaultWindow())),
+  child: const KeepluneApp(home: VaultWindow()),
 );
 
 void main() {
-  testWidgets('expired recent access offers the shared file selection command', (tester) async {
+  testWidgets('expired access shows a toast and keeps the file selection command', (tester) async {
     final entry = Entry()
+      ..name = 'Unavailable.kdbx'
       ..error = '文件访问已失效，请重新选择密码库。'
       ..canReselect = true;
     await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('entry-feedback')), findsNothing);
+    expect(find.text(entry.error!), findsOneWidget);
+    await tester.tap(find.byKey(const Key('unlock')));
+    expect(entry.unlocks, 0);
     await tester.tap(find.text('重新选择'));
     await tester.pumpAndSettle();
 

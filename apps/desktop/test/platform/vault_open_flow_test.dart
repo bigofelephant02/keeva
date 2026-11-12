@@ -23,8 +23,7 @@ class _PreparedLocation extends PreparedVaultLocation {
 }
 
 class _SelectionAccess implements VaultSelectionAccess<VaultLocation> {
-  _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record, this.retire, {
-  });
+  _SelectionAccess(this.pick, this.read, this.readLastOpened, this.record, this.retire);
 
   final Future<VaultLocation?> Function() pick;
   final Future<VaultLocation> Function(String) read;

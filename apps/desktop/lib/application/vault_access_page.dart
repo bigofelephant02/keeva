@@ -33,16 +33,12 @@ class VaultAccessState {
 
 Widget? vaultAccessNotice({
   required String? error,
-  VoidCallback? reselect,
 }) {
   if (error == null) return null;
   return KNotice(
     error,
     key: const Key('entry-feedback'),
     kind: KNoticeKind.error,
-    action: reselect == null
-        ? null
-        : KButton('重新选择', kind: KButtonKind.quiet, onPressed: reselect),
   );
 }
 
@@ -84,20 +80,18 @@ class VaultAccessPresentation {
       ),
       commands: commands,
       password: password,
-      onUnlock: busy || visibleName == null ? null : unlock,
+      onUnlock: busy || canReselect || visibleName == null ? null : unlock,
       name: visibleName,
       vaultTitle: requireReopen ? null : vaultTitle,
       selection: requireReopen ? null : selection,
       busy: busy,
       canSwitchSelection: !busy && canSwitchSelection,
-      feedback: passwordError != null
+      reselect: canReselect && visibleName != null,
+      feedback: passwordError != null || canReselect
           ? null
-          : vaultAccessNotice(
-              error: visibleError,
-              reselect: requireReopen || canReselect ? commands.callback(AppCommand.open) : null,
-            ),
+          : vaultAccessNotice(error: visibleError),
       passwordError: passwordError,
-      alternative: requireReopen || quickUnlock == null
+      alternative: requireReopen || canReselect || quickUnlock == null
           ? null
           : Visibility(
               visible: showQuickUnlock,
@@ -138,6 +132,7 @@ class VaultAccessPage extends StatelessWidget {
     String? selection,
     bool busy = false,
     bool canSwitchSelection = true,
+    bool reselect = false,
     Widget? feedback,
     String? passwordError,
     Widget? alternative,
@@ -159,19 +154,40 @@ class VaultAccessPage extends StatelessWidget {
       ),
       title: title,
       focusKey: ValueKey(selection),
-      selector: VaultSwitchMenu(
-        key: const Key('locked-vault-menu'),
-        name: vaultTitle ?? vaultFileLabel(name ?? '密码库'),
-        enabled: canSwitchSelection,
-        canSwitch: commands.isEnabled(AppCommand.open),
-        canCreate: commands.isEnabled(AppCommand.newVault),
-        onSelected: (action) => unawaited(
-          commands.invoke(switch (action) {
-            VaultMenuAction.switchVault => AppCommand.open,
-            VaultMenuAction.createVault => AppCommand.newVault,
-          }),
-        ),
-      ),
+      selector: reselect
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    vaultTitle ?? vaultFileLabel(name ?? '密码库'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: KSpace.xs),
+                KButton(
+                  '重新选择',
+                  kind: KButtonKind.quiet,
+                  onPressed: canSwitchSelection
+                      ? commands.callback(AppCommand.open)
+                      : null,
+                ),
+              ],
+            )
+          : VaultSwitchMenu(
+              key: const Key('locked-vault-menu'),
+              name: vaultTitle ?? vaultFileLabel(name ?? '密码库'),
+              enabled: canSwitchSelection,
+              canSwitch: commands.isEnabled(AppCommand.open),
+              canCreate: commands.isEnabled(AppCommand.newVault),
+              onSelected: (action) => unawaited(
+                commands.invoke(switch (action) {
+                  VaultMenuAction.switchVault => AppCommand.open,
+                  VaultMenuAction.createVault => AppCommand.newVault,
+                }),
+              ),
+            ),
     );
   }
 
