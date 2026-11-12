@@ -25,19 +25,18 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .workspace { --sidebar:240px; display:grid; grid-template-columns:var(--sidebar) 360px minmax(0,1fr); height: min(820px, calc(100dvh - 110px)); min-height:590px; border:1px solid #dce1ec; border-radius:17px; background:var(--surface); box-shadow:0 12px 36px #2734500a; overflow:hidden; }
 .workspace.rail { --sidebar:76px; }
 .sidebar { position:relative; z-index:3; display:flex; flex-direction:column; padding:20px 16px; background:var(--nav); border-right:1px solid var(--line); min-height:0; }
-.identity { height:132px; flex:none; }
-.brand { display:flex; align-items:center; gap:11px; height:40px; padding:0 4px; }
-.brand img { width:36px; height:36px; object-fit:contain; flex:none; }
-.brand strong { font-size:19px; font-weight:650; letter-spacing:-.4px; }
-.vault { position:relative; display:flex; align-items:center; gap:10px; width:100%; height:60px; margin-top:14px; padding:8px 4px; text-align:left; border-radius:10px; }
+.identity { position:relative; display:flex; align-items:center; min-height:68px; margin-bottom:14px; flex:none; }
+.vault { position:relative; display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:4px; text-align:left; border-radius:10px; }
 .vault:hover { background:#edf1f6; }
-.vault-mark { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:11px; background:#e7edf7; color:#456285; font-size:17px; font-weight:600; }
+.vault-mark { width:36px; height:36px; object-fit:contain; flex:none; }
 .vault-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
 .vault-name { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:550; font-size:14px; }
-.vault-state { color:var(--secondary); font-size:12px; line-height:17px; display:flex; align-items:center; gap:5px; }
-.state-dot { width:5px; height:5px; border-radius:50%; background:#4b98c2; }
-.vault-info { position:absolute; top:127px; left:16px; width:260px; border:1px solid var(--line); border-radius:12px; background:white; box-shadow:0 8px 28px #27345016; padding:14px; z-index:8; font-size:13px; }
-.vault-info strong { display:block; margin-bottom:6px; overflow-wrap:anywhere; }
+.vault-state { color:var(--secondary); font-size:12px; line-height:17px; }
+.vault-lock { display:none; position:absolute; bottom:1px; right:1px; padding:2px; border-radius:5px; border:1px solid var(--nav); background:var(--selection); color:var(--blue); }
+.vault-lock svg { width:12px; height:12px; }
+.vault-info { position:absolute; top:calc(100% - 5px); left:4px; width:260px; max-width:calc(100vw - 90px); border:1px solid var(--line); border-radius:12px; background:white; box-shadow:0 8px 28px #27345016; padding:14px; z-index:8; font-size:13px; }
+.vault-info strong { display:block; overflow-wrap:anywhere; }
+.vault-info p { margin-top:6px; }
 .vault-info p { color:var(--secondary); }
 .navigation { display:flex; flex-direction:column; gap:6px; }
 .nav-item { position:relative; width:100%; min-height:48px; display:flex; align-items:center; gap:10px; padding:6px 6px; border-radius:11px; text-align:left; white-space:nowrap; }
@@ -62,10 +61,9 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .lock { background:#9bddff; color:#164968; }
 .lock:hover { background:#7bd0fb; }
 .rail .sidebar { padding-left:16px; padding-right:16px; }
-.rail .brand strong,.rail .vault-copy,.rail .nav-label,.rail .count { display:none; }
-.rail .brand { padding:0 4px; }
-.rail .vault { justify-content:center; padding:8px 0; }
-.rail .vault::before { content:""; position:absolute; width:7px; height:7px; border-radius:50%; background:#4b98c2; right:2px; bottom:8px; border:2px solid var(--nav); box-sizing:content-box; }
+.rail .vault-copy,.rail .nav-label,.rail .count { display:none; }
+.rail .vault { justify-content:center; padding:4px 0; }
+.rail .vault-lock { display:block; }
 .rail .nav-item { justify-content:center; padding:6px; }
 .rail [data-tip]:hover::after,.rail [data-tip]:focus-visible::after { content:attr(data-tip); position:absolute; left:calc(100% + 11px); top:50%; transform:translateY(-50%); white-space:nowrap; background:#fff; color:var(--ink); border:1px solid var(--line); box-shadow:0 4px 14px #20283d10; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:400; pointer-events:none; z-index:10; }
 .rail .group-list { overflow:visible; }
@@ -107,10 +105,19 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .field { min-height:66px; padding:12px 0; display:flex; align-items:center; gap:8px; }.field + .field { border-top:1px solid #e9edf4; }.field-copy { flex:1; min-width:0; }.field small { display:block; margin-bottom:2px; }.field-value { font-size:15px; overflow-wrap:anywhere; }.field .icon-button { background:transparent; color:var(--secondary); }.field .icon-button:hover { background:var(--action); }.field svg { width:19px; height:19px; }.url { color:var(--blue); }.notes { padding:14px; }.notes strong { font-size:14px; font-weight:550; }.notes p { margin-top:9px; font-size:15px; }.modified { font-size:12px; color:var(--secondary); margin-top:18px; }
 .empty { height:100%; min-height:180px; display:grid; place-content:center; text-align:center; color:var(--secondary); gap:10px; font-size:14px; }.empty svg { margin:auto; width:28px; height:28px; color:#8d98aa; }.empty p { font-size:13px; }
 .notice { position:fixed; z-index:20; top:20px; left:50%; transform:translateX(-50%); padding:10px 15px; max-width:calc(100% - 32px); background:#fff; border:1px solid var(--line); border-radius:11px; box-shadow:0 5px 20px #27345012; font-size:14px; }
+.group-dialog { width:min(320px,calc(100vw - 32px)); padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:0 12px 36px #20283d22; }
+.group-dialog::backdrop { background:#20283d33; }
+.group-dialog h2 { margin-bottom:14px; font-size:18px; line-height:24px; }
+.group-dialog label { display:block; margin-bottom:5px; color:var(--secondary); font-size:13px; }
+.group-dialog input { width:100%; height:38px; padding:0 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+.group-dialog input:focus { outline:0; border-color:#3384b9; box-shadow:0 0 0 2px #3384b918; }
+.group-dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+.group-dialog-actions .confirm { background:var(--selection); color:var(--blue); }
+.group-dialog-actions .confirm:disabled { opacity:1; background:var(--action); color:var(--secondary); }
 .mobile-back { display:none; }
 @media(max-width:1100px) { .workspace { --sidebar:220px; grid-template-columns:var(--sidebar) 330px minmax(0,1fr); } .preview{padding:0 12px;} .detail{padding:18px;} }
 @media(max-width:930px) and (min-width:621px) { .workspace{--sidebar:76px;grid-template-columns:76px 310px minmax(0,1fr);} .workspace:not(.rail){grid-template-columns:220px minmax(0,1fr);} .workspace:not(.rail) .detail{display:none;} }
-@media(max-width:620px) { .preview{padding:0 8px;margin:14px auto;} .review-bar .spacer{display:none;} .workspace,.workspace.rail{--sidebar:64px;grid-template-columns:64px minmax(0,1fr);height:calc(100dvh - 110px);min-height:480px;} .sidebar{padding:16px 10px!important;} .sidebar .brand strong,.sidebar .vault-copy,.sidebar .nav-label,.sidebar .count,.sidebar .group-heading span{display:none;} .brand{padding:0 4px;} .vault{justify-content:center;padding:8px 0;} .nav-item{justify-content:center;padding:6px;} .sidebar-toggle{display:none;} .list{border:0;padding:16px 12px 10px;} .detail{display:none;} .workspace.show-detail .list{display:none;} .workspace.show-detail .detail{display:block;} .mobile-back{display:inline-grid;margin-right:auto;} .list-heading h1{font-size:21px;} }
+@media(max-width:620px) { .preview{padding:0 8px;margin:14px auto;} .review-bar .spacer{display:none;} .workspace,.workspace.rail{--sidebar:64px;grid-template-columns:64px minmax(0,1fr);height:calc(100dvh - 110px);min-height:480px;} .sidebar{padding:16px 10px!important;} .sidebar .vault-copy,.sidebar .nav-label,.sidebar .count,.sidebar .group-heading span{display:none;} .vault{justify-content:center;padding:4px 0;} .vault-lock{display:block;} .nav-item{justify-content:center;padding:6px;} .sidebar-toggle{display:none;} .list{border:0;padding:16px 12px 10px;} .detail{display:none;} .workspace.show-detail .list{display:none;} .workspace.show-detail .detail{display:block;} .mobile-back{display:inline-grid;margin-right:auto;} .list-heading h1{font-size:21px;} }
 .rail .group-heading { justify-content:center; padding:0; }
 .rail .group-heading span { display:none; }
 .rail .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
@@ -129,9 +136,12 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
   <article class="workspace" id="workspace">
     <aside class="sidebar">
       <div class="identity">
-        <div class="brand" title="Keelune"><img src="../../../apps/desktop/branding/keeplune-mark.png" alt="Keelune"><strong>Keelune</strong></div>
-        <button class="vault" id="vault" aria-expanded="false" aria-label="当前密码库：个人密码库，只读" data-tip="个人密码库 · 只读"><span class="vault-mark">个</span><span class="vault-copy"><span class="vault-name">个人密码库</span><span class="vault-state"><span class="state-dot"></span><span id="access-label">只读</span></span></span></button>
-        <div class="vault-info" id="vault-info" hidden><strong>个人密码库</strong><p id="access-note">当前文件只读，可以查看和复制。收藏保存在本机，不受此权限影响。</p></div>
+        <button type="button" class="vault" id="vault" aria-expanded="false" aria-controls="vault-info" aria-label="当前密码库：个人密码库" title="个人密码库">
+          <img class="vault-mark" src="../../../apps/desktop/branding/keeplune-mark.png" alt="">
+          <span class="vault-copy"><span class="vault-name">个人密码库</span><span class="vault-state" id="access-label" hidden>只读</span></span>
+          <span class="vault-lock" id="vault-lock" data-icon="lock" hidden></span>
+        </button>
+        <div class="vault-info" id="vault-info" hidden><strong>个人密码库</strong><p id="access-note" hidden>当前文件只读，可以查看和复制条目。</p></div>
       </div>
       <nav class="navigation" aria-label="密码库导航">
         <button class="nav-item sky" data-nav="all" aria-label="全部条目" aria-pressed="true" data-tip="全部条目"><span class="nav-icon" data-icon="key"></span><span class="nav-label">全部条目</span><span class="count" id="all-count"></span></button>
@@ -157,6 +167,17 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
   </article>
 </main>
 <div class="notice" id="notice" role="status" hidden></div>
+<dialog class="group-dialog" id="group-dialog" aria-labelledby="group-dialog-title">
+  <form id="group-form" method="dialog">
+    <h2 id="group-dialog-title">新建分组</h2>
+    <label for="group-name">分组名称</label>
+    <input id="group-name" autocomplete="off" required autofocus>
+    <div class="group-dialog-actions">
+      <button type="button" class="text-action" id="cancel-group">取消</button>
+      <button type="submit" class="text-action confirm" id="create-group" disabled>创建</button>
+    </div>
+  </form>
+</dialog>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -195,13 +216,25 @@ const entries=[
  {id:8,title:'云端控制台',titleKey:'YUNDUAN',icon:'key',tone:'amber',favorite:false,created:'2026-07-21',modified:'2026-08-19',tag:'工作'},
  {id:9,title:'资料同步服务：一个用于检查截断和留白的长标题',titleKey:'ZILIAO',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作'}
 ].map(e=>({...e,group:'work',username:`demo${String(e.id).padStart(2,'0')}@example.invalid`}));
-const state={section:'all',active:1,order:'title',descending:false,query:'',access:'read'};
+const state={section:'all',active:1,order:'title',descending:false,query:'',access:$('#access').value};
 let noticeTimer;
 const badge=e=>`<span class="badge ${e.tone}">${svg(e.icon)}</span>`;
 function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,2300);}
 function renderGroups(){
  $('#group-count').textContent=groups.length;
- $('#group-list').innerHTML=groups.map(g=>`<button class="nav-item ${g.tone}" data-nav="${g.id}" aria-pressed="${state.section===g.id}" aria-label="分组：${g.name}" data-tip="${g.name}"><span class="group-monogram">${Array.from(g.name)[0]}</span><span class="nav-label">${g.name}</span></button>`).join('');
+ const groupButtons=groups.map(group=>{
+   const button=document.createElement('button');
+   button.className=`nav-item ${group.tone}`;
+   button.dataset.nav=group.id;
+   button.dataset.tip=group.name;
+   button.setAttribute('aria-pressed',String(state.section===group.id));
+   button.setAttribute('aria-label',`分组：${group.name}`);
+   button.innerHTML='<span class="group-monogram"></span><span class="nav-label"></span>';
+   button.firstElementChild.textContent=Array.from(group.name)[0];
+   button.lastElementChild.textContent=group.name;
+   return button;
+ });
+ $('#group-list').replaceChildren(...groupButtons);
 }
 function renderSort(){
  $('#sort-menu').innerHTML=[['title','标题'],['created','创建日期'],['modified','修改日期']].map(([key,label])=>`<button class="sort-option" role="menuitemradio" aria-checked="${state.order===key}" data-order="${key}"><span class="check">${state.order===key?'✓':''}</span>${label}<span class="direction">${state.order===key?(state.descending?'↓':'↑'):''}</span></button>`).join('');
@@ -231,7 +264,19 @@ function renderDetail(){
  const field=(name,value)=>`<div class="field"><div class="field-copy"><small>${name}</small><div class="field-value ${name==='网址'?'url':''}">${value}</div></div>${name==='密码'?`<button class="icon-button" data-preview="显示密码" aria-label="查看密码" title="查看密码">${svg('eye')}</button>`:''}<button class="icon-button" data-copy="${name}" aria-label="复制${name}" title="复制${name}">${svg('copy')}</button></div>`;
  $('#detail').innerHTML=`<div class="detail-actions"><button class="icon-button mobile-back" id="back" aria-label="返回列表">${svg('back')}</button><button class="text-action" data-preview="编辑条目" ${state.access==='read'?'disabled':''}>编辑</button><button class="icon-button favorite" id="favorite" aria-label="${e.favorite?'取消收藏':'收藏'}" title="${e.favorite?'取消收藏':'收藏'}" aria-pressed="${e.favorite}">${svg('star')}</button><button class="icon-button" data-preview="更多操作" aria-label="更多操作" title="更多操作">${svg('more')}</button></div><div class="detail-head">${badge(e)}<div class="detail-identity"><h2>${e.title}</h2><small class="location">${svg('folder')}个人密码库 › 工作</small></div></div><div class="card">${field('用户名',e.username)}${field('密码','••••••••')}${field('网址','https://example.invalid')}</div><div class="card notes"><strong>备注</strong><p>独立合成条目，用于查看界面效果。</p></div><div class="modified">最近修改 · ${e.modified.replaceAll('-',' / ')}</div>`;
 }
-function renderAccess(){state.access=$('#access').value;const readonly=state.access==='read';const label=readonly?'只读':'可编辑';$('#access-label').textContent=label;$('#vault').dataset.tip=`个人密码库 · ${label}`;$('#vault').setAttribute('aria-label',`当前密码库：个人密码库，${label}`);$('#access-note').textContent=readonly?'当前文件只读，可以查看和复制。收藏保存在本机，不受此权限影响。':'当前文件可读写，编辑保存沿用已有流程。';$('#new-entry').disabled=readonly;$('#new-group').hidden=readonly;renderDetail();}
+function renderAccess(){
+ state.access=$('#access').value;
+ const readonly=state.access==='read';
+ const identity=readonly?'个人密码库 · 只读':'个人密码库';
+ $('#access-label').hidden=!readonly;
+ $('#vault-lock').hidden=!readonly;
+ $('#access-note').hidden=!readonly;
+ $('#vault').title=identity;
+ $('#vault').setAttribute('aria-label',`当前密码库：${identity}`);
+ $('#new-entry').disabled=readonly;
+ $('#new-group').hidden=readonly;
+ renderDetail();
+}
 $('#toggle').onclick=()=>{const collapsed=$('#workspace').classList.toggle('rail');$('#toggle').setAttribute('aria-expanded',String(!collapsed));$('#toggle').setAttribute('aria-label',collapsed?'展开侧栏':'收起侧栏');$('#toggle').title=collapsed?'展开侧栏':'收起侧栏';$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');};
 $('.sidebar').addEventListener('click',event=>{const nav=event.target.closest('[data-nav]');if(!nav)return;state.section=nav.dataset.nav;render();$('#rows').scrollTop=0;$('#workspace').classList.remove('show-detail');});
 $('#rows').addEventListener('click',event=>{const row=event.target.closest('[data-entry]');if(!row)return;state.active=Number(row.dataset.entry);render();$('#workspace').classList.add('show-detail');});
@@ -243,10 +288,31 @@ $('#detail').onclick=event=>{if(event.target.closest('#favorite')){const e=entri
 $('#access').onchange=renderAccess;
 $('#vault').onclick=()=>{const open=$('#vault-info').hidden;$('#vault-info').hidden=!open;$('#vault').setAttribute('aria-expanded',String(open));};
 $('#new-entry').onclick=()=>notice('新建条目沿用现有流程，本页仅预览导航与列表。');
-$('#new-group').onclick=()=>notice('新建分组沿用现有流程，本页仅预览入口。');
+const groupDialog=$('#group-dialog'), groupForm=$('#group-form'), groupName=$('#group-name'), createGroup=$('#create-group');
+$('#new-group').onclick=()=>{
+ groupForm.reset();
+ createGroup.disabled=true;
+ groupDialog.showModal();
+};
+groupName.oninput=()=>{createGroup.disabled=!groupName.value.trim();};
+$('#cancel-group').onclick=()=>groupDialog.close();
+groupForm.onsubmit=event=>{
+ event.preventDefault();
+ const name=groupName.value.trim();
+ if(!name || state.access!=='write')return;
+ const id=`group-${groups.length + 1}`;
+ groups.push({id,name,tone:'amber'});
+ state.section=id;
+ state.query='';
+ $('#query').value='';
+ groupDialog.close();
+ $('#workspace').classList.remove('show-detail');
+ render();
+ $('#rows').scrollTop=0;
+};
 $('#lock').onclick=()=>notice('锁定入口保留，此样稿不连接密码库。');
 document.addEventListener('click',event=>{if(!event.target.closest('.sort-wrap')){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');}if(!event.target.closest('.identity')){$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');}});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
+document.addEventListener('keydown',event=>{if(event.key==='Escape' && !groupDialog.open){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#vault-info').hidden=true;$('#vault').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
 render();renderAccess();
 </script>
 </body>
