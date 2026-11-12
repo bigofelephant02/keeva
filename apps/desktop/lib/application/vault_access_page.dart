@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../entry_theme.dart';
+import '../platform/contracts.dart';
 import '../secure_input.dart';
 import '../vault_switch_menu.dart';
 import '../vault_name_label.dart';
@@ -55,6 +56,9 @@ class VaultAccessPresentation {
     required this.password,
     required this.unlock,
     this.canSwitchSelection = true,
+    this.recent = const [],
+    this.unavailableRecent = const {},
+    this.onRecent,
     this.quickUnlock,
     this.showQuickUnlock = false,
   });
@@ -65,6 +69,9 @@ class VaultAccessPresentation {
   final TextEditingController password;
   final ValueChanged<String>? unlock;
   final VoidCallback? quickUnlock;
+  final List<RecentVaultLocation> recent;
+  final Set<String> unavailableRecent;
+  final ValueChanged<String>? onRecent;
 
   Widget buildPage(ActionRegistry commands, {bool requireReopen = false}) {
     final visibleName = requireReopen ? null : name;
@@ -86,6 +93,9 @@ class VaultAccessPresentation {
       selection: requireReopen ? null : selection,
       busy: busy,
       canSwitchSelection: !busy && canSwitchSelection,
+      recent: recent,
+      unavailableRecent: unavailableRecent,
+      onRecent: onRecent,
       reselect: canReselect && visibleName != null,
       feedback: passwordError != null || canReselect
           ? null
@@ -120,6 +130,7 @@ class VaultAccessPage extends StatelessWidget {
     required this.feedback,
     required this.title,
     required this.focusKey,
+    required this.hasRecent,
   });
 
   factory VaultAccessPage.forSession({
@@ -133,15 +144,29 @@ class VaultAccessPage extends StatelessWidget {
     bool busy = false,
     bool canSwitchSelection = true,
     bool reselect = false,
+    List<RecentVaultLocation> recent = const [],
+    Set<String> unavailableRecent = const {},
+    ValueChanged<String>? onRecent,
     Widget? feedback,
     String? passwordError,
     Widget? alternative,
     String title = '解锁密码库',
     String submitLabel = '解锁',
   }) {
+    final current = state.hasSelection
+        ? recent.where((item) => item.current).firstOrNull
+        : null;
     final switchMenu = VaultSwitchMenu(
       key: const Key('locked-vault-menu'),
-      name: vaultTitle ?? vaultFileLabel(name ?? '密码库'),
+      name: vaultTitle ?? current?.title ??
+          (name == null ? '最近打开的密码库' : vaultFileLabel(name)),
+      filename: name,
+      current: current,
+      recent: recent,
+      unavailable: reselect && current != null
+          ? {...unavailableRecent, current.id}
+          : unavailableRecent,
+      onRecent: onRecent,
       enabled: canSwitchSelection,
       canSwitch: commands.isEnabled(AppCommand.open),
       canCreate: commands.isEnabled(AppCommand.newVault),
@@ -166,37 +191,19 @@ class VaultAccessPage extends StatelessWidget {
         alternative: alternative,
       ),
       title: title,
+      hasRecent: recent.isNotEmpty,
       focusKey: ValueKey(selection),
       selector: reselect
-          ? Stack(
-              alignment: Alignment.center,
+          ? Row(
               children: [
-                Visibility(
-                  visible: false,
-                  maintainState: true,
-                  maintainAnimation: true,
-                  maintainSize: true,
-                  child: switchMenu,
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        vaultTitle ?? vaultFileLabel(name ?? '密码库'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: KSpace.xs),
-                    KButton(
-                      '重新选择',
-                      kind: KButtonKind.quiet,
-                      onPressed: canSwitchSelection
-                          ? commands.callback(AppCommand.open)
-                          : null,
-                    ),
-                  ],
+                Expanded(child: switchMenu),
+                const SizedBox(width: KSpace.xs),
+                KButton(
+                  '重新选择',
+                  kind: KButtonKind.quiet,
+                  onPressed: canSwitchSelection
+                      ? commands.callback(AppCommand.open)
+                      : null,
                 ),
               ],
             )
@@ -210,6 +217,7 @@ class VaultAccessPage extends StatelessWidget {
   final VoidCallback? onOpen, onCreate;
   final String title;
   final Key focusKey;
+  final bool hasRecent;
 
   @override
   Widget build(BuildContext context) => EntryTheme(
@@ -240,8 +248,8 @@ class VaultAccessPage extends StatelessWidget {
                       child: Image.asset(
                         'branding/keeplune-mark.png',
                         key: const ValueKey('vault-access-brand'),
-                        width: 72,
-                        height: 72,
+                        width: 58,
+                        height: 58,
                         gaplessPlayback: true,
                         excludeFromSemantics: true,
                       ),
@@ -252,24 +260,30 @@ class VaultAccessPage extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: design.typography.pageTitle,
                     ),
-                    if (phase != VaultAccessPhase.loading) ...[
+                    if (phase == VaultAccessPhase.welcome) ...[
                       const SizedBox(height: KSpace.sm),
-                      Center(
-                        child: unlocking
-                            ? selector
-                            : Text(
-                                '管理本地密码库',
-                                textAlign: TextAlign.center,
-                                style: design.typography.body.copyWith(
-                                  color: design.secondary,
-                                ),
-                              ),
+                      Text(
+                        '管理本地密码库',
+                        textAlign: TextAlign.center,
+                        style: design.typography.body.copyWith(
+                          color: design.secondary,
+                        ),
                       ),
                     ],
-                    const SizedBox(height: KSpace.sectionGap),
-                    if (phase == VaultAccessPhase.loading)
-                      const Center(child: CircularProgressIndicator())
-                    else ...[
+                    if (unlocking || (phase == VaultAccessPhase.welcome && hasRecent)) ...[
+                      const SizedBox(height: KSpace.lg),
+                      selector,
+                    ],
+                    const SizedBox(height: KSpace.xl),
+                    if (phase == VaultAccessPhase.loading) ...[
+                      const Center(child: CircularProgressIndicator()),
+                      const SizedBox(height: KSpace.md),
+                      Text(
+                        '正在打开上次使用的密码库…',
+                        textAlign: TextAlign.center,
+                        style: design.typography.caption.copyWith(color: design.secondary),
+                      ),
+                    ] else ...[
                       if (feedback != null) ...[
                         feedback!,
                         const SizedBox(height: KSpace.fieldGap),
@@ -392,6 +406,7 @@ class _VaultUnlockControlsState extends State<_VaultUnlockControls> {
                 }
               },
               decoration: InputDecoration(
+                helperText: ' ',
                 errorText: missing ? missingVaultPassword : edited ? null : widget.passwordError,
                 errorMaxLines: 2,
               ),
@@ -399,7 +414,7 @@ class _VaultUnlockControlsState extends State<_VaultUnlockControls> {
             semanticLabel: '主密码',
           ),
         ),
-        const SizedBox(height: KSpace.fieldGap),
+        const SizedBox(height: KSpace.xs),
         KButton(
           widget.submitLabel,
           key: const Key('unlock'),

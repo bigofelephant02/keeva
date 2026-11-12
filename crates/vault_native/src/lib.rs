@@ -182,7 +182,19 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    27
+    28
+}
+
+/// Check the KDBX version header without creating a source or touching the host.
+///
+/// # Safety
+/// A nonempty input must be readable for the duration of the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_vault_check_header(encrypted: *const u8, len: usize) -> u32 {
+    guard(|| {
+        let header = unsafe { bytes(encrypted, len, 12)? };
+        vault_kdbx::check_supported_version(header).map_err(Status::from)
+    })
 }
 
 /// # Safety
@@ -1316,7 +1328,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 27);
+            assert_eq!(kl_abi_version(), 28);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),

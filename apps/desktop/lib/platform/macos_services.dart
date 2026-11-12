@@ -9,7 +9,8 @@ import 'core_runtime.dart';
 
 /// Compatibility adapter around the existing macOS capability bridge. Business
 /// admission and recovery remain in Rust; this adapter validates transport only.
-class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
+class MacosVaultLocations implements VaultSelectionAccess<VaultLocation>,
+    VaultRecentAccess<VaultLocation> {
   const MacosVaultLocations(this.channel);
   final MethodChannel channel;
   Future<T?> _call<T>(String method, [Object? arguments]) async {
@@ -80,6 +81,42 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation> {
   @override
   Future<String?> lastOpened() async =>
       decodeLastOpenedSelection(await _call<Object>('lastOpenedVault'));
+
+  @override
+  Future<List<RecentVaultLocation>> recentVaults() async {
+    final raw = await _call<Object>('recentVaults');
+    Never invalid() => throw const PlatformFailure('invalid', '无法读取最近打开的密码库。');
+    if (raw is! List || raw.length > 10) invalid();
+    final ids = <String>{};
+    final locations = <RecentVaultLocation>[];
+    for (final item in raw) {
+      if (item is! Map) invalid();
+      final id = item['id'], filename = item['filename'], current = item['current'];
+      final title = item['title'], directory = item['directory'];
+      final readOnly = item['readOnly'];
+      if (id is! String || id.isEmpty || !ids.add(id) ||
+          filename is! String || filename.isEmpty || current is! bool ||
+          (readOnly != null && readOnly is! bool) ||
+          (title != null && title is! String) || (directory != null && directory is! String)) {
+        invalid();
+      }
+      locations.add((id: id, filename: filename, title: title as String?,
+          directory: directory as String?, current: current, readOnly: readOnly == true));
+    }
+    return List.unmodifiable(locations);
+  }
+
+  @override
+  Future<VaultLocation> reopenRecent(String id, {String? currentSelection}) async {
+    final raw = await _call<Object>('reopenRecentVault', {
+      'selection': currentSelection,
+      'id': id,
+    });
+    if (raw == null) {
+      throw const PlatformFailure('file_access', '无法读取所选密码库。');
+    }
+    return _decodeCandidate(raw);
+  }
 }
 
 class _MacosPreparedVaultLocation extends PreparedVaultLocation {

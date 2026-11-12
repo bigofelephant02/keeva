@@ -90,6 +90,20 @@ abstract interface class VaultSelectionAccess<T extends VaultLocation> {
   Future<void> release(String selection);
 }
 
+typedef RecentVaultLocation = ({
+  String id,
+  String filename,
+  String? title,
+  String? directory,
+  bool current,
+  bool readOnly,
+});
+
+abstract interface class VaultRecentAccess<T extends VaultLocation> {
+  Future<List<RecentVaultLocation>> recentVaults();
+  Future<T> reopenRecent(String id, {String? currentSelection});
+}
+
 abstract interface class CoreRuntime {
   Future<void> initialize();
 }

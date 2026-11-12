@@ -4,7 +4,7 @@ import 'package:keeplune/vault_sidebar.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_open_flow.dart';
-import 'package:keeplune/platform/contracts.dart' show PlatformFailure;
+import 'package:keeplune/platform/contracts.dart' show PlatformFailure, RecentVaultLocation;
 import 'package:keeplune/main.dart' show VaultWindow;
 import 'package:keeplune/bridge/entry_page.dart' as page;
 import 'package:flutter/material.dart';
@@ -167,6 +167,12 @@ class _PagedGroupAccess extends _UsernameOnlyAccess {
 class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   @override
   VaultOpening get vaultOpenFlow => this;
+  @override
+  List<RecentVaultLocation> get recentVaults => const [];
+  @override
+  Set<String> get unavailableRecentVaults => const {};
+  @override
+  Future<void> refreshRecent() async {}
   @override
   bool get opening => false;
   @override

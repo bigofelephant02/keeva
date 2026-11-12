@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v27. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v28. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -145,6 +145,9 @@ uint32_t kl_entries_search(uint64_t host, KlSessionToken token, const uint8_t *q
     size_t query_len, uint64_t offset, uint32_t limit,
     uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_abi_version(void);
+/* V28: check up to the first 12 bytes of a candidate KDBX file before replacing
+ * the current source. Does not authenticate or create any session or handle. */
+uint32_t kl_vault_check_header(const uint8_t *encrypted, size_t len);
 uint32_t kl_host_create(uint64_t *out_host);
 uint32_t kl_host_destroy(uint64_t host);
 uint32_t kl_host_lock_all(uint64_t host);

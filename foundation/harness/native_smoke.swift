@@ -128,7 +128,7 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
 
 func run() throws {
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
-    try require(kl_abi_version() == 27, "ABI version mismatch")
+    try require(kl_abi_version() == 28, "ABI version mismatch")
     try require(MemoryLayout<KlProtectedKeychainCallbacks>.size == 80, "protected provider ABI layout mismatch")
     let encrypted = [UInt8](try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
     var host: UInt64 = 0
@@ -293,9 +293,13 @@ func run() throws {
     }
 
     // V3 StorageProvider credential parsing and ticket contracts through the C header.
+    try expect(kl_vault_check_header(nil, 0), Int(KL_INVALID_DATABASE), "reject missing candidate header")
     for index in 1...3 {
         let url = URL(fileURLWithPath: CommandLine.arguments[index])
         let input = [UInt8](try Data(contentsOf: url))
+        try expect(input.withUnsafeBufferPointer {
+            kl_vault_check_header($0.baseAddress, min($0.count, 12))
+        }, Int(KL_OK), "check candidate header without replacing a source")
         let password: [UInt8]? = index == 3 ? nil : Array("fixture-only".utf8)
         let key: [UInt8]? = index == 1 ? nil : [UInt8](try Data(contentsOf: url.deletingPathExtension().appendingPathExtension("keyx")))
         var source: UInt64 = 0

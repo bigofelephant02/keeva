@@ -26,6 +26,14 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   @override
   String? candidateFileFailure;
   @override
+  List<RecentVaultLocation> recentVaults = const [];
+  @override
+  Set<String> unavailableRecentVaults = const {};
+  @override
+  Future<void> refreshRecent() async {}
+  @override
+  Future<bool> requestRecent(String id) async => false;
+  @override
   bool get opening => false;
   @override
   bool get selecting => false;

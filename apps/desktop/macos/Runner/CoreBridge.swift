@@ -276,6 +276,7 @@ class CoreBridge {
     // A new file request can supersede a candidate before the session changes.
     private var locationIntent = LocationIntent()
     private var displayVaultName: String?
+    private var recentVaultTitles: [Data: String] = [:]
     private var screenLockObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
@@ -711,6 +712,10 @@ class CoreBridge {
                 return candidate.transport
             }) {
                 let snapshot = try candidate.readAccess.read(candidate.readCapability)
+                let checked = snapshot.bytes.withUnsafeBytes {
+                    kl_vault_check_header($0.bindMemory(to: UInt8.self).baseAddress, min($0.count, 12))
+                }
+                guard checked == KL_OK else { throw NativeCoreFailure(status: checked) }
                 // Verify the bookmark still names the recent record before replacing any selection.
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                 let id = try workspace.sourceIdentity(forVaultAt: url, publication: intent.publish)
@@ -1237,7 +1242,7 @@ class CoreBridge {
     }
 
     private func initializeVaultHost(_ result: @escaping FlutterResult) {
-        guard kl_abi_version() == 27 else {
+        guard kl_abi_version() == 28 else {
             result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil))
             return
         }
@@ -1267,7 +1272,7 @@ class CoreBridge {
             result(preferences.transport)
             return
         }
-        guard host != 0, kl_abi_version() == 27 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 28 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "selectTotpQrImage": qrImages.selectQRCodeImage(imageResult(result))
@@ -1328,6 +1333,13 @@ class CoreBridge {
                 quickUnlockPresentation = value
                 if activeSession != nil, let name = args["vaultName"] as? String, name.utf8.count <= 32768 {
                     displayVaultName = name
+                    if let sourceID, !name.isEmpty, name.utf8.count <= 1024 {
+                        if recentVaultTitles[sourceID] == nil, recentVaultTitles.count >= 10,
+                           let previous = recentVaultTitles.keys.first {
+                            recentVaultTitles.removeValue(forKey: previous)
+                        }
+                        recentVaultTitles[sourceID] = name
+                    }
                 } else {
                     displayVaultName = nil
                 }
@@ -1495,7 +1507,30 @@ class CoreBridge {
                 guard let location = try workspace.lastOpenedLocation() else { return NSNull() }
                 return location.sourceID.base64EncodedString()
             }
-        case "reopenLastOpened":
+        case "recentVaults":
+            let currentSource = sourceID
+            let currentReadOnly = !selectedFileWritable
+            let titles = recentVaultTitles
+            work(result) {
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                let locations = try workspace.recentLocations()
+                let filenames = Dictionary(grouping: locations, by: \.filename)
+                return locations.map { location -> [String: Any] in
+                    var record: [String: Any] = [
+                        "id": location.sourceID.base64EncodedString(),
+                        "filename": location.filename,
+                        "current": location.sourceID == currentSource,
+                        "readOnly": location.sourceID == currentSource && currentReadOnly,
+                    ]
+                    record["title"] = titles[location.sourceID]
+                    if filenames[location.filename, default: []].count > 1,
+                       let file = try? SecurityScopedBookmarks().resolve(location.readBookmark) {
+                        record["directory"] = file.url.deletingLastPathComponent().path
+                    }
+                    return record
+                }
+            }
+        case "reopenLastOpened", "reopenRecentVault":
             guard Set(args.keys) == Set(["selection", "id"]),
                   args["selection"] is NSNull || args["selection"] is String,
                   args["selection"] as? String == selectionID, let value = args["id"] as? String,
@@ -1505,6 +1540,7 @@ class CoreBridge {
             do { try finishPendingSelectionRevocation() }
             catch { result(failure(error)); return }
             let intent = replaceLocationIntent()
+            let reopenRecent = call.method == "reopenRecentVault"
             work(result, publish: { payload in
                 guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
                 guard let read = payload as? NativeRecoveryWorkspace.RecentReadSelection else { throw FileAccessFailure.invalidGrant }
@@ -1513,6 +1549,9 @@ class CoreBridge {
                 return DeferredResult.pending
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                if reopenRecent {
+                    return try workspace.reopenRecent(sourceID: identity, publication: intent.publish)
+                }
                 return try workspace.reopenLastOpened(sourceID: identity, publication: intent.publish)
             }
 

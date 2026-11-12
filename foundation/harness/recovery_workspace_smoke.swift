@@ -102,7 +102,7 @@ struct RecoveryWorkspaceSmoke {
             try check(updated.version != selected.version && store.location(sourceID: identity)?.location == refreshed)
             try refuses { _ = try store.rememberSelection(location, replacing: selected.version) }
             try check(store.location(sourceID: identity)?.location == refreshed)
-            // The last location survives reopening without a browseable list.
+            // The most recent locations survive reopening in the same order.
             for index in 1...12 {
                 let sourceID = Data(repeating: UInt8(index), count: 32)
                 _ = try store.rememberSelection(.init(sourceID: sourceID,
@@ -113,6 +113,11 @@ struct RecoveryWorkspaceSmoke {
             let lastOpened = try store.lastOpenedLocation()
             try check(lastOpened?.sourceID == Data(repeating: 12, count: 32))
             try check(try workspace(root).lastOpenedLocation() == lastOpened)
+            let recent = try workspace(root).recentLocations().map(\.sourceID)
+            try check(recent == (3...12).reversed().map { Data(repeating: UInt8($0), count: 32) })
+            try store.rememberOpenedSource(recent[3])
+            let reordered = try store.recentLocations().map(\.sourceID)
+            try check(reordered == [recent[3]] + recent.filter { $0 != recent[3] })
             updated = try store.rememberSelection(refreshed, replacing: updated.version)
             try store.rememberOpenedSource(identity)
             try check(store.lastOpenedLocation() == refreshed)
@@ -125,7 +130,7 @@ struct RecoveryWorkspaceSmoke {
             // A broken optional index must not block required bookmark updates.
             updated = try store.rememberSelection(refreshed, replacing: updated.version)
             try store.rememberOpenedSource(identity)
-            try check(Data(contentsOf: recentPath) == validRecent)
+            try check(store.recentLocations() == [refreshed])
             try check(store.lastOpenedLocation() == refreshed)
             try check(chmod(recentPath.path, 0o644) == 0)
             try refuses { _ = try store.lastOpenedLocation() }

@@ -222,6 +222,15 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         return try readSelection(snapshot, publication: publication)
     }
 
+    func reopenRecent(sourceID: Data, publication: LocationPublication?) throws -> RecentReadSelection {
+        let snapshot = try withSources { _, directory -> LocationSnapshot? in
+            guard try Self.readRecentIDs(directory: directory).contains(sourceID) else { return nil }
+            return try Self.readLocation(directory: directory, name: Self.locationName(sourceID), sourceID: sourceID)
+        }
+        guard let snapshot else { throw FileAccessFailure.notFound }
+        return try readSelection(snapshot, publication: publication)
+    }
+
     private func readSelection(_ snapshot: LocationSnapshot, publication: LocationPublication?) throws -> RecentReadSelection {
         let location = snapshot.location
         let sourceID = location.sourceID
@@ -326,24 +335,36 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             guard try Self.readLocation(directory: directory, name: name, sourceID: sourceID) != nil else {
                 throw FileAccessFailure.notFound
             }
-            try Self.writeLastOpenedID(sourceID, lease: lease, directory: directory, publication: publication)
+            let previous = (try? Self.readRecentIDs(directory: directory)) ?? []
+            let recent = [sourceID] + Array(previous.lazy.filter { $0 != sourceID }.prefix(Self.recentLimit - 1))
+            try Self.writeRecentIDs(recent, lease: lease, directory: directory, publication: publication)
         }
     }
+    func recentLocations() throws -> [VaultLocation] {
+        try withSources { _, directory in
+            try Self.readRecentIDs(directory: directory).compactMap { identity in
+                try Self.readLocation(directory: directory,
+                    name: Self.locationName(identity), sourceID: identity)?.location
+            }
+        }
+    }
+
     func lastOpenedLocation() throws -> VaultLocation? {
         try lastOpenedSnapshot()?.location
     }
 
     private func lastOpenedSnapshot(expectedSource: Data? = nil) throws -> LocationSnapshot? {
         try withSources { _, directory in
-            guard let identity = try Self.readLastOpenedID(directory: directory),
+            guard let identity = try Self.readRecentIDs(directory: directory).first,
                   expectedSource == nil || expectedSource == identity else { return nil }
             return try Self.readLocation(directory: directory, name: Self.locationName(identity), sourceID: identity)
         }
     }
     private static let recentMagic = Data("KLREC001".utf8)
-    private static func readLastOpenedID(directory: Int32) throws -> Data? {
+    private static let recentLimit = 10
+    private static func readRecentIDs(directory: Int32) throws -> [Data] {
         let fd = openat(directory, "recent.index", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-        if fd < 0 && errno == ENOENT { return nil }
+        if fd < 0 && errno == ENOENT { return [] }
         guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
         defer { Darwin.close(fd) }
         try requirePrivateFile(fd)
@@ -363,22 +384,22 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         guard bytes.prefix(8) == recentMagic, Data(SHA256.hash(data: bytes.dropLast(32))) == bytes.suffix(32) else {
             throw FileAccessFailure.invalidGrant
         }
-        // Older versions recorded up to ten identities, newest first.
         let identities = stride(from: 8, to: size - 32, by: 32).map { Data(bytes[$0..<$0+32]) }
         guard Set(identities).count == identities.count else { throw FileAccessFailure.invalidGrant }
-        return identities.first
+        return identities
     }
-    private static func writeLastOpenedID(
-        _ identity: Data,
+    private static func writeRecentIDs(
+        _ identities: [Data],
         lease: NativeWriteDirectoryLease,
         directory: Int32,
         publication: LocationPublication? = nil
     ) throws {
-        guard identity.count == 32 else {
+        guard !identities.isEmpty, identities.count <= recentLimit,
+              identities.allSatisfy({ $0.count == 32 }) else {
             throw FileAccessFailure.invalidGrant
         }
         var bytes = recentMagic
-        bytes.append(identity)
+        for identity in identities { bytes.append(identity) }
         bytes.append(contentsOf: SHA256.hash(data: bytes))
         let temporary = "recent-" + UUID().uuidString + ".pending"
         let fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)

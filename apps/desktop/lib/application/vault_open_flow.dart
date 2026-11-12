@@ -31,6 +31,10 @@ typedef PublishVaultSelection = void Function(
 
 abstract interface class VaultOpening {
   String? get candidateFileFailure;
+  List<RecentVaultLocation> get recentVaults;
+  Set<String> get unavailableRecentVaults;
+  Future<bool> requestRecent(String id);
+  Future<void> refreshRecent();
   bool get opening;
   bool get selecting;
   bool get restoring;
@@ -147,6 +151,48 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   int _selectionIntent = 0;
   @override
   String? candidateFileFailure;
+  @override
+  List<RecentVaultLocation> recentVaults = const [];
+  @override
+  final unavailableRecentVaults = <String>{};
+  int _recentRequest = 0;
+
+  VaultRecentAccess<T>? get _history => switch (_files) {
+    final VaultRecentAccess<T> history => history,
+    _ => null,
+  };
+
+  @override
+  Future<void> refreshRecent() async {
+    final history = _history;
+    if (history == null) return;
+    final operation = _windowOperation();
+    if (operation < 0) return;
+    final request = ++_recentRequest;
+    try {
+      final locations = await history.recentVaults();
+      if (request != _recentRequest || operation != _windowOperation()) return;
+      recentVaults = locations;
+      unavailableRecentVaults.retainAll(locations.map((item) => item.id));
+      _onOpeningChanged?.call();
+    } on PlatformFailure {
+      // An unavailable list does not affect the active file or startup restore.
+    }
+  }
+
+  @override
+  Future<bool> requestRecent(String id) async {
+    final history = _history;
+    if (history == null) {
+      // TODO: Register recent-file persistence and reopening on the other hosts.
+      throw UnimplementedError('Recent vault access is not registered for this host');
+    }
+    return _requestOpen(
+      recentId: id,
+      readLocation: (selection) =>
+          _readExisting(() => history.reopenRecent(id, currentSelection: selection)),
+    );
+  }
   bool _restoring = true;
   bool get restoring => _restoring;
   bool Function()? _openingIsCurrent;
@@ -309,6 +355,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     if (!current()) return;
     try {
       await _files.remember(id);
+      if (current()) await refreshRecent();
     } on PlatformFailure catch (failure) {
       if (current()) _onRememberFailure(failure.message);
     } on Exception {
@@ -412,6 +459,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   Future<bool> _requestOpen({
     Future<T?> Function(String? currentSelection)? readLocation,
     bool Function()? startupIsCurrent,
+    String? recentId,
   }) async {
     if (opening || !_canOpen()) return false;
     candidateFileFailure = null;
@@ -421,7 +469,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     _openingIsCurrent = current;
     try {
       _onOpeningChanged?.call();
-      return await open(
+      final opened = await open(
         readLocation: readLocation,
         startupIsCurrent: startupIsCurrent,
         isCurrent: current,
@@ -431,6 +479,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           _onSelectionStarted?.call();
         },
       );
+      if (opened && recentId != null) unavailableRecentVaults.remove(recentId);
+      return opened;
     } on UnimplementedError {
       rethrow;
     } catch (failure) {
@@ -440,12 +490,22 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           PlatformException() => (failure.code, failure.details),
           _ => (null, null),
         };
-        if (selectionStarted && startupIsCurrent == null && code == 'file_access') {
-          final reason = details is Map ? details['fileReason'] : null;
+        final invalidFormat = code == 'core_6' || code == 'core_7';
+        if (selectionStarted && recentId != null &&
+            (invalidFormat || vaultFileFailureFeedback(failure)?.canReselect == true)) {
+          unavailableRecentVaults.add(recentId);
+        }
+        if (selectionStarted && startupIsCurrent == null &&
+            (code == 'file_access' || invalidFormat || code == 'core_9')) {
+          final reason = code == 'file_access'
+              ? (details is Map ? details['fileReason'] : null)
+              : code;
           candidateFileFailure = switch (reason) {
             'permissionDenied' => '没有权限读取所选密码库。',
             'notFound' => '找不到所选密码库文件。',
-            'resourceLimit' => '所选密码库超过可处理的大小。',
+            'resourceLimit' || 'core_9' => '所选密码库超过可处理的大小。',
+            'core_6' => '所选文件不是可读取的密码库。',
+            'core_7' => '暂不支持所选密码库的格式。',
             'conflict' => '所选密码库在读取期间发生了变化。',
             _ => '无法读取所选密码库。',
           };
@@ -506,6 +566,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       if (!canRestore()) return;
       if (locator case final String savedLocator) {
         await _requestOpen(
+          recentId: _history == null ? null : savedLocator,
           readLocation: (selection) => _readExisting(
             () => _files.reopen(savedLocator, currentSelection: selection),
           ),
@@ -516,6 +577,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       if (revision == _revision) {
         _restoring = false;
         if (active()) changed();
+        if (active()) unawaited(refreshRecent());
       }
     }
   }

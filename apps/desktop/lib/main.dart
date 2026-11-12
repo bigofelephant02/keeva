@@ -1656,10 +1656,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<bool> open() async {
+  Future<bool> open() => openSelection(openingFlow.requestOpen);
+
+  Future<bool> openSelection(Future<bool> Function() request) async {
     if (!canChangeVaultFromWindow()) return false;
     if (error != null) setState(() => error = null);
-    final opened = await openingFlow.requestOpen();
+    final opened = await request();
     if (mounted) {
       if (opened) password.clear();
       final message = openingFlow.candidateFileFailure;
@@ -2158,14 +2160,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> _lockWindow({
     required bool inspectRecovery,
     Future<void> Function()? revoke,
-  }) => sessionController.finishLock(
-    retire: retireToAuthentication,
-    isWindowActive: () => mounted,
-    revoke: revoke,
-    onRevoking: (revoking) => setState(() => busy = revoking),
-    onFailure: (issue) => setState(() => failure(issue)),
-    inspectRecovery: inspectRecovery ? refreshLockedRecovery : null,
-  );
+  }) async {
+    await sessionController.finishLock(
+      retire: retireToAuthentication,
+      isWindowActive: () => mounted,
+      revoke: revoke,
+      onRevoking: (revoking) => setState(() => busy = revoking),
+      onFailure: (issue) => setState(() => failure(issue)),
+      inspectRecovery: inspectRecovery ? refreshLockedRecovery : null,
+    );
+    if (mounted) await openingFlow.refreshRecent();
+  }
 
   Future<void> refreshLockedRecovery() async {
     final read = _vaultEntry.retirement.readLockedRecovery?.call();
@@ -4685,6 +4690,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       password: password,
       unlock: editing ? null : unlock,
       canSwitchSelection: !leaving,
+      recent: openingFlow.recentVaults,
+      unavailableRecent: openingFlow.unavailableRecentVaults,
+      onRecent: (id) => unawaited(
+        openSelection(() => openingFlow.requestRecent(id)),
+      ),
       quickUnlock: services.readQuickUnlockContext != null &&
               services.vaultUnlockAccess != null
           ? unlockWithBiometrics

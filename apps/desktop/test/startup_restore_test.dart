@@ -20,6 +20,7 @@ void main() {
     'records-unavailable',
     'manual',
     'replacement-unavailable',
+    'recent-choices',
   ]) {
     testWidgets('startup recent restoration: $mode', (tester) async {
       tester.view.physicalSize = const Size(1120, 760);
@@ -27,6 +28,8 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       var opened = 0, unlocks = 0;
+      var remembered = 0;
+      var selectedRecent = 'synthetic-id';
       final delayedPreferences = Completer<Object?>();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(coreChannel, (call) async {
@@ -58,8 +61,44 @@ void main() {
                   'recovery': 0,
                 };
               case 'adoptSelection':
-              case 'rememberOpenedSelection':
                 return true;
+              case 'rememberOpenedSelection':
+                remembered++;
+                return true;
+              case 'recentVaults':
+                if (mode != 'recent-choices') return [];
+                return [
+                  {
+                    'id': 'synthetic-id',
+                    'filename': 'synthetic.kdbx',
+                    'title': '同名密码库',
+                    'current': selectedRecent == 'synthetic-id',
+                  },
+                  {
+                    'id': 'readonly-id',
+                    'filename': 'readonly.kdbx',
+                    'title': '同名密码库',
+                    'current': selectedRecent == 'readonly-id',
+                    'readOnly': true,
+                  },
+                  {
+                    'id': 'missing-id',
+                    'filename': 'missing.kdbx',
+                    'current': false,
+                  },
+                ];
+              case 'reopenRecentVault':
+                final args = call.arguments as Map;
+                expect(args['selection'], 'synthetic-selection');
+                if (args['id'] == 'missing-id') {
+                  throw PlatformException(
+                    code: 'file_access',
+                    details: {'canReselect': true, 'fileReason': 'notFound'},
+                  );
+                }
+                expect(args['id'], 'readonly-id');
+                selectedRecent = 'readonly-id';
+                return {'name': 'readonly.kdbx', 'selection': 'readonly-selection'};
               case 'open':
                 if (mode == 'replacement-unavailable') {
                   expect((call.arguments as Map)['selection'], 'synthetic-selection');
@@ -86,6 +125,7 @@ void main() {
                 };
               case 'closeRecoveryReadScope':
               case 'endUnlockEditingScope':
+              case 'closeSelection':
                 return true;
               case 'syntheticRecoveryState':
                 return 0;
@@ -129,7 +169,7 @@ void main() {
         expect(find.text('manual'), findsOneWidget);
       }
       expect(unlocks, 0);
-      expect(opened, ['default', 'enabled', 'failed', 'replacement-unavailable'].contains(mode) ? 1 : 0);
+      expect(opened, ['default', 'enabled', 'failed', 'replacement-unavailable', 'recent-choices'].contains(mode) ? 1 : 0);
       if (mode == 'enabled' || mode == 'default') {
         expect(find.text('解锁密码库'), findsOneWidget);
         expect(
@@ -180,6 +220,29 @@ void main() {
         expect(find.text('没有权限读取所选密码库。'), findsOneWidget);
         expect(find.text('重新选择'), findsNothing);
         expect(find.byKey(const Key('entry-feedback')), findsNothing);
+        expect(tester.widget<EditableText>(find.byType(EditableText)).readOnly, isFalse);
+      }
+      if (mode == 'recent-choices') {
+        final unlock = find.byKey(const Key('unlock'));
+        final initialPosition = tester.getTopLeft(unlock);
+        final writesBeforeReopen = remembered;
+        Future<void> showRecent() async {
+          await tester.tap(find.byTooltip('切换密码库'));
+          await tester.pumpAndSettle();
+        }
+        await showRecent();
+        expect(find.text('同名密码库'), findsNWidgets(3));
+        await tester.tap(find.text('missing.kdbx'));
+        await tester.pumpAndSettle();
+        expect(find.text('找不到所选密码库文件。'), findsOneWidget);
+        expect(tester.getTopLeft(unlock), initialPosition);
+        expect(remembered, writesBeforeReopen);
+        await showRecent();
+        expect(find.text('不可用'), findsOneWidget);
+        await tester.tap(find.text('readonly.kdbx'));
+        await tester.pumpAndSettle();
+        expect(find.text('readonly.kdbx'), findsOneWidget);
+        expect(remembered, writesBeforeReopen + 1);
         expect(tester.widget<EditableText>(find.byType(EditableText)).readOnly, isFalse);
       }
       if (mode == 'failed') {
