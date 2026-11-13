@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsRole;
+import 'package:flutter/services.dart';
 
 import 'tokens.dart';
 
@@ -28,7 +30,67 @@ Widget _surface(BuildContext context, Widget child) => Theme(
   child: child,
 );
 
-enum KActionFocus { outline, fill }
+/// Tracks the input that requested focus, independently of Flutter's desktop
+/// highlight mode, which treats mouse and keyboard input alike.
+class KFocusVisibility extends StatefulWidget {
+  const KFocusVisibility({super.key, required this.child});
+
+  final Widget child;
+
+  static bool keyboardOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_KFocusInput>()?.keyboard ??
+      FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+
+  @override
+  State<KFocusVisibility> createState() => _KFocusVisibilityState();
+}
+
+class _KFocusVisibilityState extends State<KFocusVisibility> {
+  bool _keyboard = true;
+
+  void _pointer(PointerEvent event) {
+    if (event is PointerDownEvent && _keyboard) {
+      setState(() => _keyboard = false);
+    }
+  }
+
+  bool _key(KeyEvent event) {
+    if (event is KeyDownEvent && !_keyboard) {
+      setState(() => _keyboard = true);
+    }
+    return false;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
+    HardwareKeyboard.instance.addHandler(_key);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_key);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _KFocusInput(keyboard: _keyboard, child: widget.child);
+}
+
+class _KFocusInput extends InheritedWidget {
+  const _KFocusInput({required this.keyboard, required super.child});
+
+  final bool keyboard;
+
+  @override
+  bool updateShouldNotify(_KFocusInput oldWidget) =>
+      keyboard != oldWidget.keyboard;
+}
+
+enum KActionFocus { outline, underline }
 
 ButtonStyle kActionStyle(
   BuildContext context,
@@ -37,6 +99,13 @@ ButtonStyle kActionStyle(
   KActionFocus focusIndicator = KActionFocus.outline,
 }) {
   final d = _design(context);
+  final keyboardFocus = KFocusVisibility.keyboardOf(context);
+  Set<WidgetState> visualStates(Set<WidgetState> states) =>
+      !keyboardFocus && states.contains(WidgetState.focused)
+          ? ({...states}..remove(WidgetState.focused))
+          : states;
+  WidgetStateProperty<T?>? withoutPointerFocus<T>(WidgetStateProperty<T?>? value) =>
+      value == null ? null : WidgetStateProperty.resolveWith((states) => value.resolve(visualStates(states)));
   final filled = role == 'KPrimaryAction';
   final tonal = role == 'KSecondaryAction';
   final baseForeground = custom?.foregroundColor;
@@ -77,11 +146,21 @@ ButtonStyle kActionStyle(
     shadowColor: const WidgetStatePropertyAll(Colors.transparent),
     surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
     splashFactory: NoSplash.splashFactory,
+    backgroundColor: withoutPointerFocus(style.backgroundColor),
+    textStyle: WidgetStateProperty.resolveWith((states) {
+      final type = style.textStyle?.resolve(visualStates(states));
+      if (focusIndicator == KActionFocus.underline &&
+          keyboardFocus && states.contains(WidgetState.focused) &&
+          !states.contains(WidgetState.disabled)) {
+        return type?.copyWith(decoration: TextDecoration.underline);
+      }
+      return type;
+    }),
     overlayColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return Colors.transparent;
-      final requested = custom?.overlayColor?.resolve(states);
+      final requested = custom?.overlayColor?.resolve(visualStates(states));
       if (requested != null) return requested;
-      final foreground = baseForeground?.resolve(states) ?? d.text;
+      final foreground = baseForeground?.resolve(visualStates(states)) ?? d.text;
       if (states.contains(WidgetState.pressed))
         return d.pressedOverlay(foreground);
       if (states.contains(WidgetState.hovered))
@@ -90,7 +169,7 @@ ButtonStyle kActionStyle(
     }),
     foregroundColor: WidgetStateProperty.resolveWith((states) {
       var color =
-          baseForeground?.resolve(states) ??
+          baseForeground?.resolve(visualStates(states)) ??
           (filled
               ? d.onAccent
               : tonal
@@ -107,11 +186,10 @@ ButtonStyle kActionStyle(
       if (focusIndicator == KActionFocus.outline &&
           !states.contains(WidgetState.disabled) &&
           states.contains(WidgetState.focused) &&
-          FocusManager.instance.highlightMode ==
-              FocusHighlightMode.traditional) {
+          keyboardFocus) {
         return BorderSide(color: d.focus, width: KStroke.focus);
       }
-      return custom?.side?.resolve(states) ?? BorderSide.none;
+      return custom?.side?.resolve(visualStates(states)) ?? BorderSide.none;
     }),
   );
 }

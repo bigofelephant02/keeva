@@ -51,10 +51,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
     if (!open) return;
     portal.hide();
     setState(() => open = false);
-    if (restoreFocus &&
-        FocusManager.instance.highlightMode == FocusHighlightMode.traditional) {
-      triggerFocus.requestFocus();
-    }
+    if (restoreFocus) triggerFocus.requestFocus();
   }
 
   void toggle() {
@@ -150,43 +147,44 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
           ],
         );
       },
-      child: Material(
-        color: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(KRadius.control),
-        ),
-        child: KTextAction(
-          focusNode: triggerFocus,
-          focusIndicator: KActionFocus.fill,
-          onPressed: widget.enabled ? toggle : null,
-          style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: KSpace.md),
-            ),
-            foregroundColor: WidgetStatePropertyAll(design.text),
-            textStyle: WidgetStateProperty.resolveWith(
-              (states) => design.typography.control.copyWith(
-                decoration:
-                    states.contains(WidgetState.focused) &&
-                        FocusManager.instance.highlightMode ==
-                            FocusHighlightMode.traditional
-                    ? TextDecoration.underline
-                    : TextDecoration.none,
-              ),
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  widget.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: Semantics(
+            expanded: open,
+            child: KTextAction(
+              focusNode: triggerFocus,
+              focusIndicator: KActionFocus.underline,
+              onPressed: widget.enabled ? toggle : null,
+              style: ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(
+                  Size(0, design.profile.touch ? 44 : 36),
+                ),
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.xs),
+                ),
+                backgroundColor: WidgetStatePropertyAll(design.background),
+                foregroundColor: WidgetStatePropertyAll(design.text),
+                shape: const WidgetStatePropertyAll(StadiumBorder()),
+                textStyle: WidgetStatePropertyAll(
+                  design.typography.control.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
-              Icon(open ? Icons.expand_less : Icons.expand_more, size: 18),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      widget.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: KSpace.sm),
+                  Icon(open ? Icons.expand_less : Icons.expand_more, size: 16),
+                ],
+              ),
+            ),
           ),
         ),
       ),

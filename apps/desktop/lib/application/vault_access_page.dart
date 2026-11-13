@@ -276,7 +276,7 @@ class VaultAccessPage extends StatelessWidget {
                     ],
                     if (unlocking ||
                         (phase == VaultAccessPhase.welcome && hasRecent)) ...[
-                      const SizedBox(height: KSpace.lg),
+                      SizedBox(height: unlocking ? KSpace.sm : KSpace.lg),
                       selector,
                     ],
                     const SizedBox(height: KSpace.xl),
@@ -422,7 +422,7 @@ class _VaultUnlockControlsState extends State<_VaultUnlockControls> {
             semanticLabel: '主密码',
           ),
         ),
-        const SizedBox(height: KSpace.xs),
+        const SizedBox(height: KSpace.md),
         KButton(
           widget.submitLabel,
           key: const Key('unlock'),

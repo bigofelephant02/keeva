@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -10,10 +12,59 @@ const _design = KDesign(
 
 Widget _host(Widget child) => MaterialApp(
   theme: _design.theme(platform: TargetPlatform.macOS),
-  home: Scaffold(body: Center(child: child)),
+  home: KFocusVisibility(child: Scaffold(body: Center(child: child))),
 );
 
 void main() {
+  testWidgets('mouse click does not leave a focus outline or fill, Tab does', (
+    tester,
+  ) async {
+    final first = FocusNode();
+    final second = FocusNode();
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer(location: Offset.zero);
+    addTearDown(pointer.removePointer);
+    await tester.pumpWidget(_host(Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Builder(builder: (context) => KIconButton(
+          focusNode: first,
+          icon: const Icon(Icons.info_outline),
+          onPressed: () {},
+          style: kFieldIconStyle(context),
+        )),
+        KTextAction(focusNode: second, onPressed: () {}, child: const Text('下一项')),
+      ],
+    )));
+    final button = find.byType(TextButton).first;
+    first.requestFocus();
+    await tester.pumpAndSettle();
+    final center = tester.getCenter(button);
+    await pointer.moveTo(center);
+    await pointer.down(center);
+    await pointer.up();
+    await pointer.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    Material surface() => tester.widget<Material>(
+      find.descendant(of: button, matching: find.byType(Material)).first,
+    );
+    expect(first.hasFocus, isTrue);
+    expect((surface().shape! as RoundedRectangleBorder).side, BorderSide.none);
+    expect(surface().color, Colors.transparent);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(second.hasFocus, isTrue);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(first.hasFocus, isTrue);
+    expect((surface().shape! as RoundedRectangleBorder).side,
+      BorderSide(color: _design.focus, width: KStroke.focus));
+  });
+
   testWidgets('menu trigger honors its requested surface and geometry', (
     tester,
   ) async {

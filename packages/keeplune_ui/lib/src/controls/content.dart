@@ -25,7 +25,9 @@ class KItem extends ListTile {
     onFocusChange: onFocusChange,
     mouseCursor: mouseCursor,
     selected: selected,
-    focusColor: focusColor ?? _design(context).focus.withValues(alpha: .08),
+    focusColor: KFocusVisibility.keyboardOf(context)
+        ? focusColor ?? _design(context).focus.withValues(alpha: .08)
+        : Colors.transparent,
     hoverColor: hoverColor ?? _design(context).hoverOverlay(_design(context).text),
     splashColor: Colors.transparent,
     focusNode: focusNode,

@@ -67,11 +67,12 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 .recent-list .identity small{margin-top:1px}.recent-list .row-status span{background:var(--canvas);padding:2px 5px;border-radius:4px}
 
 
-.current-vault{display:flex;align-items:center;background:transparent;border-radius:12px;padding-right:5px}
-.current-vault .chooser-trigger{grid-template-columns:minmax(0,1fr) 18px;flex:1;min-width:0;min-height:47px;padding-inline:12px;border:0;border-radius:11px}
-.current-vault .chooser-trigger:hover{background:var(--canvas)}
+.current-vault{display:flex;justify-content:center}
+.current-vault .chooser-trigger{display:inline-flex;justify-content:center;gap:8px;width:auto;max-width:min(100%,280px);min-width:0;min-height:36px;padding:4px 12px;border:0;border-radius:999px}
+.current-vault .chooser-trigger:hover{background:var(--navigation)}
 .current-vault .chooser-trigger:focus-visible{outline:0;text-decoration:underline}
-.current-vault .chooser-trigger[aria-expanded=true]{background:transparent}
+.current-vault .chooser-trigger[aria-expanded=true]{background:var(--canvas)}
+@media(max-width:560px){.current-vault .chooser-trigger{min-height:44px}}
 .history-control{flex:none;display:grid;place-items:center;border:0;background:transparent;border-radius:8px;width:32px;height:36px;padding:0;color:var(--muted)}
 .history-control:hover,.history-control[aria-expanded=true]{background:var(--selection);color:var(--on-selection)}
 .history-remove:hover,.history-remove:focus-visible{background:var(--rose);color:var(--on-rose)}

@@ -3,7 +3,7 @@ import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 
 import 'tokens.dart';
 import 'editor.dart';
-import 'product_controls.dart' show KItem, kActionStyle;
+import 'product_controls.dart' show KFocusVisibility, KItem, kActionStyle;
 
 part 'entry_glyph.dart';
 
@@ -337,16 +337,12 @@ class KButton extends StatelessWidget {
               : Colors.transparent,
         ),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-        side: WidgetStateProperty.resolveWith(
-          (s) => BorderSide(
-            color: s.contains(WidgetState.focused) && FocusManager.instance.highlightMode == FocusHighlightMode.traditional
-                ? d.focus
-                : kind == KButtonKind.secondary
+        side: WidgetStatePropertyAll(
+          BorderSide(
+            color: kind == KButtonKind.secondary
                 ? d.separator
                 : Colors.transparent,
-            width: s.contains(WidgetState.focused) && FocusManager.instance.highlightMode == FocusHighlightMode.traditional
-                ? KStroke.focus
-                : KStroke.border,
+            width: KStroke.border,
           ),
         ),
         shape: WidgetStatePropertyAll(
@@ -438,14 +434,6 @@ class KIconAction extends StatelessWidget {
               selected ? d.selection : Colors.transparent,
             ),
             overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            side: WidgetStateProperty.resolveWith(
-              (states) => BorderSide(
-                color: states.contains(WidgetState.focused) && FocusManager.instance.highlightMode == FocusHighlightMode.traditional && FocusManager.instance.highlightMode == FocusHighlightMode.traditional
-                    ? d.focus
-                    : Colors.transparent,
-                width: KStroke.focus,
-              ),
-            ),
             shape: WidgetStatePropertyAll(
               RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(
@@ -666,7 +654,7 @@ class KListRow extends StatelessWidget {
         onTap: onTap,
         hoverColor: d.hoverOverlay(d.text),
         highlightColor: d.pressedOverlay(d.text),
-        focusColor: d.selection,
+        focusColor: KFocusVisibility.keyboardOf(context) ? d.selection : Colors.transparent,
         customBorder: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.rowFor(d.profile)),
         ),

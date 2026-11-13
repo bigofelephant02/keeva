@@ -103,7 +103,7 @@ ButtonStyle kFieldIconStyle(
       final hovered = states.contains(WidgetState.hovered);
       if (generator && (hovered || expanded)) return palette[KColorRole.workspaceMint];
       if (destructive && hovered) return palette[KColorRole.dangerContainer];
-      if (hovered || states.contains(WidgetState.focused)) {
+      if (hovered || expanded || states.contains(WidgetState.focused)) {
         return palette[KColorRole.workspaceVaultIdentity];
       }
       return Colors.transparent;

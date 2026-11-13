@@ -48,7 +48,9 @@ class KeeluneAppShell extends StatelessWidget {
           platform: host.platform,
           profile: KLayout.profileForWindow(context),
         ),
-        child: SecureInputScope(access: secureInput, child: child!),
+        child: KFocusVisibility(
+          child: SecureInputScope(access: secureInput, child: child!),
+        ),
       );
     },
     home: home,
