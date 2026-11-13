@@ -251,6 +251,10 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .delete-notice { display:flex; align-items:center; gap:12px; }
 .delete-notice span { overflow-wrap:anywhere; }
 .delete-notice button { flex:none; border-radius:6px; padding:5px 8px; background:var(--selection); color:var(--blue); font-size:13px; font-weight:600; }
+.recycle-actions { margin-inline-start:auto; display:flex; align-items:center; gap:6px; }
+.recycle-actions .text-action { color:var(--secondary); white-space:nowrap; }
+.recycle-actions .text-action:hover { color:var(--danger); background:var(--hover); }
+.restore-target { width:100%; margin-top:5px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--control); color:var(--ink); }
 .sidebar .recycle-icon { --nav-icon-fill:var(--icon-neutral-container); color:var(--icon-on-neutral-container); }
 @media (max-width:620px) { .entry-menu button,.delete-notice button { min-height:44px; } }
 .group-dialog { width:min(320px,calc(100vw - 32px)); padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:0 12px 36px #20283d22; }
@@ -1059,6 +1063,9 @@ reset('many');
         <button class="icon-button sidebar-toggle" id="toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button>
         <h1 id="list-title">全部条目</h1>
         <button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button>
+        <div class="recycle-actions" id="recycle-actions" hidden>
+          <button class="text-action" id="empty-recycle" type="button">清空回收站…</button>
+        </div>
       </div>
       <div class="search"><label class="search-box"><span data-icon="search"></span><input id="query" placeholder="搜索条目" aria-label="搜索条目" autocomplete="off"></label><div class="sort-wrap"><button class="icon-button" id="sort" aria-label="排序：标题，升序" title="排序：标题，升序" aria-expanded="false" aria-haspopup="menu" data-icon="sort"></button><div class="sort-menu" id="sort-menu" role="menu" hidden></div></div></div>
       <div class="rows" id="rows"></div><div class="list-footer" id="total"></div>
@@ -1216,14 +1223,15 @@ const entries=[
  {id:6,title:'家庭 Wi-Fi',titleKey:'JIATING',icon:'wifi',tone:'mint',favorite:true,created:'2026-08-13',modified:'2026-09-09',tag:'个人'},
  {id:7,title:'开发服务器',titleKey:'KAIFA',icon:'terminal',tone:'rose',favorite:false,otp:1,created:'2026-08-01',modified:'2026-09-03',tag:'工作'},
  {id:8,title:'Keelune 账号',titleKey:'KEELUNE',icon:'key',tone:'amber',image:'brand',favorite:false,created:'2026-07-21',modified:'2026-08-19',tag:'工作'},
- {id:9,title:'资料同步服务：一个用于检查截断和留白的长标题',titleKey:'ZILIAO',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作'}
+ {id:9,title:'资料同步服务：一个用于检查截断和留白的长标题',titleKey:'ZILIAO',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作'},
+ {id:10,title:'旧项目账号',titleKey:'JIU',icon:'key',tone:'mint',favorite:false,created:'2026-06-10',modified:'2026-08-01',tag:'工作',group:'old-project',previousGroupName:'旧项目'}
 ].map(e=>({
- ...e,group:'work',username:`demo${String(e.id).padStart(2,'0')}@example.invalid`,
+ group:'work',...e,username:`demo${String(e.id).padStart(2,'0')}@example.invalid`,
  password:'synthetic-only',url:'https://example.invalid',
  notes:'用于登录演示工作区。',tags:[e.tag],type:e.icon,otp:e.otp ?? (e.id===2 ? 1 : false),
 }));
 const state={section:'all',tag:null,active:1,order:'title',descending:false,query:'',access:$('#access').value};
-const recycle = new Set();
+const recycle = new Set([10]);
 let nextEntryId = Math.max(...entries.map(entry => entry.id)) + 1;
 let noticeTimer;
 const entryArt = {
@@ -1263,6 +1271,11 @@ const badge = (entry, variant = '') => entry.image
   `<span class="badge ${entry.tone} ${variant}"><svg class="entry-art" viewBox="0 0 32 32" aria-hidden="true">${entryArt[entry.icon]}</svg></span>`;
 const escapeText=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const locationName=id=>['个人密码库',groups.find(group=>group.id===id)?.name].filter(Boolean).join(' › ');
+function recycleOrigin(entry) {
+  if (!entry.group) return '密码库根目录';
+  const group = groups.find(item => item.id === entry.group);
+  return group ? group.name : (entry.previousGroupName || '原分组') + '（已不存在）';
+}
 function dismissDeleteNotice() {
   clearTimeout(noticeTimer);
   $('#notice').hidden = true;
@@ -1331,20 +1344,24 @@ function render(){
  const activeEntries = entries.filter(entry => !recycle.has(entry.id));
  $('#all-count').textContent=activeEntries.length;
  $('#favorite-count').textContent=activeEntries.filter(e=>e.favorite).length;
+ $('#new-entry').hidden = inRecycle;
  $('#new-entry').disabled = state.access !== 'write' || inRecycle;
+ $('#recycle-actions').hidden = !inRecycle || state.access !== 'write' || recycle.size === 0;
  renderGroups();renderSort();
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nav===state.section)));
  const group=groups.find(g=>g.id===state.section);
- $('#list-title').textContent=state.query?'搜索结果':group?group.name:({all:'全部条目',favorite:'收藏',recycle:'回收站',tags:`标签：${state.tag}`}[state.section]);
+ $('#list-title').textContent=inRecycle?'回收站':state.query?'搜索结果':group?group.name:({all:'全部条目',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
  const list=(inRecycle ? entries.filter(e=>recycle.has(e.id)) : activeEntries).filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||e.tags.includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
    const key=state.order==='title'?'titleKey':state.order;return (a[key].localeCompare(b[key])||a.titleKey.localeCompare(b.titleKey))*(state.descending?-1:1);
  });
  if(!list.some(e=>e.id===state.active))state.active=list[0]?.id??null;
  let current=null,html='';for(const e of list){const next=bucket(e);if(next!==current){if(current!==null)html+='</section>';html+=`<section class="list-section" aria-label="${next}"><h3 class="section-label">${next}</h3>`;current=next;}
  const title=escapeText(e.title);
- html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${e.favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(e.username || '')}</small></span>${e.favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
+ const favorite = !inRecycle && e.favorite;
+ const subtitle = inRecycle ? '原位置：' + recycleOrigin(e) : e.username || '';
+ html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(subtitle)}</small></span>${favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
  if(current!==null)html+='</section>';
- const emptyTitle = state.query ? '没有搜索结果' : state.section === 'favorite' ? '没有收藏条目' : inRecycle ? '回收站为空' : '暂无条目';
+ const emptyTitle = inRecycle && !recycle.size ? '回收站为空' : state.query ? '没有搜索结果' : state.section === 'favorite' ? '没有收藏条目' : '暂无条目';
  $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${emptyTitle}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
  $('#total').textContent=`${list.length} 个条目`;
  renderDetail();
@@ -1389,6 +1406,7 @@ function renderDetail() {
   find('#editor-location').textContent = locationName(entry.group);
   const recycled = recycle.has(entry.id);
   const writable = state.access === 'write';
+  if (recycled) find('#editor-location').textContent = '回收站';
   find('.entry-actions').innerHTML =
     '<button type="button" class="icon-button mobile-back" id="back" aria-label="返回列表">' + svg('back') + '</button>' +
     (writable ? (recycled
@@ -1426,7 +1444,8 @@ function renderDetail() {
     control.innerHTML = svg(icon) + '<span>' + escapeText(value) + '</span>';
     find(selector).replaceWith(control);
   };
-  readChoice('#editor-group','folder',groupName);
+  if (recycled) find('label[for=editor-group]').textContent = '原位置';
+  readChoice('#editor-group','folder',recycled ? recycleOrigin(entry) : groupName);
   find('.editor-select:has(.reading-select)').replaceWith(find('.reading-select'));
   readChoice('[data-action=tags]','tag',entry.tags.join('、') || '无标签');
   find('label[for=editor-group]').removeAttribute('for');
@@ -1493,7 +1512,7 @@ $('#editor-dialog-form').onsubmit = event => {
 const draftButton = (action, label, className='editor-quiet') =>
   '<button type="button" class="' + className + '" data-action="' + action + '">' + label + '</button>';
 function chooseTag() {
-  const tags = [...new Set(entries.flatMap(entry => entry.tags))].sort((a,b) => a.localeCompare(b,'zh-CN'));
+  const tags = [...new Set(entries.filter(entry => !recycle.has(entry.id)).flatMap(entry => entry.tags))].sort((a,b) => a.localeCompare(b,'zh-CN'));
   editorPanel('按标签筛选', '<label for="filter-tag-query">搜索标签</label>' +
     '<input id="filter-tag-query" type="search" placeholder="搜索标签">' +
     '<div class="editor-choice-list filter-tags" id="filter-tag-list"></div>', {focus:'#filter-tag-query'});
@@ -1570,9 +1589,57 @@ function moveToRecycle(entry) {
   deleteNotice('已将「' + entry.title + '」移入回收站', () => restoreEntry(entry));
 }
 function restoreEntry(entry) {
-  if (state.access !== 'write' || !recycle.delete(entry.id)) return;
+  if (state.access !== 'write' || !recycle.has(entry.id)) return;
+  if (entry.group && !groups.some(group => group.id === entry.group)) {
+    const trigger = document.activeElement;
+    editorPanel('选择恢复位置', '<p class="delete-summary">「' + escapeText(entry.title) +
+      '」的原分组已不存在。</p><label for="restore-target">恢复到</label>' +
+      '<select id="restore-target" class="restore-target" required><option value="" disabled selected>选择位置</option>' +
+      '<option value="root">密码库根目录</option>' + groups.map(group =>
+        '<option value="' + escapeText(group.id) + '">' + escapeText(group.name) + '</option>').join('') +
+      '</select>', {
+        action:'恢复', focus:'#restore-target', onApply() {
+          const selected = $('#restore-target').value;
+          if (!selected) return;
+          dialog.close();
+          finishRestore(entry, selected === 'root' ? null : selected);
+        },
+        onDismiss() { if (recycle.has(entry.id)) trigger?.focus({preventScroll:true}); },
+      });
+    const target = $('#restore-target');
+    dialogApply.disabled = true;
+    target.onchange = () => { dialogApply.disabled = !target.value; };
+    return;
+  }
+  finishRestore(entry, entry.group);
+}
+function finishRestore(entry, group) {
+  recycle.delete(entry.id);
+  entry.group = group;
   refreshAfterRemoval();
-  deleteNotice('已恢复「' + entry.title + '」');
+  deleteNotice('已将「' + entry.title + '」恢复到' + (groups.find(item => item.id === group)?.name || '密码库根目录'));
+}
+function confirmEmptyRecycle() {
+  if (state.access !== 'write' || !recycle.size) return;
+  const count = recycle.size;
+  dismissDeleteNotice();
+  editorPanel('清空回收站？', '<p class="delete-summary">将永久删除回收站里的全部 ' + count +
+    ' 个条目及其历史和附件，无法撤销。</p>', {
+      action:'清空回收站', onApply() {
+        for (let index = entries.length - 1; index >= 0; index--) {
+          if (recycle.has(entries[index].id)) entries.splice(index, 1);
+        }
+        recycle.clear();
+        state.query = '';
+        $('#query').value = '';
+        dialog.close();
+        refreshAfterRemoval();
+        deleteNotice('回收站已清空');
+      },
+      onDismiss() { if (recycle.size) $('#empty-recycle').focus({preventScroll:true}); },
+    });
+  dialogApply.classList.add('destructive');
+  $('#editor-dialog-cancel').focus();
 }
 function confirmPermanentDelete(entry) {
   if (state.access !== 'write') return;
@@ -2042,13 +2109,16 @@ function renderAccess(){
  $('#access-label').hidden=!readonly;
  $('#vault-lock').hidden=!readonly;
  vaultInfo.close();
- $('#new-entry').disabled=readonly || state.section === 'recycle';
  dismissDeleteNotice();
  $('#new-group').hidden=readonly;
- renderDetail();
+ render();
 }
 $('#toggle').onclick=()=>{const collapsed=$('#workspace').classList.toggle('rail');$('#toggle').setAttribute('aria-expanded',String(!collapsed));$('#toggle').setAttribute('aria-label',collapsed?'展开侧栏':'收起侧栏');$('#toggle').title=collapsed?'展开侧栏':'收起侧栏';vaultInfo.close();};
 function navigateSection(section) {
+  if ((section === 'recycle') !== (state.section === 'recycle')) {
+    state.query = '';
+    $('#query').value = '';
+  }
   state.section = section;
   render();
   $('#rows').scrollTop = 0;
@@ -2105,6 +2175,7 @@ $('#vault-info-trigger').onclick = event => {
 };
 $('#vault-generator').onclick = event => window.openKeeluneGenerator(event.currentTarget);
 $('#new-entry').onclick=newEditor;
+$('#empty-recycle').onclick=confirmEmptyRecycle;
 const groupDialog=$('#group-dialog'), groupForm=$('#group-form'), groupName=$('#group-name'), createGroup=$('#create-group');
 $('#new-group').onclick=()=>{
  groupForm.reset();
