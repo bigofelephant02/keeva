@@ -50,6 +50,7 @@ void main() {
       await tester.tap(find.text('当前库'));
       await tester.pumpAndSettle();
       expect(find.text('20 个'), findsOneWidget);
+      expect(find.byType(EditableText), findsNothing);
       final open = find.text('打开其他密码库…').hitTestable();
       final openPosition = tester.getCenter(open);
       await tester.drag(find.byType(ListView), const Offset(0, -600));
@@ -63,10 +64,11 @@ void main() {
         greaterThan(0),
       );
       expect(tester.getCenter(open), openPosition);
-      final search = find.byKey(const Key('recent-vault-search'));
-      await tester.enterText(search, 'file-1.kdbx');
-      await tester.pumpAndSettle();
-      expect(find.text('1 / 20'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('select-1')),
+        -150,
+        scrollable: scrollable,
+      );
       await tester.tap(find.byKey(const ValueKey('recent-info-1')));
       await tester.pumpAndSettle();
       expect(find.text('/synthetic/location-1'), findsOneWidget);

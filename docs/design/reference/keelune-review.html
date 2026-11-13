@@ -82,9 +82,6 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 .popover{max-height:min(407px,var(--menu-space,68dvh))}
 .history-heading{display:flex;justify-content:space-between;align-items:center;padding:5px 8px 6px;font-size:13px;font-weight:650}
 .history-count{color:var(--muted);font-size:12px;font-weight:400}
-.history-search{flex:none;position:relative;margin:0 4px 5px}
-.history-search .ico{position:absolute;left:9px;top:10px;color:var(--muted);pointer-events:none;width:15px;height:15px}
-.history-search input{height:35px;width:100%;padding:0 8px 0 31px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);font-size:13px}
 .recent-list{overscroll-behavior:contain;scrollbar-gutter:stable}
 .history-item{display:flex;align-items:center;gap:3px;border-radius:8px;padding-right:2px;min-height:39px}
 .recent-list .row-status .read-only-status { background:var(--apricot); color:var(--on-apricot); }
@@ -95,7 +92,6 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 .history-item.is-current{background:var(--selection)}
 .recent-list .history-item .vault-row{flex:1;min-width:0;min-height:39px;gap:5px}
 .history-item .vault-row:focus-visible,.history-item .history-control:focus-visible{outline-offset:-2px}
-.history-empty{margin:0;padding:14px 8px;color:var(--muted);font-size:13px}
 @media(max-width:560px){.history-item .history-control{width:44px;height:44px}.recent-list .history-item .vault-row{min-height:44px}}
 }
 @scope (#dashboard-view) {
@@ -557,7 +553,6 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
-<symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol>
 <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
 <symbol id="icon-close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
 </defs></svg>
@@ -723,13 +718,12 @@ function identity(entry) {
 }
 function removeRecent(id, item) {
   const menu = $('history-menu');
-  const search = menu.querySelector('input');
   const list = item.parentElement;
   const scroll = list.scrollTop;
   const next = item.nextElementSibling || item.previousElementSibling;
   vaultInfo.close();
   recent = recent.filter(entry => entry.id !== id);
-  render(search?.value || '');
+  render();
   if ($('chooser').hidden) {
     closeMenu();
     $('welcome').querySelector('button')?.focus();
@@ -739,7 +733,7 @@ function removeRecent(id, item) {
   const updatedList = menu.querySelector('.recent-list');
   if (updatedList) updatedList.scrollTop = scroll;
   const updated = [...menu.querySelectorAll('.history-item')].find(row => row.dataset.id === next?.dataset.id);
-  (updated?.querySelector('.history-remove') || menu.querySelector('input, .menu-action'))?.focus({preventScroll:true});
+  (updated?.querySelector('.history-remove') || menu.querySelector('.menu-action'))?.focus({preventScroll:true});
 }
 function historyItem(entry) {
   const item = document.createElement('div');
@@ -826,7 +820,7 @@ function toggleMenu(open = $('history-menu').hidden, focus = true) {
   $('trigger').setAttribute('aria-expanded','true');
   sizeMenu();
   $('history-menu').hidden = false;
-  if (focus) ($('history-menu').querySelector('input') || $('history-menu').querySelector('[aria-current=true], button'))?.focus({preventScroll:true});
+  if (focus) ($('history-menu').querySelector('[aria-current=true]') || $('history-menu').querySelector('button'))?.focus({preventScroll:true});
 }
 function notice(message) {
   clearTimeout(toastTimer);
@@ -841,7 +835,7 @@ function error(message = '') {
   $('field-error').textContent = message;
   $('password').setAttribute('aria-invalid', String(Boolean(message)));
 }
-function render(historyQuery = '') {
+function render() {
   const welcome = phase === 'welcome';
   const locked = phase === 'lock' || phase === 'busy';
   const unlocked = phase === 'opened';
@@ -877,35 +871,11 @@ function render(historyQuery = '') {
     menu.append(heading);
     const list = document.createElement('div');
     list.className = 'recent-list';
-    let search;
-    if (recent.length > 7 || historyQuery) {
-      const searchBox = document.createElement('div');
-      searchBox.className = 'history-search';
-      searchBox.innerHTML = icon('search') + '<input type="search" placeholder="搜索密码库" aria-label="搜索密码库" autocomplete="off">';
-      search = searchBox.querySelector('input');
-      search.value = historyQuery;
-      search.oninput = fill;
-      menu.append(searchBox);
-    }
-    function fill() {
-      vaultInfo.close();
-      const query = (search?.value || '').trim().toLowerCase();
-      const matches = recent.filter(entry => [entry.name,entry.file,entry.path]
-        .some(value => value?.toLowerCase().includes(query)));
-      count.textContent = query ? matches.length + ' / ' + recent.length : recent.length + ' 个';
-      list.replaceChildren(...matches.map(historyItem));
-      if (!matches.length) {
-        const empty = document.createElement('p');
-        empty.className = 'history-empty';
-        empty.textContent = '没有匹配的密码库';
-        list.append(empty);
-      }
-      list.scrollTop = 0;
-    }
+    count.textContent = recent.length + ' 个';
+    list.append(...recent.map(historyItem));
     list.addEventListener('scroll', () => {
       if (vaultInfo.anchoredIn(list)) vaultInfo.close(true);
     });
-    fill();
     menu.append(list);
   }
   const actions = document.createElement('div');

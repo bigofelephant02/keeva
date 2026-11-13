@@ -40,10 +40,8 @@ class VaultSwitchMenu extends StatefulWidget {
 
 class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
   final portal = OverlayPortalController();
-  final query = TextEditingController();
   final listScroll = ScrollController();
   final triggerFocus = FocusNode();
-  final searchFocus = FocusNode();
   final listFocus = FocusNode();
   bool open = false;
   String? removing;
@@ -64,7 +62,6 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
       close();
       return;
     }
-    query.clear();
     removalError = null;
     portal.show();
     setState(() => open = true);
@@ -88,10 +85,8 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
 
   @override
   void dispose() {
-    query.dispose();
     listScroll.dispose();
     triggerFocus.dispose();
-    searchFocus.dispose();
     listFocus.dispose();
     super.dispose();
   }
@@ -199,16 +194,6 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
   }
 
   Widget _history(BuildContext context, KDesign design) {
-    final search = query.text.trim().toLowerCase();
-    final matches = widget.recent
-        .where(
-          (entry) => [
-            entry.title,
-            entry.filename,
-            entry.directory,
-          ].any((value) => value?.toLowerCase().contains(search) ?? false),
-        )
-        .toList(growable: false);
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): close},
       child: Focus(
@@ -240,9 +225,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                         Semantics(
                           liveRegion: true,
                           child: Text(
-                            search.isEmpty
-                                ? '${matches.length} 个'
-                                : '${matches.length} / ${widget.recent.length}',
+                            '${widget.recent.length} 个',
                             textDirection: TextDirection.ltr,
                             style: design.typography.caption.copyWith(
                               color: design.secondary,
@@ -252,52 +235,29 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                       ],
                     ),
                   ),
-                  if (widget.recent.length > 7)
-                    KTextInput(
-                      key: const Key('recent-vault-search'),
-                      controller: query,
-                      focusNode: searchFocus,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      enableIMEPersonalizedLearning: false,
-                      decoration: const InputDecoration(
-                        hintText: '搜索密码库',
-                        prefixIcon: Icon(Icons.search, size: 17),
-                      ),
-                      onChanged: (_) {
-                        if (listScroll.hasClients) listScroll.jumpTo(0);
-                        setState(() {});
-                      },
-                    ),
-                  if (matches.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(KSpace.sm),
-                      child: Text('没有匹配的密码库'),
-                    )
-                  else
-                    Flexible(
-                      child: Scrollbar(
+                  Flexible(
+                    child: Scrollbar(
+                      controller: listScroll,
+                      thumbVisibility: widget.recent.length > 7,
+                      child: ListView.builder(
+                        primary: false,
                         controller: listScroll,
-                        thumbVisibility: widget.recent.length > 7,
-                        child: ListView.builder(
-                          primary: false,
-                          controller: listScroll,
-                          shrinkWrap: true,
-                          padding: const EdgeInsetsDirectional.only(
-                            end: KSpace.xs,
-                          ),
-                          itemCount: matches.length,
-                          findChildIndexCallback: (key) {
-                            final index = matches.indexWhere(
-                              (entry) => ValueKey(entry.id) == key,
-                            );
-                            return index == -1 ? null : index;
-                          },
-                          itemBuilder: (_, index) =>
-                              _row(design, matches[index]),
+                        shrinkWrap: true,
+                        padding: const EdgeInsetsDirectional.only(
+                          end: KSpace.xs,
                         ),
+                        itemCount: widget.recent.length,
+                        findChildIndexCallback: (key) {
+                          final index = widget.recent.indexWhere(
+                            (entry) => ValueKey(entry.id) == key,
+                          );
+                          return index == -1 ? null : index;
+                        },
+                        itemBuilder: (_, index) =>
+                            _row(design, widget.recent[index]),
                       ),
                     ),
+                  ),
                   const Divider(height: 1),
                 ],
                 if (removalError case final message?)
