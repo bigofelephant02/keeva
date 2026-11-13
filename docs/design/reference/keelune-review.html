@@ -565,6 +565,10 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 .gen-status[data-error] { color:var(--danger); }
 .gen-options { display:grid; gap:11px; margin-top:14px; font-size:13px; }
 .gen-choice { display:grid; grid-template-columns:1fr minmax(0,1fr); gap:8px; align-items:center; }
+.gen-length { display:grid; gap:2px; }
+.gen-length-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.gen-length-count { color:var(--blue); font-weight:600; font-variant-numeric:tabular-nums; }
+.gen-length input { width:100%; min-width:0; min-height:28px; margin:0; accent-color:var(--g-primary); cursor:pointer; }
 .gen-types { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
 .gen-types label,.gen-switch { display:flex; align-items:center; gap:7px; min-height:36px; cursor:pointer; }
 .gen-types label { padding:4px 8px; border-radius:8px; background:var(--g-soft); }
@@ -586,6 +590,7 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 .gen-actions #gen-copy.primary-gen,.gen-actions #gen-use { color:var(--g-on-primary); background:var(--g-primary); }
 @media (max-width:620px) {
   .gen-dialog button,.gen-dialog select,.gen-types label,.gen-extra summary,.gen-extra input[type=text] { min-height:44px; }
+  .gen-length input { min-height:44px; }
 }
 </style>
 </head>
@@ -2307,7 +2312,13 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
         <p id="gen-status" class="gen-status" role="status"></p>
       </div>
       <div class="gen-options" id="gen-random">
-        <label class="gen-choice" for="gen-length">密码长度 <select id="gen-length"></select></label>
+        <div class="gen-length">
+          <div class="gen-length-heading">
+            <label for="gen-length">密码长度</label>
+            <span class="gen-length-count" id="gen-length-count" aria-hidden="true">24 个字符</span>
+          </div>
+          <input type="range" id="gen-length" min="8" max="128" value="24" aria-valuetext="24 个字符">
+        </div>
         <div class="gen-types" role="group" aria-label="字符类型">
           <label><input type="checkbox" value="upper" checked>大写字母</label>
           <label><input type="checkbox" value="lower" checked>小写字母</label>
@@ -2353,8 +2364,13 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
     const select = byId(id);
     for (let n = min; n <= max; n++) select.add(new Option(n + suffix, n, false, n === initial));
   }
-  options('gen-length', 8, 128, 24, ' 个字符');
   options('gen-words', 6, 12, 6, ' 个单词');
+  const lengthSlider = byId('gen-length');
+  function updateLength() {
+    const label = lengthSlider.value + ' 个字符';
+    byId('gen-length-count').textContent = label;
+    lengthSlider.setAttribute('aria-valuetext', label);
+  }
   const words = document.getElementById('gen-wordlist').textContent.trim().split(/\s+/);
   const alphabets = {
     upper:'ABCDEFGHIJKLMNOPQRSTUVWXYZ', lower:'abcdefghijklmnopqrstuvwxyz',
@@ -2368,7 +2384,8 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
     return buffer[0] % size;
   }
   function generate() {
-    const length = Number(byId('gen-length').value), count = Number(byId('gen-words').value);
+    const length = Number(lengthSlider.value), count = Number(byId('gen-words').value);
+    updateLength();
     const excluded = new Set(byId('gen-exclude').value +
       (byId('gen-ambiguous').checked ? 'O0Il1o' : ''));
     const sets = [...panel.querySelectorAll('#gen-random .gen-types input:checked')]
@@ -2412,7 +2429,9 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
   };
   panel.querySelectorAll('[data-gen-mode]').forEach(button =>
     button.onclick = () => setMode(button.dataset.genMode));
-  panel.querySelectorAll('input,select').forEach(input =>
+  lengthSlider.addEventListener('input', updateLength);
+  lengthSlider.addEventListener('change', generate);
+  panel.querySelectorAll('input:not(#gen-length),select').forEach(input =>
     input.addEventListener(input.matches('select,[type=checkbox]') ? 'change' : 'input', generate));
   byId('gen-refresh').onclick = generate;
   byId('gen-close').onclick = () => panel.close();
