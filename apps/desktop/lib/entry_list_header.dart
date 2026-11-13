@@ -19,6 +19,8 @@ class EntryListHeader extends StatelessWidget {
     this.onNavigate,
     this.onAll,
     this.onCreate,
+    this.onEmptyRecycle,
+    this.inRecycleBin = false,
     this.onFavorites,
   });
 
@@ -31,15 +33,18 @@ class EntryListHeader extends StatelessWidget {
   final ValueChanged<EntryOrder>? onSort;
   final FocusNode? searchFocus;
   final ValueChanged<int>? onNavigate;
-  final VoidCallback? onAll, onFavorites, onCreate;
+  final VoidCallback? onAll, onFavorites, onCreate, onEmptyRecycle;
+  final bool inRecycleBin;
 
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    final title = search.text.isNotEmpty
+    final title = inRecycleBin
+        ? '回收站'
+        : search.text.isNotEmpty
         ? '搜索结果'
         : tag != null
-        ? '标签条目'
+        ? '标签：$tag'
         : switch (section) {
             VaultNavigationSection.favorites => '收藏',
             VaultNavigationSection.group => '分组条目',
@@ -118,7 +123,13 @@ class EntryListHeader extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (!design.profile.touch && onCreate != null)
+                if (inRecycleBin && onEmptyRecycle != null)
+                  KTextAction(
+                    key: const Key('empty-recycle-bin'),
+                    onPressed: onEmptyRecycle,
+                    child: const Text('清空回收站…'),
+                  ),
+                if (!inRecycleBin && !design.profile.touch && onCreate != null)
                   KButton(
                     '新建',
                     key: const Key('new-entry'),

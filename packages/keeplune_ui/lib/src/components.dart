@@ -129,13 +129,13 @@ class KEntryIcon extends StatelessWidget {
         decoration: ShapeDecoration(
           color: fill,
           shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(size * .24),
+            borderRadius: BorderRadius.circular(size / 4),
           ),
         ),
         alignment: Alignment.center,
         child:
             image ??
-            KEntryGlyphIcon(glyph: glyph, size: size * .65, color: ink),
+            KEntryGlyphIcon(glyph: glyph, size: size * .67, color: ink, containerColor: fill),
       ),
     );
   }

@@ -89,6 +89,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
       return;
     }
     portal.show();
+    setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && (widget.inline || portal.isShowing)) {
         popoverFocus.requestFocus();
@@ -315,19 +316,10 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               focusNode: triggerFocus,
               tooltip: '生成密码',
               onPressed: widget.enabled ? openPreview : null,
-              style: ButtonStyle(
-                backgroundColor: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.disabled)
-                      ? null
-                      : KDesign.of(context).palette[KColorRole.workspaceMint],
-                ),
-                foregroundColor: WidgetStatePropertyAll(
-                  KDesign.of(context).palette[KColorRole.onWorkspaceMint],
-                ),
-              ),
+              style: kFieldIconStyle(context, generator: true, expanded: portal.isShowing),
               icon: const KEntryGlyphIcon(
                 glyph: KEntryGlyph.login,
-                withPlus: true,
+                passwordGenerator: true,
                 size: 18,
               ),
             ),

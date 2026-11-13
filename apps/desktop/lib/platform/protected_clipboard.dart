@@ -130,7 +130,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
       if (generation != _noticeGeneration) return;
       _notice.value = seconds == null
           ? null
-          : (seconds: seconds, source: seconds == 0 ? null : source);
+          : (seconds: seconds, source: source);
       if (seconds == null) return;
       _noticeTimer = seconds == 0
           ? Timer(const Duration(seconds: 2), _stopNotice)

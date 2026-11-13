@@ -273,15 +273,16 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
                 valueListenable: widget.clipboardNotice!,
                 builder: (_, notice, _) {
                   if (notice == null) return const SizedBox.shrink();
-                  if (notice.seconds == 0) {
-                    return const KStatusToast(message: '剪贴板已清除');
-                  }
-                  final source = notice.source;
-                  final entry = source?.entry?.trim();
-                  final field = source?.field;
+                  final entry = notice.source?.entry?.trim();
+                  final field = notice.source?.field;
+                  final message = [
+                    notice.seconds == 0 ? '已清除' : '已复制',
+                    if (entry != null && entry.isNotEmpty) entry,
+                    if (field != null && field.isNotEmpty) field,
+                  ].join(' · ');
                   return KStatusToast(
-                    source: entry == null || entry.isEmpty ? null : '「$entry」',
-                    message: '已复制${field ?? ''}，${notice.seconds} 秒后清除',
+                    message: message,
+                    detail: notice.seconds > 0 ? '${notice.seconds} 秒后清除' : null,
                   );
                 },
               ),
@@ -327,15 +328,17 @@ class VaultWorkspaceNotice extends StatelessWidget {
     super.key,
     this.error = false,
     this.actions = const [],
+    this.inlineAction,
   });
 
   final String message;
   final bool error;
   final List<({String label, VoidCallback? run})> actions;
+  final ({String label, VoidCallback run})? inlineAction;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    liveRegion: error,
+    liveRegion: true,
     child: Padding(
       padding: const EdgeInsets.only(bottom: KSpace.xs),
       child: Material(
@@ -346,14 +349,18 @@ class VaultWorkspaceNotice extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: inlineAction == null
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
-              Icon(
-                error ? Icons.error_outline : Icons.info_outline,
-                size: 20,
-                color: error ? Theme.of(context).colorScheme.error : null,
-              ),
-              const SizedBox(width: KSpace.sm),
+              if (error || actions.isNotEmpty) ...[
+                Icon(
+                  error ? Icons.error_outline : Icons.info_outline,
+                  size: 20,
+                  color: error ? Theme.of(context).colorScheme.error : null,
+                ),
+                const SizedBox(width: KSpace.sm),
+              ],
               Flexible(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -378,6 +385,18 @@ class VaultWorkspaceNotice extends StatelessWidget {
                   ],
                 ),
               ),
+              if (inlineAction case final action?) ...[
+                const SizedBox(width: KSpace.sm),
+                KTextAction(
+                  style: kTonalActionStyle(
+                    context,
+                    KDesign.of(context).navigationSelection,
+                    KDesign.of(context).onNavigationSelection,
+                  ),
+                  onPressed: action.run,
+                  child: Text(action.label),
+                ),
+              ],
             ],
           ),
         ),

@@ -219,6 +219,7 @@ class EntryWorkspace extends StatefulWidget {
     required this.onRedo,
     required this.onDraftChanged,
     required this.onAddTotp,
+    this.offerTotp = false,
     required this.attachments,
     this.attachmentTotal = 0,
     this.loadingMoreAttachments = false,
@@ -259,6 +260,7 @@ class EntryWorkspace extends StatefulWidget {
   final VoidCallback onRedo;
   final VoidCallback onDraftChanged;
   final VoidCallback onAddTotp;
+  final bool offerTotp;
   final List<Map<String, dynamic>> attachments;
   final int attachmentTotal;
   final bool loadingMoreAttachments;
@@ -433,7 +435,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     final enabled = !inputBlocked && !generating;
     final available = [
       for (final name in standard)
-        if (!widget.fields.any((field) => field.name == name && !field.removed))
+        if (name != 'Title' && !widget.fields.any((field) => field.name == name && !field.removed))
           name,
     ];
     return Row(
@@ -485,7 +487,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         ? null
         : () => setRemoved(field, true),
     tooltip: '移除${label(field.name)}',
-    icon: const Icon(Icons.remove_circle_outline, size: 17),
+    style: kFieldIconStyle(context, destructive: true),
+    icon: const Icon(Icons.remove_circle_outline, size: 18),
   );
 
   Widget customFieldForm() => KDetailSection(
@@ -570,7 +573,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     }
     final sensitive = field.protected;
     final hidden = sensitive && !field.visible;
-    final actions = [
+    final actions = <Widget>[
       if (!heading && !standard.contains(field.name))
         KTextAction(
           onPressed: canChange ? () => startCustomField(field) : null,
@@ -579,7 +582,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
       if (sensitive)
         KIconButton(
           tooltip: hidden ? '显示${label(field.name)}' : '隐藏${label(field.name)}',
-          padding: EdgeInsets.zero,
+          style: kFieldIconStyle(context),
+          iconSize: 18,
           onPressed: canChange
               ? () => setState(() => field.visible = !field.visible)
               : null,
@@ -606,7 +610,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             widget.onDraftChanged();
           },
         ),
-      removeField(field),
+      if (!heading) removeField(field),
     ];
     final decoration = heading && !sensitive
         ? KDetailHeader.titleDecoration(context, hint: '标题')
@@ -707,6 +711,16 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         .where((field) => field.name == 'otp' && !field.removed)
         .firstOrNull;
     final fields = orderedEntryFields(widget.fields, (field) => field.name);
+    Widget sectionIcon(IconData icon, KColorRole fill, KColorRole ink) =>
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: design.palette[fill],
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 16, color: design.palette[ink]),
+        );
     return KDetailPane(
       scrollKey: const Key('workspace-scroll'),
       scrollIdentity: widget.scrollIdentity,
@@ -772,16 +786,26 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           ),
         ),
         const SizedBox(height: KSpace.lg),
-        KDetailSection(
+        if (widget.offerTotp || otp != null) KDetailSection(
           '一次性验证码',
           showTitle: false,
           children: [
             KDetailField(
               value: Row(
                 children: [
-                  const Icon(Icons.timer_outlined, size: 18),
+                  sectionIcon(Icons.timer_outlined, KColorRole.workspaceMint,
+                      KColorRole.onWorkspaceMint),
                   const SizedBox(width: KSpace.sm),
-                  const Flexible(child: Text('一次性验证码')),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('一次性验证码'),
+                        if (otp != null) Text('已设置', style: design.typography.caption),
+                      ],
+                    ),
+                  ),
                 ],
               ),
               actions: [
@@ -809,7 +833,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             KDetailField(
               value: Row(
                 children: [
-                  const Icon(Icons.attach_file, size: 18),
+                  sectionIcon(Icons.attach_file, KColorRole.workspaceAmber,
+                      KColorRole.onWorkspaceAmber),
                   const SizedBox(width: KSpace.sm),
                   const Flexible(child: Text('附件')),
                 ],

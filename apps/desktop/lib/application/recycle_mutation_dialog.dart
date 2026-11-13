@@ -30,7 +30,9 @@ Future<({bool disabled, int revision})?> readRecycleBinPolicy({
 Widget recycleMutationDialog({
   required String title,
   required String label,
+  String? subject,
   required bool emptyBin,
+  int? recycledEntryCount,
   required bool permanent,
   required bool restoring,
   required bool group,
@@ -64,13 +66,19 @@ Widget recycleMutationDialog({
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (subject != null) ...[
+                Text(subject, style: Theme.of(dialog).textTheme.titleSmall),
+                const SizedBox(height: 8),
+              ],
               if (recycleDisabled) ...[
                 const Text('此密码库已停用回收站，删除内容将无法从回收站恢复。'),
                 const SizedBox(height: 12),
               ],
               Text(
                 emptyBin
-                    ? '将永久删除回收站中的全部分组和条目。此操作不能通过回收站撤销。'
+                    ? recycledEntryCount == null
+                      ? '将永久删除回收站中的全部分组、条目、历史和附件，无法撤销。'
+                      : '将永久删除回收站中的 $recycledEntryCount 个条目及其历史、附件和所有分组，无法撤销。'
                     : permanent
                     ? '将删除${!group
                           ? '此条目及其历史和附件'
@@ -107,6 +115,7 @@ Widget recycleMutationDialog({
         ),
         actions: [
           KTextAction(
+            autofocus: permanent,
             onPressed: saving
                 ? null
                 : () => Navigator.pop(dialog, false),

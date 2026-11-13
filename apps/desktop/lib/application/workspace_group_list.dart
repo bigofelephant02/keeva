@@ -40,6 +40,13 @@ class WorkspaceGroupList {
 
   bool get hasMore => groups.length < total;
 
+  int? recycledEntryCountAt(int revision) {
+    if (hasMore || _revision != BigInt.from(revision)) return null;
+    return groups
+        .where((group) => group.recycleBin || group.recycled)
+        .fold<int>(0, (count, group) => count + group.entries.toInt());
+  }
+
   Future<bool> loadMore(Future<void> Function() loadPage) async {
     if (!hasMore) return false;
     final previous = groups.length;

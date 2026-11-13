@@ -2497,7 +2497,7 @@ void main() {
     expect(core.saves, 1);
   });
   testWidgets(
-    'trash and restore require confirmation and each safely save once',
+    'trash and restore each directly save once',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
@@ -2505,17 +2505,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('移入回收站'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
-      expect(core.mutations, 0);
-      await tester.tap(find.byKey(const Key('entry-more-actions')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('移入回收站'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('confirm-recycle')));
-      await tester.pumpAndSettle();
       expect(core.lastMutation, {'kind': 'trash_entry', 'id': 'synthetic-id'});
-      expect(find.text('Synthetic title'), findsNothing);
+      expect(find.text('Synthetic title').hitTestable(), findsNothing);
       await tester.tap(find.byKey(const ValueKey('group-bin')));
       await tester.pumpAndSettle();
       expect(
@@ -2524,17 +2515,13 @@ void main() {
       );
       await tester.tap(find.text('Synthetic title'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('entry-more-actions')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('恢复条目'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('confirm-recycle')));
+      await tester.tap(find.text('恢复'));
       await tester.pumpAndSettle();
       expect(core.lastMutation, {
         'kind': 'restore_entry',
         'id': 'synthetic-id',
       });
-      expect(find.text('Synthetic title'), findsOneWidget);
+      expect(find.text('Synthetic title').hitTestable(), findsNothing);
       expect(core.saves, 2);
     },
   );
@@ -4314,24 +4301,25 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await revealWorkspaceControl(tester, const Key('workspace-remove-Title'));
-    await tester.tap(find.byKey(const Key('workspace-remove-Title')));
+    expect(find.byKey(const Key('workspace-remove-Title')), findsNothing);
+    await revealWorkspaceControl(tester, const Key('workspace-remove-Password'));
+    await tester.tap(find.byKey(const Key('workspace-remove-Password')));
     await tester.pumpAndSettle();
-    await revealWorkspaceControl(tester, const Key('workspace-restore-Title'));
-    expect(find.byKey(const Key('workspace-restore-Title')), findsOneWidget);
+    await revealWorkspaceControl(tester, const Key('workspace-restore-Password'));
+    expect(find.byKey(const Key('workspace-restore-Password')), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('workspace-undo')).hitTestable(), -96, scrollable: workspaceScrollable());
     await tester.tap(find.byKey(const Key('workspace-undo')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-Password')), findsOneWidget);
     await tester.tap(find.byKey(const Key('workspace-redo')));
     await tester.pumpAndSettle();
-    await revealWorkspaceControl(tester, const Key('workspace-restore-Title'));
-    expect(find.byKey(const Key('workspace-restore-Title')), findsOneWidget);
+    await revealWorkspaceControl(tester, const Key('workspace-restore-Password'));
+    expect(find.byKey(const Key('workspace-restore-Password')), findsOneWidget);
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect((jsonDecode(core.editedFields!) as List).single, {
-      'name': 'Title',
+      'name': 'Password',
       'value': '',
       'protected': null,
       'remove': true,

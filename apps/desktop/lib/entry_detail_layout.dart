@@ -105,9 +105,12 @@ class EntryDetailHeader extends StatelessWidget {
                 onPressed: commands.callback(AppCommand.editEntry),
               ),
             ),
+          if (editable && recycled)
+            KButton('恢复', kind: KButtonKind.secondary,
+              onPressed: commands.callback(AppCommand.restoreEntry)),
           // Favorites are local metadata, available independently of vault
           // write access. The command still owns busy/selection availability.
-          if (showFavorite)
+          if (showFavorite && !recycled)
             Semantics(
               toggled: favorite,
               child: KIconButton(
@@ -204,7 +207,6 @@ class EntryDetailMoreMenu extends StatelessWidget {
         AppCommand.trashEntry: '移入回收站',
       },
       if (editable && recycled) ...{
-        AppCommand.restoreEntry: '恢复条目',
         AppCommand.deleteEntry: '永久删除…',
       },
     };
@@ -348,7 +350,7 @@ class EntryDetailReadingPane extends StatelessWidget {
       iconIndex: iconIndex,
       bytes: snapshot.icon,
       entryId: entryId,
-      size: 62,
+      size: 56,
     );
     if (buildEditor != null) return buildEditor(avatar);
     final fields = detail.fields;

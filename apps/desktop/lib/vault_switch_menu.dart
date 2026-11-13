@@ -46,6 +46,8 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
   final searchFocus = FocusNode();
   final listFocus = FocusNode();
   bool open = false;
+  String? removing;
+  String? removalError;
 
   void close({bool restoreFocus = true}) {
     if (!open) return;
@@ -63,6 +65,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
       return;
     }
     query.clear();
+    removalError = null;
     portal.show();
     setState(() => open = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -297,6 +300,8 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                     ),
                   const Divider(height: 1),
                 ],
+                if (removalError case final message?)
+                  Text(message, style: TextStyle(color: design.danger)),
                 _command(
                   '打开其他密码库…',
                   Icons.folder_open_outlined,
@@ -315,6 +320,23 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
         ),
       ),
     );
+  }
+
+  Future<void> removeRecent(String id) async {
+    final remove = widget.onRemoveRecent;
+    if (remove == null || removing != null) return;
+    setState(() {
+      removing = id;
+      removalError = null;
+    });
+    try {
+      await remove(id);
+      if (mounted && open) listFocus.requestFocus();
+    } on PlatformFailure catch (failure) {
+      if (mounted) setState(() => removalError = failure.message);
+    } finally {
+      if (mounted) setState(() => removing = null);
+    }
   }
 
   Widget _row(KDesign design, RecentVaultLocation entry) {
@@ -428,10 +450,15 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
             name: name,
             location: entry,
             beside: true,
-            onRemoveRecent: widget.enabled && widget.onRemoveRecent != null
-                ? () => widget.onRemoveRecent!(entry.id)
-                : null,
           ),
+          if (widget.onRemoveRecent != null)
+            KIconButton(
+              key: ValueKey('remove-recent-vault-${entry.id}'),
+              tooltip: '从最近打开中移除$name',
+              icon: const Icon(Icons.close, size: 18),
+              style: kFieldIconStyle(context, destructive: true),
+              onPressed: widget.enabled && removing == null ? () => removeRecent(entry.id) : null,
+            ),
         ],
       ),
     );

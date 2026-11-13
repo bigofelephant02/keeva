@@ -78,6 +78,39 @@ class KSecondaryAction extends OutlinedButton {
           .merge(super.themeStyleOf(context));
 }
 
+/// Small field actions share the same optical size and state treatment.
+ButtonStyle kFieldIconStyle(
+  BuildContext context, {
+  bool generator = false,
+  bool destructive = false,
+  bool expanded = false,
+}) {
+  final d = _design(context);
+  final size = Size.square(d.profile.touch ? 44 : 32);
+  final palette = d.palette;
+  return ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(size),
+    fixedSize: WidgetStatePropertyAll(size),
+    padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    foregroundColor: WidgetStateProperty.resolveWith((states) {
+      if (generator) return palette[KColorRole.onWorkspaceMint];
+      if (destructive && states.contains(WidgetState.hovered)) return d.danger;
+      return d.secondary;
+    }),
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return Colors.transparent;
+      final hovered = states.contains(WidgetState.hovered);
+      if (generator && (hovered || expanded)) return palette[KColorRole.workspaceMint];
+      if (destructive && hovered) return palette[KColorRole.dangerContainer];
+      if (hovered || states.contains(WidgetState.focused)) {
+        return palette[KColorRole.workspaceVaultIdentity];
+      }
+      return Colors.transparent;
+    }),
+  );
+}
+
 class KIconButton extends IconButton {
   const KIconButton({
     super.key,

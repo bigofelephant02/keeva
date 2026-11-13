@@ -491,7 +491,11 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const Key('groups-to-list')));
     expect(returned, isTrue);
-    await tester.drag(find.byType(ListView), const Offset(0, -140));
+    await tester.scrollUntilVisible(
+      find.text('测试分组'),
+      75,
+      scrollable: find.byType(Scrollable),
+    );
     await tester.pumpAndSettle();
     expect(find.text('测试分组').hitTestable(), findsOneWidget);
   });

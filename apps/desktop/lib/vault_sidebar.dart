@@ -52,7 +52,7 @@ class VaultSidebarPane extends StatelessWidget {
   }) => VaultSidebarPane(
     key: const Key('sidebar-pane'),
     compact: compact,
-    groupCount: groups.where((group) => group.parent != null).length,
+    groupCount: groups.where((group) => group.parent != null && !group.recycled && !group.recycleBin).length,
     onEntries: onEntries,
     sections: VaultSidebarSections(
       section: location.section,
@@ -148,7 +148,7 @@ class VaultSidebarPane extends StatelessWidget {
                   KColorRole.workspaceMint,
                   KColorRole.onWorkspaceMint,
                   glyph: KEntryGlyph.login,
-                  withPlus: true,
+                  passwordGenerator: true,
                 ),
                 compact: compact,
                 tooltip: '生成密码',
@@ -451,10 +451,9 @@ class VaultSidebarSections extends StatelessWidget {
         compact: compact,
         tooltip: '全部条目',
         leading: _SidebarGlyph(
-          Icons.key_outlined,
-          KColorRole.workspaceSky,
-          KColorRole.onWorkspaceSky,
-          glyph: KEntryGlyph.login,
+          Icons.lock_outline,
+          KColorRole.workspaceNavBlue,
+          null,
         ),
         title: const Text('全部条目'),
         onTap: onAll,
@@ -493,9 +492,9 @@ class VaultFavoriteEntriesItem extends StatelessWidget {
     compact: compact,
     tooltip: count == 0 ? '收藏' : '收藏 · $count 个条目',
     leading: _SidebarGlyph(
-      Icons.star_rounded,
-      KColorRole.workspaceRose,
-      KColorRole.onWorkspaceRose,
+      Icons.star_border_rounded,
+      KColorRole.workspaceNavRose,
+      null,
     ),
     title: const Text('收藏'),
     trailing: count == 0 ? null : Text('$count'),
@@ -678,27 +677,29 @@ List<Widget> vaultSidebarGroupRows<T>({
   bool hideRoot = false,
   Widget Function(T, Widget)? decorate,
 }) {
-  final rows = groups.map((group) => (source: group, row: describe(group)));
+  final rows = groups.map((group) => (source: group, row: describe(group))).toList();
+  final visible = visibleSidebarGroups(
+    rows,
+    depthOf: (item) => item.row.depth,
+    collapsed: (item) =>
+        !(hideRoot && item.row.root) && collapsed.contains(item.row.id),
+  ).where((item) => !hideRoot || !item.row.root).toList();
+  Widget buildRow(({T source, SidebarGroup row}) item) => _sidebarGroupRow(
+    group: item.row,
+    width: width,
+    compact: compact,
+    depthOffset: hideRoot ? 1 : 0,
+    collapsed: collapsed.contains(item.row.id),
+    selected: selected == item.row.id,
+    writable: writable,
+    commands: commands,
+    onSelect: () => onSelect(item.row.id),
+    onToggle: () => onToggle(item.row.id),
+    decorate: decorate == null ? null : (row) => decorate(item.source, row),
+  );
   return [
-    for (final item in visibleSidebarGroups(
-      rows,
-      depthOf: (item) => item.row.depth,
-      collapsed: (item) =>
-          !(hideRoot && item.row.root) && collapsed.contains(item.row.id),
-    ).where((item) => !hideRoot || !item.row.root))
-      _sidebarGroupRow(
-        group: item.row,
-        width: width,
-        compact: compact,
-        depthOffset: hideRoot ? 1 : 0,
-        collapsed: collapsed.contains(item.row.id),
-        selected: selected == item.row.id,
-        writable: writable,
-        commands: commands,
-        onSelect: () => onSelect(item.row.id),
-        onToggle: () => onToggle(item.row.id),
-        decorate: decorate == null ? null : (row) => decorate(item.source, row),
-      ),
+    for (final item in visible)
+      if (!item.row.recycleBin && !item.row.recycled) buildRow(item),
     if (onLoadMore != null)
       compact
           ? KIconButton(
@@ -707,6 +708,11 @@ List<Widget> vaultSidebarGroupRows<T>({
               icon: const Icon(Icons.more_horiz),
             )
           : KTextAction(onPressed: onLoadMore, child: const Text('更多分组')),
+    if (visible.any((item) => item.row.recycleBin)) ...[
+      const SizedBox(height: KSpace.sm),
+      for (final item in visible)
+        if (item.row.recycleBin || item.row.recycled) buildRow(item),
+    ],
   ];
 }
 
@@ -785,18 +791,9 @@ class VaultSidebarGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
     final label = name.trim().isEmpty ? '未命名分组' : name.trim();
-    // Stable colors aid navigation; no classification or content is changed.
-    final tone =
-        id.runes.fold<int>(
-          0,
-          (value, rune) => (value * 31 + rune) & 0x7fffffff,
-        ) %
-        3;
-    final (fill, ink) = switch (tone) {
-      0 => (KColorRole.workspaceAmber, KColorRole.onWorkspaceAmber),
-      1 => (KColorRole.workspaceMint, KColorRole.onWorkspaceMint),
-      _ => (KColorRole.workspaceRose, KColorRole.onWorkspaceRose),
-    };
+    final (fill, ink) = recycleBin
+        ? (KColorRole.workspaceRose, KColorRole.onWorkspaceRose)
+        : (KColorRole.workspaceAmber, KColorRole.onWorkspaceAmber);
     final trailingWidth =
         (onToggle == null ? 0.0 : 28.0) +
         (trailing == null ? 0.0 : design.metrics.target);
@@ -816,15 +813,15 @@ class VaultSidebarGroup extends StatelessWidget {
         tooltip: path.isEmpty ? label : path,
         groupIndent: indent,
         leading: Container(
-          width: 32,
-          height: 32,
+          width: 28,
+          height: 28,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: design.palette[fill],
-            borderRadius: BorderRadius.circular(10),
+            shape: BoxShape.circle,
           ),
           child: recycleBin
-              ? Icon(Icons.delete_outline, size: 20, color: design.palette[ink])
+              ? Icon(Icons.delete_outline, size: 18, color: design.palette[ink])
               : Text(
                   label.characters.first,
                   style: design.typography.workspaceNavigation.copyWith(
@@ -984,8 +981,8 @@ class VaultTagFilterItem extends StatelessWidget {
     tooltip: tag == null ? '标签' : '标签：$tag',
     leading: _SidebarGlyph(
       Icons.label_outline,
-      KColorRole.workspaceMint,
-      KColorRole.onWorkspaceMint,
+      KColorRole.workspaceNavTeal,
+      null,
     ),
     title: Text(
       tag == null ? '标签' : '标签：$tag',
@@ -1001,33 +998,35 @@ class _SidebarGlyph extends StatelessWidget {
     this.fill,
     this.foreground, {
     this.glyph,
-    this.withPlus = false,
+    this.passwordGenerator = false,
   });
 
   final KEntryGlyph? glyph;
-  final bool withPlus;
+  final bool passwordGenerator;
 
   final IconData icon;
-  final KColorRole fill, foreground;
+  final KColorRole fill;
+  final KColorRole? foreground;
 
   @override
   Widget build(BuildContext context) {
     final palette = KDesign.of(context).palette;
+    final ink = foreground == null ? Colors.white : palette[foreground!];
     return Container(
-      width: 32,
-      height: 32,
+      width: 28,
+      height: 28,
       decoration: BoxDecoration(
         color: palette[fill],
-        borderRadius: BorderRadius.circular(KRadius.control),
+        shape: BoxShape.circle,
       ),
       child: Center(
         child: glyph == null
-            ? Icon(icon, size: 21, color: palette[foreground])
+            ? Icon(icon, size: 18, color: ink)
             : KEntryGlyphIcon(
                 glyph: glyph!,
-                withPlus: withPlus,
-                size: 21,
-                color: palette[foreground],
+                passwordGenerator: passwordGenerator,
+                size: 18,
+                color: ink,
               ),
       ),
     );

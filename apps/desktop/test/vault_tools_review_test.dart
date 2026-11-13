@@ -142,9 +142,7 @@ void main() {
     );
     await tester.tap(find.text('当前库'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('recent-info-other')));
-    await tester.pumpAndSettle();
-    final remove = find.byKey(const Key('remove-recent-vault'));
+    final remove = find.byKey(const ValueKey('remove-recent-vault-other'));
     await tester.tap(remove);
     await tester.pumpAndSettle();
     expect(find.text('无法移除最近记录，请重试。'), findsOneWidget);
@@ -154,9 +152,7 @@ void main() {
     expect(find.byKey(const ValueKey('recent-info-current')), findsOneWidget);
     expect(find.text('当前库'), findsOneWidget);
     expect(selected, isNull);
-    await tester.tap(find.byKey(const ValueKey('recent-info-current')));
-    await tester.pumpAndSettle();
-    await tester.tap(remove);
+    await tester.tap(find.byKey(const ValueKey('remove-recent-vault-current')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('recent-info-current')), findsNothing);
     expect(find.text('当前库'), findsOneWidget);

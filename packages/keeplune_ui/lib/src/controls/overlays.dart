@@ -168,31 +168,37 @@ class KAlertDialog extends AlertDialog {
 
 /// A single, in-place status surface for feedback that changes over time.
 class KStatusToast extends StatelessWidget {
-  const KStatusToast({super.key, required this.message, this.source});
+  const KStatusToast({super.key, required this.message, this.detail});
 
   final String message;
-  final String? source;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
     final design = _design(context);
     final style = design.typography.body.copyWith(color: design.surface);
     return IgnorePointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: design.text,
-          borderRadius: BorderRadius.circular(KRadius.notice),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (source case final title?)
-                Text(title, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(message, style: style),
-            ],
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: design.text,
+              borderRadius: BorderRadius.circular(KRadius.notice),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Wrap(
+                spacing: 14,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(message, style: style, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  if (detail case final value?) Text(value, style: style),
+                ],
+              ),
+            ),
           ),
         ),
       ),

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-import 'platform/contracts.dart';
+import 'platform/contracts.dart' show RecentVaultLocation;
 
 class VaultInfoButton extends StatefulWidget {
   const VaultInfoButton({
@@ -14,7 +14,6 @@ class VaultInfoButton extends StatefulWidget {
     this.filename,
     this.accessExplanation,
     this.beside = false,
-    this.onRemoveRecent,
     this.enabled = true,
   });
 
@@ -22,7 +21,6 @@ class VaultInfoButton extends StatefulWidget {
   final RecentVaultLocation? location;
   final String? filename, accessExplanation;
   final bool beside, enabled;
-  final Future<void> Function()? onRemoveRecent;
 
   @override
   State<VaultInfoButton> createState() => _VaultInfoButtonState();
@@ -32,24 +30,7 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
   final portal = OverlayPortalController();
   final triggerFocus = FocusNode();
   final closeFocus = FocusNode();
-  bool open = false, removing = false;
-  String? error;
-
-  Future<void> removeRecent() async {
-    if (removing) return;
-    setState(() {
-      removing = true;
-      error = null;
-    });
-    try {
-      await widget.onRemoveRecent!();
-      if (mounted) close();
-    } on PlatformFailure catch (failure) {
-      if (mounted) setState(() => error = failure.message);
-    } finally {
-      if (mounted) setState(() => removing = false);
-    }
-  }
+  bool open = false;
 
   void toggle() {
     if (open) {
@@ -59,7 +40,6 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
     portal.show();
     setState(() {
       open = true;
-      error = null;
     });
   }
 
@@ -90,7 +70,7 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
         );
         const inset = 12.0;
         final viewport = layout.overlaySize;
-        final width = math.min(292.0, viewport.width - 2 * inset);
+        final width = math.min(320.0, viewport.width - 2 * inset);
         if (width <= 0 || viewport.height <= 2 * inset) {
           return const SizedBox.shrink();
         }
@@ -149,6 +129,7 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
           padding: EdgeInsets.zero,
           isSelected: open,
           onPressed: widget.enabled ? toggle : null,
+          style: kFieldIconStyle(context, expanded: open),
           icon: const Icon(Icons.info_outline, size: 17),
         ),
       ),
@@ -175,9 +156,23 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
           children: [
             Row(
               children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: design.palette[KColorRole.workspaceSky],
+                  ),
+                  child: Icon(
+                    Icons.lock_outline,
+                    size: 18,
+                    color: design.palette[KColorRole.onWorkspaceSky],
+                  ),
+                ),
+                const SizedBox(width: KSpace.sm),
                 Expanded(
                   child: Text(
-                    widget.beside ? widget.name : '密码库信息',
+                    widget.name,
                     style: design.typography.section.copyWith(
                       color: design.text,
                     ),
@@ -197,42 +192,33 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
               ],
             ),
             const SizedBox(height: KSpace.xs),
-            for (final (label, value) in [
-              ('文件名', widget.location?.filename ?? widget.filename),
-              ('所在目录', widget.location?.directory),
-              (
-                '格式版本',
-                widget.location?.format == null
-                    ? null
-                    : 'KDBX ${widget.location!.format}',
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: design.input,
+                borderRadius: BorderRadius.circular(KRadius.control),
               ),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: KSpace.xs),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 66,
-                      child: Text(
-                        label,
-                        style: design.typography.caption.copyWith(
-                          color: design.secondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: KSpace.xs),
-                    Expanded(
-                      child: Text(
-                        value ?? '未知',
-                        style: design.typography.caption.copyWith(
-                          color: design.text,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _fact(
+                    design,
+                    '文件名',
+                    widget.location?.filename ?? widget.filename,
+                  ),
+                  Divider(height: 1, color: design.separator),
+                  _fact(design, '所在目录', widget.location?.directory),
+                  Divider(height: 1, color: design.separator),
+                  _fact(
+                    design,
+                    '格式版本',
+                    widget.location?.format == null
+                        ? null
+                        : 'KDBX ${widget.location!.format}',
+                    version: true,
+                  ),
+                ],
               ),
+            ),
             if (widget.accessExplanation case final message?)
               Text(
                 message,
@@ -240,25 +226,55 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
                   color: design.secondary,
                 ),
               ),
-            if (widget.onRemoveRecent != null) ...[
-              Divider(color: design.separator),
-              if (error case final message?)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(message, style: TextStyle(color: design.danger)),
-                ),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: KTextAction(
-                  key: const Key('remove-recent-vault'),
-                  onPressed: removing ? null : removeRecent,
-                  child: Text(removing ? '正在移除…' : '从最近打开中移除'),
-                ),
-              ),
-            ],
           ],
         ),
       ),
     ),
   );
+  Widget _fact(
+    KDesign design,
+    String label,
+    String? value, {
+    bool version = false,
+  }) {
+    final caption = Text(
+      label,
+      style: design.typography.caption.copyWith(color: design.secondary),
+    );
+    final content = Text(
+      value ?? '未知',
+      style: design.typography.caption.copyWith(
+        color: version && value != null
+            ? design.palette[KColorRole.onWorkspaceMint]
+            : design.text,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      child: version
+          ? Row(
+              children: [
+                Expanded(child: caption),
+                if (value == null)
+                  content
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: design.palette[KColorRole.workspaceMint],
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: content,
+                  ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [caption, const SizedBox(height: 3), content],
+            ),
+    );
+  }
 }

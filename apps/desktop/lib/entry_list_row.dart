@@ -39,6 +39,8 @@ class EntryListPane extends StatelessWidget {
     Object? scrollIdentity,
     VoidCallback? onAll,
     VoidCallback? onCreate,
+    VoidCallback? onEmptyRecycle,
+    bool inRecycleBin = false,
     VoidCallback? onFavorites,
     String? tag,
     String? error,
@@ -55,6 +57,7 @@ class EntryListPane extends StatelessWidget {
     final content = EntryListContent(
       scrollIdentity: scrollIdentity,
       searching: search.text.isNotEmpty,
+      inRecycleBin: inRecycleBin,
       loading: loading,
       section: section,
       error: error,
@@ -68,7 +71,7 @@ class EntryListPane extends StatelessWidget {
           entry: entry,
           selected: isSelected,
           compact: compact,
-          favorite: favorites.contains(entry['id']),
+          favorite: !inRecycleBin && favorites.contains(entry['id']),
           iconAccess: iconAccess,
           onTap: onSelect == null ? null : () => onSelect(entry),
         );
@@ -89,6 +92,8 @@ class EntryListPane extends StatelessWidget {
         onSort: onSort,
         onAll: onAll,
         onCreate: onCreate,
+        onEmptyRecycle: onEmptyRecycle,
+        inRecycleBin: inRecycleBin,
         onFavorites: onFavorites,
       ),
       content: wrapContent?.call(content) ?? content,
@@ -240,6 +245,7 @@ class EntryListContent extends StatelessWidget {
     super.key,
     required this.loading,
     this.searching = false,
+    this.inRecycleBin = false,
     this.scrollIdentity,
     required this.section,
     this.error,
@@ -249,7 +255,7 @@ class EntryListContent extends StatelessWidget {
     required this.buildRow,
   });
 
-  final bool loading, searching;
+  final bool loading, searching, inRecycleBin;
   final Object? scrollIdentity;
   final VaultNavigationSection section;
   final String? error;
@@ -282,7 +288,7 @@ class EntryListContent extends StatelessWidget {
           ? '没有搜索结果'
           : section == VaultNavigationSection.favorites
           ? '没有收藏条目'
-          : '暂无条目';
+          : inRecycleBin ? '回收站为空' : '暂无条目';
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(KSpace.lg),

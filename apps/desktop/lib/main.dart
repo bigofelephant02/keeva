@@ -180,6 +180,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final entryListFocus = FocusNode();
   final inspectorActionFocus = FocusNode();
   Timer? timer;
+  Timer? recycleNoticeTimer;
+  ({BridgeUnlockState session, String message, VoidCallback? undo})? recycleNotice;
   String? error;
   final entrySelection = WorkspaceEntrySelection();
   String? get selected => entrySelection.id;
@@ -202,6 +204,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     groupLocationNode,
     fallbackName: selectedDetail?.location?.name,
   );
+
+  bool get inRecycleBin => groupIndex[selectedGroup]?['recycle_bin'] == true;
 
   bool get recycledGroup =>
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
@@ -860,7 +864,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> dispatchUndoRedo(bool redo) async {
+  Future<void> dispatchUndoRedo(bool redo, {BridgeStructuralHistory? expected}) async {
+    if (expected != null &&
+        (textUndoFocus || secureUndoFocus || workspaceOpen ||
+          !identical(structuralHistorySession, token) || structuralHistory != expected)) return;
     if (!undoEnabled(redo)) return;
     if (textUndoFocus) {
       if (redo) {
@@ -1413,6 +1420,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     FocusManager.instance.removeListener(undoFocusChanged);
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
+    recycleNoticeTimer?.cancel();
     entryList.reset();
     entrySelection.clear();
     inspector.reset();
@@ -2319,6 +2327,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         workspaceFields = [
           for (final field in draft.fields)
             EntryDraftField(field.name, field.protected, field.value),
+          if (!draft.fields.any((field) => field.name == 'Title'))
+            EntryDraftField('Title', false, '', isNew: true),
         ];
         workspaceGroup = detail.location?.group;
         workspaceInitialGroup = workspaceGroup;
@@ -3502,103 +3512,146 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : group == null
           ? '条目'
           : '分组';
-      late final DialogRoute<bool> route;
-      final confirmation = recycleMutationDialog(
-        title: '$label$target？',
-        label: label,
-        emptyBin: kind == 'empty_recycle_bin',
-        permanent: permanent,
-        restoring: restoring,
-        group: group != null,
-        recycleDisabled: disabled,
-        isCurrent: () => valid() && matchesSelection() && route.isActive,
-        isStaged: () => staged,
-        retryBlocked: () => coordinator.retryBlocked,
-        onConflict: () => conflict = true,
-        confirm: (isCurrent) async {
-          if (trashOnly && !staged) {
-            final state = await readRecycleBinPolicy(
-              session: current,
-              read: access.settings,
-              isCurrent: isCurrent,
-              trashOnly: true,
-            );
-            if (state == null) return MutationSaveResult.revoked;
-            if (state.disabled != disabled || state.revision != confirmedRevision) {
-              throw PlatformException(
-                code: 'core_10',
-                message: '密码库已改变，请关闭后重新确认操作。',
-              );
-            }
-          }
-          void onStaged(bool _) {
-            staged = true;
-            if (publishMutationReceipt(coordinator.receipt, current)) {
-              setState(() => dirty = true);
-            }
-          }
-          void onCommitted(BridgeSaveState result) {
-            coordinator.recordAccepted(result, onStaged);
-          }
-          return coordinator.run(
-            staged: staged,
+      Future<MutationSaveResult> commit(bool Function() isCurrent) async {
+        if (trashOnly && !staged) {
+          final state = await readRecycleBinPolicy(
+            session: current,
+            read: access.settings,
             isCurrent: isCurrent,
-            submit: () => kind == 'empty_recycle_bin'
-                ? submitVaultMutation(current, (workspace, sessionCurrent) =>
-                    workspace.emptyRecycleBin(
-                      expectedRevision: confirmedRevision,
-                      isCurrent: sessionCurrent,
-                      isCommandCurrent: isCurrent,
-                      onCommitted: onCommitted,
-                    ), isCommandCurrent: isCurrent)
-                : group == null
-                ? submitEntryMutation(current, BridgeEntryMutation(
-                    kind: switch (kind) {
-                      'trash_entry' => BridgeEntryMutationKind.trash,
-                      'restore_entry' => BridgeEntryMutationKind.restore,
-                      'delete_entry' => BridgeEntryMutationKind.delete,
-                      _ => throw StateError('Unsupported entry operation: $kind'),
-                    },
-                    id: id!,
-                    tags: const [],
-                  ), expectedRevision: confirmedRevision,
-                    isCommandCurrent: isCurrent, onCommitted: onCommitted)
-                : submitGroupMutation(current, BridgeGroupMutation(
-                    kind: switch (kind) {
-                      'trash_group' => BridgeGroupMutationKind.trash,
-                      'restore_group' => BridgeGroupMutationKind.restore,
-                      'delete_group' => BridgeGroupMutationKind.delete,
-                      _ => throw StateError('Unsupported group operation: $kind'),
-                    },
-                    id: id,
-                  ), expectedRevision: confirmedRevision,
-                    isCommandCurrent: isCurrent, onCommitted: onCommitted),
-            save: (revision) => saveBoundSession(
-              current,
-              expectedRevision: revision,
-              isCommandCurrent: isCurrent,
-            ),
-            onStaged: onStaged,
+            trashOnly: true,
           );
-        },
-      );
-      route = DialogRoute<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialog) {
-          editorContext = dialog;
-          return confirmation;
-        },
-      );
-      await Navigator.of(context).push(route);
-      await route.completed;
+          if (state == null) return MutationSaveResult.revoked;
+          if (state.disabled != disabled || state.revision != confirmedRevision) {
+            throw PlatformException(
+              code: 'core_10',
+              message: '密码库已改变，请关闭后重新确认操作。',
+            );
+          }
+        }
+        void onStaged(bool _) {
+          staged = true;
+          if (publishMutationReceipt(coordinator.receipt, current)) {
+            setState(() => dirty = true);
+          }
+        }
+        void onCommitted(BridgeSaveState result) {
+          coordinator.recordAccepted(result, onStaged);
+        }
+        return coordinator.run(
+          staged: staged,
+          isCurrent: isCurrent,
+          submit: () => kind == 'empty_recycle_bin'
+              ? submitVaultMutation(current, (workspace, sessionCurrent) =>
+                  workspace.emptyRecycleBin(
+                    expectedRevision: confirmedRevision,
+                    isCurrent: sessionCurrent,
+                    isCommandCurrent: isCurrent,
+                    onCommitted: onCommitted,
+                  ), isCommandCurrent: isCurrent)
+              : group == null
+              ? submitEntryMutation(current, BridgeEntryMutation(
+                  kind: switch (kind) {
+                    'trash_entry' => BridgeEntryMutationKind.trash,
+                    'restore_entry' => BridgeEntryMutationKind.restore,
+                    'delete_entry' => BridgeEntryMutationKind.delete,
+                    _ => throw StateError('Unsupported entry operation: $kind'),
+                  },
+                  id: id!,
+                  tags: const [],
+                ), expectedRevision: confirmedRevision,
+                  isCommandCurrent: isCurrent, onCommitted: onCommitted)
+              : submitGroupMutation(current, BridgeGroupMutation(
+                  kind: switch (kind) {
+                    'trash_group' => BridgeGroupMutationKind.trash,
+                    'restore_group' => BridgeGroupMutationKind.restore,
+                    'delete_group' => BridgeGroupMutationKind.delete,
+                    _ => throw StateError('Unsupported group operation: $kind'),
+                  },
+                  id: id,
+                ), expectedRevision: confirmedRevision,
+                  isCommandCurrent: isCurrent, onCommitted: onCommitted),
+          save: (revision) => saveBoundSession(
+            current,
+            expectedRevision: revision,
+            isCommandCurrent: isCurrent,
+          ),
+          onStaged: onStaged,
+        );
+      }
+
+      final direct = group == null && !permanent;
+      final entryTitle = group?['name'] as String? ?? selectedTitle ?? '条目';
+      var saved = false;
+      if (direct) {
+        try {
+          saved = await commit(() => valid() && matchesSelection()) == MutationSaveResult.saved;
+        } on PlatformException {
+          if (!staged) rethrow;
+        }
+      }
+      if (!saved && (!direct || staged) && valid()) {
+        late final DialogRoute<bool> route;
+        final confirmation = recycleMutationDialog(
+          title: '$label$target？',
+          subject: kind == 'empty_recycle_bin' ? null : entryTitle,
+          label: label,
+          emptyBin: kind == 'empty_recycle_bin',
+          recycledEntryCount: kind == 'empty_recycle_bin'
+              ? groupList.recycledEntryCountAt(confirmedRevision)
+              : null,
+          permanent: permanent,
+          restoring: restoring,
+          group: group != null,
+          recycleDisabled: disabled,
+          isCurrent: () => valid() && matchesSelection() && route.isActive,
+          isStaged: () => staged,
+          retryBlocked: () => coordinator.retryBlocked,
+          onConflict: () => conflict = true,
+          confirm: commit,
+        );
+        route = DialogRoute<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialog) {
+            editorContext = dialog;
+            return confirmation;
+          },
+        );
+        saved = await Navigator.of(context).push(route) ?? false;
+        await route.completed;
+      }
       if (valid() && staged) {
         setState(() {
           clearSelection();
-          navigationController.clearGroup();
         });
         await loadGroups();
         if (valid()) await page(0);
+      }
+      if (saved && valid()) {
+        await refreshStructuralHistory();
+        if (valid()) {
+          final history = structuralHistory;
+          final undo = group == null && !restoring && !permanent &&
+              history?.canUndo == true &&
+              history?.undoKind == BridgeStructuralActionKind.entryTrash;
+          recycleNoticeTimer?.cancel();
+          setState(() {
+            recycleNotice = (
+              session: current,
+              message: kind == 'empty_recycle_bin' ? '回收站已清空' :
+                  restoring ? '已恢复「$entryTitle」' :
+                  permanent ? '已永久删除「$entryTitle」' : '已将「$entryTitle」移入回收站',
+              undo: undo ? () {
+                if (!sameSession()) return;
+                setState(() => recycleNotice = null);
+                unawaited(dispatchUndoRedo(false, expected: history));
+              } : null,
+            );
+          });
+          recycleNoticeTimer = Timer(Duration(seconds: undo ? 8 : 3), () {
+            if (mounted) setState(() => recycleNotice = null);
+          });
+        }
       }
     } on PlatformException catch (e) {
       if (valid()) setState(() => failure(e));
@@ -4319,9 +4372,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               ? EntryAvatar(
                   title: workspaceTemplate.label,
                   entryType: workspaceTemplate.name,
-                  size: 62,
+                  size: 56,
                 )
-              : entryIcon(size: 62),
+              : entryIcon(size: 56),
           creating: workspaceCreating,
           saving: workspaceSaving,
           staged: workspaceStaged,
@@ -4362,6 +4415,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onRedo: () => unawaited(commands.invoke(AppCommand.redoDraft)),
           onDraftChanged: recordWorkspaceChange,
           onAddTotp: addWorkspaceTotp,
+          offerTotp: workspaceCreating
+              ? workspaceTemplate == EntryTemplate.login
+              : switch (selectedEntrySummary?['entryType']) {
+                  'login' => true,
+                  null => selectedEntrySummary?['iconIndex'] == 0 ||
+                      (selectedEntrySummary?['iconIndex'] == null &&
+                          workspaceFields.any((field) => field.name == 'Password')),
+                  _ => false,
+                },
           attachments: workspaceAttachments,
           attachmentTotal: workspaceAttachmentTotal,
           loadingMoreAttachments: loadingMoreWorkspaceAttachments,
@@ -4436,8 +4498,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final palette = KDesign.of(context).palette;
     final lockButton = DecoratedBox(
       decoration: BoxDecoration(
-        color: palette[KColorRole.workspaceLock],
-        borderRadius: BorderRadius.circular(10),
+        color: palette[KColorRole.workspaceSky],
+        shape: BoxShape.circle,
       ),
       child: SizedBox(
         width: 36,
@@ -4445,8 +4507,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         child: KIconButton(
           key: const Key('lock'),
           tooltip: '锁定密码库',
-          icon: const Icon(Icons.lock_outline, size: 20),
-          color: palette[KColorRole.onWorkspaceLock],
+          icon: const Icon(Icons.lock_outline, size: 18),
+          color: palette[KColorRole.onWorkspaceSky],
           onPressed: commands.callback(AppCommand.lock),
         ),
       ),
@@ -4542,7 +4604,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Widget entryListPane(VaultWorkspaceLayout layout, VoidCallback? onGroups) {
     final shown = entries;
+    final bin = selectedGroup;
+    final binGroup = groupList.index[bin];
+    final emptyRequest = bin == null ? null :
+        GroupOperationRequest(bin, GroupOperation.emptyRecycleBin);
     return EntryListPane.workspace(
+      inRecycleBin: inRecycleBin,
+      onEmptyRecycle: inRecycleBin && binGroup != null &&
+          (binGroup.entries > BigInt.zero || binGroup.hasChildren) &&
+          emptyRequest != null && canPerformGroupOperation(emptyRequest)
+          ? () => unawaited(commands.invokeArgument(groupOperationCommand, emptyRequest))
+          : null,
       onGroups: onGroups,
       leading: layout.narrow
           ? null
@@ -4607,6 +4679,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     title: title,
     commands: commands,
     notices: [
+      if (recycleNotice case (session: final session, message: final message, undo: final undo)
+          when identical(session, token))
+        VaultWorkspaceNotice(
+          message,
+          inlineAction: undo == null ? null : (label: '撤销', run: undo),
+        ),
       if (_vaultEntry.feedback()
           case (message: final String message, canReselect: final canReselect))
         VaultWorkspaceNotice(
