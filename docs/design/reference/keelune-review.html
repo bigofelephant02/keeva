@@ -157,7 +157,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .row-star { color:var(--gold); flex:none; margin-left:5px; }.row-star svg { width:19px; height:19px; fill:currentColor; stroke-width:1.2; }
 .list-footer { color:var(--secondary); font-size:12px; padding:9px 8px 0; }
 .detail { padding:20px; overflow-y:auto; min-width:0; }
-.text-action { height:36px; padding:0 12px; border-radius:9px; background:var(--action); font-size:14px; }
+.text-action { height:36px; padding:0 12px; border-radius:9px; background:var(--action); font-size:14px; font-weight:600; }
 .favorite[aria-pressed=true] { background:#fff4d8; color:var(--gold); }.favorite[aria-pressed=true] svg { fill:currentColor; stroke-width:1.2; }
 .detail-identity { min-width:0; flex:1; }.detail-identity h2 { overflow-wrap:anywhere; }.location { margin-top:6px; display:flex; gap:6px; align-items:center; }.location svg { width:14px; height:14px; }
 .url { color:var(--blue); }.modified { font-size:12px; color:var(--secondary); margin-top:18px; }
@@ -251,9 +251,20 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-section + .editor-section { border-top:1px solid var(--line); padding-top:17px; margin-top:18px; }
 .editor-section-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; min-height:36px; margin-bottom:9px; }
 .editor-section-head h3 { margin:0; font-size:15px; font-weight:650; }
-.editor-add { min-height:34px; border-radius:8px; display:inline-flex; align-items:center; gap:5px; background:var(--selection); color:var(--blue); padding:0 9px; font-size:13px; font-weight:550; }
-.editor-add:hover { background:#d4edff; }
-.editor-add svg,.editor-quiet svg { width:16px; height:16px; }
+.tinted-action {
+  --action-background:var(--selection);
+  --action-foreground:var(--blue);
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:34px; padding:0 10px; border:0; border-radius:8px;
+  background:var(--action-background); color:var(--action-foreground);
+  font-size:13px; font-weight:600; white-space:nowrap;
+}
+.tinted-action.mint,.tinted-action.amber { --action-background:var(--tile); --action-foreground:var(--tone); }
+.tinted-action svg,.editor-quiet svg { width:16px; height:16px; }
+.tinted-action:hover:enabled,.tinted-action[aria-expanded=true] {
+  background:color-mix(in srgb, var(--action-background) 92%, var(--action-foreground));
+}
+.tinted-action:disabled { opacity:1; background:var(--action); color:var(--secondary); }
 .editor-quiet { min-height:34px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:5px; color:var(--blue); padding:0 8px; font-size:13px; }
 .editor-quiet:hover,.editor-icon:hover:not(:disabled) { background:var(--editor-hover); }
 .editor-row { grid-template-columns:88px minmax(0,1fr); margin-bottom:9px; }
@@ -318,7 +329,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
   .workspace.editing { min-height:0; height:auto; flex:1; }
   .workspace.editing .detail { padding:14px 14px 0; }
   .editor-dialog .tag-option,.editor-choice-list button,.editor-quiet { min-height:44px; }
-  .editor-add { min-height:44px; }
+  .tinted-action { min-height:44px; }
 }
 .entry-shell { --editor-border:#dfe5ef; --editor-hover:#edf4fa; --danger:#a12b42; }
 .detail.entry-view { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; }
@@ -331,8 +342,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-shell .editor-section + .editor-section { border:0; padding-top:0; margin-top:18px; }
 .entry-shell .editor-section-head { margin-bottom:5px; }
 .entry-shell .field-tools { display:flex; align-items:center; gap:5px; }
-.entry-shell .editor-add { color:var(--blue); background:transparent; padding-inline:8px; }
-.entry-shell .editor-add:hover,.entry-shell .editor-add[aria-expanded=true] { background:var(--selection); }
 .entry-shell .manage-fields[aria-pressed=true] { color:var(--blue); background:var(--selection); }
 .entry-fields-card { border:1px solid var(--editor-border); border-radius:12px; padding:0 12px; }
 .entry-fields-card:empty { display:none; }
@@ -354,11 +363,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-shell .reading-select { background:var(--surface); }
 .entry-shell .reading-select span { white-space:normal; }
 .entry-shell .editor-associated { border-color:var(--editor-border); }
-.entry-shell .editor-associated .editor-quiet { padding-inline:10px; }
-.entry-shell .editor-associated .feature-action { font-weight:600; }
-.entry-shell .feature-action[data-action="files"] { background:var(--amber); color:var(--amber-ink); }
-.entry-shell .feature-action[data-action="otp"] { background:var(--mint); color:var(--mint-ink); }
-.entry-shell .feature-action:hover { box-shadow:inset 0 0 0 1px currentColor; }
+.entry-shell .editor-associated .tinted-action { flex:none; }
 .entry-shell .editor-icon[data-action="generate"] { background:var(--mint); color:var(--mint-ink); }
 .entry-shell .editor-icon[data-action="generate"]:hover { background:#c9efeb; }
 .entry-shell .editor-quiet.danger { color:var(--danger); }
@@ -441,6 +446,8 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 .gen-actions button { min-height:38px; padding:0 11px; background:var(--g-soft); }
 .gen-actions button:hover:not(:disabled),.gen-dialog .gen-icon:hover { box-shadow:inset 0 0 0 1px var(--line); }
 .gen-actions button:disabled { opacity:.5; }
+.gen-actions #gen-refresh { color:var(--g-primary); background:var(--selection); font-weight:600; }
+.gen-actions #gen-copy:not(.primary-gen) { color:var(--mint-ink); background:var(--mint); font-weight:600; }
 .gen-actions #gen-copy.primary-gen,.gen-actions #gen-use { color:var(--g-on-primary); background:var(--g-primary); }
 @media (max-width:620px) { .gen-dialog button { min-height:44px; } }
 </style>
@@ -935,7 +942,7 @@ reset('many');
         <div class="editor-section-head">
           <h3 id="editor-fields-label">字段</h3>
           <div class="field-tools">
-            <button type="button" class="editor-add" data-action="fields" aria-controls="field-popover" aria-expanded="false"><span data-icon="plus"></span>添加字段</button>
+            <button type="button" class="tinted-action" data-action="fields" aria-controls="field-popover" aria-expanded="false"><span data-icon="plus"></span>添加字段</button>
             <button type="button" class="editor-icon manage-fields" data-action="manage-fields" aria-label="管理字段" title="管理字段" aria-pressed="false" data-icon="more"></button>
             <div class="field-popover" id="field-popover" popover aria-label="添加字段"></div>
           </div>
@@ -949,7 +956,7 @@ reset('many');
           <p class="editor-error" role="alert" hidden></p>
           <div class="group-dialog-actions">
             <button type="button" class="editor-quiet" data-action="cancel-custom">取消</button>
-            <button type="button" class="text-action confirm" data-action="apply-custom">添加</button>
+            <button type="button" class="tinted-action" data-action="apply-custom">添加</button>
           </div>
         </div>
       </section>
@@ -970,7 +977,7 @@ reset('many');
         <div class="editor-associated">
           <span class="nav-icon amber" data-icon="paperclip"></span>
           <div class="editor-item-copy"><strong>附件</strong><small id="editor-file-count" hidden></small></div>
-          <button type="button" class="editor-quiet feature-action" data-action="files"><span data-icon="plus"></span>添加附件</button>
+          <button type="button" class="tinted-action amber" data-action="files"><span data-icon="plus"></span>添加附件</button>
           <input id="editor-files-input" type="file" multiple hidden>
         </div>
         <ul id="editor-files" class="editor-files"></ul>
@@ -1316,7 +1323,7 @@ function editSelectedEntry(template) {
     find('#editor-otp').innerHTML = '<span class="nav-icon mint">' + svg('timer') +
       '</span><div class="editor-item-copy"><strong>一次性验证码</strong>' +
       (current.otp ? '<small>已设置</small>' : '') + '</div>' +
-      draftButton('otp',current.otp ? '更换' : '设置','editor-quiet feature-action') +
+      draftButton('otp',current.otp ? '更换' : '设置','tinted-action mint') +
       (current.otp ? draftButton('remove-otp','移除','editor-quiet danger') : '');
     const count = find('#editor-file-count');
     count.hidden = !current.files.length;
