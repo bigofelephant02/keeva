@@ -112,18 +112,22 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .nav-icon,.group-monogram { width:32px; height:32px; display:grid; place-items:center; flex:none; border-radius:10px; background:var(--tile); color:var(--tone); }
 .nav-icon svg { width:23px; height:23px; stroke-width:2; }
 .sky { --tile:#e2f3ff; --tone:#176399; }.rose { --tile:var(--rose); --tone:var(--rose-ink); }.mint { --tile:var(--mint); --tone:var(--mint-ink); }.amber { --tile:var(--amber); --tone:var(--amber-ink); }
-.nav-item[aria-pressed=true] .nav-icon { background:transparent; }
-.vault-tools { flex:none; margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
+.sidebar .nav-icon,.sidebar .group-monogram { width:28px; height:28px; border-radius:50%; }
+.sidebar .nav-icon { background:var(--nav-icon-fill); color:white; }
+.sidebar .nav-icon svg { width:17px; height:17px; stroke-width:2; }
+.navigation .sky { --nav-icon-fill:#2465db; }
+.navigation .rose { --nav-icon-fill:#c52961; }
+.navigation .mint { --nav-icon-fill:#077781; }
+.vault-tools { --nav-icon-fill:#138056; flex:none; margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
 .vault-tools .nav-item { min-height:44px; }
 .vault-tools .nav-label { font-weight:600; }
-.vault-tools .nav-icon { background:var(--mint); color:var(--mint-ink); }
 .count { margin-left:auto; color:var(--secondary); font-size:12px; }
 .group-heading { display:flex; align-items:center; justify-content:space-between; height:45px; padding:12px 6px 4px; color:var(--secondary); font-size:12px; flex:none; }
 .group-heading-actions { display:flex; align-items:center; gap:8px; }
 .group-add { display:grid; place-items:center; width:28px; height:28px; padding:0; border-radius:8px; }
 .group-add:hover { background:#edf1f6; color:var(--ink); }
 .group-add svg { width:18px; height:18px; }
-.group-monogram { font-size:15px; font-weight:600; }
+.group-monogram { background:#e9edf4; color:#475672; font-size:13px; font-weight:650; line-height:1; }
 .group-list { flex:1; min-height:0; overflow-y:auto; overflow-x:clip; }
 .group-list .nav-item { margin-bottom:6px; }
 .footer { padding:16px 4px 0; }
@@ -164,11 +168,10 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .row:hover { background:#f4f7fb; }.row[aria-pressed=true] { background:var(--selection); color:var(--blue); }
 .badge { width:39px; height:39px; border-radius:11px; display:grid; place-items:center; background:var(--tile); color:var(--tone); flex:none; }
 .badge .entry-art { width:72%; height:72%; stroke:none; color:inherit; }
-.badge.rose { --tile:#fce5ea; --tone:#b63e59; --art-light:#ffadbc; }
-.badge.mint { --tile:#ddf5f2; --tone:#147981; --art-light:#7addd1; }
-.badge.amber { --tile:#fff0d8; --tone:#a45015; --art-light:#ffc479; }
+.badge.rose { --tile:#fce5ea; --tone:#b63e59; }
+.badge.mint { --tile:#ddf5f2; --tone:#147981; }
+.badge.amber { --tile:#fff0d8; --tone:#a45015; }
 .entry-art .art-solid { fill:currentColor; }
-.entry-art .art-light { fill:var(--art-light); }
 .entry-art .art-cutout { fill:var(--tile); }
 .row-text { flex:1; min-width:0; }.entry-title { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:15px; }
 .row small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
@@ -955,7 +958,7 @@ reset('many');
         <button type="button" id="vault-info-trigger" class="icon-button vault-info-trigger" aria-label="密码库信息" aria-expanded="false" aria-controls="vault-info-panel" title="密码库信息"><svg aria-hidden="true"><use href="#icon-info"/></svg></button>
       </div>
       <nav class="navigation" aria-label="密码库导航">
-        <button class="nav-item sky" data-nav="all" aria-label="全部条目" aria-pressed="true" data-tip="全部条目"><span class="nav-icon" data-icon="key"></span><span class="nav-label">全部条目</span><span class="count" id="all-count"></span></button>
+        <button class="nav-item sky" data-nav="all" aria-label="全部条目" aria-pressed="true" data-tip="全部条目"><span class="nav-icon" data-icon="vault"></span><span class="nav-label">全部条目</span><span class="count" id="all-count"></span></button>
         <button class="nav-item rose" data-nav="favorite" aria-label="收藏" aria-pressed="false" data-tip="收藏"><span class="nav-icon" data-icon="star"></span><span class="nav-label">收藏</span><span class="count" id="favorite-count"></span></button>
         <button class="nav-item mint" data-nav="tags" aria-label="标签" aria-pressed="false" data-tip="标签"><span class="nav-icon" data-icon="tag"></span><span class="nav-label">标签</span></button>
       </nav>
@@ -1087,7 +1090,7 @@ reset('many');
 'use strict';
 const $ = s => document.querySelector(s);
 const glyphs = {
- key:'<circle cx="7.75" cy="7.75" r="4.75"/><path d="m11.1 11.1 9.65 9.65m-5.5-5.5 2.5-2.5m.5 5.5 2.5-2.5"/>',
+ vault:'<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="11.5" cy="12" r="3"/><path d="M17.5 9.5v5"/>',
  star:'<path d="m12 2.8 2.9 5.9 6.5 1-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-1z"/>',
  tag:'<path d="M3 4a1 1 0 0 1 1-1h6l10.4 10.4a1.4 1.4 0 0 1 0 2l-5 5a1.4 1.4 0 0 1-2 0L3 10zM7.5 7.5h.01"/>',
  folder:'<path d="M2.75 7a2 2 0 0 1 2-2H10l2 2h7.25a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H4.75a2 2 0 0 1-2-2z"/>',
@@ -1117,7 +1120,7 @@ function drawIcons(root){
 }
 drawIcons(document);
 // Independent synthetic fixtures; titleKey demonstrates the existing pinyin grouping.
-const groups=[{id:'work',name:'工作',tone:'amber'},{id:'empty',name:'空分组',tone:'mint'}];
+const groups=[{id:'work',name:'工作'},{id:'empty',name:'空分组'}];
 const entries=[
  {id:1,title:'Atlas 账号',titleKey:'ATLAS',icon:'key',tone:'rose',favorite:true,created:'2026-11-08',modified:'2026-11-11',tag:'个人'},
  {id:2,title:'Aurora 控制台',titleKey:'AURORA',icon:'key',tone:'mint',favorite:false,created:'2026-10-24',modified:'2026-11-09',tag:'工作'},
@@ -1136,33 +1139,31 @@ const entries=[
 const state={section:'all',active:1,order:'title',descending:false,query:'',access:$('#access').value};
 let noticeTimer;
 const entryArt = {
-  key: `<g transform="rotate(37 10 11)">
+  key: `<g transform="translate(2 1) rotate(37 10 11)">
     <path class="art-solid" d="M13 8.5h15.1a1.6 1.6 0 0 1 1.6 1.6v2.2a1.1 1.1 0 0 1-1.1 1.1H27v2.2a1.1 1.1 0 0 1-1.1 1.1h-2.3a1 1 0 0 1-1-1v-2.3H20v1.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1.5h-3z"/>
-    <path class="art-light" d="M15 8.5h13.1a1.6 1.6 0 0 1 1.6 1.6v.7H15z"/>
     <circle class="art-solid" cx="10" cy="11" r="8.3"/>
     <circle class="art-cutout" cx="10" cy="11" r="3.35"/>
   </g>`,
   card: `<rect class="art-solid" x="2" y="6" width="28" height="20" rx="5"/>
-    <path class="art-light" d="M2 11a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v2H2z"/>
+    <rect class="art-cutout" x="6" y="11" width="20" height="2.4" rx="1.2"/>
     <rect class="art-cutout" x="7" y="17" width="7" height="4.4" rx="1.4"/>
-    <rect class="art-light" x="21" y="19" width="4" height="2.4" rx="1.2"/>`,
-  note: `<path class="art-solid" d="M8 3h12.2L27 9.8V25a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"/>
-    <path class="art-light" d="M20.2 3 27 9.8h-4.8a2 2 0 0 1-2-2z"/>
+    <rect class="art-cutout" x="21" y="19" width="4" height="2.4" rx="1.2"/>`,
+  note: `<g transform="translate(.75 0)"><path class="art-solid" d="M8 3h12.2L27 9.8V25a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"/>
+    <path class="art-cutout" d="M20 4.5 25.5 10H22a2 2 0 0 1-2-2z"/>
     <rect class="art-cutout" x="9" y="14" width="13" height="2.6" rx="1.3"/>
-    <rect class="art-light" x="9" y="20" width="9" height="2.6" rx="1.3"/>`,
+    <rect class="art-cutout" x="9" y="20" width="9" height="2.6" rx="1.3"/></g>`,
   identity: `<rect class="art-solid" x="2" y="6" width="28" height="21" rx="5"/>
-    <rect class="art-light" x="12" y="3" width="8" height="6" rx="2"/>
+    <rect class="art-solid" x="12" y="3" width="8" height="6" rx="2"/>
     <circle class="art-cutout" cx="10" cy="14" r="3"/>
     <path class="art-cutout" d="M5 22a5 5 0 0 1 10 0v1H5z"/>
-    <rect class="art-light" x="18" y="13" width="8" height="2.5" rx="1.25"/>
-    <rect class="art-light" x="18" y="19" width="6" height="2.5" rx="1.25"/>`,
-  wifi: `<path class="art-solid" d="M2.2 9.5a21 21 0 0 1 27.6 0l-2.7 3.2a17 17 0 0 0-22.2 0z"/>
-    <path class="art-light" d="M7.5 15.7a13 13 0 0 1 17 0l-2.7 3.1a9 9 0 0 0-11.6 0z"/>
-    <path class="art-solid" d="M12.3 21.4a5.5 5.5 0 0 1 7.4 0L16 26z"/>`,
+    <rect class="art-cutout" x="18" y="13" width="8" height="2.5" rx="1.25"/>
+    <rect class="art-cutout" x="18" y="19" width="6" height="2.5" rx="1.25"/>`,
+  wifi: `<g transform="translate(0 1)"><path class="art-solid" d="M2.2 9.5a21 21 0 0 1 27.6 0l-2.7 3.2a17 17 0 0 0-22.2 0z"/>
+    <path class="art-solid" d="M7.5 15.7a13 13 0 0 1 17 0l-2.7 3.1a9 9 0 0 0-11.6 0z"/>
+    <path class="art-solid" d="M12.3 21.4a5.5 5.5 0 0 1 7.4 0L16 26z"/></g>`,
   terminal: `<rect class="art-solid" x="2" y="5" width="28" height="22" rx="5"/>
-    <path class="art-light" d="M2 10a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v1H2z"/>
-    <path class="art-cutout" d="m8.5 13 5.5 4.5L8.5 22 7 20l3.1-2.5L7 15z"/>
-    <rect class="art-light" x="16" y="19.5" width="8" height="2.5" rx="1.25"/>`,
+    <path class="art-cutout" d="m8.5 11.5 5.5 4.5-5.5 4.5L7 18.5l3.1-2.5L7 13.5z"/>
+    <rect class="art-cutout" x="16" y="18" width="8" height="2.5" rx="1.25"/>`,
 };
 const badge = (entry, variant = '') =>
   `<span class="badge ${entry.tone} ${variant}"><svg class="entry-art" viewBox="0 0 32 32" aria-hidden="true">${entryArt[entry.icon]}</svg></span>`;
@@ -1173,7 +1174,7 @@ function renderGroups(){
  $('#group-count').textContent=groups.length;
  const groupButtons=groups.map(group=>{
    const button=document.createElement('button');
-   button.className=`nav-item ${group.tone}`;
+   button.className='nav-item';
    button.dataset.nav=group.id;
    button.dataset.tip=group.name;
    button.setAttribute('aria-pressed',String(state.section===group.id));
@@ -1832,7 +1833,7 @@ groupForm.onsubmit=event=>{
  const name=groupName.value.trim();
  if(!name || state.access!=='write')return;
  const id=`group-${groups.length + 1}`;
- groups.push({id,name,tone:'amber'});
+ groups.push({id,name});
  state.section=id;
  state.query='';
  $('#query').value='';
