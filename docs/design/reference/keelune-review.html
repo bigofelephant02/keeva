@@ -473,8 +473,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .field-popover button { width:100%; min-height:34px; padding:4px 8px; display:flex; align-items:center; gap:7px; border-radius:6px; text-align:start; font-size:13px; }
 .field-popover button:hover,.field-popover button:focus-visible { background:var(--selection); color:var(--blue); outline-offset:-2px; }
 .field-popover svg { width:16px; height:16px; color:var(--blue); }
-.editor-title-row { display:flex; align-items:center; gap:6px; }
-.editor-title-row .editor-title { min-width:0; }
 .entry-shell .editor-row .field-manage-action { height:32px; min-height:32px; }
 @container editor (max-width:480px) {
   .entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr); min-height:0; }
@@ -1101,7 +1099,7 @@ reset('many');
       <header class="editor-identity">
         <span id="editor-badge"></span>
         <div class="detail-identity">
-          <h2 class="editor-title-row"><textarea rows="1" class="editor-title" name="title" aria-label="条目标题" placeholder="条目标题" aria-describedby="editor-title-error"></textarea><span class="entry-title-value" id="editor-no-title" hidden>无标题</span><span id="editor-title-action"></span></h2>
+          <h2><textarea rows="1" class="editor-title" name="title" aria-label="条目标题" placeholder="条目标题" aria-describedby="editor-title-error" required></textarea><span class="entry-title-value" id="editor-no-title" hidden>无标题</span></h2>
           <p class="editor-error" id="editor-title-error" hidden>请输入条目标题。</p>
           <small class="location"><span data-icon="folder"></span><span id="editor-location"></span></small>
         </div>
@@ -1693,6 +1691,9 @@ function editSelectedEntry(template) {
     otp: entry?.otp ?? false,
     files: entry?.files ?? [],
   };
+  if (!initial.fields.some(field => field.key === 'title')) {
+    initial.fields = [makeField('title', entry?.title || ''), ...initial.fields];
+  }
   let current = structuredClone(initial);
   const undo = [], redo = [], visible = new Set();
   let previousInput = null;
@@ -1721,20 +1722,14 @@ function editSelectedEntry(template) {
     find('[data-action=undo]').disabled = !undo.length;
     find('[data-action=redo]').disabled = !redo.length;
     find('#editor-location').textContent = locationName(current.group);
-    if (!titleField() || titleField().value.trim()) {
+    if (titleField().value.trim()) {
       find('#editor-title-error').hidden = true;
       title.removeAttribute('aria-invalid');
     }
   }
   function renderEditor() {
-    title.hidden = !titleField() || titleField().removed;
-    title.value = titleField()?.value || '';
-    find('#editor-no-title').hidden = Boolean(titleField() && !titleField().removed);
+    title.value = titleField().value;
     const fields = baseFields();
-    const draftTitle = titleField();
-    find('#editor-title-action').innerHTML = !draftTitle ? '' : draftTitle.removed
-      ? fieldAction(draftTitle,'restore-field','撤销')
-      : fieldAction(draftTitle,'remove-field','移除');
     find('#editor-fields').innerHTML = fields.map(fieldMarkup).join('');
     fields.forEach((field,index) => { if (!field.removed) find('#draft-field-' + index).value = field.value; });
     group.value = current.group;
@@ -1777,7 +1772,8 @@ function editSelectedEntry(template) {
   }
 
   function openAddFields() {
-    const options = Object.entries(standardFields).filter(([key]) => !current.fields.some(field => field.key === key && !field.removed));
+    const options = Object.entries(standardFields).filter(([key]) =>
+      key !== 'title' && !current.fields.some(field => field.key === key && !field.removed));
     if (!options.length) { customField(); return; }
     addMenu.innerHTML = [...options,['custom','自定义字段']].map(([key,label]) =>
       '<button type="button" data-add="' + key + '">' + svg('plus') + label + '</button>').join('');
@@ -2011,6 +2007,7 @@ function editSelectedEntry(template) {
       case 'edit-field': customField(button.dataset.key); break;
       case 'remove-field': {
         const key = button.dataset.key;
+        if (key === 'title') break;
         if (customKey === key) closeCustom();
         visible.delete(key);
         change(next => { next.fields.find(field => field.key === key).removed = true; });
@@ -2057,8 +2054,8 @@ function editSelectedEntry(template) {
     event.preventDefault();
     if (!custom.hidden) { applyCustom(); return; }
     if (!dirty()) return;
-    const titleValue = titleField()?.removed ? null : titleField()?.value.trim();
-    if (titleField() && !titleField().removed && !titleValue) {
+    const titleValue = titleField().value.trim();
+    if (!titleValue) {
       find('#editor-title-error').hidden = false;
       title.setAttribute('aria-invalid','true');
       title.focus();
@@ -2067,9 +2064,10 @@ function editSelectedEntry(template) {
     const now = new Date().toISOString().slice(0,10);
     const saved = entry || {id:nextEntryId++,
       icon:artwork.icon, tone:artwork.tone, favorite:false, created:now};
-    const fallbackTitle = titleValue || '无标题';
-    const titleKey = saved.title === fallbackTitle ? saved.titleKey : fallbackTitle.toUpperCase();
-    Object.assign(saved, current, {fields:current.fields.filter(field => !field.removed), title:fallbackTitle, titleKey, modified:now});
+    const titleKey = saved.title === titleValue ? saved.titleKey : titleValue.toUpperCase();
+    const fields = current.fields.filter(field => !field.removed)
+      .map(field => field.key === 'title' ? {...field,value:titleValue} : field);
+    Object.assign(saved, current, {fields, title:titleValue, titleKey, modified:now});
     for (const key of ['username','password','url','notes']) saved[key] = saved.fields.find(field => field.key === key)?.value;
     if (!entry) {
       entries.push(saved);
