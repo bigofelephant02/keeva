@@ -7,13 +7,13 @@
 <style>
 :root {
   --icon-neutral-container:#e9eef6; --icon-on-neutral-container:#465777;
-  --icon-blue:#2465db; --icon-blue-container:#dcecff; --icon-on-blue-container:#21518c;
-  --icon-rose:#c52961; --icon-rose-container:#ffdee8; --icon-on-rose-container:#a12850;
-  --icon-teal:#077781; --icon-teal-container:#d0f2ee; --icon-on-teal-container:#00666c;
-  --icon-green:#138056;
-  --icon-orange-container:#ffe8c7; --icon-on-orange-container:#8c430e;
+  --icon-blue:#2864d5; --icon-blue-container:#dcecff; --icon-on-blue-container:#21518c;
+  --icon-rose:#bd3260; --icon-rose-container:#f9e0e4; --icon-on-rose-container:#9b304b;
+  --icon-teal:#097565; --icon-teal-container:#d7eeec; --icon-on-teal-container:#116864;
+  --icon-orange-container:#f9e5cf; --icon-on-orange-container:#8e471b;
   --icon-on-fill:#fff;
   --icon-command-size:18px;
+  --entry-icon-radius-small:8px; --entry-icon-radius:10px; --entry-icon-radius-large:14px;
 }
 #access-view[data-theme=dark] {
   --icon-neutral-container:#333d52; --icon-on-neutral-container:#d3def6;
@@ -140,7 +140,8 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .navigation .sky { --nav-icon-fill:var(--icon-blue); }
 .navigation .rose { --nav-icon-fill:var(--icon-rose); }
 .navigation .mint { --nav-icon-fill:var(--icon-teal); }
-.vault-tools { --nav-icon-fill:var(--icon-green); flex:none; margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
+.vault-tools { flex:none; margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
+.vault-tools .nav-icon { --nav-icon-fill:var(--icon-neutral-container); color:var(--icon-on-neutral-container); }
 .vault-tools .nav-item { min-height:44px; }
 .vault-tools .nav-label { font-weight:600; }
 .count { margin-left:auto; color:var(--secondary); font-size:12px; }
@@ -189,7 +190,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .section-label { font-size:12px; font-weight:550; color:#77808e; margin:0; height:31px; padding:9px 8px 5px; line-height:17px; }
 .row { width:100%; min-height:55px; display:flex; align-items:center; gap:11px; padding:7px 8px; border-radius:11px; text-align:left; }
 .row:hover { background:#f4f7fb; }.row[aria-pressed=true] { background:var(--selection); color:var(--blue); }
-.badge { width:39px; height:39px; border-radius:50%; }
+.badge { width:39px; height:39px; border-radius:var(--entry-icon-radius); }
 .badge .entry-art { width:67%; height:67%; stroke:none; color:inherit; }
 .entry-art .art-solid { fill:currentColor; }
 .entry-art .art-cutout { fill:var(--icon-container); }
@@ -282,7 +283,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-editor,.editor-dialog { --editor-border:#dfe5ef; --editor-hover:#edf4fa; --danger:#a12b42; }
 .editor-scroll { padding-bottom:22px; }
 .editor-identity { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:13px; margin-bottom:24px; }
-.editor-identity .badge { width:56px; height:56px; }
+.editor-identity .badge { width:56px; height:56px; border-radius:var(--entry-icon-radius-large); }
 .editor-identity h2 { min-width:0; }
 .editor-identity .location { overflow-wrap:anywhere; }
 .editor-history { align-self:start; margin-top:1px; }
@@ -352,14 +353,14 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-dialog .selected-tags:empty { display:none; }
 .editor-dialog .selected-tags button { background:var(--mint); color:#12646b; border-radius:7px; padding:4px 8px; overflow-wrap:anywhere; }
 .editor-dialog .tag-empty { color:var(--secondary); font-size:13px; padding:8px; }
-.editor-dialog .template-mark { width:32px; height:32px; }
+.editor-dialog .template-mark { width:32px; height:32px; border-radius:var(--entry-icon-radius-small); }
 .editor-dialog .editor-error { margin-top:8px; }
 .workspace.editing .detail { padding-bottom:0; }
 @container editor (max-width:420px) {
   .editor-row { grid-template-columns:minmax(0,1fr); }
   .editor-row:has(textarea) > label { margin-top:0; }
   .editor-identity { grid-template-columns:auto minmax(0,1fr); gap:9px 11px; margin-bottom:15px; }
-  .editor-identity .badge { width:48px; height:48px; }
+  .editor-identity .badge { width:48px; height:48px; border-radius:12px; }
   .editor-identity .editor-history { grid-column:1/-1; grid-row:1; }
   .editor-identity h2,.editor-title { font-size:22px; line-height:28px; }
   .editor-metadata { grid-template-columns:minmax(0,1fr); }
