@@ -103,7 +103,7 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 :scope {
   --hover:#edf1f6; --row-hover:#f4f7fb; --focus:#277cba; --control:#f7f9fc;
   --solid:#176399; --on-solid:#fff; --cancel:#e8f1f9; --on-cancel:#2c4e6c;
-  --favorite-bg:#fff4d8; --danger:#a12b42; --toast-bg:#20283d; --toast-ink:#fff;
+  --favorite-bg:#fff4d8; --danger:#a12b42; --danger-container:#fce6eb; --toast-bg:#20283d; --toast-ink:#fff;
 }
 :scope[data-theme=dark] {
   color-scheme:dark; --bg:#171d2a; --surface:#222a3a; --nav:#1d2534;
@@ -111,7 +111,7 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
   --blue:#b9e1ff; --action:#2e394d; --hover:#303c50; --row-hover:#2a3548;
   --focus:#a8d9ff; --control:#263143; --solid:#a8d9ff; --on-solid:#11314d;
   --cancel:#304358; --on-cancel:#d2e9fb; --favorite-bg:#4e3a1b; --gold:#ffcf68;
-  --danger:#ffafc0; --toast-bg:#e5edfc; --toast-ink:#20283d;
+  --danger:#ffafc0; --danger-container:#563143; --toast-bg:#e5edfc; --toast-ink:#20283d;
   --icon-neutral-container:#344059; --icon-on-neutral-container:#d5e1f7;
   --icon-blue-container:#294a72; --icon-on-blue-container:#d3e7ff;
   --icon-rose-container:#573446; --icon-on-rose-container:#ffd3e2;
@@ -270,7 +270,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-scroll { min-height:0; flex:1; overflow-y:auto; padding:0 3px 16px; margin:0 -3px; }
 .editor-history { margin-inline-start:auto; display:flex; align-items:center; gap:2px; padding:2px; background:var(--action); border-radius:9px; }
 .editor-history .icon-button { width:32px; height:32px; background:transparent; color:var(--secondary); }
-.editor-history .icon-button:hover:enabled,.editor-icon:hover:enabled { background:var(--selection); color:var(--blue); }
+.editor-history .icon-button:hover:enabled { background:var(--selection); color:var(--blue); }
 .editor-history svg,.editor-icon svg { width:var(--icon-command-size); height:var(--icon-command-size); stroke-width:1.8; }
 .editor-title { display:block; width:100%; border:0; border-bottom:1px solid transparent; outline:0; padding:0; min-height:32px; resize:none; field-sizing:content; background:transparent; color:var(--ink); font:inherit; line-height:32px; }
 .editor-title:hover { border-bottom-color:var(--line); }
@@ -281,7 +281,8 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-control { display:flex; align-items:center; width:100%; min-height:42px; border:1px solid var(--line); border-radius:9px; background:var(--bg); padding:0 4px 0 10px; }
 .editor-control:focus-within { border-color:var(--blue); background:var(--surface); }
 .editor-control input,.editor-control textarea { flex:1; min-width:0; border:0; outline:0; padding:8px 0; background:transparent; color:var(--ink); font:inherit; }
-.editor-icon { display:grid; place-items:center; flex:none; width:32px; height:32px; color:var(--secondary); border-radius:7px; }
+.editor-icon { display:grid; place-items:center; flex:none; width:32px; height:32px; padding:0; color:var(--secondary); border-radius:7px; }
+.editor-icon:is(:hover,:focus-visible):enabled { background:var(--icon-neutral-container); }
 .editor-control.notes-control { align-items:flex-start; padding-top:4px; }
 .notes-control textarea { min-height:72px; resize:vertical; }
 .editor-notes-label { display:block; margin-bottom:6px; }
@@ -360,7 +361,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 }
 .tinted-action:disabled { opacity:1; background:var(--action); color:var(--secondary); }
 .editor-quiet { min-height:34px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:5px; color:var(--blue); padding:0 8px; font-size:13px; }
-.editor-quiet:hover,.editor-icon:hover:not(:disabled) { background:var(--editor-hover); }
+.editor-quiet:hover { background:var(--editor-hover); }
 .editor-row { grid-template-columns:88px minmax(0,1fr); margin-bottom:9px; }
 .editor-row:has(textarea) { align-items:start; }
 .editor-row:has(textarea) > label { margin-top:10px; }
@@ -458,8 +459,9 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-shell .reading-select span { white-space:normal; }
 .entry-shell .editor-associated { border-color:var(--editor-border); }
 .entry-shell .editor-associated .tinted-action { flex:none; }
-.entry-shell .editor-icon[data-action="generate"] { background:var(--icon-teal-container); color:var(--icon-on-teal-container); }
-.entry-shell .editor-icon[data-action="generate"]:hover { background:var(--selection); }
+.entry-shell .editor-icon[data-action="generate"] { color:var(--icon-on-teal-container); }
+.entry-shell .editor-icon[data-action="generate"]:is(:hover,[aria-expanded=true]) { background:var(--icon-teal-container); }
+.entry-shell .editor-icon[data-action="remove-field"]:hover:enabled { background:var(--danger-container); color:var(--danger); }
 .entry-shell .editor-quiet.danger { color:var(--danger); }
 .entry-shell .editor-custom { margin:8px 0 0; border:1px solid var(--editor-border); background:var(--bg); border-radius:10px; padding:12px; }
 .entry-shell .editor-custom h4 { margin:0 0 8px; font-size:14px; }
@@ -508,7 +510,7 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
   .entry-shell .editor-section-head { min-height:44px; }
 }
 .identity{gap:3px}.identity .vault{width:auto;min-width:0;flex:1}.identity .vault:hover{background:none}
-.vault-info-trigger{width:28px;height:28px;border-radius:8px;background:transparent;color:var(--secondary);padding:0}.vault-info-trigger[aria-expanded=true]{background:var(--selection);color:var(--blue)}.vault-info-trigger svg{width:17px;height:17px}
+.vault-info-trigger{width:28px;height:28px;border-radius:8px;background:transparent;color:var(--secondary);padding:0}.vault-info-trigger:is(:hover,:focus-visible){background:var(--icon-neutral-container)}.vault-info-trigger[aria-expanded=true]{background:var(--selection);color:var(--blue)}.vault-info-trigger svg{width:17px;height:17px}
 .rail .identity{flex-direction:column;min-height:78px;justify-content:center}.rail .identity .vault{width:100%;flex:none}
 @media(max-width:620px){.sidebar .identity{flex-direction:column;min-height:78px;justify-content:center}.sidebar .identity .vault{width:100%;flex:none}}
 }
@@ -1708,7 +1710,8 @@ function editSelectedEntry(template) {
     const icon = (action,description,name) => entryAction(description,name,'data-action="' + action + '" data-index="' + index + '"');
     if (field.removed) return entryFieldRow(field.label,'<span>已移除</span>',fieldAction(field,'restore-field','撤销'));
     const actions = (field.protected ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,'eye') : '') +
-      (field.key === 'password' ? icon('generate','生成密码','password-generate') : '') +
+      (field.key === 'password' ? entryAction('生成密码','password-generate',
+        'data-action="generate" data-index="' + index + '" aria-haspopup="dialog" aria-controls="generator" aria-expanded="false"') : '') +
       (Object.hasOwn(standardFields,field.key) ? '' : fieldAction(field,'edit-field','编辑')) +
       fieldAction(field,'remove-field','移除');
     return entryFieldRow(field.label,control,actions,id);
@@ -2317,6 +2320,7 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
     copy.classList.toggle('primary-gen', !apply);
     setMode('random');
     panel.showModal();
+    if (trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded','true');
   };
   panel.querySelectorAll('[data-gen-mode]').forEach(button =>
     button.onclick = () => setMode(button.dataset.genMode));
@@ -2336,6 +2340,7 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
   use.onclick = () => {
     if (!apply || !candidate) return;
     const submit = apply, password = candidate;
+    origin?.setAttribute('aria-expanded','false');
     origin = null;
     panel.close();
     submit(password);
@@ -2345,6 +2350,7 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
     result.value = '';
     status.textContent = '';
     apply = null;
+    if (origin?.hasAttribute('aria-expanded')) origin.setAttribute('aria-expanded','false');
     origin?.focus({preventScroll:true});
     origin = null;
   };
