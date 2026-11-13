@@ -1044,7 +1044,7 @@ reset('many');
       </nav>
       <div class="vault-tools">
         <button class="nav-item" id="vault-generator" type="button" aria-label="生成密码" data-tip="生成密码">
-          <span class="nav-icon tonal mint" data-icon="key-plus"></span><span class="nav-label">生成密码</span>
+          <span class="nav-icon tonal mint" data-icon="password-generate"></span><span class="nav-label">生成密码</span>
         </button>
       </div>
       <div class="group-heading">
@@ -1204,7 +1204,7 @@ const glyphs = {
  empty:'<path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5"/>',
  undo:'<path d="M9 7 4 12l5 5M4 12h9a5 5 0 0 1 5 5"/>',
  redo:'<path d="m15 7 5 5-5 5m5-5h-9a5 5 0 0 0-5 5"/>',
- 'key-plus':'<circle cx="7.5" cy="8.5" r="4.3"/><path d="m10.55 11.55 8.2 8.2m-4.7-4.7 2.3-2.3m.2 4.8 2.3-2.3M19 2.5v7m-3.5-3.5h7"/>',
+ 'password-generate':'<path d="M10 9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/><path d="M16.5 3.5a5 5 0 0 0 5 5 5 5 0 0 0-5 5 5 5 0 0 0-5-5 5 5 0 0 0 5-5Z" fill="currentColor" stroke="none"/><g fill="currentColor" stroke="none"><circle cx="7.5" cy="15" r="1.25"/><circle cx="12" cy="15" r="1.25"/><circle cx="16.5" cy="15" r="1.25"/></g>',
  chevron:'<path d="m6 9 6 6 6-6"/>'
 };
 const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${glyphs[name]}</svg>`;
@@ -1708,7 +1708,7 @@ function editSelectedEntry(template) {
     const icon = (action,description,name) => entryAction(description,name,'data-action="' + action + '" data-index="' + index + '"');
     if (field.removed) return entryFieldRow(field.label,'<span>已移除</span>',fieldAction(field,'restore-field','撤销'));
     const actions = (field.protected ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,'eye') : '') +
-      (field.key === 'password' ? icon('generate','生成密码','key-plus') : '') +
+      (field.key === 'password' ? icon('generate','生成密码','password-generate') : '') +
       (Object.hasOwn(standardFields,field.key) ? '' : fieldAction(field,'edit-field','编辑')) +
       fieldAction(field,'remove-field','移除');
     return entryFieldRow(field.label,control,actions,id);
