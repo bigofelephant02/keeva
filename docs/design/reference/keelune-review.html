@@ -100,6 +100,10 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .nav-icon svg { width:21px; height:21px; }
 .sky { --tile:#e2f3ff; --tone:#176399; }.rose { --tile:var(--rose); --tone:var(--rose-ink); }.mint { --tile:var(--mint); --tone:var(--mint-ink); }.amber { --tile:var(--amber); --tone:var(--amber-ink); }
 .nav-item[aria-pressed=true] .nav-icon { background:transparent; }
+.vault-tools { flex:none; margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
+.vault-tools .nav-item { min-height:44px; }
+.vault-tools .nav-icon { background:transparent; color:var(--secondary); }
+.vault-tools .nav-icon svg { width:19px; height:19px; }
 .count { margin-left:auto; color:var(--secondary); font-size:12px; }
 .group-heading { display:flex; align-items:center; justify-content:space-between; height:45px; padding:12px 6px 4px; color:var(--secondary); font-size:12px; flex:none; }
 .group-heading-actions { display:flex; align-items:center; gap:8px; }
@@ -124,11 +128,8 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .list { min-width:0; min-height:0; border-right:1px solid var(--line); display:flex; flex-direction:column; padding:20px 16px 10px; }
 .list-heading { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; min-height:36px; margin-bottom:14px; }
 .list-heading h1 { flex:1 1 4em; min-width:0; font-size:23px; overflow-wrap:anywhere; }
-.list-actions { display:flex; align-items:center; gap:6px; margin-inline-start:auto; }
-.list-actions .generator-action { width:36px; height:36px; background:transparent; color:var(--secondary); }
-.list-actions .generator-action svg { width:19px; height:19px; }
-.list-actions .generator-action:hover { background:var(--action); color:var(--ink); }
-@media(max-width:620px) { .list-heading h1 { font-size:20px; } .list-actions .generator-action { width:44px; height:44px; } }
+.list-heading .new { margin-inline-start:auto; }
+@media(max-width:620px) { .list-heading h1 { font-size:20px; } }
 .sidebar-toggle { background:transparent; width:30px; }
 .sidebar-toggle svg { width:20px; }
 .new { border:1px solid #f5dbb6; background:#fff1de; color:#89470f; font-size:13px; border-radius:9px; padding:5px 9px; height:32px; display:flex; align-items:center; gap:4px; white-space:nowrap; }
@@ -869,6 +870,11 @@ reset('many');
         <button class="nav-item rose" data-nav="favorite" aria-label="收藏" aria-pressed="false" data-tip="收藏"><span class="nav-icon" data-icon="star"></span><span class="nav-label">收藏</span><span class="count" id="favorite-count"></span></button>
         <button class="nav-item mint" data-nav="tags" aria-label="标签" aria-pressed="false" data-tip="标签"><span class="nav-icon" data-icon="tag"></span><span class="nav-label">标签</span></button>
       </nav>
+      <div class="vault-tools">
+        <button class="nav-item" id="vault-generator" type="button" aria-label="生成密码" data-tip="生成密码">
+          <span class="nav-icon" data-icon="dice"></span><span class="nav-label">生成密码</span>
+        </button>
+      </div>
       <div class="group-heading">
         <span>分组</span>
         <div class="group-heading-actions">
@@ -883,10 +889,7 @@ reset('many');
       <div class="list-heading">
         <button class="icon-button sidebar-toggle" id="toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button>
         <h1 id="list-title">全部条目</h1>
-        <div class="list-actions">
-          <button class="icon-button generator-action" id="vault-generator" type="button" aria-label="生成密码" title="生成密码" data-icon="dice"></button>
-          <button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button>
-        </div>
+        <button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button>
       </div>
       <div class="search"><label class="search-box"><span data-icon="search"></span><input id="query" placeholder="搜索条目" aria-label="搜索条目" autocomplete="off"></label><div class="sort-wrap"><button class="icon-button" id="sort" aria-label="排序：标题，升序" title="排序：标题，升序" aria-expanded="false" aria-haspopup="menu" data-icon="sort"></button><div class="sort-menu" id="sort-menu" role="menu" hidden></div></div></div>
       <div class="rows" id="rows"></div><div class="list-footer" id="total"></div>
