@@ -41,7 +41,7 @@ fn group_metadata_digest(name: &str, tags: &[String]) -> [u8; 32] {
     hash.finalize().into()
 }
 fn placement(db: &Database, kind: Kind, id: &str) -> Result<Placement, CoreError> {
-    let (parent, slot, canonical_id) = match kind {
+    let (parent, slot, canonical_id, previous) = match kind {
         Kind::Entry => {
             let entry = db.entry(entry_id(id)?).ok_or(CoreError::NotFound)?;
             let parent = entry.parent();
@@ -49,7 +49,7 @@ fn placement(db: &Database, kind: Kind, id: &str) -> Result<Placement, CoreError
                 .entry_ids()
                 .position(|i| i == entry.id())
                 .ok_or(CoreError::InvalidDatabase)?;
-            (parent.id(), slot, entry.id().uuid().to_string())
+            (parent.id(), slot, entry.id().uuid().to_string(), entry.previous_parent().map(|group| group.id()))
         }
         Kind::Group => {
             let group = db.group(group_id(id)?).ok_or(CoreError::NotFound)?;
@@ -60,18 +60,22 @@ fn placement(db: &Database, kind: Kind, id: &str) -> Result<Placement, CoreError
                 .filter(|g| Some(*g) != excluded)
                 .position(|i| i == group.id())
                 .ok_or(CoreError::InvalidArgument)?;
-            (parent.id(), slot, group.id().uuid().to_string())
+            (parent.id(), slot, group.id().uuid().to_string(), group.previous_parent().map(|group| group.id()))
         }
     };
     Ok(Placement {
         kind,
         id: canonical_id,
         parent: parent.uuid().to_string(),
+        recycle_previous_parent: previous
+            .filter(|_| recycle::bin(db) == Some(parent))
+            .map(|id| id.uuid().to_string()),
         slot: u32::try_from(slot).map_err(|_| CoreError::ResourceLimit)?,
     })
 }
 fn same_placement(a: &Placement, b: &Placement) -> bool {
     a.kind == b.kind && a.id == b.id && a.parent == b.parent && a.slot == b.slot
+        && a.recycle_previous_parent == b.recycle_previous_parent
 }
 fn action_kind(mutation: M<'_>) -> Option<StructuralActionKind> {
     use StructuralActionKind as K;
@@ -116,12 +120,12 @@ fn metadata_precharge(db: &Database, mutation: M<'_>) -> Result<usize, CoreError
                         M::MoveEntry { id, .. }
                         | M::CopyEntry { id }
                         | M::TrashEntry { id }
-                        | M::RestoreEntry { id }
+                        | M::RestoreEntry { id, .. }
                         | M::AddTags { id, .. }
                         | M::RemoveTags { id, .. }
                         | M::MoveGroup { id, .. }
                         | M::TrashGroup { id }
-                        | M::RestoreGroup { id }
+                        | M::RestoreGroup { id, .. }
                         | M::RenameGroup { id, .. } => id,
                         _ => return Err(CoreError::InvalidArgument),
                     };
@@ -300,13 +304,13 @@ fn record(
                     one(before, after, *operation, new_entries, atoms)?;
                 }
             }
-            M::MoveEntry { id, .. } | M::TrashEntry { id } | M::RestoreEntry { id } => {
+            M::MoveEntry { id, .. } | M::TrashEntry { id } | M::RestoreEntry { id, .. } => {
                 atoms.push(Atom::Place {
                     expected: placement(after, Kind::Entry, id)?,
                     target: placement(before, Kind::Entry, id)?,
                 })
             }
-            M::MoveGroup { id, .. } | M::TrashGroup { id } | M::RestoreGroup { id } => {
+            M::MoveGroup { id, .. } | M::TrashGroup { id } | M::RestoreGroup { id, .. } => {
                 atoms.push(Atom::Place {
                     expected: placement(after, Kind::Group, id)?,
                     target: placement(before, Kind::Group, id)?,
@@ -736,6 +740,18 @@ fn apply_step(db: &mut Database, step: &StructuralInverse) -> Result<StructuralI
     }
     // New receipts capture actual resulting placements (including simultaneous
     // multi-target order), not a replay of stale caller-provided indexes.
+    let bin = recycle::bin(db);
+    for atom in &step.atoms {
+        if let Atom::Place { target, .. } = atom {
+            if Some(group_id(&target.parent)?) == bin {
+                let previous = target.recycle_previous_parent.as_deref().map(group_id).transpose()?;
+                match target.kind {
+                    Kind::Entry => db.restore_entry_previous_parent(entry_id(&target.id)?, previous),
+                    Kind::Group => db.restore_group_previous_parent(group_id(&target.id)?, previous),
+                }
+            }
+        }
+    }
     for atom in &mut next {
         if let Atom::Place { expected, .. } = atom {
             *expected = placement(db, expected.kind, &expected.id)?;
@@ -1144,7 +1160,7 @@ mod tests {
         let (restored, undo) = forward(
             &trashed,
             M::Batch {
-                operations: &[M::RestoreEntry { id: &id }],
+                operations: &[M::RestoreEntry { id: &id, destination: None }],
             },
         );
         assert!(undo.kind == StructuralActionKind::EntryRestore && undo.affected == 1);
@@ -1319,8 +1335,9 @@ mod tests {
         assert!(order(&undone, &left) == order(&doc, &left));
         let (mut trashed_again, _) = inverse(&undone, &redo_trash);
         trashed_again.database.meta.recyclebin_enabled = Some(false);
-        let (restored, undo_restore) = forward(&trashed_again, M::RestoreEntry { id: &one });
+        let (restored, undo_restore) = forward(&trashed_again, M::RestoreEntry { id: &one, destination: None });
         let (back_in_bin, _) = inverse(&restored, &undo_restore);
+        assert!(back_in_bin.entry_location(&one).unwrap().unwrap().recycle_origin.unwrap().available);
         assert!(back_in_bin.database.meta.recyclebin_enabled == Some(false));
         assert!(recycle::is_recycled(
             &back_in_bin.database,
@@ -1345,7 +1362,7 @@ mod tests {
         );
         let (group_again, _) = inverse(&group_back, &redo_group);
         let (group_restored, undo_group_restore) =
-            forward(&group_again, M::RestoreGroup { id: &left });
+            forward(&group_again, M::RestoreGroup { id: &left, destination: None });
         let (group_back_in_bin, _) = inverse(&group_restored, &undo_group_restore);
         assert!(recycle::is_recycled(
             &group_back_in_bin.database,
@@ -1359,9 +1376,10 @@ mod tests {
         let left = group(&doc, "left");
         let one = entry(&doc, "one");
         let two = entry(&doc, "two");
+        let root = doc.database.root().id().uuid().to_string();
         let (mut trashed, _) = forward(&doc, M::TrashGroup { id: &left });
         trashed.database.meta.recyclebin_enabled = Some(false);
-        let operations = [M::RestoreEntry { id: &one }, M::RestoreEntry { id: &two }];
+        let operations = [M::RestoreEntry { id: &one, destination: Some(&root) }, M::RestoreEntry { id: &two, destination: Some(&root) }];
         let (restored, undo) = forward(
             &trashed,
             M::Batch {

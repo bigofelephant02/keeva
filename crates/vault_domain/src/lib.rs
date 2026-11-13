@@ -48,6 +48,8 @@ pub struct EntrySummary {
     pub entry_type: Option<String>,
     pub created_at: Option<i64>,
     pub modified_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recycle_origin: Option<RecycleOrigin>,
 }
 
 #[derive(Clone, Serialize)]
@@ -160,6 +162,14 @@ pub struct EntryLocation {
     /// Direct parent group name for a selected entry, even when group pages are incomplete.
     pub name: String,
     pub recycled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recycle_origin: Option<RecycleOrigin>,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub struct RecycleOrigin {
+    pub path: Option<String>,
+    pub available: bool,
 }
 /// Sensitive caller-owned value: never Debug/log/cache. Best-effort Rust clearing
 /// does not erase serialized transport or caller copies.
@@ -282,9 +292,11 @@ pub enum VaultMutation<'a> {
     },
     RestoreEntry {
         id: &'a str,
+        destination: Option<&'a str>,
     },
     RestoreGroup {
         id: &'a str,
+        destination: Option<&'a str>,
     },
     DeleteEntry {
         id: &'a str,
@@ -350,6 +362,8 @@ pub struct GroupSummary {
     pub entries: u64,
     pub recycle_bin: bool,
     pub recycled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recycle_origin: Option<RecycleOrigin>,
 }
 #[derive(Serialize)]
 pub struct GroupPage {

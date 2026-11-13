@@ -39,6 +39,7 @@ class WorkspaceGroupList {
   }
 
   bool get hasMore => groups.length < total;
+  bool isAtRevision(int revision) => _revision == BigInt.from(revision);
 
   int? recycledEntryCountAt(int revision) {
     if (hasMore || _revision != BigInt.from(revision)) return null;

@@ -32,7 +32,7 @@ fn entry_operations(input: &[BridgeEntryMutation]) -> Result<Vec<VaultMutation<'
                 return Err(Status::InvalidArgument);
             }
             use BridgeEntryMutationKind as Kind;
-            if operation.kind != Kind::Move && operation.target_group.is_some() {
+            if !matches!(operation.kind, Kind::Move | Kind::Restore) && operation.target_group.is_some() {
                 return Err(Status::InvalidArgument);
             }
             if !matches!(operation.kind, Kind::AddTags | Kind::RemoveTags)
@@ -66,7 +66,13 @@ fn entry_operations(input: &[BridgeEntryMutation]) -> Result<Vec<VaultMutation<'
                     }
                 }
                 Kind::Trash => VaultMutation::TrashEntry { id },
-                Kind::Restore => VaultMutation::RestoreEntry { id },
+                Kind::Restore => {
+                    let destination = operation.target_group.as_deref();
+                    if let Some(group) = destination {
+                        text(group, 256)?;
+                    }
+                    VaultMutation::RestoreEntry { id, destination }
+                }
                 Kind::Delete => VaultMutation::DeleteEntry { id },
             })
         })
@@ -215,12 +221,12 @@ pub(crate) fn mutate_group_typed(
             }
         }
         kind => {
-            if input.parent.is_some() || input.name.is_some() || input.tags.is_some() {
+            if (kind != Kind::Restore && input.parent.is_some()) || input.name.is_some() || input.tags.is_some() {
                 return Err(Status::InvalidArgument);
             }
             match kind {
                 Kind::Trash => VaultMutation::TrashGroup { id },
-                Kind::Restore => VaultMutation::RestoreGroup { id },
+                Kind::Restore => VaultMutation::RestoreGroup { id, destination: input.parent.as_deref() },
                 Kind::Delete => VaultMutation::DeleteGroup { id },
                 _ => unreachable!(),
             }

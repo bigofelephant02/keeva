@@ -24,6 +24,7 @@ pub struct BridgeEntrySummary {
     pub entry_type: Option<String>,
     pub created_at: Option<i64>,
     pub modified_at: Option<i64>,
+    pub recycle_origin: Option<BridgeRecycleOrigin>,
 }
 
 pub struct BridgeEntryPage {
@@ -46,6 +47,7 @@ pub struct BridgeGroupSummary {
     pub entries: u64,
     pub recycle_bin: bool,
     pub recycled: bool,
+    pub recycle_origin: Option<BridgeRecycleOrigin>,
 }
 
 pub struct BridgeGroupPage {
@@ -80,6 +82,18 @@ pub struct BridgeEntryLocation {
     pub group: String,
     pub name: String,
     pub recycled: bool,
+    pub recycle_origin: Option<BridgeRecycleOrigin>,
+}
+
+pub struct BridgeRecycleOrigin {
+    pub path: Option<String>,
+    pub available: bool,
+}
+
+impl From<vault_domain::RecycleOrigin> for BridgeRecycleOrigin {
+    fn from(origin: vault_domain::RecycleOrigin) -> Self {
+        Self { path: origin.path, available: origin.available }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1394,6 +1408,7 @@ pub fn query_entry_page(
                 entry_type: entry.entry_type,
                 created_at: entry.created_at,
                 modified_at: entry.modified_at,
+                recycle_origin: entry.recycle_origin.map(Into::into),
             })
             .collect(),
     })
@@ -1479,6 +1494,7 @@ pub fn query_entry_detail(
             group: location.group,
             name: location.name,
             recycled: location.recycled,
+            recycle_origin: location.recycle_origin.map(Into::into),
         }),
         icon: detail.icon.map(|icon| match icon {
             vault_domain::EntryIcon::BuiltIn { index } => BridgeEntryIcon {
@@ -1534,6 +1550,7 @@ pub fn query_group_page(
                 entries: group.entries,
                 recycle_bin: group.recycle_bin,
                 recycled: group.recycled,
+                recycle_origin: group.recycle_origin.map(Into::into),
             })
             .collect(),
     })
@@ -1654,6 +1671,7 @@ mod tests {
                     title: Some("synthetic-title".into()),
                     username: None,
                     icon_index: None, entry_type: None, created_at: None, modified_at: None,
+                    recycle_origin: None,
                 }],
             ))
         }
@@ -1682,6 +1700,7 @@ mod tests {
                     title: None,
                     username: None,
                     icon_index: None, entry_type: None, created_at: None, modified_at: None,
+                    recycle_origin: None,
                 }],
             ))
         }
@@ -1707,6 +1726,7 @@ mod tests {
                 group: "parent-id".into(),
                 name: "合成分组".into(),
                 recycled: true,
+                recycle_origin: None,
             }))
         }
         fn entry_icon(&self, id: &str) -> Result<Option<vault_domain::EntryIcon>, CoreError> {
@@ -1998,6 +2018,7 @@ mod tests {
             entries: 3,
             recycle_bin: false,
             recycled: true,
+            recycle_origin: None,
         }
     }
 

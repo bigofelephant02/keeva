@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'vault_info_popup.dart';
+import 'group_labels.dart' show recycleOriginLabel;
 import 'platform/contracts.dart' show RecentVaultLocation;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -70,6 +71,10 @@ class VaultSidebarPane extends StatelessWidget {
           id: group.id,
           name: group.name,
           path: group.path,
+          originalLocation: switch (group.recycleOrigin) {
+            final origin? => '原位置 · ${recycleOriginLabel(origin)}',
+            null => null,
+          },
           depth: group.depth,
           root: group.parent == null,
           recycleBin: group.recycleBin,
@@ -354,10 +359,11 @@ class VaultSidebarItem extends StatelessWidget {
     this.groupIndent,
     this.compact = false,
     this.tooltip,
+    this.subtitle,
   });
 
   final Widget title, leading;
-  final Widget? trailing;
+  final Widget? trailing, subtitle;
   final VoidCallback? onTap, onLongPress;
   final bool selected, compact;
   final double? groupIndent;
@@ -406,6 +412,7 @@ class VaultSidebarItem extends StatelessWidget {
           color: selected ? design.onNavigationSelection : design.text,
         ),
         title: title,
+        subtitle: subtitle,
         leading: leading,
         trailing: trailing,
         onTap: onTap,
@@ -655,6 +662,7 @@ typedef SidebarGroup = ({
   String id,
   String name,
   String path,
+  String? originalLocation,
   int depth,
   bool root,
   bool recycleBin,
@@ -734,6 +742,7 @@ Widget _sidebarGroupRow({
     id: group.id,
     name: group.name,
     path: group.path,
+    originalLocation: group.originalLocation,
     depth: (group.depth - depthOffset).clamp(0, group.depth).toInt(),
     sidebarWidth: width,
     compact: compact,
@@ -766,6 +775,7 @@ class VaultSidebarGroup extends StatelessWidget {
     required this.id,
     required this.name,
     required this.path,
+    this.originalLocation,
     required this.depth,
     required this.sidebarWidth,
     required this.root,
@@ -780,6 +790,7 @@ class VaultSidebarGroup extends StatelessWidget {
   });
 
   final String id, name, path;
+  final String? originalLocation;
   final int depth;
   final double sidebarWidth;
   final bool root, recycleBin, collapsed, selected, compact;
@@ -810,7 +821,9 @@ class VaultSidebarGroup extends StatelessWidget {
         key: ValueKey('group-$id'),
         selected: selected,
         compact: compact,
-        tooltip: path.isEmpty ? label : path,
+        tooltip: originalLocation == null
+            ? (path.isEmpty ? label : path)
+            : '$label · $originalLocation',
         groupIndent: indent,
         leading: Container(
           width: 28,
@@ -831,6 +844,9 @@ class VaultSidebarGroup extends StatelessWidget {
                 ),
         ),
         title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: originalLocation == null
+            ? null
+            : Text(originalLocation!, maxLines: 1, overflow: TextOverflow.ellipsis),
         onTap: onSelect,
         onLongPress: onLongPress,
         trailing: compact || (onToggle == null && trailing == null)

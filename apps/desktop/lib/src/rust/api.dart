@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -1336,15 +1336,21 @@ class BridgeEntryLocation {
   final String group;
   final String name;
   final bool recycled;
+  final BridgeRecycleOrigin? recycleOrigin;
 
   const BridgeEntryLocation({
     required this.group,
     required this.name,
     required this.recycled,
+    this.recycleOrigin,
   });
 
   @override
-  int get hashCode => group.hashCode ^ name.hashCode ^ recycled.hashCode;
+  int get hashCode =>
+      group.hashCode ^
+      name.hashCode ^
+      recycled.hashCode ^
+      recycleOrigin.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1353,7 +1359,8 @@ class BridgeEntryLocation {
           runtimeType == other.runtimeType &&
           group == other.group &&
           name == other.name &&
-          recycled == other.recycled;
+          recycled == other.recycled &&
+          recycleOrigin == other.recycleOrigin;
 }
 
 class BridgeEntryMutation {
@@ -1466,6 +1473,7 @@ class BridgeEntrySummary {
   final String? entryType;
   final PlatformInt64? createdAt;
   final PlatformInt64? modifiedAt;
+  final BridgeRecycleOrigin? recycleOrigin;
 
   const BridgeEntrySummary({
     required this.id,
@@ -1476,6 +1484,7 @@ class BridgeEntrySummary {
     this.entryType,
     this.createdAt,
     this.modifiedAt,
+    this.recycleOrigin,
   });
 
   @override
@@ -1487,7 +1496,8 @@ class BridgeEntrySummary {
       iconIndex.hashCode ^
       entryType.hashCode ^
       createdAt.hashCode ^
-      modifiedAt.hashCode;
+      modifiedAt.hashCode ^
+      recycleOrigin.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1501,7 +1511,8 @@ class BridgeEntrySummary {
           iconIndex == other.iconIndex &&
           entryType == other.entryType &&
           createdAt == other.createdAt &&
-          modifiedAt == other.modifiedAt;
+          modifiedAt == other.modifiedAt &&
+          recycleOrigin == other.recycleOrigin;
 }
 
 enum BridgeEntryTemplate { login, secureNote, bankCard, identity, server }
@@ -1747,6 +1758,7 @@ class BridgeGroupSummary {
   final BigInt entries;
   final bool recycleBin;
   final bool recycled;
+  final BridgeRecycleOrigin? recycleOrigin;
 
   const BridgeGroupSummary({
     required this.id,
@@ -1760,6 +1772,7 @@ class BridgeGroupSummary {
     required this.entries,
     required this.recycleBin,
     required this.recycled,
+    this.recycleOrigin,
   });
 
   @override
@@ -1774,7 +1787,8 @@ class BridgeGroupSummary {
       hasChildren.hashCode ^
       entries.hashCode ^
       recycleBin.hashCode ^
-      recycled.hashCode;
+      recycled.hashCode ^
+      recycleOrigin.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1791,7 +1805,8 @@ class BridgeGroupSummary {
           hasChildren == other.hasChildren &&
           entries == other.entries &&
           recycleBin == other.recycleBin &&
-          recycled == other.recycled;
+          recycled == other.recycled &&
+          recycleOrigin == other.recycleOrigin;
 }
 
 class BridgeHistoryDetail {
@@ -2311,6 +2326,24 @@ enum BridgeRecoveryUnlockError {
   recoveryRequired,
   commitUncertain,
   internal,
+}
+
+class BridgeRecycleOrigin {
+  final String? path;
+  final bool available;
+
+  const BridgeRecycleOrigin({this.path, required this.available});
+
+  @override
+  int get hashCode => path.hashCode ^ available.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRecycleOrigin &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          available == other.available;
 }
 
 class BridgeSafeSavePolicy {

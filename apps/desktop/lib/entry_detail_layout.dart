@@ -300,6 +300,7 @@ class EntryDetailReadingPane extends StatelessWidget {
     required this.fields,
     required this.buildField,
     required this.groupName,
+    this.originalLocation,
     required this.scrollIdentity,
     this.modifiedAt,
   });
@@ -356,12 +357,16 @@ class EntryDetailReadingPane extends StatelessWidget {
     final fields = detail.fields;
     final revision = detail.revision.toInt();
     final recycled = detail.location?.recycled == true;
+    final origin = detail.location?.recycleOrigin;
+    final originalLocation = origin == null ? null : recycleOriginLabel(origin);
     return EntryDetailReadingPane._(
       header: EntryDetailHeader(
         leading: avatar,
         title: title.isEmpty ? '条目' : title,
-        subtitle: location.label ?? '密码库根目录',
-        locationSegments: location.segments,
+        subtitle: originalLocation == null
+            ? location.label ?? '密码库根目录'
+            : '原位置 · $originalLocation',
+        locationSegments: originalLocation == null ? location.segments : const [],
         favorite: favorite,
         showFavorite: showFavorite,
         commands: commands,
@@ -399,6 +404,7 @@ class EntryDetailReadingPane extends StatelessWidget {
         ),
       ),
       groupName: location.label ?? '密码库根目录',
+      originalLocation: originalLocation,
       scrollIdentity: ('entry-content', entryId),
       modifiedAt: modifiedAt,
     );
@@ -410,6 +416,7 @@ class EntryDetailReadingPane extends StatelessWidget {
   final List<BridgeEntryField> fields;
   final Widget Function(BridgeEntryField) buildField;
   final String groupName;
+  final String? originalLocation;
   final Object scrollIdentity;
   final int? modifiedAt;
 
@@ -430,7 +437,8 @@ class EntryDetailReadingPane extends StatelessWidget {
         ],
       ),
       KEntryMetadata(
-        group: KEntryMetadataValue(groupName, icon: Icons.folder_outlined),
+        groupLabel: originalLocation == null ? '分组' : '原位置',
+        group: KEntryMetadataValue(originalLocation ?? groupName, icon: Icons.folder_outlined),
         tags: KEntryMetadataValue(
           tags.isEmpty ? '无标签' : tags.join('、'),
           icon: Icons.label_outline,

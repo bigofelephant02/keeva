@@ -3500,6 +3500,55 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final permanent =
           kind.startsWith('delete_') || kind == 'empty_recycle_bin';
       final restoring = kind.startsWith('restore_');
+      final itemTitle = group?['name'] as String? ?? selectedTitle ?? '条目';
+      String? restoreDestination;
+      String? restorePath;
+      if (restoring) {
+        bool currentRestore() => valid() && matchesSelection();
+        final BridgeRecycleOrigin? origin;
+        if (group == null) {
+          final detail = await access.detail(id!);
+          if (!currentRestore()) return;
+          if (detail.revision != BigInt.from(confirmedRevision)) {
+            throw PlatformException(code: 'core_10', message: '密码库已改变，请重新选择条目。');
+          }
+          origin = detail.location?.recycleOrigin;
+        } else {
+          if (!groupList.isAtRevision(confirmedRevision)) await loadGroups();
+          if (!currentRestore()) return;
+          if (!groupList.isAtRevision(confirmedRevision)) {
+            throw PlatformException(code: 'core_10', message: '密码库已改变，请重新选择分组。');
+          }
+          origin = groupList.index[id]?.recycleOrigin;
+        }
+        if (origin == null) {
+          throw PlatformException(code: 'restore_origin', message: '无法读取原位置，请刷新后重试。');
+        }
+        if (origin.available) {
+          restorePath = origin.path;
+        } else {
+          if (!groupList.isAtRevision(confirmedRevision)) await loadGroups();
+          if (!currentRestore()) return;
+          final root = groupList.groups.where((item) => item.parent == null).firstOrNull;
+          if (root == null || !groupList.isAtRevision(confirmedRevision)) {
+            throw PlatformException(code: 'core_10', message: '无法读取恢复位置，请重试。');
+          }
+          final choice = await draftDialogs.show<WorkspaceGroupChoice>(
+            context,
+            (_) => workspaceGroupPicker(
+              initial: null,
+              groups: () => groups,
+              isCurrent: currentRestore,
+              hasMore: () => groupList.hasMore,
+              loadMore: () => loadGroups(more: true),
+              restoreItem: itemTitle,
+            ),
+          );
+          if (choice == null || !currentRestore()) return;
+          restoreDestination = choice.group ?? root.id;
+          restorePath = choice.group == null ? '密码库根目录' : groupList.index[choice.group]?.path;
+        }
+      }
       final label = kind == 'empty_recycle_bin'
           ? '清空回收站'
           : permanent
@@ -3557,6 +3606,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     _ => throw StateError('Unsupported entry operation: $kind'),
                   },
                   id: id!,
+                  targetGroup: restoreDestination,
                   tags: const [],
                 ), expectedRevision: confirmedRevision,
                   isCommandCurrent: isCurrent, onCommitted: onCommitted)
@@ -3568,6 +3618,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     _ => throw StateError('Unsupported group operation: $kind'),
                   },
                   id: id,
+                  parent: restoreDestination,
                 ), expectedRevision: confirmedRevision,
                   isCommandCurrent: isCurrent, onCommitted: onCommitted),
           save: (revision) => saveBoundSession(
@@ -3579,8 +3630,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
       }
 
-      final direct = group == null && !permanent;
-      final entryTitle = group?['name'] as String? ?? selectedTitle ?? '条目';
+      final direct = restoring || group == null && !permanent;
       var saved = false;
       if (direct) {
         try {
@@ -3593,7 +3643,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         late final DialogRoute<bool> route;
         final confirmation = recycleMutationDialog(
           title: '$label$target？',
-          subject: kind == 'empty_recycle_bin' ? null : entryTitle,
+          subject: kind == 'empty_recycle_bin' ? null : itemTitle,
           label: label,
           emptyBin: kind == 'empty_recycle_bin',
           recycledEntryCount: kind == 'empty_recycle_bin'
@@ -3639,8 +3689,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             recycleNotice = (
               session: current,
               message: kind == 'empty_recycle_bin' ? '回收站已清空' :
-                  restoring ? '已恢复「$entryTitle」' :
-                  permanent ? '已永久删除「$entryTitle」' : '已将「$entryTitle」移入回收站',
+                  restoring ? (restorePath == null
+                      ? '已恢复「$itemTitle」'
+                      : '已将「$itemTitle」恢复到 $restorePath') :
+                  permanent ? '已永久删除「$itemTitle」' : '已将「$itemTitle」移入回收站',
               undo: undo ? () {
                 if (!sameSession()) return;
                 setState(() => recycleNotice = null);

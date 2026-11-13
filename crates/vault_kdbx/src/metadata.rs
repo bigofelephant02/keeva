@@ -271,7 +271,7 @@ mod tests {
         // Existing recycled data remains restorable even when new trash is disabled.
         let restored = open(
             &disabled
-                .stage_mutation(VaultMutation::RestoreEntry { id: &id })
+                .stage_mutation(VaultMutation::RestoreEntry { id: &id, destination: None })
                 .unwrap()
                 .encrypted,
         );

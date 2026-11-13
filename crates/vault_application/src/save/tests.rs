@@ -21,6 +21,7 @@ impl VaultDocument for Model {
                 title: Some(self.title.clone()),
                 username: None,
                     icon_index: None, entry_type: None, created_at: None, modified_at: None,
+                recycle_origin: None,
             }],
         ))
     }
@@ -942,6 +943,7 @@ fn created_identity_is_returned_only_after_durable_revision_acceptance() {
                         title: None,
                         username: None,
                     icon_index: None, entry_type: None, created_at: None, modified_at: None,
+                        recycle_origin: None,
                     }]
                 } else {
                     vec![]

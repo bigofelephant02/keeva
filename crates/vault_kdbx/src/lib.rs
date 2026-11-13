@@ -529,6 +529,8 @@ impl VaultDocument for KdbxDocument {
     fn entry_location(&self, id: &str) -> Result<Option<vault_domain::EntryLocation>, CoreError> {
         let entry = self.selected_entry(id)?;
         let group = entry.parent().id();
+        let bin = recycle::bin(&self.database)
+            .filter(|bin| recycle::under(&self.database, group, *bin));
         Ok(Some(vault_domain::EntryLocation {
             group: group.uuid().to_string(),
             name: self
@@ -537,7 +539,10 @@ impl VaultDocument for KdbxDocument {
                 .ok_or(CoreError::Internal)?
                 .name
                 .clone(),
-            recycled: recycle::is_recycled(&self.database, group),
+            recycled: bin.is_some(),
+            recycle_origin: bin
+                .map(|bin| recycle::origin(&self.database, recycle::entry_original_parent(&entry, bin), bin))
+                .transpose()?,
         }))
     }
     fn entry_icon(&self, id: &str) -> Result<Option<vault_domain::EntryIcon>, CoreError> {
@@ -678,6 +683,7 @@ impl VaultDocument for KdbxDocument {
                     entry_type: summary_field(entry.fields.get("Keeplune.Type")),
                     created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
                     modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
+                    recycle_origin: None,
                     });
                 }
                 total += 1;
@@ -736,6 +742,7 @@ impl VaultDocument for KdbxDocument {
                     entry_type: summary_field(entry.fields.get("Keeplune.Type")),
                     created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
                     modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
+                    recycle_origin: None,
                 })
             })
             .collect::<Result<_, CoreError>>()?;

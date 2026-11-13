@@ -11,17 +11,27 @@ Widget workspaceGroupPicker({
   required bool Function() isCurrent,
   bool Function()? hasMore,
   Future<void> Function()? loadMore,
+  String? restoreItem,
 }) {
   String? destination = initial;
+  bool hasSelection = restoreItem == null || initial != null;
   String? dialogError;
   return StatefulBuilder(
     builder: (dialog, update) => KAlertDialog(
-      title: const Text('选择分组'),
+      title: Text(restoreItem == null ? '选择分组' : '选择恢复位置'),
       content: SizedBox(
         width: 440,
         height: 360,
         child: Column(
           children: [
+            if (restoreItem != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: KSpace.sm),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('「$restoreItem」的原分组不可用，请选择恢复位置。'),
+                ),
+              ),
             Expanded(
               child: ListView(
                 children: [
@@ -29,11 +39,14 @@ Widget workspaceGroupPicker({
                     key: const Key('workspace-group-root'),
                     title: const Text('密码库根目录'),
                     leading: const Icon(Icons.folder_outlined),
-                    selected: destination == null,
-                    trailing: destination == null
+                    selected: hasSelection && destination == null,
+                    trailing: hasSelection && destination == null
                         ? const Icon(Icons.check)
                         : null,
-                    onTap: () => update(() => destination = null),
+                    onTap: () => update(() {
+                      destination = null;
+                      hasSelection = true;
+                    }),
                   ),
                   for (final group in groups())
                     if (group['canReceiveEntries'] == true)
@@ -55,8 +68,10 @@ Widget workspaceGroupPicker({
                           trailing: destination == group['id']
                               ? const Icon(Icons.check)
                               : null,
-                          onTap: () =>
-                              update(() => destination = group['id'] as String),
+                          onTap: () => update(() {
+                            destination = group['id'] as String;
+                            hasSelection = true;
+                          }),
                         ),
                       ),
                   if (loadMore != null && hasMore?.call() == true)
@@ -94,8 +109,10 @@ Widget workspaceGroupPicker({
         ),
         KPrimaryAction(
           key: const Key('workspace-group-apply'),
-          onPressed: () => Navigator.pop(dialog, (group: destination)),
-          child: const Text('选择'),
+          onPressed: !hasSelection || !isCurrent()
+              ? null
+              : () => Navigator.pop(dialog, (group: destination)),
+          child: Text(restoreItem == null ? '选择' : '恢复'),
         ),
       ],
     ),

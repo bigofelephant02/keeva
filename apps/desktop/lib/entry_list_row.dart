@@ -11,6 +11,8 @@ import 'entry_list_header.dart';
 import 'application/entry_order.dart';
 import 'application/workspace_entry_query.dart';
 import 'application/vault_navigation_location.dart';
+import 'group_labels.dart';
+import 'src/rust/api.dart' show BridgeRecycleOrigin;
 
 /// The list column keeps the same navigation and reading order in every host.
 class EntryListPane extends StatelessWidget {
@@ -161,10 +163,11 @@ class EntryListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = entry['title'] as String?;
     final username = entry['username'] as String?;
+    final origin = entry['recycleOrigin'] as BridgeRecycleOrigin?;
     final design = KDesign.of(context);
     return KEntryListItem(
       title: title == null || title.trim().isEmpty ? '未命名条目' : title,
-      subtitle: username,
+      subtitle: origin == null ? username : '原位置 · ${recycleOriginLabel(origin)}',
       selected: selected,
       compact: compact,
       leading: _EntryRowIcon(

@@ -28,7 +28,7 @@
 // Section: imports
 
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
-use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
 use flutter_rust_bridge::{Handler, IntoIntoDart};
 
 // Section: boilerplate
@@ -3482,10 +3482,13 @@ impl SseDecode for crate::api::BridgeEntryLocation {
         let mut var_group = <String>::sse_decode(deserializer);
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_recycled = <bool>::sse_decode(deserializer);
+        let mut var_recycleOrigin =
+            <Option<crate::api::BridgeRecycleOrigin>>::sse_decode(deserializer);
         return crate::api::BridgeEntryLocation {
             group: var_group,
             name: var_name,
             recycled: var_recycled,
+            recycle_origin: var_recycleOrigin,
         };
     }
 }
@@ -3594,6 +3597,8 @@ impl SseDecode for crate::api::BridgeEntrySummary {
         let mut var_entryType = <Option<String>>::sse_decode(deserializer);
         let mut var_createdAt = <Option<i64>>::sse_decode(deserializer);
         let mut var_modifiedAt = <Option<i64>>::sse_decode(deserializer);
+        let mut var_recycleOrigin =
+            <Option<crate::api::BridgeRecycleOrigin>>::sse_decode(deserializer);
         return crate::api::BridgeEntrySummary {
             id: var_id,
             title_group: var_titleGroup,
@@ -3603,6 +3608,7 @@ impl SseDecode for crate::api::BridgeEntrySummary {
             entry_type: var_entryType,
             created_at: var_createdAt,
             modified_at: var_modifiedAt,
+            recycle_origin: var_recycleOrigin,
         };
     }
 }
@@ -3772,6 +3778,8 @@ impl SseDecode for crate::api::BridgeGroupSummary {
         let mut var_entries = <u64>::sse_decode(deserializer);
         let mut var_recycleBin = <bool>::sse_decode(deserializer);
         let mut var_recycled = <bool>::sse_decode(deserializer);
+        let mut var_recycleOrigin =
+            <Option<crate::api::BridgeRecycleOrigin>>::sse_decode(deserializer);
         return crate::api::BridgeGroupSummary {
             id: var_id,
             can_receive_entries: var_canReceiveEntries,
@@ -3784,6 +3792,7 @@ impl SseDecode for crate::api::BridgeGroupSummary {
             entries: var_entries,
             recycle_bin: var_recycleBin,
             recycled: var_recycled,
+            recycle_origin: var_recycleOrigin,
         };
     }
 }
@@ -4172,6 +4181,18 @@ impl SseDecode for crate::api::BridgeRecoveryUnlockError {
             13 => crate::api::BridgeRecoveryUnlockError::CommitUncertain,
             14 => crate::api::BridgeRecoveryUnlockError::Internal,
             _ => unreachable!("Invalid variant for BridgeRecoveryUnlockError: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeRecycleOrigin {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <Option<String>>::sse_decode(deserializer);
+        let mut var_available = <bool>::sse_decode(deserializer);
+        return crate::api::BridgeRecycleOrigin {
+            path: var_path,
+            available: var_available,
         };
     }
 }
@@ -4883,6 +4904,17 @@ impl SseDecode for Option<crate::api::BridgeNavigationLocation> {
     }
 }
 
+impl SseDecode for Option<crate::api::BridgeRecycleOrigin> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::BridgeRecycleOrigin>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::BridgeStructuralActionKind> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5574,6 +5606,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeEntryLocation {
             self.group.into_into_dart().into_dart(),
             self.name.into_into_dart().into_dart(),
             self.recycled.into_into_dart().into_dart(),
+            self.recycle_origin.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5732,6 +5765,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeEntrySummary {
             self.entry_type.into_into_dart().into_dart(),
             self.created_at.into_into_dart().into_dart(),
             self.modified_at.into_into_dart().into_dart(),
+            self.recycle_origin.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5970,6 +6004,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeGroupSummary {
             self.entries.into_into_dart().into_dart(),
             self.recycle_bin.into_into_dart().into_dart(),
             self.recycled.into_into_dart().into_dart(),
+            self.recycle_origin.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6522,6 +6557,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryUnlockError>
     for crate::api::BridgeRecoveryUnlockError
 {
     fn into_into_dart(self) -> crate::api::BridgeRecoveryUnlockError {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecycleOrigin {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.available.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeRecycleOrigin
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecycleOrigin>
+    for crate::api::BridgeRecycleOrigin
+{
+    fn into_into_dart(self) -> crate::api::BridgeRecycleOrigin {
         self
     }
 }
@@ -7398,6 +7454,7 @@ impl SseEncode for crate::api::BridgeEntryLocation {
         <String>::sse_encode(self.group, serializer);
         <String>::sse_encode(self.name, serializer);
         <bool>::sse_encode(self.recycled, serializer);
+        <Option<crate::api::BridgeRecycleOrigin>>::sse_encode(self.recycle_origin, serializer);
     }
 }
 
@@ -7498,6 +7555,7 @@ impl SseEncode for crate::api::BridgeEntrySummary {
         <Option<String>>::sse_encode(self.entry_type, serializer);
         <Option<i64>>::sse_encode(self.created_at, serializer);
         <Option<i64>>::sse_encode(self.modified_at, serializer);
+        <Option<crate::api::BridgeRecycleOrigin>>::sse_encode(self.recycle_origin, serializer);
     }
 }
 
@@ -7628,6 +7686,7 @@ impl SseEncode for crate::api::BridgeGroupSummary {
         <u64>::sse_encode(self.entries, serializer);
         <bool>::sse_encode(self.recycle_bin, serializer);
         <bool>::sse_encode(self.recycled, serializer);
+        <Option<crate::api::BridgeRecycleOrigin>>::sse_encode(self.recycle_origin, serializer);
     }
 }
 
@@ -7961,6 +8020,14 @@ impl SseEncode for crate::api::BridgeRecoveryUnlockError {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::BridgeRecycleOrigin {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.path, serializer);
+        <bool>::sse_encode(self.available, serializer);
     }
 }
 
@@ -8569,6 +8636,16 @@ impl SseEncode for Option<crate::api::BridgeNavigationLocation> {
     }
 }
 
+impl SseEncode for Option<crate::api::BridgeRecycleOrigin> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::BridgeRecycleOrigin>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::BridgeStructuralActionKind> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8686,7 +8763,7 @@ mod io {
     use flutter_rust_bridge::for_generated::byteorder::{
         NativeEndian, ReadBytesExt, WriteBytesExt,
     };
-    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate
@@ -8710,7 +8787,7 @@ mod web {
     };
     use flutter_rust_bridge::for_generated::wasm_bindgen;
     use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
-    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate

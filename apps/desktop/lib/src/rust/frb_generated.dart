@@ -3795,6 +3795,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeRecycleOrigin dco_decode_box_autoadd_bridge_recycle_origin(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_recycle_origin(raw);
+  }
+
+  @protected
   BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(
     dynamic raw,
   ) {
@@ -4115,12 +4123,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeEntryLocation dco_decode_bridge_entry_location(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return BridgeEntryLocation(
       group: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
       recycled: dco_decode_bool(arr[2]),
+      recycleOrigin: dco_decode_opt_box_autoadd_bridge_recycle_origin(arr[3]),
     );
   }
 
@@ -4190,8 +4199,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return BridgeEntrySummary(
       id: dco_decode_String(arr[0]),
       titleGroup: dco_decode_opt_String(arr[1]),
@@ -4201,6 +4210,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       entryType: dco_decode_opt_String(arr[5]),
       createdAt: dco_decode_opt_box_autoadd_i_64(arr[6]),
       modifiedAt: dco_decode_opt_box_autoadd_i_64(arr[7]),
+      recycleOrigin: dco_decode_opt_box_autoadd_bridge_recycle_origin(arr[8]),
     );
   }
 
@@ -4324,8 +4334,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeGroupSummary dco_decode_bridge_group_summary(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return BridgeGroupSummary(
       id: dco_decode_String(arr[0]),
       canReceiveEntries: dco_decode_opt_box_autoadd_bool(arr[1]),
@@ -4338,6 +4348,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       entries: dco_decode_u_64(arr[8]),
       recycleBin: dco_decode_bool(arr[9]),
       recycled: dco_decode_bool(arr[10]),
+      recycleOrigin: dco_decode_opt_box_autoadd_bridge_recycle_origin(arr[11]),
     );
   }
 
@@ -4596,6 +4607,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return BridgeRecoveryUnlockError.values[raw as int];
+  }
+
+  @protected
+  BridgeRecycleOrigin dco_decode_bridge_recycle_origin(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return BridgeRecycleOrigin(
+      path: dco_decode_opt_String(arr[0]),
+      available: dco_decode_bool(arr[1]),
+    );
   }
 
   @protected
@@ -5063,6 +5086,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeRecycleOrigin? dco_decode_opt_box_autoadd_bridge_recycle_origin(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_bridge_recycle_origin(raw);
+  }
+
+  @protected
   BridgeStructuralActionKind?
   dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -5268,6 +5301,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_bridge_recent_vault(deserializer));
+  }
+
+  @protected
+  BridgeRecycleOrigin sse_decode_box_autoadd_bridge_recycle_origin(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_recycle_origin(deserializer));
   }
 
   @protected
@@ -5651,10 +5692,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_group = sse_decode_String(deserializer);
     var var_name = sse_decode_String(deserializer);
     var var_recycled = sse_decode_bool(deserializer);
+    var var_recycleOrigin = sse_decode_opt_box_autoadd_bridge_recycle_origin(
+      deserializer,
+    );
     return BridgeEntryLocation(
       group: var_group,
       name: var_name,
       recycled: var_recycled,
+      recycleOrigin: var_recycleOrigin,
     );
   }
 
@@ -5744,6 +5789,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_entryType = sse_decode_opt_String(deserializer);
     var var_createdAt = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_modifiedAt = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_recycleOrigin = sse_decode_opt_box_autoadd_bridge_recycle_origin(
+      deserializer,
+    );
     return BridgeEntrySummary(
       id: var_id,
       titleGroup: var_titleGroup,
@@ -5753,6 +5801,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       entryType: var_entryType,
       createdAt: var_createdAt,
       modifiedAt: var_modifiedAt,
+      recycleOrigin: var_recycleOrigin,
     );
   }
 
@@ -5907,6 +5956,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_entries = sse_decode_u_64(deserializer);
     var var_recycleBin = sse_decode_bool(deserializer);
     var var_recycled = sse_decode_bool(deserializer);
+    var var_recycleOrigin = sse_decode_opt_box_autoadd_bridge_recycle_origin(
+      deserializer,
+    );
     return BridgeGroupSummary(
       id: var_id,
       canReceiveEntries: var_canReceiveEntries,
@@ -5919,6 +5971,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       entries: var_entries,
       recycleBin: var_recycleBin,
       recycled: var_recycled,
+      recycleOrigin: var_recycleOrigin,
     );
   }
 
@@ -6226,6 +6279,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return BridgeRecoveryUnlockError.values[inner];
+  }
+
+  @protected
+  BridgeRecycleOrigin sse_decode_bridge_recycle_origin(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_opt_String(deserializer);
+    var var_available = sse_decode_bool(deserializer);
+    return BridgeRecycleOrigin(path: var_path, available: var_available);
   }
 
   @protected
@@ -6874,6 +6937,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeRecycleOrigin? sse_decode_opt_box_autoadd_bridge_recycle_origin(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bridge_recycle_origin(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   BridgeStructuralActionKind?
   sse_decode_opt_box_autoadd_bridge_structural_action_kind(
     SseDeserializer deserializer,
@@ -7131,6 +7207,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bridge_recent_vault(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bridge_recycle_origin(
+    BridgeRecycleOrigin self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_recycle_origin(self, serializer);
   }
 
   @protected
@@ -7447,6 +7532,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.group, serializer);
     sse_encode_String(self.name, serializer);
     sse_encode_bool(self.recycled, serializer);
+    sse_encode_opt_box_autoadd_bridge_recycle_origin(
+      self.recycleOrigin,
+      serializer,
+    );
   }
 
   @protected
@@ -7529,6 +7618,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.entryType, serializer);
     sse_encode_opt_box_autoadd_i_64(self.createdAt, serializer);
     sse_encode_opt_box_autoadd_i_64(self.modifiedAt, serializer);
+    sse_encode_opt_box_autoadd_bridge_recycle_origin(
+      self.recycleOrigin,
+      serializer,
+    );
   }
 
   @protected
@@ -7654,6 +7747,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.entries, serializer);
     sse_encode_bool(self.recycleBin, serializer);
     sse_encode_bool(self.recycled, serializer);
+    sse_encode_opt_box_autoadd_bridge_recycle_origin(
+      self.recycleOrigin,
+      serializer,
+    );
   }
 
   @protected
@@ -7897,6 +7994,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_recycle_origin(
+    BridgeRecycleOrigin self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.path, serializer);
+    sse_encode_bool(self.available, serializer);
   }
 
   @protected
@@ -8442,6 +8549,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_bridge_navigation_location(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_recycle_origin(
+    BridgeRecycleOrigin? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bridge_recycle_origin(self, serializer);
     }
   }
 

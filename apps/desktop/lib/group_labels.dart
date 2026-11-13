@@ -1,3 +1,5 @@
+import 'src/rust/api.dart' show BridgeRecycleOrigin;
+
 /// Human-readable destination names from the current Rust group projection.
 /// Missing paginated ancestors are indicated rather than inventing a full path.
 String groupChoiceLabel(
@@ -75,4 +77,9 @@ GroupLocation entryGroupLocation(
     label: label,
     segments: current == null ? names.reversed.toList(growable: false) : const [],
   );
+}
+String recycleOriginLabel(BridgeRecycleOrigin origin) {
+  final path = origin.path;
+  if (path == null || path.isEmpty) return '不可用';
+  return origin.available ? path : '$path（不可用）';
 }

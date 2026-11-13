@@ -148,8 +148,14 @@ impl CoreHost {
                     .into_iter()
                     .skip(offset as usize)
                     .take(MAX_PAGE_SIZE as usize)
-                    .map(|(entry, _)| entry)
-                    .collect(),
+                    .map(|(mut entry, _)| {
+                        if query.group.is_some() {
+                            entry.recycle_origin = model.entry_location(&entry.id)?
+                                .and_then(|location| location.recycle_origin);
+                        }
+                        Ok(entry)
+                    })
+                    .collect::<Result<_, CoreError>>()?,
             })
         })
     }

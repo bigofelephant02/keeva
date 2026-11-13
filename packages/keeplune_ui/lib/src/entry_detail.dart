@@ -433,16 +433,17 @@ class KEntryFields extends StatelessWidget {
 }
 
 class KEntryMetadata extends StatelessWidget {
-  const KEntryMetadata({super.key, required this.group, required this.tags});
+  const KEntryMetadata({super.key, required this.group, required this.tags, this.groupLabel = '分组'});
 
   final Widget group, tags;
+  final String groupLabel;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
       final d = KDesign.of(context);
       final controls = [
-        for (final (label, control) in [('分组', group), ('标签', tags)])
+        for (final (label, control) in [(groupLabel, group), ('标签', tags)])
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

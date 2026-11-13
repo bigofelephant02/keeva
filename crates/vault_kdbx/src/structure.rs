@@ -25,6 +25,7 @@ pub(super) fn groups(
     let mut stack = vec![(root_id, 0u32, root_name)];
     let mut total = 0u64;
     let mut result = Vec::new();
+    let bin = recycle::bin(&document.database);
     while let Some((id, depth, path)) = stack.pop() {
         if total >= 100_000 {
             return Err(CoreError::ResourceLimit);
@@ -34,6 +35,7 @@ pub(super) fn groups(
             return Err(CoreError::ResourceLimit);
         }
         if total >= offset && result.len() < limit as usize {
+            let recycled = bin.is_some_and(|bin| recycle::under(&document.database, id, bin));
             result.push(vault_domain::GroupSummary {
                 id: id.uuid().to_string(),
                 parent: g.parent().map(|p| p.id().uuid().to_string()),
@@ -43,8 +45,12 @@ pub(super) fn groups(
                 depth,
                 has_children: g.group_ids().next().is_some(),
                 entries: g.entry_ids().count() as u64,
-                recycle_bin: recycle::bin(&document.database) == Some(id),
-                recycled: recycle::is_recycled(&document.database, id),
+                recycle_bin: bin == Some(id),
+                recycled,
+                recycle_origin: bin
+                    .filter(|bin| *bin != id && recycled)
+                    .map(|bin| recycle::origin(&document.database, recycle::group_original_parent(&g, bin), bin))
+                    .transpose()?,
             });
         }
         total += 1;
@@ -129,6 +135,7 @@ pub(super) fn entries_by_tag(
                     entry_type: summary_field(entry.fields.get("Keeplune.Type")),
                     created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
                     modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
+                    recycle_origin: None,
             });
         }
         total += 1;
@@ -157,6 +164,7 @@ pub(super) fn page(
                     entry_type: summary_field(entry.fields.get("Keeplune.Type")),
                     created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
                     modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
+                    recycle_origin: None,
                 });
             }
             total += 1;
@@ -220,10 +228,10 @@ fn stage_model_capturing_creation(
         for operation in *operations {
             let id = match operation {
                 VaultMutation::TrashEntry { id }
-                | VaultMutation::RestoreEntry { id }
+                | VaultMutation::RestoreEntry { id, .. }
                 | VaultMutation::DeleteEntry { id }
                 | VaultMutation::TrashGroup { id }
-                | VaultMutation::RestoreGroup { id }
+                | VaultMutation::RestoreGroup { id, .. }
                 | VaultMutation::DeleteGroup { id }
                 | VaultMutation::MoveEntry { id, .. }
                 | VaultMutation::CopyEntry { id }
@@ -348,14 +356,18 @@ fn stage_model_capturing_creation(
             (document.database.root().id(), id.len())
         }
         VaultMutation::TrashEntry { id }
-        | VaultMutation::RestoreEntry { id }
         | VaultMutation::DeleteEntry { id } => {
             document.selected_entry(id)?;
             (document.database.root().id(), id.len())
         }
         VaultMutation::TrashGroup { id }
-        | VaultMutation::RestoreGroup { id }
         | VaultMutation::DeleteGroup { id } => (group(document, Some(id))?, id.len()),
+        VaultMutation::RestoreEntry { id, destination } => {
+            document.selected_entry(id)?;
+            (document.database.root().id(), id.len() + destination.map_or(0, str::len))
+        }
+        VaultMutation::RestoreGroup { id, destination } =>
+            (group(document, Some(id))?, id.len() + destination.map_or(0, str::len)),
         VaultMutation::EmptyRecycleBin => (document.database.root().id(), 0),
         VaultMutation::MoveEntry {
             id,
@@ -406,11 +418,12 @@ fn stage_model_capturing_creation(
             let bytes = operations.iter().try_fold(0usize, |bytes, operation| {
                 let add = match operation {
                     VaultMutation::TrashEntry { id }
-                    | VaultMutation::RestoreEntry { id }
                     | VaultMutation::DeleteEntry { id }
                     | VaultMutation::TrashGroup { id }
-                    | VaultMutation::RestoreGroup { id }
                     | VaultMutation::DeleteGroup { id } => id.len(),
+                    VaultMutation::RestoreEntry { id, destination }
+                    | VaultMutation::RestoreGroup { id, destination } =>
+                        id.len() + destination.map_or(0, str::len),
                     VaultMutation::MoveEntry { id, group } => id.len() + group.len(),
                     VaultMutation::CopyEntry { id } => id.len(),
                     VaultMutation::MoveGroup { id, parent } => id.len() + parent.len(),

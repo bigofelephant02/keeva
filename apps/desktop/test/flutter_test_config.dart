@@ -7,6 +7,13 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 import 'synthetic_macos_host.dart';
 
 /// Synthetic typed transport for Widget tests only; never bundled with the app.
+frb.BridgeRecycleOrigin? _recycleOrigin(Object? value) => value is Map
+    ? frb.BridgeRecycleOrigin(
+        path: value['path'] as String?,
+        available: value['available'] == true,
+      )
+    : null;
+
 class SyntheticRustApi implements RustLibApi {
   @override
   void crateApiAdoptVaultSource({
@@ -742,6 +749,7 @@ class SyntheticRustApi implements RustLibApi {
             titleGroup: RegExp(r'^[A-Z]').stringMatch((entry['title'] as String? ?? '').trim().toUpperCase()) ?? '#',
             username: entry['username'] as String?,
             iconIndex: entry['iconIndex'] as int?, entryType: entry['entryType'] as String?, createdAt: null, modifiedAt: null,
+            recycleOrigin: _recycleOrigin(entry['recycle_origin']),
           ),
       ],
     );
@@ -793,6 +801,7 @@ class SyntheticRustApi implements RustLibApi {
             entries: BigInt.from((group['entries'] as int?) ?? 0),
             recycleBin: (group['recycle_bin'] as bool?) ?? false,
             recycled: (group['recycled'] as bool?) ?? false,
+            recycleOrigin: _recycleOrigin(group['recycle_origin']),
           ),
       ],
     );
@@ -847,6 +856,7 @@ class SyntheticRustApi implements RustLibApi {
               group: location['group'] as String,
               name: (location['name'] as String?) ?? '',
               recycled: location['recycled'] == true,
+              recycleOrigin: _recycleOrigin(location['recycle_origin']),
             ),
       icon: icon == null
           ? null
@@ -973,7 +983,8 @@ class SyntheticRustApi implements RustLibApi {
             frb.BridgeEntryMutationKind.delete => 'delete_entry',
           },
           'id': entry.id,
-          if (entry.targetGroup != null) 'group': entry.targetGroup,
+          if (entry.targetGroup != null)
+            (entry.kind == frb.BridgeEntryMutationKind.restore ? 'destination' : 'group'): entry.targetGroup,
           if ([
             frb.BridgeEntryMutationKind.addTags,
             frb.BridgeEntryMutationKind.removeTags,
@@ -999,7 +1010,9 @@ class SyntheticRustApi implements RustLibApi {
       frb.BridgeGroupMutationKind.delete => 'delete_group',
     },
     if (mutation.id != null) 'id': mutation.id,
-    if (mutation.parent != null ||
+    if (mutation.kind == frb.BridgeGroupMutationKind.restore && mutation.parent != null)
+      'destination': mutation.parent,
+    if ((mutation.parent != null && mutation.kind != frb.BridgeGroupMutationKind.restore) ||
         mutation.kind == frb.BridgeGroupMutationKind.create)
       'parent': mutation.parent,
     if (mutation.name != null) 'name': mutation.name,

@@ -518,9 +518,11 @@ enum MutationInput {
     },
     RestoreEntry {
         id: String,
+        destination: Option<String>,
     },
     RestoreGroup {
         id: String,
+        destination: Option<String>,
     },
     DeleteEntry {
         id: String,
@@ -616,11 +618,11 @@ pub unsafe extern "C" fn kl_local_mutate(
                         }
                         vault_domain::VaultMutation::TrashEntry { id }
                     }
-                    MutationInput::RestoreEntry { id } => {
+                    MutationInput::RestoreEntry { id, destination } => {
                         if !seen.insert(id) {
                             return Err(Status::InvalidArgument);
                         }
-                        vault_domain::VaultMutation::RestoreEntry { id }
+                        vault_domain::VaultMutation::RestoreEntry { id, destination: destination.as_deref() }
                     }
                     MutationInput::DeleteEntry { id } => {
                         if !seen.insert(id) {
@@ -634,11 +636,11 @@ pub unsafe extern "C" fn kl_local_mutate(
                         }
                         vault_domain::VaultMutation::TrashGroup { id }
                     }
-                    MutationInput::RestoreGroup { id } => {
+                    MutationInput::RestoreGroup { id, destination } => {
                         if !seen.insert(id) {
                             return Err(Status::InvalidArgument);
                         }
-                        vault_domain::VaultMutation::RestoreGroup { id }
+                        vault_domain::VaultMutation::RestoreGroup { id, destination: destination.as_deref() }
                     }
                     MutationInput::DeleteGroup { id } => {
                         if !seen.insert(id) {
@@ -733,8 +735,10 @@ pub unsafe extern "C" fn kl_local_mutate(
             },
             MutationInput::TrashEntry { id } => vault_domain::VaultMutation::TrashEntry { id },
             MutationInput::TrashGroup { id } => vault_domain::VaultMutation::TrashGroup { id },
-            MutationInput::RestoreEntry { id } => vault_domain::VaultMutation::RestoreEntry { id },
-            MutationInput::RestoreGroup { id } => vault_domain::VaultMutation::RestoreGroup { id },
+            MutationInput::RestoreEntry { id, destination } =>
+                vault_domain::VaultMutation::RestoreEntry { id, destination: destination.as_deref() },
+            MutationInput::RestoreGroup { id, destination } =>
+                vault_domain::VaultMutation::RestoreGroup { id, destination: destination.as_deref() },
             MutationInput::DeleteEntry { id } => vault_domain::VaultMutation::DeleteEntry { id },
             MutationInput::DeleteGroup { id } => vault_domain::VaultMutation::DeleteGroup { id },
             MutationInput::EmptyRecycleBin => vault_domain::VaultMutation::EmptyRecycleBin,

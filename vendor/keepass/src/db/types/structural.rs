@@ -98,6 +98,22 @@ impl Fingerprint {
 }
 
 impl Database {
+    /// Restore the recorded previous parent of a node returned to the recycle bin.
+    pub fn restore_entry_previous_parent(&mut self, id: EntryId, previous: Option<GroupId>) {
+        let previous = previous.filter(|parent| self.groups.contains_key(parent));
+        if let Some(entry) = self.entries.get_mut(&id) {
+            entry.previous_parent_group = previous;
+        }
+    }
+
+    /// Group counterpart of restoring the previous parent for a recycled entry.
+    pub fn restore_group_previous_parent(&mut self, id: GroupId, previous: Option<GroupId>) {
+        let previous = previous.filter(|parent| self.groups.contains_key(parent));
+        if let Some(group) = self.groups.get_mut(&id) {
+            group.previous_parent_group = previous;
+        }
+    }
+
     /// Digest only the exact current copyable payload. History, identity,
     /// parent/previous-parent and volatile audit times deliberately do not enter
     /// the receipt; expiry policy, private icon fallback and resource bytes do.

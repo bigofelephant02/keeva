@@ -1,7 +1,7 @@
 import 'package:keeplune/save_conflict_dialog.dart';
 import 'package:keeplune/group_editor_dialog.dart';
 import 'package:keeplune/keelune_theme.dart';
-import 'package:keeplune_ui/keeplune_ui.dart' show KButton, KDetailHeader, KEntryFields, KEntryMetadata;
+import 'package:keeplune_ui/keeplune_ui.dart' show KButton, KDetailHeader, KEntryFields, KEntryMetadata, KPrimaryAction;
 import 'dart:async';
 import 'dart:convert';
 
@@ -83,6 +83,7 @@ class SyntheticCore {
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
+  bool recycleOriginAvailable = true;
   bool? recycleBinEnabled = true;
   String? entryGroupId;
   bool existingCustomField = false, secondCustomField = false;
@@ -547,6 +548,7 @@ class SyntheticCore {
       case 'groups':
         return jsonEncode({
           'epoch': 1,
+          'revision': historyRevision,
           'total': groupItems.length,
           'groups': groupItems,
         });
@@ -626,6 +628,10 @@ class SyntheticCore {
                     'id': 'synthetic-id',
                     'title': 'Synthetic title',
                     'username': 'Synthetic user',
+                    'recycle_origin': {
+                      if (recycleOriginAvailable) 'path': 'Synthetic root',
+                      'available': recycleOriginAvailable,
+                    },
                   },
                 ]
               : created,
@@ -755,6 +761,11 @@ class SyntheticCore {
                 ? null
                 : 'Work',
             'recycled': entryRecycled,
+            if (entryRecycled)
+              'recycle_origin': {
+                if (recycleOriginAvailable) 'path': 'Synthetic root',
+                'available': recycleOriginAvailable,
+              },
           },
           'fields': [
             {'name': 'Title', 'protected': false},
@@ -2525,6 +2536,43 @@ void main() {
       expect(core.saves, 2);
     },
   );
+  testWidgets('missing recycle origin requires an explicit destination', (tester) async {
+    final core = SyntheticCore()
+      ..entryRecycled = true
+      ..recycleOriginAvailable = false
+      ..groupItems.add({
+        'id': 'bin',
+        'parent': 'root',
+        'name': '回收站',
+        'depth': 1,
+        'entries': 1,
+        'recycle_bin': true,
+        'recycled': true,
+      });
+    await prepare(tester, core);
+    expect(find.text('原位置 · 不可用'), findsWidgets);
+    await tester.tap(find.text('恢复'));
+    await tester.pumpAndSettle();
+    final apply = find.byKey(const Key('workspace-group-apply'));
+    expect(find.text('选择恢复位置'), findsOneWidget);
+    expect(tester.widget<KPrimaryAction>(apply).onPressed, isNull);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 0);
+    await tester.tap(find.text('恢复'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group-root')));
+    await tester.pumpAndSettle();
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(core.lastMutation, {
+      'kind': 'restore_entry',
+      'id': 'synthetic-id',
+      'destination': 'root',
+    });
+    expect(core.saves, 1);
+  });
+
   testWidgets(
     'permanent delete is separate from restore and can be cancelled',
     (tester) async {

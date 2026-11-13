@@ -30,6 +30,8 @@ pub struct StructuralPlacement {
     pub kind: StructuralNodeKind,
     pub id: String,
     pub parent: String,
+    /// Preserve the original destination when an inverse puts a node back in the bin.
+    pub recycle_previous_parent: Option<String>,
     /// Original entity-kind sibling index, excluding the effective recycle bin.
     /// Batch application detaches all affected nodes before ascending insertion.
     pub slot: u32,
@@ -115,7 +117,8 @@ impl StructuralReceipt {
         }
         fn placement(total: &mut usize, p: &StructuralPlacement) -> Result<(), CoreError> {
             add(total, p.id.capacity())?;
-            add(total, p.parent.capacity())
+            add(total, p.parent.capacity())?;
+            add(total, p.recycle_previous_parent.as_ref().map_or(0, String::capacity))
         }
         fn strings(total: &mut usize, values: &Vec<String>) -> Result<(), CoreError> {
             add(
