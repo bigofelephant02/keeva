@@ -1,7 +1,7 @@
 import 'package:keeplune/save_conflict_dialog.dart';
 import 'package:keeplune/group_editor_dialog.dart';
 import 'package:keeplune/keelune_theme.dart';
-import 'package:keeplune_ui/keeplune_ui.dart' show KButton, KDetailHeader, KEntryFields, KEntryMetadata, KPrimaryAction;
+import 'package:keeplune_ui/keeplune_ui.dart' show KButton, KCheckRow, KDetailHeader, KEntryFields, KEntryMetadata, KPrimaryAction, KSlider;
 import 'dart:async';
 import 'dart:convert';
 
@@ -2828,8 +2828,8 @@ void main() {
       await tester.pumpAndSettle();
       await openGenerator(tester);
       for (final label in ['大写字母', '小写字母', '数字', '符号']) {
-        await tester.ensureVisible(find.widgetWithText(FilterChip, label));
-        await tester.tap(find.widgetWithText(FilterChip, label));
+        await tester.ensureVisible(find.widgetWithText(KCheckRow, label));
+        await tester.tap(find.widgetWithText(KCheckRow, label));
         await tester.pumpAndSettle();
       }
       expect(
@@ -2838,11 +2838,16 @@ void main() {
             .onPressed,
         isNull,
       );
-      await tester.tap(find.widgetWithText(FilterChip, '数字'));
-      final dropdown = tester.widget<DropdownButton<int>>(
+      await tester.tap(find.widgetWithText(KCheckRow, '数字'));
+      final slider = tester.widget<KSlider>(
         find.byKey(const Key('generator-length')),
       );
-      dropdown.onChanged!(32);
+      slider.onChanged!(32);
+      slider.onChangeEnd!(32);
+      await tester.pumpAndSettle();
+      final disclosure = find.text('字符排除');
+      await tester.ensureVisible(disclosure);
+      await tester.tap(disclosure);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('generator-excluded')));
       await tester.enterText(find.byKey(const Key('generator-excluded')), '09');
@@ -2920,6 +2925,10 @@ void main() {
       await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       await openGenerator(tester);
+      final disclosure = find.text('字符排除');
+      await tester.ensureVisible(disclosure);
+      await tester.tap(disclosure);
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('generator-excluded')));
       await tester.enterText(find.byKey(const Key('generator-excluded')), 'é');
       await tester.pumpAndSettle();
@@ -2950,7 +2959,11 @@ void main() {
     await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
     await openGenerator(tester);
-    await tester.ensureVisible(find.byKey(const Key('generator-excluded')));
+    final disclosure = find.text('字符排除');
+      await tester.ensureVisible(disclosure);
+      await tester.tap(disclosure);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('generator-excluded')));
     await tester.enterText(
       find.byKey(const Key('generator-excluded')),
       '0123456789',
@@ -6238,11 +6251,11 @@ void main() {
   testWidgets('detail distinguishes direct and inherited tags', (tester) async {
     final core = SyntheticCore()
       ..entryTags = ['direct']
-      ..inheritedTags = ['group'];
+      ..inheritedTags = ['direct', 'group'];
     await prepare(tester, core);
     expect(find.text('direct'), findsOneWidget);
     expect(find.byKey(const Key('inherited-tag-group')), findsOneWidget);
-    expect(find.text('group · 继承'), findsOneWidget);
+    expect(find.text('group · 继承自分组'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -6329,13 +6342,47 @@ void main() {
   testWidgets('tag filter queries entries by tag', (tester) async {
     final core = SyntheticCore()..tagCatalog = ['GroupTag'];
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('tag-filter')));
+    final trigger = find.byKey(const Key('tag-filter'));
+    await tester.tap(trigger);
     await tester.pumpAndSettle();
+    final panel = find.byKey(const Key('tag-filter-dialog'));
+    expect(tester.getTopLeft(panel).dx, greaterThan(tester.getTopRight(trigger).dx));
+    expect(find.byKey(const Key('tag-filter-query')), findsNothing);
     await tester.tap(find.text('GroupTag'));
     await tester.pumpAndSettle();
     expect(core.lastTag, 'GroupTag');
-    expect(find.text('标签：GroupTag'), findsOneWidget);
+    expect(find.text('标签：GroupTag'), findsWidgets);
     expect(find.text('Synthetic title'), findsWidgets);
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byIcon(Icons.check)), findsOneWidget);
+    await tester.tap(find.text('取消筛选'));
+    await tester.pumpAndSettle();
+    expect(find.text('全部条目'), findsWidgets);
+    expect(find.text('标签：GroupTag'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('large tag catalog searches and centers at narrow widths', (tester) async {
+    final core = SyntheticCore()..tagCatalog = List.generate(10, (index) => 'Tag $index');
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('tag-filter')));
+    await tester.pumpAndSettle();
+    final query = find.byKey(const Key('tag-filter-query'));
+    await tester.enterText(query, 'unknown');
+    await tester.pumpAndSettle();
+    expect(find.text('没有匹配的标签'), findsOneWidget);
+    await tester.enterText(query, 'tag 9');
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(390, 680);
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const Key('tag-filter-dialog'));
+    expect(tester.getCenter(panel).dx, closeTo(195, 1));
+    await tester.tap(find.text('Tag 9'));
+    await tester.pumpAndSettle();
+    expect(core.lastTag, 'Tag 9');
+    expect(panel, findsNothing);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

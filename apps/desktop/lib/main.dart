@@ -2010,15 +2010,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> filterByTag() async {
+  Future<void> filterByTag(BuildContext anchorContext) async {
     final access = workspaceAccess;
     if (access == null || !access.active || busy || editing || leaving) return;
     final started = operation;
     final locationRevision = navigationController.locationRevision;
+    final trigger = anchorContext.findRenderObject()! as RenderBox;
+    final overlay = Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final anchor = trigger.localToGlobal(Offset.zero, ancestor: overlay) & trigger.size;
+    final compact = overlay.size.width <= 620;
     final tag = await draftDialogs.show<String>(
       context,
-      (_) => VaultTagPicker(current: tagFilter, load: access.tags),
+      (_) => VaultTagPicker(
+        current: tagFilter,
+        load: access.tags,
+        anchor: compact ? null : anchor,
+      ),
       barrierDismissible: true,
+      barrierColor: compact ? KDesign.of(context).text.withValues(alpha: .20) : Colors.transparent,
     );
     if (!mounted || !access.active || started != operation || tag == null ||
         busy || editing || leaving ||
@@ -3033,9 +3042,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool current() => mounted && token != null && started == operation && standaloneGeneratorDialogs.isOpen;
     await standaloneGeneratorDialogs.show<void>(
       context,
-      (dialog) => KAlertDialog(
-        contentPadding: EdgeInsets.zero,
-        content: PasswordGenerator(
+      (dialog) => KDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        child: PasswordGenerator(
           inline: true,
           showUseAction: false,
           generate: (options) async {
@@ -3063,6 +3072,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ),
       ),
       barrierDismissible: true,
+      barrierColor: KDesign.of(context).text.withValues(alpha: .20),
     );
   }
 

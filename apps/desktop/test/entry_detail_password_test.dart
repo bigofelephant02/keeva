@@ -511,7 +511,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
 
-    expect(find.text('工作 · 继承'), findsOneWidget);
+    expect(find.text('工作 · 继承自分组'), findsOneWidget);
+    expect(find.text('无标签'), findsNothing);
     expect(find.text('暂时无法加载验证码。'), findsNothing);
     expect(access.reads, ['UserName']);
   });

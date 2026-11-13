@@ -15,6 +15,7 @@ class DraftDialogs {
     BuildContext context,
     WidgetBuilder builder, {
     bool barrierDismissible = false,
+    Color barrierColor = Colors.black54,
   }) async {
     if (!allowNested && _routes.isNotEmpty) return null;
     final navigator = Navigator.of(context);
@@ -22,6 +23,7 @@ class DraftDialogs {
       context: context,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
       barrierDismissible: barrierDismissible,
+      barrierColor: barrierColor,
       builder: builder,
     );
     _routes.add(route);

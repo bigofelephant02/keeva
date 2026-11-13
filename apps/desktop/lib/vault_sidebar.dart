@@ -42,7 +42,7 @@ class VaultSidebarPane extends StatelessWidget {
     bool compact = false,
     String? tag,
     VoidCallback? onFavorites,
-    VoidCallback? onTags,
+    ValueChanged<BuildContext>? onTags,
     VoidCallback? onEntries,
     VoidCallback? onLoadMore,
     Object? Function()? dragScope,
@@ -445,7 +445,8 @@ class VaultSidebarSections extends StatelessWidget {
   final VaultNavigationSection section;
   final String? tag;
   final int? favoriteCount;
-  final VoidCallback? onAll, onFavorites, onTags;
+  final VoidCallback? onAll, onFavorites;
+  final ValueChanged<BuildContext>? onTags;
   final bool compact;
 
   @override
@@ -899,10 +900,16 @@ Iterable<T> visibleSidebarGroups<T>(
 }
 
 class VaultTagPicker extends StatefulWidget {
-  const VaultTagPicker({super.key, required this.current, required this.load});
+  const VaultTagPicker({
+    super.key,
+    required this.current,
+    required this.load,
+    this.anchor,
+  });
 
   final String? current;
   final Future<List<String>> Function() load;
+  final Rect? anchor;
 
   @override
   State<VaultTagPicker> createState() => _VaultTagPickerState();
@@ -910,71 +917,180 @@ class VaultTagPicker extends StatefulWidget {
 
 class _VaultTagPickerState extends State<VaultTagPicker> {
   late Future<List<String>> _tags = widget.load();
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<String>>(
-      future: _tags,
-      builder: (context, snapshot) {
-        final tags = snapshot.data;
-        final waiting = snapshot.connectionState != ConnectionState.done;
-        final canClear = widget.current != null;
-        return KAlertDialog(
-          key: const Key('tag-filter-dialog'),
-          title: const Text('按标签筛选'),
-          content: SizedBox(
-            width: 320,
-            child: waiting
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                : tags == null
-                ? const Text('无法读取标签，请重试。')
-                : tags.isEmpty && !canClear
-                ? const Text('当前密码库没有可筛选的标签。')
-                : ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 320),
-                    child: ListView.builder(
-                      primary: false,
-                      padding: EdgeInsets.zero,
-                      shrinkWrap: true,
-                      itemCount: tags.length + (canClear ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        final clear = canClear && index == 0;
-                        final tag = clear
-                            ? ''
-                            : tags[index - (canClear ? 1 : 0)];
-                        final selected = tag == widget.current;
-                        return KItem(
-                          selected: selected,
-                          title: Text(
-                            clear ? '清除标签筛选' : tag,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: selected ? const Icon(Icons.check) : null,
-                          onTap: () => Navigator.pop(context, tag),
-                        );
-                      },
+    final design = KDesign.of(context);
+    final compact = MediaQuery.sizeOf(context).width <= 620;
+    final anchor = widget.anchor;
+    final panel = Material(
+      key: const Key('tag-filter-dialog'),
+      color: design.surface,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: design.separator),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: 320,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 416),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text('按标签筛选', style: design.typography.section),
+                      ),
                     ),
+                    KIconButton(
+                      tooltip: '关闭标签筛选',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, size: 16),
+                    ),
+                  ],
+                ),
+                Flexible(
+                  child: FutureBuilder<List<String>>(
+                    future: _tags,
+                    builder: (context, snapshot) => _options(context, snapshot),
                   ),
-          ),
-          actions: [
-            KTextAction(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+                ),
+              ],
             ),
-            if (!waiting && snapshot.hasError)
-              KPrimaryAction(
-                onPressed: () => setState(() => _tags = widget.load()),
-                child: const Text('重试'),
-              ),
-          ],
-        );
-      },
+          ),
+        ),
+      ),
+    );
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      label: '按标签筛选',
+      explicitChildNodes: true,
+      child: compact || anchor == null
+          ? Center(
+              child: Padding(padding: const EdgeInsets.all(14), child: panel),
+            )
+          : CustomSingleChildLayout(
+              delegate: _TagPickerPosition(anchor),
+              child: panel,
+            ),
     );
   }
+
+  Widget _options(BuildContext context, AsyncSnapshot<List<String>> snapshot) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: LinearProgressIndicator(),
+      );
+    }
+    final tags = snapshot.data;
+    if (tags == null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('无法读取标签，请重试。'),
+          KTextAction(
+            onPressed: () => setState(() => _tags = widget.load()),
+            child: const Text('重试'),
+          ),
+        ],
+      );
+    }
+    final matches = tags.where((tag) => tag.toLowerCase().contains(_query)).toList();
+    final canClear = widget.current != null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (tags.length > 8) ...[
+          KTextInput(
+            key: const Key('tag-filter-query'),
+            autofocus: true,
+            decoration: const InputDecoration(
+              hintText: '搜索标签',
+              prefixIcon: Icon(Icons.search, size: 18),
+            ),
+            onChanged: (query) => setState(() => _query = query.trim().toLowerCase()),
+          ),
+          const SizedBox(height: KSpace.xs),
+        ],
+        Flexible(
+          child: ListView(
+            primary: false,
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            children: [
+              if (canClear) _row(context, ''),
+              for (final tag in matches) _row(context, tag),
+              if (matches.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(KSpace.sm),
+                  child: Text(
+                    tags.isEmpty ? '当前密码库没有标签' : '没有匹配的标签',
+                    style: KDesign.of(context).typography.caption,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context, String tag) {
+    final design = KDesign.of(context);
+    final palette = design.palette;
+    final clear = tag.isEmpty;
+    final selected = tag == widget.current;
+    return KItem(
+      key: ValueKey(('tag-filter-option', tag)),
+      selected: selected,
+      minTileHeight: 44,
+      contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+      horizontalTitleGap: KSpace.iconLabel,
+      minLeadingWidth: 28,
+      leading: CircleAvatar(
+        radius: 14,
+        backgroundColor: palette[clear ? KColorRole.workspaceSky : KColorRole.workspaceMint],
+        foregroundColor: palette[clear ? KColorRole.onWorkspaceSky : KColorRole.onWorkspaceMint],
+        child: Icon(clear ? Icons.layers_outlined : Icons.label_outline, size: 16),
+      ),
+      title: Text(clear ? '取消筛选' : tag),
+      trailing: selected ? const Icon(Icons.check, size: 18) : null,
+      onTap: () => Navigator.pop(context, tag),
+    );
+  }
+}
+
+class _TagPickerPosition extends SingleChildLayoutDelegate {
+  const _TagPickerPosition(this.anchor);
+
+  final Rect anchor;
+  static const margin = 14.0;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.deflate(const EdgeInsets.all(margin)).loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    (anchor.right + 8).clamp(margin, math.max(margin, size.width - childSize.width - margin)),
+    anchor.top.clamp(margin, math.max(margin, size.height - childSize.height - margin)),
+  );
+
+  @override
+  bool shouldRelayout(_TagPickerPosition oldDelegate) => anchor != oldDelegate.anchor;
 }
 
 class VaultTagFilterItem extends StatelessWidget {
@@ -986,7 +1102,7 @@ class VaultTagFilterItem extends StatelessWidget {
   });
 
   final String? tag;
-  final VoidCallback? onTap;
+  final ValueChanged<BuildContext>? onTap;
   final bool compact;
 
   @override
@@ -1004,7 +1120,7 @@ class VaultTagFilterItem extends StatelessWidget {
       tag == null ? '标签' : '标签：$tag',
       overflow: TextOverflow.ellipsis,
     ),
-    onTap: onTap,
+    onTap: onTap == null ? null : () => onTap!(context),
   );
 }
 

@@ -539,12 +539,12 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
   --g-text:var(--ink,var(--text)); --g-muted:var(--secondary,var(--muted));
   --g-soft:var(--bg,var(--canvas)); --g-primary:var(--solid,var(--accent));
   --g-on-primary:var(--on-solid,var(--on-accent,#fff));
-  width:min(416px,calc(100% - 28px)); max-height:calc(100dvh - 32px);
+  width:min(416px,calc(100% - 28px)); height:min(520px,calc(100dvh - 32px));
   padding:0; overflow:hidden; border:1px solid var(--line); border-radius:16px;
   background:var(--surface); color:var(--g-text); box-shadow:0 14px 46px #20283d25;
 }
 .gen-dialog::backdrop { background:#20283d34; }
-.gen-layout { display:grid; grid-template-rows:auto minmax(0,1fr) auto; max-height:calc(100dvh - 34px); }
+.gen-layout { display:grid; grid-template-rows:auto minmax(0,1fr) auto; height:100%; }
 .gen-head { display:flex; align-items:center; gap:10px; padding:13px 16px 10px; }
 .gen-head .nav-icon { width:32px; height:32px; border-radius:50%; }
 .gen-head h2 { flex:1; font-size:18px; line-height:24px; margin:0; font-weight:680; }
@@ -560,8 +560,8 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 .gen-tabs button[aria-pressed=true] { background:var(--surface); color:var(--blue,var(--on-selection)); box-shadow:0 1px 3px #20283d15; }
 .gen-result { border:1px solid var(--line); background:var(--g-soft); border-radius:10px; padding:10px 12px; }
 .gen-label { display:block; color:var(--g-muted); font-size:12px; font-weight:600; }
-.gen-output { display:block; margin-top:4px; min-height:22px; overflow-wrap:anywhere; font:15px/1.45 ui-monospace,monospace; user-select:all; }
-.gen-status { color:var(--g-muted); min-height:16px; margin:5px 0 0; font-size:12px; }
+.gen-output { display:block; margin-top:4px; height:58px; overflow:auto; overflow-wrap:anywhere; font:15px/1.45 ui-monospace,monospace; user-select:all; }
+.gen-status { color:var(--g-muted); height:36px; overflow:auto; margin:5px 0 0; font-size:12px; }
 .gen-status[data-error] { color:var(--danger); }
 .gen-options { display:grid; gap:11px; margin-top:14px; font-size:13px; }
 .gen-choice { display:grid; grid-template-columns:1fr minmax(0,1fr); gap:8px; align-items:center; }
@@ -582,7 +582,7 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 .gen-switch { justify-content:space-between; }
 .gen-extra input[type=text],.gen-options select { width:100%; min-height:34px; padding:5px 8px; border:1px solid var(--line); border-radius:8px; background:var(--g-soft); color:inherit; }
 .gen-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:7px; padding:10px 16px; border-top:1px solid var(--line); background:var(--surface); }
-.gen-actions button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; padding:0 10px; background:var(--g-soft); }
+.gen-actions button { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:min(120px,100%); min-height:36px; padding:0 10px; background:var(--g-soft); }
 .gen-actions button:hover:not(:disabled) { box-shadow:inset 0 0 0 1px var(--line); }
 .gen-actions button:disabled { opacity:.5; }
 .gen-actions #gen-refresh { color:var(--blue,var(--on-selection)); background:var(--selection); }

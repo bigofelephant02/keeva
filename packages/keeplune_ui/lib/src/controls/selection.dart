@@ -39,6 +39,52 @@ class _KChoiceState<T> extends State<DropdownButton<T>> {
   ));
 }
 
+class KSlider extends StatelessWidget {
+  const KSlider({
+    super.key,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onChanged,
+    this.onChangeEnd,
+    this.semanticFormatterCallback,
+  });
+
+  final double value, min, max;
+  final int divisions;
+  final ValueChanged<double>? onChanged, onChangeEnd;
+  final SemanticFormatterCallback? semanticFormatterCallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final design = _design(context);
+    final ink = design.palette[KColorRole.onWorkspaceSky];
+    return SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        trackHeight: 4,
+        trackShape: const RoundedRectSliderTrackShape(),
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+        tickMarkShape: SliderTickMarkShape.noTickMark,
+        activeTrackColor: ink,
+        inactiveTrackColor: design.highContrast ? design.border : design.separator,
+        thumbColor: ink,
+        overlayColor: ink.withValues(alpha: .14),
+      ),
+      child: Slider(
+        value: value,
+        min: min,
+        max: max,
+        divisions: divisions,
+        onChanged: onChanged,
+        onChangeEnd: onChangeEnd,
+        semanticFormatterCallback: semanticFormatterCallback,
+      ),
+    );
+  }
+}
+
 class KCheckbox extends Checkbox {
   const KCheckbox({super.key, required super.value, super.tristate, required super.onChanged, super.mouseCursor, super.activeColor, super.fillColor, super.checkColor, super.focusColor, super.hoverColor, super.overlayColor, super.splashRadius, super.materialTapTargetSize, super.visualDensity, super.focusNode, super.autofocus, super.shape, super.side, super.isError, super.semanticLabel});
   @override State<Checkbox> createState() => _KCheckboxState();
@@ -153,7 +199,13 @@ class _KSegmentedChoiceState<T> extends State<SegmentedButton<T>> {
     final items = [for (final segment in widget.segments) _segment(d, segment)];
     return DecoratedBox(decoration: BoxDecoration(color: d.navigation, borderRadius: BorderRadius.circular(KRadius.control)),
       child: Padding(padding: const EdgeInsets.all(4), child: widget.direction == Axis.horizontal
-        ? Row(mainAxisSize: MainAxisSize.min, children: [for (final item in items) Flexible(child: item)])
+        ? Row(
+            mainAxisSize: widget.expandedInsets == null ? MainAxisSize.min : MainAxisSize.max,
+            children: [
+              for (final item in items)
+                Flexible(fit: widget.expandedInsets == null ? FlexFit.loose : FlexFit.tight, child: item),
+            ],
+          )
         : Column(mainAxisSize: MainAxisSize.min, children: items)));
   }
 

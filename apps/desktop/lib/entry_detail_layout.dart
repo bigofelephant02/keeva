@@ -243,28 +243,60 @@ class EntryDetailMoreMenu extends StatelessWidget {
   }
 }
 
-class _InheritedEntryTags extends StatelessWidget {
-  const _InheritedEntryTags(this.inheritedTags);
+class _ReadingEntryTags extends StatelessWidget {
+  const _ReadingEntryTags({required this.direct, required this.inherited});
 
-  final List<String> inheritedTags;
+  final List<String> direct, inherited;
 
   @override
   Widget build(BuildContext context) {
-    if (inheritedTags.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
+    final directTags = direct.toSet();
+    final inheritedTags = inherited.toSet().difference(directTags);
+    if (directTags.isEmpty && inheritedTags.isEmpty) {
+      return const KEntryMetadataValue('无标签', icon: Icons.label_outline);
+    }
+    final design = KDesign.of(context);
+    Widget label(String tag, {required bool fromGroup}) => Container(
+      key: fromGroup ? Key('inherited-tag-$tag') : null,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: fromGroup
+            ? design.palette[KColorRole.workspaceActionSurface]
+            : design.palette[KColorRole.workspaceMint],
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text.rich(
+        TextSpan(
+          text: tag,
+          children: [
+            if (fromGroup)
+              TextSpan(
+                text: ' · 继承自分组',
+                style: design.typography.caption.copyWith(fontSize: 11),
+              ),
+          ],
+        ),
+        style: design.typography.caption.copyWith(
+          color: fromGroup
+              ? design.secondary
+              : design.palette[KColorRole.onWorkspaceMint],
+        ),
+      ),
+    );
+    return Container(
+      constraints: BoxConstraints(minHeight: design.metrics.fieldHeight),
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: 5),
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        border: Border.all(color: design.highContrast ? design.border : design.separator),
+        borderRadius: BorderRadius.circular(KRadius.control),
+      ),
       child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
+        spacing: KSpace.xs,
+        runSpacing: KSpace.xs,
         children: [
-          for (final tag in inheritedTags)
-            KTag(
-              key: Key('inherited-tag-$tag'),
-              avatar: const Icon(Icons.subdirectory_arrow_right, size: 16),
-              label: Text('$tag · 继承'),
-              visualDensity: VisualDensity.compact,
-              side: BorderSide(color: Theme.of(context).colorScheme.outline),
-            ),
+          for (final tag in directTags) label(tag, fromGroup: false),
+          for (final tag in inheritedTags) label(tag, fromGroup: true),
         ],
       ),
     );
@@ -439,12 +471,8 @@ class EntryDetailReadingPane extends StatelessWidget {
       KEntryMetadata(
         groupLabel: originalLocation == null ? '分组' : '原位置',
         group: KEntryMetadataValue(originalLocation ?? groupName, icon: Icons.folder_outlined),
-        tags: KEntryMetadataValue(
-          tags.isEmpty ? '无标签' : tags.join('、'),
-          icon: Icons.label_outline,
-        ),
+        tags: _ReadingEntryTags(direct: tags, inherited: inheritedTags),
       ),
-      if (inheritedTags.isNotEmpty) _InheritedEntryTags(inheritedTags),
       const SizedBox(height: KSpace.lg),
       if (totp != null) totp!,
       EntryDetailModified(modifiedAt),
