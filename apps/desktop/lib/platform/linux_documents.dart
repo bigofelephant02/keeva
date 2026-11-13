@@ -55,6 +55,8 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
       filename: _name(file.path),
       directory: file.parent.path,
       readOnly: false,
+      title: null,
+      format: null,
     );
   }
 

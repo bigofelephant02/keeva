@@ -5,6 +5,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../application/action_registry.dart' show AppCommand;
 import 'contracts.dart';
+import '../src/rust/api.dart' as core;
 import 'core_runtime.dart';
 
 /// Compatibility adapter around the existing macOS capability bridge. Business
@@ -60,8 +61,29 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation>,
   }
 
   @override
-  Future<VaultFileReference> retainFileReference(String selection) async =>
-      decodeVaultFileReference(await _call<Object>('retainFileReference', {'selection': selection}));
+  Future<VaultFileReference> retainFileReference(String selection) async {
+    final raw = await _call<Object>('retainFileReference', {'selection': selection});
+    final file = decodeVaultFileReference(raw);
+    String? format;
+    if (raw case {'host': final int host, 'source': final int source}) {
+      try {
+        format = await core.vaultSourceFormat(
+          hostHandle: BigInt.from(host),
+          sourceHandle: BigInt.from(source),
+        );
+      } on core.BridgeReadError {
+        // An unavailable snapshot cannot supply historical format metadata.
+      }
+    }
+    return (
+      reference: file.reference,
+      filename: file.filename,
+      directory: file.directory,
+      readOnly: file.readOnly,
+      title: file.title,
+      format: format,
+    );
+  }
 
   @override
   Future<List<VaultFileReference>> legacyFileReferences() async =>

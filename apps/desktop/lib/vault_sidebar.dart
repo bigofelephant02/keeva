@@ -3,6 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
+import 'vault_info_popup.dart';
+import 'platform/contracts.dart' show RecentVaultLocation;
+
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'application/vault_navigation_location.dart';
@@ -129,13 +133,13 @@ class VaultSidebarPane extends StatelessWidget {
               height: 45,
               child: compact
                   ? Center(
-                      child: groupAction ??
+                      child:
+                          groupAction ??
                           SizedBox(
                             width: 24,
                             child: Divider(
-                              color: KDesign.of(
-                                context,
-                              ).palette[KColorRole.border],
+                              color: KDesign.of(context)
+                                  .palette[KColorRole.border],
                             ),
                           ),
                     )
@@ -198,11 +202,14 @@ class VaultSidebarIdentity extends StatelessWidget {
     required this.title,
     required this.writable,
     this.accessExplanation,
+    this.location,
+    this.filename,
     this.compact = false,
   });
 
   final String title;
-  final String? accessExplanation;
+  final String? accessExplanation, filename;
+  final RecentVaultLocation? location;
   final bool writable, compact;
 
   @override
@@ -216,114 +223,83 @@ class VaultSidebarIdentity extends StatelessWidget {
       filterQuality: FilterQuality.high,
       excludeFromSemantics: true,
     );
-    final vault = KMenu<void>(
-      key: const Key('workspace-vault-identity'),
-      tooltip: writable ? name : '$name · 只读',
-      position: PopupMenuPosition.under,
-      constraints: const BoxConstraints(minWidth: 240, maxWidth: 280),
-      style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
-        padding: WidgetStatePropertyAll(
-          compact ? EdgeInsets.zero : const EdgeInsets.all(4),
-        ),
-        alignment: Alignment.centerLeft,
-        foregroundColor: WidgetStatePropertyAll(design.text),
-      ),
-      itemBuilder: (_) => [
-        KMenuItem<void>(
-          enabled: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name,
-                style: design.typography.workspaceVaultTitle.copyWith(
-                  color: design.text,
-                ),
-              ),
-              if (!writable)
-                Text(
-                  '只读',
-                  style: design.typography.caption.copyWith(
-                    color: design.secondary,
-                  ),
-                ),
-              if (accessExplanation case final String explanation when !writable)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    explanation,
-                    style: design.typography.caption.copyWith(
-                      color: design.secondary,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-      child: compact
-          ? SizedBox(
-              width: 44,
-              height: 44,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  logo,
-                  if (!writable)
-                    PositionedDirectional(
-                      end: 1,
-                      bottom: 1,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: design.palette[KColorRole.workspaceVaultIdentity],
-                          border: Border.all(color: design.navigation),
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: Icon(
-                            Icons.lock_outline,
-                            size: 12,
-                            color: design.palette[KColorRole.onWorkspaceVaultIdentity],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            )
-          : Row(
+    final identity = compact
+        ? SizedBox(
+            width: 44,
+            height: 44,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
                 logo,
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: design.typography.workspaceVaultTitle,
+                if (!writable)
+                  PositionedDirectional(
+                    end: 1,
+                    bottom: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color:
+                            design.palette[KColorRole.workspaceVaultIdentity],
+                        border: Border.all(color: design.navigation),
+                        borderRadius: BorderRadius.circular(5),
                       ),
-                      if (!writable) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          '只读',
-                          style: design.typography.workspaceListSection.copyWith(
-                            color: design.secondary,
-                          ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.lock_outline,
+                          size: 12,
+                          color: design
+                              .palette[KColorRole.onWorkspaceVaultIdentity],
                         ),
-                      ],
-                    ],
+                      ),
+                    ),
                   ),
-                ),
               ],
             ),
+          )
+        : Row(
+            children: [
+              logo,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: design.typography.workspaceVaultTitle,
+                    ),
+                    if (!writable) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '只读',
+                        style: design.typography.workspaceListSection.copyWith(
+                          color: design.secondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+    final info = VaultInfoButton(
+      key: const Key('workspace-vault-info'),
+      name: name,
+      location: location,
+      filename: filename,
+      accessExplanation: accessExplanation,
     );
+    final vault = compact
+        ? Column(mainAxisSize: MainAxisSize.min, children: [identity, info])
+        : Row(
+            children: [
+              Expanded(child: identity),
+              info,
+            ],
+          );
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: ConstrainedBox(

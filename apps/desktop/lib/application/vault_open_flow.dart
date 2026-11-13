@@ -58,6 +58,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required bool Function() isWindowActive,
     required VaultSelectionAccess<T> files,
     VaultRecentHistory? history,
+    Future<String?> Function(T)? selectedFormat,
     required Future<T> Function(VaultLocation) resolveCreated,
     required Future<bool> Function(bool Function()) prepareReplacement,
     FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? adopt,
@@ -72,6 +73,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     files: files,
     history: history,
     selectedTitle: () => session.vaultTitle,
+    selectedFormat: selectedFormat,
     resolveCreated: resolveCreated,
     prepareReplacement: prepareReplacement,
     adopt: adopt,
@@ -95,6 +97,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   VaultOpenFlow({
     required VaultSelectionAccess<T> files,
     VaultRecentHistory? history,
+    Future<String?> Function(T)? selectedFormat,
     String? Function()? selectedTitle,
     required Future<T> Function(VaultLocation) resolveCreated,
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
@@ -119,6 +122,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   }) : _files = files,
        _history = history,
        _selectedTitle = selectedTitle,
+       _selectedFormat = selectedFormat,
        _resolveCreated = resolveCreated,
        _prepareReplacement = prepareReplacement,
        _adopt = adopt,
@@ -139,6 +143,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   final VaultSelectionAccess<T> _files;
   final VaultRecentHistory? _history;
   final String? Function()? _selectedTitle;
+  final Future<String?> Function(T)? _selectedFormat;
   final Future<T> Function(VaultLocation) _resolveCreated;
   final Future<bool> Function(bool Function()) _prepareReplacement;
   final FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? _adopt;
@@ -170,28 +175,28 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   int _recentRequest = 0;
 
   ({String selection, VaultFileReference file})? _currentRecent;
-  final _recentTitles = <String, String>{};
   Map<String, String> _recentReferences = const {};
 
   String _recentId(String reference) => sha256.convert(utf8.encode(reference)).toString();
-
-  void _cacheCurrentTitle() {
-    final current = _currentRecent;
-    final title = _selectedTitle?.call();
-    if (current != null && current.selection == _retainedSelection() && title != null) {
-      _recentTitles[current.file.reference] = title;
-    }
-  }
 
   @override
   Future<void> refreshRecent() async {
     final history = _history;
     if (history == null) return;
-    _cacheCurrentTitle();
     final operation = _windowOperation();
     if (operation < 0) return;
     final request = ++_recentRequest;
     try {
+      final current = _currentRecent;
+      final title = _selectedTitle?.call();
+      if (history is VaultRecentNames && current != null &&
+          current.selection == _retainedSelection() && title != null && title.trim().isNotEmpty) {
+        try {
+          await (history as VaultRecentNames).name(current.file.reference, title.trim());
+        } on PlatformFailure {
+          // Still show the existing history if the metadata update fails.
+        }
+      }
       final files = await history.read();
       if (request != _recentRequest || operation != _windowOperation()) return;
       _publishRecent(files);
@@ -202,14 +207,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
 
   void _publishRecent(List<VaultFileReference> files) {
     final references = {for (final file in files) _recentId(file.reference): file.reference};
-    _recentTitles.removeWhere((reference, _) => !references.containsValue(reference));
     unavailableRecentVaults.retainAll(references.keys);
     _recentReferences = references;
-    final names = <String>{};
-    final duplicateNames = <String>{};
-    for (final file in files) {
-      if (!names.add(file.filename)) duplicateNames.add(file.filename);
-    }
     recentVaults = files.map((file) {
       final current = _currentRecent;
       final isCurrent = current != null &&
@@ -218,10 +217,11 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       return (
         id: _recentId(file.reference),
         filename: file.filename,
-        title: _recentTitles[file.reference],
-        directory: duplicateNames.contains(file.filename) ? file.directory : null,
+        title: file.title,
+        directory: file.directory,
+        format: file.format,
         current: isCurrent,
-        readOnly: isCurrent && current.file.readOnly,
+        readOnly: isCurrent ? current.file.readOnly : file.readOnly,
       );
     }).toList(growable: false);
     _onOpeningChanged?.call();
@@ -401,7 +401,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     try {
       final history = _history;
       if (history == null) return;
-      final file = await history.remember(selected);
+      final format = await _selectedFormat?.call(selected);
+      if (!current()) return;
+      final file = await history.remember(selected, format: format);
       if (current()) {
         _currentRecent = (selection: id, file: file);
         await refreshRecent();
@@ -512,7 +514,6 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     String? recentId,
   }) async {
     if (opening || !_canOpen()) return false;
-    _cacheCurrentTitle();
     candidateFileFailure = null;
     var selectionStarted = false;
     var operation = _windowOperation();

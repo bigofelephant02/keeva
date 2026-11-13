@@ -12,7 +12,7 @@ Flutter 负责共享内容、响应式布局和用户流程。Rust 负责密码�
 
 | 组 | 页面与功能 | 当前代码 | 剩余处理 |
 | --- | --- | --- | --- |
-| P01 | 欢迎、打开、切库、启动重开 | 欢迎与解锁共用 VaultAccessPage。候选接管后由 Rust 更新最近库索引并保留十条，平台只提供私有目录及文件访问引用。启动仅尝试第一条。已有索引支持一次性迁移。未确认的旧授权在替换前重试撤销 | macOS 已构建启动，实际开库与重启待用户验证。Linux 和 Android 已接入同一接口，未实机验证 |
+| P01 | 欢迎、打开、切库、启动重开 | 欢迎与解锁共用 VaultAccessPage。候选接管后由 Rust 更新最近库索引并保留二十条。库标题和已知格式存入同一索引，平台提供私有目录及文件访问引用。启动仅尝试第一条，旧索引仍可读取。未确认的旧授权在替换前重试撤销 | 最近列表和库信息浮窗已进入 macOS 本地 Release，实际窗口、开库与重启待用户验证。Linux 和 Android 已接入同一接口，未实机验证 |
 | P02 | 主密码解锁、锁定、自动恢复预检 | Rust 决定恢复预检后的动作，并统一锁定时的会话撤销。两类宿主均保留已选来源，Flutter 负责认证交互和工作区发布。切到后台保留已解锁会话，并撤销在途认证 | 两类宿主仍分别准备文件授权、刷新加密源和交接回执。macOS 待验证锁屏、休眠、后台、空闲、安全输入及撤销失败后重开。Android 已接入恢复目录读取，清理及恢复写入待接入 |
 | P03 | 新建密码库 | 共用 Flutter 表单、提交和重试结果、撤销回执及创建后的授权交接。macOS 与 Linux 注入目标选址 | 两类宿主均在表单提交期间接管并触发解锁，仍分别绑定宿主生命周期。macOS 待验证取消、授权续期、接管失败和重新打开。Android 尚未注入创建能力 |
 | P04 | 主窗口、菜单、导航与生命周期 | 共用响应式工作区与命令表。macOS 系统菜单及标题经类型化窗口接口，其他宿主使用 Flutter 顶栏。共享控制器管理会话发布、初始化与清理 | macOS 待验证菜单、快捷键、宽窄重排、窗口活动与迟到授权事件 |
@@ -38,13 +38,13 @@ Flutter 负责共享内容、响应式布局和用户流程。Rust 负责密码�
 | 业务 | Rust 接口 |
 | --- | --- |
 | 启动与会话 | `unlock_vault`, `prepare_unlock_attempt`, `claim_unlock_attempt`, `close_unlock_attempt`, `abandon_vault_unlock`, `bridge_abi_version`, `host_state_typed`, `create_document_host`, `close_document_host`, `lock_vault_sessions`, `open_document_source` |
-| 最近密码库 | `recent_vaults`, `remember_recent_vault`, `startup_recent_vault` |
+| 最近密码库 | `recent_vaults`, `remember_recent_vault`, `name_recent_vault`, `startup_recent_vault`, `vault_source_format` |
 | 应用设置与备份位置 | `app_preferences`, `update_app_preferences`。系统备份目录通过 C ABI 的 `kl_backup_location_read`、`kl_backup_location_write` 使用同一 Rust 存储 |
 | 创建与恢复 | `restore_vault`, `abandon_recovery_unlock`, `cleanup_saved_recovery`, `query_recovery_state`, `plan_unlock_recovery`, `prepare_vault_creation`, `query_vault_creation`, `run_vault_creation`, `cancel_vault_creation` |
 | 内容查询 | `query_entry_field`, `query_attachment_text_preview`, `query_entry_history_page`, `query_history_detail`, `query_history_field`, `query_entry_attachments`, `query_entry_page`, `query_vault_settings`, `query_entry_detail`, `query_group_page` |
 | 内容修改 | `commit_entry_workspace`, `discard_staged_attachments`, `query_structural_history`, `execute_structural_history`, `mutate_entries`, `mutate_group`, `mutate_metadata`, `mutate_entry_content`, `empty_recycle_bin`, `entry_template_fields`, `check_draft_field`, `check_vault_metadata`, `mutation_retry_action`, `accepted_mutation_revision` |
 | 授权与保存 | `query_session_write_state`, `query_save_state`, `change_master_password`, `safe_save`, `authorize_vault_editing`, `confirm_editing_authorization`, `abandon_editing_authorization` |
-| 生成器、验证码及系统交接 | `generate_password`, `generate_passphrase`, `prepare_entry_website`, `validate_totp_uri`, `query_entry_totp`, `export_entry_attachment` |
+| 生成器、验证码及系统交接 | `generate_password`, `generate_passphrase`, `generate_standalone_password`, `generate_standalone_passphrase`, `prepare_entry_website`, `validate_totp_uri`, `query_entry_totp`, `export_entry_attachment` |
 | 生物识别快速解锁 | `query_vault_quick_unlock`, `enable_vault_quick_unlock`, `disable_vault_quick_unlock`, `cancel_vault_quick_unlock`, `quick_unlock_vault` |
 
 以下状态以 [产品装配](../../apps/desktop/lib/platform/composition.dart) 和对应宿主的能力注入为准。已接表示源码中存在产品接线，运行与实机表现由用户确认。

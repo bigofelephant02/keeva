@@ -1657,6 +1657,29 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<String> crateApiVaultSourceFormat({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+  }) async => '4.1';
+
+  @override
+  Future<frb.BridgeStandalonePassword> crateApiGenerateStandalonePassword({
+    required frb.BridgePasswordOptions options,
+  }) async => const frb.BridgeStandalonePassword(
+    value: 'synthetic-only-candidate',
+    entropyBits: 100,
+  );
+
+  @override
+  Future<frb.BridgeStandalonePassword> crateApiGenerateStandalonePassphrase({
+    required int words,
+    required String separator,
+  }) async => frb.BridgeStandalonePassword(
+    value: List.filled(words, 'synthetic').join(separator),
+    entropyBits: 77,
+  );
+
+  @override
   Future<frb.BridgeGeneratedPassword> crateApiGeneratePassword({
     required BigInt hostHandle,
     required BigInt sessionHandle,

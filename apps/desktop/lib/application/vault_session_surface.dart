@@ -267,7 +267,7 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
       child: AdaptivePageSurface(
         color: theme.colorScheme.surface,
         appBar: widget.appBar,
-        bottomNotice: content == null || widget.clipboardNotice == null
+        bottomNotice: widget.clipboardNotice == null
             ? null
             : ValueListenableBuilder<ClipboardNotice?>(
                 valueListenable: widget.clipboardNotice!,

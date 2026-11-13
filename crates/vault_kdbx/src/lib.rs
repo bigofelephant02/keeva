@@ -321,14 +321,18 @@ fn map_payload_error(error: CoreError) -> DatabaseOpenError {
 
 /// Check only the outer version header, without authenticating or decoding.
 pub fn check_supported_version(encrypted: &[u8]) -> Result<(), CoreError> {
+    supported_version_minor(encrypted).map(|_| ())
+}
+
+pub fn supported_version_minor(encrypted: &[u8]) -> Result<u16, CoreError> {
     if encrypted.len() < 12 {
         return Err(CoreError::InvalidDatabase);
     }
     let version = Database::get_version(&mut &encrypted[..]).map_err(map_error)?;
-    if !matches!(version, DatabaseVersion::KDB4(0 | 1)) {
-        return Err(CoreError::UnsupportedFormat);
+    match version {
+        DatabaseVersion::KDB4(minor @ (0 | 1)) => Ok(minor),
+        _ => Err(CoreError::UnsupportedFormat),
     }
-    Ok(())
 }
 
 fn map_error(error: DatabaseOpenError) -> CoreError {

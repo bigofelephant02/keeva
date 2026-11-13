@@ -5,6 +5,8 @@ VaultFileReference syntheticFileReference(String id, [String? filename]) => (
   filename: filename ?? '$id.kdbx',
   directory: null,
   readOnly: false,
+      title: null,
+      format: null,
 );
 
 class SyntheticRecentHistory implements VaultRecentHistory {
@@ -27,7 +29,7 @@ class SyntheticRecentHistory implements VaultRecentHistory {
       enabled ? files.firstOrNull?.reference : null;
 
   @override
-  Future<VaultFileReference> remember(VaultLocation selection) async {
+  Future<VaultFileReference> remember(VaultLocation selection, {String? format}) async {
     await onRemember?.call(selection.selection);
     final previous = _loaded?.where((file) => file.filename == selection.name).firstOrNull;
     return _latest = previous ?? syntheticFileReference(selection.selection, selection.name);

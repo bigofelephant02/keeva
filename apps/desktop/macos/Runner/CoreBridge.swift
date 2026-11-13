@@ -1502,11 +1502,13 @@ class CoreBridge {
         case "retainFileReference":
             guard Set(args.keys) == Set(["selection"]),
                   let selection = args["selection"] as? String, selection == selectionID,
-                  let sourceID, let url = vaultURL, binding != nil else {
+                  let sourceID, let url = vaultURL, let binding else {
                 result(failure(FileAccessFailure.revoked)); return
             }
             result([
                 "reference": sourceID.base64EncodedString(),
+                "host": binding.host,
+                "source": binding.source,
                 "filename": url.lastPathComponent,
                 "directory": url.deletingLastPathComponent().path,
                 "readOnly": !selectedFileWritable,

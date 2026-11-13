@@ -1,13 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-import 'entry_theme.dart';
 import 'platform/contracts.dart';
-import 'vault_name_label.dart' show vaultFileLabel;
+import 'vault_info_popup.dart';
+import 'vault_name_label.dart';
 
 enum VaultMenuAction { switchVault, createVault }
 
-class VaultSwitchMenu extends StatelessWidget {
+class VaultSwitchMenu extends StatefulWidget {
   const VaultSwitchMenu({
     super.key,
     required this.name,
@@ -28,197 +31,378 @@ class VaultSwitchMenu extends StatelessWidget {
   final List<RecentVaultLocation> recent;
   final Set<String> unavailable;
   final ValueChanged<String>? onRecent;
-  final bool canCreate;
-  final bool enabled, canSwitch;
+  final bool canCreate, enabled, canSwitch;
   final ValueChanged<VaultMenuAction>? onSelected;
 
   @override
-  Widget build(BuildContext context) {
-    final design = entryDesign(context);
-    final menu = KMenuMetrics(design.profile);
-    final location = current;
-    return LayoutBuilder(
-      builder: (_, bounds) => KMenu<Object>(
-        tooltip: filename == null ? '最近打开的密码库' : '切换密码库',
-        enabled: enabled,
-        position: PopupMenuPosition.under,
-        padding: EdgeInsets.zero,
-        offset: const Offset(0, 6),
-        constraints: BoxConstraints(
-          minWidth: bounds.maxWidth,
-          maxWidth: bounds.maxWidth,
-          maxHeight: 350,
-        ),
-        menuPadding: const EdgeInsets.all(KMenuMetrics.inset),
-        color: design.elevated,
-        surfaceTintColor: Colors.transparent,
-        elevation: KMenuMetrics.elevation,
-        shadowColor: design.shadow,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(KRadius.popover),
-          side: BorderSide(color: design.separator),
-        ),
-        style: ButtonStyle(
-          backgroundColor: WidgetStateProperty.resolveWith((states) =>
-            states.contains(WidgetState.hovered) ? design.navigation : design.background),
-          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(
-            horizontal: KSpace.md, vertical: KSpace.sm,
-          )),
-        ),
-        onSelected: (item) {
-          if (item is RecentVaultLocation) {
-            onRecent?.call(item.id);
-          } else if (item is VaultMenuAction) {
-            onSelected?.call(item);
-          }
-        },
-        itemBuilder: (_) => [
-          if (recent.isNotEmpty) ...[
-            KMenuItem<Object>(
-              enabled: false,
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
-              child: Text('最近打开', style: design.typography.caption.copyWith(color: design.secondary)),
-            ),
-            for (final entry in recent) recentItem(design, entry),
-            const KMenuDivider(height: KSpace.sm),
-          ],
-          command(design, menu, VaultMenuAction.switchVault,
-              Icons.folder_open_outlined, '打开其他密码库…', canSwitch),
-          command(design, menu, VaultMenuAction.createVault,
-              Icons.add, '新建密码库', canCreate),
-        ],
-        child: _VaultIdentity(
-          name: name,
-          subtitle: location == null
-              ? filename ?? '选择一个密码库'
-              : _subtitle(location),
-          identity: location?.id ?? filename,
-          trailing: Icon(Icons.expand_more, size: 18,
-              color: enabled ? design.secondary : design.disabled),
-          enabled: enabled,
-        ),
-      ),
-    );
-  }
-
-  String _subtitle(RecentVaultLocation item) =>
-      item.directory == null ? item.filename : '${item.filename} · ${item.directory}';
-
-  PopupMenuItem<Object> recentItem(KDesign design, RecentVaultLocation item) {
-    final isCurrent = item.id == current?.id;
-    final String? status = unavailable.contains(item.id)
-        ? '不可用'
-        : item.readOnly ? '只读' : null;
-    return KMenuItem<Object>(
-      key: ValueKey(item.id),
-      value: item,
-      enabled: onRecent != null,
-      height: 48,
-      padding: EdgeInsets.zero,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: isCurrent ? design.navigationSelection : null,
-          borderRadius: BorderRadius.circular(KRadius.control),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: KSpace.xs),
-          child: _VaultIdentity(
-            name: item.title ?? vaultFileLabel(item.filename),
-            subtitle: _subtitle(item),
-            identity: item.id,
-            trailing: status != null
-                ? Text(status, style: design.typography.caption.copyWith(color: design.secondary))
-                : isCurrent ? Icon(Icons.check, size: 16, color: design.onNavigationSelection) : null,
-          ),
-        ),
-      ),
-    );
-  }
-
-  PopupMenuItem<Object> command(
-    KDesign design,
-    KMenuMetrics menu,
-    VaultMenuAction action,
-    IconData icon,
-    String label,
-    bool enabled,
-  ) => KMenuItem<Object>(
-    value: action,
-    enabled: enabled,
-    height: menu.rowHeight,
-    padding: const EdgeInsets.symmetric(horizontal: KMenuMetrics.horizontalPadding),
-    labelTextStyle: WidgetStatePropertyAll(
-      design.typography.control.copyWith(color: enabled ? design.text : design.disabled),
-    ),
-    child: Row(
-      children: [
-        Icon(icon, size: menu.icon, color: enabled ? design.secondary : design.disabled),
-        const SizedBox(width: KMenuMetrics.iconGap),
-        Flexible(child: Text(label)),
-      ],
-    ),
-  );
+  State<VaultSwitchMenu> createState() => _VaultSwitchMenuState();
 }
 
-class _VaultIdentity extends StatelessWidget {
-  const _VaultIdentity({
-    required this.name,
-    required this.subtitle,
-    required this.identity,
-    this.enabled = true,
-    this.trailing,
-  });
+class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
+  final portal = OverlayPortalController();
+  final query = TextEditingController();
+  final listScroll = ScrollController();
+  final triggerFocus = FocusNode();
+  final searchFocus = FocusNode();
+  final listFocus = FocusNode();
+  bool open = false;
 
-  final String name, subtitle;
-  final String? identity;
-  final bool enabled;
-  final Widget? trailing;
+  void close({bool restoreFocus = true}) {
+    if (!open) return;
+    portal.hide();
+    setState(() => open = false);
+    if (restoreFocus) triggerFocus.requestFocus();
+  }
+
+  void toggle() {
+    if (open) {
+      close();
+      return;
+    }
+    query.clear();
+    portal.show();
+    setState(() => open = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && open) {
+        listFocus.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant VaultSwitchMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (open &&
+        (!widget.enabled || oldWidget.current?.id != widget.current?.id)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) close(restoreFocus: false);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    query.dispose();
+    listScroll.dispose();
+    triggerFocus.dispose();
+    searchFocus.dispose();
+    listFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    const tones = [
-      (KColorRole.workspaceMint, KColorRole.onWorkspaceMint),
-      (KColorRole.workspaceRose, KColorRole.onWorkspaceRose),
-      (KColorRole.workspaceAmber, KColorRole.onWorkspaceAmber),
-    ];
-    final index = (identity ?? '').codeUnits.fold(0, (index, unit) => (index + unit) % tones.length);
-    final (fill, ink) = tones[index];
-    return Row(
-      children: [
-        ExcludeSemantics(
-          child: SizedBox.square(
-            dimension: 32,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: enabled ? design.palette[fill] : design.navigation,
-                borderRadius: BorderRadius.circular(KRadius.control),
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: portal,
+      overlayChildBuilder: (context, layout) {
+        final anchor = MatrixUtils.transformRect(
+          layout.childPaintTransform,
+          Offset.zero & layout.childSize,
+        );
+        final bottomInset = MediaQueryData.fromView(View.of(context))
+            .viewInsets
+            .bottom;
+        final below =
+            layout.overlaySize.height - bottomInset - anchor.bottom - 14;
+        final above = anchor.top - 14;
+        final showAbove = below < 300 && above > below;
+        final available = showAbove ? above : below;
+        final detached = available < 220;
+        final height = math.max(
+          0.0,
+          math.min(
+            407.0,
+            detached ? layout.overlaySize.height - bottomInset - 28 : available,
+          ),
+        );
+        if (height < 135) return const SizedBox.shrink();
+        final screen = layout.overlaySize.width;
+        final width = math.min(anchor.width, screen - 20);
+        if (width <= 0) return const SizedBox.shrink();
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                excludeFromSemantics: true,
+                behavior: HitTestBehavior.opaque,
+                onTap: close,
+                child: const SizedBox.expand(),
               ),
-              child: Icon(Icons.lock_outline, size: 18,
-                  color: enabled ? design.palette[ink] : design.disabled),
+            ),
+            Positioned(
+              left: anchor.left.clamp(10.0, screen - width - 10),
+              width: width,
+              top: detached
+                  ? 14
+                  : showAbove
+                  ? null
+                  : anchor.bottom + 6,
+              bottom: !detached && showAbove
+                  ? layout.overlaySize.height - anchor.top + 6
+                  : null,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: height),
+                child: _history(context, design),
+              ),
+            ),
+          ],
+        );
+      },
+      child: Material(
+        color: design.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KRadius.control),
+          side: BorderSide(color: design.separator),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: KTextAction(
+                focusNode: triggerFocus,
+                onPressed: widget.enabled ? toggle : null,
+                style: ButtonStyle(
+                  minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+                  padding: const WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: KSpace.md),
+                  ),
+                  foregroundColor: WidgetStatePropertyAll(design.text),
+                  backgroundColor: WidgetStatePropertyAll(
+                    open ? design.navigationSelection : null,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Icon(
+                      open ? Icons.expand_less : Icons.expand_more,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (widget.filename != null)
+              VaultInfoButton(
+                name: widget.name,
+                filename: widget.filename,
+                location: widget.current,
+                enabled: widget.enabled,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _history(BuildContext context, KDesign design) {
+    final search = query.text.trim().toLowerCase();
+    final matches = widget.recent
+        .where(
+          (entry) => [
+            entry.title,
+            entry.filename,
+            entry.directory,
+          ].any((value) => value?.toLowerCase().contains(search) ?? false),
+        )
+        .toList(growable: false);
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): close},
+      child: Focus(
+        focusNode: listFocus,
+        child: Material(
+          color: design.elevated,
+          elevation: KDepth.popover,
+          shadowColor: design.shadow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KRadius.popover),
+            side: BorderSide(color: design.separator),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(KSpace.xs),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.recent.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KSpace.sm,
+                      vertical: KSpace.xs,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('最近打开', style: design.typography.caption),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            search.isEmpty
+                                ? '${matches.length} 个'
+                                : '${matches.length} / ${widget.recent.length}',
+                            style: design.typography.caption.copyWith(
+                              color: design.secondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.recent.length > 7)
+                    KTextInput(
+                      key: const Key('recent-vault-search'),
+                      controller: query,
+                      focusNode: searchFocus,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      enableIMEPersonalizedLearning: false,
+                      decoration: const InputDecoration(
+                        hintText: '搜索密码库',
+                        prefixIcon: Icon(Icons.search, size: 17),
+                      ),
+                      onChanged: (_) {
+                        if (listScroll.hasClients) listScroll.jumpTo(0);
+                        setState(() {});
+                      },
+                    ),
+                  if (matches.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(KSpace.sm),
+                      child: Text('没有匹配的密码库'),
+                    )
+                  else
+                    Flexible(
+                      child: Scrollbar(
+                        controller: listScroll,
+                        thumbVisibility: widget.recent.length > 7,
+                        child: ListView.builder(
+                          primary: false,
+                          controller: listScroll,
+                          shrinkWrap: true,
+                          padding: const EdgeInsetsDirectional.only(
+                            end: KSpace.xs,
+                          ),
+                          itemCount: matches.length,
+                          itemBuilder: (_, index) =>
+                              _row(design, matches[index]),
+                        ),
+                      ),
+                    ),
+                  const Divider(height: 1),
+                ],
+                _command(
+                  '打开其他密码库…',
+                  Icons.folder_open_outlined,
+                  VaultMenuAction.switchVault,
+                  widget.canSwitch,
+                ),
+                _command(
+                  '新建密码库',
+                  Icons.add,
+                  VaultMenuAction.createVault,
+                  widget.canCreate,
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(width: KMenuMetrics.iconGap),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: design.typography.control.copyWith(color: enabled ? design.text : design.disabled)),
-              const SizedBox(height: 2),
-              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: design.typography.caption.copyWith(color: design.secondary)),
-            ],
-          ),
-        ),
-        if (trailing case final end?) ...[
-          const SizedBox(width: KSpace.sm),
-          end,
-        ],
-      ],
+      ),
     );
   }
+
+  Widget _row(KDesign design, RecentVaultLocation entry) {
+    final name = entry.title ?? vaultFileLabel(entry.filename);
+    final current = entry.current;
+    final status = widget.unavailable.contains(entry.id)
+        ? '不可用'
+        : entry.readOnly
+        ? '只读'
+        : null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: current ? design.navigationSelection : null,
+        borderRadius: BorderRadius.circular(KRadius.control),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              selected: current,
+              child: KTextAction(
+                key: ValueKey(entry.id),
+                onPressed: widget.onRecent == null
+                    ? null
+                    : () {
+                        close(restoreFocus: false);
+                        widget.onRecent!(entry.id);
+                      },
+                style: const ButtonStyle(
+                  padding: WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: KSpace.sm),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (status != null)
+                      Text(
+                        status,
+                        style: design.typography.caption.copyWith(
+                          color: design.secondary,
+                        ),
+                      ),
+                    if (current)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: KSpace.xs,
+                        ),
+                        child: Icon(
+                          Icons.check,
+                          size: 16,
+                          color: design.onNavigationSelection,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          VaultInfoButton(
+            key: ValueKey('recent-info-${entry.id}'),
+            name: name,
+            location: entry,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _command(
+    String label,
+    IconData icon,
+    VaultMenuAction action,
+    bool enabled,
+  ) => KTextAction.icon(
+    style: const ButtonStyle(alignment: AlignmentDirectional.centerStart),
+    onPressed: enabled
+        ? () {
+            close();
+            widget.onSelected?.call(action);
+          }
+        : null,
+    icon: Icon(icon, size: 17),
+    label: Text(label),
+  );
 }

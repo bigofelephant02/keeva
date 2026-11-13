@@ -270,6 +270,60 @@ pub fn generate_passphrase(
 ) -> Result<BridgeGeneratedPassword, BridgeReadError> {
     super::typed_generator::phrase(host_handle, session_handle, epoch, words)
 }
+/// Ephemeral success payload. Never Debug/cache/log generated values.
+pub struct BridgeStandalonePassword {
+    pub value: String,
+    pub entropy_bits: u32,
+}
+
+pub fn generate_standalone_password(
+    options: BridgePasswordOptions,
+) -> Result<BridgeStandalonePassword, BridgeReadError> {
+    use vault_application::password::{generate, random_entropy_floor};
+    let options = zeroize::Zeroizing::new(options);
+    let policy = vault_domain::PasswordOptions {
+        length: options.length,
+        classes: options.classes,
+        exclude_similar: options.exclude_similar,
+    };
+    let entropy_bits = random_entropy_floor(policy, &options.excluded)?;
+    let value = generate(policy, &options.excluded, &crate::password::SystemEntropy)?;
+    Ok(BridgeStandalonePassword { value, entropy_bits })
+}
+
+pub fn generate_standalone_passphrase(
+    words: u32,
+    separator: String,
+) -> Result<BridgeStandalonePassword, BridgeReadError> {
+    use vault_application::password::{generate_phrase, phrase_entropy_floor};
+    if !matches!(separator.as_str(), "-" | "." | " ") {
+        return Err(BridgeReadError::InvalidArgument);
+    }
+    let entropy_bits = phrase_entropy_floor(words)?;
+    let phrase =
+        zeroize::Zeroizing::new(generate_phrase(words, &crate::password::SystemEntropy)?);
+    let value = phrase.replace(' ', &separator);
+    Ok(BridgeStandalonePassword { value, entropy_bits })
+}
+
+/// Public header metadata from the currently registered ciphertext snapshot.
+pub fn vault_source_format(host_handle: u64, source_handle: u64) -> Result<String, BridgeReadError> {
+    let host = super::hosts().get(host_handle)?;
+    let snapshot = host.host_snapshot()?;
+    let source = snapshot
+        .sources
+        .iter()
+        .find(|source| source.handle == source_handle)
+        .ok_or(vault_domain::CoreError::InvalidHandle)?;
+    let minor = host.with_source_snapshot(
+        source_handle,
+        source.epoch,
+        snapshot.generation,
+        vault_kdbx::supported_version_minor,
+    )??;
+    Ok(format!("4.{minor}"))
+}
+
 /// Non-sensitive restrictions from the authoritative Core session.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BridgeReadOnlyReason {
@@ -1098,6 +1152,12 @@ pub struct BridgeRecentVault {
     pub reference: String,
     pub filename: String,
     pub directory: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub format: Option<String>,
+    #[serde(default)]
+    pub read_only: bool,
 }
 
 pub fn recent_vaults(
@@ -1112,6 +1172,14 @@ pub fn remember_recent_vault(
     entry: BridgeRecentVault,
 ) -> Result<Option<String>, BridgeReadError> {
     super::recent_vaults::remember(directory.as_ref(), entry)
+}
+
+pub fn name_recent_vault(
+    directory: String,
+    reference: String,
+    title: String,
+) -> Result<(), BridgeReadError> {
+    super::recent_vaults::name(directory.as_ref(), &reference, title)
 }
 
 pub struct BridgeClipboardWindow {
@@ -1487,6 +1555,30 @@ mod tests {
     use std::sync::{Arc, Barrier};
     use vault_application::{VaultCodec, VaultDocument};
     use vault_domain::{CoreError, EntrySummary};
+
+    #[test]
+    fn standalone_generator_works_without_a_session() {
+        use super::{
+            BridgePasswordOptions, BridgeReadError, generate_standalone_passphrase,
+            generate_standalone_password,
+        };
+        let password = generate_standalone_password(BridgePasswordOptions {
+            length: 24,
+            classes: 4,
+            exclude_similar: false,
+            excluded: "09".into(),
+        })
+        .unwrap();
+        assert_eq!(password.value.len(), 24);
+        assert!(password.value.bytes().all(|byte| (b'1'..=b'8').contains(&byte)));
+        let phrase = generate_standalone_passphrase(6, "-".into()).unwrap();
+        assert_eq!(phrase.value.split('-').count(), 6);
+        assert_eq!(phrase.entropy_bits, 77);
+        assert!(matches!(
+            generate_standalone_passphrase(6, "/".into()),
+            Err(BridgeReadError::InvalidArgument)
+        ));
+    }
 
     struct BlockingCodec {
         entered: Arc<Barrier>,

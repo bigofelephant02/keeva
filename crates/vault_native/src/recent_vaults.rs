@@ -7,8 +7,8 @@ use std::{
     path::Path,
 };
 
-const LIMIT: usize = 10;
-const MAX_BYTES: u64 = 512 * 1024;
+const LIMIT: usize = 20;
+const MAX_BYTES: u64 = 4 * 1024 * 1024;
 const INDEX: &str = "recent-vaults-v1.json";
 
 pub(crate) fn private_options() -> OpenOptions {
@@ -66,6 +66,8 @@ fn valid(entry: &Entry) -> bool {
             .directory
             .as_ref()
             .is_none_or(|value| valid_text(value, 16 * 1024))
+        && entry.title.as_ref().is_none_or(|value| valid_text(value, 4096))
+        && entry.format.as_deref().is_none_or(|value| matches!(value, "4.0" | "4.1"))
 }
 
 fn load(directory: &Path) -> Result<Option<Vec<Entry>>, Error> {
@@ -130,17 +132,36 @@ pub(crate) fn read(
     Ok(Some(legacy))
 }
 
-pub(crate) fn remember(directory: &Path, entry: Entry) -> Result<Option<String>, Error> {
+pub(crate) fn remember(directory: &Path, mut entry: Entry) -> Result<Option<String>, Error> {
     if !valid(&entry) {
         return Err(Error::InvalidArgument);
     }
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut entries = load(directory)?.unwrap_or_default();
-    entries.retain(|old| old.reference != entry.reference);
+    if let Some(index) = entries.iter().position(|old| old.reference == entry.reference) {
+        let old = entries.remove(index);
+        entry.title = entry.title.or(old.title);
+    }
     entries.insert(0, entry);
     let retired = (entries.len() > LIMIT).then(|| entries.pop().unwrap().reference);
     persist(directory, &entries)?;
     Ok(retired)
+}
+
+pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(), Error> {
+    let _lock = lock(directory, "recent-vaults.lock")?;
+    let mut entries = load(directory)?.unwrap_or_default();
+    let Some(entry) = entries.iter_mut().find(|item| item.reference == reference) else {
+        return Ok(());
+    };
+    if entry.title.as_deref() == Some(title.as_str()) {
+        return Ok(());
+    }
+    entry.title = Some(title);
+    if !valid(entry) {
+        return Err(Error::InvalidArgument);
+    }
+    persist(directory, &entries)
 }
 
 #[cfg(test)]
@@ -152,6 +173,9 @@ mod tests {
             reference: reference.into(),
             filename: filename.into(),
             directory: None,
+            title: None,
+            format: None,
+            read_only: false,
         }
     }
 
@@ -177,6 +201,22 @@ mod tests {
             ["two", "one"]
         );
         assert_eq!(result[0].filename, "Renamed.kdbx");
+    }
+
+    #[test]
+    fn reads_old_index_and_updates_name_without_reordering() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        let mut file = private_options().write(true).create_new(true)
+            .open(root.join(INDEX)).unwrap();
+        file.write_all(br#"[{"reference":"a","filename":"a.kdbx","directory":null},{"reference":"b","filename":"b.kdbx","directory":null}]"#).unwrap();
+        name(root, "b", "Shared vault".into()).unwrap();
+        let entries = read(root, None).unwrap().unwrap();
+        assert_eq!(entries[0].reference, "a");
+        assert_eq!(entries[1].title.as_deref(), Some("Shared vault"));
+        assert_eq!(entries[1].format, None);
+        remember(root, entry("b", "b.kdbx")).unwrap();
+        assert_eq!(read(root, None).unwrap().unwrap()[0].title.as_deref(), Some("Shared vault"));
     }
 
     #[test]

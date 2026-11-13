@@ -148,6 +148,8 @@ class VaultWorkspaceBody extends StatefulWidget {
     this.preferredListWidth = VaultWorkspaceLayout.defaultListWidth,
     this.toolbarTitle,
     this.toolbarCommands,
+    this.toolbarGenerator,
+    this.toolbarVaultInfo,
     this.showAppActions = false,
     this.notices = const [],
     this.onBack,
@@ -172,6 +174,8 @@ class VaultWorkspaceBody extends StatefulWidget {
     required FocusNode inspectorFocus,
     required WidgetBuilder inspector,
     WorkspacePaneWidthStorage? paneWidthStorage,
+    Widget? toolbarGenerator,
+    Widget? toolbarVaultInfo,
     bool showToolbar = true,
     bool showAppActions = false,
     List<Widget> notices = const [],
@@ -191,6 +195,8 @@ class VaultWorkspaceBody extends StatefulWidget {
           editorOpen: editorOpen,
           toolbarTitle: title,
           toolbarCommands: showToolbar ? commands : null,
+          toolbarGenerator: toolbarGenerator,
+          toolbarVaultInfo: toolbarVaultInfo,
           showAppActions: showAppActions,
           notices: notices,
           paneWidthStorage: paneWidthStorage,
@@ -247,6 +253,7 @@ class VaultWorkspaceBody extends StatefulWidget {
   final WorkspacePaneBuilder sidebar, entries, detail;
   final String? toolbarTitle;
   final ActionRegistry? toolbarCommands;
+  final Widget? toolbarGenerator, toolbarVaultInfo;
   final bool showAppActions;
   final List<Widget> notices;
   final VoidCallback? onBack, onEditorBack;
@@ -386,6 +393,8 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
         children: [
           if (commands != null && (layout.narrow || !sidebarShown))
             VaultWorkspaceToolbar(
+              generator: widget.editorOpen ? null : widget.toolbarGenerator,
+              vaultInfo: widget.editorOpen || returnFrom != null ? null : widget.toolbarVaultInfo,
               title: widget.toolbarTitle ?? '密码库',
               commands: commands,
               showAppActions: widget.showAppActions,
@@ -497,6 +506,8 @@ class VaultWorkspaceToolbar extends StatelessWidget
     required this.title,
     required this.commands,
     this.returnFrom,
+    this.generator,
+    this.vaultInfo,
     this.onBack,
     this.showAppActions = false,
     this.compact = false,
@@ -505,6 +516,7 @@ class VaultWorkspaceToolbar extends StatelessWidget
 
   final String title;
   final NavigationPane? returnFrom;
+  final Widget? generator, vaultInfo;
   final ActionRegistry commands;
   final VoidCallback? onBack;
   final bool showAppActions, compact, compactNavigation;
@@ -551,6 +563,8 @@ class VaultWorkspaceToolbar extends StatelessWidget
                       style: KDesign.of(context).typography.section,
                     ),
                   ),
+                  if (vaultInfo != null) vaultInfo!,
+                  if (generator != null) generator!,
                   if (compact)
                     KIconButton(
                       key: const Key('new-entry'),

@@ -337,6 +337,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw);
 
   @protected
+  BridgeStandalonePassword dco_decode_bridge_standalone_password(dynamic raw);
+
+  @protected
   BridgeStructuralActionKind dco_decode_bridge_structural_action_kind(
     dynamic raw,
   );
@@ -947,6 +950,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSessionWriteState sse_decode_bridge_session_write_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeStandalonePassword sse_decode_bridge_standalone_password(
     SseDeserializer deserializer,
   );
 
@@ -1717,6 +1725,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_session_write_state(
     BridgeSessionWriteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_standalone_password(
+    BridgeStandalonePassword self,
     SseSerializer serializer,
   );
 

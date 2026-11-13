@@ -80,6 +80,7 @@ abstract interface class VaultSelectionAccess<T extends VaultLocation> {
 }
 
 typedef RecentVaultLocation = ({
+  String? format,
   String id,
   String filename,
   String? title,
@@ -89,6 +90,8 @@ typedef RecentVaultLocation = ({
 });
 
 typedef VaultFileReference = ({
+  String? title,
+  String? format,
   String reference,
   String filename,
   String? directory,
@@ -105,7 +108,12 @@ abstract interface class VaultFileReferenceAccess {
 abstract interface class VaultRecentHistory {
   Future<List<VaultFileReference>> read();
   String? startupCandidate(bool enabled, List<VaultFileReference> files);
-  Future<VaultFileReference> remember(VaultLocation selection);
+  Future<VaultFileReference> remember(VaultLocation selection, {String? format});
+}
+
+/// Optional public metadata updates do not reorder the history.
+abstract interface class VaultRecentNames {
+  Future<void> name(String reference, String title);
 }
 
 VaultFileReference decodeVaultFileReference(Object? raw) {
@@ -123,6 +131,8 @@ VaultFileReference decodeVaultFileReference(Object? raw) {
       filename: filename,
       directory: directory as String?,
       readOnly: map['readOnly'] == true,
+      title: null,
+      format: null,
     );
   }
   throw const PlatformFailure('invalid', '无法读取密码库文件位置。');

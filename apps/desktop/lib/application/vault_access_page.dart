@@ -18,10 +18,7 @@ const vaultConnectionInterruptedMessage = '连接已中断，请重新打开密�
 enum VaultAccessPhase { loading, welcome, unlock }
 
 class VaultAccessState {
-  const VaultAccessState({
-    required this.hasSelection,
-    this.loading = false,
-  });
+  const VaultAccessState({required this.hasSelection, this.loading = false});
 
   final bool hasSelection, loading;
 
@@ -32,9 +29,7 @@ class VaultAccessState {
       : VaultAccessPhase.welcome;
 }
 
-Widget? vaultAccessNotice({
-  required String? error,
-}) {
+Widget? vaultAccessNotice({required String? error}) {
   if (error == null) return null;
   return KNotice(
     error,
@@ -73,11 +68,16 @@ class VaultAccessPresentation {
   final Set<String> unavailableRecent;
   final ValueChanged<String>? onRecent;
 
-  Widget buildPage(ActionRegistry commands, {bool requireReopen = false}) {
+  Widget buildPage(
+    ActionRegistry commands, {
+    bool requireReopen = false,
+    VoidCallback? onGenerate,
+  }) {
     final visibleName = requireReopen ? null : name;
-    final visibleError = error ??
-        (requireReopen ? vaultConnectionInterruptedMessage : null);
-    final passwordError = visibleName != null && visibleError == invalidVaultPassword
+    final visibleError =
+        error ?? (requireReopen ? vaultConnectionInterruptedMessage : null);
+    final passwordError =
+        visibleName != null && visibleError == invalidVaultPassword
         ? visibleError
         : null;
     return VaultAccessPage.forSession(
@@ -86,6 +86,7 @@ class VaultAccessPresentation {
         loading: restoring,
       ),
       commands: commands,
+      onGenerate: onGenerate,
       password: password,
       onUnlock: busy || canReselect || visibleName == null ? null : unlock,
       name: visibleName,
@@ -111,7 +112,9 @@ class VaultAccessPresentation {
               child: KButton(
                 '使用生物识别',
                 key: const Key('quick-unlock'),
-                onPressed: showQuickUnlock && !busy && !canReselect ? quickUnlock : null,
+                onPressed: showQuickUnlock && !busy && !canReselect
+                    ? quickUnlock
+                    : null,
                 icon: Icons.fingerprint,
               ),
             ),
@@ -127,6 +130,7 @@ class VaultAccessPage extends StatelessWidget {
     required this.unlockControls,
     required this.onOpen,
     required this.onCreate,
+    this.onGenerate,
     required this.feedback,
     required this.title,
     required this.focusKey,
@@ -138,6 +142,7 @@ class VaultAccessPage extends StatelessWidget {
     required ActionRegistry commands,
     required TextEditingController password,
     required ValueChanged<String>? onUnlock,
+    VoidCallback? onGenerate,
     String? name,
     String? vaultTitle,
     String? selection,
@@ -158,7 +163,9 @@ class VaultAccessPage extends StatelessWidget {
         : null;
     final switchMenu = VaultSwitchMenu(
       key: const Key('locked-vault-menu'),
-      name: vaultTitle ?? current?.title ??
+      name:
+          vaultTitle ??
+          current?.title ??
           (name == null ? '最近打开的密码库' : vaultFileLabel(name)),
       filename: name,
       current: current,
@@ -181,6 +188,7 @@ class VaultAccessPage extends StatelessWidget {
       state: state,
       onOpen: commands.callback(AppCommand.open),
       onCreate: commands.callback(AppCommand.newVault),
+      onGenerate: onGenerate,
       feedback: feedback,
       unlockControls: _VaultUnlockControls(
         password: password,
@@ -214,7 +222,7 @@ class VaultAccessPage extends StatelessWidget {
   final VaultAccessState state;
   final Widget selector, unlockControls;
   final Widget? feedback;
-  final VoidCallback? onOpen, onCreate;
+  final VoidCallback? onOpen, onCreate, onGenerate;
   final String title;
   final Key focusKey;
   final bool hasRecent;
@@ -228,7 +236,7 @@ class VaultAccessPage extends StatelessWidget {
         final inset = design.metrics.pageInset;
         final phase = state.phase;
         final unlocking = phase == VaultAccessPhase.unlock;
-        return SingleChildScrollView(
+        final form = SingleChildScrollView(
           padding: EdgeInsets.all(inset),
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -270,7 +278,8 @@ class VaultAccessPage extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (unlocking || (phase == VaultAccessPhase.welcome && hasRecent)) ...[
+                    if (unlocking ||
+                        (phase == VaultAccessPhase.welcome && hasRecent)) ...[
                       const SizedBox(height: KSpace.lg),
                       selector,
                     ],
@@ -281,7 +290,9 @@ class VaultAccessPage extends StatelessWidget {
                       Text(
                         '正在打开上次使用的密码库…',
                         textAlign: TextAlign.center,
-                        style: design.typography.caption.copyWith(color: design.secondary),
+                        style: design.typography.caption.copyWith(
+                          color: design.secondary,
+                        ),
                       ),
                     ] else ...[
                       if (feedback != null) ...[
@@ -289,10 +300,7 @@ class VaultAccessPage extends StatelessWidget {
                         const SizedBox(height: KSpace.fieldGap),
                       ],
                       if (unlocking)
-                        FocusScope(
-                          key: focusKey,
-                          child: unlockControls,
-                        )
+                        FocusScope(key: focusKey, child: unlockControls)
                       else ...[
                         KButton(
                           '打开密码库',
@@ -317,11 +325,27 @@ class VaultAccessPage extends StatelessWidget {
             ),
           ),
         );
+        if (phase == VaultAccessPhase.loading || onGenerate == null)
+          return form;
+        return Stack(
+          children: [
+            Positioned.fill(child: form),
+            PositionedDirectional(
+              top: KSpace.sm,
+              end: KSpace.md,
+              child: KTextAction.icon(
+                key: const Key('access-password-generator'),
+                onPressed: onGenerate,
+                icon: const Icon(Icons.casino_outlined, size: 17),
+                label: const Text('生成密码'),
+              ),
+            ),
+          ],
+        );
       },
     ),
   );
 }
-
 
 class _VaultUnlockControls extends StatefulWidget {
   const _VaultUnlockControls({
@@ -407,7 +431,11 @@ class _VaultUnlockControlsState extends State<_VaultUnlockControls> {
               },
               decoration: InputDecoration(
                 helperText: ' ',
-                errorText: missing ? missingVaultPassword : edited ? null : widget.passwordError,
+                errorText: missing
+                    ? missingVaultPassword
+                    : edited
+                    ? null
+                    : widget.passwordError,
                 errorMaxLines: 2,
               ),
             ),

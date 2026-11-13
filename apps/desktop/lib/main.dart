@@ -1,5 +1,6 @@
 import 'workspace_group_picker.dart';
 import 'vault_sidebar.dart';
+import 'vault_info_popup.dart';
 import 'entry_list_row.dart';
 import 'dart:async';
 
@@ -48,6 +49,8 @@ import 'application/recycle_mutation_dialog.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
 import 'password_generator.dart';
+import 'bridge/password_generation.dart' as password_tools;
+import 'platform/content_actions.dart' show GuardedSensitiveClipboard;
 import 'history_dialog.dart';
 import 'application/entry_supplemental_flow.dart';
 import 'application/history_mutation.dart';
@@ -1224,6 +1227,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final started = operation;
       bool current() => mounted && sessionIsCurrent();
       if (current()) password.clear();
+      if (current()) unawaited(openingFlow.refreshRecent());
       return navigationController.initializeWorkspace(
         access: access,
         groups: groupList,
@@ -1405,6 +1409,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     draftDialogs.close(afterFrame: true);
     creationDialog.close(afterFrame: true);
     settingsDialogs.close(afterFrame: true);
+    standaloneGeneratorDialogs.close(afterFrame: true);
     FocusManager.instance.removeListener(undoFocusChanged);
     focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
@@ -2144,6 +2149,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   void clearAuthenticationForm() {
+    standaloneGeneratorDialogs.close();
     password.clear();
     creationDialog.close();
   }
@@ -2492,11 +2498,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void _resetWorkspaceHistory() {
     draftHistoryController.reset(_snapshotWorkspace());
     workspaceReplay.reset();
-  }
-
-  void _pushWorkspaceDraft() {
-    if (!workspaceOpen || workspaceReplay.active) return;
-    draftHistoryController.flush(_snapshotWorkspace());
   }
 
   void recordWorkspaceChange({bool immediate = false}) {
@@ -3010,6 +3011,49 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         });
     }
     return false;
+  }
+
+  final standaloneGeneratorDialogs = DraftDialogs();
+
+  Future<void> showStandaloneGenerator() async {
+    if (standaloneGeneratorDialogs.isOpen) return;
+    final started = operation;
+    final clipboard = ref.read(platformServicesProvider).clipboard;
+    final preferences = ref.read(appPreferencesProvider.notifier);
+    bool current() => mounted && started == operation && standaloneGeneratorDialogs.isOpen;
+    await standaloneGeneratorDialogs.show<void>(
+      context,
+      (dialog) => KAlertDialog(
+        contentPadding: EdgeInsets.zero,
+        content: PasswordGenerator(
+          inline: true,
+          showUseAction: false,
+          generate: (options) async {
+            if (!current()) return null;
+            final value = await password_tools.generateStandalonePassword(options);
+            return current() ? value : null;
+          },
+          onGenerated: (_) {},
+          onBusyChanged: (_) {},
+          onClose: () => Navigator.of(dialog).pop(),
+          copy: (value, previewIsCurrent) async {
+            if (clipboard is! GuardedSensitiveClipboard) {
+              throw UnimplementedError('Protected clipboard is not configured');
+            }
+            final lifetime = await preferences.readClipboardLifetime();
+            if (!current() || !previewIsCurrent()) return false;
+            return await clipboard.withCopyAuthority((authorized) async {
+              if (!authorized() || !current() || !previewIsCurrent()) return false;
+              return clipboard is ClipboardRelay
+                  ? clipboard.copy(value, lifetimeSeconds: lifetime,
+                      noticeSource: (entry: null, field: '生成的密码'))
+                  : clipboard.copy(value, lifetimeSeconds: lifetime);
+            }) == true;
+          },
+        ),
+      ),
+      barrierDismissible: true,
+    );
   }
 
   Future<GeneratedPassword?> generatePassword(
@@ -4430,6 +4474,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         title: title,
         writable: writable,
         accessExplanation: writable ? null : readOnlyReason,
+        filename: name,
+        location: openingFlow.recentVaults.where((item) => item.current).firstOrNull,
         compact: layout.sidebarCollapsed,
       ),
       groupAction: writable
@@ -4451,6 +4497,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             )
           : null,
       footer: [
+        if (layout.sidebarCollapsed)
+          Center(
+            child: KIconButton(
+              key: const Key('workspace-password-generator'),
+              tooltip: '生成密码',
+              icon: const Icon(Icons.casino_outlined),
+              onPressed: showStandaloneGenerator,
+            ),
+          )
+        else
+          KTextAction.icon(
+            key: const Key('workspace-password-generator'),
+            onPressed: showStandaloneGenerator,
+            icon: const Icon(Icons.casino_outlined, size: 18),
+            label: const Text('生成密码'),
+          ),
         if (dirty)
           if (layout.sidebarCollapsed)
             const KTooltip(
@@ -4614,6 +4676,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       },
     ),
     showAppActions: !services.hasSystemAppMenu,
+    toolbarGenerator: KIconButton(
+      key: const Key('toolbar-password-generator'),
+      tooltip: '生成密码',
+      icon: const Icon(Icons.casino_outlined, size: 18),
+      onPressed: showStandaloneGenerator,
+    ),
+    toolbarVaultInfo: VaultInfoButton(
+      name: title,
+      filename: name,
+      location: openingFlow.recentVaults.where((item) => item.current).firstOrNull,
+    ),
     paneWidthStorage: services.paneWidthStorage,
     onEditorBack: () => unawaited(closeEntryWorkspace()),
     sidebar: (_, layout, onEntries) => sidebarPane(
@@ -4772,6 +4845,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       accessPage: (_) => access.buildPage(
         commands,
         requireReopen: sessionController.connectionInterrupted,
+        onGenerate: windowEntryBusy ? null : showStandaloneGenerator,
       ),
     );
     return PopScope(

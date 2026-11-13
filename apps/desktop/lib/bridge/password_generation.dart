@@ -108,3 +108,33 @@ Future<GeneratedPassword> generateDraftPassword(
     throw PlatformException(code: 'unavailable', message: '暂时无法生成密码，请重试');
   }
 }
+
+Future<GeneratedPassword> generateStandalonePassword(
+  Map<String, dynamic> input,
+) async {
+  try {
+    final frb.BridgeStandalonePassword result;
+    switch (input['mode']) {
+      case 'phrase':
+        result = await frb.generateStandalonePassphrase(
+          words: input['words'] as int,
+          separator: input['separator'] as String,
+        );
+      case 'random':
+        result = await frb.generateStandalonePassword(
+          options: frb.BridgePasswordOptions(
+            length: input['length'] as int,
+            classes: input['classes'] as int,
+            excludeSimilar: input['excludeSimilar'] as bool,
+            excluded: input['excluded'] as String,
+          ),
+        );
+      default:
+        throw _invalid();
+    }
+    return GeneratedPassword(result.value, result.entropyBits);
+  } on frb.BridgeReadError catch (failure) {
+    if (failure == frb.BridgeReadError.invalidArgument) throw _invalid();
+    throw PlatformException(code: 'unavailable', message: '暂时无法生成密码，请重试');
+  }
+}

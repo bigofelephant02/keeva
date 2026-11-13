@@ -2,7 +2,7 @@ import '../src/rust/api.dart';
 import 'contracts.dart';
 
 /// Translates the platform file reference into Rust's durable record.
-class RustRecentVaults implements VaultRecentHistory {
+class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
   RustRecentVaults({
     required this.directory,
     required this.files,
@@ -19,6 +19,9 @@ class RustRecentVaults implements VaultRecentHistory {
     reference: item.reference,
     filename: item.filename,
     directory: item.directory,
+    title: item.title,
+    format: item.format,
+    readOnly: item.readOnly,
   );
 
   Future<List<BridgeRecentVault>> _read(String path) async {
@@ -40,7 +43,9 @@ class RustRecentVaults implements VaultRecentHistory {
         reference: entry.reference,
         filename: entry.filename,
         directory: entry.directory,
-        readOnly: false,
+        readOnly: entry.readOnly,
+        title: entry.title,
+        format: entry.format,
       )).toList(growable: false);
     } on BridgeReadError {
       throw const PlatformFailure('recent_history', '暂时无法读取最近打开的密码库。');
@@ -52,13 +57,26 @@ class RustRecentVaults implements VaultRecentHistory {
       startupRecentVault(enabled: enabled, references: files.map((file) => file.reference).toList());
 
   @override
-  Future<VaultFileReference> remember(VaultLocation selection) {
-    final operation = _pending.then((_) => _remember(selection));
+  Future<VaultFileReference> remember(VaultLocation selection, {String? format}) {
+    final operation = _pending.then((_) => _remember(selection, format));
     _pending = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});
     return operation;
   }
 
-  Future<VaultFileReference> _remember(VaultLocation selection) async {
+  @override
+  Future<void> name(String reference, String title) {
+    final operation = _pending.then((_) async {
+      try {
+        await nameRecentVault(directory: await directory(), reference: reference, title: title);
+      } on BridgeReadError {
+        throw const PlatformFailure('recent_history', '暂时无法更新密码库名称。');
+      }
+    });
+    _pending = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return operation;
+  }
+
+  Future<VaultFileReference> _remember(VaultLocation selection, String? format) async {
     try {
       final path = await directory();
       var previous = const <BridgeRecentVault>[];
@@ -68,7 +86,15 @@ class RustRecentVaults implements VaultRecentHistory {
         // A damaged pre-upgrade index must not block recording new selections.
         // Rust still refuses to replace a damaged current index.
       }
-      final entry = await files.retainFileReference(selection.selection);
+      final retained = await files.retainFileReference(selection.selection);
+      final entry = (
+        reference: retained.reference,
+        filename: retained.filename,
+        directory: retained.directory,
+        title: retained.title,
+        format: format ?? retained.format,
+        readOnly: retained.readOnly,
+      );
       final release = releaseFileReference;
       _retired.remove(entry.reference);
       try {

@@ -34,6 +34,27 @@ Future<BridgeGeneratedPassword> generatePassphrase({
   words: words,
 );
 
+Future<BridgeStandalonePassword> generateStandalonePassword({
+  required BridgePasswordOptions options,
+}) => RustLib.instance.api.crateApiGenerateStandalonePassword(options: options);
+
+Future<BridgeStandalonePassword> generateStandalonePassphrase({
+  required int words,
+  required String separator,
+}) => RustLib.instance.api.crateApiGenerateStandalonePassphrase(
+  words: words,
+  separator: separator,
+);
+
+/// Public header metadata from the currently registered ciphertext snapshot.
+Future<String> vaultSourceFormat({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+}) => RustLib.instance.api.crateApiVaultSourceFormat(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+);
+
 Future<BridgeSessionWriteState> querySessionWriteState({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -371,6 +392,16 @@ Future<String?> rememberRecentVault({
 }) => RustLib.instance.api.crateApiRememberRecentVault(
   directory: directory,
   entry: entry,
+);
+
+Future<void> nameRecentVault({
+  required String directory,
+  required String reference,
+  required String title,
+}) => RustLib.instance.api.crateApiNameRecentVault(
+  directory: directory,
+  reference: reference,
+  title: title,
 );
 
 BridgeClipboardWindow prepareClipboardWindow({
@@ -2079,16 +2110,27 @@ class BridgeRecentVault {
   final String reference;
   final String filename;
   final String? directory;
+  final String? title;
+  final String? format;
+  final bool readOnly;
 
   const BridgeRecentVault({
     required this.reference,
     required this.filename,
     this.directory,
+    this.title,
+    this.format,
+    required this.readOnly,
   });
 
   @override
   int get hashCode =>
-      reference.hashCode ^ filename.hashCode ^ directory.hashCode;
+      reference.hashCode ^
+      filename.hashCode ^
+      directory.hashCode ^
+      title.hashCode ^
+      format.hashCode ^
+      readOnly.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2097,7 +2139,10 @@ class BridgeRecentVault {
           runtimeType == other.runtimeType &&
           reference == other.reference &&
           filename == other.filename &&
-          directory == other.directory;
+          directory == other.directory &&
+          title == other.title &&
+          format == other.format &&
+          readOnly == other.readOnly;
 }
 
 enum BridgeRecoveryCleanupError {
@@ -2417,6 +2462,28 @@ class BridgeSessionWriteState {
           canEditGroupTags == other.canEditGroupTags &&
           needsRecovery == other.needsRecovery &&
           readOnlyReasons == other.readOnlyReasons;
+}
+
+/// Ephemeral success payload. Never Debug/cache/log generated values.
+class BridgeStandalonePassword {
+  final String value;
+  final int entropyBits;
+
+  const BridgeStandalonePassword({
+    required this.value,
+    required this.entropyBits,
+  });
+
+  @override
+  int get hashCode => value.hashCode ^ entropyBits.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeStandalonePassword &&
+          runtimeType == other.runtimeType &&
+          value == other.value &&
+          entropyBits == other.entropyBits;
 }
 
 enum BridgeStructuralActionKind {

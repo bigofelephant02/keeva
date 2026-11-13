@@ -56,7 +56,7 @@ fn phrase_index(entropy: &mut Entropy<'_>) -> Result<usize, CoreError> {
     }
 }
 
-fn generate_phrase(word_count: u32, source: &dyn PasswordEntropy) -> Result<String, CoreError> {
+pub fn generate_phrase(word_count: u32, source: &dyn PasswordEntropy) -> Result<String, CoreError> {
     phrase_entropy_floor(word_count)?;
     let wordlist = words();
     if wordlist.len() != EFF_WORDS {
@@ -135,7 +135,7 @@ pub fn random_entropy_floor(options: PasswordOptions, excluded: &str) -> Result<
     Ok((bits - 1e-9).max(0.0).floor() as u32)
 }
 
-fn generate(
+pub fn generate(
     options: PasswordOptions,
     excluded: &str,
     source: &dyn PasswordEntropy,
