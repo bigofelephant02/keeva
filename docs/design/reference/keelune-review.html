@@ -163,7 +163,13 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .row { width:100%; min-height:55px; display:flex; align-items:center; gap:11px; padding:7px 8px; border-radius:11px; text-align:left; }
 .row:hover { background:#f4f7fb; }.row[aria-pressed=true] { background:var(--selection); color:var(--blue); }
 .badge { width:39px; height:39px; border-radius:11px; display:grid; place-items:center; background:var(--tile); color:var(--tone); flex:none; }
-.badge svg { width:70%; height:70%; stroke-width:2; }
+.badge .entry-art { width:72%; height:72%; stroke:none; color:inherit; }
+.badge.rose { --tile:#fce5ea; --tone:#b63e59; --art-light:#ffadbc; }
+.badge.mint { --tile:#ddf5f2; --tone:#147981; --art-light:#7addd1; }
+.badge.amber { --tile:#fff0d8; --tone:#a45015; --art-light:#ffc479; }
+.entry-art .art-solid { fill:currentColor; }
+.entry-art .art-light { fill:var(--art-light); }
+.entry-art .art-cutout { fill:var(--tile); }
 .row-text { flex:1; min-width:0; }.entry-title { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:15px; }
 .row small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .row-star { color:var(--gold); flex:none; margin-left:5px; }.row-star svg { width:19px; height:19px; fill:currentColor; stroke-width:1.2; }
@@ -290,7 +296,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-select { min-height:42px; }
 .editor-select[data-action]:hover { background:var(--editor-hover); }
 .editor-associated { display:flex; align-items:center; gap:9px; min-height:48px; padding:6px 8px; border-radius:10px; border:1px solid var(--editor-border); }
-.editor-associated + .editor-associated { margin-top:7px; }
+.editor-associated:not([hidden]) + .editor-associated { margin-top:7px; }
 .editor-associated .nav-icon { width:30px; height:30px; border-radius:8px; }
 .editor-associated .nav-icon svg { width:17px; height:17px; }
 .editor-associated strong { display:block; font-size:14px; font-weight:550; overflow-wrap:anywhere; }
@@ -324,7 +330,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-dialog .selected-tags button { background:var(--mint); color:#12646b; border-radius:7px; padding:4px 8px; overflow-wrap:anywhere; }
 .editor-dialog .tag-empty { color:var(--secondary); font-size:13px; padding:8px; }
 .editor-dialog .template-mark { width:32px; height:32px; border-radius:8px; }
-.editor-dialog .template-mark svg { width:20px; height:20px; color:inherit; }
 .editor-dialog .editor-error { margin-top:8px; }
 .workspace.editing .detail { padding-bottom:0; }
 @container editor (max-width:420px) {
@@ -1120,17 +1125,47 @@ const entries=[
  {id:4,title:'北辰测试卡',titleKey:'BEICHEN',icon:'card',tone:'rose',favorite:false,created:'2026-09-25',modified:'2026-11-02',tag:'个人'},
  {id:5,title:'部署备忘',titleKey:'BUSHU',icon:'note',tone:'amber',favorite:false,created:'2026-09-14',modified:'2026-10-16',tag:'工作'},
  {id:6,title:'家庭 Wi-Fi',titleKey:'JIATING',icon:'wifi',tone:'mint',favorite:true,created:'2026-08-13',modified:'2026-09-09',tag:'个人'},
- {id:7,title:'开发服务器',titleKey:'KAIFA',icon:'terminal',tone:'rose',favorite:false,created:'2026-08-01',modified:'2026-09-03',tag:'工作'},
+ {id:7,title:'开发服务器',titleKey:'KAIFA',icon:'terminal',tone:'rose',favorite:false,otp:1,created:'2026-08-01',modified:'2026-09-03',tag:'工作'},
  {id:8,title:'云端控制台',titleKey:'YUNDUAN',icon:'key',tone:'amber',favorite:false,created:'2026-07-21',modified:'2026-08-19',tag:'工作'},
  {id:9,title:'资料同步服务：一个用于检查截断和留白的长标题',titleKey:'ZILIAO',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作'}
 ].map(e=>({
  ...e,group:'work',username:`demo${String(e.id).padStart(2,'0')}@example.invalid`,
  password:'synthetic-only',url:'https://example.invalid',
- notes:'用于登录演示工作区。',tags:[e.tag],type:e.icon,otp:e.id===2 ? 1 : false,
+ notes:'用于登录演示工作区。',tags:[e.tag],type:e.icon,otp:e.otp ?? (e.id===2 ? 1 : false),
 }));
 const state={section:'all',active:1,order:'title',descending:false,query:'',access:$('#access').value};
 let noticeTimer;
-const badge=e=>`<span class="badge ${e.tone}">${svg(e.icon)}</span>`;
+const entryArt = {
+  key: `<g transform="rotate(37 10 11)">
+    <path class="art-solid" d="M13 8.5h15.1a1.6 1.6 0 0 1 1.6 1.6v2.2a1.1 1.1 0 0 1-1.1 1.1H27v2.2a1.1 1.1 0 0 1-1.1 1.1h-2.3a1 1 0 0 1-1-1v-2.3H20v1.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1.5h-3z"/>
+    <path class="art-light" d="M15 8.5h13.1a1.6 1.6 0 0 1 1.6 1.6v.7H15z"/>
+    <circle class="art-solid" cx="10" cy="11" r="8.3"/>
+    <circle class="art-cutout" cx="10" cy="11" r="3.35"/>
+  </g>`,
+  card: `<rect class="art-solid" x="2" y="6" width="28" height="20" rx="5"/>
+    <path class="art-light" d="M2 11a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v2H2z"/>
+    <rect class="art-cutout" x="7" y="17" width="7" height="4.4" rx="1.4"/>
+    <rect class="art-light" x="21" y="19" width="4" height="2.4" rx="1.2"/>`,
+  note: `<path class="art-solid" d="M8 3h12.2L27 9.8V25a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"/>
+    <path class="art-light" d="M20.2 3 27 9.8h-4.8a2 2 0 0 1-2-2z"/>
+    <rect class="art-cutout" x="9" y="14" width="13" height="2.6" rx="1.3"/>
+    <rect class="art-light" x="9" y="20" width="9" height="2.6" rx="1.3"/>`,
+  identity: `<rect class="art-solid" x="2" y="6" width="28" height="21" rx="5"/>
+    <rect class="art-light" x="12" y="3" width="8" height="6" rx="2"/>
+    <circle class="art-cutout" cx="10" cy="14" r="3"/>
+    <path class="art-cutout" d="M5 22a5 5 0 0 1 10 0v1H5z"/>
+    <rect class="art-light" x="18" y="13" width="8" height="2.5" rx="1.25"/>
+    <rect class="art-light" x="18" y="19" width="6" height="2.5" rx="1.25"/>`,
+  wifi: `<path class="art-solid" d="M2.2 9.5a21 21 0 0 1 27.6 0l-2.7 3.2a17 17 0 0 0-22.2 0z"/>
+    <path class="art-light" d="M7.5 15.7a13 13 0 0 1 17 0l-2.7 3.1a9 9 0 0 0-11.6 0z"/>
+    <path class="art-solid" d="M12.3 21.4a5.5 5.5 0 0 1 7.4 0L16 26z"/>`,
+  terminal: `<rect class="art-solid" x="2" y="5" width="28" height="22" rx="5"/>
+    <path class="art-light" d="M2 10a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v1H2z"/>
+    <path class="art-cutout" d="m8.5 13 5.5 4.5L8.5 22 7 20l3.1-2.5L7 15z"/>
+    <rect class="art-light" x="16" y="19.5" width="8" height="2.5" rx="1.25"/>`,
+};
+const badge = (entry, variant = '') =>
+  `<span class="badge ${entry.tone} ${variant}"><svg class="entry-art" viewBox="0 0 32 32" aria-hidden="true">${entryArt[entry.icon]}</svg></span>`;
 const escapeText=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const locationName=id=>['个人密码库',groups.find(group=>group.id===id)?.name].filter(Boolean).join(' › ');
 function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,2300);}
@@ -1276,7 +1311,7 @@ const templates = [
   {name:'登录账号', icon:'key', tone:'rose', fields:['title','username','password','url','notes']},
   {name:'安全笔记', icon:'note', tone:'amber', fields:['title','notes']},
   {name:'银行卡', icon:'card', tone:'mint', fields:['title','持卡人','卡号','有效期','安全码','notes']},
-  {name:'身份信息', icon:'identity', tone:'sky', fields:['title','姓名','证件号码','出生日期','notes']},
+  {name:'身份信息', icon:'identity', tone:'mint', fields:['title','姓名','证件号码','出生日期','notes']},
   {name:'服务器 / SSH', icon:'terminal', tone:'rose', fields:['title','username','password','主机','端口','私钥','notes']},
 ];
 Object.assign(glyphs, {
@@ -1315,8 +1350,8 @@ function newEditor() {
   if (state.access !== 'write' || $('form.entry-editor')) return;
   editorPanel('新建条目', '<div class="editor-choice-list">' +
     templates.map((template,index) => '<button type="button" data-template="' + index +
-      '"><span class="nav-icon template-mark ' + template.tone + '">' + svg(template.icon) +
-      '</span><strong>' + template.name + '</strong>' + svg('chevron') + '</button>').join('') + '</div>');
+      '">' + badge(template, 'template-mark') + '<strong>' + template.name +
+      '</strong>' + svg('chevron') + '</button>').join('') + '</div>');
   dialogContent.querySelectorAll('[data-template]').forEach(button => {
     button.onclick = () => {
       dialog.close();
@@ -1335,6 +1370,7 @@ function editSelectedEntry(template) {
   const addButton = find('[data-action=fields]'), addMenu = find('#field-popover');
   const detailsScroll = detail.querySelector('.editor-scroll')?.scrollTop || 0;
   const artwork = entry || template;
+  const offersTotp = artwork.icon === 'key';
   const initialGroup = groups.some(item => item.id === state.section) ? state.section : '';
   const initial = {
     fields: entry ? fieldsFor(entry) : template.fields.map(key => makeField(key)),
@@ -1390,7 +1426,9 @@ function editSelectedEntry(template) {
     const tags = current.tags.join('、') || '无标签';
     find('#editor-tag-summary').textContent = tags;
     find('[data-action=tags]').title = tags;
-    find('#editor-otp').innerHTML = '<span class="nav-icon mint">' + svg('timer') +
+    const otp = find('#editor-otp');
+    otp.hidden = !offersTotp && !current.otp;
+    otp.innerHTML = otp.hidden ? '' : '<span class="nav-icon mint">' + svg('timer') +
       '</span><div class="editor-item-copy"><strong>一次性验证码</strong>' +
       (current.otp ? '<small>已设置</small>' : '') + '</div>' +
       draftButton('otp',current.otp ? '更换' : '设置','tinted-action mint') +
@@ -1677,7 +1715,7 @@ function editSelectedEntry(template) {
       case 'otp': otpPanel(); break;
       case 'remove-otp':
         change(next => { next.otp = false; });
-        find('[data-action=otp]').focus();
+        (find('[data-action=otp]') || find('[data-action=files]')).focus();
         break;
       case 'files': filesInput.click(); break;
       case 'remove-file': change(next => next.files.splice(index,1)); break;
