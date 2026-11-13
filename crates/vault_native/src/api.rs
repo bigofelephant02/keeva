@@ -1174,6 +1174,10 @@ pub fn remember_recent_vault(
     super::recent_vaults::remember(directory.as_ref(), entry)
 }
 
+pub fn remove_recent_vault(directory: String, reference: String) -> Result<(), BridgeReadError> {
+    super::recent_vaults::remove(directory.as_ref(), &reference)
+}
+
 pub fn name_recent_vault(
     directory: String,
     reference: String,

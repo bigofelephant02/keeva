@@ -4762,6 +4762,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       unlock: editing ? null : unlock,
       canSwitchSelection: !leaving,
       recent: openingFlow.recentVaults,
+      onRemoveRecent: openingFlow.removeRecent,
       unavailableRecent: openingFlow.unavailableRecentVaults,
       onRecent: (id) => unawaited(
         openSelection(() => openingFlow.requestRecent(id)),

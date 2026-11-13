@@ -107,6 +107,7 @@ abstract interface class VaultFileReferenceAccess {
 
 abstract interface class VaultRecentHistory {
   Future<List<VaultFileReference>> read();
+  Future<void> remove(String reference);
   String? startupCandidate(bool enabled, List<VaultFileReference> files);
   Future<VaultFileReference> remember(VaultLocation selection, {String? format});
 }

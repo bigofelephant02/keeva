@@ -74,11 +74,95 @@ void main() {
       expect(selected, isNull);
       await tester.tapAt(const Offset(6, 6));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('1')));
+      await tester.tap(find.byKey(const ValueKey('select-1')));
       await tester.pumpAndSettle();
       expect(selected, '1');
     },
   );
+
+  testWidgets('removes one recent record while keeping the current selection', (
+    tester,
+  ) async {
+    final current = (
+      id: 'current',
+      filename: 'same.kdbx',
+      title: '同名库',
+      directory: '/synthetic/current',
+      format: '4.1',
+      current: true,
+      readOnly: false,
+    );
+    final other = (
+      id: 'other',
+      filename: 'same.kdbx',
+      title: '同名库',
+      directory: '/synthetic/other',
+      format: '4.1',
+      current: false,
+      readOnly: false,
+    );
+    final entries = <RecentVaultLocation>[current, other];
+    String? selected;
+    var failed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: KeepluneTheme.create(Brightness.light),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => Center(
+              child: SizedBox(
+                width: 340,
+                child: VaultSwitchMenu(
+                  name: '当前库',
+                  filename: current.filename,
+                  current: current,
+                  recent: entries.toList(),
+                  unavailable: const {},
+                  onRecent: (id) => selected = id,
+                  onRemoveRecent: (id) async {
+                    if (!failed) {
+                      failed = true;
+                      throw const PlatformFailure(
+                        'recent_history',
+                        '无法移除最近记录，请重试。',
+                      );
+                    }
+                    setState(
+                      () => entries.removeWhere((entry) => entry.id == id),
+                    );
+                  },
+                  onSelected: (_) {},
+                  canSwitch: true,
+                  enabled: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('当前库'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('recent-info-other')));
+    await tester.pumpAndSettle();
+    final remove = find.byKey(const Key('remove-recent-vault'));
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(find.text('无法移除最近记录，请重试。'), findsOneWidget);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('recent-info-other')), findsNothing);
+    expect(find.byKey(const ValueKey('recent-info-current')), findsOneWidget);
+    expect(find.text('当前库'), findsOneWidget);
+    expect(selected, isNull);
+    await tester.tap(find.byKey(const ValueKey('recent-info-current')));
+    await tester.pumpAndSettle();
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('recent-info-current')), findsNothing);
+    expect(find.text('当前库'), findsOneWidget);
+    expect(selected, isNull);
+  });
 
   testWidgets('standalone generator opens without a selected entry', (
     tester,

@@ -64,6 +64,19 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
   }
 
   @override
+  Future<void> remove(String reference) {
+    final operation = _pending.then((_) async {
+      try {
+        await removeRecentVault(directory: await directory(), reference: reference);
+      } on BridgeReadError {
+        throw const PlatformFailure('recent_history', '无法移除最近记录，请重试。');
+      }
+    });
+    _pending = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return operation;
+  }
+
+  @override
   Future<void> name(String reference, String title) {
     final operation = _pending.then((_) async {
       try {

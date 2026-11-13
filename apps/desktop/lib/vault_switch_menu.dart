@@ -19,6 +19,7 @@ class VaultSwitchMenu extends StatefulWidget {
     required this.recent,
     required this.unavailable,
     required this.onRecent,
+    this.onRemoveRecent,
     required this.onSelected,
     required this.canSwitch,
     required this.enabled,
@@ -31,6 +32,7 @@ class VaultSwitchMenu extends StatefulWidget {
   final List<RecentVaultLocation> recent;
   final Set<String> unavailable;
   final ValueChanged<String>? onRecent;
+  final Future<void> Function(String)? onRemoveRecent;
   final bool canCreate, enabled, canSwitch;
   final ValueChanged<VaultMenuAction>? onSelected;
 
@@ -300,6 +302,12 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                             end: KSpace.xs,
                           ),
                           itemCount: matches.length,
+                          findChildIndexCallback: (key) {
+                            final index = matches.indexWhere(
+                              (entry) => ValueKey(entry.id) == key,
+                            );
+                            return index == -1 ? null : index;
+                          },
                           itemBuilder: (_, index) =>
                               _row(design, matches[index]),
                         ),
@@ -348,6 +356,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
         ? '只读'
         : null;
     return Container(
+      key: ValueKey(entry.id),
       margin: const EdgeInsets.only(bottom: 3),
       decoration: BoxDecoration(
         color: current
@@ -361,7 +370,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
             child: Semantics(
               selected: current,
               child: KTextAction(
-                key: ValueKey(entry.id),
+                key: ValueKey('select-${entry.id}'),
                 onPressed: widget.onRecent == null
                     ? null
                     : () {
@@ -437,6 +446,9 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
             name: name,
             location: entry,
             beside: true,
+            onRemoveRecent: widget.enabled && widget.onRemoveRecent != null
+                ? () => widget.onRemoveRecent!(entry.id)
+                : null,
           ),
         ],
       ),

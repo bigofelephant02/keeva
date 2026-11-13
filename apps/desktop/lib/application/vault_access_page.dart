@@ -54,6 +54,7 @@ class VaultAccessPresentation {
     this.recent = const [],
     this.unavailableRecent = const {},
     this.onRecent,
+    this.onRemoveRecent,
     this.quickUnlock,
     this.showQuickUnlock = false,
   });
@@ -67,6 +68,7 @@ class VaultAccessPresentation {
   final List<RecentVaultLocation> recent;
   final Set<String> unavailableRecent;
   final ValueChanged<String>? onRecent;
+  final Future<void> Function(String)? onRemoveRecent;
 
   Widget buildPage(ActionRegistry commands, {bool requireReopen = false}) {
     final visibleName = requireReopen ? null : name;
@@ -92,6 +94,7 @@ class VaultAccessPresentation {
       recent: recent,
       unavailableRecent: unavailableRecent,
       onRecent: onRecent,
+      onRemoveRecent: onRemoveRecent,
       reselect: canReselect && visibleName != null,
       feedback: passwordError != null || canReselect
           ? null
@@ -145,6 +148,7 @@ class VaultAccessPage extends StatelessWidget {
     List<RecentVaultLocation> recent = const [],
     Set<String> unavailableRecent = const {},
     ValueChanged<String>? onRecent,
+    Future<void> Function(String)? onRemoveRecent,
     Widget? feedback,
     String? passwordError,
     Widget? alternative,
@@ -167,6 +171,7 @@ class VaultAccessPage extends StatelessWidget {
           ? {...unavailableRecent, current.id}
           : unavailableRecent,
       onRecent: onRecent,
+      onRemoveRecent: onRemoveRecent,
       enabled: canSwitchSelection,
       canSwitch: commands.isEnabled(AppCommand.open),
       canCreate: commands.isEnabled(AppCommand.newVault),

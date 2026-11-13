@@ -14,6 +14,7 @@ class VaultInfoButton extends StatefulWidget {
     this.filename,
     this.accessExplanation,
     this.beside = false,
+    this.onRemoveRecent,
     this.enabled = true,
   });
 
@@ -21,6 +22,7 @@ class VaultInfoButton extends StatefulWidget {
   final RecentVaultLocation? location;
   final String? filename, accessExplanation;
   final bool beside, enabled;
+  final Future<void> Function()? onRemoveRecent;
 
   @override
   State<VaultInfoButton> createState() => _VaultInfoButtonState();
@@ -30,7 +32,24 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
   final portal = OverlayPortalController();
   final triggerFocus = FocusNode();
   final closeFocus = FocusNode();
-  bool open = false;
+  bool open = false, removing = false;
+  String? error;
+
+  Future<void> removeRecent() async {
+    if (removing) return;
+    setState(() {
+      removing = true;
+      error = null;
+    });
+    try {
+      await widget.onRemoveRecent!();
+      if (mounted) close();
+    } on PlatformFailure catch (failure) {
+      if (mounted) setState(() => error = failure.message);
+    } finally {
+      if (mounted) setState(() => removing = false);
+    }
+  }
 
   void toggle() {
     if (open) {
@@ -38,7 +57,10 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
       return;
     }
     portal.show();
-    setState(() => open = true);
+    setState(() {
+      open = true;
+      error = null;
+    });
   }
 
   void close() {
@@ -218,6 +240,22 @@ class _VaultInfoButtonState extends State<VaultInfoButton> {
                   color: design.secondary,
                 ),
               ),
+            if (widget.onRemoveRecent != null) ...[
+              Divider(color: design.separator),
+              if (error case final message?)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(message, style: TextStyle(color: design.danger)),
+                ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: KTextAction(
+                  key: const Key('remove-recent-vault'),
+                  onPressed: removing ? null : removeRecent,
+                  child: Text(removing ? '正在移除…' : '从最近打开中移除'),
+                ),
+              ),
+            ],
           ],
         ),
       ),

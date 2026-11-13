@@ -36,6 +36,7 @@ abstract interface class VaultOpening {
   String? get candidateFileFailure;
   List<RecentVaultLocation> get recentVaults;
   Set<String> get unavailableRecentVaults;
+  Future<void> removeRecent(String id);
   Future<bool> requestRecent(String id);
   Future<void> refreshRecent();
   bool get opening;
@@ -225,6 +226,15 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       );
     }).toList(growable: false);
     _onOpeningChanged?.call();
+  }
+
+  @override
+  Future<void> removeRecent(String id) async {
+    final history = _history;
+    final reference = _recentReferences[id];
+    if (history == null || reference == null || opening || _windowOperation() < 0) return;
+    await history.remove(reference);
+    await refreshRecent();
   }
 
   @override

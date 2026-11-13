@@ -31,6 +31,8 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   @override
   Future<void> refreshRecent() async {}
   @override
+  Future<void> removeRecent(String id) async {}
+  @override
   Future<bool> requestRecent(String id) async => false;
   @override
   bool get opening => false;

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1436419029;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -159850219;
 
 // Section: executor
 
@@ -2683,6 +2683,40 @@ fn wire__crate__api__remember_recent_vault_impl(
         },
     )
 }
+fn wire__crate__api__remove_recent_vault_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "remove_recent_vault",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_directory = <String>::sse_decode(&mut deserializer);
+            let api_reference = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
+                    let output_ok = crate::api::remove_recent_vault(api_directory, api_reference)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__restore_vault_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -5040,15 +5074,16 @@ fn pde_ffi_dispatcher_primary_impl(
         66 => wire__crate__api__quick_unlock_vault_impl(port, ptr, rust_vec_len, data_len),
         67 => wire__crate__api__recent_vaults_impl(port, ptr, rust_vec_len, data_len),
         68 => wire__crate__api__remember_recent_vault_impl(port, ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__restore_vault_impl(port, ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__update_app_preferences_impl(port, ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__vault_source_format_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__workspace_favorites_impl(port, ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__workspace_navigation_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__remove_recent_vault_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__restore_vault_impl(port, ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__update_app_preferences_impl(port, ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__vault_source_format_impl(port, ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__workspace_favorites_impl(port, ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__workspace_navigation_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5077,8 +5112,8 @@ fn pde_ffi_dispatcher_sync_impl(
         43 => wire__crate__api__plan_unlock_recovery_impl(ptr, rust_vec_len, data_len),
         44 => wire__crate__api__prepare_clipboard_window_impl(ptr, rust_vec_len, data_len),
         46 => wire__crate__api__prepare_unlock_attempt_impl(ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__sensitive_field_reveal_seconds_impl(ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__startup_recent_vault_impl(ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__sensitive_field_reveal_seconds_impl(ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__startup_recent_vault_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

@@ -25,6 +25,12 @@ class SyntheticRecentHistory implements VaultRecentHistory {
   }
 
   @override
+  Future<void> remove(String reference) async {
+    _loaded = (await read()).where((file) => file.reference != reference).toList();
+    _latest = null;
+  }
+
+  @override
   String? startupCandidate(bool enabled, List<VaultFileReference> files) =>
       enabled ? files.firstOrNull?.reference : null;
 

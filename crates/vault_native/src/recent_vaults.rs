@@ -148,6 +148,16 @@ pub(crate) fn remember(directory: &Path, mut entry: Entry) -> Result<Option<Stri
     Ok(retired)
 }
 
+pub(crate) fn remove(directory: &Path, reference: &str) -> Result<(), Error> {
+    let _lock = lock(directory, "recent-vaults.lock")?;
+    let mut entries = load(directory)?.unwrap_or_default();
+    if let Some(index) = entries.iter().position(|entry| entry.reference == reference) {
+        entries.remove(index);
+        persist(directory, &entries)?;
+    }
+    Ok(())
+}
+
 pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(), Error> {
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut entries = load(directory)?.unwrap_or_default();
@@ -177,6 +187,21 @@ mod tests {
             format: None,
             read_only: false,
         }
+    }
+
+    #[test]
+    fn removes_one_file_reference_and_persists_empty_history() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        let legacy = || Some(vec![entry("one", "Same.kdbx"), entry("two", "Same.kdbx")]);
+        read(root, legacy()).unwrap();
+        remove(root, "one").unwrap();
+        remove(root, "one").unwrap();
+        let remaining = read(root, None).unwrap().unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].reference, "two");
+        remove(root, "two").unwrap();
+        assert!(read(root, legacy()).unwrap().unwrap().is_empty());
     }
 
     #[test]

@@ -60,6 +60,7 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 .history-info-panel h2{margin:0;font-size:14px;overflow-wrap:anywhere}
 .history-info-panel header button{width:30px;height:30px;font-size:20px}
 .history-info-panel dl{display:grid;grid-template-columns:65px minmax(0,1fr);gap:8px;margin:7px 0 1px;font-size:13px}
+.history-info-actions{display:flex;justify-content:flex-end;border-top:1px solid var(--line);padding-top:6px;margin-top:8px}.history-info-actions button{border:0;border-radius:8px;padding:7px 9px;background:transparent;color:var(--muted)}.history-info-actions button:hover{background:var(--canvas);color:var(--text)}
 .history-info-panel dt{color:var(--muted)}.history-info-panel dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:560px){.history-item .history-info{width:42px;height:44px}.recent-list .history-item .vault-row{min-height:44px}}
 }
@@ -508,6 +509,7 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
         <section id="history-info-panel" class="history-info-panel" popover="manual" aria-labelledby="history-info-title" tabindex="-1">
           <header><h2 id="history-info-title"></h2><button type="button" id="history-info-close" class="history-info" aria-label="关闭密码库信息">×</button></header>
           <dl><dt>文件名</dt><dd id="history-info-file"></dd><dt>所在目录</dt><dd id="history-info-directory"></dd><dt>KDBX 版本</dt><dd id="history-info-version"></dd></dl>
+          <div class="history-info-actions" id="history-info-actions" hidden><button type="button" id="remove-recent">从最近打开中移除</button></div>
         </section>
       </div>
       <p class="status-line" id="selection-status" hidden></p>
@@ -568,19 +570,22 @@ function identity(entry) {
   return node;
 }
 const infoPanel = $('history-info-panel');
-let infoAnchor;
+let infoAnchor, infoRecentId;
 function closeHistoryInfo(restoreFocus = false) {
   if (!infoAnchor) return;
   const anchor = infoAnchor;
   infoAnchor = null;
+  infoRecentId = null;
   anchor.setAttribute('aria-expanded','false');
   infoPanel.hidePopover();
   if (restoreFocus && anchor.isConnected) anchor.focus({preventScroll:true});
 }
-function showHistoryInfo(entry, anchor) {
+function showHistoryInfo(entry, anchor, inHistory = false) {
   if (infoAnchor === anchor) { closeHistoryInfo(true); return; }
   closeHistoryInfo();
   infoAnchor = anchor;
+  infoRecentId = inHistory ? entry.id : null;
+  $('history-info-actions').hidden = !inHistory;
   anchor.setAttribute('aria-expanded','true');
   $('history-info-title').textContent = entry.name;
   $('history-info-file').textContent = entry.file;
@@ -598,6 +603,13 @@ function showHistoryInfo(entry, anchor) {
   infoPanel.focus({preventScroll:true});
 }
 $('history-info-close').onclick = () => closeHistoryInfo(true);
+$('remove-recent').onclick = () => {
+  if (infoRecentId == null) return;
+  recent = recent.filter(entry => entry.id !== infoRecentId);
+  closeHistoryInfo();
+  render();
+  if (!$('chooser').hidden) toggleMenu(true);
+};
 $('current-info').innerHTML = icon('info');
 $('current-info').onclick = () => { if (current) showHistoryInfo(current,$('current-info')); };
 function historyItem(entry) {
@@ -615,7 +627,7 @@ function historyItem(entry) {
   info.setAttribute('aria-controls','history-info-panel');
   info.setAttribute('aria-expanded','false');
   info.innerHTML = icon('info');
-  info.onclick = () => showHistoryInfo(entry,info);
+  info.onclick = () => showHistoryInfo(entry,info,true);
   item.append(row(entry),info);
   return item;
 }

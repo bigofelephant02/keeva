@@ -394,6 +394,14 @@ Future<String?> rememberRecentVault({
   entry: entry,
 );
 
+Future<void> removeRecentVault({
+  required String directory,
+  required String reference,
+}) => RustLib.instance.api.crateApiRemoveRecentVault(
+  directory: directory,
+  reference: reference,
+);
+
 Future<void> nameRecentVault({
   required String directory,
   required String reference,
