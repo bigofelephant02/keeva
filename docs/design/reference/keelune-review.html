@@ -242,6 +242,17 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .clipboard-toast span:first-child { overflow-wrap:anywhere; }
 .clipboard-time { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .filter-tags { max-height:min(45dvh,280px); overflow:auto; margin-top:8px; }
+.entry-menu { position:fixed; inset:auto; margin:0; width:min(184px,calc(100vw - 24px)); box-sizing:border-box; padding:5px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); box-shadow:0 6px 20px #20283d25; }
+.entry-menu button { width:100%; display:flex; align-items:center; gap:9px; min-height:38px; padding:5px 9px; border-radius:6px; text-align:start; }
+.entry-menu button:hover,.entry-menu button:focus-visible { background:var(--hover); outline-offset:-2px; }
+.entry-menu svg { width:18px; height:18px; }
+.entry-menu .destructive { color:var(--danger); }
+.delete-summary { margin-bottom:10px; overflow-wrap:anywhere; }
+.delete-notice { display:flex; align-items:center; gap:12px; }
+.delete-notice span { overflow-wrap:anywhere; }
+.delete-notice button { flex:none; border-radius:6px; padding:5px 8px; background:var(--selection); color:var(--blue); font-size:13px; font-weight:600; }
+.sidebar .recycle-icon { --nav-icon-fill:var(--icon-neutral-container); color:var(--icon-on-neutral-container); }
+@media (max-width:620px) { .entry-menu button,.delete-notice button { min-height:44px; } }
 .group-dialog { width:min(320px,calc(100vw - 32px)); padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:0 12px 36px #20283d22; }
 .group-dialog::backdrop { background:#20283d33; }
 .group-dialog h2 { margin-bottom:14px; font-size:18px; line-height:24px; }
@@ -376,6 +387,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-dialog .editor-dialog-input { margin-top:6px; }
 .editor-dialog .group-dialog-actions { position:sticky; bottom:-20px; background:var(--surface); padding:8px 0 5px; margin-top:9px; }
 .editor-dialog .solid { background:var(--solid); color:var(--on-solid); }
+.editor-dialog .solid.destructive { background:var(--danger); color:var(--surface); }
 .editor-dialog .solid:disabled { background:var(--action); color:var(--secondary); opacity:1; }
 .editor-choice-list { margin:4px 0 8px; display:grid; gap:3px; }
 .editor-choice-list button,.tag-option { min-height:42px; display:flex; align-items:center; gap:9px; text-align:left; padding:5px 8px; border-radius:8px; width:100%; }
@@ -1007,6 +1019,7 @@ reset('many');
 <section id="dashboard-view" aria-label="Dashboard 与条目编辑">
 <main class="preview">
   <div class="review-bar"><strong>Keelune · Dashboard 与条目编辑</strong><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label>
+    <label>回收站 <select id="recycle-setting"><option value="on">启用</option><option value="off">停用</option></select></label>
     <label>外观 <select id="dashboard-theme"><option value="light">浅色</option><option value="dark">深色</option></select></label>
     <label>对比度 <select id="dashboard-contrast"><option value="standard">标准</option><option value="high">增强</option></select></label>
   </div>
@@ -1038,6 +1051,7 @@ reset('many');
         </div>
       </div>
       <nav class="group-list" id="group-list" aria-label="分组"></nav>
+      <button type="button" class="nav-item" data-nav="recycle" data-tip="回收站" aria-label="回收站"><span class="nav-icon recycle-icon" data-icon="trash"></span><span class="nav-label">回收站</span></button>
       <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库" data-icon="lock"></button></div>
     </aside>
     <section class="list" aria-label="条目列表">
@@ -1052,7 +1066,11 @@ reset('many');
     <section class="detail" id="detail" aria-label="条目详情"></section>
   </article>
 </main>
-<div class="notice" id="notice" role="status" hidden></div>
+<div class="notice delete-notice" id="notice" hidden>
+  <span id="delete-message" role="status"></span>
+  <button type="button" id="undo-delete" hidden>撤销</button>
+</div>
+<div class="entry-menu" id="entry-menu" popover role="menu" aria-label="条目操作"></div>
 <div class="clipboard-toast" id="clipboard-toast" hidden>
   <span id="clipboard-message" role="status"></span>
   <span id="clipboard-time" class="clipboard-time" aria-hidden="true"></span>
@@ -1173,6 +1191,7 @@ const glyphs = {
  copy:'<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M15 7V3H4v14h4"/>',
  eye:'<path d="M2.5 12a11 11 0 0 1 19 0 11 11 0 0 1-19 0Z"/><circle cx="12" cy="12" r="3.2"/>',
  'remove-circle':'<circle cx="12" cy="12" r="8.75"/><path d="M8.5 12h7"/>',
+ trash:'<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
  more:'<circle cx="5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="19" cy="12" r=".8"/>',
  back:'<path d="m14 5-7 7 7 7"/>',
  empty:'<path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5"/>',
@@ -1204,6 +1223,8 @@ const entries=[
  notes:'用于登录演示工作区。',tags:[e.tag],type:e.icon,otp:e.otp ?? (e.id===2 ? 1 : false),
 }));
 const state={section:'all',tag:null,active:1,order:'title',descending:false,query:'',access:$('#access').value};
+const recycle = new Set();
+let nextEntryId = Math.max(...entries.map(entry => entry.id)) + 1;
 let noticeTimer;
 const entryArt = {
   key: `<g transform="translate(2 1) rotate(37 10 11)">
@@ -1242,7 +1263,20 @@ const badge = (entry, variant = '') => entry.image
   `<span class="badge ${entry.tone} ${variant}"><svg class="entry-art" viewBox="0 0 32 32" aria-hidden="true">${entryArt[entry.icon]}</svg></span>`;
 const escapeText=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const locationName=id=>['个人密码库',groups.find(group=>group.id===id)?.name].filter(Boolean).join(' › ');
-function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,2300);}
+function dismissDeleteNotice() {
+  clearTimeout(noticeTimer);
+  $('#notice').hidden = true;
+  $('#undo-delete').onclick = null;
+}
+function deleteNotice(message, undo) {
+  dismissDeleteNotice();
+  const button = $('#undo-delete');
+  $('#delete-message').textContent = message;
+  button.hidden = !undo;
+  button.onclick = undo || null;
+  $('#notice').hidden = false;
+  noticeTimer = setTimeout(dismissDeleteNotice, undo ? 8000 : 3200);
+}
 let clipboardTimer;
 function clearClipboardPreview() {
   clearTimeout(clipboardTimer);
@@ -1269,7 +1303,7 @@ function showClipboardPreview(title, field) {
   update();
 }
 window.addEventListener('hashchange', () => {
-  if (location.hash !== '#dashboard') clearClipboardPreview();
+  if (location.hash !== '#dashboard') { clearClipboardPreview(); dismissDeleteNotice(); }
 });
 function renderGroups(){
  $('#group-count').textContent=groups.length;
@@ -1293,12 +1327,16 @@ function renderSort(){
 }
 function bucket(e){if(state.order==='title')return /^[A-Z]/.test(e.titleKey)?e.titleKey[0]:'#';const [year,month]=e[state.order].split('-');return `${year}年${Number(month)}月`;}
 function render(){
- $('#all-count').textContent=entries.length;$('#favorite-count').textContent=entries.filter(e=>e.favorite).length;
+ const inRecycle = state.section === 'recycle';
+ const activeEntries = entries.filter(entry => !recycle.has(entry.id));
+ $('#all-count').textContent=activeEntries.length;
+ $('#favorite-count').textContent=activeEntries.filter(e=>e.favorite).length;
+ $('#new-entry').disabled = state.access !== 'write' || inRecycle;
  renderGroups();renderSort();
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nav===state.section)));
  const group=groups.find(g=>g.id===state.section);
- $('#list-title').textContent=state.query?'搜索结果':group?group.name:({all:'全部条目',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
- const list=entries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||e.tags.includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
+ $('#list-title').textContent=state.query?'搜索结果':group?group.name:({all:'全部条目',favorite:'收藏',recycle:'回收站',tags:`标签：${state.tag}`}[state.section]);
+ const list=(inRecycle ? entries.filter(e=>recycle.has(e.id)) : activeEntries).filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||e.tags.includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
    const key=state.order==='title'?'titleKey':state.order;return (a[key].localeCompare(b[key])||a.titleKey.localeCompare(b.titleKey))*(state.descending?-1:1);
  });
  if(!list.some(e=>e.id===state.active))state.active=list[0]?.id??null;
@@ -1306,7 +1344,7 @@ function render(){
  const title=escapeText(e.title);
  html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${e.favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(e.username || '')}</small></span>${e.favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
  if(current!==null)html+='</section>';
- const emptyTitle = state.query ? '没有搜索结果' : state.section === 'favorite' ? '没有收藏条目' : '暂无条目';
+ const emptyTitle = state.query ? '没有搜索结果' : state.section === 'favorite' ? '没有收藏条目' : inRecycle ? '回收站为空' : '暂无条目';
  $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${emptyTitle}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
  $('#total').textContent=`${list.length} 个条目`;
  renderDetail();
@@ -1349,12 +1387,16 @@ function renderDetail() {
   title.textContent = entry.title;
   find('#editor-badge').innerHTML = badge(entry);
   find('#editor-location').textContent = locationName(entry.group);
+  const recycled = recycle.has(entry.id);
+  const writable = state.access === 'write';
   find('.entry-actions').innerHTML =
     '<button type="button" class="icon-button mobile-back" id="back" aria-label="返回列表">' + svg('back') + '</button>' +
-    (state.access === 'write' ? '<button type="button" class="text-action" id="edit-entry">编辑</button>' : '') +
-    '<button type="button" class="icon-button favorite" id="favorite" aria-label="' + (entry.favorite ? '取消收藏' : '收藏') +
-    '" aria-pressed="' + entry.favorite + '">' + svg('star') + '</button>' +
-    '<button type="button" class="icon-button" data-preview="更多操作" aria-label="更多操作">' + svg('more') + '</button>';
+    (writable ? (recycled
+      ? '<button type="button" class="text-action" id="restore-entry">恢复</button>'
+      : '<button type="button" class="text-action" id="edit-entry">编辑</button>') : '') +
+    (recycled ? '' : '<button type="button" class="icon-button favorite" id="favorite" aria-label="' +
+      (entry.favorite ? '取消收藏' : '收藏') + '" aria-pressed="' + entry.favorite + '">' + svg('star') + '</button>') +
+    (writable ? '<button type="button" class="icon-button" id="entry-more" aria-label="更多条目操作" aria-haspopup="menu" aria-expanded="false" aria-controls="entry-menu">' + svg('more') + '</button>' : '');
   find('.field-tools').remove();
   find('.editor-custom').remove();
   const fields = orderedFields(fieldsFor(entry));
@@ -1436,6 +1478,7 @@ function editorPanel(title, content, {action, onApply, focus, onDismiss} = {}) {
   dialogApply.textContent = action || '';
   dialogApply.hidden = !action;
   dialogApply.disabled = false;
+  dialogApply.classList.remove('destructive');
   $('#editor-dialog-cancel').textContent = action ? '取消' : '关闭';
   submitPanel = onApply;
   if (!dialog.open) dialog.showModal();
@@ -1473,6 +1516,80 @@ function chooseTag() {
     $('.navigation [data-nav=tags]').focus({preventScroll:true});
   };
   paint();
+}
+const entryMenu = $('#entry-menu');
+let entryMenuAnchor;
+entryMenu.addEventListener('toggle', () => {
+  if (entryMenu.matches(':popover-open')) return;
+  entryMenuAnchor?.setAttribute('aria-expanded','false');
+  entryMenuAnchor = null;
+});
+function openEntryMenu(anchor, entry) {
+  if (entryMenu.matches(':popover-open')) {
+    entryMenu.hidePopover();
+    return;
+  }
+  const permanent = recycle.has(entry.id) || $('#recycle-setting').value === 'off';
+  entryMenu.innerHTML = '<button type="button" role="menuitem" class="' + (permanent ? 'destructive' : '') + '">' +
+    svg('trash') + (permanent ? '永久删除…' : '移入回收站') + '</button>';
+  entryMenuAnchor = anchor;
+  entryMenu.showPopover();
+  anchor.setAttribute('aria-expanded','true');
+  const rect = anchor.getBoundingClientRect();
+  entryMenu.style.left = Math.max(12, rect.right - entryMenu.offsetWidth) + 'px';
+  const below = rect.bottom + 6;
+  entryMenu.style.top = Math.max(12, below + entryMenu.offsetHeight < innerHeight - 12
+    ? below : rect.top - entryMenu.offsetHeight - 6) + 'px';
+  const action = entryMenu.firstElementChild;
+  action.onclick = () => {
+    entryMenu.hidePopover();
+    if (permanent) confirmPermanentDelete(entry);
+    else moveToRecycle(entry);
+  };
+  action.focus({preventScroll:true});
+}
+entryMenu.onkeydown = event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  const anchor = entryMenuAnchor;
+  entryMenu.hidePopover();
+  anchor?.focus({preventScroll:true});
+};
+function refreshAfterRemoval() {
+  render();
+  if ($('#back')?.getClientRects().length || !$('#rows').getClientRects().length) {
+    returnToList();
+  } else {
+    ($('#rows [aria-pressed=true]') || $('#query')).focus({preventScroll:true});
+  }
+}
+function moveToRecycle(entry) {
+  if (state.access !== 'write') return;
+  recycle.add(entry.id);
+  refreshAfterRemoval();
+  deleteNotice('已将「' + entry.title + '」移入回收站', () => restoreEntry(entry));
+}
+function restoreEntry(entry) {
+  if (state.access !== 'write' || !recycle.delete(entry.id)) return;
+  refreshAfterRemoval();
+  deleteNotice('已恢复「' + entry.title + '」');
+}
+function confirmPermanentDelete(entry) {
+  if (state.access !== 'write') return;
+  dismissDeleteNotice();
+  editorPanel('永久删除条目？', '<p class="delete-summary"><strong>' + escapeText(entry.title) +
+    '</strong></p><p>此条目及其历史和附件将被删除，无法撤销。</p>', {
+      action:'永久删除', onApply() {
+        entries.splice(entries.indexOf(entry),1);
+        recycle.delete(entry.id);
+        dialog.close();
+        refreshAfterRemoval();
+        deleteNotice('已永久删除「' + entry.title + '」');
+      },
+      onDismiss() { if (entries.includes(entry)) $('#entry-more')?.focus({preventScroll:true}); },
+    });
+  dialogApply.classList.add('destructive');
+  $('#editor-dialog-cancel').focus();
 }
 function newEditor() {
   if (state.access !== 'write' || $('form.entry-editor')) return;
@@ -1878,7 +1995,7 @@ function editSelectedEntry(template) {
       return;
     }
     const now = new Date().toISOString().slice(0,10);
-    const saved = entry || {id:Math.max(...entries.map(item => item.id)) + 1,
+    const saved = entry || {id:nextEntryId++,
       icon:artwork.icon, tone:artwork.tone, favorite:false, created:now};
     const fallbackTitle = titleValue || '无标题';
     const titleKey = saved.title === fallbackTitle ? saved.titleKey : fallbackTitle.toUpperCase();
@@ -1925,7 +2042,8 @@ function renderAccess(){
  $('#access-label').hidden=!readonly;
  $('#vault-lock').hidden=!readonly;
  vaultInfo.close();
- $('#new-entry').disabled=readonly;
+ $('#new-entry').disabled=readonly || state.section === 'recycle';
+ dismissDeleteNotice();
  $('#new-group').hidden=readonly;
  renderDetail();
 }
@@ -1961,7 +2079,18 @@ function closeSort(restoreFocus = false) {
 $('#sort').onclick=()=>{const open=$('#sort-menu').hidden;$('#sort-menu').hidden=!open;$('#sort').setAttribute('aria-expanded',String(open));if(open)$('#sort-menu [aria-checked=true]').focus();};
 $('#sort-menu').onclick=event=>{const option=event.target.closest('[data-order]');if(!option)return;const next=option.dataset.order;state.descending=next===state.order?!state.descending:next!=='title';state.order=next;$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');render();$('#rows').scrollTop=0;$('#sort').focus();};
 $('#sort-menu').onkeydown=event=>{const options=[...$('#sort-menu').querySelectorAll('button')];const index=options.indexOf(document.activeElement);if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();options[(index+(event.key==='ArrowDown'?1:2))%3].focus();}};
-$('#detail').onclick=event=>{if(event.target.closest('#edit-entry')){editSelectedEntry();return;}if(event.target.closest('#favorite')){const e=entries.find(e=>e.id===state.active);e.favorite=!e.favorite;render();return;}if(event.target.closest('#back')){returnToList();return;}const copy=event.target.closest('[data-copy]');if(copy){showClipboardPreview(entries.find(e=>e.id===state.active).title, copy.dataset.copy);return;}const preview=event.target.closest('[data-preview]');if(preview)notice(`${preview.dataset.preview}沿用现有流程，本页预览界面。`);};
+$('#detail').onclick = event => {
+  const entry = entries.find(item => item.id === state.active);
+  if (event.target.closest('#edit-entry')) editSelectedEntry();
+  else if (event.target.closest('#favorite')) { entry.favorite = !entry.favorite; render(); }
+  else if (event.target.closest('#back')) returnToList();
+  else if (event.target.closest('#restore-entry')) restoreEntry(entry);
+  else if (event.target.closest('#entry-more')) openEntryMenu(event.target.closest('#entry-more'), entry);
+  else {
+    const copy = event.target.closest('[data-copy]');
+    if (copy) showClipboardPreview(entry.title, copy.dataset.copy);
+  }
+};
 $('#access').onchange=renderAccess;
 const dashboard = $('#dashboard-view');
 $('#dashboard-theme').onchange = event => { dashboard.dataset.theme = event.target.value; };
@@ -2005,6 +2134,7 @@ $('#lock').onclick = () => {
   location.hash = 'access';
 };
 window.addEventListener('resize',() => {
+  if (entryMenu.matches(':popover-open')) entryMenu.hidePopover();
   if (!document.querySelector('#field-popover:popover-open')) return;
   $('#field-popover').hidePopover();
 });
